@@ -7,14 +7,16 @@ const theme = () => css.match(/\.dashboard-theme\s*\{([^}]+)\}/)?.[1] ?? '';
 
 describe('Control Room presentation contract', () => {
   it('isolates the dashboard theme from public, login and field layouts', () => {
-    expect(source('src/app/(dashboard)/layout.tsx')).toContain('dashboard-theme');
+    // The dashboard layout renders DashboardShell, which carries the opt-in class.
+    expect(source('src/app/(dashboard)/layout.tsx')).toContain('<DashboardShell');
+    expect(source('src/components/layout/DashboardShell.tsx')).toContain('dashboard-theme');
     for (const path of ['src/app/(auth)/layout.tsx', 'src/app/m/layout.tsx', 'src/app/r/[token]/layout.tsx']) {
       expect(source(path)).not.toContain('dashboard-theme');
     }
   });
   it('uses light bands inside page content; only the shell stays dark', () => {
     expect(theme()).toContain('--color-band-bg: var(--color-surface-raised)');
-    expect(theme()).toContain('--color-band-fg: var(--color-charcoal)');
+    expect(theme()).toContain('--color-band-fg: var(--color-ink)');
     expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-500)');
   });
   it('keeps table headers neutral, including sticky column token consumers', () => {
@@ -24,7 +26,7 @@ describe('Control Room presentation contract', () => {
   });
   it('explicitly themes the shell and the portaled mobile drawer', () => {
     expect(source('src/components/layout/Sidebar.tsx')).toContain('dashboard-shell');
-    expect(source('src/components/layout/Header.tsx')).toContain('dashboard-header');
+    expect(source('src/components/layout/topbar/TopBar.tsx')).toContain('dashboard-header');
     expect(css).toContain('.dashboard-header { background: var(--color-surface-raised)');
     expect(source('src/components/layout/MobileNav.tsx')).toContain('dashboard-theme dashboard-shell');
     expect(css).toContain('.dashboard-shell :focus-visible');
@@ -39,7 +41,7 @@ describe('Control Room presentation contract', () => {
       + source('src/app/(dashboard)/quotations/_components/QuotationsTable.tsx');
     expect(quotations.match(/text-\[var\(--color-primary-accessible\)\]/g) ?? []).toHaveLength(2);
   });
-  it('pairs band foregrounds with dark backgrounds without leaking onto light cards', () => {
+  it('pairs band foregrounds with their surface tokens without leaking onto light cards', () => {
     expect(source('src/app/(dashboard)/breakdown-roster/_components/RosterGrid.tsx')).toContain('text-base font-semibold text-[var(--color-band-fg)]');
     expect(source('src/app/(dashboard)/reports/_components/ReportGroup.tsx')).not.toContain('label-eyebrow');
     expect(source('src/components/command-center/BacklogRail.tsx')).not.toContain('bg-charcoal');

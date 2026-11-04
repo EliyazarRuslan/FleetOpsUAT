@@ -45,7 +45,7 @@ export default function Modal({
   const titleId = useId();
   const headerContent = title ? (
     <div className="min-w-0">
-      <h2 id={titleId} className="truncate text-base font-semibold text-charcoal">{title}</h2>
+      <h2 id={titleId} className="truncate text-base font-semibold text-ink">{title}</h2>
       {description && <p className="mt-0.5 text-xs text-neutral-500">{description}</p>}
     </div>
   ) : undefined;

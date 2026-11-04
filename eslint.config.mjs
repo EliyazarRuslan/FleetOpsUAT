@@ -16,6 +16,10 @@ const eslintConfig = defineConfig([
     // directly under Node on the Windows UAT host.
     "scripts/**/*.js",
     "iis/**",
+    // Local QA/release artifacts (gitignored).
+    "output/**",
+    // Agent worktrees (full repo copies); committed .claude files are Markdown only.
+    ".claude/**",
   ]),
 ]);
 

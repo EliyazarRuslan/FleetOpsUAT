@@ -54,7 +54,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
                 aria-label={`Move ${groupName} up`}
                 title="Move category up (your view only)"
                 onClick={() => onMove(-1)}
-                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
+                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
               >
                 <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" /></svg>
               </button>
@@ -63,7 +63,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
                 aria-label={`Move ${groupName} down`}
                 title="Move category down (your view only)"
                 onClick={() => onMove(1)}
-                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
+                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
               >
                 <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
               </button>

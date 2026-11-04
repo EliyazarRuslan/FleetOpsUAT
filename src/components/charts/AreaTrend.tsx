@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CspDiv, CspSvg } from '@/components/security/Csp';
 import { CHART, CHART_TEXT_MIN, formatChartDate, formatChartMonth } from './chart-tokens';
 import { computeAreaLayout } from './areaTrendLayout';
 import { hasChartData } from './theme';
@@ -74,7 +75,7 @@ export default function AreaTrend({
 
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={ariaLabel}>
+      <CspSvg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={ariaLabel}>
         {ticks.map((t) => (
           <g key={t.value}>
             <line x1={padL} x2={W - padR} y1={t.y} y2={t.y} stroke={CHART.grid} strokeWidth={1} />
@@ -97,12 +98,12 @@ export default function AreaTrend({
         {hover !== null && (
           <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + innerH} stroke={CHART.charcoal} strokeWidth={1} strokeDasharray="2 2" opacity={0.3} />
         )}
-      </svg>
+      </CspSvg>
       {hovered && hover !== null && (
-        <div aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}>
+        <CspDiv aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}>
           <ChartTooltip series={keys} stacked active label={fmtDate(hovered.date)} format={valueFormat}
             payload={[{ dataKey: keys[0].key, value: hovered.values[keys[0].key], payload: hovered.values }]} />
-        </div>
+        </CspDiv>
       )}
       <ChartLegend series={keys} stacked />
     </div>

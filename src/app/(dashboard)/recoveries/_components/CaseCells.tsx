@@ -42,7 +42,7 @@ export function VehicleCell({ breakdownCase: c }: { breakdownCase: BreakdownCase
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
       </svg>
       <span className="min-w-0">
-        <span className="block whitespace-nowrap font-semibold tabular-nums text-charcoal">{c.vehicle.vehicleNumber}</span>
+        <span className="block whitespace-nowrap font-semibold tabular-nums text-ink">{c.vehicle.vehicleNumber}</span>
         {c.vehicle.model && <span className="block max-w-[5.5rem] truncate text-xs font-normal text-neutral-500 xl:max-w-[7rem] 2xl:max-w-[8rem]" title={c.vehicle.model}>{c.vehicle.model}</span>}
       </span>
     </span>

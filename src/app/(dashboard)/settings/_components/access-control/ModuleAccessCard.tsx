@@ -53,7 +53,7 @@ export default function ModuleAccessCard({
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
-          <span className={`min-w-0 break-words text-sm font-semibold ${canView ? 'text-charcoal' : 'text-neutral-400'}`}>
+          <span className={`min-w-0 break-words text-sm font-semibold ${canView ? 'text-ink' : 'text-neutral-400'}`}>
             {mod.label}
           </span>
         </button>
@@ -127,7 +127,7 @@ function CountChip({ value, total, noun }: { value: number; total: number; noun:
       className={`rounded-sm px-2 py-0.5 text-3xs font-semibold tabular-nums ring-1 ${
         lit
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
-          : 'bg-white text-neutral-400 ring-[var(--color-warm-border)]'
+          : 'bg-surface-raised text-neutral-400 ring-[var(--color-warm-border)]'
       }`}
     >
       {value}/{total} {noun}
@@ -152,7 +152,7 @@ function StateToggle({ label, on, offLabel, onClick }: StateToggleProps) {
       className={`interactive flex h-9 items-center gap-1.5 rounded-md px-2 text-2xs font-semibold ring-1 sm:h-7 ${
         on
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
-          : 'bg-white text-neutral-500 ring-[var(--color-warm-border)]'
+          : 'bg-surface-raised text-neutral-500 ring-[var(--color-warm-border)]'
       }`}
     >
       <span
@@ -213,16 +213,16 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               onClick={item.onClick}
               role="switch"
               aria-checked={item.granted}
-              className={`interactive flex min-h-10 items-center gap-2 rounded-md bg-white px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
+              className={`interactive flex min-h-10 items-center gap-2 rounded-md bg-surface-raised px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
                 item.granted
-                  ? 'text-charcoal ring-[var(--status-success-fg)]/40'
+                  ? 'text-ink ring-[var(--status-success-fg)]/40'
                   : 'text-neutral-500 ring-[var(--color-warm-border)] hover:ring-neutral-300'
               }`}
             >
               <span
                 className={`flex size-4 shrink-0 items-center justify-center rounded text-3xs font-bold ${
                   item.granted
-                    ? 'bg-[var(--status-success-fg)] text-white'
+                    ? 'bg-[var(--status-success-solid)] text-white'
                     : 'bg-[var(--color-warm-border)] text-white'
                 }`}
                 aria-hidden
@@ -266,7 +266,7 @@ function BulkButton({ label, onClick, tone }: { label: string; onClick: () => vo
     <button
       type="button"
       onClick={onClick}
-      className={`interactive h-8 rounded-md bg-white px-2 text-3xs font-semibold ring-1 sm:h-6 ${
+      className={`interactive h-8 rounded-md bg-surface-raised px-2 text-3xs font-semibold ring-1 sm:h-6 ${
         tone === 'grant'
           ? 'text-[var(--status-success-fg)] ring-[var(--status-success-fg)]/30 hover:bg-[var(--status-success-bg)]'
           : 'text-[var(--status-danger-fg)] ring-[var(--status-danger-fg)]/30 hover:bg-[var(--status-danger-bg)]'

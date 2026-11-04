@@ -119,11 +119,11 @@ export default function UserDetailPage() {
       </div>
 
       {update.isError && (
-        <p className="text-xs text-[var(--color-danger)]">{update.error?.message}</p>
+        <p className="text-xs text-[var(--status-danger-fg)]">{update.error?.message}</p>
       )}
 
       {unlock.isError && (
-        <p className="text-xs text-[var(--color-danger)]">{unlock.error?.message}</p>
+        <p className="text-xs text-[var(--status-danger-fg)]">{unlock.error?.message}</p>
       )}
 
       {dirty && (

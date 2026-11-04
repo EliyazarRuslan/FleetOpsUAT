@@ -26,7 +26,7 @@ function Steps({ status }: { status: AccidentStatus }) {
           aria-current={s === status ? 'step' : undefined}
           className={cn(
             'rounded-sm border px-2 py-1.5 text-center text-xs font-semibold',
-            s === status && 'border-charcoal bg-charcoal text-white',
+            s === status && 'border-inverse bg-inverse text-on-inverse',
             s !== status && i < at && 'border-[var(--color-warm-border)] bg-[var(--color-cream)] text-neutral-700',
             s !== status && i > at && 'border-dashed border-[var(--color-warm-border)] text-neutral-600',
           )}
@@ -69,7 +69,7 @@ export default function StatusPipeline({ caseId, status, canMove, refresh }: Pro
       ) : (
         <p className="text-xs text-neutral-600">Your role can view the status but not move it.</p>
       )}
-      {write.error && !move && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+      {write.error && !move && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       <ConfirmDialog
         open={move !== null}
         onClose={() => setMove(null)}
@@ -81,7 +81,7 @@ export default function StatusPipeline({ caseId, status, canMove, refresh }: Pro
         loading={write.busy !== null}
         reason={{ label: 'Note (optional)', required: false, placeholder: 'e.g. Towed to Ah Seng Motor by Aetos' }}
       >
-        {write.error && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+        {write.error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       </ConfirmDialog>
     </section>
   );

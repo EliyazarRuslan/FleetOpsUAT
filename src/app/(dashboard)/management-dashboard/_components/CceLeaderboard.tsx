@@ -25,11 +25,11 @@ export default function CceLeaderboard({ rows }: { rows: CceRow[] }) {
           {rows.map((row, index) => (
             <tr key={row.email ?? row.name} className={`border-t border-[var(--color-warm-border)] ${index === 0 ? 'dash-rank-1 border-l-4 border-l-[var(--color-primary)]' : ''}`}>
               <td className="py-2 pl-3 pr-2 text-left text-xs font-semibold tabular-nums text-neutral-400">{index + 1}</td>
-              <th scope="row" className="max-w-[12rem] truncate px-2 py-2 text-left text-xs font-semibold text-charcoal" title={row.email ?? row.name}>{row.name}</th>
-              <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-charcoal">{int(row.month)}</td>
+              <th scope="row" className="max-w-[12rem] truncate px-2 py-2 text-left text-xs font-semibold text-ink" title={row.email ?? row.name}>{row.name}</th>
+              <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-ink">{int(row.month)}</td>
               <td className="px-2 py-2 text-right text-xs tabular-nums">
                 {row.today > 0
-                  ? <span className="rounded-sm bg-[color-mix(in_srgb,var(--color-primary)_28%,transparent)] px-1.5 py-0.5 font-semibold text-charcoal">{int(row.today)}</span>
+                  ? <span className="rounded-sm bg-[color-mix(in_srgb,var(--color-primary)_28%,transparent)] px-1.5 py-0.5 font-semibold text-ink">{int(row.today)}</span>
                   : <span className="text-neutral-300">—</span>}
               </td>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-600">{dec1(row.avgPerActiveDay)}</td>

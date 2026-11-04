@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-const BUTTON = 'interactive inline-flex min-w-0 items-center gap-1.5 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const BUTTON = 'interactive inline-flex min-w-0 items-center gap-1.5 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 interface RowExpandButtonProps {
   expanded: boolean;

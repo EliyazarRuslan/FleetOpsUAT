@@ -113,7 +113,7 @@ export default function AmendClaimDialog({
           loading={saving}
           disabled={!canSave}
           primaryTitle={canSave ? undefined : 'Change the count and give a reason first'}
-          hint={error ? <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p> : undefined}
+          hint={error ? <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{error}</p> : undefined}
         />
       }
     >
@@ -136,10 +136,12 @@ export default function AmendClaimDialog({
             rows={4}
             maxLength={MAX_REASON}
             placeholder="e.g. Customer added a second car on site — confirmed with CCR."
+
           />
           <span className={`text-right text-xs tabular-nums ${trimmed.length < MIN_REASON ? 'text-neutral-400' : 'text-neutral-500'}`}>
             {trimmed.length < MIN_REASON ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
           </span>
+
         </div>
       </div>
     </Modal>

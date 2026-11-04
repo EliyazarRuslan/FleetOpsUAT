@@ -85,7 +85,7 @@ export default function WorkflowsSection() {
                 {processes.map((p) => (
                   <tr key={p.id} className="hover:bg-neutral-50/50">
                     <td className="px-4 py-2.5">
-                      <div className="font-semibold text-charcoal">{p.name}</div>
+                      <div className="font-semibold text-ink">{p.name}</div>
                       <div className="text-neutral-400">{p.processKey}</div>
                     </td>
                     <td className="px-4 py-2.5 text-neutral-600">{p.description || '—'}</td>

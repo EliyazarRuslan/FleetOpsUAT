@@ -34,28 +34,28 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={`failed-history-${jobId}`}
-        className="interactive flex items-center gap-1.5 rounded text-xs font-semibold text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+        className="interactive flex items-center gap-1.5 rounded text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
       >
         <svg className={`size-3 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
         Failed History
-        <span className="rounded-sm bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-700">{failures.length}</span>
+        <span className="rounded-sm bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-xs font-bold text-[var(--status-danger-fg)]">{failures.length}</span>
       </button>
       {open && (
-      <div id={`failed-history-${jobId}`} className="mt-1.5 divide-y divide-red-100 rounded-md border border-red-200 bg-red-50/50">
+      <div id={`failed-history-${jobId}`} className="mt-1.5 divide-y divide-[var(--status-danger-border)] rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
         {failures.map((f) => (
           <div key={`${f.workshop}-${f.scope}-${f.at}`} className="px-3 py-1.5 text-xs">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <span className="font-semibold text-charcoal">{f.workshop || '—'}</span>
+              <span className="font-semibold text-ink">{f.workshop || '—'}</span>
               <span className="min-w-0 flex-1 truncate text-neutral-600" title={f.scope}>{f.scope || '—'}</span>
-              <span className="text-xs font-semibold text-red-700">
+              <span className="text-xs font-semibold text-[var(--status-danger-fg)]">
                 {f.ccr || 'Unassigned'}
               </span>
               <span className="tabular-nums text-neutral-500">{fmtFailedAt(f.at)}</span>
             </div>
             {f.reason && (
-              <p className="mt-0.5 text-xs italic text-red-800/80">“{f.reason}”</p>
+              <p className="mt-0.5 text-xs italic text-[var(--status-danger-fg)]/80">“{f.reason}”</p>
             )}
           </div>
         ))}

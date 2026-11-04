@@ -24,12 +24,12 @@ export default function RunnerProgressSection({ jobId, workshopScopes, latestJob
           onClick={() => setRunnerCollapsed((c) => !c)}
           aria-expanded={!runnerCollapsed}
           aria-controls={`runner-progress-${jobId}`}
-          className="interactive flex min-w-0 items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+          className="interactive flex min-w-0 items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
         >
           <svg className={`size-3 shrink-0 self-center text-neutral-400 transition-transform ${runnerCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
-          <h4 className="text-xs font-semibold text-charcoal">CCR/SRT Progress</h4>
+          <h4 className="text-xs font-semibold text-ink">CCR/SRT Progress</h4>
           {latestJobRef && (
             <span className="tabular-nums text-xs font-semibold text-neutral-500 truncate">
               · {latestJobRef}

@@ -36,7 +36,8 @@ const person = (v: unknown, nameOf: NameOf) => {
   return code ? nameOf(code) : '';
 };
 const days = (v: unknown) => daysLeftNumber(v) ?? '';
-const date = (v: unknown) => toISODate(v);
+// yyyy-mm-dd when readable; anything else exports exactly as stored, never blank.
+const date = (v: unknown) => toISODate(v) || text(v);
 
 /** Fleet listing (CCE fleet listing / IDLE): the table columns plus the servicing and compliance dates. */
 export function fleetSheetRows(vehicles: Row[], nameOf: NameOf): Row[] {

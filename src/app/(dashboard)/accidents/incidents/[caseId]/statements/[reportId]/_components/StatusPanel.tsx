@@ -8,7 +8,7 @@ import type { StaffStatementDto } from '@/lib/accidents/web/types';
 import { caseHref } from '../_lib/editorModel';
 import type { StatementEditor } from '../_lib/useStatementEditor';
 
-const LINK = 'interactive inline-flex min-h-10 items-center rounded-md px-3 text-sm font-semibold text-charcoal underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+const LINK = 'interactive inline-flex min-h-10 items-center rounded-md px-3 text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 const ROLE: Record<string, string> = { DRIVER: 'Driver', POLICYHOLDER: 'Policyholder', WITNESS: 'Witness' };
 
@@ -34,7 +34,7 @@ function PdfActions({ e }: { e: StatementEditor }) {
         ? <a href={fileHref.pdf(caseId, reportId)} target="_blank" rel="noopener noreferrer" className={LINK}>Open PDF</a>
         : <Button variant="primary" loading={flow.pdfBusy} onClick={() => void flow.makePdf()}>Make PDF</Button>}
       <Link href={caseHref(caseId)} className={LINK}>Back to the case</Link>
-      {flow.pdfError && <p role="alert" className="m-0 w-full text-sm text-[var(--color-danger)]">{flow.pdfError}</p>}
+      {flow.pdfError && <p role="alert" className="m-0 w-full text-sm text-[var(--status-danger-fg)]">{flow.pdfError}</p>}
     </div>
   );
 }
@@ -45,7 +45,7 @@ export default function StatusPanel({ e }: { e: StatementEditor }) {
   if (dto?.status === 'VOID') {
     return (
       <section aria-labelledby="status-heading" className="card flex flex-col gap-2 border-l-4 border-l-[var(--color-warm-border)] p-4">
-        <h2 id="status-heading" className="m-0 text-base font-semibold text-charcoal">This statement was cancelled</h2>
+        <h2 id="status-heading" className="m-0 text-base font-semibold text-ink">This statement was cancelled</h2>
         {dto.voidReason && <p className="m-0 text-sm text-neutral-700">Reason: {dto.voidReason}</p>}
         <p className="m-0 text-sm text-neutral-700">It is shown read-only.</p>
         <Link href={caseHref(e.caseId)} className={`${LINK} w-fit`}>Back to the case</Link>
@@ -55,7 +55,7 @@ export default function StatusPanel({ e }: { e: StatementEditor }) {
   const signedAt = dto?.signedAt ? fmtSgDateTime(dto.signedAt) : null;
   return (
     <section aria-labelledby="status-heading" className="card flex flex-col gap-3 border-l-4 border-l-[var(--color-success)] p-4">
-      <h2 id="status-heading" className="m-0 text-base font-semibold text-charcoal">
+      <h2 id="status-heading" className="m-0 text-base font-semibold text-ink">
         Statement signed{signedAt ? ` · ${signedAt}` : ''}
       </h2>
       <p className="m-0 text-sm text-neutral-700">It is locked. Changes now go through a new statement.</p>

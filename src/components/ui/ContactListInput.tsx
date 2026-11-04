@@ -119,7 +119,7 @@ function ContactRow({
           type="button"
           onClick={onRemove}
           aria-label="Remove this number"
-          className="interactive flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-600"
+          className="interactive flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

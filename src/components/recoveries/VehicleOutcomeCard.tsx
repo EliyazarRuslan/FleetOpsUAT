@@ -1,6 +1,7 @@
 import { OUTCOME_COPY, type ResolvedOutcome } from '@/lib/recoveries/vehicleOutcome';
 import { fmtDateTime } from '@/lib/format/date';
 import { OUTCOME_ICON, OUTCOME_TONE } from './vehicleOutcomeStyle';
+import { CspSection, CspSpan } from '@/components/security/Csp';
 
 interface VehicleOutcomeCardProps {
   outcome: ResolvedOutcome | null;
@@ -39,29 +40,29 @@ export default function VehicleOutcomeCard({ outcome, recordedBy, recordedAt }: 
   const tone = OUTCOME_TONE[outcome.outcome];
   const copy = OUTCOME_COPY[outcome.outcome];
   return (
-    <section
+    <CspSection
       aria-label="Vehicle outcome"
-      className="relative flex items-start gap-3 overflow-hidden rounded-xl border bg-white px-4 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)]"
+      className="relative flex items-start gap-3 overflow-hidden rounded-xl border bg-surface-raised px-4 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)]"
       style={{ borderColor: `color-mix(in srgb, ${tone.fg} 22%, transparent)` }}
     >
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: tone.fg }} />
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg" style={{ background: tone.bg, color: tone.fg }}>
+      <CspSpan aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: tone.fg }} />
+      <CspSpan className="flex size-10 shrink-0 items-center justify-center rounded-lg" style={{ background: tone.bg, color: tone.fg }}>
         <OutcomeIcon path={OUTCOME_ICON[outcome.outcome]} className="size-5" />
-      </span>
+      </CspSpan>
       <div className="min-w-0 flex-1">
         <p className="label-th">Vehicle outcome</p>
-        <p className="text-base font-semibold leading-snug text-charcoal">
+        <p className="text-base font-semibold leading-snug text-ink">
           {copy.title}
           {outcome.destination && (
             <>
               <span className="mx-1.5 font-normal text-neutral-400" aria-hidden>→</span>
-              <span style={{ color: tone.fg }}>{outcome.destination}</span>
+              <CspSpan style={{ color: tone.fg }}>{outcome.destination}</CspSpan>
             </>
           )}
         </p>
         <p className="text-xs text-neutral-500">{copy.hint}</p>
         <p className="mt-1.5 text-2xs text-neutral-500">{provenance(outcome, recordedBy, recordedAt)}</p>
       </div>
-    </section>
+    </CspSection>
   );
 }

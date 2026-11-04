@@ -12,7 +12,7 @@ const AIForecast = dynamic(() => import('@/components/ai/AIForecast'), { ssr: fa
 const AIMaintenance = dynamic(() => import('@/components/ai/AIMaintenance'), { ssr: false });
 const AIAnomalies = dynamic(() => import('@/components/ai/AIAnomalies'), { ssr: false });
 
-// Chat lives in the floating assistant (components/chat/ChatBubble), not here.
+// Chat lives in the docked assistant (components/assistant/AssistantPanel), not here.
 const TAB_IDS = ['anomalies', 'forecast', 'maintenance'] as const;
 type TabId = (typeof TAB_IDS)[number];
 

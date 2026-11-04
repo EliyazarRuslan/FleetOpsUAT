@@ -11,6 +11,8 @@ import {
   type MonthCell,
   type SlotFill,
 } from '../_lib/calendar';
+import { CspSpan } from '@/components/security/Csp';
+
 
 /** Lane bar colour by how close the lane is to its effective capacity. */
 const FILL_CLASS: Record<SlotFill, string> = {
@@ -37,12 +39,12 @@ interface CalendarDayCellProps {
 function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean, pastOpen: boolean): string {
   return cn(
     'interactive flex min-h-[52px] flex-col gap-1 rounded-lg border p-1.5 text-left sm:min-h-[88px] sm:p-2',
-    'transition-colors hover:border-charcoal/40',
-    isSelected && 'border-charcoal bg-[var(--color-primary-100)]',
+    'transition-colors hover:border-ink/40',
+    isSelected && 'border-ink bg-[var(--color-primary-100)]',
     !isSelected && (pastOpen
       ? 'border-[color-mix(in_srgb,var(--color-danger)_45%,transparent)]'
       : 'border-[var(--color-warm-border)]'),
-    !isSelected && (isWeekendColumn(cell.weekday) ? 'bg-[var(--color-muted-bg)]' : 'bg-white'),
+    !isSelected && (isWeekendColumn(cell.weekday) ? 'bg-[var(--color-muted-bg)]' : 'bg-surface-raised'),
     isToday && 'ring-2 ring-[var(--color-primary)] ring-offset-1',
     !cell.inMonth && 'opacity-55',
   );
@@ -52,7 +54,7 @@ function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean, p
 function dayNumberClassName(cell: MonthCell, isToday: boolean): string {
   return cn(
     'text-xs text-tabular',
-    cell.inMonth ? 'font-semibold text-charcoal' : 'text-neutral-500',
+    cell.inMonth ? 'font-semibold text-ink' : 'text-neutral-500',
     isToday && 'text-[var(--color-primary-accessible)]',
   );
 }
@@ -91,7 +93,7 @@ export default function CalendarDayCell({
           {cell.day}
         </span>
         {total > 0 && (
-          <span className="text-sm leading-none font-bold text-charcoal text-tabular">
+          <span className="text-sm leading-none font-bold text-ink text-tabular">
             {total}
           </span>
         )}
@@ -124,7 +126,7 @@ function LaneFillBars({
             key={sm.key}
             className="h-[3px] w-full overflow-hidden rounded-sm bg-[var(--color-warm-border)]"
           >
-            <span
+            <CspSpan
               className={cn('block h-full rounded-xs', FILL_CLASS[slotFill(count, capacity)])}
               style={{ width: `${slotFillPct(count, capacity)}%` }}
             />

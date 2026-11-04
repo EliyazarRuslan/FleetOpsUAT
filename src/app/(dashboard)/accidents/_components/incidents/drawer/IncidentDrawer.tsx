@@ -47,7 +47,7 @@ function HeaderMeta({ c }: { c: IncidentCaseDto }) {
 
 function Header({ detail }: { detail: IncidentDetailDto | undefined }) {
   const c = detail?.case;
-  if (!c) return <p className="text-sm font-semibold text-charcoal">Accident case</p>;
+  if (!c) return <p className="text-sm font-semibold text-ink">Accident case</p>;
   return (
     <CaseHeader
       eyebrow={c.incidentNo}

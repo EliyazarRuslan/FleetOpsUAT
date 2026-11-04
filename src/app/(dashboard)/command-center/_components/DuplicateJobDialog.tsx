@@ -96,7 +96,7 @@ export default function DuplicateJobDialog({
                 : 'border-neutral-200 hover:border-[var(--color-primary)]/50',
             )}
           >
-            <span className="block text-sm font-semibold text-charcoal">{RENTAL_STATE_LABEL[l]}</span>
+            <span className="block text-sm font-semibold text-ink">{RENTAL_STATE_LABEL[l]}</span>
             <span className="block text-xs text-neutral-500">{LANE_HINT[l]}</span>
           </button>
         ))}

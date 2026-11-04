@@ -234,7 +234,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
   return (
     <>
       {/* Desktop table */}
-      <div className={`crm-list-table hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03] ${busy ? 'opacity-70 transition-opacity' : ''}`}>
+      <div className={`crm-list-table hidden md:block bg-surface-raised rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03] ${busy ? 'opacity-70 transition-opacity' : ''}`}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -254,7 +254,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                   <tr
                     key={b.id}
                     {...rowClickProps(() => onRowClick(b))}
-                    className="border-b border-neutral-50 cursor-pointer hover:bg-amber-50/40 transition-colors"
+                    className="border-b border-neutral-50 cursor-pointer hover:bg-[var(--status-warning-bg)]/40 transition-colors"
                   >
                     <td className="px-4 py-3 font-bold text-primary-accessible whitespace-nowrap">
                       <RowOpenButton onOpen={() => onRowClick(b)} label={`bill ${b.billRef} for ${b.customerName}`}>
@@ -273,7 +273,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-neutral-800 tabular-nums whitespace-nowrap">
+                    <td className="px-4 py-3 text-right font-semibold text-ink tabular-nums whitespace-nowrap">
                       {formatCurrency(b.totalAmount)}
                     </td>
                     <td className="px-4 py-3 text-neutral-600 text-xs tabular-nums whitespace-nowrap">{formatDate(b.createdAt)}</td>
@@ -295,7 +295,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
               key={b.id}
               type="button"
               onClick={() => onRowClick(b)}
-              className="w-full text-left bg-white rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-transform"
+              className="w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-transform"
               aria-label={`Open bill ${b.billRef} for ${b.customerName}`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -307,7 +307,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
               </div>
               {hint && <p className="mt-1.5 text-xs text-neutral-400 italic">{hint}</p>}
               <div className="mt-2 flex items-center justify-between">
-                <span className="text-sm font-bold text-neutral-900 tabular-nums">{formatCurrency(b.totalAmount)}</span>
+                <span className="text-sm font-bold text-ink tabular-nums">{formatCurrency(b.totalAmount)}</span>
                 <span className="text-xs text-neutral-400">{ageLabel(b.createdAt)} · {formatDate(b.createdAt)}</span>
               </div>
             </button>

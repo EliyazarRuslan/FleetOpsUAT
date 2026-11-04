@@ -39,7 +39,7 @@ function JobRow({ job, minting, canMint, onMint }: { job: WorkshopJob; minting: 
     <div className="flex items-center justify-between gap-3 py-2.5">
       <div className="min-w-0">
         <p className="flex min-w-0 items-center gap-2">
-          <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{reg(job)}</span>
+          <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{reg(job)}</span>
           <StatusBadge status={job.status} size="sm" />
         </p>
         <p className="truncate text-xs text-neutral-600" title={job.workshopName ?? undefined}>{job.workshopName ?? '—'}</p>
@@ -65,7 +65,7 @@ function JobRow({ job, minting, canMint, onMint }: { job: WorkshopJob; minting: 
 
 function PickerMessage({ state, empty }: { state: PickerState; empty: boolean }) {
   if (state.loading) return <p className="py-6 text-center text-sm text-neutral-400">Loading open workshop jobs…</p>;
-  if (state.isError) return <p role="alert" className="py-6 text-center text-sm text-red-600">Couldn&apos;t load open workshop jobs. Close and try again.</p>;
+  if (state.isError) return <p role="alert" className="py-6 text-center text-sm text-[var(--status-danger-fg)]">Couldn&apos;t load open workshop jobs. Close and try again.</p>;
   if (empty) return <p className="py-6 text-center text-sm text-neutral-400">No open workshop jobs.</p>;
   return null;
 }
@@ -151,7 +151,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
     <Modal open onClose={onClose} title="Request quotation from workshop" description="Pick the open workshop job the quotation is for.">
       {link ? (
         <div className="space-y-4">
-          <p className="text-sm text-neutral-600">Send this private link to the workshop for <span className="font-semibold text-charcoal">{link.vehicle}</span>. Valid 7 days.</p>
+          <p className="text-sm text-neutral-600">Send this private link to the workshop for <span className="font-semibold text-ink">{link.vehicle}</span>. Valid 7 days.</p>
           <div className="break-all rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3 text-xs text-neutral-700">{link.url}</div>
           <div className="flex gap-2">
             <Button type="button" variant="command" onClick={copy} className="flex-1">Copy link</Button>
@@ -178,6 +178,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
             canMint={canDo('portal-link')}
             onMint={mint}
           />
+
         </div>
       )}
     </Modal>

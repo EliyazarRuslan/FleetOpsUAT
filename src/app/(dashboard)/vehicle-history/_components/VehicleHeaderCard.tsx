@@ -3,6 +3,8 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { fmtDate } from '@/lib/format/date';
+import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField';
+import { FLEET_MISSING_TOKENS } from '@/lib/display';
 import type { VehicleHistorySummary } from '../_lib/types';
 import VehicleAccidentStrip from './VehicleAccidentStrip';
 
@@ -28,16 +30,18 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="whitespace-nowrap text-2xl font-semibold tabular-nums text-charcoal">{vehicleNumber}</h2>
+              <h2 className="whitespace-nowrap text-2xl font-semibold tabular-nums text-ink">{vehicleNumber}</h2>
               {vehicle?.status && <StatusBadge status={vehicle.status} />}
             </div>
 
             {loading ? (
               <Skeleton className="mt-2 h-3 w-56" />
             ) : vehicle ? (
-              <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-3">
-                {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="label-th">{label}</dt><dd className="mt-1 break-words text-sm text-neutral-600">{value || 'Not recorded'}</dd></div>)}
-              </dl>
+              // Shared record fields: a missing fact is an em dash named "Not
+              // recorded" for screen readers; a fleet "#N/A" counts as missing.
+              <RecordFieldGrid cols={3} className="mt-3 gap-x-6">
+                {facts.map(([label, value]) => <RecordField key={label} label={label ?? ''} value={value} missingTokens={FLEET_MISSING_TOKENS} density="dialog" />)}
+              </RecordFieldGrid>
             ) : (
               <p className="mt-2 text-sm text-neutral-500">
                 Not in the fleet register — showing history recorded against this number.
@@ -57,7 +61,7 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
         ) : (
           <>
             <span>
-              <span className="text-tabular font-semibold text-charcoal">{summary?.totalEvents ?? 0}</span> events reported by summary{summary?.failedSources?.length ? ' · incomplete' : ''}
+              <span className="text-tabular font-semibold text-ink">{summary?.totalEvents ?? 0}</span> events reported by summary{summary?.failedSources?.length ? ' · incomplete' : ''}
             </span>
             {summary?.firstEventAt && <span>since {fmtDate(summary.firstEventAt, '—')}</span>}
           </>

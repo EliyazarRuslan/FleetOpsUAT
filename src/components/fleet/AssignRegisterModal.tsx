@@ -23,6 +23,7 @@ interface Props {
 
 const UNALLOCATED = '';
 
+
 /**
  * Place a Fleet Listing vehicle into one of the Vehicle Availability &
  * Replacement registers. The fleet record itself is unchanged.
@@ -74,7 +75,7 @@ export default function AssignRegisterModal({ vehicleNumber, isPending, onConfir
               options={[{ value: UNALLOCATED, label: 'Unallocated' }, ...categories.map((c) => ({ value: c.name, label: c.name }))]}
             />
             {categoriesQuery.isError && (
-              <p className="mt-1 text-xs text-[var(--color-danger)]">Categories unavailable — vehicle will be Unallocated.</p>
+              <p className="mt-1 text-xs text-[var(--status-danger-fg)]">Categories unavailable — vehicle will be Unallocated.</p>
             )}
           </div>
         )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { capacityState } from './capacity';
+import { CspSpan } from '@/components/security/Csp';
 
 const FILL: Record<ReturnType<typeof capacityState>['tone'], string> = {
   neutral: 'bg-neutral-400',
@@ -40,7 +41,7 @@ export default function CapacityBar({
         aria-valuenow={count}
         className="block h-1 w-16 overflow-hidden rounded-xs bg-neutral-200"
       >
-        <span className={`block h-full rounded-xs ${FILL[tone]}`} style={{ width: `${pct}%` }} />
+        <CspSpan className={`block h-full rounded-xs ${FILL[tone]}`} style={{ width: `${pct}%` }} />
       </span>
       <span className={`whitespace-nowrap text-sm tabular-nums ${tone === 'danger' ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}>
         {count}/{max}{note && ` · ${note}`}

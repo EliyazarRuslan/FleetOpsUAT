@@ -32,7 +32,7 @@ export default function EditorHeader({ e }: { e: StatementEditor }) {
     <header className="flex flex-col gap-3">
       <Link
         href={caseHref(e.caseId)}
-        className="interactive w-fit rounded text-sm font-semibold text-charcoal underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+        className="interactive w-fit rounded text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
       >
         ← Back to the case
       </Link>
@@ -49,13 +49,13 @@ export default function EditorHeader({ e }: { e: StatementEditor }) {
         </div>
       </div>
       {e.draft.save.state === 'conflict' && (
-        <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[var(--color-danger)] p-3 text-sm text-charcoal">
+        <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[var(--color-danger)] p-3 text-sm text-ink">
           <span>{e.draft.save.message}</span>
           <Button size="sm" variant="command" onClick={e.draft.reload}>Reload</Button>
         </div>
       )}
       {e.draft.save.state === 'error' && (
-        <p role="alert" className="m-0 text-sm text-[var(--color-danger)]">{e.draft.save.message} Use Retry, or keep editing — it tries again.</p>
+        <p role="alert" className="m-0 text-sm text-[var(--status-danger-fg)]">{e.draft.save.message} Use Retry, or keep editing — it tries again.</p>
       )}
       {e.viewOnly && !e.locked && (
         <p role="status" className="m-0 text-sm text-neutral-700">You don&apos;t have permission to fill statements — view only.</p>

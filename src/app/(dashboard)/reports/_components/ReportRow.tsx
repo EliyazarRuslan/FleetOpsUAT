@@ -17,7 +17,7 @@ interface ReportRowProps {
 function ReportText({ report }: { report: ReportMeta }) {
   return (
     <>
-      <span className="block truncate text-base font-medium text-charcoal">{report.label}</span>
+      <span className="block truncate text-base font-medium text-ink">{report.label}</span>
       <span className="block truncate text-sm text-neutral-500" title={report.description}>
         {report.description}
       </span>

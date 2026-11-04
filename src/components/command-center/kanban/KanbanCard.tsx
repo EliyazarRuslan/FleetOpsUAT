@@ -45,10 +45,10 @@ export default function KanbanCard({ job: j, columnLabel, sourceKey, draggable, 
         type="button"
         onClick={() => onClick?.(j.id)}
         aria-label={`${j.vehicleNumber || 'Unknown vehicle'}${j.company ? ` — ${j.company}` : ''} (${columnLabel})`}
-        className="interactive w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-left transition-colors hover:border-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="interactive w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-left transition-colors hover:border-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <div className="flex items-start justify-between gap-2">
-          <p className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{j.vehicleNumber || '—'}</p>
+          <p className="whitespace-nowrap text-sm font-medium tabular-nums text-ink">{j.vehicleNumber || '—'}</p>
           <StatusBadge status={j.status} size="sm" />
         </div>
         {j.company && <p className="mt-1 truncate text-xs text-neutral-600" title={j.company}>{j.company}</p>}

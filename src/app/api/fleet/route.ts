@@ -10,6 +10,7 @@ import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
 import { requireModuleCreate } from '@/server/accessControl';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { loadCceNormalizer, loadSalesmanNormalizer } from '@/server/imports/nameNormalization';
+import { FLEET_LISTING_SORTABLE } from '@/lib/fleetListingSort';
 import { buildListingFilter } from './listingFilters';
 
 const WS_ACTIVE_STATUSES = ['COMPLETED', 'CANCELLED'];
@@ -59,16 +60,6 @@ async function syncWorkshopJobFromOperations(
   }
 }
 
-const SORTABLE: Record<string, string> = {
-  vehicleNumber: 'vehicle_no',
-  customerName: 'customer_name',
-  model: 'model',
-  cceOwner: 'cce_customer',
-  backupCce: 'backup_cce',
-  salesman: 'salesman',
-  servicingOverdue: 'servicing_overdue',
-};
-
 const VEHICLE_SYNC_COLS: Record<string, string> = {
   cceOwner: 'cce_owner',
   backupCce: 'backup_owner',
@@ -92,7 +83,9 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit;
 
     // Whitelisted sort (column-injection safe). Defaults to vehicle_no ASC.
-    const sortCol = SORTABLE[url.searchParams.get('sort') ?? ''] ?? 'vehicle_no';
+    // Own keys only: a prototype name (e.g. "constructor") must not resolve to a column.
+    const sortParam = url.searchParams.get('sort') ?? '';
+    const sortCol = Object.hasOwn(FLEET_LISTING_SORTABLE, sortParam) ? FLEET_LISTING_SORTABLE[sortParam] : 'vehicle_no';
     const sortDir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
     const orderBy = sortCol === 'vehicle_no'
       ? `vehicle_no ${sortDir}`

@@ -55,7 +55,7 @@ export default function IncentivesScreen() {
           <>
             <Link
               href={`/management-dashboard?tab=incentives&month=${month}`}
-              className="interactive rounded-sm text-sm font-medium text-charcoal underline-offset-2 hover:text-[var(--color-primary-accessible)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              className="interactive rounded-sm text-sm font-medium text-ink underline-offset-2 hover:text-[var(--color-primary-accessible)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               Open Management Dashboard
             </Link>

@@ -33,7 +33,7 @@ export default function FormField({
       <FieldLabel label={label} unit={unit} required={required} htmlFor={htmlFor} id={labelId} />
       {children}
       {error ? (
-        <p className="text-xs text-[var(--color-danger)]" role="alert">{error}</p>
+        <p className="text-xs text-[var(--status-danger-fg)]" role="alert">{error}</p>
       ) : hint ? (
         <p className="text-xs text-neutral-500">{hint}</p>
       ) : null}

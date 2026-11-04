@@ -55,14 +55,14 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="text-xs font-semibold text-charcoal">Workshop history</h4>
+        <h4 className="text-xs font-semibold text-ink">Workshop history</h4>
         {rows.length > 0 && <span className="text-xs text-neutral-400">{rows.length} visit{rows.length !== 1 ? 's' : ''}</span>}
       </div>
 
       {isLoading ? (
         <div className="flex justify-center py-4"><Spinner size="sm" /></div>
       ) : isError ? (
-        <p className="text-xs text-red-600">Failed to load history</p>
+        <p className="text-xs text-[var(--status-danger-fg)]">Failed to load history</p>
       ) : rows.length === 0 ? (
         <p className="text-xs text-neutral-400">No workshop visits recorded.</p>
       ) : (
@@ -72,11 +72,11 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
             return (
               <li
                 key={j.id}
-                className={`rounded-lg border p-2.5 ${active ? 'border-[var(--color-primary)]/40 bg-[var(--color-primary-50)]' : 'border-neutral-200 bg-white'}`}
+                className={`rounded-lg border p-2.5 ${active ? 'border-[var(--color-primary)]/40 bg-[var(--color-primary-50)]' : 'border-neutral-200 bg-surface-raised'}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-sm font-semibold text-charcoal">{j.workshopName}</span>
+                    <span className="text-sm font-semibold text-ink">{j.workshopName}</span>
                     <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-neutral-500">
                       <span>{j.repairType?.replace(/_/g, ' ')}</span>
                       {j.workOrderNumber && <span>WO #{j.workOrderNumber}</span>}

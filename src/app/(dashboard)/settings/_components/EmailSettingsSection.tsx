@@ -32,7 +32,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div className="space-y-1">
       <p className="text-xs font-semibold uppercase tracking-section text-neutral-400">{label}</p>
-      <div className="text-sm text-charcoal">{children}</div>
+      <div className="text-sm text-ink">{children}</div>
     </div>
   );
 }
@@ -40,7 +40,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /** Green dot + label for "Configured" / boolean states. */
 function StatusValue({ ok, label }: { ok: boolean; label?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${ok ? 'text-emerald-700' : 'text-neutral-500'}`}>
+    <span className={`inline-flex items-center gap-1.5 ${ok ? 'text-[var(--status-success-fg)]' : 'text-neutral-500'}`}>
       <span className={`size-1.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-neutral-300'}`} aria-hidden />
       {label ?? (ok ? 'Configured' : 'Not configured')}
     </span>
@@ -52,7 +52,7 @@ function CardHead({ eyebrow, title, description }: { eyebrow: string; title: str
   return (
     <div>
       <p className="text-xs font-semibold uppercase tracking-section text-neutral-400">{eyebrow}</p>
-      <h3 className="mt-0.5 text-base font-semibold text-charcoal">{title}</h3>
+      <h3 className="mt-0.5 text-base font-semibold text-ink">{title}</h3>
       <p className="mt-1 text-xs text-neutral-500">{description}</p>
     </div>
   );
@@ -71,7 +71,7 @@ function EmailOffBanner({ cfg }: { cfg: EmailSettings | undefined }) {
       </svg>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-[var(--status-warning-fg)]">Outbound email is off</p>
-        <p className="mt-0.5 text-xs text-charcoal">
+        <p className="mt-0.5 text-xs text-ink">
           FleetOps is not sending any email, and test sends are blocked. To turn it on, set the SMTP host, user and
           password in the server environment, then restart the app.
         </p>
@@ -124,7 +124,7 @@ export default function EmailSettingsSection() {
       description="Outbound mailer configuration for FleetOps. Sensitive values are managed via server environment variables."
     >
       {isLoading && <p className="text-sm text-neutral-500">Loading mailer status…</p>}
-      {isError && <p className="text-sm text-red-600">Failed to load email settings.</p>}
+      {isError && <p className="text-sm text-[var(--status-danger-fg)]">Failed to load email settings.</p>}
 
       <EmailOffBanner cfg={cfg} />
 
@@ -138,7 +138,7 @@ export default function EmailSettingsSection() {
                 title="Mailer Status"
                 description="Current outbound transport and sender identity exposed by the server runtime."
               />
-              <span className="inline-flex items-center gap-2 rounded-sm border border-neutral-200 bg-white px-3 py-1.5 text-sm shrink-0">
+              <span className="inline-flex items-center gap-2 rounded-sm border border-neutral-200 bg-surface-raised px-3 py-1.5 text-sm shrink-0">
                 <span className="text-xs font-semibold uppercase tracking-section text-neutral-400">State</span>
                 <StatusValue ok={cfg.enabled} label={cfg.enabled ? 'Enabled' : 'Disabled'} />
               </span>
@@ -197,12 +197,12 @@ export default function EmailSettingsSection() {
                 onChange={(e) => setTestTo(e.target.value)}
                 placeholder="recipient@example.com"
                 disabled={!cfg.enabled || testMutation.isPending}
-                className="flex-1 rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50"
+                className="flex-1 rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-neutral-50"
               />
               <button
                 type="submit"
                 disabled={!cfg.enabled || testMutation.isPending}
-                className="shrink-0 rounded-md bg-charcoal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-charcoal/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="shrink-0 rounded-md bg-inverse px-4 py-2 text-sm font-medium text-on-inverse transition-colors hover:bg-inverse/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {testMutation.isPending ? 'Sending…' : 'Send test email'}
               </button>

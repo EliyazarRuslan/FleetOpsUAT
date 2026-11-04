@@ -22,6 +22,7 @@
 import { readWorkbook, rowsToObjects, writeWorkbook } from '@/lib/spreadsheet';
 import { getPool, sql } from '@/lib/db';
 import { cleanCellText, withoutSpreadsheetError } from '@/lib/spreadsheetErrors';
+import { toIsoDateDayFirst } from '@/lib/format/sheetDate';
 import { loadCceNormalizer, loadSalesmanNormalizer, type NameNormalizer } from './nameNormalization';
 
 export type TargetFieldType = 'text' | 'date' | 'yesno' | 'number';
@@ -200,17 +201,22 @@ function manualServicingKeepPredicate(writeCols: readonly string[]): string {
 /** Trimmed text; blank, "NULL" and spreadsheet error literals ("#N/A") → null. */
 const s = cleanCellText;
 
-function toIsoDate(v: unknown): string | null {
-  if (v === null || v === undefined) return null;
-  if (v instanceof Date) {
-    if (Number.isNaN(v.getTime())) return null;
-    return v.toISOString().slice(0, 10);
-  }
-  const str = String(v).trim();
-  if (str === '' || str.toUpperCase() === 'NULL') return null;
-  const d = new Date(str);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toISOString().slice(0, 10);
+/**
+ * A date cell → 'yyyy-MM-dd', read day-first and timezone-safe (see
+ * sheetDate.ts). Text that is not a whole, real date ("TBC", "Mar 2024",
+ * "31/02/2026") comes back as `unparsed`: the caller keeps the raw text and
+ * reports the cell instead of writing a guessed or shifted date.
+ */
+type DateCell = { value: string | null; unparsed: boolean };
+
+/** Every date column on fc_fleet_listing is NVARCHAR(100). */
+const DATE_TEXT_MAX = 100;
+
+function toDateCell(v: unknown, maxLength = DATE_TEXT_MAX): DateCell {
+  const iso = toIsoDateDayFirst(v, { allowSerial: true });
+  if (iso) return { value: iso, unparsed: false };
+  const raw = s(v);
+  return raw ? { value: raw.slice(0, maxLength), unparsed: true } : { value: null, unparsed: false };
 }
 
 /** Coerce a spreadsheet truthiness/Yes-No into the canonical "Yes"/"No". */
@@ -243,7 +249,7 @@ function coerce(type: TargetFieldType, raw: unknown): string | null {
   const value = withoutSpreadsheetError(raw);
   switch (type) {
     case 'date':
-      return toIsoDate(value);
+      return toDateCell(value).value;
     case 'yesno':
       return yesNo(value);
     case 'number':
@@ -542,6 +548,20 @@ export interface CommitResult {
   normalizedNames: number;
   /** Plates whose manual Last Servicing correction outranked the sheet's figure. */
   keptManualServicing: string[];
+  /**
+   * Date cells that were not a whole, real date ("TBC", "Mar 2024",
+   * "31/02/2026"). Their text is stored as written — never a guessed date.
+   * `unparsedDates` lists the first MAX_ROW_ERRORS; the count is the total.
+   */
+  unparsedDateCount: number;
+  unparsedDates: UnparsedDateCell[];
+}
+
+export interface UnparsedDateCell {
+  /** Spreadsheet row number (header is row 1). */
+  row: number;
+  field: string;
+  value: string;
 }
 
 /**
@@ -586,12 +606,16 @@ export async function commitUpload(
       syncedVehicles: 0,
       normalizedNames: 0,
       keptManualServicing: [],
+      unparsedDateCount: 0,
+      unparsedDates: [],
     };
   }
 
   const normalizers = await loadNormalizers();
   let skipped = 0;
   let normalizedNames = 0;
+  let unparsedDateCount = 0;
+  const unparsedDates: UnparsedDateCell[] = [];
 
   // Build coerced + roster-standardized records in memory. Duplicate plates:
   // the LAST sheet row wins (same net result as the old per-row upsert loop).
@@ -612,7 +636,16 @@ export async function commitUpload(
 
     const record: Record<string, string | null> = {};
     for (const { header, key } of pairs) {
-      record[key] = coerce(TARGET_TYPE_BY_KEY[key], row[header]);
+      if (TARGET_TYPE_BY_KEY[key] !== 'date') {
+        record[key] = coerce(TARGET_TYPE_BY_KEY[key], row[header]);
+        continue;
+      }
+      const cell = toDateCell(withoutSpreadsheetError(row[header]), COLUMN_SQL[key]?.length);
+      record[key] = cell.value;
+      if (cell.unparsed && cell.value) {
+        unparsedDateCount++;
+        if (unparsedDates.length < MAX_ROW_ERRORS) unparsedDates.push({ row: rowNum, field: key, value: cell.value });
+      }
     }
     record.vehicle_no = plate;
 
@@ -633,7 +666,7 @@ export async function commitUpload(
 
   const records = Array.from(recordByPlate.values());
   if (records.length === 0) {
-    return { created: 0, updated: 0, skipped, errors, syncedVehicles: 0, normalizedNames, keptManualServicing: [] };
+    return { created: 0, updated: 0, skipped, errors, syncedVehicles: 0, normalizedNames, keptManualServicing: [], unparsedDateCount, unparsedDates };
   }
 
   // Classify new vs update up front (the set-based MERGE below has no
@@ -731,10 +764,15 @@ export async function commitUpload(
       syncedVehicles: 0,
       normalizedNames,
       keptManualServicing: [],
+      unparsedDateCount,
+      unparsedDates,
     };
   }
 
-  return { created, updated, skipped, errors, syncedVehicles, normalizedNames, keptManualServicing };
+  return {
+    created, updated, skipped, errors, syncedVehicles, normalizedNames, keptManualServicing,
+    unparsedDateCount, unparsedDates,
+  };
 }
 
 // ── Template ─────────────────────────────────────────────────────────────────

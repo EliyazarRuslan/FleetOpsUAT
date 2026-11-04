@@ -36,11 +36,11 @@ function ReadingRow({ r }: { r: ReadingView }) {
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-charcoal">
+        <p className="text-xs font-semibold text-ink">
           {who} <span className="font-normal text-neutral-500">· {point}</span>
           {r.vehicleNo && <span className="ml-1 tabular-nums text-xs text-neutral-500">{r.vehicleNo}</span>}
         </p>
-        <p className="tabular-nums text-xs text-charcoal">
+        <p className="tabular-nums text-xs text-ink">
           {formatKm(r.odometer)} km <span className="text-neutral-300">·</span>{' '}
           {r.energy === 'EV' ? 'Battery ' : 'Fuel '}
           {formatEnergy(r)}
@@ -48,7 +48,7 @@ function ReadingRow({ r }: { r: ReadingView }) {
         <p className="text-xs text-neutral-500">
           {[r.capturedBy, fmtDateTime(r.capturedAt)].filter(Boolean).join(' · ')}
           {stale && (
-            <span className="ml-1.5 rounded-sm bg-[var(--color-warning)]/10 px-1 py-px font-bold text-[var(--color-warning)]">
+            <span className="ml-1.5 rounded-sm bg-[var(--color-warning)]/10 px-1 py-px font-bold text-[var(--status-warning-fg)]">
               Old photo
             </span>
           )}
@@ -80,9 +80,9 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
   return (
     <div>
       <span className="field-label text-xs font-semibold text-neutral-400">Dashboard checks</span>
-      <div className="mt-1.5 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-1">
+      <div className="mt-1.5 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 py-1">
         {isLoading && <p className="py-2 text-xs text-neutral-400">Loading…</p>}
-        {isError && <p className="py-2 text-xs text-[var(--color-danger)]">Could not load dashboard checks.</p>}
+        {isError && <p className="py-2 text-xs text-[var(--status-danger-fg)]">Could not load dashboard checks.</p>}
         {!isLoading && !isError && readings.length === 0 && (
           <p className="py-2 text-xs text-neutral-400">No dashboard checks filed yet.</p>
         )}
@@ -94,7 +94,7 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
           </ul>
         )}
         {usage && (
-          <p className="border-t border-[var(--color-warm-border)] py-2 text-xs font-semibold text-charcoal">
+          <p className="border-t border-[var(--color-warm-border)] py-2 text-xs font-semibold text-ink">
             Replacement on loan: {formatKm(usage.km)} km driven{usage.energy ? ` · ${usage.energy}` : ''}
           </p>
         )}

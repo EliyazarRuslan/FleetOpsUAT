@@ -1,18 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { configuredChatProvider, runAssistantChat } from '@/server/chatLlm';
+import { AiProviderCallError, runAssistantChat } from '@/server/chatLlm';
+import { resolveAiTarget } from '@/server/ai/providerResolver';
+import { aiNotConfiguredResponse } from '@/server/ai/notConfigured';
+import { assistantSqlToolEnabled } from '@/server/chatTools';
+import { parseChatRequest } from '@/server/chatRequest';
 
 import { TENANT } from '@/lib/tenant';
-const messageSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.string().min(1).max(4000),
-});
 
-const requestSchema = z.object({
-  messages: z.array(messageSchema).min(1).max(40),
-});
+/** Data-discovery guidance; the SQL tools are only described when the kill switch leaves them on. */
+function dataDiscoveryRules(): string {
+  if (!assistantSqlToolEnabled()) {
+    return '- Use the fast-path tools (get_detailing_jobs, get_open_breakdowns, get_fleet_summary, lookup_vehicle). If they cannot answer, say the data is not available in chat and name the page where the user can find it.';
+  }
+  return `- Fast paths first (get_detailing_jobs, get_open_breakdowns, get_fleet_summary, lookup_vehicle). For anything else, explore the database yourself: list_tables → describe_table → query_database (read-only SELECT, 100-row cap).
+- Useful tables: fc_fleet_listing (fleet master: customer, model, workshop, CCE columns), fc_detailing_jobs (Command Center schedule), fc_replacement_pool + fc_replacement_events + fc_vehicle_availability (replacements), fc_accident_cases, fc_call_intakes, breakdown_cases, fc_customer_bills, fc_cce_users (CCE staff), fc_cce_assignments (CCE-to-customer mapping).`;
+}
 
 function buildSystemPrompt(): string {
   const now = new Date();
@@ -29,8 +33,7 @@ Scope of help:
 
 Data rules:
 - ALWAYS use a tool when the question involves live jobs, schedules, breakdowns, vehicles, staff assignments, rentals, bills, accidents, or utilization — never guess or invent plates, jobs, or numbers.
-- Fast paths first (get_detailing_jobs, get_open_breakdowns, get_fleet_summary, lookup_vehicle). For anything else, explore the database yourself: list_tables → describe_table → query_database (read-only SELECT, 100-row cap).
-- Useful tables: fc_fleet_listing (fleet master: customer, model, workshop, CCE columns), fc_detailing_jobs (Command Center schedule), fc_replacement_pool + fc_replacement_events + fc_vehicle_availability (replacements), fc_accident_cases, fc_call_intakes, breakdown_cases, fc_customer_bills, fc_cce_users (CCE staff), fc_cce_assignments (CCE-to-customer mapping).
+${dataDiscoveryRules()}
 - Search names with LIKE '%name%' (casing/spacing varies).
 - Quote what the tools return; if a query returns nothing, say so plainly.
 - "Urgent" maps to breakdown cases with urgency URGENT and severity; the detailing schedule has no urgency flag — check breakdowns for urgency questions.
@@ -62,26 +65,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!configuredChatProvider()) {
+    // Size-capped, strict parse before any provider work (413 / 400).
+    const parsed = await parseChatRequest(request);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status });
+    }
+
+    const resolved = await resolveAiTarget('ops_assistant');
+    if (resolved.kind === 'unconfigured') {
+      return aiNotConfiguredResponse(user, 'fleetops');
+    }
+    if (resolved.kind === 'assignment-error') {
+      // An explicit assignment that cannot be used never falls back to env.
+      const name = resolved.providerName ? ` "${resolved.providerName}"` : '';
       return NextResponse.json(
-        { success: false, error: 'Chat service not configured' },
+        {
+          success: false,
+          error: `The Operations Assistant's AI provider${name} cannot be used: ${resolved.problem} Ask an administrator to check Settings → AI Providers.`,
+        },
         { status: 503 },
       );
     }
 
-    const body = await request.json().catch(() => null);
-    const parsed = requestSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid request body' },
-        { status: 400 },
-      );
-    }
-
-    const { reply, usage } = await runAssistantChat({
-      system: buildSystemPrompt(),
-      messages: parsed.data.messages,
-    });
+    const { reply, usage } = await runAssistantChat(
+      { system: buildSystemPrompt(), messages: parsed.messages },
+      resolved.target,
+    );
 
     return NextResponse.json({
       success: true,
@@ -90,6 +99,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    if (error instanceof AiProviderCallError) {
+      // Already logged (redacted) by chatLlm; no retry against env or another provider.
+      return NextResponse.json({ success: false, error: error.message }, { status: 502 });
     }
     console.error('[chat] Error:', error);
     return NextResponse.json(

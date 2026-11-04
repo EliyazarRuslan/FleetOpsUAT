@@ -28,7 +28,7 @@ export interface PaginationProps {
 }
 
 const cellBase =
-  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 function Chevron({ d }: { d: string }) {
   return (
@@ -62,7 +62,7 @@ function PageButtons({ page, pageCount, onPage }: Pick<PaginationProps, 'page' |
         className={cn(
           cellBase,
           current
-            ? 'border border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-charcoal'
+            ? 'border border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-ink'
             : 'text-neutral-600 hover:bg-neutral-50',
         )}
       >

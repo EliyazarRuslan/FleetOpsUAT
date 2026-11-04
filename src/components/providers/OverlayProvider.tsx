@@ -4,7 +4,7 @@
  * OverlayProvider — mutually-exclusive overlay coordinator.
  *
  * Tracks a single active overlay across the app so that opening one
- * (chat bubble, account menu, backlog drawer, etc.) automatically
+ * (account menu, theme picker, search, etc.) automatically
  * signals the others to close. Consumers keep their own local state
  * for rendering; this context is coordination-only.
  */

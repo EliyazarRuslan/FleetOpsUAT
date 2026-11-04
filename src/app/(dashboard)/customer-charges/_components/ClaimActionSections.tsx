@@ -141,8 +141,8 @@ export function RejectSection({
   onConfirm: () => void;
 }) {
   return (
-    <section className="rounded-xl border border-red-200 bg-red-50/50 p-4">
-      <h4 className="label-section text-red-700">Reject claim</h4>
+    <section className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50 p-4">
+      <h4 className="label-section text-[var(--status-danger-fg)]">Reject claim</h4>
       <p className="mt-1 text-sm text-neutral-600">
         Provide a reason. This is shown to the claimant and is a terminal status.
       </p>
@@ -206,7 +206,7 @@ export function ApprovedSection({
       {promotedChargeId ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-neutral-600">Charge created:</span>
-          <span className="font-semibold tabular-nums text-neutral-800">{promotedChargeId}</span>
+          <span className="font-semibold tabular-nums text-ink">{promotedChargeId}</span>
           <Link
             href="/customer-charges"
             className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"
@@ -246,14 +246,14 @@ export function TerminalSection({ claim }: { claim: CustomerClaimDto }) {
         )}
       </div>
       {claim.status === 'REJECTED' && claim.rejectionReason && (
-        <p className="mt-2 text-xs text-red-700">
+        <p className="mt-2 text-xs text-[var(--status-danger-fg)]">
           <span className="font-semibold">Reason:</span> {claim.rejectionReason}
         </p>
       )}
       {claim.status === 'BILLED' && claim.chargeId && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-neutral-600">Charge:</span>
-          <span className="font-semibold tabular-nums text-neutral-800">{claim.chargeId}</span>
+          <span className="font-semibold tabular-nums text-ink">{claim.chargeId}</span>
           <Link
             href="/customer-charges"
             className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"

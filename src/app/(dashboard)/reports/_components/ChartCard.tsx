@@ -18,7 +18,7 @@ export default function ChartCard({ title, caption, span, children }: ChartCardP
   return (
     <figure className={`card flex min-w-0 flex-col overflow-hidden ${SPAN_CLASS[span]}`}>
       <figcaption className="flex min-w-0 items-baseline justify-between gap-3 border-b border-[var(--color-warm-border)] px-5 py-3">
-        <h3 className="min-w-0 truncate text-sm font-semibold text-charcoal" title={title}>
+        <h3 className="min-w-0 truncate text-sm font-semibold text-ink" title={title}>
           {title}
         </h3>
         {caption && <span className="shrink-0 text-xs text-neutral-500">{caption}</span>}

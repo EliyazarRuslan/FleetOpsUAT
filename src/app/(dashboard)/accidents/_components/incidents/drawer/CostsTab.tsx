@@ -29,7 +29,7 @@ function RemoveCostDialog({ line, loading, error, onClose, onConfirm }: { line: 
       variant="danger"
       loading={loading}
     >
-      {error && <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{error}</p>}
     </ConfirmDialog>
   );
 }
@@ -68,7 +68,7 @@ export default function CostsTab({ detail, caseId, canDo, refresh }: IncidentTab
           ? <Button variant="primary" size="sm" onClick={() => openForm({})}>Add line</Button>
           : <p className="text-xs text-neutral-500">{NO_PERMISSION}</p>}
       </div>
-      {write.error && !editing && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+      {write.error && !editing && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       {lines.length === 0
         ? <EmptyState compact title="No cost lines yet" description={canEdit ? 'Add repair, towing or excess amounts as they come in.' : undefined} />
         : <CostLinesTable lines={lines} busyId={write.busy} onEdit={canEdit ? (line) => openForm({ line }) : undefined} onRemove={canEdit ? (line) => { write.clearError(); setRemoving(line); } : undefined} />}

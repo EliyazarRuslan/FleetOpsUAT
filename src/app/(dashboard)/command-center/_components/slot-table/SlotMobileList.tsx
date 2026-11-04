@@ -12,6 +12,7 @@ import MobileJobFields from './MobileJobFields';
 import ReorderHandle from './ReorderHandle';
 import type { SlotReorderApi } from '../../_lib/useSlotReorder';
 import { disabledReasonOf } from '../../_lib/slotReorderState';
+import { CspDiv } from '@/components/security/Csp';
 
 interface SlotMobileListProps {
   slotKey: string;
@@ -36,7 +37,7 @@ function CardSummary({ job: j, expanded }: { job: DetailingJob; expanded: boolea
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{s(j.vehicleNumber) || '—'}</p>
+            <p className="whitespace-nowrap text-sm font-medium tabular-nums text-ink">{s(j.vehicleNumber) || '—'}</p>
             {task && <StatusBadge tone={task === 'DONE' ? 'success' : 'warning'} size="sm">{task === 'DONE' ? 'Done' : 'To do'}</StatusBadge>}
           </div>
           <p className="mt-0.5 truncate text-xs text-neutral-500">
@@ -73,7 +74,7 @@ export default function SlotMobileList(props: SlotMobileListProps) {
         const expanded = expandedId === j.id;
         const order = reorder?.row(j, index);
         return (
-          <div
+          <CspDiv
             key={j.id}
             data-reorder-unit={j.id}
             style={order?.style}
@@ -105,7 +106,7 @@ export default function SlotMobileList(props: SlotMobileListProps) {
                 onAssign={() => onAssign(j)}
               />
             )}
-          </div>
+          </CspDiv>
         );
       })}
     </div>

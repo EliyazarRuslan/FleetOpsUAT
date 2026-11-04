@@ -1,0 +1,117 @@
+/* Saved table views — resizable fixed-layout tables (src/lib/tableViews).
+   Widths come from one nonced class per useTableViews instance (useCspStyle;
+   the Command Center's slot tables share one) that sets --fc-rt-w and
+   --fc-cw-N in px; no inline style attributes. A drag preview writes only
+   those validated px properties through the CSSOM (widthVars.ts). The static
+   column classes match MAX_COLUMNS (asserted by src/lib/tableViews/widthVars.test.ts). */
+
+.fc-rt {
+  table-layout: fixed;
+  width: var(--fc-rt-w, 100%);
+  min-width: 100%;
+}
+
+.fc-rt > thead > tr > th,
+.fc-rt > tbody > tr > td {
+  overflow-x: clip;
+  overflow-wrap: anywhere;
+}
+
+.fc-rt > thead > tr > th {
+  position: relative;
+}
+
+/* Hit area at the header's right edge; the 2px rule shows on hover/focus. */
+.fc-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+
+.fc-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  right: 5px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-warm-border);
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.fc-rt > thead > tr > th:hover .fc-resize-handle::after {
+  opacity: 1;
+}
+
+.fc-resize-handle:hover::after,
+.fc-resize-handle:focus-visible::after,
+.fc-resize-handle[data-dragging="true"]::after {
+  opacity: 1;
+  background: var(--color-primary);
+}
+
+.fc-resize-handle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Set on <html> through classList while a drag is in progress. */
+.fc-is-resizing,
+.fc-is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-resize-handle::after {
+    transition: none;
+  }
+}
+
+.fc-cw-0 { width: var(--fc-cw-0); min-width: var(--fc-cw-0); max-width: var(--fc-cw-0); }
+.fc-cw-1 { width: var(--fc-cw-1); min-width: var(--fc-cw-1); max-width: var(--fc-cw-1); }
+.fc-cw-2 { width: var(--fc-cw-2); min-width: var(--fc-cw-2); max-width: var(--fc-cw-2); }
+.fc-cw-3 { width: var(--fc-cw-3); min-width: var(--fc-cw-3); max-width: var(--fc-cw-3); }
+.fc-cw-4 { width: var(--fc-cw-4); min-width: var(--fc-cw-4); max-width: var(--fc-cw-4); }
+.fc-cw-5 { width: var(--fc-cw-5); min-width: var(--fc-cw-5); max-width: var(--fc-cw-5); }
+.fc-cw-6 { width: var(--fc-cw-6); min-width: var(--fc-cw-6); max-width: var(--fc-cw-6); }
+.fc-cw-7 { width: var(--fc-cw-7); min-width: var(--fc-cw-7); max-width: var(--fc-cw-7); }
+.fc-cw-8 { width: var(--fc-cw-8); min-width: var(--fc-cw-8); max-width: var(--fc-cw-8); }
+.fc-cw-9 { width: var(--fc-cw-9); min-width: var(--fc-cw-9); max-width: var(--fc-cw-9); }
+.fc-cw-10 { width: var(--fc-cw-10); min-width: var(--fc-cw-10); max-width: var(--fc-cw-10); }
+.fc-cw-11 { width: var(--fc-cw-11); min-width: var(--fc-cw-11); max-width: var(--fc-cw-11); }
+.fc-cw-12 { width: var(--fc-cw-12); min-width: var(--fc-cw-12); max-width: var(--fc-cw-12); }
+.fc-cw-13 { width: var(--fc-cw-13); min-width: var(--fc-cw-13); max-width: var(--fc-cw-13); }
+.fc-cw-14 { width: var(--fc-cw-14); min-width: var(--fc-cw-14); max-width: var(--fc-cw-14); }
+.fc-cw-15 { width: var(--fc-cw-15); min-width: var(--fc-cw-15); max-width: var(--fc-cw-15); }
+.fc-cw-16 { width: var(--fc-cw-16); min-width: var(--fc-cw-16); max-width: var(--fc-cw-16); }
+.fc-cw-17 { width: var(--fc-cw-17); min-width: var(--fc-cw-17); max-width: var(--fc-cw-17); }
+.fc-cw-18 { width: var(--fc-cw-18); min-width: var(--fc-cw-18); max-width: var(--fc-cw-18); }
+.fc-cw-19 { width: var(--fc-cw-19); min-width: var(--fc-cw-19); max-width: var(--fc-cw-19); }
+.fc-cw-20 { width: var(--fc-cw-20); min-width: var(--fc-cw-20); max-width: var(--fc-cw-20); }
+.fc-cw-21 { width: var(--fc-cw-21); min-width: var(--fc-cw-21); max-width: var(--fc-cw-21); }
+.fc-cw-22 { width: var(--fc-cw-22); min-width: var(--fc-cw-22); max-width: var(--fc-cw-22); }
+.fc-cw-23 { width: var(--fc-cw-23); min-width: var(--fc-cw-23); max-width: var(--fc-cw-23); }
+.fc-cw-24 { width: var(--fc-cw-24); min-width: var(--fc-cw-24); max-width: var(--fc-cw-24); }
+.fc-cw-25 { width: var(--fc-cw-25); min-width: var(--fc-cw-25); max-width: var(--fc-cw-25); }
+.fc-cw-26 { width: var(--fc-cw-26); min-width: var(--fc-cw-26); max-width: var(--fc-cw-26); }
+.fc-cw-27 { width: var(--fc-cw-27); min-width: var(--fc-cw-27); max-width: var(--fc-cw-27); }
+.fc-cw-28 { width: var(--fc-cw-28); min-width: var(--fc-cw-28); max-width: var(--fc-cw-28); }
+.fc-cw-29 { width: var(--fc-cw-29); min-width: var(--fc-cw-29); max-width: var(--fc-cw-29); }
+.fc-cw-30 { width: var(--fc-cw-30); min-width: var(--fc-cw-30); max-width: var(--fc-cw-30); }
+.fc-cw-31 { width: var(--fc-cw-31); min-width: var(--fc-cw-31); max-width: var(--fc-cw-31); }
+.fc-cw-32 { width: var(--fc-cw-32); min-width: var(--fc-cw-32); max-width: var(--fc-cw-32); }
+.fc-cw-33 { width: var(--fc-cw-33); min-width: var(--fc-cw-33); max-width: var(--fc-cw-33); }
+.fc-cw-34 { width: var(--fc-cw-34); min-width: var(--fc-cw-34); max-width: var(--fc-cw-34); }
+.fc-cw-35 { width: var(--fc-cw-35); min-width: var(--fc-cw-35); max-width: var(--fc-cw-35); }
+.fc-cw-36 { width: var(--fc-cw-36); min-width: var(--fc-cw-36); max-width: var(--fc-cw-36); }
+.fc-cw-37 { width: var(--fc-cw-37); min-width: var(--fc-cw-37); max-width: var(--fc-cw-37); }
+.fc-cw-38 { width: var(--fc-cw-38); min-width: var(--fc-cw-38); max-width: var(--fc-cw-38); }
+.fc-cw-39 { width: var(--fc-cw-39); min-width: var(--fc-cw-39); max-width: var(--fc-cw-39); }

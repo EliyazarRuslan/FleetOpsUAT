@@ -90,7 +90,7 @@ function RemoveButton({ url, n, removing, onRemove }: { url: string; n: number; 
       disabled={removing}
       aria-label={`Remove attachment ${n}`}
       title="Remove attachment"
-      className={`interactive absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-charcoal text-white shadow hover:bg-[var(--color-danger)] disabled:cursor-default ${FOCUS}`}
+      className={`interactive absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-inverse text-on-inverse shadow hover:bg-[var(--color-danger)] disabled:cursor-default ${FOCUS}`}
     >
       <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

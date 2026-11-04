@@ -48,8 +48,8 @@ function EventRow({ event }: { event: CaseHistoryEvent }) {
   const meta = [fmtDateTime(event.at, 'Time not recorded'), event.actor ? `by ${event.actor}` : null].filter(Boolean).join(' · ');
   return (
     <li className="relative">
-      <span aria-hidden className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-white ${DOT[event.tone]}`} />
-      <p className="text-sm font-semibold leading-snug text-charcoal">{event.title}</p>
+      <span aria-hidden className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-surface-raised ${DOT[event.tone]}`} />
+      <p className="text-sm font-semibold leading-snug text-ink">{event.title}</p>
       {event.detail && <p className="break-words text-xs text-neutral-600">{event.detail}</p>}
       <p className="text-xs tabular-nums text-neutral-500">{meta}</p>
     </li>

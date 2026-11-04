@@ -111,7 +111,7 @@ export default function AddressFields({ idPrefix, address, onAddressChange, inpu
             id={`${idPrefix}-address-suggestions`}
             role="listbox"
             aria-label="Address suggestions"
-            className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
+            className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-neutral-200 bg-surface-raised py-1 shadow-lg"
           >
             {suggestions.map((sugg) => (
               <li key={`${sugg.postal}-${sugg.address}`}>

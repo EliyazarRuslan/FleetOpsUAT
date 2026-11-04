@@ -3,7 +3,8 @@
 import type React from 'react';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the dashboard's primary content; lazy loading would just delay above-the-fold render with a skeleton flash
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import EmptyState from '@/components/ui/EmptyState';
 import StatCard from '@/components/ui/StatCard';
 import { CHART, CAT_PALETTE, seriesColor } from '@/components/charts/chart-tokens';
@@ -30,7 +31,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const TICK = { fontSize: 12, fill: CHART.text };
-const CARD = 'rounded-xl border border-neutral-200 bg-white p-4';
+const CARD = 'rounded-xl border border-neutral-200 bg-surface-raised p-4';
 const MODEL_SERIES = [{ key: 'count', label: 'Vehicles', color: CHART.charcoal }];
 
 type Charts = DashboardData['charts'];
@@ -51,7 +52,7 @@ function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; su
   const counts = Object.fromEntries(data.map((entry) => [entry.name, `(${entry.value})`]));
   return (
     <div className={CARD}>
-      <h3 className="mb-3 text-sm font-semibold text-charcoal">Vehicle status</h3>
+      <h3 className="mb-3 text-sm font-semibold text-ink">Vehicle status</h3>
       {data.length === 0 ? <EmptyState compact bare title="No status data" /> : (
         <figure role="img" aria-label={summary}>
           <ResponsiveContainer width="100%" height={240}>
@@ -62,7 +63,7 @@ function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; su
               <Tooltip content={<SliceTooltip />} />
             </PieChart>
           </ResponsiveContainer>
-          <ChartLegend series={slices} values={counts} className="mt-2 text-charcoal" />
+          <ChartLegend series={slices} values={counts} className="mt-2 text-ink" />
         </figure>
       )}
     </div>
@@ -73,7 +74,7 @@ function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; su
 function TopModels({ data, summary }: { data: Charts['topModels']; summary: string }) {
   return (
     <div className={`${CARD} md:col-span-2`}>
-      <h3 className="mb-3 text-sm font-semibold text-charcoal">Top 10 vehicle models</h3>
+      <h3 className="mb-3 text-sm font-semibold text-ink">Top 10 vehicle models</h3>
       {data.length === 0 ? <EmptyState compact bare title="No model data" /> : (
         <figure role="img" aria-label={summary}>
           <ResponsiveContainer width="100%" height={300}>
@@ -95,7 +96,7 @@ function ReplacementPool({ pool }: { pool: Charts['replacementPool'] }) {
   const { vehiclesOut, avgDaysOut } = replacementPoolStats(pool);
   return (
     <div className={`${CARD} space-y-3`}>
-      <h3 className="text-sm font-semibold text-charcoal">Replacement pool</h3>
+      <h3 className="text-sm font-semibold text-ink">Replacement pool</h3>
       {pool.length === 0 ? <EmptyState compact bare title="No vehicles currently out" /> : (
         <>
           <div className="grid grid-cols-2 gap-3">

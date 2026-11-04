@@ -26,7 +26,7 @@ export function SettingsSidebarNav({
   return (
     <nav
       aria-label="Settings sections"
-      className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4"
+      className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-surface-raised py-4"
     >
       {/* Find a setting — filters the section list by name */}
       <div className="px-3 pb-3">
@@ -60,7 +60,7 @@ export function SettingsSidebarNav({
                       type="button"
                       onClick={() => onSelect(item.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'}`}
+                      className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-ink' : 'text-neutral-500 hover:bg-neutral-50 hover:text-ink'}`}
                     >
                       <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
@@ -82,14 +82,14 @@ export function SettingsSidebarNav({
 export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
   return (
     <div
-      className="hidden md:block lg:hidden sticky top-0 z-10 border-b border-neutral-100 bg-white"
+      className="hidden md:block lg:hidden sticky top-0 z-10 border-b border-neutral-100 bg-surface-raised"
     >
       <div className="relative">
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="tab-rail-scroll flex gap-1.5 snap-x snap-mandatory px-3 py-2 scrollbar-none"
-          style={{ WebkitOverflowScrolling: 'touch' }}
+          className="tab-rail-scroll flex gap-1.5 snap-x snap-mandatory px-3 py-2 scrollbar-none csp-static-5e99ed76591e"
+
         >
           {items.map((item) => {
             const isActive = activeId === item.id;
@@ -103,7 +103,7 @@ export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
                 data-tab-id={item.id}
                 onKeyDown={tablistKeyDown(items.map((i) => i.id), activeId, onSelect)}
                 onClick={() => onSelect(item.id)}
-                className={`snap-start shrink-0 flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-charcoal text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
+                className={`snap-start shrink-0 flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-inverse text-on-inverse' : 'text-neutral-500 hover:bg-neutral-100'}`}
               >
                 <svg className="size-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
@@ -114,8 +114,8 @@ export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
           })}
         </div>
         {/* Edge fades */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-linear-to-r from-white to-transparent" aria-hidden />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-white to-transparent" aria-hidden />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-linear-to-r from-surface-raised to-transparent" aria-hidden />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-surface-raised to-transparent" aria-hidden />
       </div>
     </div>
   );
@@ -129,7 +129,7 @@ export function SettingsMobileSelect({
   onSelect,
 }: NavChromeProps & { activeLabel: string }) {
   return (
-    <div className="md:hidden sticky top-0 z-10 border-b border-neutral-100 bg-white px-4 py-3">
+    <div className="md:hidden sticky top-0 z-10 border-b border-neutral-100 bg-surface-raised px-4 py-3">
       <Select
         id="settings-section"
         label="Section"

@@ -21,7 +21,7 @@ export interface ExportButtonProps {
 }
 
 const TRIGGER_CLASS =
-  'interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-white px-4 py-2 text-sm font-medium text-charcoal disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+  'interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 py-2 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function DownloadIcon() {
   return (
@@ -101,11 +101,11 @@ function ExportMenu({ items, label = 'Export (.xlsx)', disabled = false, title, 
         <svg className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
       </button>
       {open && (
-        <ul className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
+        <ul className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-warm-border)] bg-surface-raised py-1 shadow-raised">
           {items.map((item) => (
             <li key={item.type}>
               <a href={exportHref(item)} download onClick={() => setOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal">
+                className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink">
                 <svg className="size-4 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                 {item.label}
               </a>

@@ -15,7 +15,7 @@ interface Props {
 }
 
 const INPUT =
-  'h-8 w-full rounded-md border border-neutral-200 bg-white px-2.5 text-xs text-neutral-900 focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+  'h-8 w-full rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs text-ink focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 const DAY_TYPE_OPTIONS = DAY_TYPES.map((d) => ({ value: d, label: DAY_TYPE_LABEL[d] }));
 
@@ -30,7 +30,7 @@ function RateEditRow({ draft, crew, onPatch, onRemove }: RowProps) {
   const personOptions = [{ value: '', label: 'Everyone' }, ...crew.map((c) => ({ value: c.userId, label: c.name }))];
   const who = `${SLOT_LABEL[draft.slot]} ${DAY_TYPE_LABEL[draft.dayType]} rate`;
   return (
-    <tr className="border-t border-[var(--color-warm-border)] bg-white">
+    <tr className="border-t border-[var(--color-warm-border)] bg-surface-raised">
       <td className="px-3 py-1.5"><Select selectSize="sm" aria-label={`Day type — ${who}`} value={draft.dayType} options={DAY_TYPE_OPTIONS} onChange={(e) => onPatch({ dayType: e.target.value as DayType })} className="min-w-28" /></td>
       <td className="px-3 py-1.5"><input type="number" min={0} step={0.01} inputMode="decimal" aria-label={`Amount — ${who}`} value={draft.amount} onChange={(e) => onPatch({ amount: e.target.value })} className={`${INPUT} min-w-24 tabular-nums`} /></td>
       <td className="px-3 py-1.5"><input type="date" aria-label={`Effective from — ${who}`} value={draft.effectiveFrom} onChange={(e) => onPatch({ effectiveFrom: e.target.value })} className={`${INPUT} min-w-36`} required /></td>

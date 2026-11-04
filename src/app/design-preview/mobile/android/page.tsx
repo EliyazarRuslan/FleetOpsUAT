@@ -18,7 +18,7 @@ const SCREENS: { id: Screen; label: string }[] = [
 function AndroidStatusBar() {
   return (
     <div className="relative z-30 flex h-9 items-center justify-between bg-transparent px-5 text-[13px] font-medium text-[#111213]">
-      <span style={{ fontFamily: 'Roboto, system-ui, sans-serif' }}>9:41</span>
+      <span className="csp-static-d805bf76f44a">9:41</span>
       <div className="flex items-center gap-1.5">
         {/* signal */}
         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">

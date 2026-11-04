@@ -3,6 +3,8 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import type { VehicleVoucherForm, VoucherFormData, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { headerFacts, plateOf, templateProgress } from './voucherLegs';
+import { CspDiv } from '@/components/security/Csp';
+
 
 interface VoucherMastheadProps {
   template: VoucherTemplate;
@@ -102,7 +104,7 @@ export default function VoucherMasthead({ template, form, formData }: VoucherMas
             </span>
           </div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-xs bg-white/10" role="progressbar" aria-valuenow={progress.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Checklist completion">
-            <div
+            <CspDiv
               className="h-full rounded-xs bg-[var(--color-primary)] transition-[width] duration-500 ease-out"
               style={{ width: `${progress.pct}%` }}
             />

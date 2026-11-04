@@ -96,7 +96,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
               <div className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <RowExpandButton expanded={expandedId === v.id} onToggle={() => onExpand(expandedId === v.id ? null : v.id)} label={s(v.vehicleNumber) || 'vehicle'}>
-                    <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{s(v.vehicleNumber)}</span>
+                    <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{s(v.vehicleNumber)}</span>
                   </RowExpandButton>
                   {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                 </span>
@@ -128,7 +128,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 {/* Operations */}
                 <div className="rounded-lg border border-neutral-200 overflow-hidden">
                   <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-charcoal">Operations</h4>
+                    <h4 className="text-xs font-semibold text-ink">Operations</h4>
                   </div>
                   <div className="px-3 py-2 grid grid-cols-2 gap-2">
                     <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
@@ -140,7 +140,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 {/* Servicing */}
                 <div className="rounded-lg border border-neutral-200 overflow-hidden">
                   <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-charcoal">Servicing</h4>
+                    <h4 className="text-xs font-semibold text-ink">Servicing</h4>
                   </div>
                   <div className="px-3 py-2 space-y-2">
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -156,7 +156,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 {/* Remarks */}
                 <div className="rounded-lg border border-neutral-200 overflow-hidden">
                   <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
+                    <h4 className="text-xs font-semibold text-ink">Remarks</h4>
                   </div>
                   <div className="px-3 py-2 space-y-2">
                     <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} disabled={!canEdit('warrantyRemarks')} /></div>

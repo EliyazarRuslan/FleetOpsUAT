@@ -43,7 +43,7 @@ export default function InspectionLoadState({ status, error, onRetry, emptyRecor
           <Spinner size="md" />
         </div>
         <div>
-          <p className="text-base font-semibold text-charcoal">Loading inspection…</p>
+          <p className="text-base font-semibold text-ink">Loading inspection…</p>
           <p className="mt-1 text-sm text-neutral-500">Fetching photos, checks, and signatures.</p>
         </div>
       </output>

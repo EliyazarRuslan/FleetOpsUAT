@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import SignaturePad from '@/components/mobile/SignaturePad';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';

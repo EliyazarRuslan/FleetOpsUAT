@@ -23,7 +23,7 @@ export default function StatTile({ label, value, sub, accent = 'charcoal', href 
   const card = <StatCard label={label} value={value} sub={sub} tone={ACCENT_TONE[accent]} />;
   if (!href) return card;
   return (
-    <a href={href} className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal [&>div]:hover:border-neutral-300">
+    <a href={href} className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink [&>div]:hover:border-neutral-300">
       {card}
     </a>
   );

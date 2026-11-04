@@ -133,7 +133,7 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
 
       {historyOpen && (
         <div className="mt-3 border-t border-[var(--color-warm-border)] pt-3">
-          <h3 className="mb-2 text-sm font-semibold text-charcoal">History</h3>
+          <h3 className="mb-2 text-sm font-semibold text-ink">History</h3>
           <ApprovalHistory instanceId={item.instanceId} enabled={historyOpen} requester={requesterName(item)} />
         </div>
       )}

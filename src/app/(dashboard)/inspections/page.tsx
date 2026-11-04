@@ -214,7 +214,7 @@ export default function InspectionsPage() {
       key: 'damage_count',
       header: 'Damages',
       cell: (row) => (
-        <span className={row.damage_count > 0 ? 'text-red-600 font-bold text-sm' : 'text-sm font-medium'}>
+        <span className={row.damage_count > 0 ? 'text-[var(--status-danger-fg)] font-bold text-sm' : 'text-sm font-medium'}>
           {row.damage_count}
         </span>
       ),

@@ -5,6 +5,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import { cceLabel, cleanCce } from '../cceDisplay';
 import type { DashboardData } from './types';
+import { CspDiv, CspSpan } from '@/components/security/Csp';
+
 
 /** Plain section heading with an optional right-aligned action. */
 export function SectionTitle({ title, action }: { title: string; action?: React.ReactNode }) {
@@ -21,10 +23,11 @@ export interface WorklistRow { plate: string; sub: string; trail: string; trailT
 export function WorklistCard({ title, accent, total, rows, href }: {
   title: string; accent: 'red' | 'amber'; total: number; rows: WorklistRow[]; href: string;
 }) {
+
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised">
       <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-2.5">
-        <h3 className="text-sm font-semibold text-charcoal">{title}</h3>
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {total > 0
           ? <StatusBadge tone={accent === 'red' ? 'danger' : 'warning'} size="sm">{total.toLocaleString('en-SG')}</StatusBadge>
           : <span className="text-xs tabular-nums text-neutral-400">0</span>}
@@ -36,14 +39,14 @@ export function WorklistCard({ title, accent, total, rows, href }: {
           <ul className="divide-y divide-neutral-100">
             {rows.map((r) => (
               <li key={`${r.plate}-${r.sub}`} className="flex items-center gap-3 px-4 py-2 text-sm">
-                <span className="whitespace-nowrap font-semibold tabular-nums text-charcoal">{r.plate}</span>
+                <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{r.plate}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-neutral-500" title={r.sub}>{r.sub}</span>
                 <StatusBadge tone={r.trailTone} size="sm">{r.trail}</StatusBadge>
               </li>
             ))}
           </ul>
           {total > rows.length && (
-            <Link href={href} className="mt-auto block border-t border-neutral-100 px-4 py-2 text-center text-xs font-semibold text-[var(--color-primary-accessible)] transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+            <Link href={href} className="mt-auto block border-t border-neutral-100 px-4 py-2 text-center text-xs font-semibold text-[var(--color-primary-accessible)] transition-colors hover:bg-[var(--status-warning-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
               View all {total.toLocaleString('en-SG')} →
             </Link>
           )}
@@ -59,7 +62,7 @@ export function AlertBar({ label, levels }: { label: string; levels: { name: str
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-charcoal">{label}</span>
+        <span className="text-sm font-medium text-ink">{label}</span>
         <span className="text-xs tabular-nums text-neutral-500">{total.toLocaleString('en-SG')} total</span>
       </div>
       <div className="flex h-5 w-full overflow-hidden rounded-sm bg-neutral-100">
@@ -67,21 +70,21 @@ export function AlertBar({ label, levels }: { label: string; levels: { name: str
           const pct = (l.value / total) * 100;
           if (pct === 0) return null;
           return (
-            <div
+            <CspDiv
               key={l.name}
               className="relative flex items-center justify-center text-xs font-semibold tabular-nums text-white"
               style={{ width: `${pct}%`, backgroundColor: l.color, minWidth: l.value > 0 ? 24 : 0 }}
               title={`${l.name}: ${l.value}`}
             >
               {l.value}
-            </div>
+            </CspDiv>
           );
         })}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5">
         {levels.map((l) => (
           <span key={l.name} className="flex items-center gap-1 text-xs text-neutral-500">
-            <span className="inline-block size-2 rounded-full" style={{ backgroundColor: l.color }} />
+            <CspSpan className="inline-block size-2 rounded-full" style={{ backgroundColor: l.color }} />
             {l.name} ({l.value})
           </span>
         ))}
@@ -114,9 +117,9 @@ export function CceWorkload({ rows }: { rows: DashboardData['charts']['cceWorklo
         const name = cceLabel(r.cce);
         return (
           <li key={String(r.cce)} className="flex items-center gap-3">
-            <span className={`w-32 shrink-0 truncate text-sm ${cleanCce(r.cce) ? 'font-medium text-charcoal' : 'text-neutral-400'}`} title={name}>{name}</span>
+            <span className={`w-32 shrink-0 truncate text-sm ${cleanCce(r.cce) ? 'font-medium text-ink' : 'text-neutral-400'}`} title={name}>{name}</span>
             <div className="h-4 flex-1 overflow-hidden rounded bg-neutral-100">
-              <div className="h-full rounded bg-neutral-500" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
+              <CspDiv className="h-full rounded bg-neutral-500" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
             </div>
             <span className="w-10 shrink-0 text-right text-xs tabular-nums text-neutral-600">{vehicles}</span>
             <CceBadges critical={Number(r.svcCritical)} due={Number(r.svcOverdue)} />

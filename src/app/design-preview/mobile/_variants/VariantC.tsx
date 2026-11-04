@@ -1,3 +1,5 @@
+
+import { CspDiv } from '@/components/security/Csp';
 // ───────────────────────────────────────────────────────────────
 // Variant C — Liquid Glass / iOS 26 direction
 // Mocked native Android screens rendered as HTML for browser
@@ -23,33 +25,30 @@ export default function VariantC({ screen, chrome = 'ios' }: VariantCProps) {
   const contentHeight = showStatusBar ? 'h-[calc(100%-44px)]' : 'h-full';
 
   return (
-    <div
+    <CspDiv
       className="relative h-[844px] w-[390px] overflow-hidden bg-linear-to-br from-amber-100 via-rose-50 to-blue-50 font-sans text-[#111213] antialiased"
       style={{ fontFamily: FONT_STACKS[chrome] }}
     >
       {/* Ambient gradient blobs */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -left-24 -top-24 h-[360px] w-[360px] rounded-full blur-3xl"
-        style={{ background: 'radial-gradient(circle, rgba(248,179,36,0.55), transparent 60%)' }}
+        className="pointer-events-none absolute -left-24 -top-24 h-[360px] w-[360px] rounded-full blur-3xl csp-static-8667c4497ff0"
+
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-32 -right-24 h-[420px] w-[420px] rounded-full blur-3xl"
-        style={{ background: 'radial-gradient(circle, rgba(244,114,182,0.45), transparent 60%)' }}
+        className="pointer-events-none absolute -bottom-32 -right-24 h-[420px] w-[420px] rounded-full blur-3xl csp-static-c1857e8941f2"
+
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute bottom-1/3 -left-20 h-[260px] w-[260px] rounded-full blur-3xl"
-        style={{ background: 'radial-gradient(circle, rgba(59,130,246,0.35), transparent 60%)' }}
+        className="pointer-events-none absolute bottom-1/3 -left-20 h-[260px] w-[260px] rounded-full blur-3xl csp-static-260405582fd8"
+
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(800px 400px at 50% -10%, rgba(255,255,255,0.6), transparent 60%)',
-        }}
+        className="pointer-events-none absolute inset-0 csp-static-a130d32e50a6"
+
       />
 
       {/* iOS-style status bar (Android variant skips this — outer chrome paints its own) */}
@@ -68,7 +67,7 @@ export default function VariantC({ screen, chrome = 'ios' }: VariantCProps) {
           screen === 'recoveries' ? 'recovery' : screen === 'vouchers' ? 'jobs' : 'jobs'
         }
       />
-    </div>
+    </CspDiv>
   );
 }
 
@@ -207,14 +206,14 @@ function RecoveryRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <p
-            className="truncate text-[15px] font-semibold tracking-tight text-[#111213]"
-            style={{ fontVariantNumeric: 'tabular-nums' }}
+            className="truncate text-[15px] font-semibold tracking-tight text-[#111213] csp-static-d6483543fad0"
+
           >
             {plate}
           </p>
           <span
-            className="text-[10.5px] text-[#46474A]/70"
-            style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+            className="text-[10.5px] text-[#46474A]/70 csp-static-aea15de1e67a"
+
           >
             {time}
           </span>
@@ -293,8 +292,8 @@ function VouchersScreen() {
               Vouchers
             </h1>
             <p
-              className="mt-1 text-[13px] text-[#46474A]"
-              style={{ fontVariantNumeric: 'tabular-nums' }}
+              className="mt-1 text-[13px] text-[#46474A] csp-static-d6483543fad0"
+
             >
               <span className="font-semibold text-[#111213]">S$ 3,250</span> total issued today
             </p>
@@ -350,8 +349,8 @@ function VoucherRow({
       </div>
       <div className="min-w-0 flex-1">
         <p
-          className="text-[10.5px] uppercase tracking-wide text-[#46474A]/70"
-          style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+          className="text-[10.5px] uppercase tracking-wide text-[#46474A]/70 csp-static-aea15de1e67a"
+
         >
           {ref}
         </p>
@@ -363,8 +362,8 @@ function VoucherRow({
         </div>
       </div>
       <p
-        className="shrink-0 text-[15px] font-semibold tracking-tight text-[#111213]"
-        style={{ fontVariantNumeric: 'tabular-nums' }}
+        className="shrink-0 text-[15px] font-semibold tracking-tight text-[#111213] csp-static-d6483543fad0"
+
       >
         {amount}
       </p>
@@ -517,8 +516,8 @@ function ChargeRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <p
-            className="text-[10.5px] uppercase tracking-wide text-[#46474A]/70"
-            style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+            className="text-[10.5px] uppercase tracking-wide text-[#46474A]/70 csp-static-aea15de1e67a"
+
           >
             {ref}
           </p>
@@ -534,8 +533,8 @@ function ChargeRow({
         </div>
       </div>
       <p
-        className="shrink-0 text-[15px] font-semibold tracking-tight text-[#111213]"
-        style={{ fontVariantNumeric: 'tabular-nums' }}
+        className="shrink-0 text-[15px] font-semibold tracking-tight text-[#111213] csp-static-d6483543fad0"
+
       >
         {amount}
       </p>
@@ -601,8 +600,8 @@ function SegmentButton({
       <button type="button" className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-linear-to-br from-[#FFCB52] to-[#F8B324] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#2a1f00] shadow-[0_4px_12px_rgba(248,179,36,0.4)]">
         <span>{label}</span>
         <span
-          className="rounded-full bg-white/40 px-1.5 py-px text-[9.5px]"
-          style={{ fontVariantNumeric: 'tabular-nums' }}
+          className="rounded-full bg-white/40 px-1.5 py-px text-[9.5px] csp-static-d6483543fad0"
+
         >
           {count}
         </span>
@@ -613,8 +612,8 @@ function SegmentButton({
     <button type="button" className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#46474A] transition active:bg-white/40">
       <span>{label}</span>
       <span
-        className="text-[9.5px] text-[#46474A]/70"
-        style={{ fontVariantNumeric: 'tabular-nums' }}
+        className="text-[9.5px] text-[#46474A]/70 csp-static-d6483543fad0"
+
       >
         {count}
       </span>
@@ -658,8 +657,8 @@ function StatTile({
         {label}
       </p>
       <p
-        className="mt-1 text-[26px] font-semibold leading-none tracking-tight text-[#111213]"
-        style={{ fontVariantNumeric: 'tabular-nums' }}
+        className="mt-1 text-[26px] font-semibold leading-none tracking-tight text-[#111213] csp-static-d6483543fad0"
+
       >
         {value}
       </p>

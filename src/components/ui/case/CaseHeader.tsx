@@ -44,7 +44,7 @@ export default function CaseHeader({ eyebrow, plate, model, status, meta, primar
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div className="min-w-0 flex-1">
         {eyebrow && <p className="label-th">{eyebrow}</p>}
-        <h2 className="flex min-w-0 items-baseline gap-x-2 text-lg font-semibold text-charcoal">
+        <h2 className="flex min-w-0 items-baseline gap-x-2 text-lg font-semibold text-ink">
           <span className="shrink-0 whitespace-nowrap tabular-nums">{name}</span>
           {model && (
             <span className="min-w-0 truncate text-sm font-normal text-neutral-500" title={model}>

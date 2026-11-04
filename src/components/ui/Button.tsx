@@ -3,6 +3,8 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
+import { CspButton } from '@/components/security/Csp';
+
 
 /**
  * GBCR CRM Industrial-Luxury Button.
@@ -63,7 +65,7 @@ const aliasMap: Record<Variant, CanonicalVariant> = {
 const variantClasses: Record<CanonicalVariant, string> = {
   primary: cn(
     // rest
-    'border border-[var(--color-primary)] text-[var(--color-charcoal)] shadow-sm',
+    'border border-[var(--color-primary)] text-[var(--color-on-primary)] shadow-sm',
     // hover (inline style handles the base gradient; hover swaps the gradient)
     'hover:shadow-md hover:[background:linear-gradient(180deg,var(--color-primary-lighter)_0%,var(--color-primary-light)_100%)]',
     // active
@@ -75,9 +77,9 @@ const variantClasses: Record<CanonicalVariant, string> = {
     // rest
     'border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] text-[var(--color-command-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
     // hover — warm gold wash
-    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] hover:shadow-[0_1px_3px_rgba(245,166,35,0.15)]',
+    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] hover:shadow-[0_1px_3px_color-mix(in_srgb,var(--color-primary)_15%,transparent)]',
     // active
-    'active:border-[var(--color-primary-dark)] active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)] active:shadow-[inset_0_1px_2px_rgba(180,122,14,0.2)]',
+    'active:border-[var(--color-primary-dark)] active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--color-primary-dark)_20%,transparent)]',
     // disabled
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none',
   ),
@@ -86,17 +88,18 @@ const variantClasses: Record<CanonicalVariant, string> = {
   // backgrounds strengthen from a white-diluted tint to the full status bg to
   // a fg-shifted press state, and borders strengthen toward the status hue.
   danger: cn(
-    'border border-[color-mix(in_srgb,var(--color-danger)_22%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,white)] text-[var(--color-danger)]',
-    'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,white)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
+    'border border-[color-mix(in_srgb,var(--color-danger)_22%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,var(--color-surface-raised))] text-[var(--status-danger-fg)]',
+    'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,var(--color-surface-raised))] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
     'active:border-[var(--color-danger)] active:bg-[color-mix(in_srgb,var(--status-danger-bg)_88%,var(--color-danger))] active:text-[var(--status-danger-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-danger-fg)_20%,transparent)]',
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Warning's fg token is amber-800 (a brown), so the amber chroma for the
-  // border ramp comes from --color-primary, which is the palette's amber-500.
+  // border ramp comes from --color-gb-gold (static brand amber): warning is
+  // semantic and must not follow the selected palette accent.
   warning: cn(
-    'border border-[color-mix(in_srgb,var(--color-primary)_50%,white)] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,white)] text-[var(--color-warning)]',
-    'hover:border-[color-mix(in_srgb,var(--color-primary)_70%,white)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
-    'active:border-[var(--color-primary)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_60%,var(--color-primary))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
+    'border border-[color-mix(in_srgb,var(--color-gb-gold)_50%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,var(--color-surface-raised))] text-[var(--status-warning-fg)]',
+    'hover:border-[color-mix(in_srgb,var(--color-gb-gold)_70%,var(--color-surface-raised))] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
+    'active:border-[var(--color-gb-gold)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_78%,var(--color-gb-gold))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Ghost is command-styled text without the resting background/border — on
@@ -108,7 +111,7 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'disabled:bg-transparent disabled:text-neutral-400',
   ),
   link: cn(
-    'bg-transparent text-[var(--color-charcoal)] underline-offset-2',
+    'bg-transparent text-ink underline-offset-2',
     'hover:underline hover:text-[var(--color-primary-accessible)]',
     'disabled:text-neutral-400 disabled:no-underline',
   ),
@@ -162,7 +165,7 @@ function Button({
     canonical === 'primary' && !isDisabled ? { background: PRIMARY_GRADIENT } : undefined;
 
   return (
-    <button
+    <CspButton
       ref={ref}
       type={type}
       disabled={isDisabled}
@@ -204,7 +207,7 @@ function Button({
           {children}
         </>
       )}
-    </button>
+    </CspButton>
   );
 }
 

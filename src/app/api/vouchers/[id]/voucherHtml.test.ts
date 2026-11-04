@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderVoucherHtml, voucherCce, type VoucherData } from './voucherHtml';
 
@@ -49,9 +50,18 @@ describe('renderVoucherHtml', () => {
 
   it('has a Print button that hides itself on paper', () => {
     const html = renderVoucherHtml(base);
-    expect(html).toMatch(/<button[^>]*onclick="window\.print\(\)"[^>]*>Print<\/button>/);
-    expect(html).toContain('@media print');
-    expect(html).toMatch(/\.no-print\s*\{\s*display:\s*none/);
+    expect(html).toMatch(/<div class="toolbar no-print"><button type="button" id="voucher-print">Print<\/button>/);
+    expect(html).toContain('<script src="/voucher-print.js" defer></script>');
+    const css = readFileSync('public/voucher-print.css', 'utf8');
+    expect(css).toContain('@media print');
+    expect(css).toMatch(/\.no-print\s*\{\s*display:\s*none/);
+    expect(readFileSync('public/voucher-print.js', 'utf8')).toContain("getElementById('voucher-print')");
+  });
+
+  it('needs no inline style or event handler under the strict CSP', () => {
+    const html = renderVoucherHtml(base);
+    expect(html).toContain('<link rel="stylesheet" href="/voucher-print.css">');
+    expect(html).not.toMatch(/<style\b|<[^>]*\s(?:style|on[a-z]+)\s*=/i);
   });
 
   it('spells out codes in sentence case', () => {

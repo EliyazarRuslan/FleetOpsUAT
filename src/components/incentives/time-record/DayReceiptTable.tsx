@@ -35,7 +35,7 @@ export function ReceiptStatus({ query, receipt }: { query: UseQueryResult<ApiRes
     <>
       {query.isLoading && <div className="flex justify-center py-4"><Spinner size="sm" /></div>}
       {query.isError && (
-        <p className="py-2 text-xs text-[var(--color-danger)]">
+        <p className="py-2 text-xs text-[var(--status-danger-fg)]">
           {query.error instanceof Error ? query.error.message : 'Failed to load day'}
         </p>
       )}
@@ -92,7 +92,7 @@ export function DayReceiptTable({
   });
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-[var(--color-warm-border)] bg-white">
+    <div className="overflow-x-auto rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
       <table className="w-full border-collapse xl:min-w-[820px]">
         <ReceiptHead />
         <tbody>
@@ -226,7 +226,7 @@ function LineWithDeductions({
   );
 }
 
-const FOOT = `${TD} font-semibold text-charcoal`;
+const FOOT = `${TD} font-semibold text-ink`;
 
 function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
   const { totals } = receipt;
@@ -242,13 +242,13 @@ function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
         <td className={FOOT} />
       </tr>
       {totals.deductions > 0 && (
-        <tr className="bg-[var(--color-cream)]/60 text-[var(--color-danger)]">
+        <tr className="bg-[var(--color-cream)]/60 text-[var(--status-danger-fg)]">
           <td className={`${TD} font-semibold`} colSpan={RECEIPT_COLUMNS - 2}>Deductions</td>
           <td className={`${TD} text-right font-semibold tabular-nums`}>−{fmtMoney(totals.deductions)}</td>
           <td className={TD} />
         </tr>
       )}
-      <tr className="bg-[var(--color-cream)] text-charcoal">
+      <tr className="bg-[var(--color-cream)] text-ink">
         <td className="border-t border-neutral-300 px-2 py-1.5 text-sm font-extrabold" colSpan={RECEIPT_COLUMNS - 2}>Net for the day</td>
         <td className="border-t border-neutral-300 px-2 py-1.5 text-right text-sm font-extrabold tabular-nums">{fmtMoney(totals.net)}</td>
         <td className="border-t border-neutral-300" />

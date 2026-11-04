@@ -1,0 +1,59 @@
+/* This document can render without globals.css. Fallbacks match project tokens. */
+.global-error-page {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--color-surface, rgb(245 240 235));
+  color: var(--color-charcoal, rgb(28 28 30));
+  font-family: var(--font-sans, system-ui, sans-serif);
+  line-height: 1.5;
+}
+
+.global-error-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 448px;
+  padding: 32px;
+  border: 1px solid var(--color-warm-border, rgb(232 224 216));
+  border-radius: var(--radius-lg, 16px);
+  background: var(--color-surface-raised, white);
+  text-align: center;
+}
+
+.global-error-eyebrow {
+  color: var(--color-neutral-500, rgb(64 78 99));
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow, 0.25em);
+  text-transform: uppercase;
+}
+
+.global-error-card h1 { margin: 16px 0 8px; font-size: 24px; line-height: 1.25; }
+.global-error-card p { overflow-wrap: anywhere; }
+.global-error-reference { font-family: ui-monospace, monospace; font-size: 12px; }
+.global-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; }
+
+.global-error-actions button,
+.global-error-actions a {
+  box-sizing: border-box;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: 1px solid var(--color-warm-border, rgb(232 224 216));
+  border-radius: var(--radius-md, 12px);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.global-error-actions button { background: var(--color-charcoal, rgb(28 28 30)); color: var(--color-surface-raised, white); }
+.global-error-actions a { background: var(--color-surface-raised, white); color: var(--color-charcoal, rgb(28 28 30)); }
+.global-error-actions button:hover { background: var(--color-charcoal-light, rgb(42 42 44)); }
+.global-error-actions a:hover { background: var(--color-surface, rgb(245 240 235)); }
+.global-error-actions :focus-visible { outline: 2px solid var(--color-primary, rgb(245 166 35)); outline-offset: 3px; }

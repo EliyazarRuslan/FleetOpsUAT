@@ -48,7 +48,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
         aria-label="Event type filters"
         className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-x-visible"
       >
-        <button type="button" onClick={onClear} aria-pressed={!filtering} className={cn('interactive min-h-11 shrink-0 rounded-md border px-3 text-sm font-semibold', !filtering ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]' : 'border-[var(--color-warm-border)] bg-white')}>All activity</button>
+        <button type="button" onClick={onClear} aria-pressed={!filtering} className={cn('interactive min-h-11 shrink-0 rounded-md border px-3 text-sm font-semibold', !filtering ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]' : 'border-[var(--color-warm-border)] bg-surface-raised')}>All activity</button>
         {visible.map((type) => {
           const count = counts?.[type] ?? 0;
           const known = counts !== undefined && !failedSet.has(type);
@@ -66,15 +66,15 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
                 'interactive flex min-h-11 shrink-0 items-center gap-2 rounded-md border px-3 py-2',
                 active
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]'
-                  : 'border-[var(--color-warm-border)] bg-white hover:border-[var(--color-primary)]/50 hover:bg-[var(--color-muted-bg)]',
-                empty && 'cursor-not-allowed opacity-50 hover:border-[var(--color-warm-border)] hover:bg-white',
+                  : 'border-[var(--color-warm-border)] bg-surface-raised hover:border-[var(--color-primary)]/50 hover:bg-[var(--color-muted-bg)]',
+                empty && 'cursor-not-allowed opacity-50 hover:border-[var(--color-warm-border)] hover:bg-surface-raised',
               )}
             >
               <span aria-hidden className={cn('size-2 shrink-0 rounded-full', empty ? 'bg-neutral-300' : TYPE_DOT[type])} />
               <span className="text-sm font-medium text-neutral-600">
                 {TYPE_LABEL[type]}
               </span>
-              <span className="text-sm font-semibold tabular-nums text-charcoal">{known ? count : '—'}</span>
+              <span className="text-sm font-semibold tabular-nums text-ink">{known ? count : '—'}</span>
             </button>
           );
         })}

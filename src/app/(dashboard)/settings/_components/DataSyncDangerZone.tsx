@@ -19,12 +19,12 @@ export default function DataSyncDangerZone({ disabled, running, onWipeResync }: 
   return (
     <section
       aria-labelledby="data-sync-danger-heading"
-      className="mt-2 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-fg)_35%,transparent)] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,white)] p-5"
+      className="mt-2 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-fg)_35%,transparent)] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,var(--color-surface-raised))] p-5"
     >
       <h3 id="data-sync-danger-heading" className="label-eyebrow text-[var(--status-danger-fg)]">Danger zone</h3>
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-charcoal">Wipe &amp; resync workshop</p>
+          <p className="text-sm font-semibold text-ink">Wipe &amp; resync workshop</p>
           <p className="mt-0.5 text-xs text-neutral-600">
             Deletes every workshop job, then rebuilds them from the detailing table. Manual workshop edits are lost.
             This cannot be undone.

@@ -34,24 +34,24 @@ export function DayReceiptFailureRow({
       : 'Paid unless deducted — check the reason, then OK or Deduct.';
   return (
     <tr className="text-xs">
-      <td className="border-t border-dashed border-red-100 bg-red-50/40 px-2 py-1.5 pl-6" colSpan={RECEIPT_COLUMNS - 1}>
-        <span aria-hidden className="mr-1 text-[var(--color-danger)]">⤷</span>
-        <span className="font-semibold text-charcoal">Failed {fmtSgTime(f.at)}</span>
+      <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1.5 pl-6" colSpan={RECEIPT_COLUMNS - 1}>
+        <span aria-hidden className="mr-1 text-[var(--status-danger-fg)]">⤷</span>
+        <span className="font-semibold text-ink">Failed {fmtSgTime(f.at)}</span>
         {f.by && <span className="text-neutral-600"> by {f.by}</span>}
         <span className="mx-1.5 text-neutral-300">·</span>
         <span className="italic text-neutral-700">{f.reason ? `“${f.reason}”` : 'No reason given'}</span>
-        <span className={`ml-3 text-xs ${reviewed ? 'text-[var(--color-success)]' : 'text-[var(--color-warning)]'}`}>
+        <span className={`ml-3 text-xs ${reviewed ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-warning-fg)]'}`}>
           {reviewedNote}
         </span>
       </td>
-      <td className="border-t border-dashed border-red-100 bg-red-50/40 px-2 py-1.5 text-right">
+      <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1.5 text-right">
         {canEdit && !reviewed && (
           <button
             type="button"
             onClick={() => onReview(line)}
             disabled={reviewing}
             aria-label={`Keep the failed visit pay for ${line.jobRef ?? 'this job'}`}
-            className="interactive rounded-sm px-1.5 py-px text-xs font-bold text-[var(--color-success)] hover:bg-[var(--color-success)]/10 disabled:opacity-50"
+            className="interactive rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10 disabled:opacity-50"
           >
             OK ✓
           </button>
