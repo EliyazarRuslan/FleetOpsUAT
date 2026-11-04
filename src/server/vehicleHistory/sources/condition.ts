@@ -4,12 +4,20 @@
 // The table stores plates normalised (upper-case, no spaces), so the bound
 // plate is normalised the same way and the equality seeks IX_vc_vehicle_role.
 // Contributes nothing until the condition migration has run.
+//
+// Pre-open QC (flag on): the pre-open check's CHECKLIST capture is titled
+// "Pre-open check", and the pre-open trail (./preopenEvents) is appended the
+// way ./accident folds in ./accidentIncidents. Flag off = identical output and
+// no extra query.
 import { getReadPool, sql } from '@/lib/db';
+import { preopenQcEnabled } from '@/lib/preopen/flag';
+import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 import type { ConditionRole } from '@/lib/vehicleCondition/types';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { CHECK_ROW_COLUMNS, CHECK_ROW_FROM, mapCheckRow, type VehicleCheckRow } from '@/server/vehicleCondition/staffList';
 import type { SourceStats, TimeRange, VehicleHistorySource, VehicleRef, VehicleTimelineEvent } from '../types';
 import { ROW_CAP, compact, event, metaOf, normalizePlate, oneLine, toIso } from '../util';
+import { fetchPreopenEvents, preopenEventStats, preopenHistoryOn } from './preopenEvents';
 
 const TITLE: Record<ConditionRole, string> = {
   CHECK_OUT: 'Check-out',
@@ -27,11 +35,17 @@ export function conditionDetail(r: Pick<VehicleCheckRow, 'newMarks' | 'fuelShort
   return parts.join(' · ');
 }
 
-export function conditionEvent(r: VehicleCheckRow): VehicleTimelineEvent | null {
+function titleOf(r: VehicleCheckRow, preopenTitles: boolean): string {
+  if (preopenTitles && r.role === 'CHECKLIST' && r.voucherType === PREOPEN_VOUCHER_TYPE) return 'Pre-open check';
+  return TITLE[r.role] ?? 'Vehicle check';
+}
+
+/** `preopenTitles` is true only while the pre-open flag is on (HARD RULE 4). */
+export function conditionEvent(r: VehicleCheckRow, preopenTitles = false): VehicleTimelineEvent | null {
   return event(r.capturedAt, {
     id: `condition:${r.conditionId}`,
     type: 'condition',
-    title: TITLE[r.role] ?? 'Vehicle check',
+    title: titleOf(r, preopenTitles),
     actor: oneLine(r.inspector),
     detail: conditionDetail(r),
     link: `/vehicle-checks?id=${encodeURIComponent(r.conditionId)}`,
@@ -61,7 +75,10 @@ export const conditionSource: VehicleHistorySource = {
         WHERE c.vehicle_number = @plate AND c.captured_at >= @from AND c.captured_at < @to
         ORDER BY c.captured_at DESC
       `);
-    return compact((result.recordset as Record<string, unknown>[]).map((r) => conditionEvent(mapCheckRow(r))));
+    const preopenTitles = preopenQcEnabled();
+    const captures = compact((result.recordset as Record<string, unknown>[]).map((r) => conditionEvent(mapCheckRow(r), preopenTitles)));
+    if (!(await preopenHistoryOn(pool))) return captures;
+    return [...captures, ...(await fetchPreopenEvents(pool, ref.vehicleNumber, range))];
   },
 
   async stats(ref: VehicleRef): Promise<SourceStats> {
@@ -74,6 +91,9 @@ export const conditionSource: VehicleHistorySource = {
         FROM fc_vehicle_conditions WHERE vehicle_number = @plate
       `);
     const r = result.recordset[0];
-    return { count: r?.total ?? 0, earliest: toIso(r?.earliest) };
+    if (!(await preopenHistoryOn(pool))) return { count: r?.total ?? 0, earliest: toIso(r?.earliest) };
+    const pre = await preopenEventStats(pool, ref.vehicleNumber);
+    const earliest = [toIso(r?.earliest), toIso(pre.earliest)].filter((v): v is string => v !== null).sort()[0] ?? null;
+    return { count: (r?.total ?? 0) + pre.total, earliest };
   },
 };

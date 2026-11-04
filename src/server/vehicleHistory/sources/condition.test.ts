@@ -1,14 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ hasSchema: vi.fn(), rows: [] as Record<string, unknown>[], calls: [] as { sql: string; inputs: Record<string, unknown> }[] }));
+const m = vi.hoisted(() => ({
+  hasSchema: vi.fn(), hasPreopen: vi.fn(), rows: [] as Record<string, unknown>[], queue: [] as Record<string, unknown>[][],
+  calls: [] as { sql: string; inputs: Record<string, unknown> }[],
+}));
 vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.hasSchema }));
+vi.mock('@/server/preopen/schema', () => ({ hasPreopenQcSchema: m.hasPreopen }));
 vi.mock('@/lib/db', () => ({
   getReadPool: async () => ({
     request: () => {
       const inputs: Record<string, unknown> = {};
       const r = {
         input(n: string, _t: unknown, v: unknown) { inputs[n] = v; return r; },
-        query: async (q: string) => { m.calls.push({ sql: q, inputs }); return { recordset: m.rows }; },
+        query: async (q: string) => { m.calls.push({ sql: q, inputs }); return { recordset: m.queue.shift() ?? m.rows }; },
       };
       return r;
     },
@@ -32,8 +36,12 @@ const ref = { vehicleNumber: 'snb 4821k', vehicleId: null };
 beforeEach(() => {
   m.calls.length = 0;
   m.rows = [ROW];
+  m.queue = [];
   m.hasSchema.mockResolvedValue(true);
+  m.hasPreopen.mockReset();
+  m.hasPreopen.mockResolvedValue(true);
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe('conditionDetail', () => {
   it.each([
@@ -91,5 +99,65 @@ describe('conditionSource', () => {
     m.rows = [{ total: 4, earliest: new Date('2026-01-02T00:00:00Z') }];
     expect(await conditionSource.stats(ref)).toEqual({ count: 4, earliest: '2026-01-02T00:00:00.000Z' });
     expect(m.calls[0].inputs).toEqual({ plate: 'SNB4821K' });
+  });
+});
+
+describe('conditionSource — pre-open QC', () => {
+  const PREOPEN_ROW = { ...ROW, role: 'CHECKLIST', voucher_type: 'pre-open-check', section_key: 'bodywork' };
+  const EVENT = {
+    event_id: '9', check_id: 'chk-1', ref: 'POC-2026-00003', kind: 'QC_PASS', from_value: 'READY_FOR_QC', to_value: 'QC_PASSED',
+    note: 'Lim Wei', actor_name: 'Lim Wei', at: new Date('2026-10-21T01:00:00Z'),
+  };
+
+  it('flag off: a pre-open checklist keeps the Checklist title, one query, no pre-open probe', async () => {
+    m.rows = [PREOPEN_ROW];
+    const events = await conditionSource.fetch(ref, range);
+    expect(events.map((e) => e.title)).toEqual(['Checklist']);
+    expect(m.calls).toHaveLength(1);
+    expect(m.hasPreopen).not.toHaveBeenCalled();
+  });
+
+  it('flag off: stats unchanged, one query', async () => {
+    m.rows = [{ total: 4, earliest: new Date('2026-01-02T00:00:00Z') }];
+    expect(await conditionSource.stats(ref)).toEqual({ count: 4, earliest: '2026-01-02T00:00:00.000Z' });
+    expect(m.calls).toHaveLength(1);
+    expect(m.hasPreopen).not.toHaveBeenCalled();
+  });
+
+  describe('flag on', () => {
+    beforeEach(() => vi.stubEnv('PREOPEN_QC_ENABLED', 'true'));
+
+    it('retitles pre-open checklists only and appends the pre-open events', async () => {
+      m.queue = [[PREOPEN_ROW, { ...ROW, role: 'CHECKLIST' }], [EVENT]];
+      const events = await conditionSource.fetch(ref, range);
+      expect(events.map((e) => [e.id, e.title])).toEqual([
+        [`condition:${ROW.id}`, 'Pre-open check'],
+        [`condition:${ROW.id}`, 'Checklist'],
+        ['preopen:chk-1:9', 'Pre-open QC passed'],
+      ]);
+      expect(m.calls[1].sql).toContain('FROM fc_preopen_events e');
+      expect(m.calls[1].inputs).toEqual({ plate: 'SNB4821K', from: range.from, to: range.to });
+    });
+
+    it('schema absent: pre-open checklists still retitled, no event read', async () => {
+      m.hasPreopen.mockResolvedValue(false);
+      m.rows = [PREOPEN_ROW];
+      const events = await conditionSource.fetch(ref, range);
+      expect(events.map((e) => e.title)).toEqual(['Pre-open check']);
+      expect(m.calls).toHaveLength(1);
+    });
+
+    it('stats add the pre-open events and keep the earliest of both', async () => {
+      m.queue = [[{ total: 4, earliest: new Date('2026-05-01T00:00:00Z') }], [{ total: 3, earliest: new Date('2026-03-01T00:00:00Z') }]];
+      expect(await conditionSource.stats(ref)).toEqual({ count: 7, earliest: '2026-03-01T00:00:00.000Z' });
+      expect(m.calls[1].inputs).toEqual({ plate: 'SNB4821K' });
+    });
+
+    it('schema absent: stats unchanged', async () => {
+      m.hasPreopen.mockResolvedValue(false);
+      m.rows = [{ total: 4, earliest: new Date('2026-01-02T00:00:00Z') }];
+      expect(await conditionSource.stats(ref)).toEqual({ count: 4, earliest: '2026-01-02T00:00:00.000Z' });
+      expect(m.calls).toHaveLength(1);
+    });
   });
 });
