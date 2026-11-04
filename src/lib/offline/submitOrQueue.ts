@@ -120,6 +120,8 @@ export interface SubmitOrQueueInput {
   waitsFor?: string;
   /** Queued replay may adopt a 409 ID_CONFLICT's `existingId` once — see `QueuedItem.adoptExistingIdOnce`. */
   adoptExistingIdOnce?: boolean;
+  /** Display-only voucher template for the sync screen — see `QueuedItem.voucherType`. Never sent. */
+  voucherType?: string;
 }
 
 /**
@@ -148,7 +150,7 @@ function isBrowserOffline(): boolean {
 export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
   const token = getMobileToken();
   const ownerId = ownerFromToken(token);
-  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue, waitsFor, adoptExistingIdOnce } = input;
+  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue, waitsFor, adoptExistingIdOnce, voucherType } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
@@ -164,6 +166,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
         ...(conflictOn409 ? { conflictOn409: true } : {}),
         ...(waitsFor ? { waitsFor } : {}),
         ...(adoptExistingIdOnce ? { adoptExistingIdOnce: true } : {}),
+        ...(voucherType ? { voucherType } : {}),
       });
     } catch (err) {
       console.error(`[submitOrQueue] failed to queue ${kind} ${id}:`, err);

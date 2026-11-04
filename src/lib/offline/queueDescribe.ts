@@ -1,5 +1,6 @@
 /** Pure helpers that turn a QueuedItem into something a runner can read (Module G — phase 2a). */
 import { formatSgd } from '@/lib/mobile/format';
+import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 import type { QueuedItem } from './queue';
 
 export interface QueuedItemDescription {
@@ -32,6 +33,9 @@ const KIND_LABELS: Record<string, string> = {
   'accident-pdf': 'Accident statement PDF',
 };
 
+/** A queued issue of a pre-open check (template carried on the item, display only). */
+const PREOPEN_GENERATE_LABEL = 'Issue Pre-Open Check';
+
 function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v : null;
 }
@@ -59,9 +63,14 @@ function join(parts: Array<string | null>): string {
   return parts.filter((p): p is string => Boolean(p)).join(' · ');
 }
 
+function labelFor(item: QueuedItem): string {
+  if (item.kind === 'voucher-generate' && item.voucherType === PREOPEN_VOUCHER_TYPE) return PREOPEN_GENERATE_LABEL;
+  return KIND_LABELS[item.kind] ?? item.kind;
+}
+
 export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
   const body = (item.body ?? {}) as Record<string, unknown>;
-  const label = KIND_LABELS[item.kind] ?? item.kind;
+  const label = labelFor(item);
   switch (item.kind) {
     case 'breakdown-report': {
       const job = str(body.assignmentId);

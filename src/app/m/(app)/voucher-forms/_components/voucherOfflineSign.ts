@@ -144,8 +144,15 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob, voucherT
   throw new Error('This voucher changed elsewhere and can no longer be signed — reload it.');
 }
 
-/** Issue the PDF now, or queue it behind the signs still syncing (`lastSignQueueId`). */
-export async function generateOrQueue(voucherId: string, lastSignQueueId: string | null): Promise<GenerateResult> {
+/** The queued item's display-only template: set for a pre-open with its flag on, else absent (item unchanged). */
+const queuedVoucherType = (voucherType?: string): { voucherType?: string } =>
+  voucherType === PREOPEN_VOUCHER_TYPE && preopenQcEnabledInBrowserBundle() ? { voucherType } : {};
+
+/**
+ * Issue the PDF now, or queue it behind the signs still syncing (`lastSignQueueId`).
+ * `voucherType` only labels a queued pre-open issue on the sync screen; it is never sent.
+ */
+export async function generateOrQueue(voucherId: string, lastSignQueueId: string | null, voucherType?: string): Promise<GenerateResult> {
   const outcome = await submitOrQueue<{ pdfUrl: string }>({
     id: ownerScopedKey(`voucher:${voucherId}:generate`),
     url: `${voucherUrl(voucherId)}/generate`,
@@ -153,6 +160,7 @@ export async function generateOrQueue(voucherId: string, lastSignQueueId: string
     body: { awaitSignatures: true },
     kind: VOUCHER_GENERATE_KIND,
     ...(lastSignQueueId ? { forceQueue: true, waitsFor: lastSignQueueId } : {}),
+    ...queuedVoucherType(voucherType),
   });
   if (outcome.status === 'sent') return { status: 'generated', pdfUrl: outcome.data.pdfUrl };
   return { status: 'queued' };

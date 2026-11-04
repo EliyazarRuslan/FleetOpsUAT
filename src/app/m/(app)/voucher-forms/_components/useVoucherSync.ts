@@ -71,7 +71,7 @@ export function useVoucherSync(
 
   async function generate(): Promise<GenerateResult> {
     const lastSign = fresh.at(-1)?.queueId ?? queue.lastSignQueueId;
-    const result = await generateOrQueue(voucherId, lastSign);
+    const result = await generateOrQueue(voucherId, lastSign, form?.voucherType);
     if (result.status === 'generated') await refetch();
     return result;
   }

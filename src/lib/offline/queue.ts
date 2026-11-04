@@ -216,6 +216,13 @@ export interface QueuedItem {
    * `public/sw-replay.js`.
    */
   needsAttention?: MileageRejection;
+  /**
+   * Display only, never sent: the voucher template of a queued voucher write,
+   * so the sync screen can name it (a pre-open issue reads "Issue Pre-Open
+   * Check"). Set only on a pre-open generate with the pre-open flag on;
+   * absent everywhere else.
+   */
+  voucherType?: string;
 }
 
 /** A predecessor that failed this many times no longer holds its successor back. */
