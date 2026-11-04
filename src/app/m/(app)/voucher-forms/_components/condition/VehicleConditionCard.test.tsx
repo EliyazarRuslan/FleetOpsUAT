@@ -88,6 +88,22 @@ describe('vehicle condition in a voucher section', () => {
     expect(screen.getByTestId('gate')).toHaveTextContent('true|');
   });
 
+  it('pre-open flag alone leaves the rental close leg as before: no walk-around card, no walk-around hold', () => {
+    vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+    const readings = { odometerKm: 41512, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null };
+    renderClose(false, data({ confirms: new Map([['close', { confirmedAt: 't', readings }]]) }));
+    expect(screen.queryByRole('region', { name: 'Walk-around photos' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('gate')).toHaveTextContent(/^true\|$/);
+  });
+
+  it('damage billing on: the rental close leg still requires the walk-around set', () => {
+    vi.stubEnv('NEXT_PUBLIC_DAMAGE_BILLING_ENABLED', 'true');
+    const readings = { odometerKm: 41512, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null };
+    renderClose(false, data({ confirms: new Map([['close', { confirmedAt: 't', readings }]]) }));
+    expect(screen.getByRole('region', { name: 'Walk-around photos' })).toBeInTheDocument();
+    expect(screen.getByTestId('gate')).toHaveTextContent(/^false\|Take the walk-around photos before signing/);
+  });
+
   it('a confirmation kept on the phone survives a reload — only for the same readings', () => {
     const readings = { odometerKm: 41512, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null };
     renderClose(false, data({ confirms: new Map([['close', { confirmedAt: 't', readings }]]) }));

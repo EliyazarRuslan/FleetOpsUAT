@@ -6,7 +6,7 @@ import { useCapturePosition } from '@/lib/mobile/currentPosition';
 import { WORK_STATUS, type StatusWord } from '@/lib/mobile/statusLanguage';
 import { compareConditions } from '@/lib/vehicleCondition/compare';
 import { walkaroundOffered } from '@/lib/damageBilling/walkaround';
-import { walkaroundSetEnabledInBrowserBundle } from '@/lib/preopen/walkaroundFlag';
+import { walkaroundSetOnLegInBrowserBundle } from '@/lib/preopen/walkaroundFlag';
 import type { ConditionRole, DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import ConditionMarksEditor, { useConditionEditor } from './ConditionMarksEditor';
 import ReadingsCard from './ReadingsCard';
@@ -83,9 +83,10 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
     if (!readOnly) void capture();
   }, [capture, readOnly]);
 
-  // The walk-around set (damage billing or pre-open): required on the close-rental
-  // CHECK_IN and the pre-open bodywork, optional on other check-ins and check-outs.
-  const walkaroundOn = walkaroundSetEnabledInBrowserBundle() && walkaroundOffered({ role, walkaround: props.walkaround });
+  // The walk-around set: with damage billing, required on the close-rental CHECK_IN and
+  // optional on other check-ins and check-outs; with pre-open (or damage billing), required
+  // on the pre-open bodywork. The pre-open flag alone leaves the rental legs as they were.
+  const walkaroundOn = walkaroundSetOnLegInBrowserBundle({ walkaround: props.walkaround }) && walkaroundOffered({ role, walkaround: props.walkaround });
   const walkaround = useWalkaroundPhotos({ conditionId, initial: props.serverPhotos, queued: props.queuedWalkaround });
   const walkaroundGate = walkaroundGateOf(walkaroundOn && props.walkaroundRequired, walkaround);
 

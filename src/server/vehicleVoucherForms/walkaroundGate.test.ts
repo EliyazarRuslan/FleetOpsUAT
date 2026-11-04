@@ -50,11 +50,27 @@ describe('walkaroundGateApplies — pre-open bodywork', () => {
     expect(walkaroundGateApplies(PREOPEN_TEMPLATE, PREOPEN_BODYWORK_SECTION)).toBe(false);
   });
 
-  it('pre-open on alone does not change the rental legs: still only the close-rental check-ins', () => {
+  it('pre-open on alone (schema absent or not) holds no rental leg: the close-rental check-in stays unheld', () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
     vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
     vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    expect(closeLegs.length).toBeGreaterThan(0);
+    expect(heldLegs()).toEqual([]);
+  });
+
+  it('damage billing and pre-open both on: the close-rental check-ins and the pre-open bodywork are held', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
     expect(heldLegs()).toEqual(closeLegs);
+    expect(walkaroundGateApplies(PREOPEN_TEMPLATE, PREOPEN_BODYWORK_SECTION)).toBe(true);
+  });
+
+  it('damage billing on alone still holds the pre-open bodywork (its template asks for the set)', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    expect(walkaroundGateApplies(PREOPEN_TEMPLATE, PREOPEN_BODYWORK_SECTION)).toBe(true);
   });
 
   it('damage billing on and pre-open off: the rental close result is unchanged', () => {

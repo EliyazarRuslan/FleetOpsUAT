@@ -8,13 +8,15 @@
  * voucher lock first, so a photo landing concurrently is either seen or
  * blocked behind the sign).
  *
- * Off unless VEHICLE_CONDITION_ENABLED and the walk-around set is on
- * (DAMAGE_BILLING_ENABLED or PREOPEN_QC_ENABLED): with condition capture off
+ * Off unless VEHICLE_CONDITION_ENABLED and the walk-around set is on for the
+ * leg: DAMAGE_BILLING_ENABLED for the close-rental check-in, DAMAGE_BILLING_ENABLED
+ * or PREOPEN_QC_ENABLED for a template leg with `walkaround: 'REQUIRED'`. The
+ * pre-open flag alone never holds a rental leg. With condition capture off
  * there is no way to take the set.
  */
 import { sql } from '@/lib/db';
 import { missingWalkaroundAngles, walkaroundAngleList, walkaroundRequired, type WalkaroundAngle } from '@/lib/damageBilling/walkaround';
-import { walkaroundSetEnabled } from '@/lib/preopen/walkaroundFlag';
+import { walkaroundSetOnLeg } from '@/lib/preopen/walkaroundFlag';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import type { Exec } from '@/server/vehicleCondition/txn';
@@ -35,9 +37,9 @@ export class WalkaroundIncompleteError extends Error {
 
 /** Whether signing into `sectionKey` must check the walk-around set. */
 export function walkaroundGateApplies(template: VoucherTemplate, sectionKey: string): boolean {
-  if (!walkaroundSetEnabled() || !conditionEnabled()) return false;
+  if (!conditionEnabled()) return false;
   const spec = template.sections.find((s) => s.key === sectionKey)?.condition;
-  return spec !== undefined && walkaroundRequired(spec);
+  return spec !== undefined && walkaroundSetOnLeg(spec) && walkaroundRequired(spec);
 }
 
 /** Throws {@link WalkaroundIncompleteError} when the leg's condition lacks any angle (no condition = all missing). */
