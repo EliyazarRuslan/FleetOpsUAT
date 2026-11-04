@@ -140,7 +140,7 @@ test('3 — QC Lead verifies all, signs Ready for Delivery, the QC Log opens; Av
 test('4 — warn mode: a check-out with no check goes ahead with a warning', async ({ browser }) => {
   const cce = await staffPage(browser, state.cce);
   const r = await checkOut(cce, state.plates.warn);
-  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  expect(r.status, JSON.stringify(r.body)).toBe(201);
   expect(r.body.preOpenWarning).toMatchObject({ kind: 'MISSING' });
   expect(await fx.eventKinds(state.plates.warn)).toContain('WARN');
 });
@@ -165,7 +165,7 @@ test('6 — block mode: no check → 409 → manager override books it; OVERRIDE
   const booked = await checkOut(manager, state.plates.block, {
     preOpenOverride: { reason: 'E2E: customer waiting, QC Lead off today' },
   });
-  expect(booked.status, JSON.stringify(booked.body)).toBe(200);
+  expect(booked.status, JSON.stringify(booked.body)).toBe(201);
   expect(await fx.eventKinds(state.plates.block)).toContain('OVERRIDE');
 
   const history = await api(cce, 'GET', `/api/vehicle-history?vehicle=${state.plates.block}`);
@@ -176,7 +176,7 @@ test('6 — block mode: no check → 409 → manager override books it; OVERRIDE
 test('7 — the test plate check-out consumes the sign-off; a second check-out is blocked', async ({ browser, page, context }) => {
   const cce = await staffPage(browser, state.cce);
   const first = await checkOut(cce, state.plates.test);
-  expect(first.status, JSON.stringify(first.body)).toBe(200);
+  expect(first.status, JSON.stringify(first.body)).toBe(201);
   expect(first.body.preOpenWarning).toBeUndefined();
   const consumed = (await fx.checkById(flow.checkId)) as fx.CheckRow;
   expect(consumed).toMatchObject({ status: 'CONSUMED', consumedByKind: 'RENTAL_CHECK_OUT' });
@@ -206,7 +206,7 @@ test('8 — a rental check-in of a passed-but-unused plate lapses its check', as
 
   const cce = await staffPage(browser, state.cce);
   const back = await checkIn(cce, state.plates.lapse);
-  expect(back.status, JSON.stringify(back.body)).toBe(200);
+  expect(back.status, JSON.stringify(back.body)).toBe(201);
   await expect.poll(async () => (await fx.checkByVoucher(voucherId))?.status).toBe('LAPSED');
   expect((await fx.checkByVoucher(voucherId))?.lapsedAt).toBeTruthy();
   expect(await fx.eventKinds(state.plates.lapse)).toContain('LAPSED');
