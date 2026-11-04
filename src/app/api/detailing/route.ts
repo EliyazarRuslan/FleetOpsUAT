@@ -38,6 +38,10 @@ import {
   BOOKING_CLEAR, guardBooking, holdResponseExtra, recordBookingOverride, type BookingGuard,
 } from '@/server/accidents/bookingHold';
 import { guardReplacementPlateChange } from '@/server/accidents/jobReplacementGuard';
+import { openRentalDeliveryPlate } from '@/lib/preopen/deliveryPlate';
+import {
+  guardPreOpen, preOpenResponseExtra, recordPreOpenOverride, recordPreOpenWarning,
+} from '@/server/preopen/guard';
 
 /** Untimed rail lanes that stay visible on every board from their job_date
  *  onward (see the GET condition below). WAITLIST is absent on purpose — it is
@@ -1198,7 +1202,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, accidentHoldOverride, ...fields } = body;
+    const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, accidentHoldOverride, preOpenOverride, ...fields } = body;
     const textError = jobTextError(fields);
     if (textError) return NextResponse.json({ success: false, error: textError }, { status: 400 });
     let date = bodyDate;
@@ -1295,6 +1299,12 @@ export async function POST(request: NextRequest) {
     const holdGuard = await guardBooking(user, dispatchedJobPlates(timeSlot, fields), accidentHoldOverride);
     if (!holdGuard.ok) return holdGuard.response;
 
+    // Pre-open guard (flag-gated): the own vehicle an Open Rental job hands
+    // out must be QC-signed. Guard only — creating a job is not a handover, so
+    // nothing is consumed here (E1); replacement assigns are not guarded (E6).
+    const preOpenGuard = await guardPreOpen(user, openRentalDeliveryPlate(timeSlot, fields), preOpenOverride);
+    if (!preOpenGuard.ok) return preOpenGuard.response;
+
     // Enforce slot limits — auto-redirect to WAITLIST if full OR past cutoff
     let effectiveSlot = timeSlot;
     if (isPastCutoff(timeSlot, date)) {
@@ -1370,9 +1380,14 @@ export async function POST(request: NextRequest) {
       req.input('rdec', sql.NVarChar, replacementDecision);
     }
 
-    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Command Center job', ref: id });
+    const auditCtx = { where: 'Command Center job', ref: id };
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, auditCtx);
     if (overrideAuditFailed) return overrideAuditFailed;
+    const preOpenAuditFailed = await recordPreOpenOverride(preOpenGuard, user, auditCtx);
+    if (preOpenAuditFailed) return preOpenAuditFailed;
     await req.query(`INSERT INTO fc_detailing_jobs (${columns.join(', ')}) VALUES (${values.join(', ')})`);
+    // Warn mode: the job went ahead without a valid QC sign-off (best-effort, never throws).
+    await recordPreOpenWarning(preOpenGuard, { userId: user.userId }, auditCtx);
 
     // First History entry — who created the job, from the system login.
     // Best-effort: a missing history row must never fail the create.
@@ -1480,7 +1495,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: true, data: { id, movedToWaitlist, effectiveSlot }, ...holdResponseExtra(holdGuard) },
+      { success: true, data: { id, movedToWaitlist, effectiveSlot }, ...holdResponseExtra(holdGuard), ...preOpenResponseExtra(preOpenGuard) },
       { status: 201 },
     );
   } catch (err) {
