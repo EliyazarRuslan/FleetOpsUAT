@@ -57,6 +57,12 @@ const nextConfig: NextConfig = {
           source: '/uploads/:bucket([dD][aA][mM][aA][gG][eE]-[sS][eE][tT][tT][lL][eE][mM][eE][nN][tT][sS])/:path*',
           destination: '/api/media/:bucket/:path*',
         },
+        // Pre-open QC Log PDFs (staff names, typed signatures) — same rule;
+        // staff fetch them via GET /api/pre-open/[id]/pdf only.
+        {
+          source: '/uploads/:bucket([pP][rR][eE][oO][pP][eE][nN]-[qQ][cC])/:path*',
+          destination: '/api/media/:bucket/:path*',
+        },
         { source: '/uploads/:path(.*\\.[oO][rR][iI][gG]\\.[A-Za-z0-9]+)', destination: '/api/media/:path' },
       ],
       fallback: [],

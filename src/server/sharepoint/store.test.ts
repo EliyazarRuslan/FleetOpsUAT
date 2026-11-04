@@ -196,6 +196,30 @@ describe('private accident files with SharePoint on', () => {
     expect(res.appUrl).toBe('/uploads/damage-settlements/a1/0f8fad5b.pdf');
   });
 
+  it('keeps a pre-open QC Log PDF on the private root and off SharePoint', async () => {
+    const res = await putUpload({
+      buffer: Buffer.from('pdf'),
+      mimeType: 'application/pdf',
+      category: 'preopen-qc',
+      vehicleNumber: 'SBA1234A',
+      extension: 'pdf',
+      relativeKey: 'preopen-qc/c1/0f8fad5b.pdf',
+    });
+
+    expect(m.uploadFile).not.toHaveBeenCalled();
+    expect(m.insertSharePointMapping).not.toHaveBeenCalled();
+    expect(m.writeFile).toHaveBeenCalledWith(
+      path.join(path.resolve('/srv/private-uploads'), 'preopen-qc', 'c1', '0f8fad5b.pdf'),
+      Buffer.from('pdf'),
+    );
+    expect(res).toEqual({
+      appUrl: '/uploads/preopen-qc/c1/0f8fad5b.pdf',
+      driveItemId: null,
+      webUrl: null,
+      storedInSharePoint: false,
+    });
+  });
+
   it('still sends other uploads to SharePoint', async () => {
     m.uploadFile.mockResolvedValue({ id: 'drive-1', webUrl: 'https://sp/x' });
 

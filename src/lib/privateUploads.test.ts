@@ -20,6 +20,16 @@ describe('isPrivateUploadKey', () => {
     expect(isPrivateUploadKey('damage-settlements%2Fa1%2Fx.pdf')).toBe(true);
     expect(isPrivateUploadKey('vehicle-condition/damage-settlements/x.jpg')).toBe(false);
   });
+
+  it('matches the pre-open QC bucket however it is cased or encoded', () => {
+    expect(isPrivateUploadKey('preopen-qc/x/y.pdf')).toBe(true);
+    expect(isPrivateUploadKey('uploads/Preopen-QC/x.pdf')).toBe(true);
+    expect(isPrivateUploadKey('/uploads/Preopen-QC/x.pdf')).toBe(true);
+    expect(isPrivateUploadKey('%70reopen-qc/x.pdf')).toBe(true);
+    expect(isPrivateUploadKey('preopen-qc%2Fc1%2Fx.pdf')).toBe(true);
+    expect(isPrivateUploadKey('preopen-qcx/a.pdf')).toBe(false);
+    expect(isPrivateUploadKey('vehicle-condition/preopen-qc/x.jpg')).toBe(false);
+  });
 });
 
 describe('uploadDiskPath', () => {
@@ -30,6 +40,11 @@ describe('uploadDiskPath', () => {
 
   it('keeps settlement PDFs under the private root', () => {
     expect(uploadDiskPath('damage-settlements/a1/f.pdf', roots)).toBe(path.join(roots.privateRoot, 'damage-settlements', 'a1', 'f.pdf'));
+  });
+
+  it('keeps pre-open QC Log PDFs under the private root', () => {
+    expect(uploadDiskPath('preopen-qc/c1/f.pdf', roots)).toBe(path.join(roots.privateRoot, 'preopen-qc', 'c1', 'f.pdf'));
+    expect(uploadDiskPath('/uploads/Preopen-QC/c1/f.pdf', roots)).toBe(path.join(roots.privateRoot, 'Preopen-QC', 'c1', 'f.pdf'));
   });
 
   it('keeps every other bucket under public/uploads', () => {

@@ -69,3 +69,17 @@ describe('GET /api/media/[...path] — damage settlement PDFs', () => {
     expect(m.mapped).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /api/media/[...path] — pre-open QC Log PDFs', () => {
+  it.each([
+    ['preopen-qc', 'c1', '0f8fad5b.pdf'],
+    ['Preopen-QC', 'c1', 'x.pdf'],
+    ['%70reopen-qc', 'c1', 'x.pdf'],
+    ['PREOPEN%2DQC', 'c1', 'x.pdf'],
+  ])('404s without reading the file: %s/…', async (...segments) => {
+    const res = await get(segments);
+    expect(res.status).toBe(404);
+    expect(m.served).not.toHaveBeenCalled();
+    expect(m.mapped).not.toHaveBeenCalled();
+  });
+});
