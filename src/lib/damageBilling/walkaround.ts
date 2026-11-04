@@ -84,6 +84,13 @@ function hash128(input: string): [number, number, number, number] {
   return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
 }
 
+/** A UUID-v4-shaped id derived from `seed`: the same seed always gives the same id. */
+export function deterministicPhotoId(seed: string): string {
+  const hex = hash128(seed).map((n) => n.toString(16).padStart(8, '0')).join('');
+  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 /**
  * The clientPhotoId for one angle of one condition: the same on every
  * capture, so a retake replaces the queued upload (queue ids are the photo
@@ -91,7 +98,5 @@ function hash128(input: string): [number, number, number, number] {
  * idempotent. Shaped as a UUID v4 (the photo schema requires one).
  */
 export function walkaroundPhotoId(conditionId: string, angle: WalkaroundAngle): string {
-  const hex = hash128(`walkaround:${conditionId}:${angle}`).map((n) => n.toString(16).padStart(8, '0')).join('');
-  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  return deterministicPhotoId(`walkaround:${conditionId}:${angle}`);
 }

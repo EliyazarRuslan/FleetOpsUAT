@@ -40,7 +40,9 @@ import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_com
 import { voucherFieldGate } from '../_components/damageBillingGate';
 import TyreGrid from '../_components/preopen/TyreGrid';
 import { preopenIssueHold } from '../_components/preopen/preopenGate';
-import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
+import ActionItemPhotos from '../_components/preopen/ActionItemPhotos';
+import type { VoucherConditions } from '../_components/condition/useVoucherConditions';
+import { PREOPEN_BODYWORK_SECTION, PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 
 /** Why the editor can't render — API failure, unknown template, or nothing. */
 function loadErrorMessage(
@@ -217,7 +219,9 @@ export default function VoucherFormEditorPage() {
               ) : undefined
             }
             conditionSlot={
-              conditions.enabled && section.condition ? (
+              template.id === PREOPEN_VOUCHER_TYPE && section.key === 'action-items' && conditions.enabled ? (
+                <ActionItemPhotos {...bodyworkPhotos(conditions, signedLegs)} data={draft.formData} readOnly={readOnly} />
+              ) : conditions.enabled && section.condition ? (
                 <SectionCondition
                   voucherId={voucherId}
                   sectionKey={section.key}
@@ -288,6 +292,16 @@ function conditionGateFor(args: {
     const hasCondition = args.template.sections.some((s) => s.key === sectionKey && s.condition);
     if (!args.active || !hasCondition || args.signedLegs.has(sectionKey)) return undefined;
     return args.gates.get(gateKey(args.voucherId, sectionKey)) ?? PENDING_GATE;
+  };
+}
+
+/** The pre-open bodywork condition its action-item photos attach to: the server's, else the phone draft's. */
+function bodyworkPhotos(conditions: VoucherConditions, signedLegs: ReadonlySet<string>) {
+  const section = conditions.conditions.get(PREOPEN_BODYWORK_SECTION);
+  return {
+    conditionId: section?.condition?.id ?? conditions.drafts.get(PREOPEN_BODYWORK_SECTION)?.payload.id,
+    photos: section?.condition?.photos,
+    locked: signedLegs.has(PREOPEN_BODYWORK_SECTION) || Boolean(section?.locked),
   };
 }
 
