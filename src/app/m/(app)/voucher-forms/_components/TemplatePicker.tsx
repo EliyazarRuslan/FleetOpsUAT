@@ -1,6 +1,8 @@
 'use client';
 
-import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
+import { preopenQcEnabledInBrowserBundle } from '@/lib/preopen/flag';
+import { conditionEnabled } from '@/lib/vehicleCondition/flag';
+import { offeredTemplates } from '@/lib/vehicleVouchers/catalog';
 import type { VoucherCategory, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 
 interface TemplatePickerProps {
@@ -38,10 +40,13 @@ function VehicleClassBadge({ vehicleClass }: { vehicleClass: NonNullable<Voucher
  * passenger.
  */
 export default function TemplatePicker({ onPick }: TemplatePickerProps) {
+  // Pre-open QC: the pre-open template joins the checklist group only when the
+  // pre-open and vehicle-condition flags are both on; otherwise today's list.
+  const offered = offeredTemplates(preopenQcEnabledInBrowserBundle() && conditionEnabled());
   return (
     <div className="space-y-6">
       {CATEGORY_ORDER.map((category) => {
-        const templates = VOUCHER_TEMPLATES.filter((t) => t.category === category);
+        const templates = offered.filter((t) => t.category === category);
         if (templates.length === 0) return null;
         return (
           <section key={category}>

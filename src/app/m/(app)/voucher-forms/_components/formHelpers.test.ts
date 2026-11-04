@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { DetailingCard } from '@/lib/mobile/types';
+import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
-import { buildInitialFormData } from './formHelpers';
+import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { buildInitialFormData, findVoucherTemplate } from './formHelpers';
+
+describe('findVoucherTemplate', () => {
+  it('resolves the pre-open template whatever the flags say (existing records keep rendering)', () => {
+    expect(findVoucherTemplate('pre-open-check')).toBe(PREOPEN_TEMPLATE);
+  });
+
+  it('still resolves registry templates and reports an unknown id as null', () => {
+    expect(findVoucherTemplate('swop-commercial')?.id).toBe('swop-commercial');
+    expect(findVoucherTemplate('nope' as VoucherTypeId)).toBeNull();
+  });
+});
 
 const card = {
   vehicleNumber: 'SNB4821K',

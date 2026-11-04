@@ -1,7 +1,8 @@
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
-import { VOUCHER_TEMPLATES, voucherFieldValueKey, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
+import { lookupTemplate } from '@/lib/vehicleVouchers/catalog';
+import { voucherFieldValueKey, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import type {
   PrefillKey,
   VoucherFormData,
@@ -15,9 +16,11 @@ import type {
  * Template lookup that reports a miss instead of throwing, unlike the
  * registry's `getVoucherTemplate`. A voucher row whose type this build doesn't
  * know must degrade to a message, not take the whole list down with it.
+ * Resolves the pre-open template whatever its flag says, so existing records
+ * keep rendering (offering it is the picker's gate, not this lookup's).
  */
 export function findVoucherTemplate(id: VoucherTypeId): VoucherTemplate | null {
-  const template = VOUCHER_TEMPLATES.find((t) => t.id === id);
+  const template = lookupTemplate(id);
   if (!template) return null;
   return damageBillingEnabledInBrowserBundle() ? withDamageBillingFields(template, true) : template;
 }
