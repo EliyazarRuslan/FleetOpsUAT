@@ -11,6 +11,13 @@
  * - Lock keys: `counter`, `plate:<plate>` (the HOLDLOCK range on
  *   IX_fc_preopen_checks_plate; it also takes every check row of the plate,
  *   and an INSERT of a check for the plate needs it) and `check:<id>`.
+ * - An UPDATE of a check takes `check:<id>` (the clustered key) and, when it
+ *   sets a column of IX_fc_preopen_checks_plate (status, qc_signed_at,
+ *   consumed_at are INCLUDEd), then `plate:<plate>` too (the X lock on the
+ *   row's index key), so an UPDATE by a writer that locked only the row races
+ *   a plate-range scan in the order SQL Server would deadlock on.
+ * - The locked header read (rows.readHeader with `lock`) takes the plate
+ *   range first when its SQL locks it (`@lock_plate`), then `check:<id>`.
  * - Writes stay private to their transaction until commit (readers outside
  *   see the last committed row); a rollback discards them.
  * - A pool request (no transaction) is an autocommit statement.
@@ -241,11 +248,18 @@ function applySet(set: string, row: Row, inputs: Row, table: TableName): Row {
 
 type Handler = (tx: Tx, inputs: Row, text: string) => Promise<Row[]>;
 
+/** SET of a column stored in IX_fc_preopen_checks_plate (key or INCLUDE). */
+const PLATE_INDEX_SET = /(^|, )(status|qc_signed_at|consumed_at|vehicle_number|submitted_at) = /;
+
 async function updateRows(tx: Tx, inputs: Row, text: string): Promise<Row[]> {
   const m = /^UPDATE (fc_preopen_checks|fc_preopen_actions) SET (.+?) WHERE (.+?)(;.*)?$/.exec(text);
   if (!m) throw new Error('lockingDb: unparsed UPDATE');
   const table: TableName = m[1] === 'fc_preopen_checks' ? 'checks' : 'actions';
-  if (table === 'checks') await acquire(tx, `check:${String(inputs.id)}`);
+  if (table === 'checks') {
+    await acquire(tx, `check:${String(inputs.id)}`);
+    const row = all('checks', tx).find((r) => r.id === inputs.id);
+    if (row && PLATE_INDEX_SET.test(m[2])) await acquire(tx, `plate:${String(row.vehicle_number)}`);
+  }
   const hits = all(table, tx).filter((r) => matches(m[3], r, inputs));
   hits.forEach((r) => write(table, tx, String(r.id), applySet(m[2], r, inputs, table)));
   return /@@ROWCOUNT/.test(text) ? [{ n: hits.length }] : [];
@@ -334,6 +348,8 @@ const HANDLERS: Array<[RegExp, Handler]> = [
     return all('checks', tx).filter((r) => r.id === i.id).map((r) => ({ id: r.id }));
   }],
   [/FROM fc_preopen_checks c( WITH \(UPDLOCK, HOLDLOCK\))? LEFT JOIN users qu/, async (tx, i, text) => {
+    const plate = all('checks', tx).find((r) => r.id === i.id)?.vehicle_number;
+    if (/@lock_plate/.test(text) && plate != null) await acquire(tx, `plate:${String(plate)}`);
     if (/WITH \(UPDLOCK, HOLDLOCK\)/.test(text)) await acquire(tx, `check:${String(i.id)}`);
     return all('checks', tx).filter((r) => r.id === i.id).map((r) => ({ ...r, qc_signed_by_name: null }));
   }],

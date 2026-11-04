@@ -3,7 +3,9 @@
  * UPDLOCK / HOLDLOCK row and range locks, deadlock detection and commit-only
  * visibility (__fixtures__/lockingDb.ts). The real services run unchanged:
  * create, QC pass vs action re-open, consume, lapse, the guard and the
- * workshop send. Every case asserts no deadlock and no stray transaction.
+ * workshop send, and the user-driven check writes (QC pass / fail, action
+ * moves) against the plate-range writers (consume, lapse, supersede). Every
+ * case asserts no deadlock and no stray transaction.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
@@ -34,11 +36,11 @@ vi.mock('@/server/vendorPortal/release', () => ({ assignVendor: vi.fn(), Release
 vi.mock('@/server/audit', () => ({ logActionAudit: async () => undefined }));
 
 import { getPool } from '@/lib/db';
-import { reopenAction } from './actions';
+import { moveAction, reopenAction } from './actions';
 import { consumePreOpen, lapsePreOpen, type ConsumePreOpenInput } from './consume';
 import { ensurePreopenCheck } from './create';
 import { guardMobilePreOpen } from './guard';
-import { signQc } from './qc';
+import { failQc, signQc } from './qc';
 import { sendToWorkshop } from './workshop';
 
 type Row = Record<string, unknown>;
@@ -61,6 +63,11 @@ const LOCK_LATEST = /^SELECT TOP 1 id, ref, status, consumed_at, lapsed_at, cons
 const CONSUME_UPDATE = /^UPDATE fc_preopen_checks SET status = 'CONSUMED'/;
 const LAPSE_UPDATE = /^UPDATE fc_preopen_checks SET status = 'LAPSED'/;
 const ACTIVE_JOB = /FROM workshop_jobs w /;
+const QC_PASS_UPDATE = /^UPDATE fc_preopen_checks SET status = 'QC_PASSED'/;
+const QC_FAIL_UPDATE = /^UPDATE fc_preopen_checks SET status = 'QC_FAILED'/;
+const FINISH_UPDATE = /^UPDATE fc_preopen_checks SET status = @status/;
+const CHECK_LOCK = `check:${OLD}`;
+const someoneQueued = (): boolean => isWaitingOn(PLATE_LOCK) || isWaitingOn(CHECK_LOCK);
 
 function seedCheck(over: Row = {}): void {
   seed('checks', {
@@ -339,5 +346,69 @@ describe('workshop send double-click', () => {
     expect(m.checkIn).toHaveBeenCalledTimes(1);
     expect(committed('actions')[0]).toMatchObject({ workshop_job_id: 'WJ-1', status: 'IN_PROGRESS' });
     expect(eventsOf('WORKSHOP')).toHaveLength(1);
+  });
+});
+
+describe('user-driven check writes vs the plate-range writers (index-key lock order)', () => {
+  // SQL Server: an UPDATE of status / qc_signed_at / consumed_at X-locks the row's key in
+  // IX_fc_preopen_checks_plate. A writer that locked only the clustered row would take
+  // row → index key while consume / lapse / supersede take index range → row: a 1205 cycle.
+  // The locked header read therefore takes the plate range first.
+  const readyForQc = () => {
+    seedCheck({ status: 'READY_FOR_QC', qc_signed_by_user_id: null, qc_signed_at: null, qc_pdf_url: null, suggested_status: null });
+    seedAction({ status: 'DONE', done_note: 'Polished', done_by_user_id: 5, done_at: SIGNED, verified_by_user_id: 9, verified_at: SIGNED });
+  };
+  /** The range writer starts once the user write holds the row; the user write updates once the other is queued. */
+  const interleave = (rangeWriterFirstStatement: RegExp, userUpdate: RegExp) => {
+    before(rangeWriterFirstStatement, () => until(() => isLocked(CHECK_LOCK), 'the user write to lock the check'));
+    before(userUpdate, () => until(someoneQueued, 'the range writer to queue'));
+  };
+
+  it('QC pass vs consume: the pass commits, then the hand-over consumes it', async () => {
+    readyForQc();
+    interleave(LOCK_LATEST, QC_PASS_UPDATE);
+    const pool = await getPool();
+    const [passed, consumed] = await Promise.all([
+      signQc(pool, OLD, { outcome: 'PASS', rowVersion: RV }, QC_LEAD),
+      consume('event:41'),
+    ]);
+    expect(passed.status).toBe('QC_PASSED');
+    expect(consumed).toEqual({ consumed: true, checkId: OLD });
+    expect(checkRow()).toMatchObject({ status: 'CONSUMED', qc_pdf_url: PDF });
+    expect(eventsOf('QC_PASS')).toHaveLength(1);
+    expect(eventsOf('CONSUMED')).toHaveLength(1);
+  });
+
+  it('action done (→ READY_FOR_QC) vs lapse: the move commits; lapse finds no pass to lapse', async () => {
+    seedCheck({ status: 'IN_PREP', qc_signed_by_user_id: null, qc_signed_at: null, qc_pdf_url: null, suggested_status: null });
+    seedAction({ status: 'IN_PROGRESS' });
+    interleave(LOCK_LATEST, FINISH_UPDATE);
+    const pool = await getPool();
+    const [moved, lapsed] = await Promise.all([
+      moveAction(pool, OLD, A1, { rowVersion: RV, to: 'DONE', note: 'Polished out' }, CCE),
+      lapsePreOpen({ plate: PLATE, ref: 'event:50' }),
+    ]);
+    expect(moved.status).toBe('READY_FOR_QC');
+    expect(lapsed).toEqual({ lapsed: false });
+    expect(checkRow()?.status).toBe('READY_FOR_QC');
+    expect(eventsOf('LAPSED')).toHaveLength(0);
+  });
+
+  it('QC fail vs a new pre-open for the plate: the fail commits, then the new check supersedes it', async () => {
+    readyForQc();
+    interleave(MERGE, QC_FAIL_UPDATE);
+    const pool = await getPool();
+    const [failed, created] = await Promise.all([
+      failQc(pool, OLD, {
+        outcome: 'FAIL', rowVersion: RV, note: 'Scratch still visible on the door',
+        actions: [{ category: 'BODYWORK', label: 'Re-polish the door' }],
+      }, QC_LEAD),
+      ensurePreopenCheck(42),
+    ]);
+    expect(failed.status).toBe('QC_FAILED');
+    expect(created).toMatchObject({ created: true });
+    expect(checkRow()?.status).toBe('LAPSED');
+    expect(eventsOf('QC_FAIL')).toHaveLength(1);
+    expect(eventsOf('SUPERSEDED').map((e) => e.check_id)).toEqual([OLD]);
   });
 });

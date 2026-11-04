@@ -2,8 +2,9 @@
 // pre-open read model and services (copied from damageBilling/assessmentRows).
 // Every statement is parameterised; the row_version travels as
 // CONVERT(VARCHAR(18), row_version, 1) ('0x…' hex), the drawer's single
-// concurrency token. `lock` takes UPDLOCK + HOLDLOCK on the check row only
-// (inside a pre-open transaction; lock order check → actions).
+// concurrency token. `lock` (inside a pre-open transaction) takes the plate's
+// range on IX_fc_preopen_checks_plate first, then UPDLOCK + HOLDLOCK on the
+// check row (lock order plate range → check → actions; see PLATE_RANGE_LOCK).
 import { sql } from '@/lib/db';
 import {
   ACTION_CATEGORIES, ACTION_SOURCES, ACTION_STATUSES, CHECK_STATUSES, CONSUMED_KINDS,
@@ -118,10 +119,23 @@ export function mapHeader(r: Row): PreopenCheckHeader {
   };
 }
 
-/** Header by id; `lock` takes UPDLOCK + HOLDLOCK on the check row (inside a transaction). */
+// The user-driven writes UPDATE status / qc_signed_at, which are INCLUDEd in
+// IX_fc_preopen_checks_plate, so the UPDATE X-locks the row's key there. The
+// system writes (consume, lapse, create's supersede and newer scans) seek that
+// index WITH (UPDLOCK, HOLDLOCK) first and then the clustered row. Locking only
+// the clustered row would take the two in the opposite order (a 1205 cycle), so
+// the locked read takes the same plate range first. The plate is read in its
+// own statement (no lock held into the range lock); a check's plate never
+// changes. The assignment SELECT returns no result set.
+const PLATE_RANGE_LOCK = `
+  DECLARE @lock_plate NVARCHAR(50) = (SELECT vehicle_number FROM fc_preopen_checks WHERE id = @id);
+  DECLARE @lock_rows INT;
+  SELECT @lock_rows = COUNT(*) FROM fc_preopen_checks WITH (UPDLOCK, HOLDLOCK) WHERE vehicle_number = @lock_plate;`;
+
+/** Header by id; `lock` takes the plate range, then UPDLOCK + HOLDLOCK on the check row (inside a transaction). */
 export async function readHeader(exec: Exec, id: string, lock = false): Promise<PreopenCheckHeader | null> {
   const hint = lock ? ' WITH (UPDLOCK, HOLDLOCK)' : '';
-  const r = rows(await exec().input('id', sql.NVarChar(100), id).query(`${HEADER_COLUMNS}
+  const r = rows(await exec().input('id', sql.NVarChar(100), id).query(`${lock ? PLATE_RANGE_LOCK : ''}${HEADER_COLUMNS}
   FROM fc_preopen_checks c${hint}
   LEFT JOIN users qu ON qu.id = c.qc_signed_by_user_id
   WHERE c.id = @id`))[0];
