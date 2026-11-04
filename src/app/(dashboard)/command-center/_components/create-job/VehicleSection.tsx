@@ -3,6 +3,8 @@
 import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import AccidentHoldAlert from '@/components/accidents/hold/AccidentHoldAlert';
 import type { AccidentHold } from '@/lib/accidents/bookingHold';
+import PreOpenAlert from '@/components/preopen/PreOpenAlert';
+import type { PreOpenHint } from '@/components/preopen/usePreOpenStatus';
 import FormField from '@/components/ui/form/FormField';
 import { REPLACEMENT_DETAIL_KEYS, showReplacementDetails } from '../../_lib/jobFormFields';
 import JobTextField from './JobTextField';
@@ -16,6 +18,8 @@ interface VehicleSectionProps extends FormSectionProps {
   onLookup?: (plate: string) => void;
   /** Open accident case on a plate this job would hand out (Add job only). */
   accidentHold?: AccidentHold | null;
+  /** Pre-open hint for the own vehicle an Open Rental job delivers (Add job only). */
+  preOpenState?: PreOpenHint | null;
 }
 
 const LOOKUP_HINT: Record<LookupState, string | undefined> = {
@@ -26,13 +30,14 @@ const LOOKUP_HINT: Record<LookupState, string | undefined> = {
 };
 
 /** Vehicle card: plate (fleet lookup), model, replacement decision, then replacement details after "Yes". */
-export default function VehicleSection({ form, set, lookupState = 'idle', onLookup, accidentHold = null, mode = 'create', idPrefix = 'cj' }: VehicleSectionProps) {
+export default function VehicleSection({ form, set, lookupState = 'idle', onLookup, accidentHold = null, preOpenState = null, mode = 'create', idPrefix = 'cj' }: VehicleSectionProps) {
   const id = (k: string) => `${idPrefix}-${k}`;
   const showDetails = showReplacementDetails(mode, form);
   return (
     <section className={CARD_CLS} aria-labelledby={id('sec-vehicle')}>
       <h3 id={id('sec-vehicle')} className="crm-heading">Vehicle</h3>
       <AccidentHoldAlert hold={accidentHold} className="mt-3" />
+      <PreOpenAlert state={preOpenState} className="mt-3" />
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* A plate outside the fleet list is accepted only via the explicit "Use 'x'" row. */}
         <LookupCombobox
