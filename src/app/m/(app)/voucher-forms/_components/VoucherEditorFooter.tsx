@@ -11,6 +11,8 @@ interface VoucherEditorFooterProps {
   canGenerate: boolean;
   /** Required signatures still missing (drives the inline reason). */
   missing: readonly string[];
+  /** A field rule that holds Issue (the pre-open's completeness gate); outranks the signature reason. */
+  holdReason?: string | null;
   generating: boolean;
   saving: boolean;
   /**
@@ -27,7 +29,8 @@ interface VoucherEditorFooterProps {
 
 const ISSUE_EFFECT = 'Creates the signed PDF and issues the voucher. It can no longer be edited.';
 
-function generateReason(canGenerate: boolean, missing: readonly string[], saving: boolean): string | null {
+function generateReason(canGenerate: boolean, missing: readonly string[], saving: boolean, holdReason?: string | null): string | null {
+  if (holdReason) return holdReason;
   if (canGenerate) return saving ? 'Saving your changes first…' : null;
   if (missing.length === 0) return 'Capture a signature to generate the voucher.';
   return `Still needed: ${missing.join(', ')}.`;
@@ -57,6 +60,7 @@ export default function VoucherEditorFooter({
   hasPdf,
   canGenerate,
   missing,
+  holdReason = null,
   generating,
   saving,
   savedOffline = false,
@@ -93,7 +97,7 @@ export default function VoucherEditorFooter({
         onClick: onGenerate,
         loading: generating,
         disabled: saving,
-        disabledReason: generateReason(canGenerate, missing, saving),
+        disabledReason: generateReason(canGenerate, missing, saving, holdReason),
         effect: ISSUE_EFFECT,
       }}
     />
