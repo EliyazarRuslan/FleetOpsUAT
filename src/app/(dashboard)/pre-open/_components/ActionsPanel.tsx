@@ -10,7 +10,8 @@ import { actionsEditable } from '@/lib/preopen/lifecycle';
 import { ACTION_CATEGORIES, PREOPEN_MODULE } from '@/lib/preopen/types';
 import { detailKey, isConflict, useActionMutations, type PreopenCheckDetail } from '../_lib/api';
 import { CATEGORY_LABEL } from '../_lib/format';
-import ActionRow, { isPickable, type RowCan, type RunOp } from './ActionRow';
+import { isPickable } from '../_lib/actionRules';
+import ActionRow, { type RowCan, type RunOp } from './ActionRow';
 import AddActionForm, { type NewAction } from './AddActionForm';
 import PreopenSection from './PreopenSection';
 

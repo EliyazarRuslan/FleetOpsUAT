@@ -8,6 +8,7 @@ import { SELF_VERIFY_MESSAGE, type ActionOp } from '@/lib/preopen/actionSchemas'
 import { WAIVE_REASON_MIN } from '@/lib/preopen/types';
 import { fmtSgDateTime } from '@/lib/sgTime';
 import type { ActionOpArgs, PreopenCheckDetail } from '../_lib/api';
+import { isOpenWork, isPickable } from '../_lib/actionRules';
 import { ACTION_STATUS_LABEL, ACTION_STATUS_TONE, SOURCE_LABEL } from '../_lib/format';
 
 type PreopenActionRow = PreopenCheckDetail['actions'][number];
@@ -47,11 +48,7 @@ const ASK: Readonly<Record<Ask, { title: string; confirm: string; reason: string
   'qc-reopen': { title: 'Send back to prep', confirm: 'Send back', reason: 'What needs redoing', variant: 'warning' },
 };
 
-const OPEN_WORK = (a: PreopenActionRow): boolean => a.status === 'OPEN' || a.status === 'IN_PROGRESS';
-/** May the caller pick this action for the workshop card (open work, not yet at a workshop)? */
-export const isPickable = (a: PreopenActionRow, can: Pick<RowCan, 'pick'>): boolean =>
-  can.pick && OPEN_WORK(a) && a.workshopJobId === null;
-const CLOSED_UNVERIFIED = (a: PreopenActionRow): boolean => !OPEN_WORK(a) && a.verifiedAt === null;
+const CLOSED_UNVERIFIED = (a: PreopenActionRow): boolean => !isOpenWork(a) && a.verifiedAt === null;
 const byLine = (...parts: Array<string | null>): string => parts.filter(Boolean).join(' · ');
 const at = (iso: string | null): string | null => (iso ? fmtSgDateTime(iso) : null);
 
@@ -96,7 +93,7 @@ const noop = () => undefined;
 
 /** Prep ops (manage / waive): start, done, waive, re-open. */
 function PrepButtons({ action: a, can, run, busy, loading, onAsk }: OpButtonsProps) {
-  const open = OPEN_WORK(a);
+  const open = isOpenWork(a);
   return (
     <>
       {can.manage && a.status === 'OPEN' && (
