@@ -25,6 +25,8 @@ vi.mock('@/lib/offline/useStableClientId', () => ({
 
 import ActionItemPhotos from './ActionItemPhotos';
 import { conditionClientIdScope } from '../condition/conditionScope';
+import { resetConditionGates, useConditionGates } from '../condition/conditionGate';
+import { itemUploadGateKey, ITEM_PHOTO_UPLOADING_REASON } from './itemUploadGate';
 import { actionItemAngle, actionItemNumber, actionItemPhotoId } from './actionItemPhotoId';
 
 const COND = '3f2b8c1e-5d4a-4b7c-9e2f-1a2b3c4d5e6f';
@@ -40,6 +42,7 @@ beforeEach(() => {
   mocks.upload.mockClear();
   mocks.discard.mockClear();
   mocks.scopes.length = 0;
+  resetConditionGates();
 });
 afterEach(cleanup);
 
@@ -161,5 +164,46 @@ describe('ActionItemPhotos', () => {
     expect(screen.queryByText(/before signing|bodywork check first/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Item 1: photo taken' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Item 3: no photo' })).toBeDisabled();
+  });
+
+  describe('uploading shot holds the bodywork sign', () => {
+    function HoldProbe() {
+      const g = useConditionGates().get(itemUploadGateKey('7'));
+      return <output data-testid="hold">{g ? `${g.ready}|${g.reason}` : 'none'}</output>;
+    }
+    const withProbe = (over: Partial<Props> = {}) =>
+      render(
+        <>
+          <ActionItemPhotos voucherId="7" conditionId={COND} data={ITEMS} locked={false} readOnly={false} {...over} />
+          <HoldProbe />
+        </>,
+      );
+
+    it('publishes the hold while the live upload is in flight and clears it once it lands', async () => {
+      let land: (v: { urls: string[]; queued: number; rejected: unknown[] }) => void = () => undefined;
+      mocks.upload.mockImplementationOnce(() => new Promise((r) => { land = r; }));
+      withProbe();
+      expect(screen.getByTestId('hold')).toHaveTextContent('none');
+      await shoot('Item 1: add photo');
+      expect(screen.getByTestId('hold')).toHaveTextContent(`false|${ITEM_PHOTO_UPLOADING_REASON}`);
+      await act(async () => land({ urls: ['/uploads/i1.jpg'], queued: 0, rejected: [] }));
+      expect(screen.getByTestId('hold')).toHaveTextContent('none');
+    });
+
+    it('a shot parked in the queue does not hold (the sign waits for it in the queue instead)', async () => {
+      mocks.upload.mockResolvedValueOnce({ urls: [], queued: 1, rejected: [] });
+      withProbe();
+      await shoot('Item 1: add photo');
+      expect(screen.getByTestId('hold')).toHaveTextContent('none');
+    });
+
+    it('clears the hold on unmount', async () => {
+      mocks.upload.mockImplementationOnce(() => new Promise(() => undefined));
+      const view = withProbe();
+      await shoot('Item 1: add photo');
+      expect(screen.getByTestId('hold')).toHaveTextContent('false|');
+      view.rerender(<HoldProbe />);
+      expect(screen.getByTestId('hold')).toHaveTextContent('none');
+    });
   });
 });

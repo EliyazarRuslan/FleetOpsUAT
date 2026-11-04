@@ -42,6 +42,7 @@ import TyreGrid from '../_components/preopen/TyreGrid';
 import { preopenIssueHold } from '../_components/preopen/preopenGate';
 import ActionItemPhotos from '../_components/preopen/ActionItemPhotos';
 import { bodyworkConditionIds } from '../_components/preopen/bodyworkConditionIds';
+import { itemUploadGateKey, withItemUploadHold } from '../_components/preopen/itemUploadGate';
 import type { VoucherConditions } from '../_components/condition/useVoucherConditions';
 import { PREOPEN_BODYWORK_SECTION, PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 
@@ -273,12 +274,18 @@ export default function VoucherFormEditorPage() {
   );
 }
 
-/** Signature gate per section: a voucher-field rule first (damage billing, pre-open), then the condition gate. */
+/**
+ * Signature gate per section: a voucher-field rule first (damage billing, pre-open), then the
+ * condition gate; the pre-open bodywork also waits for an action-item photo still uploading.
+ */
 function signGateFor(args: Parameters<typeof conditionGateFor>[0] & { data: VoucherFormData; editing: boolean; now: Date }) {
   const conditionGate = conditionGateFor(args);
   return (sectionKey: string): ConditionGate | undefined => {
-    const field = args.editing && !args.signedLegs.has(sectionKey) ? voucherFieldGate(args.template, sectionKey, args.data, args.now) : undefined;
-    return field ?? conditionGate(sectionKey);
+    const open = args.editing && !args.signedLegs.has(sectionKey);
+    const field = open ? voucherFieldGate(args.template, sectionKey, args.data, args.now) : undefined;
+    const preopenBodywork = open && args.template.id === PREOPEN_VOUCHER_TYPE && sectionKey === PREOPEN_BODYWORK_SECTION;
+    const hold = preopenBodywork ? args.gates.get(itemUploadGateKey(args.voucherId)) : undefined;
+    return field ?? withItemUploadHold(conditionGate(sectionKey), hold);
   };
 }
 

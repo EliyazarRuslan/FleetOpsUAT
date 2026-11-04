@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { conditionClientIdScope } from '../condition/conditionScope';
 import type { MarkPhotoState } from '../condition/useMarkPhotos';
 import type { ServerWalkaroundPhoto } from '../condition/useWalkaroundPhotos';
+import { usePublishItemUploads } from './itemUploadGate';
 import { canRetake, useActionItemPhotos, type ItemShot } from './useActionItemPhotos';
 
 const ITEMS_SECTION = 'action-items';
@@ -155,12 +156,14 @@ function ItemTile({ item, shot, editable, enabled, onTake }: ItemTileProps) {
 
 type ItemPhotoListProps = Omit<ActionItemPhotosProps, 'conditionId'> & { conditionId: string; items: Item[] };
 
-function ItemPhotoList({ items, conditionId, photos, locked, readOnly }: ItemPhotoListProps) {
+function ItemPhotoList({ voucherId, items, conditionId, photos, locked, readOnly }: ItemPhotoListProps) {
   const titleId = useId();
   const { shots, capture } = useActionItemPhotos({ conditionId, initial: photos });
   const { inputRef, active, viewfinder, error, take, open, close } = useItemCamera(capture);
   const reason = holdReason({ locked, readOnly });
   const editable = !readOnly && !locked;
+  // A shot mid-upload holds the bodywork sign (the sign would lock the condition under it).
+  usePublishItemUploads(voucherId, shots, editable);
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 border-t border-[var(--color-warm-border)] px-4 py-4 pl-5">
