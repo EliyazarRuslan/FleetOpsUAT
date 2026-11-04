@@ -101,3 +101,33 @@ export const workshopSendSchema = z.strictObject({
   linkJobId: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/, 'Not a workshop job id').optional(),
 });
 export type WorkshopSendInput = z.infer<typeof workshopSendSchema>;
+
+// ---------------------------------------------------------------- POST /api/pre-open/[id]/qc
+
+/** QC fail: the note says why (10–1000); 1–20 QC actions go back to prep. */
+export const QC_FAIL_NOTE_MIN = 10;
+export const QC_FAIL_MAX_ACTIONS = 20;
+
+const qcFailActionSchema = z.strictObject({
+  category: z.enum(ACTION_CATEGORIES),
+  label: z.string().trim().min(1, 'Describe the action').max(LABEL_MAX, `At most ${LABEL_MAX} characters`),
+});
+
+export const qcPassSchema = z.strictObject({ outcome: z.literal('PASS'), rowVersion: preopenRowVersionSchema });
+export type QcPassInput = z.infer<typeof qcPassSchema>;
+
+export const qcFailSchema = z.strictObject({
+  outcome: z.literal('FAIL'),
+  rowVersion: preopenRowVersionSchema,
+  note: z.string().trim()
+    .min(QC_FAIL_NOTE_MIN, `Say why it failed (${QC_FAIL_NOTE_MIN}–${NOTE_MAX} characters)`)
+    .max(NOTE_MAX, `At most ${NOTE_MAX} characters`),
+  actions: z.array(qcFailActionSchema)
+    .min(1, 'Add at least one action for prep')
+    .max(QC_FAIL_MAX_ACTIONS, `At most ${QC_FAIL_MAX_ACTIONS} actions`),
+});
+export type QcFailInput = z.infer<typeof qcFailSchema>;
+
+/** QC sign-off (typed signature: the signer is the caller) or fail (plan Task 3.11). */
+export const qcOutcomeSchema = z.discriminatedUnion('outcome', [qcPassSchema, qcFailSchema]);
+export type QcOutcomeInput = z.infer<typeof qcOutcomeSchema>;
