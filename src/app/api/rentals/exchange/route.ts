@@ -10,6 +10,11 @@ import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { logActionAudit } from '@/server/audit';
 import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
+import { consumePreOpen } from '@/server/preopen/consume';
+import {
+  guardPreOpen, preOpenResponseExtra, recordPreOpenOverride, recordPreOpenWarning, type PreOpenGuard,
+} from '@/server/preopen/guard';
+import type { AuthUser } from '@/types/auth';
 
 /**
  * POST /api/rentals/exchange  (web cookie auth)
@@ -41,6 +46,25 @@ const exchangeSchema = z.object({
 // exchange verbs are cast deliberately at the call boundary.
 const EXCHANGE_IN = 'EXCHANGE_IN' as RentalEventType;
 const EXCHANGE_OUT = 'EXCHANGE_OUT' as RentalEventType;
+
+const WHERE = 'Rental exchange';
+
+/**
+ * Pre-open after the exchange is recorded (plan Task 4.4): a warned exchange
+ * writes a WARN event; a clear or overridden one consumes the incoming plate's
+ * QC pass on `exchange:<ref>`. CLEAR (flag off, schema absent) does nothing.
+ * Neither call throws.
+ */
+async function afterPreOpenExchange(guard: PreOpenGuard, user: AuthUser, plate: string, exchangeRef: string): Promise<void> {
+  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
+  const actor = { userId: user.userId };
+  const ref = `exchange:${exchangeRef}`;
+  if (guard.mode === 'warn') {
+    await recordPreOpenWarning(guard, actor, { where: WHERE, ref });
+    return;
+  }
+  await consumePreOpen({ plate, kind: guard.override ? 'OVERRIDE' : 'EXCHANGE', ref, actor, guardKind: guard.state.kind });
+}
 
 function newExchangeRef(): string {
   const ymd = todaySg().replace(/-/g, '');
@@ -92,10 +116,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Accident booking guard (flag-gated): only the incoming vehicle goes out.
     const holdGuard = await guardBooking(user, [data.incomingVehicle], body.accidentHoldOverride);
     if (!holdGuard.ok) return holdGuard.response;
+    // Pre-open guard (flag-gated): the incoming vehicle only, no job key.
+    const preOpenGuard = await guardPreOpen(user, data.incomingVehicle, body.preOpenOverride);
+    if (!preOpenGuard.ok) return preOpenGuard.response;
 
     const exchangeRef = newExchangeRef();
-    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Rental exchange', ref: exchangeRef });
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: WHERE, ref: exchangeRef });
     if (overrideAuditFailed) return overrideAuditFailed;
+    const preOpenAuditFailed = await recordPreOpenOverride(preOpenGuard, user, { where: WHERE, ref: exchangeRef });
+    if (preOpenAuditFailed) return preOpenAuditFailed;
     const linkNote = (label: string): string => {
       const reason = data.reason ? ` — ${data.reason}` : '';
       const extra = data.notes ? ` (${data.notes})` : '';
@@ -128,6 +157,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       notes: linkNote('Exchange out'),
       performedBy: user.userId,
     });
+
+    await afterPreOpenExchange(preOpenGuard, user, data.incomingVehicle, exchangeRef);
 
     logActionAudit(user, {
       action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(outgoingEventId),
@@ -173,7 +204,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    return NextResponse.json({ success: true, data: { exchangeRef, voucherRef }, ...holdResponseExtra(holdGuard) }, { status: 201 });
+    return NextResponse.json({ success: true, data: { exchangeRef, voucherRef }, ...holdResponseExtra(holdGuard), ...preOpenResponseExtra(preOpenGuard) }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

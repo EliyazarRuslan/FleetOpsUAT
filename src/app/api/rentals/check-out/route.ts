@@ -7,6 +7,12 @@ import { recordRentalEvent } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { logActionAudit } from '@/server/audit';
 import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
+import { preopenQcEnabled } from '@/lib/preopen/flag';
+import { consumePreOpen } from '@/server/preopen/consume';
+import {
+  guardPreOpen, preOpenResponseExtra, recordPreOpenOverride, recordPreOpenWarning, type PreOpenGuard,
+} from '@/server/preopen/guard';
+import type { AuthUser } from '@/types/auth';
 import { z } from 'zod';
 
 const checkOutSchema = z.object({
@@ -22,6 +28,30 @@ const checkOutSchema = z.object({
   voucherType: z.string().max(32).optional(),
   voucherAmount: z.number().nonnegative().optional(),
 });
+
+// Command Center job id of this handover (CheckOutModal sends it only with the
+// pre-open flag on); parsed only when the flag is on, so off it is ignored.
+const preOpenJobIdSchema = z.string().trim().min(1).max(100).optional();
+
+const WHERE = 'Rental check-out';
+
+/**
+ * Pre-open after the hand-out is recorded (plan Task 4.4): a warned hand-out
+ * writes a WARN event; a clear or overridden one consumes the QC pass. CLEAR
+ * (flag off, schema absent) and SAME_HANDOVER do nothing. Neither call throws.
+ */
+async function afterPreOpenHandover(guard: PreOpenGuard, user: AuthUser, plate: string, eventId: number): Promise<void> {
+  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
+  const actor = { userId: user.userId };
+  const ref = guard.handoverRef ?? `event:${eventId}`;
+  if (guard.mode === 'warn') {
+    await recordPreOpenWarning(guard, actor, { where: WHERE, ref });
+    return;
+  }
+  await consumePreOpen({
+    plate, kind: guard.override ? 'OVERRIDE' : 'RENTAL_CHECK_OUT', ref, actor, guardKind: guard.state.kind,
+  });
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -52,10 +82,20 @@ export async function POST(request: NextRequest) {
     // Accident booking guard (flag-gated): the vehicle is being handed out.
     const holdGuard = await guardBooking(user, [data.vehicleNumber], body.accidentHoldOverride);
     if (!holdGuard.ok) return holdGuard.response;
-    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, {
-      where: 'Rental check-out', ref: data.bookingId ? `booking ${data.bookingId}` : null,
-    });
+
+    // Pre-open guard (flag-gated): the QC sign-off must cover this hand-out.
+    const jobId = preopenQcEnabled() ? preOpenJobIdSchema.safeParse(body.preOpenJobId) : null;
+    if (jobId && !jobId.success) {
+      return NextResponse.json({ success: false, error: 'Invalid pre-open job id' }, { status: 400 });
+    }
+    const preOpenGuard = await guardPreOpen(user, data.vehicleNumber, body.preOpenOverride, { jobId: jobId?.data ?? null });
+    if (!preOpenGuard.ok) return preOpenGuard.response;
+
+    const auditCtx = { where: WHERE, ref: data.bookingId ? `booking ${data.bookingId}` : null };
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, auditCtx);
     if (overrideAuditFailed) return overrideAuditFailed;
+    const preOpenAuditFailed = await recordPreOpenOverride(preOpenGuard, user, auditCtx);
+    if (preOpenAuditFailed) return preOpenAuditFailed;
 
     // Record the movement event (vehicle handed to customer).
     const eventId = await recordRentalEvent({
@@ -82,6 +122,8 @@ export async function POST(request: NextRequest) {
       notes: data.bookingId ? `Rental check-out: ${data.bookingId}` : 'Rental check-out',
     }).catch(() => {});
 
+    await afterPreOpenHandover(preOpenGuard, user, data.vehicleNumber, eventId);
+
     logActionAudit(user, {
       action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(eventId),
       summary: `Checked out ${data.vehicleNumber}${data.bookingId ? ` for booking ${data.bookingId}` : ''}`,
@@ -103,7 +145,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, data: { eventId, voucherRef }, ...holdResponseExtra(holdGuard) }, { status: 201 });
+    return NextResponse.json({ success: true, data: { eventId, voucherRef }, ...holdResponseExtra(holdGuard), ...preOpenResponseExtra(preOpenGuard) }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
