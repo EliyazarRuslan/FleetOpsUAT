@@ -119,19 +119,20 @@ describe('listChecks', () => {
     onSql(LIST, [{
       id: CHECK_ID, ref: 'POC-2026-00012', vehicle_number: 'SBZ1234A', status: 'IN_PREP', submitted_by_name: 'Field Ong',
       submitted_at: new Date('2026-11-04T09:30:00Z'), updated_at: new Date('2026-11-04T10:00:00Z'), qc_signed_at: null,
-      action_count: 3, pending_count: 2, total_count: 31,
+      action_count: 3, pending_count: 2, workshop_count: 1, total_count: 31,
     }]);
     onSql(COUNTS, [{ prep_count: 31, qc_count: 4 }]);
     const page = await listChecks(await pool(), { tab: 'prep', page: 2 });
     const call = callsMatching(LIST)[0];
     expect(call.sql).toMatch(/c\.status IN \('SUBMITTED', 'IN_PREP', 'QC_FAILED'\)/);
+    expect(call.sql).toMatch(/a\.workshop_job_id IS NOT NULL THEN 1 ELSE 0 END\) AS workshop_count/);
     expect(call.inputs).toMatchObject({ offset: PREOPEN_PAGE_SIZE, page_size: PREOPEN_PAGE_SIZE });
     expect(PREOPEN_PAGE_SIZE).toBe(25);
     expect(page).toMatchObject({ total: 31, page: 2, pageSize: 25, counts: { prep: 31, qc: 4 } });
     expect(page.rows[0]).toEqual({
       id: CHECK_ID, ref: 'POC-2026-00012', plate: 'SBZ1234A', status: 'IN_PREP', submittedByName: 'Field Ong',
       submittedAt: '2026-11-04T09:30:00.000Z', updatedAt: '2026-11-04T10:00:00.000Z', qcSignedAt: null,
-      actionCount: 3, pendingCount: 2,
+      actionCount: 3, pendingCount: 2, workshopCount: 1,
     });
   });
 

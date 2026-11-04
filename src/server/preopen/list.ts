@@ -47,6 +47,8 @@ export interface PreopenListRow {
   actionCount: number;
   /** OPEN + IN_PROGRESS actions. */
   pendingCount: number;
+  /** Actions sent to a workshop job. */
+  workshopCount: number;
 }
 
 export interface UnloggedVoucher {
@@ -109,6 +111,7 @@ function mapRow(r: Row): PreopenListRow {
     qcSignedAt: iso(r.qc_signed_at),
     actionCount: Number(r.action_count) || 0,
     pendingCount: Number(r.pending_count) || 0,
+    workshopCount: Number(r.workshop_count) || 0,
   };
 }
 
@@ -129,10 +132,11 @@ function listPage(pool: Pool, q: PreopenListQuery) {
     .input('page_size', sql.Int, PREOPEN_PAGE_SIZE);
   return req.query(`
     SELECT c.id, c.ref, c.vehicle_number, c.status, c.submitted_by_name, c.submitted_at, c.updated_at, c.qc_signed_at,
-           ac.action_count, ac.pending_count, COUNT(*) OVER () AS total_count
+           ac.action_count, ac.pending_count, ac.workshop_count, COUNT(*) OVER () AS total_count
     FROM fc_preopen_checks c
     OUTER APPLY (SELECT COUNT(*) AS action_count,
-                        SUM(CASE WHEN a.status IN ('OPEN', 'IN_PROGRESS') THEN 1 ELSE 0 END) AS pending_count
+                        SUM(CASE WHEN a.status IN ('OPEN', 'IN_PROGRESS') THEN 1 ELSE 0 END) AS pending_count,
+                        SUM(CASE WHEN a.workshop_job_id IS NOT NULL THEN 1 ELSE 0 END) AS workshop_count
                  FROM fc_preopen_actions a WHERE a.check_id = c.id) ac
     ${whereSql(req, q)}
     ORDER BY c.updated_at DESC, c.id DESC
