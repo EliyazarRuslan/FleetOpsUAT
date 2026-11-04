@@ -75,6 +75,48 @@ function rentalReceipt(title: string, plate: string, detailNo: string, picked: n
   };
 }
 
+// ── Action bar status ───────────────────────────────────────────────────────────
+
+interface RentalBarStatusInput {
+  holdBlock: string | null;
+  preOpenBlock: string | null;
+  preOpenWarning: string | null;
+  error: string;
+}
+
+/** Shown beside the confirm button, where the CCR is looking when it is refused. */
+function rentalBarStatus({ holdBlock, preOpenBlock, preOpenWarning, error }: RentalBarStatusInput) {
+  if (holdBlock) return <AccidentHoldBlockedCard message={holdBlock} />;
+  if (preOpenBlock) return <PreOpenBlockedCard message={preOpenBlock} />;
+  if (preOpenWarning) return <PreOpenWarningNotice message={preOpenWarning} />;
+  if (error) return <FormError message={error} />;
+  return null;
+}
+
+interface PreOpenWarned {
+  message: string;
+  next: () => void;
+}
+
+interface SubmitAction {
+  label: string;
+  onClick: (e: React.FormEvent) => void;
+  submitting: boolean;
+  effect: string;
+}
+
+/** Warn mode swaps the confirm button for Continue once the hand-out is recorded. */
+function rentalPrimaryAction(warned: PreOpenWarned | null, submit: SubmitAction) {
+  if (warned) return { label: 'Continue', onClick: warned.next, effect: 'The hand-out is recorded.' };
+  return {
+    label: submit.label,
+    onClick: submit.onClick,
+    loading: submit.submitting,
+    disabled: submit.submitting,
+    effect: submit.effect,
+  };
+}
+
 // ── Props ──────────────────────────────────────────────────────────────────────
 
 interface RentalFormProps {
@@ -109,7 +151,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
   // Pre-open guard refused the hand-out (block mode; no override on the phone).
   const [preOpenBlock, setPreOpenBlock] = useState<string | null>(null);
   // Warn mode: the hand-out is recorded, the CCR reads the notice, then continues.
-  const [preOpenWarned, setPreOpenWarned] = useState<{ message: string; next: () => void } | null>(null);
+  const [preOpenWarned, setPreOpenWarned] = useState<PreOpenWarned | null>(null);
 
   function toggleChecklist(key: ChecklistKey) {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -182,25 +224,18 @@ export default function RentalForm({ mode }: RentalFormProps) {
     customerConfirmed,
   });
   const section = (id: string) => sections.find((x) => x.id === id) ?? sections[0];
-  // Shown beside the confirm button, where the CCR is looking when it is refused.
-  const barStatus = holdBlock ? (
-    <AccidentHoldBlockedCard message={holdBlock} />
-  ) : preOpenBlock ? (
-    <PreOpenBlockedCard message={preOpenBlock} />
-  ) : preOpenWarned ? (
-    <PreOpenWarningNotice message={preOpenWarned.message} />
-  ) : error ? (
-    <FormError message={error} />
-  ) : null;
-  const primary = preOpenWarned
-    ? { label: 'Continue', onClick: preOpenWarned.next, effect: 'The hand-out is recorded.' }
-    : {
-        label: submitting ? 'Recording…' : copy.submitLabel,
-        onClick: handleSubmit,
-        loading: submitting,
-        disabled: submitting,
-        effect: `${copy.direction}. Needs a connection — photos upload when you confirm.`,
-      };
+  const barStatus = rentalBarStatus({
+    holdBlock,
+    preOpenBlock,
+    preOpenWarning: preOpenWarned?.message ?? null,
+    error,
+  });
+  const primary = rentalPrimaryAction(preOpenWarned, {
+    label: submitting ? 'Recording…' : copy.submitLabel,
+    onClick: handleSubmit,
+    submitting,
+    effect: `${copy.direction}. Needs a connection — photos upload when you confirm.`,
+  });
 
   return (
     <div className="flex flex-1 flex-col">
