@@ -2,6 +2,7 @@
 // panel agree. Tones are StatusBadge semantic tones (dark-mode safe).
 import type { StatusTone } from '@/components/ui/StatusBadge';
 import type { ActionCategory, ActionSource, ActionStatus, CheckStatus } from '@/lib/preopen/types';
+import type { PreopenCheckDetail } from './api';
 
 /** Drawer heading id (aria-labelledby). */
 export const PREOPEN_TITLE_ID = 'preopen-check-title';
@@ -55,3 +56,10 @@ export const CATEGORY_LABEL: Readonly<Record<ActionCategory, string>> = {
   OBSERVATION: 'Observation',
   OTHER: 'Other',
 };
+
+/** Pure: may a QC Lead sign the check off now, and why not (the server's own rule, Task 3.2). */
+export function signStateOf(view: Pick<PreopenCheckDetail, 'status' | 'qcSignState'>): { signable: boolean; title: string | undefined } {
+  if (view.status !== 'READY_FOR_QC') return { signable: false, title: 'Not ready for QC' };
+  const s = view.qcSignState;
+  return s.ok ? { signable: true, title: undefined } : { signable: false, title: s.reason };
+}

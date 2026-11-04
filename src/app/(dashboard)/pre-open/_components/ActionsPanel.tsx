@@ -78,9 +78,10 @@ export default function ActionsPanel({ view, selected, onSelectionChange }: Acti
   };
   const run: RunOp = (args, after) => op.mutate(args, { onError, onSettled: after });
   const onAdd = (a: NewAction, after: () => void) => add.mutate(a, { onError, onSuccess: after });
+  const picked = new Set(selected);
   const onPick = (id: string) => {
-    const next = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
-    onSelectionChange(view.actions.filter((a) => next.includes(a.id)).map((a) => a.id));
+    const next = new Set(picked.has(id) ? selected.filter((s) => s !== id) : [...selected, id]);
+    onSelectionChange(view.actions.filter((a) => next.has(a.id)).map((a) => a.id));
   };
   const groups = ACTION_CATEGORIES
     .map((category) => ({ category, items: view.actions.filter((a) => a.category === category) }))
@@ -100,7 +101,7 @@ export default function ActionsPanel({ view, selected, onSelectionChange }: Acti
                 action={a}
                 can={can}
                 myUserId={myUserId}
-                picked={selected.includes(a.id)}
+                picked={picked.has(a.id)}
                 onPick={onPick}
                 run={run}
                 pending={op.isPending ? op.variables ?? null : null}

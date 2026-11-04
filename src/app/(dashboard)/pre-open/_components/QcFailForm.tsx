@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -36,12 +36,13 @@ export default function QcFailForm({ pending, onFail, onCancel }: QcFailFormProp
   const id = useId();
   const [note, setNote] = useState('');
   const [rows, setRows] = useState<DraftRow[]>([emptyRow(0)]);
-  const [nextKey, setNextKey] = useState(1);
+  const nextKey = useRef(1);
   const parsed = draftSchema.safeParse({ note, actions: rows.map(({ category, label }) => ({ category, label })) });
   const patch = (key: number, change: Partial<DraftRow>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...change } : r)));
   const addRow = () => {
-    setRows([...rows, emptyRow(nextKey)]);
-    setNextKey(nextKey + 1);
+    const key = nextKey.current;
+    nextKey.current = key + 1;
+    setRows([...rows, emptyRow(key)]);
   };
 
   return (

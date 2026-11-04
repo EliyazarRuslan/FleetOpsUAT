@@ -10,18 +10,12 @@ import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { PREOPEN_MODULE } from '@/lib/preopen/types';
 import { fmtSgDateTime } from '@/lib/sgTime';
 import { detailKey, isConflict, pdfHref, useQcMutations, type PreopenCheckDetail } from '../_lib/api';
+import { signStateOf } from '../_lib/format';
 import PreopenSection from './PreopenSection';
 import QcFailForm, { type QcFailDraft } from './QcFailForm';
 
 interface QcPanelProps {
   view: PreopenCheckDetail;
-}
-
-/** Pure: may a QC Lead sign the check off now, and why not (the server's own rule, Task 3.2). */
-export function signStateOf(view: Pick<PreopenCheckDetail, 'status' | 'qcSignState'>): { signable: boolean; title: string | undefined } {
-  if (view.status !== 'READY_FOR_QC') return { signable: false, title: 'Not ready for QC' };
-  const s = view.qcSignState;
-  return s.ok ? { signable: true, title: undefined } : { signable: false, title: s.reason };
 }
 
 const SIGN_NOTICE = 'Your name and the time are printed on the QC Log as the QC Lead signature. The PDF is generated now.';

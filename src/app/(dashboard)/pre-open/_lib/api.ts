@@ -57,8 +57,11 @@ function apiError<T>(body: Envelope<T> | null, fallback: string, status: number)
 
 async function request<T>(url: string, whatFailed: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
+  if (!res.ok) {
+    const failed = (await res.json().catch(() => null)) as Envelope<T> | null;
+    throw apiError(failed, `${whatFailed} (${res.status})`, res.status);
+  }
   const body = (await res.json().catch(() => null)) as Envelope<T> | null;
-  if (!res.ok) throw apiError(body, `${whatFailed} (${res.status})`, res.status);
   if (!body?.success || body.data === undefined) throw apiError(body, whatFailed, res.status);
   return body.data;
 }
@@ -108,8 +111,8 @@ export function useCheckDetail(id: string | null) {
 /** What every check write needs: the id and the rowVersion the user saw. */
 export type CheckRef = Pick<PreopenCheckDetail, 'id' | 'rowVersion'>;
 
-/** Put the fresh view in the cache and refresh every queue (status and counts move). */
-function useSettle() {
+/** Put the fresh view in the cache and invalidate every queue (status and counts move). */
+function useInvalidateWithView() {
   const qc = useQueryClient();
   return (view: PreopenCheckDetail) => {
     qc.setQueryData(detailKey(view.id), view);
@@ -122,33 +125,33 @@ export type ActionOpArgs = { actionId: string } & WithoutVersion<ActionPatchInpu
 
 /** Add a manual action, and one op (start / done / reopen-own / waive / verify / qc-reopen) on an action. */
 export function useActionMutations(view: CheckRef) {
-  const settle = useSettle();
+  const invalidateWithView = useInvalidateWithView();
   const add = useMutation({
     mutationFn: (a: Omit<AddActionInput, 'rowVersion'>) =>
       sendJson<PreopenCheckDetail>(itemUrl(view.id, '/actions'), { rowVersion: view.rowVersion, ...a }, "Couldn't add the action"),
-    onSuccess: settle,
+    onSuccess: invalidateWithView,
   });
   const op = useMutation({
     mutationFn: ({ actionId, ...body }: ActionOpArgs) => sendJson<PreopenCheckDetail>(
       itemUrl(view.id, `/actions/${encodeURIComponent(actionId)}`), { rowVersion: view.rowVersion, ...body }, "Couldn't update the action", 'PATCH',
     ),
-    onSuccess: settle,
+    onSuccess: invalidateWithView,
   });
   return { add, op };
 }
 
 /** QC sign-off (typed signature: the caller) and QC fail (note + actions back to prep). */
 export function useQcMutations(view: CheckRef) {
-  const settle = useSettle();
+  const invalidateWithView = useInvalidateWithView();
   const url = itemUrl(view.id, '/qc');
   const pass = useMutation({
     mutationFn: () => sendJson<PreopenCheckDetail>(url, { rowVersion: view.rowVersion, outcome: 'PASS' }, "Couldn't sign the QC off"),
-    onSuccess: settle,
+    onSuccess: invalidateWithView,
   });
   const fail = useMutation({
     mutationFn: (a: Omit<QcFailInput, 'rowVersion' | 'outcome'>) =>
       sendJson<PreopenCheckDetail>(url, { rowVersion: view.rowVersion, outcome: 'FAIL', ...a }, "Couldn't record the QC fail"),
-    onSuccess: settle,
+    onSuccess: invalidateWithView,
   });
   return { pass, fail };
 }
@@ -157,7 +160,7 @@ export type WorkshopSendArgs = Pick<WorkshopSendInput, 'actionIds' | 'workshopNa
 
 /** Send picked actions to a workshop job (or link them to the vehicle's active job). */
 export function useWorkshopSend(view: CheckRef) {
-  const settle = useSettle();
+  const invalidateWithView = useInvalidateWithView();
   return useMutation({
     mutationFn: (a: WorkshopSendArgs) => sendJson<WorkshopSent>(itemUrl(view.id, '/workshop'), {
       rowVersion: view.rowVersion,
@@ -166,17 +169,17 @@ export function useWorkshopSend(view: CheckRef) {
       ...(a.vendorId?.trim() ? { vendorId: a.vendorId.trim() } : {}),
       ...(a.linkJobId?.trim() ? { linkJobId: a.linkJobId.trim() } : {}),
     }, "Couldn't send to the workshop"),
-    onSuccess: (out) => settle(out.check),
+    onSuccess: (out) => invalidateWithView(out.check),
   });
 }
 
 /** Confirm the availability-register suggestion (Pending QC / Available) for the check's plate. */
 export function useVehicleStatusConfirm(view: CheckRef) {
-  const settle = useSettle();
+  const invalidateWithView = useInvalidateWithView();
   return useMutation({
     mutationFn: (status: PreopenStatusChoice) =>
       sendJson<PreopenCheckDetail>(itemUrl(view.id, '/vehicle-status'), { rowVersion: view.rowVersion, status }, "Couldn't update the vehicle status"),
-    onSuccess: settle,
+    onSuccess: invalidateWithView,
   });
 }
 

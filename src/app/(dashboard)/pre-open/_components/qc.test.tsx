@@ -18,7 +18,8 @@ vi.mock('@/hooks/useModulePermissions', () => ({
   }),
 }));
 
-import QcPanel, { signStateOf } from './QcPanel';
+import { signStateOf } from '../_lib/format';
+import QcPanel from './QcPanel';
 
 const CHECK_ID = '0b6c1a52-3a0e-4c55-9d0e-6b8d2f3c9a11';
 const SIGNED_AT = '2026-11-04T09:30:00.000Z';
