@@ -15,7 +15,7 @@ function Reading({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs text-neutral-500">{label}</dt>
-      <dd className="text-sm font-medium tabular-nums text-charcoal">{value}</dd>
+      <dd className="text-sm font-medium tabular-nums text-ink">{value}</dd>
     </div>
   );
 }

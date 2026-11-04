@@ -53,7 +53,7 @@ export default function AssessmentFooter({ view, editor, can, onReload }: Assess
   };
 
   return (
-    <footer className="shrink-0 border-t border-[var(--color-warm-border)] bg-white px-6 py-3">
+    <footer className="shrink-0 border-t border-[var(--color-warm-border)] bg-surface-raised px-6 py-3">
       {editor.conflict && <ConflictBanner dirty={editor.dirty} onReload={onReload} />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <p className="mr-auto text-xs font-medium text-neutral-600" aria-live="polite">{statusHint(view, editor.dirty)}</p>

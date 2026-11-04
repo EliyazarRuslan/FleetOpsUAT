@@ -26,7 +26,7 @@ function LineFlag({ line }: { line: AdjustedLine }) {
 
 function Amount({ line }: { line: AdjustedLine }) {
   if (line.amount === null) return <StatusBadge tone="warning" size="sm">Price needed</StatusBadge>;
-  return <span className="text-sm font-semibold tabular-nums text-charcoal">{money(line.amount)}</span>;
+  return <span className="text-sm font-semibold tabular-nums text-ink">{money(line.amount)}</span>;
 }
 
 function LineMeta({ line, numbers }: { line: AdjustedLine; numbers: ReadonlyMap<string, number> }) {
@@ -50,7 +50,7 @@ export default function LineRow({ line, numbers, readOnly, dispatch, priceNeeded
     <li className="flex flex-col gap-2 border-t border-[var(--color-warm-border)] py-3 first:border-t-0">
       <div className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm font-medium text-charcoal">{line.label}</span>
+          <span className="text-sm font-medium text-ink">{line.label}</span>
           <LineMeta line={line} numbers={numbers} />
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">

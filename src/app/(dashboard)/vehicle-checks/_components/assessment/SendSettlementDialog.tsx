@@ -30,7 +30,7 @@ export default function SendSettlementDialog({ view, open, sending, onClose, onS
     <Dialog isOpen={open} onClose={onClose} size="md" ariaLabelledBy={`${id}-title`} dirty={touched && !sending}>
       <div className="flex flex-col gap-4 p-6">
         <div>
-          <h2 id={`${id}-title`} className="text-lg font-semibold text-charcoal">Send {view.ref} to the customer</h2>
+          <h2 id={`${id}-title`} className="text-lg font-semibold text-ink">Send {view.ref} to the customer</h2>
           <p className="mt-1 text-sm text-neutral-600">
             The signed statement ({money(view.total)} incl. GST) is attached. Sending raises a draft customer charge.
           </p>

@@ -73,7 +73,7 @@ function DamageRatesPane() {
     >
       {query.isError && <ErrorBanner message={query.error instanceof Error ? query.error.message : 'Failed to load'} onRetry={() => query.refetch()} />}
       {query.isLoading && (
-        <div className="rounded-lg border border-[var(--color-warm-border)] bg-white" aria-busy="true" aria-label="Loading rate card">
+        <div className="rounded-lg border border-[var(--color-warm-border)] bg-surface-raised" aria-busy="true" aria-label="Loading rate card">
           {Array.from({ length: 6 }).map((_, i) => <TableRowSkeleton key={i} cols={5} />)}
         </div>
       )}

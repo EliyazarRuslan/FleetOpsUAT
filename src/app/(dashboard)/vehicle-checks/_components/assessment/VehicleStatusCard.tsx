@@ -39,11 +39,11 @@ export default function VehicleStatusCard({ view, canAct }: VehicleStatusCardPro
       title="Vehicle status"
       aside={<StatusBadge tone={view.suggestedStatus === 'Available' ? 'success' : 'warning'} size="sm">Suggested: {view.suggestedStatus}</StatusBadge>}
     >
-      {view.confirmedStatus && <p className="text-sm text-neutral-600">Confirmed: <span className="font-semibold text-charcoal">{view.confirmedStatus}</span></p>}
+      {view.confirmedStatus && <p className="text-sm text-neutral-600">Confirmed: <span className="font-semibold text-ink">{view.confirmedStatus}</span></p>}
       <fieldset className="flex flex-wrap items-center gap-3" disabled={!canConfirm || vehicleStatus.isPending}>
         <legend className="sr-only">Availability status for {view.vehicleNumber}</legend>
         {VEHICLE_STATUS_CHOICES.map((s) => (
-          <label key={s} className="flex items-center gap-2 text-sm text-charcoal">
+          <label key={s} className="flex items-center gap-2 text-sm text-ink">
             <input type="radio" name={`vehicle-status-${view.id}`} value={s} checked={choice === s} onChange={() => setPicked(s)} />
             {s}
           </label>

@@ -15,8 +15,8 @@ interface AssessmentTotalsProps {
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className={strong ? 'text-sm font-semibold text-charcoal' : 'text-sm text-neutral-600'}>{label}</dt>
-      <dd className={strong ? 'text-lg font-semibold tabular-nums text-charcoal' : 'text-sm tabular-nums text-charcoal'} data-testid={`total-${label.split(' ')[0].toLowerCase()}`}>{value}</dd>
+      <dt className={strong ? 'text-sm font-semibold text-ink' : 'text-sm text-neutral-600'}>{label}</dt>
+      <dd className={strong ? 'text-lg font-semibold tabular-nums text-ink' : 'text-sm tabular-nums text-ink'} data-testid={`total-${label.split(' ')[0].toLowerCase()}`}>{value}</dd>
     </div>
   );
 }
