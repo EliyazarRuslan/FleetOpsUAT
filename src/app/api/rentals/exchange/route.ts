@@ -10,7 +10,7 @@ import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { logActionAudit } from '@/server/audit';
 import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
-import { consumePreOpen } from '@/server/preopen/consume';
+import { consumePreOpen, lapsePreOpen } from '@/server/preopen/consume';
 import {
   guardPreOpen, preOpenResponseExtra, recordPreOpenOverride, recordPreOpenWarning, type PreOpenGuard,
 } from '@/server/preopen/guard';
@@ -158,6 +158,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       performedBy: user.userId,
     });
 
+    // Pre-open (owner decision Q1): the outgoing car's EXCHANGE_IN is a physical
+    // return and lapses its unconsumed QC pass. Flag off = immediate no-op.
+    await lapsePreOpen({ plate: data.outgoingVehicle, ref: `event:${outgoingEventId}`, actor: { userId: user.userId } })
+      .catch((e) => console.error('[rentals exchange] pre-open lapse failed:', e));
     await afterPreOpenExchange(preOpenGuard, user, data.incomingVehicle, exchangeRef);
 
     logActionAudit(user, {

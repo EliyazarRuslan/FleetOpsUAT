@@ -9,7 +9,7 @@ import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
-import { consumePreOpen } from '@/server/preopen/consume';
+import { consumePreOpen, lapsePreOpen } from '@/server/preopen/consume';
 import { guardMobilePreOpen, preOpenResponseExtra, recordPreOpenWarning, type PreOpenGuard } from '@/server/preopen/guard';
 import type { PreopenActor } from '@/server/preopen/events';
 
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (data.customerCode) checklist.customerCode = data.customerCode;
     if (data.customerName) checklist.customerName = data.customerName;
 
-    await recordRentalEvent({
+    const outgoingEventId = await recordRentalEvent({
       eventType: EXCHANGE_IN,
       assetId: outgoing.id,
       vehicleStatus: 'AVAILABLE',
@@ -148,7 +148,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       performedBy,
     });
 
-    await afterPreOpenExchange(preOpenGuard, { userId: performedBy, mobileUserId: mobileUser.id }, data.incomingVehicle, exchangeRef);
+    const preOpenActor = { userId: performedBy, mobileUserId: mobileUser.id };
+    // Pre-open (owner decision Q1): the outgoing car's EXCHANGE_IN is a physical
+    // return and lapses its unconsumed QC pass. Flag off = immediate no-op.
+    await lapsePreOpen({ plate: data.outgoingVehicle, ref: `event:${outgoingEventId}`, actor: preOpenActor })
+      .catch((e) => console.error('[mobile rentals/exchange] pre-open lapse failed:', e));
+    await afterPreOpenExchange(preOpenGuard, preOpenActor, data.incomingVehicle, exchangeRef);
 
     await Promise.all([
       changeVehicleStatus({

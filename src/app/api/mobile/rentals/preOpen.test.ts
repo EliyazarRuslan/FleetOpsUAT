@@ -44,7 +44,8 @@ vi.mock('@/server/voucherIssue', () => ({ issueVoucher: vi.fn() }));
 vi.mock('@/server/appSettings', () => ({ getEnumSetting: m.getEnumSetting }));
 vi.mock('@/server/preopen/schema', () => ({ hasPreopenQcSchema: m.hasSchema }));
 vi.mock('@/server/preopen/handoverJob', () => ({ verifyHandoverJob: m.verifyHandoverJob }));
-vi.mock('@/server/preopen/consume', () => ({ consumePreOpen: m.consumePreOpen }));
+// The exchange's EXCHANGE_IN lapse (Task 4.8) is covered by rentals/preOpenLapse.test.ts.
+vi.mock('@/server/preopen/consume', () => ({ consumePreOpen: m.consumePreOpen, lapsePreOpen: vi.fn(async () => ({ lapsed: false })) }));
 vi.mock('@/server/accidents/bookingHold', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/server/accidents/bookingHold')>();
   return { ...actual, guardMobileBooking: vi.fn(actual.guardMobileBooking) };

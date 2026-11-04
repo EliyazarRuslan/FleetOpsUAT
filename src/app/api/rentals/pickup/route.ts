@@ -6,6 +6,7 @@ import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { logActionAudit } from '@/server/audit';
+import { lapsePreOpen } from '@/server/preopen/consume';
 
 /**
  * POST /api/rentals/pickup  (web cookie auth)
@@ -69,6 +70,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       notes: data.notes ?? null,
       performedBy: user.userId,
     });
+
+    // Pre-open (owner decision Q1): a physical return lapses an unconsumed QC
+    // pass. Flag off = immediate no-op; never blocks the pickup.
+    await lapsePreOpen({ plate: data.vehicleNumber, ref: `event:${eventId}`, actor: { userId: user.userId } })
+      .catch((e) => console.error('[rentals pickup] pre-open lapse failed:', e));
 
     // Returned to the fleet — non-blocking.
     await changeVehicleStatus({

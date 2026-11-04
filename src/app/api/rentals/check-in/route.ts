@@ -7,6 +7,7 @@ import { recordRentalEvent } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { finalizeOpenRentalClose } from '@/server/closeRental';
 import { logActionAudit } from '@/server/audit';
+import { lapsePreOpen } from '@/server/preopen/consume';
 import { z } from 'zod';
 
 const checkInSchema = z.object({
@@ -83,6 +84,11 @@ export async function POST(request: NextRequest) {
       action: 'UPDATE', module: 'close-rentals', recordTable: 'rental_events', recordId: String(eventId),
       summary: `Closed rental for ${data.vehicleNumber}`,
     }).catch((e) => console.error('[rentals check-in] audit failed:', e));
+
+    // Pre-open (owner decision Q1): a physical return lapses an unconsumed QC
+    // pass. Flag off = immediate no-op; never blocks the return.
+    await lapsePreOpen({ plate: data.vehicleNumber, ref: `event:${eventId}`, actor: { userId: user.userId } })
+      .catch((e) => console.error('[rentals check-in] pre-open lapse failed:', e));
 
     if (data.moveToIdle || data.openRentalJobId || data.detailingJobId) {
       await finalizeOpenRentalClose({

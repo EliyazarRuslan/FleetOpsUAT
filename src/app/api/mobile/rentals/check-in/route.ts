@@ -6,6 +6,7 @@ import { resolveWebUserId } from '@/lib/mobile/resolveWebUserId';
 import { recordRentalEvent } from '@/server/rentalEvents';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { finalizeOpenRentalClose } from '@/server/closeRental';
+import { lapsePreOpen } from '@/server/preopen/consume';
 
 /**
  * POST /api/mobile/rentals/check-in
@@ -111,6 +112,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       actorUserId: performedBy,
       notes: data.bookingId ? `Rental check-in: ${data.bookingId}` : 'Rental check-in',
     }).catch(() => {});
+
+    // Pre-open (owner decision Q1): a physical return lapses an unconsumed QC
+    // pass. Flag off = immediate no-op; never blocks the return.
+    await lapsePreOpen({ plate: data.vehicleNumber, ref: `event:${eventId}`, actor: { userId: performedBy, mobileUserId: mobileUser.id } })
+      .catch((e) => console.error('[mobile rentals/check-in] pre-open lapse failed:', e));
 
     if (data.moveToIdle || data.openRentalJobId || data.detailingJobId || data.bookingId) {
       await finalizeOpenRentalClose({
