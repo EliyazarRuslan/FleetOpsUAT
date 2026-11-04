@@ -115,6 +115,7 @@ gates; the 17 primary-role-only checks move to `rolesOf` union.
 | CSR | `ccr` | label → "CSR"; mobile-only |
 | SRT | `srt` | existing; mobile-only |
 | Admin Team | `admin_team` | **new** |
+| QC Lead | `qc_lead` | **new** (Phase 2E); signs pre-open QC (`pre-open` view + `preopen:qc-sign`, sensitive). Rick, Lucia. See `docs/ops/preopen-qc-rollout.md` |
 
 Existing other roles (branch_manager, finance, …) keep working; seed mirrors their current
 effective access so the v2 flip is behaviour-preserving for them.
