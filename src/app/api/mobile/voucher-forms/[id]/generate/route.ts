@@ -14,6 +14,9 @@ import { putUpload } from '@/server/sharepoint/store';
 import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from '@/server/vehicleVoucherForms/signatureIntegrity';
+import { preopenQcEnabled } from '@/lib/preopen/flag';
+import { isPreopenTemplateId } from '@/lib/vehicleVouchers/catalog';
+import { ensurePreopenCheck } from '@/server/preopen/create';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/generate
@@ -30,10 +33,22 @@ import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from '@/server/vehi
  * offline behind its signs. A required signature still missing then answers
  * 409 SIGNATURE_PENDING (retryable: the queue backs off and tries again once
  * the signs have synced) instead of 400.
+ *
+ * Pre-open QC (plan Task 2.8): a SIGNED `pre-open-check` voucher also becomes
+ * an fc_preopen_checks row on every path that answers with the document
+ * (fresh, already-SIGNED replay, lost race). ensurePreopenCheck is idempotent
+ * on the voucher id and never fails the response; the flag and the voucher
+ * type are checked here first, so other vouchers and flag-off are untouched.
  */
 
 /** Attachments that aren't pictures — the column also carries voucher PDFs. */
 const NON_IMAGE = /\.pdf(?:$|\?)/i;
+
+/** Creates the pre-open check for a signed pre-open voucher. Never rejects. */
+const ensurePreopen = (form: { id: number; voucherType: string }): Promise<unknown> =>
+  isPreopenTemplateId(form.voucherType) && preopenQcEnabled()
+    ? ensurePreopenCheck(form.id).catch((e) => console.error('[preopen] ensurePreopenCheck failed', form.id, e))
+    : Promise.resolve();
 
 /**
  * The linked job's photos, for the voucher's contact sheet. Never throws: a
@@ -85,6 +100,7 @@ export async function POST(
     const form = found.form;
 
     if (form.status === 'SIGNED' && form.pdfUrl) {
+      await ensurePreopen(form);
       return NextResponse.json({ success: true, data: { pdfUrl: form.pdfUrl, voucher: form } });
     }
     if (form.status !== 'DRAFT') {
@@ -167,6 +183,7 @@ export async function POST(
       // acceptable; mapping still points at our file until cleaned manually.
       const latest = await getVoucherFormWithOwner(form.id);
       if (latest?.form.pdfUrl) {
+        await ensurePreopen(latest.form);
         return NextResponse.json({
           success: true,
           data: { pdfUrl: latest.form.pdfUrl, voucher: latest.form },
@@ -179,6 +196,7 @@ export async function POST(
     }
 
     await attachVoucherPdfToJob(finalized);
+    await ensurePreopen(finalized);
 
     return NextResponse.json({ success: true, data: { pdfUrl, voucher: finalized } });
   } catch (error) {
