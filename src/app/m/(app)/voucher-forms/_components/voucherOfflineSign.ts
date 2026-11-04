@@ -24,7 +24,9 @@
  * Pre-open (bodywork CHECKLIST): signing locks the condition and the server
  * refuses any photo linked after that (SECTION_LOCKED), so the sign waits for
  * the newest queued vehicle-condition photo of ANY kind (walk-around, mark,
- * action item), not only walk-around shots. Other templates are unchanged.
+ * action item) on THAT voucher's conditions (`conditionIds`), not only
+ * walk-around shots, and never for another voucher's photo. Other templates
+ * are unchanged.
  */
 import { genId, getMobileToken } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
@@ -63,32 +65,47 @@ async function placeSignaturePng(blob: Blob, token: string, clientPhotoId: strin
   }
 }
 
-/** Queue id of the newest vehicle-condition photo still waiting to upload (`kind` given → only that kind), or null. Pure. */
-function newestConditionPhoto(items: readonly QueuedItem[], kind?: string): string | null {
+interface PhotoFilter {
+  /** Only this photo kind. */
+  kind?: string;
+  /** Only photos on these conditions. */
+  conditionIds?: readonly string[];
+}
+
+/** Queue id of the newest vehicle-condition photo still waiting to upload that matches `filter`, or null. Pure. */
+function newestConditionPhoto(items: readonly QueuedItem[], { kind, conditionIds }: PhotoFilter = {}): string | null {
+  const scope = conditionIds ? new Set(conditionIds) : null;
   const shots = items.filter((i) => {
     const fields = (i.body as { fields?: Record<string, unknown> } | null)?.fields;
-    return !i.failed && fields?.category === 'vehicle-condition' && (kind === undefined || fields.kind === kind);
+    if (i.failed || fields?.category !== 'vehicle-condition') return false;
+    if (kind !== undefined && fields.kind !== kind) return false;
+    return !scope || (typeof fields.conditionId === 'string' && scope.has(fields.conditionId));
   });
   return shots.toSorted((a, b) => a.createdAt - b.createdAt).at(-1)?.id ?? null;
 }
 
 /** Queue id of the newest walk-around shot still waiting to upload, or null. Pure. */
-export const newestQueuedWalkaround = (items: readonly QueuedItem[]): string | null => newestConditionPhoto(items, 'WALKAROUND');
-
-/** Queue id of the newest vehicle-condition photo of any kind still waiting to upload, or null. Pure. */
-export const newestQueuedConditionPhoto = (items: readonly QueuedItem[]): string | null => newestConditionPhoto(items);
+export const newestQueuedWalkaround = (items: readonly QueuedItem[]): string | null => newestConditionPhoto(items, { kind: 'WALKAROUND' });
 
 /**
- * The queued photo a sign must wait for: the newest condition photo of any
- * kind on a pre-open voucher, else the newest walk-around shot. Null when the
- * walk-around set is off (the queue is not read).
+ * Queue id of the newest vehicle-condition photo of any kind still waiting to
+ * upload (`conditionIds` given → only on those conditions), or null. Pure.
  */
-export async function conditionPhotoPredecessor(voucherType?: string): Promise<string | null> {
+export const newestQueuedConditionPhoto = (items: readonly QueuedItem[], conditionIds?: readonly string[]): string | null =>
+  newestConditionPhoto(items, { conditionIds });
+
+/**
+ * The queued photo a sign must wait for: on a pre-open voucher, the newest
+ * condition photo of any kind on its conditions (`conditionIds`); else the
+ * newest walk-around shot. Null when the walk-around set is off (the queue is
+ * not read).
+ */
+export async function conditionPhotoPredecessor(voucherType?: string, conditionIds?: readonly string[]): Promise<string | null> {
   if (!walkaroundSetEnabledInBrowserBundle()) return null;
   const anyKind = voucherType === PREOPEN_VOUCHER_TYPE && preopenQcEnabledInBrowserBundle();
   try {
     const items = await listQueued();
-    return anyKind ? newestQueuedConditionPhoto(items) : newestQueuedWalkaround(items);
+    return anyKind ? newestQueuedConditionPhoto(items, conditionIds) : newestQueuedWalkaround(items);
   } catch (err) {
     console.error('[voucher sign] could not read the queue for condition photos', err);
     return null;
@@ -107,15 +124,17 @@ export interface SignSlotInput {
   blob: Blob;
   /** The voucher's template id — a pre-open sign waits for every queued condition photo. */
   voucherType?: string;
+  /** Pre-open: the voucher's condition ids, so only its own queued photos hold the sign. */
+  conditionIds?: readonly string[];
 }
 
-export async function signVoucherSlot({ voucherId, slotKey, name, blob, voucherType }: SignSlotInput): Promise<SignResult> {
+export async function signVoucherSlot({ voucherId, slotKey, name, blob, voucherType, conditionIds }: SignSlotInput): Promise<SignResult> {
   const token = getMobileToken();
   if (!token) throw new Error('Your session expired — sign in again.');
   const clientSignatureId = genId();
   const signatureClientPhotoId = genId();
   const png = await placeSignaturePng(blob, token, signatureClientPhotoId);
-  const waitsFor = png.url ? await conditionPhotoPredecessor(voucherType) : signatureClientPhotoId;
+  const waitsFor = png.url ? await conditionPhotoPredecessor(voucherType, conditionIds) : signatureClientPhotoId;
 
   const queueId = ownerScopedKey(`voucher-sign:${clientSignatureId}`);
   const send = (queueOnly: boolean) =>

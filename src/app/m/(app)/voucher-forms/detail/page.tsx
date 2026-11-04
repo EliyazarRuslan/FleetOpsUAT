@@ -41,6 +41,7 @@ import { voucherFieldGate } from '../_components/damageBillingGate';
 import TyreGrid from '../_components/preopen/TyreGrid';
 import { preopenIssueHold } from '../_components/preopen/preopenGate';
 import ActionItemPhotos from '../_components/preopen/ActionItemPhotos';
+import { bodyworkConditionIds } from '../_components/preopen/bodyworkConditionIds';
 import type { VoucherConditions } from '../_components/condition/useVoucherConditions';
 import { PREOPEN_BODYWORK_SECTION, PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 
@@ -243,7 +244,8 @@ export default function VoucherFormEditorPage() {
           gateFor={signGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly, data: draft.formData, editing: !readOnly, now: openedAt })}
           onConfirm={async (entry, name, blob) => {
             await runBeforeSign(gateKey(voucherId, entry.sectionKey));
-            await sync.confirmSignature(entry.slot.key, name, blob);
+            const scope = template.id === PREOPEN_VOUCHER_TYPE ? bodyworkConditionIds(conditions, voucherId) : undefined;
+            await sync.confirmSignature(entry.slot.key, name, blob, scope);
           }}
         />
 

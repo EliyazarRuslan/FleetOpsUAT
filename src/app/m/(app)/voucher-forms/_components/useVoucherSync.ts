@@ -23,7 +23,8 @@ export interface VoucherSyncState {
   /** Queued writes of this voucher still to sync. */
   waiting: number;
   generateQueued: boolean;
-  confirmSignature: (slotKey: string, name: string, blob: Blob) => Promise<void>;
+  /** `conditionIds`: the pre-open's condition ids (scopes the queued photos its sign waits for). */
+  confirmSignature: (slotKey: string, name: string, blob: Blob, conditionIds?: readonly string[]) => Promise<void>;
   generate: () => Promise<GenerateResult>;
 }
 
@@ -60,8 +61,10 @@ export function useVoucherSync(
     if (drained) void refetch();
   }, [waiting, refetch]);
 
-  async function confirmSignature(slotKey: string, name: string, blob: Blob) {
-    const result = await signVoucherSlot({ voucherId, slotKey, name, blob, voucherType: form?.voucherType });
+  async function confirmSignature(slotKey: string, name: string, blob: Blob, conditionIds?: readonly string[]) {
+    const result = await signVoucherSlot({
+      voucherId, slotKey, name, blob, voucherType: form?.voucherType, ...(conditionIds ? { conditionIds } : {}),
+    });
     if (result.status === 'signed') {
       await refetch();
       return;

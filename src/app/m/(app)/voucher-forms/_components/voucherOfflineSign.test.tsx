@@ -128,6 +128,34 @@ describe('signVoucherSlot', () => {
       expect(m.submit.mock.calls[0][0]).toMatchObject({ forceQueue: true, waitsFor: 'mk' });
     });
 
+    it('scoped to the voucher\'s conditions: another voucher\'s queued photo never qualifies', () => {
+      const foreign = photo('fx', 20, 'MARK', { body: { blob, fields: { category: 'vehicle-condition', conditionId: 'c-other', kind: 'MARK' } } });
+      expect(newestQueuedConditionPhoto([...queue(), foreign], ['c1'])).toBe('mk');
+      expect(newestQueuedConditionPhoto([foreign], ['c1'])).toBeNull();
+      expect(newestQueuedConditionPhoto([...queue(), foreign])).toBe('fx');
+    });
+
+    it('a pre-open sign is sent live when only another voucher\'s condition photo is queued', async () => {
+      vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+      live();
+      m.submit.mockResolvedValue({ status: 'sent', data: { id: 42 } });
+      const foreign = photo('fx', 20, 'MARK', { body: { blob, fields: { category: 'vehicle-condition', conditionId: 'c-other', kind: 'MARK' } } });
+      m.listQueued.mockResolvedValueOnce([foreign]);
+      const r = await signVoucherSlot({ voucherId: '42', slotKey: 'preopen-staff', name: 'Tan', blob, voucherType: 'pre-open-check', conditionIds: ['c1'] });
+      expect(r.status).toBe('signed');
+      expect(m.submit.mock.calls[0][0].waitsFor).toBeUndefined();
+      expect(m.submit.mock.calls[0][0].forceQueue).toBeUndefined();
+    });
+
+    it('a scoped pre-open sign still waits for its own newest photo, ignoring a newer foreign one', async () => {
+      vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+      live();
+      const foreign = photo('fx', 20, 'MARK', { body: { blob, fields: { category: 'vehicle-condition', conditionId: 'c-other', kind: 'MARK' } } });
+      m.listQueued.mockResolvedValueOnce([...queue(), foreign]);
+      await signVoucherSlot({ voucherId: '42', slotKey: 'preopen-staff', name: 'Tan', blob, voucherType: 'pre-open-check', conditionIds: ['c1'] });
+      expect(m.submit.mock.calls[0][0]).toMatchObject({ forceQueue: true, waitsFor: 'mk' });
+    });
+
     it('other templates keep the walk-around-only predecessor (pre-open flag on)', async () => {
       vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
       live();
