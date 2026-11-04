@@ -9,6 +9,9 @@ import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
+import { consumePreOpen } from '@/server/preopen/consume';
+import { guardMobilePreOpen, preOpenResponseExtra, recordPreOpenWarning, type PreOpenGuard } from '@/server/preopen/guard';
+import type { PreopenActor } from '@/server/preopen/events';
 
 /**
  * POST /api/mobile/rentals/exchange  (mobile bearer auth)
@@ -32,6 +35,24 @@ const exchangeSchema = z.object({
 
 const EXCHANGE_IN = 'EXCHANGE_IN' as RentalEventType;
 const EXCHANGE_OUT = 'EXCHANGE_OUT' as RentalEventType;
+
+const WHERE = 'Mobile rental exchange';
+
+/**
+ * Pre-open after the exchange is recorded (plan Task 4.5): a warned exchange
+ * writes a WARN event; a clear one consumes the incoming plate's QC pass on
+ * `exchange:<ref>`. CLEAR (flag off, schema absent) does nothing. No override
+ * on the phone. Never throws.
+ */
+async function afterPreOpenExchange(guard: PreOpenGuard, actor: PreopenActor, plate: string, exchangeRef: string): Promise<void> {
+  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
+  const ref = `exchange:${exchangeRef}`;
+  if (guard.mode === 'warn') {
+    await recordPreOpenWarning(guard, actor, { where: WHERE, ref });
+    return;
+  }
+  await consumePreOpen({ plate, kind: 'EXCHANGE', ref, actor, guardKind: guard.state.kind });
+}
 
 function newExchangeRef(): string {
   const ymd = todaySg().replace(/-/g, '');
@@ -91,6 +112,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // no override on the phone.
     const holdGuard = await guardMobileBooking([data.incomingVehicle]);
     if (!holdGuard.ok) return holdGuard.response;
+    // Pre-open guard (flag-gated): the incoming vehicle only, no job key.
+    const preOpenGuard = await guardMobilePreOpen(data.incomingVehicle);
+    if (!preOpenGuard.ok) return preOpenGuard.response;
 
     const exchangeRef = newExchangeRef();
     const linkNote = (label: string): string => {
@@ -123,6 +147,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       notes: linkNote('Exchange out'),
       performedBy,
     });
+
+    await afterPreOpenExchange(preOpenGuard, { userId: performedBy, mobileUserId: mobileUser.id }, data.incomingVehicle, exchangeRef);
 
     await Promise.all([
       changeVehicleStatus({
@@ -157,7 +183,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    return NextResponse.json({ success: true, data: { exchangeRef, voucherRef }, ...holdResponseExtra(holdGuard) }, { status: 201 });
+    // preOpenWarning sits inside data: mobileApi.post returns json.data only.
+    return NextResponse.json({
+      success: true, data: { exchangeRef, voucherRef, ...preOpenResponseExtra(preOpenGuard) }, ...holdResponseExtra(holdGuard),
+    }, { status: 201 });
   } catch (err) {
     console.error('[mobile rentals/exchange] failed:', err);
     return NextResponse.json({ success: false, error: 'Failed to record exchange' }, { status: 500 });

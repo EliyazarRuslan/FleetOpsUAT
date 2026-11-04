@@ -5,6 +5,9 @@ import { db } from '@/server/db';
 import { resolveWebUserId } from '@/lib/mobile/resolveWebUserId';
 import { recordRentalEvent } from '@/server/rentalEvents';
 import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
+import { consumePreOpen } from '@/server/preopen/consume';
+import { guardMobilePreOpen, preOpenResponseExtra, recordPreOpenWarning, type PreOpenGuard } from '@/server/preopen/guard';
+import type { PreopenActor } from '@/server/preopen/events';
 
 /**
  * POST /api/mobile/rentals/check-out
@@ -44,6 +47,24 @@ const bodySchema = z.object({
   customerConfirmed: z.boolean().optional(),
   customerName: z.string().max(255).optional(),
 });
+
+const WHERE = 'Mobile rental check-out';
+
+/**
+ * Pre-open after the hand-out is recorded (plan Task 4.5): a warned hand-out
+ * writes a WARN event; a clear one consumes the QC pass (`job:<id>` for a
+ * verified Command Center job, else `event:<id>`). CLEAR (flag off, schema
+ * absent) and SAME_HANDOVER do nothing. No override on the phone. Never throws.
+ */
+async function afterPreOpenHandover(guard: PreOpenGuard, actor: PreopenActor, plate: string, eventId: number): Promise<void> {
+  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
+  const ref = guard.handoverRef ?? `event:${eventId}`;
+  if (guard.mode === 'warn') {
+    await recordPreOpenWarning(guard, actor, { where: WHERE, ref });
+    return;
+  }
+  await consumePreOpen({ plate, kind: 'RENTAL_CHECK_OUT', ref, actor, guardKind: guard.state.kind });
+}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -87,6 +108,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // tells the CCR to ask the office.
     const holdGuard = await guardMobileBooking([data.vehicleNumber]);
     if (!holdGuard.ok) return holdGuard.response;
+    // Pre-open guard (flag-gated). The phone sends the Command Center job id
+    // as bookingId; the guard honours it only once verified server-side.
+    const preOpenGuard = await guardMobilePreOpen(data.vehicleNumber, { jobId: data.bookingId ?? null });
+    if (!preOpenGuard.ok) return preOpenGuard.response;
 
     const checklist: Record<string, boolean | string> = { ...(data.checklist ?? {}) };
     if (data.customerConfirmed != null) checklist.customerConfirmed = data.customerConfirmed;
@@ -108,7 +133,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       performedBy,
     });
 
-    return NextResponse.json({ success: true, data: { eventId }, ...holdResponseExtra(holdGuard) });
+    await afterPreOpenHandover(preOpenGuard, { userId: performedBy, mobileUserId: mobileUser.id }, data.vehicleNumber, eventId);
+
+    // preOpenWarning sits inside data: mobileApi.post returns json.data only.
+    return NextResponse.json({
+      success: true, data: { eventId, ...preOpenResponseExtra(preOpenGuard) }, ...holdResponseExtra(holdGuard),
+    });
   } catch (err) {
     console.error('[mobile rentals/check-out] failed:', err);
     return NextResponse.json(
