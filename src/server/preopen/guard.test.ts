@@ -147,13 +147,27 @@ describe('guardPreOpen: state query', () => {
     expect(sql).not.toContain('TEST_DRIVE');
   });
 
-  it('a hand-out after the inspection (submitted_at) also makes a pass stale, even one signed after it', async () => {
+  it('a hand-out after the inspection also makes a pass stale, even one signed after it', async () => {
     m.rows = [row()];
     await guardPreOpen(USER, 'SBA1234A', undefined);
     const { sql } = stateQueries()[0];
     expect(sql).toContain(
-      "(re.created_at > p.qc_signed_at OR (re.event_type IN ('CHECK_OUT','EXCHANGE_OUT') AND re.created_at > p.submitted_at))",
+      "(re.created_at > p.qc_signed_at OR (re.event_type IN ('CHECK_OUT','EXCHANGE_OUT') AND re.created_at > ins.inspected_at))",
     );
+  });
+
+  it('the inspection time is the phone capture time, not submitted_at (the server time the generate synced)', async () => {
+    m.rows = [row()];
+    await guardPreOpen(USER, 'SBA1234A', undefined);
+    const { sql } = stateQueries()[0];
+    // A plain read of the bodywork condition (no lock hint; read pool, outside any transaction).
+    expect(sql).toContain('LEFT JOIN fc_vehicle_conditions vc ON vc.id = p.condition_id');
+    expect(sql).not.toMatch(/fc_vehicle_conditions vc WITH/);
+    // Never later than submitted_at (a fast phone clock), never more than 2 days before it (a broken one).
+    expect(sql).toContain('WHEN vc.captured_at IS NULL OR vc.captured_at >= p.submitted_at THEN p.submitted_at');
+    expect(sql).toContain('WHEN vc.captured_at < DATEADD(DAY, -2, p.submitted_at) THEN DATEADD(DAY, -2, p.submitted_at)');
+    expect(sql).toContain('ELSE vc.captured_at END');
+    expect(sql).not.toMatch(/re\.created_at > p\.submitted_at/);
   });
 
   it('a verified job: the usedSincePass scan skips that job\'s own rental events', async () => {

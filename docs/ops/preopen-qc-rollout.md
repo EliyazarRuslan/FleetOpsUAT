@@ -262,7 +262,12 @@ shows in Settings → Access control with the flag off (permission data, not beh
 - An overridden hand-out (not Add job) consumes the plate's latest non-terminal check with kind
   OVERRIDE, so a stale prep record cannot be signed and reused later (open question 13).
 - In warn mode a hand-out writes a `WARN` event and proceeds. A car handed out after its inspection
-  makes a later QC pass of that inspection stale.
+  makes a later QC pass of that inspection stale. The inspection time is the phone's clock when the
+  inspector opened the bodywork card (`fc_vehicle_conditions.captured_at`), never later than the
+  time the issued voucher reached the server and never more than 2 days before it. So a hand-out
+  between an offline inspection and its sync still counts. Limits: if the inspector re-opens the
+  draft after the hand-out, the inspection time moves to that re-opening; a phone clock that is
+  badly behind can make an older hand-out count (the check then reads used, so file a new one).
 - **Accident + pre-open override**: the accident override audit commits first, then the pre-open
   override audit, as two separate transactions. If the pre-open audit then fails, the route answers
   503 and **nothing is booked**, but an accident `BOOKING_OVERRIDE` event remains. It records an
