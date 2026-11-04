@@ -49,3 +49,22 @@ export function readState(): PreopenE2EState | null {
 }
 
 export const enabled = () => process.env.E2E_PREOPEN === '1';
+
+export type EnforcementCleanup =
+  | { kind: 'restore'; prior: SettingSnapshot | null }
+  | { kind: 'leave'; reason: string };
+
+/**
+ * After an interrupted run (preopenCleanup.ts): put the shared dev/UAT
+ * `preopen.enforcement` back only when this run's own users were its last
+ * writer, so a value someone set in Settings since is never overwritten.
+ */
+export function enforcementCleanup(state: PreopenE2EState | null, current: SettingSnapshot | null): EnforcementCleanup {
+  if (!state) return { kind: 'leave', reason: 'no run state file' };
+  if (!current) return { kind: 'leave', reason: 'no setting row (reads as warn)' };
+  const runUsers = [state.cce.id, state.qcLead.id, state.manager.id];
+  if (current.updatedBy == null || !runUsers.includes(current.updatedBy)) {
+    return { kind: 'leave', reason: 'last changed by someone other than the E2E run' };
+  }
+  return { kind: 'restore', prior: state.priorEnforcement };
+}

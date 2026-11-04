@@ -79,6 +79,10 @@ Branch `feat/preopen-qc` · spec `docs/superpowers/specs/2026-11-02-preopen-qc-d
 
 Each migration and seed needs explicit sign-off per environment (AGENTS.md → Migrations).
 
+**dev and UAT share one database** (GBWH03V / `GBCR_Platform`). The migration, the seed and every
+Settings change (including `preopen.enforcement`) applied on one apply to both; only the env flags
+and the build are separate.
+
 ### Migration (dev / UAT)
 
 ```bash
@@ -348,6 +352,21 @@ go-ahead:
 ```bash
 E2E_PREOPEN=1 node_modules/.bin/playwright test -c e2e/playwright.preopen.config.ts
 ```
+
+**The spec changes the global `preopen.enforcement` on the shared dev/UAT database.** Setup saves
+the current value and sets **warn**; test 6 switches it to **block** until the teardown puts the
+saved value back. The setting has no per-environment key, so while the run is going every UAT
+hand-out follows it: with UAT's flag on, a UAT check-out of a plate without a QC-passed check is
+refused (409, and no override on the phone) from test 6 to the end of the run, and a UAT that was
+already on block is downgraded to warn from the start. Therefore:
+
+- run it in a quiet UAT window agreed with the UAT users, or before UAT's flag is turned on;
+- afterwards, check Settings → Pre-Open QC shows the intended mode;
+- if the run was interrupted before its teardown (hard kill, crash, machine sleep, a second Ctrl-C),
+  run `node_modules/.bin/tsx e2e/db/preopenCleanup.ts` from the worktree root. It removes the run's
+  rows and puts `preopen.enforcement` back from the run's state file when the run was its last
+  writer; otherwise it prints the current value and leaves it. Then confirm the mode in Settings
+  and set it by hand if needed.
 
 ## 8. Rollback
 
