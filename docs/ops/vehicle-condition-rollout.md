@@ -210,7 +210,9 @@ RUN_DB_TESTS=1 node_modules/.bin/vitest run -c vitest.db.config.ts e2e/db/condit
 
 # Playwright end-to-end: spawns `next dev --webpack` on 4021 with both flags on and the mailer off
 E2E_CONDITION=1 node_modules/.bin/playwright test -c e2e/playwright.condition.config.ts
-#   E2E_CONDITION_PORT=…    another port      E2E_CONDITION_SHOTS=…  screenshot folder (375 + 1440)
+#   E2E_CONDITION_PORT=…    another port
+#   E2E_CONDITION_SCRATCH=… folder for screens-part2/ (320 / 375 / 768 + overflow JSON) and part2/ (saved PDFs);
+#                           default test-results/condition-scratch
 #   E2E_CONDITION_REUSE_SERVER=1  reuse a dev server you started yourself on that port with
 #   VEHICLE_CONDITION_ENABLED=1 NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED=1 UPLOADS_ROOT=$PWD/test-results/condition-e2e-uploads SMTP_HOST=
 
@@ -219,7 +221,8 @@ node_modules/.bin/tsx e2e/db/conditionCleanup.ts
 ```
 
 The E2E dev server uses its own port, but two `next dev` processes cannot share one worktree's `.next`:
-do not run it while another dev server runs from the same worktree.
+do not run it while another dev server runs from the same worktree. (Next 16 locks `.next/dev`, so the
+second server just exits.) Run it from a second worktree of the same commit, which has its own `.next`.
 
 ## 8. Smoke checklist (after each environment)
 
@@ -329,7 +332,7 @@ a `wait` verdict for a voucher sign), `submitOrQueue.ts`, `conflict409.ts` and `
   `SHELL_CACHE` (`fleetops-shell-v10`) is only bumped when `sw.js` and `sw-replay.js` would both stay
   byte-identical, so it stays. The IndexedDB versions are unchanged (`DB_VERSION` 1 for the queue and the
   session store), as `keepPosition` adds an optional field only.
-- Query cache: `QUERY_CACHE_BUSTER` stays `v9`. It is bumped when a persisted card gains fields the screens
+- Query cache: `QUERY_CACHE_BUSTER` stays `v9` in Part 1. Part 2 bumps it to `v10` (see below). It is bumped when a persisted card gains fields the screens
   need. Neither the `DetailingCard` nor the voucher wire shape (`VehicleVoucherForm`) gained a field.
   `voucherType` only carries new ids, and a stale cached old-form row renders as an "Old form" row.
 - A queued sign that the server refuses `STAGE_INCOMPLETE` is held (kept, backed off, not set aside, no
@@ -357,7 +360,96 @@ a `wait` verdict for a voucher sign), `submitOrQueue.ts`, `conflict409.ts` and `
   - Damage billing's assessment list filter against a real database (changed for the new answers; the unit
     tests mock the pool). Run the assessment list against UAT before PROD.
 
+### Part 2 (2026-11-17) — a PDF after every signed stage, preview, customer copy, simpler forms
+
+**What the CCR sees now**
+
+- **A PDF is issued after every signed stage.** After each signature the phone opens a sheet such as
+  "Open rental signed" with **View PDF**, the customer copy and **Continue**. The voucher **stays a draft**
+  until its last stage is signed; only then does it say "Voucher generated" and become read-only. An interim
+  PDF prints every stage not yet signed as "Pending — not yet completed".
+- **The job's attachments show only the latest PDF of a voucher.** Each new stage replaces the previous
+  interim PDF there; older interim PDFs are not listed.
+- **Preview PDF** sits above a stage that is still to sign. It shows the whole voucher as it stands,
+  watermarked "DRAFT — NOT SIGNED", so the customer can read it before signing. **Preview PDFs are never
+  stored**: nothing is written to the voucher or the job, and the browser is told not to cache them.
+- **Customer copy: Email or WhatsApp.**
+  - Email needs the mailer configured on the server (SMTP). If it is not, the CCR sees "Email isn't set up —
+    use WhatsApp instead." and can still use WhatsApp.
+  - WhatsApp opens the phone's own share sheet with the PDF attached. FleetOps cannot know whether it was
+    actually sent: the phone shows only "Shared from this phone at HH:mm". Where the browser has no share
+    sheet (a desktop), the PDF is downloaded instead ("PDF downloaded — attach it in WhatsApp.").
+  - Email and WhatsApp are **held until the PDF shows every signature**. While a signature is still syncing
+    the step says "Signed — will sync…". If the PDF is behind its signatures (an issue failed), the footer
+    shows **Issue PDF**, and the step says to tap it first. A draft whose PDF is up to date shows **View PDF**
+    in the footer instead.
+- **The picker shows three forms**: Short-Term Rental, Long-Term Rental and Vehicle Exchange.
+  - Passenger or Commercial is taken from the picked job's vehicle (car / SUV / MPV → Passenger, van /
+    pick-up / truck → Commercial).
+  - The phone asks "Passenger or commercial?" only when it cannot tell: no job, or a vehicle type it does
+    not know (bus, motorcycle, blank).
+  - The six stored form ids do not change.
+- **Close rental starts from Open's answers.**
+  - Once Open is signed, Close is filled with what Open recorded and shows "Copied from Open rental — change
+    anything that is different." The CCR changes only what is different.
+  - Remarks, readings, photos, the acknowledgement, the staff name and the signature are never copied.
+  - Date and time fill themselves: Open's when the voucher is created, Close's when Open is signed, and an
+    exchange stage's on the first edit in it.
+  - Rental stages have one **Remarks** box (older drafts show their two old boxes joined).
+  - Long-Term Passenger has no cargo rows.
+  - Cashcard is Yes / No; the sensors are OK / Faulty / Not fitted.
+
+**Deploying**
+
+- **No migration**, no new column, no new flag. Rebuild and release as usual.
+- **Phones:** they pick up the new service worker on their first visit after the deploy, as before.
+- **Saved screen cache:** each phone drops its saved screen cache once (`QUERY_CACHE_BUSTER` v9 → v10,
+  because the voucher now carries `pdfCurrent`). The first open after the deploy loads from the server, so
+  have phones online for it. Queued offline work is not affected.
+- **Refusals:** the server can now refuse to email a draft whose PDF is behind its signatures (409
+  `PDF_OUT_OF_DATE`). The phone re-issues the PDF once and retries by itself.
+
+**Verified / not verified (2026-11-17)**
+
+- **Verified end to end** (Playwright, `e2e/condition.spec.ts`, dev DB GBWH03V, mailer off, 3 of 3 passed,
+  test rows purged), on a phone-sized headless Chrome:
+  - **Picker:** shows exactly three forms. A manual voucher asks "Passenger or commercial?". A job with a
+    sedan goes straight to the editor as `exchange-passenger`. That job list was a stand-in: the test user
+    has no real jobs, so the class rule ran on the phone, but against a stubbed list.
+  - **Rental, after Open is signed:**
+    - The sheet "Open rental signed" opens, and the voucher stays DRAFT with a stored interim PDF that prints
+      Close as pending.
+    - Email shows "Email isn't set up — use WhatsApp instead.", and WhatsApp falls back to a download.
+    - Continue → Close is active, filled from Open, with the copy note. The copy was saved before a reload.
+  - **Rental, preview and Close:**
+    - Preview PDF answers with `no-store`, is watermarked, and includes an answer typed just before.
+      Nothing is stored: `pdf_url` is unchanged.
+    - Signing Close shows "Voucher generated", the voucher is SIGNED, and its PDF has no pending line.
+  - **Offline Close sign:**
+    - The sheet says "Signed — will sync", with no View PDF, Email or WhatsApp.
+    - Back in the editor, Email and WhatsApp are held with "Signed — will sync…".
+    - Back online, the voucher becomes SIGNED with a final PDF, and Email and WhatsApp are offered.
+  - **Exchange:**
+    - Form 2 Check-out signed first → "Form 2 · Replacement vehicle · Check-out signed", and its PDF prints
+      three pending stages.
+    - WhatsApp → "Shared from this phone at HH:mm". The share sheet itself was a stand-in.
+    - The other three stages, then the final sheet.
+  - **Screens at 320 / 375 / 768:** no horizontal overflow on any sheet or stage screen.
+- **Unit tests only:**
+  - the `PDF_OUT_OF_DATE` re-issue-and-retry on Email
+  - **Issue PDF** after a failed issue, and a reopened draft whose PDF is behind
+  - the "Updating the PDF…" hold while an issue is in flight
+  - 429 / 413 wording
+  - the job attachments list showing only the latest PDF
+  - Long-Term forms (31 / 34 rows, sensors), the Commercial forms, and old remarks / cashcard values
+  - the query cache bump
+- **Not verified — hand-test on a real phone over https before PROD:**
+  - camera capture
+  - the native share sheet (WhatsApp actually receiving the PDF)
+  - Email with the mailer configured (the harness has it off)
+  - the eight walk-around photos on rental Close with damage billing on
+  - the one-time cache drop after deploy
+
 **Still to come**
 
-- Part 2: PDF after each stage, a preview before signing, Email / WhatsApp from the phone.
 - Part 3: the second CCR.
