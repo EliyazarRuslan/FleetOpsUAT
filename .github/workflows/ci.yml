@@ -75,6 +75,8 @@ jobs:
       - run: npx prisma generate
       - run: npm run build
         env:
+          # `next build` type-checks too and hits the same default-heap limit.
+          NODE_OPTIONS: --max-old-space-size=5120
           DATABASE_URL: "sqlserver://localhost:1433;database=placeholder;encrypt=false"
           # Placeholders for route handlers that read these at module-load /
           # collect-page-data time. The build never makes real calls; runtime
