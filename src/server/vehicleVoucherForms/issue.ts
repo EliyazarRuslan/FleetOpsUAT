@@ -1,0 +1,216 @@
+/**
+ * Issue a voucher PDF — the one place that decides interim vs final.
+ *
+ * A PDF is issued after every signed stage: signed stages print in full,
+ * unsigned ones as a single "Pending" line, and the voucher stays DRAFT with
+ * `pdf_url` on its latest interim PDF. Once every required signature is in,
+ * the PDF is final and the voucher is SIGNED (`finalizeVoucher`, as before).
+ *
+ * The file name is derived from the set of signatures, so an offline replay of
+ * the same issue lands on the same file: a voucher already pointing at it
+ * answers without rendering, and a file already stored under that name (an
+ * earlier attempt that stopped before `pdf_url` was written) is reused, never
+ * overwritten.
+ */
+import { createHash } from 'node:crypto';
+import { completedSignatureSections, pendingSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
+import { readingsMissingAtIssueMessage, STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
+import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
+import type { VehicleVoucherForm, VoucherSignature, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { putUpload, readUploadByAppUrl } from '@/server/sharepoint/store';
+import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
+import { attachVoucherPdfToJob } from './attach';
+import { renderVoucherPdf } from './pdf';
+import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from './signatureIntegrity';
+import { stagesMissingReadings } from './stageSignGate';
+import { finalizeVoucher, getVoucherFormWithOwner, setInterimPdf } from './store';
+import { loadUploadBytes } from './uploadBytes';
+
+export type IssueOutcome =
+  | { kind: 'issued'; pdfUrl: string; final: boolean; voucher: VehicleVoucherForm }
+  | { kind: 'refused'; status: number; error: string; code?: string; slots?: string[] };
+
+export interface IssueVoucherArgs {
+  form: VehicleVoucherForm;
+  /** Null for a voucher saved on a removed form (answers FORM_RETIRED unless already signed). */
+  template: VoucherTemplate | null;
+  mobileUserId: string;
+  /** Queued behind its signs: a signature not on the server yet answers 409 SIGNATURE_PENDING (retryable). */
+  awaitSignatures: boolean;
+  /**
+   * Slots the phone just signed; the issue waits until each is on the server.
+   * Absent while `awaitSignatures` is set = a phone from before per-stage
+   * issuing: it queued the generate behind every signature, so wait for all.
+   */
+  expectSlots?: readonly string[];
+}
+
+const VOUCHER_LOCKED: IssueOutcome = { kind: 'refused', status: 409, error: 'Voucher cannot be generated', code: 'VOUCHER_LOCKED' };
+const SIGNATURE_PENDING: IssueOutcome = { kind: 'refused', status: 409, error: 'Waiting for signatures to sync', code: 'SIGNATURE_PENDING' };
+
+/** Sections with a required slot whose required slots are all signed, in template order. */
+export function signedStageKeys(template: VoucherTemplate, signatures: readonly VoucherSignature[]): string[] {
+  return completedSignatureSections(template, signatures);
+}
+
+/** Sections with a required slot not yet fully signed, in template order. */
+export function pendingStageKeys(template: VoucherTemplate, signatures: readonly VoucherSignature[]): string[] {
+  return pendingSignatureSections(template, signatures);
+}
+
+/**
+ * `<uuid-shaped>.pdf` from SHA-256 of the voucher id and, per signature sorted
+ * by slot, the slot, its signing time and its image hash (url when unhashed).
+ * Same signatures → same name; any added or changed signature → a new one.
+ */
+export function issueFileName(voucherId: number, signatures: readonly VoucherSignature[]): string {
+  const identity = [...signatures]
+    .sort((a, b) => (a.slotKey < b.slotKey ? -1 : a.slotKey > b.slotKey ? 1 : 0))
+    .map((s) => [s.slotKey, s.signedAt, s.sha256 ?? s.url]);
+  const hex = createHash('sha256').update(JSON.stringify([voucherId, identity])).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}.pdf`;
+}
+
+/** Attachments that aren't pictures — the job column also carries voucher PDFs. */
+const NON_IMAGE = /\.pdf(?:$|\?)/i;
+
+/**
+ * The linked job's photos, for the voucher's contact sheet. Never throws: a
+ * voucher that is ready to sign must not fail because the job's attachment list
+ * couldn't be read — it prints without the photos instead.
+ */
+export async function jobPhotosFor(jobId: string | null): Promise<string[]> {
+  if (!jobId) return [];
+  try {
+    const urls = await getDetailingJobPhotoUrls(jobId);
+    return urls.filter((url) => !NON_IMAGE.test(url));
+  } catch (error) {
+    console.error(`[voucher-form issue] job ${jobId} photos unavailable:`, error);
+    return [];
+  }
+}
+
+/** Every required slot of the template. */
+function requiredSlotKeys(template: VoucherTemplate): string[] {
+  return template.sections.flatMap((s) => s.signatures.filter((slot) => slot.required).map((slot) => slot.key));
+}
+
+/** Gates before anything is rendered; null when the voucher may be issued. */
+async function refusal(args: IssueVoucherArgs, template: VoucherTemplate): Promise<IssueOutcome | null> {
+  const { form, awaitSignatures } = args;
+  const present = new Set(form.signatures.map((s) => s.slotKey));
+  const expected = args.expectSlots ?? (awaitSignatures ? requiredSlotKeys(template) : []);
+  if (expected.some((slot) => !present.has(slot))) return SIGNATURE_PENDING;
+
+  const signed = signedStageKeys(template, form.signatures);
+  const pending = pendingStageKeys(template, form.signatures);
+  if (signed.length === 0 && pending.length > 0) {
+    return awaitSignatures
+      ? SIGNATURE_PENDING
+      : { kind: 'refused', status: 400, error: 'Sign a stage first', code: 'SIGNATURE_REQUIRED' };
+  }
+
+  const noReadings = await stagesMissingReadings(template, form.id, form.signatures);
+  if (noReadings.length > 0) {
+    return { kind: 'refused', status: 409, error: readingsMissingAtIssueMessage(noReadings), code: STAGE_INCOMPLETE_CODE };
+  }
+  return null;
+}
+
+type Rendered = { kind: 'pdf'; pdf: Buffer } | IssueOutcome;
+
+/** Render with unsigned stages as "Pending"; refuse when a signature image no longer matches. */
+async function render(args: IssueVoucherArgs, template: VoucherTemplate, pending: readonly string[]): Promise<Rendered> {
+  const { form } = args;
+  // Conditions are part of the signed record: a load failure fails the issue
+  // (5xx → the offline queue retries) rather than printing without them.
+  const [jobPhotoUrls, conditions] = await Promise.all([
+    jobPhotosFor(form.jobId),
+    loadVoucherPdfConditions(form.id, args.mobileUserId),
+  ]);
+  // Signatures print only if their PNG still hashes to what was signed (M1).
+  const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);
+  const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, conditions, {
+    pendingSections: new Set(pending),
+  });
+  const tampered = verified.mismatches();
+  if (tampered.length === 0) return { kind: 'pdf', pdf };
+  console.error(`[voucher-form issue] voucher ${form.id}: signature image changed after signing`, { slots: tampered });
+  return {
+    kind: 'refused',
+    status: 409,
+    error: 'A signature image no longer matches what was signed. Ask the office to review this voucher.',
+    code: SIGNATURE_MISMATCH_CODE,
+    slots: tampered,
+  };
+}
+
+/**
+ * Store the PDF under its signature-derived key unless a file is already there
+ * (an issued file is never overwritten). A failed existence check throws (5xx,
+ * the queue retries) rather than risk writing over a file it could not read.
+ */
+async function storeOnce(form: VehicleVoucherForm, relativeKey: string, appUrl: string, pdf: Buffer): Promise<string> {
+  if (await readUploadByAppUrl(appUrl)) return appUrl;
+  const stored = await putUpload({
+    buffer: pdf,
+    mimeType: 'application/pdf',
+    category: 'voucher-forms',
+    vehicleNumber: form.vehicleNumber ?? null,
+    extension: 'pdf',
+    relativeKey,
+  });
+  return stored.appUrl;
+}
+
+/** The voucher lost the DRAFT race (finalised or voided meanwhile): answer what it holds now. */
+async function settledElsewhere(id: number): Promise<IssueOutcome> {
+  const latest = await getVoucherFormWithOwner(id);
+  if (latest?.form.status === 'SIGNED' && latest.form.pdfUrl) {
+    return { kind: 'issued', pdfUrl: latest.form.pdfUrl, final: true, voucher: latest.form };
+  }
+  return VOUCHER_LOCKED;
+}
+
+/**
+ * Decision order: already SIGNED with a PDF → it (final); not DRAFT →
+ * VOUCHER_LOCKED; removed form → FORM_RETIRED; an expected slot missing →
+ * SIGNATURE_PENDING; no signed stage → SIGNATURE_REQUIRED (400) or, queued,
+ * SIGNATURE_PENDING; a signed stage without readings → STAGE_INCOMPLETE; the
+ * voucher already on this signature set's interim PDF → it; else render
+ * (signature check), store once, then finalise (nothing pending) or point the
+ * draft at the interim PDF, and swap the job's attachment.
+ */
+export async function issueVoucher(args: IssueVoucherArgs): Promise<IssueOutcome> {
+  const { form, template } = args;
+  if (form.status === 'SIGNED' && form.pdfUrl) {
+    return { kind: 'issued', pdfUrl: form.pdfUrl, final: true, voucher: form };
+  }
+  if (form.status !== 'DRAFT') return VOUCHER_LOCKED;
+  if (!template) return { kind: 'refused', status: 409, error: FORM_RETIRED_MESSAGE, code: FORM_RETIRED_CODE };
+
+  const refused = await refusal(args, template);
+  if (refused) return refused;
+
+  const pending = pendingStageKeys(template, form.signatures);
+  const final = pending.length === 0;
+  const relativeKey = `voucher-forms/${form.id}/${issueFileName(form.id, form.signatures)}`;
+  const appUrl = `/uploads/${relativeKey}`;
+  if (!final && form.pdfUrl === appUrl) {
+    // Replay of an issue that already landed; re-attaching is a no-op unless
+    // the earlier attempt stopped before the job was updated.
+    await attachVoucherPdfToJob(form);
+    return { kind: 'issued', pdfUrl: appUrl, final: false, voucher: form };
+  }
+
+  const rendered = await render(args, template, pending);
+  if (rendered.kind !== 'pdf') return rendered;
+  const pdfUrl = await storeOnce(form, relativeKey, appUrl, rendered.pdf);
+
+  const written = final ? await finalizeVoucher(form.id, pdfUrl) : await setInterimPdf(form.id, pdfUrl);
+  if (!written) return settledElsewhere(form.id);
+
+  await attachVoucherPdfToJob(written, form.pdfUrl);
+  return { kind: 'issued', pdfUrl, final, voucher: written };
+}

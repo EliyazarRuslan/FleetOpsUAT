@@ -55,8 +55,15 @@ export const signVoucherSchema = z
     path: ['url'],
   });
 
-/** Generate: a queued generate waits (409 SIGNATURE_PENDING) for signs still syncing instead of failing. */
-export const generateVoucherSchema = z.strictObject({ awaitSignatures: z.boolean().optional() });
+/**
+ * Generate: a queued generate waits (409 SIGNATURE_PENDING) for signs still
+ * syncing instead of failing. `expectSlots` names the slots the phone just
+ * signed — the issue waits until every one of them is on the server.
+ */
+export const generateVoucherSchema = z.strictObject({
+  awaitSignatures: z.boolean().optional(),
+  expectSlots: z.array(z.string().min(1).max(60)).max(8).optional(),
+});
 
 /** Route params carry the id as a string; reject anything not a positive int. */
 export function parseVoucherId(raw: string): number | null {

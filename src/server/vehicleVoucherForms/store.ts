@@ -2,8 +2,9 @@
  * fc_vehicle_voucher_forms persistence — digital Goldbell vouchers.
  *
  * All statements run on the write pool (getPool) and parameterise every value.
- * Lifecycle: DRAFT (fields editable, signatures collectable) → SIGNED (PDF
- * generated, immutable) | VOID. Every mutation that requires DRAFT scopes the
+ * Lifecycle: DRAFT (fields editable, signatures collectable; after a signed
+ * stage it carries that stage's interim PDF) → SIGNED (final PDF, immutable)
+ * | VOID. Every mutation that requires DRAFT scopes the
  * status into its WHERE clause and returns null when nothing matched, so
  * callers can answer 409 without a separate read-then-write race.
  */
@@ -144,6 +145,37 @@ export async function finalizeVoucher(
       UPDATE fc_vehicle_voucher_forms
       SET status = 'SIGNED', pdf_url = @pdf_url,
           signed_at = GETDATE(), updated_at = GETDATE()
+      ${RETURNING.output}
+      WHERE id = @id AND status = 'DRAFT';
+      ${RETURNING.select}
+    `);
+
+  const row = result.recordset[0];
+  return row ? mapRow(row) : null;
+}
+
+/**
+ * Point a DRAFT at the PDF issued for its signed stages so far; the voucher
+ * stays DRAFT (only {@link finalizeVoucher} signs it). Null when the voucher is
+ * missing or no longer a draft.
+ */
+export async function setInterimPdf(
+  id: number,
+  pdfUrl: string,
+): Promise<VehicleVoucherForm | null> {
+  if (!UPLOAD_PATH.test(pdfUrl)) {
+    throw new Error('PDF URL must be an /uploads/ path');
+  }
+
+  const pool = await getPool();
+  const result = await pool
+    .request()
+    .input('id', sql.Int, id)
+    .input('pdf_url', sql.NVarChar(500), pdfUrl)
+    .query<VoucherRow>(`
+      ${RETURNING.declare}
+      UPDATE fc_vehicle_voucher_forms
+      SET pdf_url = @pdf_url, updated_at = GETDATE()
       ${RETURNING.output}
       WHERE id = @id AND status = 'DRAFT';
       ${RETURNING.select}

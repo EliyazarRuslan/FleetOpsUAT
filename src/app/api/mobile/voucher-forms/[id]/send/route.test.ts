@@ -108,16 +108,34 @@ describe('POST voucher send', () => {
   });
 
   it.each([
-    ['draft', { status: 'DRAFT' }],
+    ['a draft with no signed stage (no pdf)', { status: 'DRAFT', pdfUrl: null }],
     ['no pdf', { pdfUrl: null }],
+    ['void', { status: 'VOID' }],
     ['foreign pdf path', { pdfUrl: '/uploads/voucher-forms/43/0f8fad5b-d9cb-469f-a165-70867728950e.pdf' }],
     ['tampered path', { pdfUrl: '/uploads/../etc/passwd' }],
-  ])('409 when %s', async (_l, over) => {
+  ])('409 NOT_SIGNED when %s', async (_l, over) => {
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...FORM, ...over }, createdByMobileUser: 'mu-1' });
     const res = await POST(req(OK_BODY), params());
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe('Finish and sign the voucher first');
+    expect(await res.json()).toMatchObject({ code: 'NOT_SIGNED', error: 'Sign a stage first' });
     expect(m.resolveServedBytes).not.toHaveBeenCalled();
+    expect(m.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('a DRAFT with one signed stage sends its interim PDF, worded as in progress', async () => {
+    const draft = {
+      ...FORM, voucherType: 'rental-st-passenger', status: 'DRAFT',
+      signatures: [{ slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig/a.png', signedAt: '2026-11-17T09:00:00.000Z' }],
+    };
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: draft, createdByMobileUser: 'mu-1' });
+    const res = await POST(req(OK_BODY), params());
+    expect(res.status).toBe(200);
+    expect(m.resolveServedBytes).toHaveBeenCalledWith({ appUrl: PDF_URL });
+    const mail = m.sendMail.mock.calls[0][0];
+    expect(mail.subject).toBe('Goldbell vehicle handover record — SNB4821K — Open rental signed (voucher in progress)');
+    expect(mail.text).toContain('not complete yet');
+    expect(mail.text).not.toMatch(/\bcomplete record\b|fully signed/i);
+    expect(m.logAudit.mock.calls[0][0]).toMatchObject({ fieldName: 'VOUCHER_SENT', newValue: JSON.stringify({ to: ['ops@acme.com'] }) });
   });
 
   it('429 over the hourly limit', async () => {

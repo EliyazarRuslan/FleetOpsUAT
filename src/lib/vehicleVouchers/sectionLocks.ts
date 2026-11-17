@@ -40,6 +40,17 @@ export function completedSignatureSections(
     .map((section) => section.key);
 }
 
+/** Sections that carry ≥1 required slot not all signed yet, in template order. */
+export function pendingSignatureSections(
+  template: VoucherTemplate,
+  signatures: readonly VoucherSignature[],
+): string[] {
+  const completed = new Set(completedSignatureSections(template, signatures));
+  return template.sections
+    .filter((section) => section.signatures.some((slot) => slot.required) && !completed.has(section.key))
+    .map((section) => section.key);
+}
+
 /**
  * Every locked section for a set of signatures: the completed signing stages
  * plus, once any stage is complete, the slot-less sections (`details`) — the

@@ -10,22 +10,29 @@ const m = vi.hoisted(() => ({
   bytes: vi.fn(),
   findTemplate: vi.fn(),
   missingReadings: vi.fn(),
+  setInterim: vi.fn(),
+  put: vi.fn(),
+  existing: vi.fn(),
+  attach: vi.fn(),
 }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.found,
   finalizeVoucher: m.finalize,
+  setInterimPdf: m.setInterim,
   findTemplate: m.findTemplate,
 }));
 vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: m.render }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.bytes }));
-vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: vi.fn() }));
-vi.mock('@/server/sharepoint/store', () => ({ putUpload: vi.fn(async (a: { relativeKey: string }) => ({ appUrl: `/uploads/${a.relativeKey}` })) }));
+vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: m.attach }));
+vi.mock('@/server/sharepoint/store', () => ({ putUpload: m.put, readUploadByAppUrl: m.existing }));
 vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoUrls: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: m.conditions }));
 vi.mock('@/server/vehicleVoucherForms/stageSignGate', () => ({ stagesMissingReadings: m.missingReadings }));
 
 import { createHash } from 'node:crypto';
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { issueFileName } from '@/server/vehicleVoucherForms/issue';
 import { POST } from './route';
 
 const form = { id: 7, status: 'DRAFT', voucherType: 't', jobId: null, vehicleNumber: 'SNB1', signatures: [], pdfUrl: null };
@@ -40,8 +47,11 @@ beforeEach(() => {
   m.render.mockResolvedValue(Buffer.from('%PDF'));
   m.finalize.mockResolvedValue({ ...form, status: 'SIGNED' });
   m.missingReadings.mockResolvedValue([]);
+  m.put.mockImplementation(async (a: { relativeKey: string }) => ({ appUrl: `/uploads/${a.relativeKey}` }));
+  m.existing.mockResolvedValue(null);
+  m.setInterim.mockImplementation(async (_id: number, pdfUrl: string) => ({ ...form, pdfUrl }));
   m.findTemplate.mockImplementation((id: string) =>
-    id === 't' ? { id: 't', title: 'T', sections: [{ key: 's', signatures: [] }], footnotes: [] } : null);
+    id === 't' ? { id: 't', title: 'T', sections: [{ key: 's', signatures: [] }], footnotes: [] } : findVoucherTemplate(id));
 });
 
 describe('POST generate — vehicle conditions', () => {
@@ -146,5 +156,196 @@ describe('POST generate — a voucher saved on an old form', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).data.pdfUrl).toBe(pdfUrl);
     expect(m.render).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST generate — a PDF after each signed stage (voucher stays a draft)', () => {
+  const sig = (slotKey: string, signedAt: string) => ({ slotKey, name: 'Tan', url: `/uploads/sig/${slotKey}.png`, signedAt });
+  const OPEN = sig('open-hirer', '2026-11-17T09:00:00.000Z');
+  const CLOSE = sig('close-hirer', '2026-11-18T09:00:00.000Z');
+  const rental = { ...form, voucherType: 'rental-st-passenger', jobId: 'job-1', signatures: [OPEN] };
+  const openUrl = `/uploads/voucher-forms/7/${issueFileName(7, [OPEN])}`;
+  const bothUrl = `/uploads/voucher-forms/7/${issueFileName(7, [OPEN, CLOSE])}`;
+  const send = (body: unknown) => POST(
+    new NextRequest('http://x/api/mobile/voucher-forms/7/generate', { method: 'POST', body: JSON.stringify(body) }),
+    { params: Promise.resolve({ id: '7' }) },
+  );
+  const as = (f: Record<string, unknown>) => m.found.mockResolvedValue({ form: f, createdByMobileUser: 'mu-1' });
+
+  beforeEach(() => {
+    m.conditions.mockResolvedValue({});
+    as(rental);
+  });
+
+  it('no signed stage: 400 SIGNATURE_REQUIRED "Sign a stage first"; nothing rendered or stored', async () => {
+    as({ ...rental, signatures: [] });
+    const res = await call();
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'SIGNATURE_REQUIRED', error: 'Sign a stage first' });
+    expect(m.render).not.toHaveBeenCalled();
+    expect(m.put).not.toHaveBeenCalled();
+  });
+
+  it('no signed stage, queued generate: 409 SIGNATURE_PENDING (retryable)', async () => {
+    as({ ...rental, signatures: [] });
+    const res = await send({ awaitSignatures: true, expectSlots: ['open-hirer'] });
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('SIGNATURE_PENDING');
+  });
+
+  it('a generate queued behind a sign that has not arrived answers pending — never a PDF lacking that stage', async () => {
+    const res = await send({ awaitSignatures: true, expectSlots: ['close-hirer'] });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'SIGNATURE_PENDING' });
+    expect(m.render).not.toHaveBeenCalled();
+    expect(m.put).not.toHaveBeenCalled();
+    expect(m.setInterim).not.toHaveBeenCalled();
+    expect(m.finalize).not.toHaveBeenCalled();
+  });
+
+  it('expectSlots present on the voucher: proceeds', async () => {
+    const res = await send({ awaitSignatures: true, expectSlots: ['open-hirer'] });
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({ pdfUrl: openUrl, final: false });
+  });
+
+  it('an older client\'s queued generate (awaitSignatures, no expectSlots) still waits for every signature', async () => {
+    const res = await send({ awaitSignatures: true });
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('SIGNATURE_PENDING');
+    expect(m.put).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed body', async () => {
+    expect((await send({ expectSlots: Array.from({ length: 9 }, (_, i) => `s${i}`) })).status).toBe(400);
+    expect((await send({ expectSlots: ['x'.repeat(61)] })).status).toBe(400);
+    expect((await send({ expectSlots: 'open-hirer' })).status).toBe(400);
+    expect((await send({ other: true })).status).toBe(400);
+  });
+
+  it('open signed, close not: interim PDF with close pending, stored under the signature-derived name, still DRAFT', async () => {
+    const res = await call();
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data).toMatchObject({ pdfUrl: openUrl, final: false });
+    expect(json.data.voucher.status).toBe('DRAFT');
+    expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set(['close']) });
+    expect(m.put).toHaveBeenCalledTimes(1);
+    expect(m.put.mock.calls[0][0]).toMatchObject({ relativeKey: `voucher-forms/7/${issueFileName(7, [OPEN])}`, category: 'voucher-forms' });
+    expect(m.setInterim).toHaveBeenCalledWith(7, openUrl);
+    expect(m.finalize).not.toHaveBeenCalled();
+  });
+
+  it('replay of the same issue: same file, same url, nothing rendered or uploaded again', async () => {
+    as({ ...rental, pdfUrl: openUrl });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({ pdfUrl: openUrl, final: false });
+    expect(m.render).not.toHaveBeenCalled();
+    expect(m.put).not.toHaveBeenCalled();
+    expect(m.setInterim).not.toHaveBeenCalled();
+    expect(m.finalize).not.toHaveBeenCalled();
+  });
+
+  it('two issues of the same signatures racing past pdf_url: one upload, the same url for both', async () => {
+    // The second request finds the first one's file under the same key.
+    m.existing.mockResolvedValueOnce(null).mockResolvedValue({ buffer: Buffer.from('%PDF first'), contentType: 'application/pdf' });
+    const first = await (await call()).json();
+    const second = await (await call()).json();
+    expect(second.data.pdfUrl).toBe(first.data.pdfUrl);
+    expect(m.put).toHaveBeenCalledTimes(1);
+    expect(m.setInterim.mock.calls).toEqual([[7, openUrl], [7, openUrl]]);
+  });
+
+  it('the file for this signature set is already stored (earlier attempt stopped before pointing at it): reused, never overwritten', async () => {
+    m.existing.mockResolvedValue({ buffer: Buffer.from('%PDF earlier'), contentType: 'application/pdf' });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(m.existing).toHaveBeenCalledWith(openUrl);
+    expect(m.put).not.toHaveBeenCalled();
+    expect(m.setInterim).toHaveBeenCalledWith(7, openUrl);
+  });
+
+  it('the existence check fails: 500 (retryable), nothing written over the file', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.existing.mockRejectedValue(new Error('graph down'));
+    expect((await call()).status).toBe(500);
+    expect(m.put).not.toHaveBeenCalled();
+    expect(m.setInterim).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('every required slot signed: finalises as today (SIGNED, final: true)', async () => {
+    as({ ...rental, signatures: [OPEN, CLOSE], pdfUrl: openUrl });
+    m.finalize.mockImplementation(async (_id: number, pdfUrl: string) => ({ ...rental, signatures: [OPEN, CLOSE], status: 'SIGNED', pdfUrl }));
+    const res = await call();
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data).toMatchObject({ pdfUrl: bothUrl, final: true });
+    expect(json.data.voucher.status).toBe('SIGNED');
+    expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set() });
+    expect(m.finalize).toHaveBeenCalledWith(7, bothUrl);
+    expect(m.setInterim).not.toHaveBeenCalled();
+  });
+
+  it('a later call on the signed voucher returns its stored PDF', async () => {
+    as({ ...rental, signatures: [OPEN, CLOSE], status: 'SIGNED', pdfUrl: bothUrl });
+    const res = await call();
+    expect((await res.json()).data).toMatchObject({ pdfUrl: bothUrl, final: true });
+    expect(m.render).not.toHaveBeenCalled();
+  });
+
+  it('readings missing on a signed stage: 409 STAGE_INCOMPLETE, nothing uploaded', async () => {
+    m.missingReadings.mockResolvedValue(['Open rental']);
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('STAGE_INCOMPLETE');
+    expect(m.put).not.toHaveBeenCalled();
+    expect(m.setInterim).not.toHaveBeenCalled();
+  });
+
+  it('signature image changed: 409 SIGNATURE_MISMATCH, pdf_url unchanged', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const signed = { ...OPEN, sha256: createHash('sha256').update('signed').digest('hex') };
+    as({ ...rental, signatures: [signed] });
+    m.bytes.mockResolvedValue(Buffer.from('swapped'));
+    m.render.mockImplementation(async (_f: unknown, _t: unknown, load: (u: string) => Promise<Buffer | null>) => {
+      await load(OPEN.url);
+      return Buffer.from('%PDF');
+    });
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'SIGNATURE_MISMATCH', slots: ['open-hirer'] });
+    expect(m.put).not.toHaveBeenCalled();
+    expect(m.setInterim).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('job attachment: the first issue adds its PDF; the next one replaces the previous', async () => {
+    await call();
+    expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: openUrl }), null);
+    m.attach.mockClear();
+    as({ ...rental, signatures: [OPEN, CLOSE], pdfUrl: openUrl });
+    m.finalize.mockImplementation(async (_id: number, pdfUrl: string) => ({ ...rental, status: 'SIGNED', pdfUrl }));
+    await call();
+    expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: bothUrl }), openUrl);
+  });
+
+  it('the voucher was finalised meanwhile: answers the final PDF, no interim written over it', async () => {
+    m.setInterim.mockResolvedValue(null);
+    m.found
+      .mockResolvedValueOnce({ form: rental, createdByMobileUser: 'mu-1' })
+      .mockResolvedValueOnce({ form: { ...rental, status: 'SIGNED', pdfUrl: bothUrl }, createdByMobileUser: 'mu-1' });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({ pdfUrl: bothUrl, final: true });
+    expect(m.attach).not.toHaveBeenCalled();
+  });
+
+  it('a voided voucher: 409 VOUCHER_LOCKED', async () => {
+    as({ ...rental, status: 'VOID' });
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('VOUCHER_LOCKED');
   });
 });

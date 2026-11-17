@@ -29,6 +29,7 @@ import {
   listVoucherForms,
   parseFormData,
   parseSignatures,
+  setInterimPdf,
   updateVoucherFormDataGuarded,
 } from './store';
 
@@ -173,6 +174,28 @@ describe('status-guarded mutations', () => {
     await finalizeVoucher(42, '/uploads/voucher-forms/42/a.pdf');
     expect(m.query.mock.calls[0][0]).toContain("status = 'DRAFT'");
     expect(m.query.mock.calls[0][0]).toContain('OUTPUT INSERTED.id INTO @out');
+  });
+});
+
+describe('setInterimPdf', () => {
+  it('rejects a URL outside /uploads/', async () => {
+    await expect(setInterimPdf(42, 'javascript:alert(1)')).rejects.toThrow(/uploads/);
+    expect(m.query).not.toHaveBeenCalled();
+  });
+
+  it('sets pdf_url on a DRAFT only, leaves status and signed_at alone, returns the row', async () => {
+    const form = await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf');
+    const text = m.query.mock.calls[0][0] as string;
+    expect(text).toMatch(/SET pdf_url = @pdf_url, updated_at = GETDATE\(\)/);
+    expect(text).toContain("WHERE id = @id AND status = 'DRAFT'");
+    expect(text).not.toMatch(/status\s*=\s*'SIGNED'|signed_at/);
+    expect(text).toContain('OUTPUT INSERTED.id INTO @out');
+    expect(form?.status).toBe('DRAFT');
+  });
+
+  it('null when the voucher is no longer a draft', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [] });
+    expect(await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf')).toBeNull();
   });
 });
 

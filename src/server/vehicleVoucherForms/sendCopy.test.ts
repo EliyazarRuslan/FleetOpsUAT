@@ -56,3 +56,56 @@ describe('recordReplyTo', () => {
     expect(recordReplyTo()).toBeUndefined();
   });
 });
+
+describe('composeVoucherEmail — interim copy (a stage still to sign)', () => {
+  const rental = getVoucherTemplate('rental-st-passenger');
+  const exchange = getVoucherTemplate('exchange-passenger');
+
+  it('a fully signed voucher keeps today\'s wording byte-for-byte', () => {
+    const m = composeVoucherEmail(form({ signatures: [{ slotKey: 'open-hirer' }, { slotKey: 'close-hirer' }] }), rental, 'Thanks');
+    expect(m.subject).toBe('Goldbell vehicle return record — SNB4821K');
+    expect(m.text).toBe([
+      'Dear Customer,', '', 'Please find attached the vehicle return record VF-000042 for SNB4821K.', '', 'Thanks', '',
+      'Regards,', 'Goldbell Car Rental',
+    ].join('\n'));
+    expect(m.html).toBe([
+      '<p>Dear Customer,</p>',
+      '<p>Please find attached the vehicle return record <strong>VF-000042</strong> for SNB4821K.</p>',
+      '<p style="white-space:pre-line">Thanks</p>',
+      '<p>Regards,<br>Goldbell Car Rental</p>',
+    ].join('\n'));
+  });
+
+  it('says which stage is signed and that the voucher is still in progress', () => {
+    const m = composeVoucherEmail(form({ signatures: [{ slotKey: 'open-hirer' }] }), rental);
+    expect(m.subject).toBe('Goldbell vehicle handover record — SNB4821K — Open rental signed (voucher in progress)');
+    expect(m.text).toBe([
+      'Dear Customer,', '',
+      'Please find attached the vehicle handover record VF-000042 for SNB4821K, as signed so far: Open rental.',
+      'This voucher is still in progress and is not complete yet.', '',
+      'Regards,', 'Goldbell Car Rental',
+    ].join('\n'));
+    expect(m.html).toContain('as signed so far: Open rental.</p>');
+    expect(m.html).toContain('<p>This voucher is still in progress and is not complete yet.</p>');
+  });
+
+  it('a SIGNED voucher always gets the final wording', () => {
+    const signed = { voucherNo: 'VF-000042', vehicleNumber: 'SNB4821K', signatures: [{ slotKey: 'open-hirer' }], status: 'SIGNED' } as never;
+    expect(composeVoucherEmail(signed, rental).subject).toBe('Goldbell vehicle handover record — SNB4821K');
+  });
+
+  it('names several signed stages in template order', () => {
+    const m = composeVoucherEmail(form({ signatures: [{ slotKey: 'repl-out-customer' }, { slotKey: 'cust-in-customer' }] }), exchange);
+    expect(m.subject).toBe(
+      'Goldbell vehicle exchange record — SNB4821K — Form 1 · Customer vehicle · Check-in and Form 2 · Replacement vehicle · Check-out signed (voucher in progress)',
+    );
+  });
+
+  it('keeps the subject one line and within 200 characters', () => {
+    const m = composeVoucherEmail(form({ vehicleNumber: 'SNB1\r\nBcc: x@y.z', signatures: [{ slotKey: 'cust-in-customer' }, { slotKey: 'cust-out-customer' }, { slotKey: 'repl-out-customer' }] }), exchange);
+    expect(m.subject).not.toMatch(/[\r\n]/);
+    expect(m.subject.length).toBeLessThanOrEqual(200);
+    // Too long to name every stage: it counts them, and never loses "in progress".
+    expect(m.subject).toBe('Goldbell vehicle exchange record — SNB1 Bcc: x@y.z — 3 stages signed (voucher in progress)');
+  });
+});

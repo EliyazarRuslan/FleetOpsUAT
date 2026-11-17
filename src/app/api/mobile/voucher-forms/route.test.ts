@@ -48,6 +48,12 @@ vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({
   attachVoucherPdfToJob: m.attachVoucherPdfToJob,
 }));
+// The issue first checks whether its signature-derived file is already stored
+// (mapping table + disk); none is, so the real local-disk putUpload writes it.
+vi.mock('@/server/sharepoint/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/sharepoint/store')>()),
+  readUploadByAppUrl: vi.fn(async () => null),
+}));
 vi.mock('node:fs/promises', () => ({
   default: { mkdir: m.mkdir, writeFile: m.writeFile, unlink: m.unlink },
 }));
