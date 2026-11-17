@@ -73,9 +73,10 @@ describe('TemplatePicker', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
-  it('vehicle condition on: six forms under Rental and Exchange', () => {
+  it('vehicle condition on: the three forms', () => {
     render(<TemplatePicker onPick={vi.fn()} />);
-    expect(screen.getAllByRole('button')).toHaveLength(6);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Rental', 'Exchange']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      expect.stringContaining('Short-Term Rental'), expect.stringContaining('Long-Term Rental'), expect.stringContaining('Vehicle Exchange'),
+    ]);
   });
 });

@@ -156,7 +156,7 @@ export interface VoucherTemplate {
   id: VoucherTypeId;
   /** Full printed title, e.g. "Short Term Commercial Vehicle Open & Close Rental Voucher". */
   title: string;
-  /** Card label on the picker, e.g. "ST Rental — Commercial". */
+  /** Short label, e.g. "ST Rental · Commercial" (the phone picker shows the three forms of families.ts). */
   shortTitle: string;
   category: VoucherCategory;
   vehicleClass: VehicleClass | null;

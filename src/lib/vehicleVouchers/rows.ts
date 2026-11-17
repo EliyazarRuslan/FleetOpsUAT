@@ -14,7 +14,7 @@
  * Client-safe module: pure data, no DB/server imports.
  */
 
-import type { VoucherField } from './types';
+import type { VehicleClass, VoucherField } from './types';
 
 type FieldExtra = Omit<Partial<VoucherField>, 'key' | 'label' | 'kind'>;
 
@@ -122,8 +122,9 @@ const MATS: RowSpec = {
 const SD = okOr('sd', 'SD card', ['Missing']);
 const AIRCON = okOr('aircon', 'Aircon ducts', ['Broken']);
 const SEAT = okOr('seat', 'Leather seats', ['Torn', 'Stain'], 'Which seat / side');
+/** Parking sensors: the CCR must choose — a car without them is "Not fitted", not a problem. */
 const SENSOR = (key: string, label: string): RowSpec => ({
-  key, label, options: ['Yes', 'No', 'Faulty'], flagged: ['Faulty'], ok: null,
+  key, label, options: ['OK', 'Faulty', 'Not fitted'], flagged: ['Faulty'], ok: null,
 });
 
 const SHORT_TERM_ROWS: readonly RowSpec[] = [
@@ -182,8 +183,15 @@ const LONG_TERM_ROWS: readonly RowSpec[] = [
   okOr('rpanel', 'Right cargo side panel', ['Damaged']),
 ];
 
-/** Short-term rental checklist: 6 exterior then 6 interior rows (Passenger and Commercial). */
+/** Short-term rental checklist: 6 exterior then 6 interior rows (Passenger and Commercial alike). */
 export const shortTermRows = (): VoucherField[] => SHORT_TERM_ROWS.map(row);
 
-/** Long-term rental checklist: 16 exterior then 18 interior rows (Passenger and Commercial). */
-export const longTermRows = (): VoucherField[] => LONG_TERM_ROWS.map(row);
+/** Cargo-area rows: a passenger car has no cargo board or cargo side panels. */
+const CARGO_ROW_KEYS: ReadonlySet<string> = new Set(['board', 'lpanel', 'rpanel']);
+
+/**
+ * Long-term rental checklist: 16 exterior then 18 interior rows on a
+ * Commercial vehicle (34); a Passenger car omits the three cargo rows (31).
+ */
+export const longTermRows = (vehicleClass: VehicleClass): VoucherField[] =>
+  LONG_TERM_ROWS.filter((spec) => vehicleClass === 'COMMERCIAL' || !CARGO_ROW_KEYS.has(spec.key)).map(row);

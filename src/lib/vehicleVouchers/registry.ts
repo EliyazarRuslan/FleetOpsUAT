@@ -3,9 +3,10 @@
  *
  * The six mobile voucher forms (spec 2026-11-16) expressed as data: rental
  * (short- and long-term) and vehicle exchange, each in a Passenger and a
- * Commercial variant. Passenger and Commercial share their rows; only the
- * printed title differs (the condition engine picks the diagram from the
- * vehicle). Each entry lists its sections in page order, fields in printed
+ * Commercial variant. Passenger and Commercial share their rows except on a
+ * long-term rental, where a Passenger car has no cargo rows; the printed title
+ * differs (the condition engine picks the diagram from the vehicle). The phone
+ * offers three forms and picks the class from the vehicle (families.ts). Each entry lists its sections in page order, fields in printed
  * order, the acknowledgement paragraph and the signature slots. The mobile
  * renderer, API validation and the PDF generator all read from here.
  *
@@ -122,15 +123,17 @@ const rentalDetails = (): VoucherSection => ({
   signatures: [],
 });
 
+/** A rental stage's checklist rows for the template's vehicle class. */
+type RentalRows = (vehicleClass: VehicleClass) => VoucherField[];
+
 const rentalStageFields = (
   dir: Direction,
   ackTitle: string,
-  rows: () => VoucherField[],
+  rows: VoucherField[],
 ): VoucherField[] => [
   ...whenFields(dir),
-  ...rows(),
-  textareaField('exteriorRemarks', 'Exterior remarks'),
-  textareaField('interiorRemarks', 'Interior remarks'),
+  ...rows,
+  textareaField('remarks', 'Remarks'),
   ...signOffFields(dir, ackTitle),
 ];
 
@@ -141,7 +144,7 @@ interface RentalTemplateSpec {
   title: string;
   shortTitle: string;
   vehicleClass: VehicleClass;
-  rows: () => VoucherField[];
+  rows: RentalRows;
 }
 
 const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
@@ -159,7 +162,7 @@ const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
       key: 'open',
       title: 'Open rental',
       subtitle: 'Car handed to hirer',
-      fields: rentalStageFields(OUT, SCREEN_OPEN_ACK.title, spec.rows),
+      fields: rentalStageFields(OUT, SCREEN_OPEN_ACK.title, spec.rows(spec.vehicleClass)),
       acknowledgement: OPEN_ACK,
       screenAcknowledgement: { ...SCREEN_OPEN_ACK },
       signatures: customerSlot('open', 'hirer', HIRER_SLOT_LABEL),
@@ -169,7 +172,7 @@ const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
       key: 'close',
       title: 'Close rental',
       subtitle: 'Car returned by hirer',
-      fields: rentalStageFields(IN, SCREEN_CLOSE_ACK.title, spec.rows),
+      fields: rentalStageFields(IN, SCREEN_CLOSE_ACK.title, spec.rows(spec.vehicleClass)),
       acknowledgement: CLOSE_ACK,
       screenAcknowledgement: { ...SCREEN_CLOSE_ACK },
       signatures: customerSlot('close', 'hirer', HIRER_SLOT_LABEL),
@@ -198,8 +201,8 @@ const firstStageFields = (dir: Direction): VoucherField[] => [
   textField('model', 'Model', { prefill: 'vehicleModel' }),
   textField('regNo', 'Reg no.', { prefill: 'vehicleNumber', required: true }),
   ...whenFields(dir),
-  selectField('cashcard', 'Cashcard', ['Y', 'N'], { required: true, ok: null }),
-  textareaField('items', 'Other belongings'),
+  selectField('cashcard', 'Cashcard', ['Yes', 'No'], { required: true, ok: null }),
+  textareaField('items', 'Belongings'),
   textareaField('remarks', 'Remarks'),
   ...signOffFields(dir, SCREEN_EXCHANGE_ACK.title),
 ];

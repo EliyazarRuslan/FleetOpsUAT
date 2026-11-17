@@ -38,6 +38,22 @@ describe('buildInitialFormData', () => {
     expect(Object.values(data)).not.toContain('GBL1234A');
   });
 
+  // 2026-11-17 01:30 UTC = 09:30 Singapore.
+  const NOW = new Date('2026-11-17T01:30:00Z');
+
+  it('a new rental has the Open date and time filled from the Singapore clock; Close stays blank', () => {
+    const data = buildInitialFormData(getVoucherTemplate('rental-lt-passenger'), card, 'Ahmad', NOW);
+    expect(data['open.date']).toBe('2026-11-17');
+    expect(data['open.time']).toBe('09:30');
+    expect(data['close.date']).toBeUndefined();
+    expect(data['close.time']).toBeUndefined();
+  });
+
+  it('a new exchange stamps no stage yet (each is stamped when the CCR first works on it)', () => {
+    const data = buildInitialFormData(getVoucherTemplate('exchange-passenger'), null, 'Ahmad', NOW);
+    expect(Object.keys(data).filter((k) => /\.(date|time)$/.test(k))).toEqual([]);
+  });
+
   it('manual voucher (no card) still fills CCR name', () => {
     const data = buildInitialFormData(getVoucherTemplate('exchange-commercial'), null, 'Ahmad');
     expect(data['cust-in.staff']).toBe('Ahmad');
@@ -64,7 +80,7 @@ describe('visibleSignatureSlots', () => {
 describe('sectionProgress', () => {
   it('counts required fields only', () => {
     const open = getVoucherTemplate('rental-lt-passenger').sections[1];
-    expect(sectionProgress(open, { 'open.date': '2026-11-16', 'open.exteriorRemarks': 'x' })).toEqual({ filled: 1, total: 38, complete: false });
+    expect(sectionProgress(open, { 'open.date': '2026-11-16', 'open.remarks': 'x' })).toEqual({ filled: 1, total: 35, complete: false });
   });
   it('does not count a whitespace-only answer as filled', () => {
     const open = getVoucherTemplate('rental-lt-passenger').sections[1];

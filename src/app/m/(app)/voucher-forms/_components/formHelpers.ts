@@ -46,12 +46,33 @@ export function clockNow(now: Date = new Date()): { date: string; time: string }
 }
 
 /**
+ * A stage's BLANK date and time fields filled with the Singapore wall clock at
+ * `now`. A value already there (typed, or stamped earlier) is never touched.
+ */
+export function clockPatch(section: VoucherSection, data: VoucherFormData, now: Date): Record<string, string> {
+  const stamp = clockNow(now);
+  const patch: Record<string, string> = {};
+  for (const field of section.fields) {
+    const value = field.kind === 'date' ? stamp.date : field.kind === 'time' ? stamp.time : null;
+    const key = voucherFieldValueKey(section.key, field.key);
+    if (value !== null && !isAnswered(data[key])) patch[key] = value;
+  }
+  return patch;
+}
+
+/** The stage a new voucher starts on: a rental's Open. An exchange has none (any stage first). */
+function firstStage(template: VoucherTemplate): VoucherSection | undefined {
+  return template.legs === 'sequential' ? template.sections.find((s) => s.signatures.length > 0) : undefined;
+}
+
+/**
  * The job-card values a voucher can auto-populate from. `card` is null for a
  * manual voucher — date/time and the signed-in CCR still fill in.
  */
 export function prefillValues(
   card: DetailingCard | null,
   ccrName: string,
+  now: Date = new Date(),
 ): Record<PrefillKey, string> {
   return {
     company: card?.company ?? '',
@@ -64,21 +85,24 @@ export function prefillValues(
     agreementNo: '',
     jobCard: card?.detailNo ?? card?.jobRef ?? '',
     ccrName,
-    dateToday: clockNow().date,
-    timeNow: clockNow().time,
+    dateToday: clockNow(now).date,
+    timeNow: clockNow(now).time,
   };
 }
 
 /**
  * Walk the template and seed every field that declares a prefill source.
  * Fields without a prefill are left absent so the renderer shows them empty.
+ * A rental's Open stage — active from the start — also gets today's date and
+ * time; a later stage never does at creation (see stageAutofill.ts).
  */
 export function buildInitialFormData(
   template: VoucherTemplate,
   card: DetailingCard | null,
   ccrName: string,
+  now: Date = new Date(),
 ): VoucherFormData {
-  const values = prefillValues(card, ccrName);
+  const values = prefillValues(card, ccrName, now);
   const replacementValues: Record<PrefillKey, string> = {
     ...values,
     vehicleNumber: card?.replacementVehicle ?? '',
@@ -95,7 +119,8 @@ export function buildInitialFormData(
       if (value) data[voucherFieldValueKey(section.key, field.key)] = value;
     }
   }
-  return data;
+  const first = firstStage(template);
+  return first ? { ...data, ...clockPatch(first, data, now) } : data;
 }
 
 export interface SectionProgress {

@@ -23,7 +23,6 @@ import VoucherMasthead from '../_components/VoucherMasthead';
 import { sectionStage } from '../_components/voucherLegs';
 import VoucherEditorHeader from '../_components/VoucherEditorHeader';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
-import { useVoucherDraft } from '../_components/useVoucherDraft';
 import { findVoucherTemplate, visibleSignatureSlots } from '../_components/formHelpers';
 import VoucherGuide from '../_components/VoucherGuide';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
@@ -31,6 +30,8 @@ import OldFormNotice from '../_components/OldFormNotice';
 import PreviewPdfButton from '../_components/PreviewPdfButton';
 import StageIssuedSheet from '../_components/StageIssuedSheet';
 import { useStageIssue } from '../_components/useStageIssue';
+import { useVoucherDraft } from '../_components/useVoucherDraft';
+import { COPIED_FROM_OPEN_NOTE } from '../_components/stageAutofill';
 import { useVoucherSync } from '../_components/useVoucherSync';
 import { lockedSectionsFor } from '@/lib/vehicleVouchers/sectionLocks';
 import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
@@ -68,9 +69,12 @@ export default function VoucherFormEditorPage() {
     queryFn: () => mobileApi.get<VehicleVoucherForm>(`/api/mobile/voucher-forms/${voucherId}`),
   });
 
-  const draft = useVoucherDraft(form, voucherId);
   const sync = useVoucherSync(form, voucherId, refetch);
   const template = form ? findVoucherTemplate(form.voucherType) : null;
+  // Signatures still syncing count as signed for staging, gating and locks.
+  const signatures = sync.signatures;
+  const signedLegs = signedLegsOf(template, form, signatures);
+  const draft = useVoucherDraft(form, voucherId, { template, signatures, signedLegs });
   const issue = useStageIssue({ form, template, sync });
   const readOnly = !draft.isDraft;
   const conditions = useVoucherConditions(voucherId, template);
@@ -110,12 +114,9 @@ export default function VoucherFormEditorPage() {
     );
   }
 
-  // Signatures still syncing count as signed for staging, gating and locks.
-  const signatures = sync.signatures;
   const view = { ...form, signatures };
   const gate = signatureView(template, signatures);
   const missing = missingSignatures(template, signatures);
-  const signedLegs = new Set([...Object.keys(form.sectionLocks ?? {}), ...lockedSectionsFor(template, signatures)]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
@@ -157,6 +158,7 @@ export default function VoucherFormEditorPage() {
             data={draft.formData}
             onChange={draft.handleChange}
             onChangeMany={draft.handleChanges}
+            note={draft.copiedInto === section.key ? COPIED_FROM_OPEN_NOTE : undefined}
             stage={sectionStage(section, template, signatures)}
             delayMs={80 + i * 60}
             readOnly={readOnly}
@@ -221,6 +223,11 @@ export default function VoucherFormEditorPage() {
       )}
     </div>
   );
+}
+
+/** Legs that can no longer change: the server's locks plus every stage whose signatures are complete (syncing included). */
+function signedLegsOf(template: VoucherTemplate | null, form: VehicleVoucherForm | undefined, signatures: VoucherSignature[]): ReadonlySet<string> {
+  return new Set([...Object.keys(form?.sectionLocks ?? {}), ...(template ? lockedSectionsFor(template, signatures) : [])]);
 }
 
 /** Signature gate per section: the stage's required answers, then a voucher-field rule (damage billing), then the condition gate. */

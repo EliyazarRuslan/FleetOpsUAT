@@ -39,6 +39,7 @@ import {
   type VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 import { detailVisible, fieldIsFlagged } from '@/lib/vehicleVouchers/stages';
+import { normalizeVoucherFormData } from '@/lib/vehicleVouchers/normalize';
 
 import {
   CHARCOAL, CONTENT_W, CREAM, FAINT, GOLD, GOLD_DEEP, GOLD_RULE_H, INK, MARGIN, MUTED, ON_DARK_MUTED,
@@ -1048,8 +1049,10 @@ export async function renderVoucherPdf(
     prefetched.has(url) ? (prefetched.get(url) ?? null) : loadImage(url);
 
   const first = doc.addPage([PAGE_W, PAGE_H]);
+  // Old stored answers (two remarks boxes, cashcard Y/N, sensor Yes/No) print in the current shape.
+  const printed: VehicleVoucherForm = { ...form, formData: normalizeVoucherFormData(form.formData) };
   const ctx: Ctx = {
-    doc, page: first, pages: [first], y: 0, fonts, template, form, logo, conditionModels, conditionImages,
+    doc, page: first, pages: [first], y: 0, fonts, template, form: printed, logo, conditionModels, conditionImages,
     pendingSections: options.pendingSections ?? new Set<string>(),
   };
   drawHeader(ctx, false);

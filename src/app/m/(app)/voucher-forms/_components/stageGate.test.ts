@@ -16,7 +16,7 @@ describe('stageFieldGate', () => {
   it('then holds it with the stage gate text and points at the stage', () => {
     expect(stageFieldGate(t, 'open', DETAILS)).toMatchObject({
       ready: false,
-      reason: '38 answers still needed in Open rental: Date out, Time out, Remote / key set…',
+      reason: '35 answers still needed in Open rental: Date out, Time out, Remote / key set…',
       targetId: 'voucher-section-open',
     });
   });

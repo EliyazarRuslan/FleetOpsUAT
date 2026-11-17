@@ -13,11 +13,11 @@ import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { listState, type ListState } from '@/lib/mobile/listState';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
-import type { DetailingCard } from '@/lib/mobile/types';
-import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 import TemplatePicker from './_components/TemplatePicker';
 import JobPickerSheet from './_components/JobPickerSheet';
-import { buildInitialFormData } from './_components/formHelpers';
+import VehicleClassQuestion from './_components/VehicleClassQuestion';
+import { useNewVoucher, type NewVoucherFlow } from './_components/useNewVoucher';
 import VoucherFormRow from './_components/VoucherFormRow';
 import { splitVoucherForms } from './_components/voucherList';
 
@@ -97,21 +97,57 @@ function VoucherList({ data, isLoading, isError, error, online, dataUpdatedAt, o
   );
 }
 
+/** New voucher: the three forms, then the job sheet, then — only if the vehicle can't tell — Passenger or Commercial. */
+function NewVoucherScreen({ flow, onExit }: { flow: NewVoucherFlow; onExit: () => void }) {
+  const { family, question } = flow;
+  const asking = family !== null && question !== null;
+  return (
+    <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+      <MobileHeader
+        title="New Voucher"
+        subtitle={asking ? family.label : "Choose the voucher you're filling"}
+        leading={
+          asking ? (
+            <MobileBackButton onClick={flow.reset} disabled={flow.creating} label="Back to the forms" />
+          ) : (
+            <MobileBackButton onClick={onExit} label="Back to vouchers" />
+          )
+        }
+      />
+      <div className="flex-1 p-4 pb-8">
+        {asking ? (
+          <VehicleClassQuestion
+            manual={question.card === null}
+            busy={flow.creating}
+            error={flow.error}
+            onPick={flow.pickClass}
+          />
+        ) : (
+          <TemplatePicker onPick={flow.pickFamily} />
+        )}
+      </div>
+
+      {family && !question && (
+        <JobPickerSheet formLabel={family.label} busy={flow.creating} error={flow.error} onPick={flow.pickJob} onClose={flow.reset} />
+      )}
+    </div>
+  );
+}
+
 /**
  * Vehicle Vouchers — the CCR/SRT's voucher book.
  *
  * Two modes on one route: the recent-vouchers list, and the "new voucher"
- * flow (pick one of the six forms, then the job it fills itself from).
- * Creating pushes straight into the editor with the job's details already in.
+ * flow (pick one of the three forms, then the job it fills itself from; the
+ * job's vehicle picks Passenger or Commercial). Creating pushes straight into
+ * the editor with the job's details already in.
  */
 export default function VoucherFormsPage() {
   const router = useRouter();
   const { user } = useMobileAuth();
 
   const [picking, setPicking] = useState(false);
-  const [template, setTemplate] = useState<VoucherTemplate | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState('');
+  const flow = useNewVoucher(user?.fullName ?? '', (id) => router.push(voucherFormRoute(id)));
 
   const { online } = useOfflineQueue();
   const { data, isLoading, isError, error, dataUpdatedAt, refetch } = useQuery<VehicleVoucherForm[]>({
@@ -120,61 +156,15 @@ export default function VoucherFormsPage() {
     staleTime: 15_000,
   });
 
-  async function create(card: DetailingCard | null) {
-    if (!template) return;
-    setCreateError('');
-    setCreating(true);
-    try {
-      // The create schema takes these as optional, not nullable — a manual
-      // voucher omits them rather than sending null.
-      const form = await mobileApi.post<VehicleVoucherForm>('/api/mobile/voucher-forms', {
-        voucherType: template.id,
-        ...(card?.id ? { jobId: card.id } : {}),
-        ...(card?.vehicleNumber ? { vehicleNumber: card.vehicleNumber } : {}),
-        ...(card?.company ? { company: card.company } : {}),
-        formData: buildInitialFormData(template, card, user?.fullName ?? ''),
-      });
-      router.push(voucherFormRoute(form.id));
-    } catch (err) {
-      setCreateError(
-        err instanceof MobileApiError ? err.message : 'Could not start the voucher. Try again.',
-      );
-      setCreating(false);
-    }
-  }
-
-  function closeNew() {
-    setPicking(false);
-    setTemplate(null);
-    setCreateError('');
-  }
-
   if (picking) {
     return (
-      <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
-        <MobileHeader
-          title="New Voucher"
-          subtitle="Choose the voucher you're filling"
-          leading={<MobileBackButton onClick={closeNew} label="Back to vouchers" />}
-        />
-        <div className="flex-1 p-4 pb-8">
-          <TemplatePicker onPick={setTemplate} />
-        </div>
-
-        {template && (
-          <JobPickerSheet
-            template={template}
-            busy={creating}
-            error={createError}
-            onPick={create}
-            onClose={() => {
-              if (creating) return;
-              setTemplate(null);
-              setCreateError('');
-            }}
-          />
-        )}
-      </div>
+      <NewVoucherScreen
+        flow={flow}
+        onExit={() => {
+          flow.reset();
+          setPicking(false);
+        }}
+      />
     );
   }
 

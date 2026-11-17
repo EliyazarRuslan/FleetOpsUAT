@@ -265,6 +265,9 @@ Spec: `docs/superpowers/specs/2026-11-16-voucher-forms-v2-design.md`.
 - Six forms replace all nine: `rental-st-passenger`, `rental-st-commercial`, `rental-lt-passenger`,
   `rental-lt-commercial`, `exchange-passenger`, `exchange-commercial`. The spare-key undertaking and both
   CCE checklists are gone with the old rental and SWOP forms.
+- The phone picker shows **three** forms (Short-Term Rental, Long-Term Rental, Vehicle Exchange) since
+  2026-11-17; Passenger or Commercial is taken from the job's vehicle, or asked when it cannot be told.
+  The six ids above are still what is stored and printed (spec §12).
 - Rentals have three sections, `details`, `open` and `close`. Exchanges have `details` plus four
   independently signed stages: `cust-in`, `cust-out`, `repl-out`, `repl-in`.
 - **No database migration.** Old voucher rows stay in `fc_vehicle_voucher_forms`. They are listed as

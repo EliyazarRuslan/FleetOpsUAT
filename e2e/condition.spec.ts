@@ -68,12 +68,17 @@ const stage = (page: Page, key: string): Locator => page.locator(`#voucher-secti
 
 const conditionOf = (sec: Locator): Locator => sec.getByRole('region', { name: /^Vehicle condition/ });
 
-/** New voucher of one form, manual (no job) — returns its id. */
-async function newVoucher(page: Page, form: RegExp): Promise<number> {
+/**
+ * New voucher of one of the three forms, manual (no job) — returns its id.
+ * With no job there is no vehicle to go by, so the phone asks Passenger or Commercial.
+ */
+async function newVoucher(page: Page, form: RegExp, vehicleClass: 'Passenger' | 'Commercial'): Promise<number> {
   await page.goto('/m/voucher-forms');
   await page.getByRole('button', { name: 'New voucher' }).click();
   await page.getByRole('button', { name: form }).click();
   await page.getByRole('button', { name: /^No job — fill manually/ }).click();
+  await expect(page.getByRole('heading', { name: 'Passenger or commercial?' })).toBeVisible();
+  await page.getByRole('button', { name: vehicleClass, exact: true }).click();
   await page.waitForURL(/\/m\/voucher-forms\/detail\?id=\d+/);
   return Number(new URL(page.url()).searchParams.get('id'));
 }
@@ -177,6 +182,7 @@ const signedSlots = async (id: number): Promise<string[]> =>
 const OPEN_ACK = 'Vehicle examined and in good condition';
 const CLOSE_ACK = 'Vehicle returned as recorded';
 const EXCHANGE_ACK = 'Condition checked, belongings removed';
+const COPIED_NOTE = 'Copied from Open rental — change anything that is different.';
 
 /** Open rental, fully answered: Now, All OK, the two counted rows, readings, acknowledgement. */
 async function completeOpen(page: Page, odometer: string, fuel: string): Promise<void> {
@@ -192,9 +198,17 @@ async function completeOpen(page: Page, odometer: string, fuel: string): Promise
   await waitSaved(cond);
 }
 
-/** Close rental, answered like the open except one item gone: Jack, wrench & tools → No. */
+/**
+ * Close rental: it starts from Open's answers (and the clock), so only what is
+ * different is changed — one item gone: Jack, wrench & tools → No.
+ */
 async function completeClose(page: Page, odometer: string, fuel: string, opts: { missing: boolean }): Promise<void> {
   const close = stage(page, 'close');
+  // Re-tapping a chosen chip clears it, so the copied rows are checked, not tapped.
+  for (const [row, option] of [['Remote / key set', 'Qty 2'], ['In-car camera', 'Front']] as const) {
+    await expect(close.getByRole('group', { name: row, exact: true }).getByRole('button', { name: option, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expect(close.getByRole('button', { name: CLOSE_ACK, exact: true })).toHaveAttribute('aria-pressed', 'false');
   await close.getByRole('button', { name: 'Now', exact: true }).click();
   if (opts.missing) {
     await answer(close, 'Jack, wrench & tools', 'No');
@@ -203,9 +217,6 @@ async function completeClose(page: Page, odometer: string, fuel: string, opts: {
     await expect(missing).toBeVisible(); // the "Missing pieces" box
     await missing.fill('Wheel brace');
   }
-  await answer(close, 'Remote / key set', 'Qty 2');
-  await answer(close, 'In-car camera', 'Front');
-  await close.getByRole('button', { name: 'All OK', exact: true }).click(); // only the still-blank rows
   const cond = conditionOf(close);
   await readings(cond, odometer, fuel);
   if (WALKAROUND_ON) await walkaroundPhotos(page, close);
@@ -220,7 +231,7 @@ async function completeExchange(page: Page, key: string, opts: { plate?: string;
   const sec = stage(page, key);
   if (opts.plate) await sec.getByRole('textbox', { name: 'Reg no.', exact: true }).fill(opts.plate);
   await sec.getByRole('button', { name: 'Now', exact: true }).click();
-  if (opts.cashcard) await answer(sec, 'Cashcard', 'Y');
+  if (opts.cashcard) await answer(sec, 'Cashcard', 'Yes');
   const cond = conditionOf(sec);
   await readings(cond, opts.odometer, opts.fuel);
   await confirmReadings(cond);
@@ -243,7 +254,7 @@ async function generate(page: Page, id: number): Promise<void> {
 
 test('A — rental voucher online: open → sign → close against the open answers, walk-around, PDF, no mailer', async ({ page, context }) => {
   await signedInContext(context);
-  const id = await newVoucher(page, /^ST Rental · Passenger/);
+  const id = await newVoucher(page, /^Short-Term Rental/, 'Passenger');
   await fillRentalDetails(page, 'E2E Hirer A');
 
   // ── Open: Now, All OK, key set Qty 2, camera Front, readings, acknowledgement ──
@@ -256,6 +267,8 @@ test('A — rental voucher online: open → sign → close against the open answ
   await expect(stage(page, 'details').getByText('Signed — locked.')).toBeVisible();
   await expect(stage(page, 'open').getByText('Signed — locked.')).toBeVisible();
   await snap(page, 'a2-open-signed');
+  // Close now starts from Open's answers; the note shows on the visit the copy happened.
+  await expect(stage(page, 'close').getByText(COPIED_NOTE)).toBeVisible();
 
   // ── Close: the stage is active; a missing item shows the Open answer and the Missing pieces box ──
   await page.waitForTimeout(2_000); // let the next stage's card settle its own autosave
@@ -283,7 +296,7 @@ test('A — rental voucher online: open → sign → close against the open answ
 
 test('B — offline close signing syncs and the voucher ends SIGNED', async ({ page, context }) => {
   await signedInContext(context);
-  const id = await newVoucher(page, /^ST Rental · Passenger/);
+  const id = await newVoucher(page, /^Short-Term Rental/, 'Passenger');
   await fillRentalDetails(page, 'E2E Hirer B');
   await completeOpen(page, '13000', 'F');
   await sign(page, 'open-hirer', 'E2E Hirer B');
@@ -314,7 +327,7 @@ test('B — offline close signing syncs and the voucher ends SIGNED', async ({ p
 test('C — exchange voucher: four independent stages, signed out of order, then issued', async ({ page, context }) => {
   await signedInContext(context);
   const loanPlate = await freePlate(); // the replacement is a different vehicle
-  const id = await newVoucher(page, /^Exchange · Passenger/);
+  const id = await newVoucher(page, /^Vehicle Exchange/, 'Passenger');
   await stage(page, 'details').getByRole('textbox', { name: 'Company', exact: true }).fill('E2E Company C');
 
   // ── Replacement handed out (Form 2) first, then the customer's car arrives (Form 1) ──

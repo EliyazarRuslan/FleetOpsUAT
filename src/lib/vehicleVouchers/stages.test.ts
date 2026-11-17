@@ -40,8 +40,31 @@ describe('requiredBlanks', () => {
     const blanks = requiredBlanks(open, { 'open.date': '2026-11-16', 'open.ack': false }).map((x) => x.key);
     expect(blanks).toEqual(expect.arrayContaining(['time', 'ack', 'staff', 'remoteKeySet']));
     expect(blanks).not.toContain('date');
-    expect(blanks).not.toContain('exteriorRemarks');
-    expect(requiredBlanks(open, {})).toHaveLength(38);
+    expect(blanks).not.toContain('remarks');
+    // date, time, 31 rows (no cargo rows on a passenger car), ack, staff
+    expect(requiredBlanks(open, {})).toHaveLength(35);
+  });
+});
+
+describe('long-term passenger: the gate follows the template (no orphan cargo rows)', () => {
+  const answerAll = (stage: typeof open, template = t) =>
+    Object.fromEntries(
+      template.sections
+        .filter((s) => s.key === 'details' || s.key === stage.key)
+        .flatMap((s) => s.fields.filter((x) => x.required).map((x) => [`${s.key}.${x.key}`, x.kind === 'checkbox' ? true : 'x'])),
+    );
+
+  it('every visible required answer in → the stage can be signed, with no cargo answer anywhere', () => {
+    const data = answerAll(open);
+    expect(Object.keys(data).some((k) => /\.(board|lpanel|rpanel)$/.test(k))).toBe(false);
+    expect(stageBlock(t, 'open', data)).toBeNull();
+    expect(stageBlock(t, 'close', answerAll(close))).toBeNull();
+  });
+
+  it('commercial still asks for the cargo rows', () => {
+    const commercial = getVoucherTemplate('rental-lt-commercial');
+    const data = { ...answerAll(open), 'details.hirer': 'x' };
+    expect(stageGate(commercial, 'open', data)).toMatch(/Rear cargo board, Left cargo side panel, Right cargo side panel/);
   });
 });
 
@@ -82,7 +105,7 @@ describe('stageGate', () => {
     expect(stageBlock(t, 'open', {})).toEqual({ sectionKey: 'details', message: '3 answers still needed in Details: Hirer, Make / model, Vehicle reg no.' });
   });
   it('then names what is missing in the stage itself', () => {
-    expect(stageGate(t, 'open', DETAILS)).toBe('38 answers still needed in Open rental: Date out, Time out, Remote / key set…');
+    expect(stageGate(t, 'open', DETAILS)).toBe('35 answers still needed in Open rental: Date out, Time out, Remote / key set…');
     expect(stageBlock(t, 'open', DETAILS)?.sectionKey).toBe('open');
   });
   it('skips details that are already locked (they can no longer be changed)', () => {

@@ -52,12 +52,12 @@ describe('registry', () => {
       'date', 'time',
       'remoteKeySet', 'digitalCard', 'spareTyre', 'carJackTools', 'breakdownSign', 'mirror',
       'floorMats', 'cleanliness', 'cam', 'sd', 'aircon', 'seat',
-      'exteriorRemarks', 'interiorRemarks', 'ack', 'staff',
+      'remarks', 'ack', 'staff',
     ]);
     expect(keys('rental-st-commercial', 'close')).toEqual(keys('rental-st-passenger', 'open'));
   });
 
-  it('long-term stage has 16 exterior and 18 interior rows', () => {
+  it('long-term commercial stage has 16 exterior and 18 interior rows, then one Remarks box', () => {
     const k = keys('rental-lt-commercial', 'open');
     expect(k.slice(2, 18)).toEqual([
       'remoteKeySet', 'lamps', 'wiper', 'spareTyre', 'carJackTools', 'breakdownSign', 'door', 'smell',
@@ -67,8 +67,27 @@ describe('registry', () => {
       'floorMats', 'dash', 'gear', 'trim', 'visor', 'rvm', 'belt', 'rcam', 'board', 'aircon', 'lever',
       'glove', 'sd', 'seat', 'steer', 'corr', 'lpanel', 'rpanel',
     ]);
-    expect(k.slice(36)).toEqual(['exteriorRemarks', 'interiorRemarks', 'ack', 'staff']);
-    expect(keys('rental-lt-passenger', 'open')).toEqual(k);
+    expect(k.slice(36)).toEqual(['remarks', 'ack', 'staff']);
+    expect(keys('rental-lt-commercial', 'close')).toEqual(k);
+  });
+
+  it('long-term passenger hides the three cargo rows on both stages', () => {
+    const commercial = keys('rental-lt-commercial', 'open');
+    const cargo = ['board', 'lpanel', 'rpanel'];
+    for (const stage of ['open', 'close']) {
+      const k = keys('rental-lt-passenger', stage);
+      expect(k).toEqual(commercial.filter((key) => !cargo.includes(key)));
+      expect(k.length - 5).toBe(31); // date, time, remarks, ack, staff
+    }
+  });
+
+  it('rental stages carry one optional Remarks box and neither old remarks key', () => {
+    for (const t of VOUCHER_TEMPLATES.filter((x) => x.category === 'RENTAL')) {
+      for (const stage of t.sections.filter((s) => s.key !== 'details')) {
+        const remarks = stage.fields.filter((f) => /remarks/i.test(f.key));
+        expect(remarks, `${t.id}/${stage.key}`).toEqual([{ key: 'remarks', label: 'Remarks', kind: 'textarea' }]);
+      }
+    }
   });
 
   it('rows carry their choices, flagged choices, detail prompt and All-OK answer', () => {
@@ -77,13 +96,14 @@ describe('registry', () => {
     expect(f('remoteKeySet')).toMatchObject({ label: 'Remote / key set', kind: 'select', options: ['Qty 1', 'Qty 2', 'Missing'], flagged: ['Missing'], ok: null, required: true });
     expect(f('carJackTools')).toMatchObject({ label: 'Jack, wrench & tools', kind: 'selectDetail', options: ['Yes', 'No'], flagged: ['No'], detailLabel: 'Missing pieces', detailOn: 'flagged', ok: 'Yes' });
     expect(f('smell')).toMatchObject({ options: ['None', 'Yes'], flagged: ['Yes'], ok: 'None' });
-    expect(f('fsens')).toMatchObject({ options: ['Yes', 'No', 'Faulty'], flagged: ['Faulty'], ok: null });
+    expect(f('fsens')).toMatchObject({ label: 'Forward sensor', options: ['OK', 'Faulty', 'Not fitted'], flagged: ['Faulty'], ok: null, required: true });
+    expect(f('rsens')).toMatchObject({ label: 'Reverse sensor', options: ['OK', 'Faulty', 'Not fitted'], flagged: ['Faulty'], ok: null, required: true });
     expect(f('rcam')).toMatchObject({ options: ['OK', 'Broken', 'Missing', 'N/A'], flagged: ['Broken', 'Missing'], ok: 'OK' });
     expect(f('cam')).toMatchObject({ options: ['Front', 'Front & rear', 'None'], flagged: ['None'], ok: null });
     expect(f('cleanliness')).toMatchObject({ label: 'Clean', options: ['Yes', 'No'], flagged: ['No'] });
     expect(f('date')).toMatchObject({ label: 'Date out', kind: 'date', required: true });
     expect(f('date').prefill).toBeUndefined();
-    expect(f('exteriorRemarks').required).toBeFalsy();
+    expect(f('remarks').required).toBeFalsy();
     expect(f('ack')).toMatchObject({ kind: 'checkbox', required: true, label: 'Vehicle examined and in good condition' });
     expect(f('staff')).toMatchObject({ label: 'Checked out by', prefill: 'ccrName', required: true });
     expect(getVoucherTemplate('rental-st-passenger').sections[1].fields.find((x) => x.key === 'mirror')!.label).toBe('Side mirror folding');
@@ -112,6 +132,14 @@ describe('registry', () => {
     expect(keys('exchange-commercial', 'cust-out')).toEqual(['date', 'time', 'items', 'remarks', 'ack', 'staff']);
     expect(keys('exchange-commercial', 'repl-out')).toEqual(keys('exchange-commercial', 'cust-in'));
     expect(keys('exchange-commercial', 'repl-in')).toEqual(keys('exchange-commercial', 'cust-out'));
+    for (const stage of t.sections.slice(1)) {
+      expect(stage.fields.find((x) => x.key === 'items'), stage.key).toEqual({ key: 'items', label: 'Belongings', kind: 'textarea' });
+    }
+    for (const key of ['cust-in', 'repl-out']) {
+      expect(t.sections.find((s) => s.key === key)!.fields.find((x) => x.key === 'cashcard')).toEqual({
+        key: 'cashcard', label: 'Cashcard', kind: 'select', options: ['Yes', 'No'], required: true, ok: null,
+      });
+    }
     expect(t.sections.slice(1).map((s) => s.signatures.map((x) => x.key))).toEqual([
       ['cust-in-customer'], ['cust-out-customer'], ['repl-out-customer'], ['repl-in-customer'],
     ]);

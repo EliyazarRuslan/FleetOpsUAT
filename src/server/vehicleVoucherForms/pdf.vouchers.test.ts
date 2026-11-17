@@ -281,3 +281,56 @@ describe('pending stages and draft watermark', () => {
     expect(text).not.toContain(PENDING);
   });
 });
+
+describe('simplified forms (2026-11-17)', () => {
+  const boldRuns = async (form: VehicleVoucherForm): Promise<string[]> => {
+    const pages = await extractPdfShapes(await renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => PNG_1PX));
+    return pages.flatMap((p) => p.runs).filter((r) => r.bold).map((r) => r.text);
+  };
+
+  it('D: each rental stage prints one Remarks box, and an old draft’s two boxes print joined in it', async () => {
+    const text = await render(formFor('rental-st-passenger', {
+      'open.exteriorRemarks': 'Dent on bonnet', 'open.interiorRemarks': 'Seat stain', 'close.remarks': 'All good',
+    }, ['open-hirer', 'close-hirer']));
+    const low = text.toLowerCase();
+    expect(low.split('remarks').length - 1).toBe(2);
+    expect(low).not.toContain('exterior remarks');
+    expect(low).not.toContain('interior remarks');
+    expect(text).toContain(norm('Exterior: Dent on bonnet / Interior: Seat stain'));
+    expect(text).toContain('All good');
+  });
+
+  it('E: long-term passenger prints no cargo rows; long-term commercial still does', async () => {
+    const passenger = (await render(formFor('rental-lt-passenger', {}, []))).toLowerCase();
+    const commercial = (await render(formFor('rental-lt-commercial', {}, []))).toLowerCase();
+    for (const label of ['rear cargo board', 'left cargo side panel', 'right cargo side panel']) {
+      expect(passenger, label).not.toContain(label);
+      expect(commercial.split(label).length - 1, label).toBe(2);
+    }
+  });
+
+  it('G: an old cashcard Y prints Yes chosen; Belongings on every exchange stage', async () => {
+    const form = formFor('exchange-passenger', { 'cust-in.cashcard': 'Y', 'repl-out.cashcard': 'N' }, []);
+    const bold = await boldRuns(form);
+    expect(bold).toContain('Yes');
+    expect(bold).toContain('No');
+    expect(bold).not.toContain('Y');
+    const low = (await render(form)).toLowerCase();
+    expect(low.split('belongings').length - 1).toBeGreaterThanOrEqual(4);
+    expect(low).not.toContain('other belongings');
+  });
+
+  it('G: an old sensor Yes / No prints OK / Not fitted chosen', async () => {
+    const bold = await boldRuns(formFor('rental-lt-commercial', { 'open.fsens': 'Yes', 'open.rsens': 'No' }, []));
+    expect(bold).toContain('OK');
+    expect(bold.join(' ')).toContain('Not fitted'); // drawn word by word
+    expect(bold).not.toContain('Yes');
+  });
+
+  it('A: every one of the six forms still prints under its own title', async () => {
+    for (const id of ['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial', 'exchange-passenger', 'exchange-commercial'] as const) {
+      const text = await render(formFor(id, {}, []));
+      expect(text, id).toContain(norm(getVoucherTemplate(id).title));
+    }
+  });
+});

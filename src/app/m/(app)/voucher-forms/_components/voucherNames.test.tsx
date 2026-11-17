@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { VOUCHER_FAMILIES } from '@/lib/vehicleVouchers/families';
 import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 import TemplatePicker from './TemplatePicker';
@@ -36,13 +37,21 @@ const form = (over: Partial<VehicleVoucherForm>): VehicleVoucherForm =>
   }) as VehicleVoucherForm;
 
 describe('voucher names render in full', () => {
-  it('shows every template title in the picker without truncation', () => {
+  it('shows the three form names in the picker without truncation', () => {
     const { container } = render(<TemplatePicker onPick={vi.fn()} />);
-    for (const t of VOUCHER_TEMPLATES) {
-      expect(screen.getAllByText(t.title).length).toBeGreaterThan(0);
+    for (const family of VOUCHER_FAMILIES) {
+      expect(screen.getByText(family.label)).toHaveClass('break-words');
     }
     expect(container.querySelector('.truncate')).toBeNull();
     expect(container.querySelector('[class*="line-clamp"]')).toBeNull();
+  });
+
+  it('existing vouchers of all six forms still list with their own full title', () => {
+    for (const t of VOUCHER_TEMPLATES) {
+      render(<VoucherFormRow form={form({ id: VOUCHER_TEMPLATES.indexOf(t) + 1, voucherType: t.id })} />);
+      expect(screen.getByText(t.title)).toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it('shows the full template name on a voucher row, wrapped not cut off', () => {

@@ -342,6 +342,38 @@ today (another CCR gets 404).
 first CCR, and it follows who is actually assigned. Cost if wrong: a CCR with job access but not meant
 to touch the voucher can continue it; every action is audited.)
 
+### 12. Simplifications (2026-11-17)
+
+Approved by Eliyazar after testing the six forms on a phone (items A B C D E G). Not approved, so not
+done: dropping long-term rows that duplicate the damage diagram, and dropping the exchange Address.
+
+- **A — three forms in the picker.** The phone offers **Short-Term Rental**, **Long-Term Rental**,
+  **Vehicle Exchange** (`src/lib/vehicleVouchers/families.ts`). Passenger / Commercial comes from the
+  job's vehicle by the rule the condition engine uses for its diagram (`diagramTypeFor` over the fleet
+  `vehicle_type` on the job card: car / SUV-MPV → Passenger, van / truck-pickup → Commercial). With no
+  job, or a type that rule cannot place (bus, motorcycle, blank, unknown), the CCR is asked once, after
+  picking the job: **Passenger** / **Commercial**. The six template ids, titles, stored `voucher_type`,
+  API validation and old-form handling are unchanged.
+- **B — Close starts from Open (rentals).** When Close becomes the active stage (Open signed), every
+  blank Close checklist row takes Open's answer for the same key, flagged answers and their detail
+  included. Not copied: date, time, acknowledgement, staff, remarks, readings / condition,
+  `warningLights`. An answer already on Close is kept. The copy is saved like a typed answer (draft
+  autosave → offline queue → sign gate) and never written to a signed leg. On the visit the copy
+  happens, Close shows "Copied from Open rental — change anything that is different." Exchanges copy
+  nothing.
+- **C — date and time filled in.** A rental's Open date/time are set (Singapore wall clock) when the
+  voucher is created; Close's when it becomes active. An exchange stage is stamped the first time the
+  CCR edits it. Only blanks are filled; both stay editable; a later stage is never stamped at creation.
+- **D — one Remarks box per rental stage.** `exteriorRemarks` + `interiorRemarks` → one optional
+  `remarks` (**Remarks**), on screen and on the PDF. An older draft with the two boxes shows / prints
+  them joined ("Exterior: … / Interior: …") until a Remarks is saved (`src/lib/vehicleVouchers/normalize.ts`,
+  read-time only; stored data and issued PDFs are not rewritten).
+- **E — long-term Passenger hides cargo rows.** `rental-lt-passenger` has 31 rows (no `board`, `lpanel`,
+  `rpanel`); `rental-lt-commercial` keeps 34. Sign gate and PDF follow the template.
+- **G — wording.** Exchange Cashcard is **Yes / No** (stored Y / N read as Yes / No); exchange `items` is
+  **Belongings** on every stage; sensors `fsens` / `rsens` are **OK / Faulty / Not fitted** (stored Yes →
+  OK, No → Not fitted), Faulty flagged, still no All-OK default.
+
 ## Decisions log (2026-11-16)
 
 | Point | Decision | By |
