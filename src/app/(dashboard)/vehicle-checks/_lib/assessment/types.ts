@@ -20,7 +20,8 @@ export interface AssessListRow {
   lockedAt: string | null;
   newMarks: number;
   fuelShortfallEighths: number | null;
-  evDropPct: number | null;
+  /** Battery % below the EV return target (what damage billing charges for). */
+  evShortfallPct: number | null;
   dirty: boolean;
   missingItems: boolean;
   warningLights: boolean;

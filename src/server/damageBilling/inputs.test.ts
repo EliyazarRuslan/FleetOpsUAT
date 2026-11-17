@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/db', async () => (await import('./__fixtures__/fakeDb')).dbModule);
 import { callsMatching, resetDb } from './__fixtures__/fakeDb';
-import { COND_IN, condRow, markRow, scenario } from './__fixtures__/scenario';
+import { baselineRow, COND_IN, condRow, markRow, scenario } from './__fixtures__/scenario';
 import { DamageBillingError } from './errors';
 import type { VoucherField, VoucherFormData, VoucherSection } from '@/lib/vehicleVouchers/types';
 import {
@@ -119,7 +119,7 @@ describe('loadAssessmentInputs', () => {
     });
     const out = await load();
     expect(out.marks.map((m) => [m.id, m.zoneLabel])).toEqual([['m1', 'Front door (L)'], ['m3', '']]);
-    expect(out.compare).toEqual({ fuelShortfallEighths: 3, evDropPct: null, kmDriven: 500, energy: 'FUEL' });
+    expect(out.compare).toEqual({ fuelShortfallEighths: 3, hasBaseline: true, evGivenPct: null, evReturnedPct: null, kmDriven: 500, energy: 'FUEL' });
     expect(out.checklist).toEqual({ cleanliness: 'CLEAN', missingItems: ['carJackTools'], warningLights: false });
     expect(out.vehicle).toMatchObject({ priceTable: 'ASIAN', make: 'TOYOTA', model: 'TOYOTA COROLLA ALTIS' });
     expect(out).toMatchObject({ agreementNo: 'AG-1', customerCode: 'C001', customerName: 'Acme Pte Ltd', voucherId: 42 });
@@ -148,6 +148,30 @@ describe('loadAssessmentInputs', () => {
   it('agreement number falls back to the details header', async () => {
     scenario({ cond: condRow({ agreement_no: null }), formData: { 'details.agreementNo': ' AG-9 ' } });
     expect((await load()).agreementNo).toBe('AG-9');
+  });
+
+  it('EV: hand-out and returned battery % come from EV readings only', async () => {
+    const evIn = condRow({ energy: 'EV', fuel_eighths: null, battery_pct: 60 });
+    scenario({ cond: evIn, baseline: baselineRow({ energy: 'EV', fuel_eighths: null, battery_pct: 95 }) });
+    expect((await load()).compare).toMatchObject({ energy: 'EV', hasBaseline: true, evGivenPct: 95, evReturnedPct: 60, fuelShortfallEighths: null });
+    resetDb();
+    // Check-out recorded as fuel: the hand-out % is unknown, the returned % still counts.
+    scenario({ cond: evIn });
+    expect((await load()).compare).toMatchObject({ energy: 'EV', hasBaseline: true, evGivenPct: null, evReturnedPct: 60 });
+    resetDb();
+    // EV check-out with no battery reading: baseline present, hand-out % unknown.
+    scenario({ cond: evIn, baseline: baselineRow({ energy: 'EV', fuel_eighths: null, battery_pct: null }) });
+    expect((await load()).compare).toMatchObject({ hasBaseline: true, evGivenPct: null, evReturnedPct: 60 });
+  });
+
+  it('hasBaseline follows the presence of the check-out condition row', async () => {
+    const evIn = condRow({ energy: 'EV', fuel_eighths: null, battery_pct: 60 });
+    scenario({ cond: { ...evIn, baseline_condition_id: null }, baseline: null });
+    expect((await load()).compare).toMatchObject({ hasBaseline: false, evGivenPct: null, evReturnedPct: 60 });
+    resetDb();
+    // A baseline id whose row cannot be read is no baseline either.
+    scenario({ cond: evIn, baseline: null });
+    expect((await load()).compare).toMatchObject({ hasBaseline: false, evGivenPct: null, evReturnedPct: 60 });
   });
 
   it('no baseline → no fuel / km compare', async () => {

@@ -169,7 +169,7 @@ describe('M5 review fixes', () => {
   it('#5: missing-item lines key by their rate code, so renaming the rate label keeps edits, removals and approvals', () => {
     const rates = DEFAULT_RATES.map((r) => (r.code === 'KEY_REMOTE_SET' ? { ...r, rate: 80 } : r));
     const run = (label: string) => priceAssessment({
-      marks: [], diagramType: 'CAR', compare: { fuelShortfallEighths: null, evDropPct: null, kmDriven: null, energy: 'FUEL' },
+      marks: [], diagramType: 'CAR', compare: { fuelShortfallEighths: null, hasBaseline: true, evGivenPct: null, evReturnedPct: null, kmDriven: null, energy: 'FUEL' },
       checklist: { cleanliness: null, missingItems: ['remoteKeySet', 'spareTyre'], warningLights: false },
       rates: rates.map((r) => (r.code === 'KEY_REMOTE_SET' ? { ...r, label } : r)),
       priceTable: 'ASIAN', mileageAllowanceKm: null, panelBeatingPanelIds: [],

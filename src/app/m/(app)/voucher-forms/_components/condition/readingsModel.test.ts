@@ -67,4 +67,43 @@ describe('readingsModel', () => {
     it('fuel vehicle with a batteryPct → no EV notice', () => expect(compareLines(base, 'FUEL', 40).filter((l) => l.key === 'ev')).toHaveLength(0));
     it('batteryPct null → no notice', () => expect(notices(compareLines(noDrop, 'EV', null))).toHaveLength(0));
   });
+
+  describe('EV notice follows the billing rule: target 80%, or the hand-out % when it was below 80', () => {
+    // given = returned + drop (the baseline reading); drop null = a check-out baseline exists but its
+    // battery is unknown or it was recorded as fuel. compareLines only runs when a baseline exists
+    // (no baseline → no panel, pinned in VehicleConditionCard.test).
+    const at = (given: number | null, returned: number | null) =>
+      compareLines({ ...base, fuelShortfallEighths: null, evDropPct: given === null || returned === null ? null : given - returned }, 'EV', returned);
+    const notices = (lines: ReturnType<typeof compareLines>) => lines.filter((l) => l.detail?.includes(SURCHARGE_NOTICE));
+
+    it.each([
+      [95, 60, 80],
+      [95, 79, 80],
+      [70, 65, 70],
+      [null, 60, 80],
+    ] as const)('given %s / returned %s → exactly one notice naming target %s', (given, returned, target) => {
+      const lines = notices(at(given, returned));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ key: 'ev', detail: `Battery below ${target}%. $25 + GST surcharge plus top-up applies.` });
+    });
+
+    it.each([
+      [95, 85],
+      [95, 80],
+      [70, 70],
+      [70, 75],
+      [null, 80],
+      [95, null],
+    ] as const)('given %s / returned %s → no surcharge notice', (given, returned) => {
+      expect(notices(at(given, returned))).toHaveLength(0);
+    });
+
+    it('a drop that is not billable keeps the informational value without a surcharge', () => {
+      expect(at(95, 85).find((l) => l.key === 'ev')).toEqual({ key: 'ev', label: 'Battery', value: '−10%', tone: 'danger' });
+    });
+
+    it('fuel vehicle with a low battery reading → no EV line', () => {
+      expect(compareLines({ ...base, evDropPct: 30 }, 'FUEL', 40).filter((l) => l.key === 'ev')).toHaveLength(0);
+    });
+  });
 });

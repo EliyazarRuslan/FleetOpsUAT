@@ -109,6 +109,26 @@ describe('vehicle condition in a voucher section', () => {
     expect(screen.getByTestId('gate')).toHaveTextContent('none');
   });
 
+  describe('EV surcharge notice stays in step with the bill (needs a check-out baseline)', () => {
+    const evPrefill: PrefillSection = {
+      ...prefill,
+      readings: { checkpoint: 'RETURN', odometer: 41512, energy: 'EV', fuelEighths: null, batteryPct: 60, capturedAt: '2026-10-21T06:30:00Z' },
+    };
+    const evData = (baseline: ConditionsSection['baseline']) =>
+      data({ conditions: new Map([['close', { ...conditions, baseline }]]), prefill: new Map([['close', evPrefill]]) });
+
+    it('no check-out baseline → no comparison and no EV notice (the bill has no EV lines either)', () => {
+      renderClose(false, evData(null));
+      expect(screen.queryByRole('region', { name: 'Since check-out' })).toBeNull();
+      expect(screen.queryByText(/surcharge plus top-up applies/)).toBeNull();
+    });
+
+    it('baseline present with an unknown battery → the 80% notice shows (the bill charges)', () => {
+      renderClose(false, evData({ ...conditions.baseline!, energy: 'EV', fuelEighths: null, batteryPct: null }));
+      expect(screen.getByText('Battery below 80%. $25 + GST surcharge plus top-up applies.')).toBeInTheDocument();
+    });
+  });
+
   it('nothing from the server still opens for manual entry', () => {
     renderClose(false, data({ conditions: new Map(), prefill: new Map() }));
     expect(screen.getByText('Enter now')).toBeInTheDocument();

@@ -156,7 +156,7 @@ describe('format', () => {
   });
 
   it('billable summary', () => {
-    const row = { newMarks: 1, fuelShortfallEighths: null, evDropPct: 12, dirty: false, missingItems: true, warningLights: true } as never;
+    const row = { newMarks: 1, fuelShortfallEighths: null, evShortfallPct: 12, dirty: false, missingItems: true, warningLights: true } as never;
     expect(billableSummary(row)).toBe('1 new mark · −12% battery · Missing items · Warning lights');
   });
 });

@@ -272,7 +272,9 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
     marks,
     compare: {
       fuelShortfallEighths: compareDetail.fuelShortfallEighths,
-      evDropPct: compareDetail.evDropPct,
+      hasBaseline: baseline !== null,
+      evGivenPct: baseline?.energy === 'EV' ? baseline.batteryPct : null,
+      evReturnedPct: detail.energy === 'EV' ? detail.batteryPct : null,
       kmDriven: compareDetail.kmDriven,
       energy: detail.energy,
     },

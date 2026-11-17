@@ -60,7 +60,7 @@ export const LIST: AssessListPage = {
   rows: [{
     conditionId: CONDITION_ID, voucherId: 42, plate: 'SNB4821K', agreementNo: 'CBVL2512002',
     capturedAt: '2026-10-20T03:00:00.000Z', lockedAt: '2026-10-20T03:10:00.000Z',
-    newMarks: 3, fuelShortfallEighths: 2, evDropPct: null, dirty: true, missingItems: false, warningLights: false, assessment: null,
+    newMarks: 3, fuelShortfallEighths: 2, evShortfallPct: null, dirty: true, missingItems: false, warningLights: false, assessment: null,
   }],
   total: 1, page: 1, pageSize: 50,
   counts: { toAssess: 3, needsManager: 1, open: 4 },

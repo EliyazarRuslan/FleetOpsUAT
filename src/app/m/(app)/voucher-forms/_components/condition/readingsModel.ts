@@ -1,6 +1,7 @@
 // Readings (odometer + fuel / EV) for one condition section: where the
 // prefill came from, when they are complete, and what the CHECK_IN
 // comparison says. Pure — no React.
+import { evReturnTargetPct, evShortfallPct } from '@/lib/damageBilling/evShortfall';
 import { fmtTime } from '@/lib/format/date';
 import type { CompareResult } from '@/lib/vehicleCondition/compare';
 import type { EnergyKind } from '@/lib/vehicleCondition/types';
@@ -94,10 +95,14 @@ export interface CompareLine {
 
 const eighths = (n: number) => `${n}/8`;
 
-/** Closing sentence of the fuel-lower and EV-under-80% notices — a notice, never a gate. */
+/** Closing sentence of the fuel-lower and EV-below-target notices — a notice, never a gate. */
 export const SURCHARGE_NOTICE = '$25 + GST surcharge plus top-up applies.';
-/** Below this charge a returned EV carries the surcharge notice. */
-const EV_NOTICE_BELOW_PCT = 80;
+
+/** The EV surcharge notice, exactly when damage billing would charge (same rule as the engine). */
+function evNotice(c: CompareResult, batteryPct: number | null): string | null {
+  const given = batteryPct !== null && c.evDropPct !== null ? batteryPct + c.evDropPct : null;
+  return evShortfallPct(given, batteryPct) > 0 ? `Battery below ${evReturnTargetPct(given)}%. ${SURCHARGE_NOTICE}` : null;
+}
 
 /** The CHECK_IN comparison as display lines with semantic tones. */
 export function compareLines(c: CompareResult, energy: EnergyKind | null, batteryPct: number | null = null): CompareLine[] {
@@ -118,7 +123,7 @@ export function compareLines(c: CompareResult, energy: EnergyKind | null, batter
     });
   }
   if (energy === 'EV') {
-    const notice = batteryPct !== null && batteryPct < EV_NOTICE_BELOW_PCT ? `Battery below ${EV_NOTICE_BELOW_PCT}%. ${SURCHARGE_NOTICE}` : null;
+    const notice = evNotice(c, batteryPct);
     const drop = c.evDropPct;
     if (drop !== null) {
       lines.push({
