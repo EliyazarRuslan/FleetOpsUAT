@@ -142,13 +142,30 @@ async function render(args: IssueVoucherArgs, template: VoucherTemplate, pending
   };
 }
 
+const PDF_HEADER = Buffer.from('%PDF-');
+const PDF_EOF = Buffer.from('%%EOF');
+/** How far from the end the closing `%%EOF` may sit (trailing whitespace / a final newline). */
+const EOF_WINDOW_BYTES = 1024;
+
+/** Starts with `%PDF-` and has `%%EOF` in its last 1 KB — not a write that stopped part way. */
+export function looksLikeCompletePdf(bytes: Buffer): boolean {
+  if (bytes.length < PDF_HEADER.length || !bytes.subarray(0, PDF_HEADER.length).equals(PDF_HEADER)) return false;
+  return bytes.subarray(Math.max(0, bytes.length - EOF_WINDOW_BYTES)).includes(PDF_EOF);
+}
+
 /**
- * Store the PDF under its signature-derived key unless a file is already there
- * (an issued file is never overwritten). A failed existence check throws (5xx,
- * the queue retries) rather than risk writing over a file it could not read.
+ * Store the PDF under its signature-derived key unless a complete PDF is
+ * already there (an issued file is never overwritten). A stored file that is
+ * not a complete PDF (a write cut short) counts as absent and the fresh render
+ * is stored over it. A failed existence check throws (5xx, the queue retries)
+ * rather than risk writing over a file it could not read.
  */
 async function storeOnce(form: VehicleVoucherForm, relativeKey: string, appUrl: string, pdf: Buffer): Promise<string> {
-  if (await readUploadByAppUrl(appUrl)) return appUrl;
+  const existing = await readUploadByAppUrl(appUrl);
+  if (existing && looksLikeCompletePdf(existing.buffer)) return appUrl;
+  if (existing) {
+    console.error(`[voucher-issue] voucher ${form.id}: stored ${relativeKey.split('/').pop()} is not a complete PDF — storing the fresh render over it`);
+  }
   const stored = await putUpload({
     buffer: pdf,
     mimeType: 'application/pdf',
@@ -230,6 +247,6 @@ async function issueOnce(args: IssueVoucherArgs, mayRetry: boolean): Promise<Iss
     return mayRetry ? retryOnFresh(args) : settledElsewhere(form.id, SIGNATURE_PENDING);
   }
 
-  await attachVoucherPdfToJob(written, form.pdfUrl);
+  await attachVoucherPdfToJob(written);
   return { kind: 'issued', pdfUrl, final, voucher: written };
 }

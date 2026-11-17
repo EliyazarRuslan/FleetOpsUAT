@@ -52,24 +52,34 @@ beforeEach(() => {
   state.tx.rollback.mockResolvedValue(undefined);
 });
 
+/** This voucher's issued PDFs (the caller's rule — attach.ts passes isIssuedPdfOf). */
+const OLDER = '/uploads/voucher-forms/7/older.pdf';
+const OTHER = '/uploads/voucher-forms/9/other.pdf';
+const ofVoucher7 = (u: string) => u.startsWith('/uploads/voucher-forms/7/');
+const none = () => false;
+
 describe('replacePhotoUrl', () => {
-  it('puts the new url where the previous one was and keeps everything else', () => {
-    expect(replacePhotoUrl(['/a.jpg', OLD, '/b.jpg'], OLD, NEW)).toEqual(['/a.jpg', NEW, '/b.jpg']);
+  it('puts the new url where the replaced one was and keeps everything else', () => {
+    expect(replacePhotoUrl(['/a.jpg', OLD, '/b.jpg'], ofVoucher7, NEW)).toEqual(['/a.jpg', NEW, '/b.jpg']);
   });
-  it('appends when there is no previous url (or it is not there)', () => {
-    expect(replacePhotoUrl(['/a.jpg'], null, NEW)).toEqual(['/a.jpg', NEW]);
-    expect(replacePhotoUrl(['/a.jpg'], OLD, NEW)).toEqual(['/a.jpg', NEW]);
+  it('appends when nothing in the list is replaced', () => {
+    expect(replacePhotoUrl(['/a.jpg'], none, NEW)).toEqual(['/a.jpg', NEW]);
+    expect(replacePhotoUrl(['/a.jpg'], ofVoucher7, NEW)).toEqual(['/a.jpg', NEW]);
   });
   it('never duplicates the new url', () => {
-    expect(replacePhotoUrl([NEW, OLD], OLD, NEW)).toEqual([NEW]);
-    expect(replacePhotoUrl([NEW], null, NEW)).toEqual([NEW]);
+    expect(replacePhotoUrl([NEW, OLD], ofVoucher7, NEW)).toEqual([NEW]);
+    expect(replacePhotoUrl([NEW], none, NEW)).toEqual([NEW]);
+  });
+  it('drops every earlier PDF of this voucher (replays, interleaved issues) — job photos and other vouchers’ PDFs stay, in order', () => {
+    expect(replacePhotoUrl(['/api/uploads/p1', OLDER, OTHER, OLD, '/api/uploads/p2'], ofVoucher7, NEW))
+      .toEqual(['/api/uploads/p1', NEW, OTHER, '/api/uploads/p2']);
   });
 });
 
 describe('replaceDetailingJobPhotoUrl', () => {
   it('reads under UPDLOCK in a transaction and writes the replaced list in one parameterised update', async () => {
     state.photoUrls = JSON.stringify(['/api/uploads/p1', OLD, '/uploads/voucher-forms/9/other.pdf']);
-    expect(await replaceDetailingJobPhotoUrl('job-1', NEW, OLD)).toBe(true);
+    expect(await replaceDetailingJobPhotoUrl('job-1', NEW, ofVoucher7)).toBe(true);
     expect(state.queries[0].text).toMatch(/SELECT photo_urls FROM fc_detailing_jobs WITH \(UPDLOCK, HOLDLOCK\) WHERE id = @id/);
     const update = state.queries.find((q) => q.text.includes('UPDATE fc_detailing_jobs'));
     expect(update?.text).toMatch(/SET photo_urls = @photo_urls/);
@@ -79,23 +89,33 @@ describe('replaceDetailingJobPhotoUrl', () => {
     expect(state.tx.rollback).not.toHaveBeenCalled();
   });
 
+  it('two earlier PDFs of this voucher: one write leaves only the new one, photos and the other voucher’s PDF in order', async () => {
+    state.photoUrls = JSON.stringify([OLDER, '/api/uploads/p1', OTHER, OLD, '/api/uploads/p2']);
+    expect(await replaceDetailingJobPhotoUrl('job-1', NEW, ofVoucher7)).toBe(true);
+    const updates = state.queries.filter((q) => q.text.includes('UPDATE fc_detailing_jobs'));
+    expect(updates).toHaveLength(1);
+    expect(JSON.parse(String(updates[0].inputs.photo_urls))).toEqual([NEW, '/api/uploads/p1', OTHER, '/api/uploads/p2']);
+    expect(state.tx.begin).toHaveBeenCalledTimes(1);
+    expect(state.tx.commit).toHaveBeenCalledTimes(1);
+  });
+
   it('no write when the list already holds the new url only (replay)', async () => {
     state.photoUrls = JSON.stringify(['/api/uploads/p1', NEW]);
-    expect(await replaceDetailingJobPhotoUrl('job-1', NEW, OLD)).toBe(true);
+    expect(await replaceDetailingJobPhotoUrl('job-1', NEW, ofVoucher7)).toBe(true);
     expect(state.queries.some((q) => q.text.includes('UPDATE'))).toBe(false);
     expect(state.tx.commit).toHaveBeenCalledTimes(1);
   });
 
   it('false when the job row is gone', async () => {
     state.rowExists = false;
-    expect(await replaceDetailingJobPhotoUrl('job-1', NEW, null)).toBe(false);
+    expect(await replaceDetailingJobPhotoUrl('job-1', NEW, none)).toBe(false);
     expect(state.queries.some((q) => q.text.includes('UPDATE'))).toBe(false);
   });
 
   it('rolls back and rethrows when the write fails', async () => {
     state.photoUrls = '[]';
     state.failUpdate = true;
-    await expect(replaceDetailingJobPhotoUrl('job-1', NEW, null)).rejects.toThrow('write failed');
+    await expect(replaceDetailingJobPhotoUrl('job-1', NEW, none)).rejects.toThrow('write failed');
     expect(state.tx.rollback).toHaveBeenCalledTimes(1);
     expect(state.tx.commit).not.toHaveBeenCalled();
   });

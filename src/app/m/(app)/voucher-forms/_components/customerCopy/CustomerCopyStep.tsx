@@ -4,13 +4,15 @@ import { useId, useState } from 'react';
 import { useOnline } from '@/lib/mobile/useOnline';
 import { cn } from '@/lib/utils';
 import RecipientFields from './RecipientFields';
-import { canSend, COPY_OFFLINE_MESSAGE, SKIP_REASONS, sentLine } from './customerCopyModel';
+import { canSend, COPY_OFFLINE_MESSAGE, earlierSentLine, SKIP_REASONS, sentLine } from './customerCopyModel';
 import { useCustomerCopy, type CustomerCopyState, type SentState } from './useCustomerCopy';
 
 interface CustomerCopyStepProps {
   voucherId: number;
   voucherNo: string;
   initialSent?: SentState | null;
+  /** The voucher's signatures — an email sent before the newest one shows as an earlier copy. */
+  signatures?: readonly { signedAt: string }[];
   /** Why the copy can't go out yet (a newer signature still syncing) — replaces Email / WhatsApp. */
   hold?: string | null;
   className?: string;
@@ -39,9 +41,9 @@ function ChatIcon() {
  * customer their copy (prefilled from the job's customer), or put the PDF on
  * the share sheet for WhatsApp, or skip with a reason. Both need a connection.
  */
-export default function CustomerCopyStep({ voucherId, voucherNo, initialSent = null, hold = null, className }: CustomerCopyStepProps) {
+export default function CustomerCopyStep({ voucherId, voucherNo, initialSent = null, signatures, hold = null, className }: CustomerCopyStepProps) {
   const online = useOnline();
-  const copy = useCustomerCopy({ voucherId, voucherNo, initialSent });
+  const copy = useCustomerCopy({ voucherId, voucherNo, initialSent, signatures });
   const titleId = useId();
 
   return (
@@ -73,6 +75,7 @@ function CopyBody({ copy, online }: { copy: CustomerCopyState; online: boolean }
     <>
       {copy.sent && !copy.editing && <SentBanner copy={copy} />}
       <SkippedLine copy={copy} />
+      {showForm && copy.earlier && <p className="text-mobile-label text-neutral-600">{earlierSentLine(copy.earlier)}</p>}
       {showForm && (
         <RecipientFields
           rows={copy.rows}

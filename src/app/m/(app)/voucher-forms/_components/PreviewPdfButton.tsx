@@ -11,7 +11,10 @@ interface PreviewPdfButtonProps {
   voucherNo: string;
   /** Saves what is on screen first (the page passes `draft.flushNow`), so the preview matches it. */
   beforeFetch: () => Promise<void>;
+  /** The page holds the preview back (e.g. the draft is only saved on the phone, so the server's answers are older). */
   disabled?: boolean;
+  /** Shown under the button while `disabled` — why the preview is held. */
+  disabledReason?: string;
 }
 
 function EyeIcon() {
@@ -28,10 +31,11 @@ function EyeIcon() {
  * watermarked DRAFT, opened like the issued PDF — so the customer can read
  * what they are about to sign. Needs a connection; nothing is stored.
  */
-export default function PreviewPdfButton({ voucherId, voucherNo, beforeFetch, disabled = false }: PreviewPdfButtonProps) {
+export default function PreviewPdfButton({ voucherId, voucherNo, beforeFetch, disabled = false, disabledReason }: PreviewPdfButtonProps) {
   const online = useOnline();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const reason = !online ? PREVIEW_OFFLINE_MESSAGE : disabled ? disabledReason : undefined;
 
   function preview() {
     setError('');
@@ -59,7 +63,7 @@ export default function PreviewPdfButton({ voucherId, voucherNo, beforeFetch, di
         <EyeIcon />
         {loading ? 'Preparing…' : 'Preview PDF'}
       </button>
-      {!online && <p className="text-mobile-label text-neutral-600">{PREVIEW_OFFLINE_MESSAGE}</p>}
+      {reason && <p className="text-mobile-label text-neutral-600">{reason}</p>}
       {error && (
         <p role="alert" className="rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support font-medium text-[var(--status-danger-fg)]">
           {error}

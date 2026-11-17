@@ -28,6 +28,7 @@ import VoucherGuide from '../_components/VoucherGuide';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
 import OldFormNotice from '../_components/OldFormNotice';
 import PreviewPdfButton from '../_components/PreviewPdfButton';
+import { PREVIEW_OFFLINE_MESSAGE } from '../_components/previewPdf';
 import StageIssuedSheet from '../_components/StageIssuedSheet';
 import { useStageIssue } from '../_components/useStageIssue';
 import { useVoucherDraft } from '../_components/useVoucherDraft';
@@ -185,7 +186,16 @@ export default function VoucherFormEditorPage() {
           staffName={user?.fullName ?? ''}
           disabled={readOnly}
           gateFor={signGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly, data: draft.formData, editing: !readOnly })}
-          preview={readOnly ? undefined : () => <PreviewPdfButton voucherId={form.id} voucherNo={form.voucherNo} beforeFetch={draft.flushNow} />}
+          preview={readOnly ? undefined : () => (
+            <PreviewPdfButton
+              voucherId={form.id}
+              voucherNo={form.voucherNo}
+              beforeFetch={draft.flushNow}
+              // The server's answers are older than the screen's until the save lands — no preview of them.
+              disabled={draft.savedOffline || Boolean(draft.saveError)}
+              disabledReason={draft.savedOffline ? PREVIEW_OFFLINE_MESSAGE : undefined}
+            />
+          )}
           onConfirm={async (entry, name, blob) => {
             // Save first, so the server's stage check sees every answer on screen.
             await draft.flushNow();
@@ -194,7 +204,7 @@ export default function VoucherFormEditorPage() {
           }}
         />
 
-        <IssuedCopy form={form} hold={issue.copyHold} />
+        <IssuedCopy form={form} signatures={signatures} hold={issue.copyHold} />
 
         <Footnotes notes={template.screenFootnotes} />
       </div>
@@ -257,9 +267,17 @@ function conditionGateFor(args: {
 }
 
 /** Customer copy once a PDF is issued — after the first signed stage of a draft, or the signed voucher. */
-function IssuedCopy({ form, hold }: { form: VehicleVoucherForm; hold: string | null }) {
+function IssuedCopy({ form, signatures, hold }: { form: VehicleVoucherForm; signatures: VoucherSignature[]; hold: string | null }) {
   if (form.status === 'VOID' || !form.pdfUrl) return null;
-  return <CustomerCopyStep voucherId={form.id} voucherNo={form.voucherNo} hold={hold} initialSent={{ sentTo: form.sentTo ?? [], sentAt: form.sentAt ?? null }} />;
+  return (
+    <CustomerCopyStep
+      voucherId={form.id}
+      voucherNo={form.voucherNo}
+      hold={hold}
+      signatures={signatures}
+      initialSent={{ sentTo: form.sentTo ?? [], sentAt: form.sentAt ?? null }}
+    />
+  );
 }
 
 function Footnotes({ notes }: { notes: string[] }) {

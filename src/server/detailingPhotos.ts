@@ -86,30 +86,32 @@ export async function mergeDetailingJobPhotoUrls(
 }
 
 /**
- * `list` with `previous` swapped for `next` in place (appended when `previous`
- * is absent or not in the list); `next` never appears twice. Nothing else in
- * the list is touched.
+ * `list` with every url `isReplaced` names dropped and `next` in the place of
+ * the first one (appended when none is in the list); `next` never appears
+ * twice. Every other url keeps its place.
  */
-export function replacePhotoUrl(list: readonly string[], previous: string | null, next: string): string[] {
-  const swapped = previous && previous !== next ? list.map((u) => (u === previous ? next : u)) : [...list];
+export function replacePhotoUrl(list: readonly string[], isReplaced: (url: string) => boolean, next: string): string[] {
+  const swapped = list.map((u) => (u !== next && isReplaced(u) ? next : u));
   const withNext = swapped.includes(next) ? swapped : [...swapped, next];
   return [...new Set(withNext)];
 }
 
 /**
- * Swap one attachment for another in fc_detailing_jobs.photo_urls — a
- * voucher's newer PDF replacing its previous one. Read and write run in one
- * transaction holding UPDLOCK on the job row (the same row lock the
+ * Put `next` into fc_detailing_jobs.photo_urls in place of every url
+ * `isReplaced` names — a voucher's newer PDF replacing all of its earlier
+ * ones (so replayed or interleaved issues leave one). Read and write run in
+ * one transaction holding UPDLOCK on the job row (the same row lock the
  * detailing-report submit takes before it merges photos), so a concurrent
  * locked writer waits and its photos are re-read rather than overwritten.
- * Only `previous` is ever dropped. No write when nothing changes (a replay).
+ * Only urls `isReplaced` names are ever dropped. No write when nothing
+ * changes (a replay).
  *
  * Returns false when the job row doesn't exist, true otherwise.
  */
 export async function replaceDetailingJobPhotoUrl(
   jobId: string,
   next: string,
-  previous: string | null,
+  isReplaced: (url: string) => boolean,
 ): Promise<boolean> {
   const tx = new sql.Transaction(await getPool());
   await tx.begin();
@@ -121,7 +123,7 @@ export async function replaceDetailingJobPhotoUrl(
       );
     const found = current.recordset.length > 0;
     const existing = found ? parsePhotoUrls(current.recordset[0].photo_urls) : [];
-    const replaced = replacePhotoUrl(existing, previous, next);
+    const replaced = replacePhotoUrl(existing, isReplaced, next);
     const changed = replaced.length !== existing.length || replaced.some((u, i) => u !== existing[i]);
     if (found && changed) {
       await new sql.Request(tx)

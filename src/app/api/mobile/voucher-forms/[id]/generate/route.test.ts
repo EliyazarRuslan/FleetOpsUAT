@@ -250,7 +250,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
 
   it('two issues of the same signatures racing past pdf_url: one upload, the same url for both', async () => {
     // The second request finds the first one's file under the same key.
-    m.existing.mockResolvedValueOnce(null).mockResolvedValue({ buffer: Buffer.from('%PDF first'), contentType: 'application/pdf' });
+    m.existing.mockResolvedValueOnce(null).mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 first\n%%EOF\n'), contentType: 'application/pdf' });
     const first = await (await call()).json();
     const second = await (await call()).json();
     expect(second.data.pdfUrl).toBe(first.data.pdfUrl);
@@ -259,12 +259,29 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
   });
 
   it('the file for this signature set is already stored (earlier attempt stopped before pointing at it): reused, never overwritten', async () => {
-    m.existing.mockResolvedValue({ buffer: Buffer.from('%PDF earlier'), contentType: 'application/pdf' });
+    m.existing.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 earlier\n%%EOF\n'), contentType: 'application/pdf' });
     const res = await call();
     expect(res.status).toBe(200);
     expect(m.existing).toHaveBeenCalledWith(openUrl);
     expect(m.put).not.toHaveBeenCalled();
     expect(m.setInterim).toHaveBeenCalledWith(7, openUrl, JSON.stringify([OPEN]));
+  });
+
+  it('the stored file is not a complete PDF (a write cut short): the fresh render is stored over it, logged once without contents', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.render.mockResolvedValue(Buffer.from('%PDF-1.7 fresh\n%%EOF\n'));
+    m.existing.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 truncated-secret'), contentType: 'application/pdf' });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(m.put).toHaveBeenCalledTimes(1);
+    expect(m.put).toHaveBeenCalledWith(expect.objectContaining({ relativeKey: openUrl.slice('/uploads/'.length), buffer: Buffer.from('%PDF-1.7 fresh\n%%EOF\n') }));
+    expect(m.setInterim).toHaveBeenCalledWith(7, openUrl, JSON.stringify([OPEN]));
+    expect(err).toHaveBeenCalledTimes(1);
+    const logged = err.mock.calls[0].map(String).join(' ');
+    expect(logged).toContain('7');
+    expect(logged).toContain(issueFileName(7, [OPEN]));
+    expect(logged).not.toContain('truncated-secret');
+    err.mockRestore();
   });
 
   it('the existence check fails: 500 (retryable), nothing written over the file', async () => {
@@ -322,14 +339,14 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     err.mockRestore();
   });
 
-  it('job attachment: the first issue adds its PDF; the next one replaces the previous', async () => {
+  it('job attachment: each issue attaches its PDF (attach.ts drops this voucher’s earlier ones)', async () => {
     await call();
-    expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: openUrl }), null);
+    expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: openUrl }));
     m.attach.mockClear();
     as({ ...rental, signatures: [OPEN, CLOSE], pdfUrl: openUrl });
     m.finalize.mockImplementation(async (_id: number, pdfUrl: string) => ({ ...rental, status: 'SIGNED', pdfUrl }));
     await call();
-    expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: bothUrl }), openUrl);
+    expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: bothUrl }));
   });
 
   it('the voucher was finalised meanwhile: answers the final PDF, no interim written over it', async () => {
@@ -362,7 +379,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
       expect((await res.json()).data).toMatchObject({ pdfUrl: newerUrl, final: false });
       expect(m.setInterim.mock.calls).toEqual([[7, olderUrl, textOf(older)], [7, newerUrl, textOf(newer)]]);
       expect(m.attach).toHaveBeenCalledTimes(1);
-      expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: newerUrl }), null);
+      expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: newerUrl }));
     });
 
     it('loses twice: one retry only, then 409 SIGNATURE_PENDING (retryable) — no loop, no attach', async () => {

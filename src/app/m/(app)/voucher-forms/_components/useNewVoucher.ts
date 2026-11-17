@@ -54,6 +54,9 @@ export function useNewVoucher(ccrName: string, onCreated: (voucherId: number) =>
       });
       onCreated(form.id);
     } catch (err) {
+      if (!(err instanceof MobileApiError)) {
+        console.error(`[voucher-forms] create failed (${template.id}, job ${card?.id ?? 'none'})`, err);
+      }
       setError(err instanceof MobileApiError ? err.message : 'Could not start the voucher. Try again.');
       setCreating(false);
     }

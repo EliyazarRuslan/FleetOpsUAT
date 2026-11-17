@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
+import type { VehicleVoucherForm, VoucherSignature } from '@/lib/vehicleVouchers/types';
 
 /**
  * The one shape of a server-issued voucher PDF url:
@@ -31,4 +31,18 @@ export function issueFileName(voucherId: number, signatures: readonly VoucherSig
 /** The url a PDF issued for exactly these signatures is stored under. */
 export function issuedPdfUrlFor(voucherId: number, signatures: readonly VoucherSignature[]): string {
   return `/uploads/voucher-forms/${voucherId}/${issueFileName(voucherId, signatures)}`;
+}
+
+/**
+ * The refusal for a DRAFT whose stored PDF predates its newest signature —
+ * shared by the send route and the pdf route's `?current=1` (the share path).
+ */
+export const PDF_OUT_OF_DATE = {
+  code: 'PDF_OUT_OF_DATE',
+  message: 'This voucher has a newer signature. Open it again to refresh the PDF, then send.',
+} as const;
+
+/** A DRAFT whose stored PDF is not the one issued for the signatures it holds now. */
+export function draftPdfIsBehind(form: Pick<VehicleVoucherForm, 'id' | 'status' | 'pdfUrl' | 'signatures'>): boolean {
+  return form.status === 'DRAFT' && form.pdfUrl !== issuedPdfUrlFor(form.id, form.signatures);
 }

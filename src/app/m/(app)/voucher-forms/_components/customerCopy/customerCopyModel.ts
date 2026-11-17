@@ -63,5 +63,33 @@ export function sentLine(sentTo: readonly string[], sentAt: string | null | unde
   return time ? `Sent to ${who} at ${time}` : `Sent to ${who}`;
 }
 
+/** A recorded email: who, and when (null for an old stamp without a time). */
+export interface SentStamp {
+  sentTo: string[];
+  sentAt: string | null;
+}
+
+/**
+ * Whether the recorded email still stands for the stages signed now. It is
+ * current (`sent`) only when sent at or after the newest signature; a stage
+ * signed since makes it an `earlier` copy — the CCR must not read it as the
+ * final record having gone out. No recipients: neither.
+ */
+export function sentStampState(
+  stamp: SentStamp | null,
+  signatures: readonly { signedAt: string }[],
+): { sent: SentStamp | null; earlier: SentStamp | null } {
+  if (!stamp || stamp.sentTo.length === 0) return { sent: null, earlier: null };
+  const newest = Math.max(...signatures.map((s) => new Date(s.signedAt).getTime()));
+  const current = signatures.length === 0 || (stamp.sentAt !== null && new Date(stamp.sentAt).getTime() >= newest);
+  return current ? { sent: stamp, earlier: null } : { sent: null, earlier: stamp };
+}
+
+/** "Earlier copy sent to a@x.sg, b@y.sg at 14:05." — above the Email form once a later stage is signed. */
+export function earlierSentLine(stamp: SentStamp): string {
+  const who = stamp.sentTo.join(', ');
+  return stamp.sentAt ? `Earlier copy sent to ${who} at ${fmtTime(stamp.sentAt)}.` : `Earlier copy sent to ${who}.`;
+}
+
 export const SKIP_REASONS = ['Customer declined', 'No email', 'Will send later'] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];

@@ -17,34 +17,28 @@ beforeEach(() => {
 });
 
 describe('attachVoucherPdfToJob', () => {
-  it('first issue: adds the PDF, removes nothing', async () => {
+  it('adds the PDF to the voucher’s job, replacing what the job holds of THIS voucher’s issued PDFs only', async () => {
     await attachVoucherPdfToJob(voucher());
-    expect(m.replace).toHaveBeenCalledWith('job-1', NEW, null);
-  });
-
-  it('a later issue replaces this voucher\'s previous PDF', async () => {
-    await attachVoucherPdfToJob(voucher(), OLD);
-    expect(m.replace).toHaveBeenCalledWith('job-1', NEW, OLD);
-  });
-
-  it('never removes anything that is not this voucher\'s issued PDF', async () => {
-    await attachVoucherPdfToJob(voucher(), '/uploads/voucher-forms/8/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf');
-    await attachVoucherPdfToJob(voucher(), '/api/uploads/photo-1');
-    await attachVoucherPdfToJob(voucher(), NEW);
-    expect(m.replace.mock.calls.map((c) => c[2])).toEqual([null, null, null]);
+    expect(m.replace).toHaveBeenCalledWith('job-1', NEW, expect.any(Function));
+    const replaced = m.replace.mock.calls[0][2] as (url: string) => boolean;
+    expect(replaced(OLD)).toBe(true);
+    expect(replaced('/uploads/voucher-forms/7/99999999-2222-3333-4444-555555555555.pdf')).toBe(true);
+    expect(replaced('/uploads/voucher-forms/8/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf')).toBe(false);
+    expect(replaced('/api/uploads/photo-1')).toBe(false);
+    expect(replaced('/uploads/voucher-forms/7/../../secret.pdf')).toBe(false);
   });
 
   it('no job or no PDF: does nothing', async () => {
-    await attachVoucherPdfToJob(voucher({ jobId: null }), OLD);
-    await attachVoucherPdfToJob(voucher({ pdfUrl: null }), OLD);
+    await attachVoucherPdfToJob(voucher({ jobId: null }));
+    await attachVoucherPdfToJob(voucher({ pdfUrl: null }));
     expect(m.replace).not.toHaveBeenCalled();
   });
 
   it('never throws; logs a missing job or a failure', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     m.replace.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('db down'));
-    await expect(attachVoucherPdfToJob(voucher(), OLD)).resolves.toBeUndefined();
-    await expect(attachVoucherPdfToJob(voucher(), OLD)).resolves.toBeUndefined();
+    await expect(attachVoucherPdfToJob(voucher())).resolves.toBeUndefined();
+    await expect(attachVoucherPdfToJob(voucher())).resolves.toBeUndefined();
     expect(err).toHaveBeenCalledTimes(2);
     err.mockRestore();
   });

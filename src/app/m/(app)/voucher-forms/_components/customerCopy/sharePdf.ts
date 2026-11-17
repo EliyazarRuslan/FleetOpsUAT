@@ -6,14 +6,19 @@ import { getMobileToken, MobileApiError } from '@/lib/mobile/client';
 
 export type ShareOutcome = 'shared' | 'cancelled' | 'downloaded';
 
+/**
+ * The stored PDF for the customer — asked with `current=1`, so a draft whose
+ * PDF is behind its signatures is refused (409 PDF_OUT_OF_DATE, code kept on
+ * the error) instead of handing the customer a copy missing a signed stage.
+ */
 export async function fetchVoucherPdf(voucherId: number, voucherNo: string): Promise<File> {
   const token = getMobileToken();
-  const res = await fetch(`/api/mobile/voucher-forms/${voucherId}/pdf`, {
+  const res = await fetch(`/api/mobile/voucher-forms/${voucherId}/pdf?current=1`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new MobileApiError(body?.error ?? 'Could not load the voucher PDF.', res.status);
+    const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+    throw new MobileApiError(body?.error ?? 'Could not load the voucher PDF.', res.status, body?.code);
   }
   return new File([await res.blob()], `${voucherNo}.pdf`, { type: 'application/pdf' });
 }

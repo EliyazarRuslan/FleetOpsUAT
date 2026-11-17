@@ -221,6 +221,38 @@ describe('reopening a voucher', () => {
   });
 });
 
+describe('preview while the draft save has not reached the server', () => {
+  const editOpenRemarks = async () => {
+    const open = await waitFor(() => {
+      const el = document.querySelector('#voucher-section-open') as HTMLElement | null;
+      if (!el) throw new Error('open not rendered yet');
+      return el;
+    });
+    fireEvent.change(within(open).getByRole('textbox', { name: 'Remarks' }), { target: { value: 'Dent on bumper' } });
+  };
+
+  it('an edit only saved on the phone: Preview PDF is disabled and says to connect', async () => {
+    m.submit.mockResolvedValue({ status: 'queued' });
+    setForm(voucher());
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Preview PDF' })).toBeEnabled();
+    await editOpenRemarks();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview PDF' })).toBeDisabled(), { timeout: 2000 });
+    expect(screen.getByText('Connect to preview the PDF.')).toBeInTheDocument();
+  });
+
+  it('a failed save: Preview PDF is disabled (the save error already says why)', async () => {
+    const { MobileApiError } = await import('@/lib/mobile/client');
+    m.submit.mockRejectedValue(new MobileApiError('Could not save — server error', 500));
+    setForm(voucher());
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Preview PDF' })).toBeEnabled();
+    await editOpenRemarks();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview PDF' })).toBeDisabled(), { timeout: 2000 });
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save — server error');
+  });
+});
+
 describe('never share a PDF missing a stage the customer signed', () => {
   const held = () => {
     expect(screen.queryByRole('button', { name: 'Email' })).toBeNull();

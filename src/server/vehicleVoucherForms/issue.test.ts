@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
-import { issueFileName, pendingStageKeys, signedStageKeys } from './issue';
+import { issueFileName, looksLikeCompletePdf, pendingStageKeys, signedStageKeys } from './issue';
 import { VOUCHER_PDF_URL } from './sendCopy';
 
 const sig = (slotKey: string, signedAt = '2026-11-17T09:00:00', sha256?: string): VoucherSignature => ({
@@ -49,5 +49,25 @@ describe('signed / pending stages', () => {
     expect(pendingStageKeys(t, [sig('open-hirer')])).toEqual(['close']);
     expect(pendingStageKeys(t, [sig('open-hirer'), sig('close-hirer')])).toEqual([]);
     expect(signedStageKeys(t, [sig('close-hirer'), sig('open-hirer')])).toEqual(['open', 'close']);
+  });
+});
+
+describe('looksLikeCompletePdf — may an already-stored file be reused?', () => {
+  const pdf = (body: string) => Buffer.from(body);
+
+  it('a file that starts with %PDF- and ends with %%EOF is complete', () => {
+    expect(looksLikeCompletePdf(pdf('%PDF-1.7\nbody\n%%EOF\n'))).toBe(true);
+    expect(looksLikeCompletePdf(pdf('%PDF-1.4\nbody\n%%EOF'))).toBe(true);
+  });
+
+  it('a file cut short, not a PDF, or empty is not', () => {
+    expect(looksLikeCompletePdf(pdf('%PDF-1.7\nbody, then the write stopped'))).toBe(false);
+    expect(looksLikeCompletePdf(pdf('<html>not found</html>%%EOF'))).toBe(false);
+    expect(looksLikeCompletePdf(Buffer.alloc(0))).toBe(false);
+  });
+
+  it('%%EOF only counts in the last 1 KB (an earlier revision’s marker is not the end)', () => {
+    expect(looksLikeCompletePdf(pdf(`%PDF-1.7\n%%EOF\n${'x'.repeat(2048)}`))).toBe(false);
+    expect(looksLikeCompletePdf(pdf(`%PDF-1.7\n${'x'.repeat(2048)}\n%%EOF\n`))).toBe(true);
   });
 });

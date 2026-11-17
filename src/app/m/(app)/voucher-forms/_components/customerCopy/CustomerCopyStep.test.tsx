@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';
 import CustomerCopyStep from './CustomerCopyStep';
-import { canSend, emailErrors, recipients, sendErrorMessage, sentLine, sharedLine } from './customerCopyModel';
+import { canSend, earlierSentLine, emailErrors, recipients, sendErrorMessage, sentLine, sentStampState, sharedLine } from './customerCopyModel';
 import { canShareFile, shareOrDownload } from './sharePdf';
 
 const post = vi.fn();
@@ -57,6 +57,32 @@ describe('customerCopyModel', () => {
   it('formats the shared line — never "sent"', () => {
     expect(sharedLine(null)).toBe('');
     expect(sharedLine('2026-10-21T06:05:00Z')).toBe('Shared from this phone at 14:05');
+  });
+});
+
+describe('sentStampState — is the "Sent to …" stamp for the stages signed now?', () => {
+  const stamp = { sentTo: ['lim@acme.sg'], sentAt: '2026-11-17T06:05:00Z' };
+  const signed = (...at: string[]) => at.map((signedAt, i) => ({ slotKey: `s${i}`, signedAt }));
+
+  it('current when sent at or after the newest signature', () => {
+    expect(sentStampState(stamp, signed('2026-11-17T02:00:00Z'))).toEqual({ sent: stamp, earlier: null });
+    expect(sentStampState(stamp, signed('2026-11-17T02:00:00Z', '2026-11-17T06:05:00Z'))).toEqual({ sent: stamp, earlier: null });
+  });
+
+  it('an earlier copy once a stage is signed after it was sent', () => {
+    expect(sentStampState(stamp, signed('2026-11-17T02:00:00Z', '2026-11-20T03:00:00Z'))).toEqual({ sent: null, earlier: stamp });
+    expect(sentStampState({ sentTo: ['lim@acme.sg'], sentAt: null }, signed('2026-11-17T02:00:00Z'))).toEqual({ sent: null, earlier: { sentTo: ['lim@acme.sg'], sentAt: null } });
+  });
+
+  it('nothing sent: neither; no signatures: a stamp counts as current', () => {
+    expect(sentStampState(null, signed('2026-11-17T02:00:00Z'))).toEqual({ sent: null, earlier: null });
+    expect(sentStampState({ sentTo: [], sentAt: null }, [])).toEqual({ sent: null, earlier: null });
+    expect(sentStampState(stamp, [])).toEqual({ sent: stamp, earlier: null });
+  });
+
+  it('words the earlier copy quietly', () => {
+    expect(earlierSentLine(stamp)).toBe('Earlier copy sent to lim@acme.sg at 14:05.');
+    expect(earlierSentLine({ sentTo: ['a@x.sg', 'b@y.sg'], sentAt: null })).toBe('Earlier copy sent to a@x.sg, b@y.sg.');
   });
 });
 
@@ -179,6 +205,27 @@ describe('CustomerCopyStep', () => {
     expect(screen.getByRole('button', { name: 'Email' })).toBeInTheDocument();
   });
 
+  it('a copy sent before the newest signature: the Email form shows, with one quiet line about the earlier copy', async () => {
+    renderStep({
+      initialSent: { sentTo: ['lim@acme.sg'], sentAt: '2026-10-21T06:05:00Z' },
+      signatures: [{ signedAt: '2026-10-21T02:00:00Z' }, { signedAt: '2026-10-24T03:00:00Z' }],
+    });
+    expect(screen.getByText('Earlier copy sent to lim@acme.sg at 14:05.')).toBeInTheDocument();
+    expect(screen.queryByText('Sent to lim@acme.sg at 14:05')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    await fillReady();
+    expect(screen.getByRole('button', { name: 'Email' })).toBeEnabled();
+  });
+
+  it('a copy sent after the newest signature keeps the sent banner', () => {
+    renderStep({
+      initialSent: { sentTo: ['lim@acme.sg'], sentAt: '2026-10-21T06:05:00Z' },
+      signatures: [{ signedAt: '2026-10-21T02:00:00Z' }],
+    });
+    expect(screen.getByText('Sent to lim@acme.sg at 14:05')).toBeInTheDocument();
+    expect(screen.queryByText(/Earlier copy/)).toBeNull();
+  });
+
   it('skip records a reason (UI only) and can be undone; the reasons are unchanged', () => {
     renderStep();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
@@ -212,7 +259,7 @@ describe('CustomerCopyStep — WhatsApp', () => {
       fireEvent.click(screen.getByRole('button', { name: 'WhatsApp' }));
     });
     expect(await screen.findByText('Shared from this phone at 14:05')).toBeInTheDocument();
-    expect(globalThis.fetch).toHaveBeenCalledWith('/api/mobile/voucher-forms/42/pdf', { headers: { Authorization: 'Bearer tok' } });
+    expect(globalThis.fetch).toHaveBeenCalledWith('/api/mobile/voucher-forms/42/pdf?current=1', { headers: { Authorization: 'Bearer tok' } });
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'VF-000042' }));
     expect(document.body.textContent).not.toMatch(/\bsent\b/i);
   });
@@ -239,6 +286,55 @@ describe('CustomerCopyStep — WhatsApp', () => {
     });
     expect(await screen.findByText('PDF downloaded — attach it in WhatsApp.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bsent\b/i);
+  });
+});
+
+describe('CustomerCopyStep — WhatsApp with a PDF behind its signatures (409 PDF_OUT_OF_DATE)', () => {
+  const BEHIND = 'This voucher has a newer signature. Open it again to refresh the PDF, then send.';
+  const behind = () => new Response(JSON.stringify({ success: false, error: BEHIND, code: 'PDF_OUT_OF_DATE' }), { status: 409 });
+  const pdf = () => new Response(new Blob(['%PDF']), { status: 200 });
+  const share = vi.fn(async () => undefined);
+  const fetches = () => vi.mocked(globalThis.fetch).mock.calls.map((c) => c[0]);
+  beforeEach(() => {
+    Object.assign(navigator, { share, canShare: () => true });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'canShare');
+  });
+  const tapWhatsApp = async () => {
+    renderStep();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'WhatsApp' }));
+    });
+  };
+
+  it('re-issues the PDF once, fetches it once more, then shares', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValueOnce(behind()).mockResolvedValueOnce(pdf()) as typeof fetch;
+    post.mockResolvedValueOnce({ pdfUrl: '/uploads/voucher-forms/42/b.pdf', final: false });
+    await tapWhatsApp();
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls).toEqual([['/api/mobile/voucher-forms/42/generate', {}]]);
+    expect(fetches()).toEqual(['/api/mobile/voucher-forms/42/pdf?current=1', '/api/mobile/voucher-forms/42/pdf?current=1']);
+  });
+
+  it('a failed re-issue shows its server message and shares nothing', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValueOnce(behind()) as typeof fetch;
+    post.mockRejectedValueOnce(new MobileApiError('Readings are missing for Close rental — open the voucher and complete them.', 409, 'STAGE_INCOMPLETE'));
+    await tapWhatsApp();
+    expect(await screen.findByText('Readings are missing for Close rental — open the voucher and complete them.')).toBeInTheDocument();
+    expect(share).not.toHaveBeenCalled();
+    expect(fetches()).toHaveLength(1);
+  });
+
+  it('a retry that is still behind shows the server message — no loop, nothing shared', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValueOnce(behind()).mockResolvedValueOnce(behind()) as typeof fetch;
+    post.mockResolvedValueOnce({ pdfUrl: '/uploads/voucher-forms/42/b.pdf', final: false });
+    await tapWhatsApp();
+    expect(await screen.findByText(BEHIND)).toBeInTheDocument();
+    expect(share).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(fetches()).toHaveLength(2);
   });
 });
 

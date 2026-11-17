@@ -95,6 +95,18 @@ describe('PreviewPdfButton', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('A signature image no longer matches what was signed.');
   });
 
+  it('held by the page (an edit only saved on the phone): disabled, with the reason it is given', () => {
+    render(<PreviewPdfButton voucherId={42} voucherNo="VF-000042" beforeFetch={async () => undefined} disabled disabledReason="Connect to preview the PDF." />);
+    expect(screen.getByRole('button', { name: 'Preview PDF' })).toBeDisabled();
+    expect(screen.getByText('Connect to preview the PDF.')).toBeInTheDocument();
+  });
+
+  it('offline and held: the reason shows once', () => {
+    setOnline(false);
+    render(<PreviewPdfButton voucherId={42} voucherNo="VF-000042" beforeFetch={async () => undefined} disabled disabledReason="Connect to preview the PDF." />);
+    expect(screen.getAllByText('Connect to preview the PDF.')).toHaveLength(1);
+  });
+
   it('offline: disabled, says to connect, opens nothing', () => {
     setOnline(false);
     render(<PreviewPdfButton voucherId={42} voucherNo="VF-000042" beforeFetch={async () => undefined} />);

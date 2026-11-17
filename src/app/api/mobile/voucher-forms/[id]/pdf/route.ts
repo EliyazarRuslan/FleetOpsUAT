@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
-import { isIssuedPdfOf } from '@/server/vehicleVoucherForms/pdfUrl';
+import { draftPdfIsBehind, isIssuedPdfOf, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
 
 /**
@@ -18,7 +19,14 @@ import { resolveServedBytes } from '@/server/sharepoint/serve';
  *
  * When SharePoint-primary storage is enabled, bytes come from Graph via the
  * fc_sharepoint_files mapping; otherwise (or for legacy rows) disk fallback.
+ *
+ * `?current=1` (the WhatsApp share path) refuses a DRAFT whose stored PDF is
+ * behind its signatures — 409 PDF_OUT_OF_DATE, as the send route does — so
+ * the customer never gets a copy that shows a signed stage as pending; the
+ * answer is never cached. Without it (the CCR's own View PDF) the stored PDF
+ * is served as is. Ownership is checked first either way (non-owner → 404).
  */
+const querySchema = z.object({ current: z.literal('1').optional() });
 
 export async function GET(
   request: NextRequest,
@@ -34,6 +42,11 @@ export async function GET(
     if (id === null) {
       return NextResponse.json({ success: false, error: 'Invalid voucher id' }, { status: 400 });
     }
+    const query = querySchema.safeParse({ current: request.nextUrl.searchParams.get('current') ?? undefined });
+    if (!query.success) {
+      return NextResponse.json({ success: false, error: 'Invalid query' }, { status: 400 });
+    }
+    const currentOnly = query.data.current === '1';
 
     const found = await getVoucherFormWithOwner(id);
     if (!found || found.createdByMobileUser !== mobileUser.id) {
@@ -51,6 +64,13 @@ export async function GET(
       );
     }
 
+    if (currentOnly && draftPdfIsBehind(form)) {
+      return NextResponse.json(
+        { success: false, error: PDF_OUT_OF_DATE.message, code: PDF_OUT_OF_DATE.code },
+        { status: 409 },
+      );
+    }
+
     const resolved = await resolveServedBytes({ appUrl: pdfUrl });
     if (!resolved) {
       return NextResponse.json(
@@ -63,7 +83,7 @@ export async function GET(
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename="${form.voucherNo}.pdf"`,
-        'Cache-Control': 'private, max-age=3600',
+        'Cache-Control': currentOnly ? 'private, no-store' : 'private, max-age=3600',
       },
     });
   } catch (error) {
