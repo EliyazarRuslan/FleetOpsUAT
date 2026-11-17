@@ -252,6 +252,21 @@ describe('addSignature — per-leg lock', () => {
     expect(m.events.filter((e) => e.startsWith('carry'))).toEqual([]);
   });
 
+  it('two legs locking in one sign lock their condition rows one at a time, in leg order, and audit both', async () => {
+    // close-hirer already on the voucher (its leg not yet locked); signing open-hirer completes both legs.
+    m.voucher = voucher({ signatures: JSON.stringify([SIG('close-hirer')]) });
+    await addSignature(7, SIG('open-hirer'), ACTOR);
+    expect(Object.keys(locks()).sort()).toEqual(['close', 'details', 'open']);
+    const lockOrder = m.calls.filter((c) => c.sql.includes('IF OBJECT_ID')).map((c) => c.inputs.section_key);
+    expect(lockOrder).toEqual(['open', 'close']);
+    expect(m.conds.map((c) => c.locked_at)).toEqual(['now', 'now']);
+    expect(m.conditionAudit.mock.calls.map((c) => (c[2] as { sectionKey: string; conditionId: string })))
+      .toEqual([
+        { conditionId: 'cond-open', voucherId: 7, sectionKey: 'open' },
+        { conditionId: 'cond-close', voucherId: 7, sectionKey: 'close' },
+      ]);
+  });
+
   it('a stage without a condition spec locks with no condition row and no CONDITION_LOCK audit', async () => {
     m.voucher = voucher({ voucher_type: 'inline-optional' });
     m.conds = [];

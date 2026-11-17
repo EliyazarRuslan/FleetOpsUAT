@@ -3,7 +3,9 @@ import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import {
   canAddJobTypeRow,
   deriveJobFlags,
+  deriveMileageModes,
   deriveVisitFlags,
+  detailingHomePath,
   recoveryOtAutoStartDue,
   type JobFlagsInput,
 } from './detailingFormFlags';
@@ -163,6 +165,31 @@ describe('canAddJobTypeRow', () => {
     expect(canAddJobTypeRow([''])).toBe(false);
     expect(canAddJobTypeRow(['Servicing'])).toBe(true);
     expect(canAddJobTypeRow(['Servicing', ''])).toBe(false);
+  });
+});
+
+describe('detailingHomePath', () => {
+  it.each([
+    ['/m/recoveries/job', '/m/recoveries'],
+    ['/m/recoveries', '/m/recoveries'],
+    ['/m/assignments/detailing', '/m/assignments'],
+    ['/m/other', '/m/assignments'],
+  ])('%s → %s', (pathname, home) => {
+    expect(detailingHomePath(pathname)).toBe(home);
+  });
+});
+
+describe('deriveMileageModes', () => {
+  const base = { notStarted: true, isRecoveryLane: false, fieldsLocked: false, reviewMode: false };
+  it.each([
+    ['unstarted, normal lane', base, { mileageRequired: true, mileageTyped: false }],
+    ['started, normal lane', { ...base, notStarted: false }, { mileageRequired: false, mileageTyped: false }],
+    ['unstarted, recovery lane', { ...base, isRecoveryLane: true }, { mileageRequired: false, mileageTyped: true }],
+    ['recovery lane, fields locked', { ...base, isRecoveryLane: true, fieldsLocked: true }, { mileageRequired: false, mileageTyped: false }],
+    ['recovery lane, review mode', { ...base, isRecoveryLane: true, reviewMode: true }, { mileageRequired: false, mileageTyped: false }],
+    ['started recovery lane, unlocked', { ...base, notStarted: false, isRecoveryLane: true }, { mileageRequired: false, mileageTyped: true }],
+  ])('%s', (_label, input, expected) => {
+    expect(deriveMileageModes(input)).toEqual(expected);
   });
 });
 

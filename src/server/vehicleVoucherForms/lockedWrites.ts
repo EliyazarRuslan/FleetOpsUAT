@@ -187,12 +187,7 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
 
   // Only signing stages carry a condition capture; `details` locks with them but has none.
   const signingKeys = new Set(templateFor(form).sections.filter((s) => s.signatures.length > 0).map((s) => s.key));
-  const lockedConditions: LockedCondition[] = [];
-  for (const key of newlyLocked.filter((k) => signingKeys.has(k))) {
-    if (await lockSection(exec(), id, key)) {
-      lockedConditions.push({ sectionKey: key, conditionId: await conditionIdOf(exec, id, key) });
-    }
-  }
+  const lockedConditions = await lockConditionsInOrder(exec, id, newlyLocked.filter((k) => signingKeys.has(k)));
   await carryIntoNextLegs(exec, form, newlyLocked, nextLocks);
 
   const result = await exec()
@@ -210,6 +205,21 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
   const updated = result.recordset[0];
   if (!updated) throw new Error(`voucher ${id} left DRAFT under its own row lock`);
   return { form: mapRow(updated), newlyLocked, lockedConditions };
+}
+
+/**
+ * Lock each section's condition row, one after another in `keys` order — they
+ * share the sign's mssql transaction connection and the global lock order, so
+ * they never run concurrently. Stops at the first failure (the transaction
+ * rolls back). Returns the rows this call actually locked.
+ */
+async function lockConditionsInOrder(exec: Exec, id: number, keys: readonly string[]): Promise<LockedCondition[]> {
+  if (keys.length === 0) return [];
+  const [key, ...rest] = keys;
+  const head: LockedCondition[] = (await lockSection(exec(), id, key))
+    ? [{ sectionKey: key, conditionId: await conditionIdOf(exec, id, key) }]
+    : [];
+  return [...head, ...(await lockConditionsInOrder(exec, id, rest))];
 }
 
 /** The next leg's check-in (already autosaved, still empty) inherits each newly locked leg's damage. */

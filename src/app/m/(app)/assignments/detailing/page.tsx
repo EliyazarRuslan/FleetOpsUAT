@@ -17,7 +17,7 @@ import { formFromCard } from './_lib/formFromCard';
 import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
 import { loadDetailingCard } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
-import { deriveJobFlags, deriveVisitFlags, recoveryOtAutoStartDue } from './_lib/detailingFormFlags';
+import { deriveJobFlags, deriveMileageModes, deriveVisitFlags, detailingHomePath, recoveryOtAutoStartDue } from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
@@ -72,10 +72,8 @@ export default function DetailingFormPage() {
   // Record id lives in the query string (?id=) so both routes below are static
   // pages the service worker precaches — see src/lib/mobile/routes.ts.
   const assignmentId = searchParams.get('id') ?? '';
-  // This form is served on two routes: /m/assignments/detailing (Jobs
-  // tab) and its /m/recoveries/job alias (Recovery tab). Leaving the
-  // page must return to the tab it was opened from.
-  const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
+  // Leaving the page returns to the tab it was opened from — see detailingHomePath.
+  const homePath = detailingHomePath(pathname);
   const { user: mobileUser, logout } = useMobileAuth();
   const queryClient = useQueryClient();
 
@@ -502,11 +500,8 @@ export default function DetailingFormPage() {
     }
   }
 
-  // Every visit Start needs an odometer reading except on the recovery lane,
-  // where the SRT moves before reaching the vehicle.
-  const mileageRequired = notStarted && !isRecoveryLane;
-  // …so on that lane the SRT types Current Mileage into the Vehicle section.
-  const mileageTyped = isRecoveryLane && !fieldsLocked && !reviewMode;
+  // Start-sheet reading required vs typed Current Mileage — see deriveMileageModes.
+  const { mileageRequired, mileageTyped } = deriveMileageModes({ notStarted, isRecoveryLane, fieldsLocked, reviewMode });
   /** The typed recovery-lane reading; flags the form when it doesn't parse. */
   function checkTypedMileage(): { ok: boolean; km: number | null } {
     const typed = mileageTyped ? mileage.checkTyped() : { ok: true, km: null };
