@@ -7,10 +7,12 @@
 //   A (online rental):  picker (three forms) → Short-Term Rental, manual → "Passenger or
 //                commercial?" → Passenger. Details → Open (All OK, key set Qty 2, camera Front,
 //                readings, acknowledgement) → sign Hirer → sheet "Open rental signed": View PDF
-//                prints Close as pending; Email says the mailer is not set up; WhatsApp falls
-//                back to a download (no share sheet in headless Chromium) → Continue → Close
-//                starts from Open's answers (copy note) → Preview PDF (no-store, DRAFT
-//                watermark, nothing stored) → sign → "Voucher generated", SIGNED, no pending line.
+//                prints Close as pending; Email says the mailer is not set up; WhatsApp asks for
+//                the PDF with current=1 and falls back to a download (no share sheet in headless
+//                Chromium) → Continue → Close starts from Open's answers (copy note) with its date
+//                and time still blank (also after a reload) → the first Close edit dates it →
+//                Preview PDF (private, no-store, DRAFT watermark, nothing stored) → sign →
+//                "Voucher generated", SIGNED, no pending line.
 //   B (offline rental): Open signed online; Close signed with the network off → sheet
 //                "Signed — will sync" with no PDF / Email / WhatsApp, and the editor holds the
 //                customer copy → back online → voucher SIGNED with a PDF; Email / WhatsApp offered.
@@ -19,7 +21,8 @@
 //                repl-out signed first → sheet "Form 2 · Replacement vehicle · Check-out signed",
 //                its PDF prints three pending stages; WhatsApp through a stubbed share sheet →
 //                "Shared from this phone at HH:mm"; then the other three stages → final sheet.
-// Executed 2026-11-17 against the dev DB (GBWH03V): 3 of 3 passed, purge left zero rows.
+// Executed 2026-11-17 against the dev DB (GBWH03V): 3 of 3 passed, purge left zero rows;
+// re-run after the final fix wave (Close dated on its first edit, WhatsApp current=1): 3 of 3.
 // NOT covered: the eight walk-around photos on Close rental (damage-billing flag is off in the
 // harness; the run reports it as an annotation), the real OS share sheet, camera capture.
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
@@ -288,8 +291,9 @@ async function completeOpen(page: Page, odometer: string, fuel: string): Promise
 }
 
 /**
- * Close rental: it starts from Open's answers (and the clock), so only what is
- * different is changed — one item gone: Jack, wrench & tools → No.
+ * Close rental: it starts from Open's answers (dated by the CCR's first edit,
+ * not by the copy), so only what is different is changed — one item gone:
+ * Jack, wrench & tools → No.
  */
 async function completeClose(page: Page, odometer: string, fuel: string, opts: { missing: boolean }): Promise<void> {
   const close = stage(page, 'close');
@@ -313,6 +317,13 @@ async function completeClose(page: Page, odometer: string, fuel: string, opts: {
   await confirmReadings(cond);
   await tick(close, CLOSE_ACK);
   await waitSaved(cond);
+}
+
+/** Close rental's date and time are blank: the copy from Open never dates it. */
+async function expectCloseUndated(page: Page): Promise<void> {
+  const close = stage(page, 'close');
+  await expect(close.getByLabel('Date in', { exact: true })).toHaveValue('');
+  await expect(close.getByLabel('Time in', { exact: true })).toHaveValue('');
 }
 
 /** One exchange stage, answered. `plate` only on the two that name a vehicle (cust-in, repl-out). */
@@ -420,8 +431,14 @@ test('A — rental online: three-form picker, PDF after Open, customer copy, Clo
   await interim.getByRole('textbox', { name: 'Customer email' }).fill('e2e-customer@e2e.invalid');
   await interim.getByRole('button', { name: 'Email', exact: true }).click();
   await expect(interim.getByRole('alert')).toHaveText('Email isn’t set up — use WhatsApp instead.');
+  // WhatsApp asks only for a PDF that shows every signature (the server refuses one that is behind).
+  const pdfPath = `/api/mobile/voucher-forms/${id}/pdf`;
   const [download] = await Promise.all([
     page.waitForEvent('download'),
+    page.waitForRequest((req) => {
+      const url = new URL(req.url());
+      return url.pathname === pdfPath && url.searchParams.get('current') === '1';
+    }),
     interim.getByRole('button', { name: 'WhatsApp', exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.pdf$/);
@@ -429,18 +446,28 @@ test('A — rental online: three-form picker, PDF after Open, customer copy, Clo
   await shots(page, 'a1-sheet-interim');
   await continueFrom(interim);
 
-  // ── Continue → Close is active and starts from Open's answers ──
+  // ── Continue → Close is active and starts from Open's answers — but is not dated at handover ──
   expect((await voucherDb(id)).status).toBe('DRAFT');
   await expect(stage(page, 'details').getByText('Signed — locked.')).toBeVisible();
   await expect(stage(page, 'open').getByText('Signed — locked.')).toBeVisible();
   await expect(stage(page, 'close').getByText(COPIED_NOTE)).toBeVisible();
+  await expectCloseUndated(page);
   await expect(page.getByRole('button', { name: 'Issue PDF' })).toHaveCount(0);
   await expect(editorCopy(page).getByRole('button', { name: 'WhatsApp', exact: true })).toBeVisible(); // the interim PDF is current
   // The copy is a normal answer: it reaches the server before the reload.
   await expect.poll(() => savedAnswer(id, 'close.remoteKeySet'), { timeout: 30_000 }).toBe('Qty 2');
+  expect(await savedAnswer(id, 'close.date')).toBeUndefined(); // the copy saved no date or time
+  expect(await savedAnswer(id, 'close.time')).toBeUndefined();
   await page.reload();
   await openStage(page, 'close');
   await expect(stage(page, 'close').getByText('Signed — locked.')).toHaveCount(0);
+  // A later visit with Close untouched: still undated, and the note still shows.
+  await expect(stage(page, 'close').getByText(COPIED_NOTE)).toBeVisible();
+  await expectCloseUndated(page);
+  // The CCR's first edit in Close dates it (the car is back now).
+  await stage(page, 'close').getByRole('textbox', { name: 'Remarks', exact: true }).fill('Returned at the depot');
+  await expect(stage(page, 'close').getByLabel('Date in', { exact: true })).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(stage(page, 'close').getByLabel('Time in', { exact: true })).toHaveValue(/^\d{2}:\d{2}$/);
   await completeClose(page, '12250', '1/2', { missing: true });
   await expect(conditionOf(stage(page, 'close'))).toContainText('−2/8'); // fuel lower than at open
 
@@ -452,8 +479,10 @@ test('A — rental online: three-form picker, PDF after Open, customer copy, Clo
   expect(preview.status).toBe(200);
   expect(preview.headers['content-type']).toBe('application/pdf');
   // The route sends `no-store`; next.config's document rule answers every non-static path with
-  // `private, no-cache, no-store, must-revalidate`. Either way the preview must carry no-store.
-  expect((preview.headers['cache-control'] ?? '').split(',').map((d) => d.trim())).toContain('no-store');
+  // `private, no-cache, no-store, must-revalidate`, which is what arrives. It must be private and no-store.
+  const directives = (preview.headers['cache-control'] ?? '').split(',').map((d) => d.trim());
+  expect(directives).toContain('no-store');
+  expect(directives).toContain('private');
   const previewPdf = preview.body;
   expect(previewPdf.subarray(0, 5).toString()).toBe('%PDF-');
   fs.writeFileSync(path.join(PDFS, `a-preview-close-${state.run}.pdf`), previewPdf);
