@@ -67,6 +67,12 @@ export async function createVoucherForm(
 export interface VoucherFormWithOwner {
   form: VehicleVoucherForm;
   createdByMobileUser: string | null;
+  /**
+   * The `signatures` column exactly as stored — the snapshot a guarded write
+   * ({@link setInterimPdf}) compares, since re-serialising the parsed list
+   * need not reproduce older rows byte-for-byte.
+   */
+  signaturesText: string | null;
 }
 
 export async function getVoucherFormWithOwner(
@@ -82,7 +88,7 @@ export async function getVoucherFormWithOwner(
 
   const row = result.recordset[0];
   if (!row) return null;
-  return { form: mapRow(row), createdByMobileUser: row.created_by_mobile_user };
+  return { form: mapRow(row), createdByMobileUser: row.created_by_mobile_user, signaturesText: row.signatures };
 }
 
 export async function getVoucherForm(id: number): Promise<VehicleVoucherForm | null> {
@@ -156,12 +162,15 @@ export async function finalizeVoucher(
 
 /**
  * Point a DRAFT at the PDF issued for its signed stages so far; the voucher
- * stays DRAFT (only {@link finalizeVoucher} signs it). Null when the voucher is
- * missing or no longer a draft.
+ * stays DRAFT (only {@link finalizeVoucher} signs it). Guarded on the exact
+ * stored `signatures` text the PDF was rendered from, so an issue for an older
+ * set can never land after one for a newer set. Null when the voucher is
+ * missing, no longer a draft, or its signatures changed meanwhile (re-read).
  */
 export async function setInterimPdf(
   id: number,
   pdfUrl: string,
+  signaturesText: string | null,
 ): Promise<VehicleVoucherForm | null> {
   if (!UPLOAD_PATH.test(pdfUrl)) {
     throw new Error('PDF URL must be an /uploads/ path');
@@ -172,12 +181,14 @@ export async function setInterimPdf(
     .request()
     .input('id', sql.Int, id)
     .input('pdf_url', sql.NVarChar(500), pdfUrl)
+    .input('signatures', sql.NVarChar(sql.MAX), signaturesText)
     .query<VoucherRow>(`
       ${RETURNING.declare}
       UPDATE fc_vehicle_voucher_forms
       SET pdf_url = @pdf_url, updated_at = GETDATE()
       ${RETURNING.output}
-      WHERE id = @id AND status = 'DRAFT';
+      WHERE id = @id AND status = 'DRAFT'
+        AND (signatures = @signatures OR (signatures IS NULL AND @signatures IS NULL));
       ${RETURNING.select}
     `);
 

@@ -12,7 +12,6 @@
  * earlier attempt that stopped before `pdf_url` was written) is reused, never
  * overwritten.
  */
-import { createHash } from 'node:crypto';
 import { completedSignatureSections, pendingSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { readingsMissingAtIssueMessage, STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
@@ -21,6 +20,7 @@ import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { putUpload, readUploadByAppUrl } from '@/server/sharepoint/store';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 import { attachVoucherPdfToJob } from './attach';
+import { issueFileName } from './pdfUrl';
 import { renderVoucherPdf } from './pdf';
 import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from './signatureIntegrity';
 import { stagesMissingReadings } from './stageSignGate';
@@ -44,6 +44,8 @@ export interface IssueVoucherArgs {
    * issuing: it queued the generate behind every signature, so wait for all.
    */
   expectSlots?: readonly string[];
+  /** The `signatures` column exactly as read with `form` — the interim write is guarded on it. */
+  signaturesText: string | null;
 }
 
 const VOUCHER_LOCKED: IssueOutcome = { kind: 'refused', status: 409, error: 'Voucher cannot be generated', code: 'VOUCHER_LOCKED' };
@@ -59,18 +61,8 @@ export function pendingStageKeys(template: VoucherTemplate, signatures: readonly
   return pendingSignatureSections(template, signatures);
 }
 
-/**
- * `<uuid-shaped>.pdf` from SHA-256 of the voucher id and, per signature sorted
- * by slot, the slot, its signing time and its image hash (url when unhashed).
- * Same signatures → same name; any added or changed signature → a new one.
- */
-export function issueFileName(voucherId: number, signatures: readonly VoucherSignature[]): string {
-  const identity = [...signatures]
-    .sort((a, b) => (a.slotKey < b.slotKey ? -1 : a.slotKey > b.slotKey ? 1 : 0))
-    .map((s) => [s.slotKey, s.signedAt, s.sha256 ?? s.url]);
-  const hex = createHash('sha256').update(JSON.stringify([voucherId, identity])).digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}.pdf`;
-}
+/** The signature-derived file name — defined beside the url shape it must satisfy. */
+export { issueFileName } from './pdfUrl';
 
 /** Attachments that aren't pictures — the job column also carries voucher PDFs. */
 const NON_IMAGE = /\.pdf(?:$|\?)/i;
@@ -165,12 +157,24 @@ async function storeOnce(form: VehicleVoucherForm, relativeKey: string, appUrl: 
 }
 
 /** The voucher lost the DRAFT race (finalised or voided meanwhile): answer what it holds now. */
-async function settledElsewhere(id: number): Promise<IssueOutcome> {
+async function settledElsewhere(id: number, otherwise: IssueOutcome): Promise<IssueOutcome> {
   const latest = await getVoucherFormWithOwner(id);
   if (latest?.form.status === 'SIGNED' && latest.form.pdfUrl) {
     return { kind: 'issued', pdfUrl: latest.form.pdfUrl, final: true, voucher: latest.form };
   }
-  return VOUCHER_LOCKED;
+  return latest?.form.status === 'DRAFT' ? otherwise : VOUCHER_LOCKED;
+}
+
+/**
+ * The guarded interim write missed: the voucher was finalised / voided, or its
+ * signatures changed after this request read them (a newer sign landed). Re-read
+ * once and decide again on the fresh row; a second miss answers
+ * SIGNATURE_PENDING (retryable) — never a loop.
+ */
+async function retryOnFresh(args: IssueVoucherArgs): Promise<IssueOutcome> {
+  const latest = await getVoucherFormWithOwner(args.form.id);
+  if (!latest) return VOUCHER_LOCKED;
+  return issueOnce({ ...args, form: latest.form, signaturesText: latest.signaturesText }, false);
 }
 
 /**
@@ -180,9 +184,15 @@ async function settledElsewhere(id: number): Promise<IssueOutcome> {
  * SIGNATURE_PENDING; a signed stage without readings → STAGE_INCOMPLETE; the
  * voucher already on this signature set's interim PDF → it; else render
  * (signature check), store once, then finalise (nothing pending) or point the
- * draft at the interim PDF, and swap the job's attachment.
+ * draft at the interim PDF — guarded on the signatures it was rendered from,
+ * re-deciding once on a fresh read when that misses — and swap the job's
+ * attachment.
  */
 export async function issueVoucher(args: IssueVoucherArgs): Promise<IssueOutcome> {
+  return issueOnce(args, true);
+}
+
+async function issueOnce(args: IssueVoucherArgs, mayRetry: boolean): Promise<IssueOutcome> {
   const { form, template } = args;
   if (form.status === 'SIGNED' && form.pdfUrl) {
     return { kind: 'issued', pdfUrl: form.pdfUrl, final: true, voucher: form };
@@ -208,8 +218,13 @@ export async function issueVoucher(args: IssueVoucherArgs): Promise<IssueOutcome
   if (rendered.kind !== 'pdf') return rendered;
   const pdfUrl = await storeOnce(form, relativeKey, appUrl, rendered.pdf);
 
-  const written = final ? await finalizeVoucher(form.id, pdfUrl) : await setInterimPdf(form.id, pdfUrl);
-  if (!written) return settledElsewhere(form.id);
+  const written = final
+    ? await finalizeVoucher(form.id, pdfUrl)
+    : await setInterimPdf(form.id, pdfUrl, args.signaturesText);
+  if (!written) {
+    if (final) return settledElsewhere(form.id, VOUCHER_LOCKED);
+    return mayRetry ? retryOnFresh(args) : settledElsewhere(form.id, SIGNATURE_PENDING);
+  }
 
   await attachVoucherPdfToJob(written, form.pdfUrl);
   return { kind: 'issued', pdfUrl, final, voucher: written };

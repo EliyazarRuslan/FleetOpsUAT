@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
+
 /**
  * The one shape of a server-issued voucher PDF url:
  * `/uploads/voucher-forms/<voucher id>/<36 chars of [0-9a-f-]>.pdf` (the name
@@ -10,4 +13,22 @@ export const VOUCHER_PDF_URL = /^\/uploads\/voucher-forms\/(\d{1,10})\/([0-9a-f-
 export function isIssuedPdfOf(voucherId: number, url: string | null | undefined): url is string {
   const match = url ? VOUCHER_PDF_URL.exec(url) : null;
   return match !== null && Number(match[1]) === voucherId;
+}
+
+/**
+ * `<uuid-shaped>.pdf` from SHA-256 of the voucher id and, per signature sorted
+ * by slot, the slot, its signing time and its image hash (url when unhashed).
+ * Same signatures → same name; any added or changed signature → a new one.
+ */
+export function issueFileName(voucherId: number, signatures: readonly VoucherSignature[]): string {
+  const identity = [...signatures]
+    .sort((a, b) => (a.slotKey < b.slotKey ? -1 : a.slotKey > b.slotKey ? 1 : 0))
+    .map((s) => [s.slotKey, s.signedAt, s.sha256 ?? s.url]);
+  const hex = createHash('sha256').update(JSON.stringify([voucherId, identity])).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}.pdf`;
+}
+
+/** The url a PDF issued for exactly these signatures is stored under. */
+export function issuedPdfUrlFor(voucherId: number, signatures: readonly VoucherSignature[]): string {
+  return `/uploads/voucher-forms/${voucherId}/${issueFileName(voucherId, signatures)}`;
 }

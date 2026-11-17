@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { composeVoucherEmail, recordKindFor, recordReplyTo } from './sendCopy';
 
-const form = (over: Partial<{ voucherNo: string; vehicleNumber: string | null; signatures: { slotKey: string }[] }> = {}) => ({
-  voucherNo: 'VF-000042', vehicleNumber: 'SNB4821K', signatures: [], ...over,
+type FormOver = Partial<{ voucherNo: string; vehicleNumber: string | null; signatures: { slotKey: string }[]; status: string }>;
+const form = (over: FormOver = {}) => ({
+  voucherNo: 'VF-000042', vehicleNumber: 'SNB4821K', signatures: [], status: 'SIGNED', ...over,
 }) as never;
+const draft = (over: FormOver = {}) => form({ status: 'DRAFT', ...over });
 
 describe('recordKindFor', () => {
   const rental = getVoucherTemplate('rental-st-commercial');
@@ -77,7 +79,7 @@ describe('composeVoucherEmail — interim copy (a stage still to sign)', () => {
   });
 
   it('says which stage is signed and that the voucher is still in progress', () => {
-    const m = composeVoucherEmail(form({ signatures: [{ slotKey: 'open-hirer' }] }), rental);
+    const m = composeVoucherEmail(draft({ signatures: [{ slotKey: 'open-hirer' }] }), rental);
     expect(m.subject).toBe('Goldbell vehicle handover record — SNB4821K — Open rental signed (voucher in progress)');
     expect(m.text).toBe([
       'Dear Customer,', '',
@@ -94,15 +96,21 @@ describe('composeVoucherEmail — interim copy (a stage still to sign)', () => {
     expect(composeVoucherEmail(signed, rental).subject).toBe('Goldbell vehicle handover record — SNB4821K');
   });
 
+  it('a DRAFT is always an interim copy — even with every stage signed (its final PDF is not issued yet)', () => {
+    const m = composeVoucherEmail(draft({ signatures: [{ slotKey: 'open-hirer' }, { slotKey: 'close-hirer' }] }), rental);
+    expect(m.subject).toBe('Goldbell vehicle return record — SNB4821K — Open rental and Close rental signed (voucher in progress)');
+    expect(m.text).toContain('not complete yet');
+  });
+
   it('names several signed stages in template order', () => {
-    const m = composeVoucherEmail(form({ signatures: [{ slotKey: 'repl-out-customer' }, { slotKey: 'cust-in-customer' }] }), exchange);
+    const m = composeVoucherEmail(draft({ signatures: [{ slotKey: 'repl-out-customer' }, { slotKey: 'cust-in-customer' }] }), exchange);
     expect(m.subject).toBe(
       'Goldbell vehicle exchange record — SNB4821K — Form 1 · Customer vehicle · Check-in and Form 2 · Replacement vehicle · Check-out signed (voucher in progress)',
     );
   });
 
   it('keeps the subject one line and within 200 characters', () => {
-    const m = composeVoucherEmail(form({ vehicleNumber: 'SNB1\r\nBcc: x@y.z', signatures: [{ slotKey: 'cust-in-customer' }, { slotKey: 'cust-out-customer' }, { slotKey: 'repl-out-customer' }] }), exchange);
+    const m = composeVoucherEmail(draft({ vehicleNumber: 'SNB1\r\nBcc: x@y.z', signatures: [{ slotKey: 'cust-in-customer' }, { slotKey: 'cust-out-customer' }, { slotKey: 'repl-out-customer' }] }), exchange);
     expect(m.subject).not.toMatch(/[\r\n]/);
     expect(m.subject.length).toBeLessThanOrEqual(200);
     // Too long to name every stage: it counts them, and never loses "in progress".

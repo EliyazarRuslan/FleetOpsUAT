@@ -170,7 +170,8 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     new NextRequest('http://x/api/mobile/voucher-forms/7/generate', { method: 'POST', body: JSON.stringify(body) }),
     { params: Promise.resolve({ id: '7' }) },
   );
-  const as = (f: Record<string, unknown>) => m.found.mockResolvedValue({ form: f, createdByMobileUser: 'mu-1' });
+  const textOf = (f: Record<string, unknown>) => JSON.stringify(f.signatures ?? []);
+  const as = (f: Record<string, unknown>) => m.found.mockResolvedValue({ form: f, createdByMobileUser: 'mu-1', signaturesText: textOf(f) });
 
   beforeEach(() => {
     m.conditions.mockResolvedValue({});
@@ -232,7 +233,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set(['close']) });
     expect(m.put).toHaveBeenCalledTimes(1);
     expect(m.put.mock.calls[0][0]).toMatchObject({ relativeKey: `voucher-forms/7/${issueFileName(7, [OPEN])}`, category: 'voucher-forms' });
-    expect(m.setInterim).toHaveBeenCalledWith(7, openUrl);
+    expect(m.setInterim).toHaveBeenCalledWith(7, openUrl, JSON.stringify([OPEN]));
     expect(m.finalize).not.toHaveBeenCalled();
   });
 
@@ -254,7 +255,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     const second = await (await call()).json();
     expect(second.data.pdfUrl).toBe(first.data.pdfUrl);
     expect(m.put).toHaveBeenCalledTimes(1);
-    expect(m.setInterim.mock.calls).toEqual([[7, openUrl], [7, openUrl]]);
+    expect(m.setInterim.mock.calls).toEqual([[7, openUrl, JSON.stringify([OPEN])], [7, openUrl, JSON.stringify([OPEN])]]);
   });
 
   it('the file for this signature set is already stored (earlier attempt stopped before pointing at it): reused, never overwritten', async () => {
@@ -263,7 +264,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(res.status).toBe(200);
     expect(m.existing).toHaveBeenCalledWith(openUrl);
     expect(m.put).not.toHaveBeenCalled();
-    expect(m.setInterim).toHaveBeenCalledWith(7, openUrl);
+    expect(m.setInterim).toHaveBeenCalledWith(7, openUrl, JSON.stringify([OPEN]));
   });
 
   it('the existence check fails: 500 (retryable), nothing written over the file', async () => {
@@ -340,6 +341,39 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(res.status).toBe(200);
     expect((await res.json()).data).toMatchObject({ pdfUrl: bothUrl, final: true });
     expect(m.attach).not.toHaveBeenCalled();
+  });
+
+  describe('two interim issues racing (guarded on the signatures the PDF was issued for)', () => {
+    const exchange = { ...form, voucherType: 'exchange-passenger', jobId: 'job-1' };
+    const CIN = sig('cust-in-customer', '2026-11-17T09:00:00.000Z');
+    const COUT = sig('cust-out-customer', '2026-11-17T10:00:00.000Z');
+    const older = { ...exchange, signatures: [CIN] };
+    const newer = { ...exchange, signatures: [CIN, COUT] };
+    const newerUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN, COUT])}`;
+    const olderUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN])}`;
+
+    it('the older set loses the guarded write: re-reads once and issues for the signatures now stored', async () => {
+      m.found
+        .mockResolvedValueOnce({ form: older, createdByMobileUser: 'mu-1', signaturesText: textOf(older) })
+        .mockResolvedValueOnce({ form: newer, createdByMobileUser: 'mu-1', signaturesText: textOf(newer) });
+      m.setInterim.mockResolvedValueOnce(null).mockImplementationOnce(async (_id: number, pdfUrl: string) => ({ ...newer, pdfUrl }));
+      const res = await call();
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).toMatchObject({ pdfUrl: newerUrl, final: false });
+      expect(m.setInterim.mock.calls).toEqual([[7, olderUrl, textOf(older)], [7, newerUrl, textOf(newer)]]);
+      expect(m.attach).toHaveBeenCalledTimes(1);
+      expect(m.attach).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: newerUrl }), null);
+    });
+
+    it('loses twice: one retry only, then 409 SIGNATURE_PENDING (retryable) — no loop, no attach', async () => {
+      m.found.mockResolvedValue({ form: older, createdByMobileUser: 'mu-1', signaturesText: textOf(older) });
+      m.setInterim.mockResolvedValue(null);
+      const res = await call();
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe('SIGNATURE_PENDING');
+      expect(m.setInterim).toHaveBeenCalledTimes(2);
+      expect(m.attach).not.toHaveBeenCalled();
+    });
   });
 
   it('a voided voucher: 409 VOUCHER_LOCKED', async () => {

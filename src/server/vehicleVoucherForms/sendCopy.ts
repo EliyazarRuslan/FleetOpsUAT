@@ -10,7 +10,7 @@ import { sendMail, type SendMailResult } from '@/lib/mailer';
 import { logAudit } from '@/server/audit';
 import { escapeHtml } from '@/server/vendorPortal/notify';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
-import { completedSignatureSections, pendingSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
+import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { stageLabel } from '@/lib/vehicleVouchers/stages';
 import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 
@@ -50,23 +50,26 @@ function joinLabels(labels: readonly string[]): string {
   return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }
 
-type EmailForm = Pick<VehicleVoucherForm, 'voucherNo' | 'vehicleNumber' | 'signatures'> &
-  Partial<Pick<VehicleVoucherForm, 'status'>>;
+type EmailForm = Pick<VehicleVoucherForm, 'voucherNo' | 'vehicleNumber' | 'signatures' | 'status'>;
 
 /**
- * Labels of the signed stages of an interim copy — at least one stage signed
- * and a required one still unsigned. Null for the final copy: a SIGNED voucher,
- * or one with nothing left to sign (today's wording, unchanged).
+ * Labels of the signed stages of an interim copy — any voucher not SIGNED (its
+ * attached PDF is not the final one). Null for a SIGNED voucher: the final
+ * copy, today's wording unchanged.
  */
 function signedSoFar(template: VoucherTemplate, form: EmailForm): string[] | null {
   if (form.status === 'SIGNED') return null;
   const signed = new Set(completedSignatureSections(template, form.signatures));
-  if (signed.size === 0 || pendingSignatureSections(template, form.signatures).length === 0) return null;
   return template.sections.filter((s) => signed.has(s.key)).map((s) => oneLine(stageLabel(template, s)));
 }
 
+/** ", as signed so far: A and B" — empty when no stage is signed. */
+const soFar = (signed: readonly string[]): string =>
+  signed.length > 0 ? `, as signed so far: ${joinLabels(signed)}` : '';
+
 /** "<base> — <stages> signed (voucher in progress)", counting the stages when naming them would not fit. */
 function interimSubject(base: string, signed: readonly string[]): string {
+  if (signed.length === 0) return `${base.slice(0, SUBJECT_MAX - 24)} (voucher in progress)`;
   const suffix = 'signed (voucher in progress)';
   const named = `${base} — ${joinLabels(signed)} ${suffix}`;
   if (named.length <= SUBJECT_MAX) return named;
@@ -90,11 +93,11 @@ export function composeVoucherEmail(
   const intro = signed
     ? {
         text: [
-          `Please find attached the vehicle ${kind} record ${ref} for ${plate}, as signed so far: ${joinLabels(signed)}.`,
+          `Please find attached the vehicle ${kind} record ${ref} for ${plate}${soFar(signed)}.`,
           IN_PROGRESS,
         ],
         html: [
-          `<p>Please find attached the vehicle ${kind} record <strong>${escapeHtml(ref)}</strong> for ${escapeHtml(plate)}, as signed so far: ${escapeHtml(joinLabels(signed))}.</p>`,
+          `<p>Please find attached the vehicle ${kind} record <strong>${escapeHtml(ref)}</strong> for ${escapeHtml(plate)}${escapeHtml(soFar(signed))}.</p>`,
           `<p>${IN_PROGRESS}</p>`,
         ],
       }

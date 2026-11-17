@@ -179,12 +179,36 @@ describe('status-guarded mutations', () => {
 
 describe('setInterimPdf', () => {
   it('rejects a URL outside /uploads/', async () => {
-    await expect(setInterimPdf(42, 'javascript:alert(1)')).rejects.toThrow(/uploads/);
+    await expect(setInterimPdf(42, 'javascript:alert(1)', '[]')).rejects.toThrow(/uploads/);
     expect(m.query).not.toHaveBeenCalled();
   });
 
+  it('guards on the exact stored signatures text the PDF was issued for (parameterised)', async () => {
+    const inputs: Record<string, unknown> = {};
+    m.getPool.mockResolvedValue({
+      request: () => {
+        const r = { input: (n: string, _t: unknown, v: unknown) => { inputs[n] = v; return r; }, query: m.query };
+        return r;
+      },
+    });
+    await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', ROW.signatures);
+    const text = m.query.mock.calls[0][0] as string;
+    expect(text).toContain('signatures = @signatures');
+    expect(inputs).toMatchObject({ id: 42, pdf_url: '/uploads/voucher-forms/42/a.pdf', signatures: ROW.signatures });
+  });
+
+  it('a row whose signatures column is NULL matches only a NULL snapshot', async () => {
+    await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', null);
+    expect(m.query.mock.calls[0][0]).toMatch(/signatures IS NULL AND @signatures IS NULL/);
+  });
+
+  it('exposes the raw signatures text with the read (the snapshot a guarded write compares)', async () => {
+    const { getVoucherFormWithOwner } = await import('./store');
+    expect((await getVoucherFormWithOwner(42))?.signaturesText).toBe(ROW.signatures);
+  });
+
   it('sets pdf_url on a DRAFT only, leaves status and signed_at alone, returns the row', async () => {
-    const form = await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf');
+    const form = await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', ROW.signatures);
     const text = m.query.mock.calls[0][0] as string;
     expect(text).toMatch(/SET pdf_url = @pdf_url, updated_at = GETDATE\(\)/);
     expect(text).toContain("WHERE id = @id AND status = 'DRAFT'");
@@ -195,7 +219,7 @@ describe('setInterimPdf', () => {
 
   it('null when the voucher is no longer a draft', async () => {
     m.query.mockResolvedValueOnce({ recordset: [] });
-    expect(await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf')).toBeNull();
+    expect(await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', ROW.signatures)).toBeNull();
   });
 });
 

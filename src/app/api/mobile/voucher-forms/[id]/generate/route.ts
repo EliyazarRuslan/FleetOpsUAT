@@ -65,6 +65,7 @@ export async function POST(
       mobileUserId: mobileUser.id,
       awaitSignatures: body.data.awaitSignatures === true,
       expectSlots: body.data.expectSlots,
+      signaturesText: found.signaturesText,
     });
     if (outcome.kind === 'refused') {
       const { status, error, code, slots } = outcome;

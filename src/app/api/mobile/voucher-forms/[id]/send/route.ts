@@ -8,7 +8,7 @@ import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherFo
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { sendVoucherCopy } from '@/server/vehicleVoucherForms/sendCopy';
-import { isIssuedPdfOf } from '@/server/vehicleVoucherForms/pdfUrl';
+import { isIssuedPdfOf, issuedPdfUrlFor } from '@/server/vehicleVoucherForms/pdfUrl';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/send — email the customer a copy of the
@@ -17,12 +17,14 @@ import { isIssuedPdfOf } from '@/server/vehicleVoucherForms/pdfUrl';
  * in progress — see composeVoucherEmail).
  *
  * Body: { to: email[1..3], note?: ≤500 chars }. Someone else's voucher is 404;
- * no issued PDF (no stage signed yet) or VOID is 409 NOT_SIGNED; 10 sends per mobile user per hour (429); mailer
+ * no issued PDF (no stage signed yet) or VOID is 409 NOT_SIGNED; a draft whose
+ * PDF predates its latest signature is 409 PDF_OUT_OF_DATE; 10 sends per mobile user per hour (429); mailer
  * not configured is 503; a PDF over the 10 MB attachment cap is 413. Records
  * customer_email / sent_at / sent_to and audits VOUCHER_SENT (recipients only).
  * A voucher saved on a removed form is 409 FORM_RETIRED (its PDF still opens).
  */
 const SEND_LIMIT = { max: 10, windowMs: 60 * 60 * 1000 };
+const PDF_OUT_OF_DATE_MESSAGE = 'This voucher has a newer signature. Open it again to refresh the PDF, then send.';
 
 const bodySchema = z.strictObject({
   to: z.array(z.email().max(254)).min(1).max(3),
@@ -52,6 +54,11 @@ export async function POST(
     const pdfUrl = form.pdfUrl;
     if (form.status === 'VOID' || !isIssuedPdfOf(form.id, pdfUrl)) {
       return fail('Sign a stage first', 409, 'NOT_SIGNED');
+    }
+    // A draft's PDF must be the one issued for the signatures it holds now —
+    // else the email would describe stages the attachment shows as pending.
+    if (form.status === 'DRAFT' && pdfUrl !== issuedPdfUrlFor(form.id, form.signatures)) {
+      return fail(PDF_OUT_OF_DATE_MESSAGE, 409, 'PDF_OUT_OF_DATE');
     }
     const template = findTemplate(form.voucherType);
     if (!template) return formRetiredResponse();

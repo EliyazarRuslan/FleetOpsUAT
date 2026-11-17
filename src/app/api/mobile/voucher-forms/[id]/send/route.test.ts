@@ -38,6 +38,7 @@ vi.mock('@/lib/db', () => {
 });
 
 import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { issueFileName } from '@/server/vehicleVoucherForms/issue';
 import { POST } from './route';
 
 const PDF_URL = '/uploads/voucher-forms/42/0f8fad5b-d9cb-469f-a165-70867728950e.pdf';
@@ -122,20 +123,35 @@ describe('POST voucher send', () => {
     expect(m.sendMail).not.toHaveBeenCalled();
   });
 
+  const OPEN = { slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig/a.png', signedAt: '2026-11-17T09:00:00.000Z' };
+  const CLOSE = { slotKey: 'close-hirer', name: 'Tan', url: '/uploads/sig/b.png', signedAt: '2026-11-18T09:00:00.000Z' };
+  const OPEN_PDF = `/uploads/voucher-forms/42/${issueFileName(42, [OPEN])}`;
+
   it('a DRAFT with one signed stage sends its interim PDF, worded as in progress', async () => {
-    const draft = {
-      ...FORM, voucherType: 'rental-st-passenger', status: 'DRAFT',
-      signatures: [{ slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig/a.png', signedAt: '2026-11-17T09:00:00.000Z' }],
-    };
+    const draft = { ...FORM, voucherType: 'rental-st-passenger', status: 'DRAFT', signatures: [OPEN], pdfUrl: OPEN_PDF };
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: draft, createdByMobileUser: 'mu-1' });
     const res = await POST(req(OK_BODY), params());
     expect(res.status).toBe(200);
-    expect(m.resolveServedBytes).toHaveBeenCalledWith({ appUrl: PDF_URL });
+    expect(m.resolveServedBytes).toHaveBeenCalledWith({ appUrl: OPEN_PDF });
     const mail = m.sendMail.mock.calls[0][0];
     expect(mail.subject).toBe('Goldbell vehicle handover record — SNB4821K — Open rental signed (voucher in progress)');
     expect(mail.text).toContain('not complete yet');
     expect(mail.text).not.toMatch(/\bcomplete record\b|fully signed/i);
     expect(m.logAudit.mock.calls[0][0]).toMatchObject({ fieldName: 'VOUCHER_SENT', newValue: JSON.stringify({ to: ['ops@acme.com'] }) });
+  });
+
+  it('a DRAFT whose PDF predates a newer signature: 409 PDF_OUT_OF_DATE, nothing sent', async () => {
+    const draft = { ...FORM, voucherType: 'rental-st-passenger', status: 'DRAFT', signatures: [OPEN, CLOSE], pdfUrl: OPEN_PDF };
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: draft, createdByMobileUser: 'mu-1' });
+    const res = await POST(req(OK_BODY), params());
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false, code: 'PDF_OUT_OF_DATE',
+      error: 'This voucher has a newer signature. Open it again to refresh the PDF, then send.',
+    });
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
+    expect(m.sendMail).not.toHaveBeenCalled();
   });
 
   it('429 over the hourly limit', async () => {
