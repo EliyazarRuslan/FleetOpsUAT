@@ -32,6 +32,15 @@ describe('conditionApi', () => {
     expect(startState(section({ condition }), prefill, draft, newId).readings.odometerKm).toBe(60);
   });
 
+  it('no job reading: a check-out starts on the vehicle’s last recorded odometer, fuel still to enter', () => {
+    const last = { odometerKm: 41200, capturedAt: '2026-11-12T02:00:00.000Z' };
+    const s = startState(null, { ...prefill, sectionKey: 'open', role: 'CHECK_OUT', readings: null, lastOdometer: last }, null, newId);
+    expect(s.readings).toEqual({ odometerKm: 41200, energy: null, fuelEighths: null, batteryPct: null });
+    expect(s.source).toEqual({ kind: 'last', capturedAt: last.capturedAt });
+    // The job's own reading still wins.
+    expect(startState(null, { ...prefill, lastOdometer: last }, null, newId).source.kind).toBe('prefill');
+  });
+
   it('404 / empty data opens for manual entry', () => {
     expect(startState(null, null, null, newId)).toMatchObject({ marks: [], readings: { odometerKm: null }, source: { kind: 'none' } });
     expect(baselineSide(null)).toBeNull();

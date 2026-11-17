@@ -1,5 +1,4 @@
 import { buildWorkflow, type Workflow, type WorkflowStep } from '@/lib/mobile/workflows';
-import { voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
 import type { VoucherFormData, VoucherSection, VoucherSignature, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { templateSignatureSlots } from './formHelpers';
 import { stageLabel, templateProgress } from './voucherLegs';
@@ -52,17 +51,4 @@ export function missingSignatures(template: VoucherTemplate, signatures: readonl
   }
   const anyRequired = templateSignatureSlots(template).some((e) => e.slot.required);
   return !anyRequired && signatures.length === 0 ? ['At least one signature'] : [];
-}
-
-/** Required fields still blank — shown as a reminder; they do not block Issue. */
-export function blankRequiredFields(template: VoucherTemplate, data: VoucherFormData): string[] {
-  return template.sections.flatMap((section) =>
-    section.fields
-      .filter((f) => f.required)
-      .filter((f) => {
-        const v = data[voucherFieldValueKey(section.key, f.key)];
-        return v == null || v === '';
-      })
-      .map((f) => `${f.label} (${section.title})`),
-  );
 }

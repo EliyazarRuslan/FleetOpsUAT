@@ -175,11 +175,11 @@ describe('exchange voucher PDF', () => {
 
 describe('details strip on every page after the first (spec §2 / §7)', () => {
   const LT_DETAILS: VoucherFormData = {
-    'details.hirer': 'Tan Ah Kow', 'details.agreementNo': 'AG-2026-0042', 'details.makeModel': 'Toyota Hiace', 'details.vehicleRegNo': 'SNB4821K',
+    'details.hirer': 'Tan Ah Kow', 'details.makeModel': 'Toyota Hiace', 'details.vehicleRegNo': 'SNB4821K',
   };
   const pagesOf = async (form: VehicleVoucherForm) =>
     (await extractPdfPages(await renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => PNG_1PX))).map((p) => p.replace(/\s+/g, ' '));
-  const STRIP = norm('Hirer: Tan Ah Kow · Agreement no.: AG-2026-0042 · Make / model: Toyota Hiace · Vehicle reg no.: SNB4821K');
+  const STRIP = norm('Hirer: Tan Ah Kow · Make / model: Toyota Hiace · Vehicle reg no.: SNB4821K');
 
   it('prints the filled details in template order on every continuation page, never on page 1', async () => {
     const pages = await pagesOf(formFor('rental-lt-commercial', LT_DETAILS, ['open-hirer', 'close-hirer']));
@@ -189,9 +189,9 @@ describe('details strip on every page after the first (spec §2 / §7)', () => {
   });
 
   it('skips blank values; prints nothing when every detail is blank', async () => {
-    const some = await pagesOf(formFor('rental-lt-commercial', { 'details.hirer': 'Tan Ah Kow', 'details.agreementNo': '  ', 'details.vehicleRegNo': 'SNB4821K' }, []));
+    const some = await pagesOf(formFor('rental-lt-commercial', { 'details.hirer': 'Tan Ah Kow', 'details.makeModel': '  ', 'details.vehicleRegNo': 'SNB4821K' }, []));
     expect(some[1]).toContain(norm('Hirer: Tan Ah Kow · Vehicle reg no.: SNB4821K'));
-    expect(some[1]).not.toContain('Agreement no.:');
+    expect(some[1]).not.toContain('Make / model:');
     const none = await pagesOf(formFor('rental-lt-commercial', {}, []));
     for (const page of none.slice(1)) expect(page).not.toMatch(/Hirer:|Vehicle reg no\.:/);
   });

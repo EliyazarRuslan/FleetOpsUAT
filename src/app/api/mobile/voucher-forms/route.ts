@@ -4,6 +4,7 @@ import { createVoucherForm, findTemplate, listVoucherForms } from '@/server/vehi
 import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucherForms/schemas';
 import { getReadPool } from '@/lib/db';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
+import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { conditionRequiredResponse } from '@/server/vehicleVoucherForms/oldForms';
@@ -63,13 +64,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         jobId = null;
       }
     }
+    const template = findTemplate(parsed.data.voucherType);
+    const formData = jobId && template
+      ? await withJobFacts(await getReadPool(), template, jobId, parsed.data.formData)
+      : parsed.data.formData;
 
     const form = await createVoucherForm({
       voucherType: parsed.data.voucherType,
       jobId,
       vehicleNumber: parsed.data.vehicleNumber ?? null,
       company: parsed.data.company ?? null,
-      formData: parsed.data.formData,
+      formData,
       createdBy: { id: mobileUser.id, name: mobileUser.fullName ?? mobileUser.email },
     });
 

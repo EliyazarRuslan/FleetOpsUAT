@@ -38,7 +38,7 @@ describe('registry', () => {
     expect(t).toMatchObject({ legs: 'sequential', category: 'RENTAL', vehicleClass: 'PASSENGER',
       title: 'Short-Term Rental Voucher — Passenger Vehicle', shortTitle: 'ST Rental · Passenger' });
     expect(t.sections.map((s) => s.key)).toEqual(['details', 'open', 'close']);
-    expect(keys('rental-st-passenger', 'details')).toEqual(['hirer', 'agreementNo', 'makeModel', 'vehicleRegNo']);
+    expect(keys('rental-st-passenger', 'details')).toEqual(['hirer', 'makeModel', 'vehicleRegNo']);
     expect(t.sections[1].condition).toEqual({ role: 'CHECK_OUT', vehicle: 'PRIMARY' });
     expect(t.sections[2].condition).toEqual({ role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' });
     expect(t.sections.map((s) => s.signatures.map((x) => [x.key, x.signer, x.required]))).toEqual([

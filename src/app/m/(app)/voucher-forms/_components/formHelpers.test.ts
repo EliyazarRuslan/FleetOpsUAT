@@ -13,6 +13,14 @@ const card = {
 } as unknown as DetailingCard;
 
 describe('buildInitialFormData', () => {
+  it('rental: the hirer is the customer renting the vehicle; the named user only when the job has no customer', () => {
+    const rental = getVoucherTemplate('rental-st-passenger');
+    const withUser = { ...card, userName: 'Tan Ah Kow' } as DetailingCard;
+    expect(buildInitialFormData(rental, withUser, 'Ahmad')['details.hirer']).toBe('Acme Pte Ltd');
+    expect(buildInitialFormData(rental, { ...withUser, company: null } as DetailingCard, 'Ahmad')['details.hirer']).toBe('Tan Ah Kow');
+    expect(buildInitialFormData(rental, withUser, 'Ahmad')).not.toHaveProperty('details.agreementNo');
+  });
+
   it('exchange: the replacement section prefills the replacement vehicle, not the customer one', () => {
     const data = buildInitialFormData(getVoucherTemplate('exchange-commercial'), card, 'Ahmad');
     expect(data['cust-in.regNo']).toBe('SNB4821K');

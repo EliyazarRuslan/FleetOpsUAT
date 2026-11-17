@@ -116,7 +116,6 @@ const rentalDetails = (): VoucherSection => ({
   title: 'Details',
   fields: [
     textField('hirer', 'Hirer', { prefill: 'hirerName', required: true }),
-    textField('agreementNo', 'Agreement no.', { prefill: 'agreementNo' }),
     textField('makeModel', 'Make / model', { prefill: 'vehicleModel', required: true }),
     textField('vehicleRegNo', 'Vehicle reg no.', { prefill: 'vehicleNumber', required: true }),
   ],

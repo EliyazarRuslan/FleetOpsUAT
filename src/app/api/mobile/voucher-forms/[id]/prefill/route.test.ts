@@ -4,7 +4,11 @@ import { NextRequest } from 'next/server';
 const m = vi.hoisted(() => ({
   getMobileUserFromRequest: vi.fn(), getReadPool: vi.fn(), getVoucherFormWithOwner: vi.fn(),
   listLatestReadings: vi.fn(), loadPrefillJob: vi.fn(), loadFleetInfo: vi.fn(), loadAgreements: vi.fn(),
-  callerJobAccess: vi.fn(), findTemplate: vi.fn(),
+  callerJobAccess: vi.fn(), findTemplate: vi.fn(), loadLastOdometers: vi.fn(),
+}));
+vi.mock('@/server/vehicleCondition/lastOdometer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/vehicleCondition/lastOdometer')>()),
+  loadLastOdometers: m.loadLastOdometers,
 }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: m.callerJobAccess }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
@@ -38,6 +42,7 @@ beforeEach(() => {
   ]);
   m.loadFleetInfo.mockResolvedValue(new Map([['SNB4821K', { vehicleType: 'VAN', model: null }]]));
   m.loadAgreements.mockResolvedValue(new Map([['SNB4821K', { agreementNo: 'AG-1', customerEmail: 'ops@acme.com' }]]));
+  m.loadLastOdometers.mockResolvedValue(new Map());
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -124,5 +129,17 @@ describe('GET voucher prefill', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ enabled: true, sections: [] });
     expect(m.loadPrefillJob).not.toHaveBeenCalled();
+  });
+
+  it('a check-out section carries the vehicle’s last odometer; a check-in never does', async () => {
+    m.loadLastOdometers.mockResolvedValueOnce(new Map([
+      ['SNB4821K', { odometerKm: 41200, capturedAt: '2026-11-12T02:00:00.000Z' }],
+      ['GBL1234A', { odometerKm: 9000, capturedAt: '2026-11-10T02:00:00.000Z' }],
+    ]));
+    const body = await (await GET(req(), params())).json();
+    const sections = body.data.sections as { role: string; lastOdometer: unknown }[];
+    expect(sections.filter((s) => s.role !== 'CHECK_IN').every((s) => s.lastOdometer !== null)).toBe(true);
+    expect(sections.filter((s) => s.role === 'CHECK_IN').every((s) => s.lastOdometer === null)).toBe(true);
+    expect(sections.some((s) => s.role === 'CHECK_IN')).toBe(true);
   });
 });

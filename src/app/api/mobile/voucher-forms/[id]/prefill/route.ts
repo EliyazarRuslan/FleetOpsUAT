@@ -6,14 +6,15 @@ import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
+import { loadLastOdometers, withLastOdometers } from '@/server/vehicleCondition/lastOdometer';
 
 /**
  * GET /api/mobile/voucher-forms/[id]/prefill[?visitSeq=N]
  *
  * Vehicle-condition prefill for each condition-bearing section of the
  * caller's voucher: vehicle plate/model, diagram type, agreement no.,
- * customer email (job → agreement customer → null) and the latest dashboard
- * reading. Someone else's voucher reads as 404. When the caller is no longer
+ * customer email (job → agreement customer → null), the latest dashboard
+ * reading and — for a check-out — the last odometer on record for the vehicle. Someone else's voucher reads as 404. When the caller is no longer
  * on the voucher's job, it is treated as a manual voucher: plate from the
  * voucher row, no agreement, no customer email, no readings. With the feature
  * flag off the section list is empty.
@@ -46,7 +47,8 @@ export async function GET(
 
     const pool = await getReadPool();
     const { sections } = await loadVoucherPrefill(pool, template, found.form, mobileUser, { visitSeq: seq ? seq.data : null });
-    return NextResponse.json({ success: true, data: { enabled: true, sections } });
+    const known = await loadLastOdometers(pool, sections.flatMap((s) => (s.vehicleNumber && s.role !== 'CHECK_IN' ? [s.vehicleNumber] : [])));
+    return NextResponse.json({ success: true, data: { enabled: true, sections: withLastOdometers(sections, known) } });
   } catch (error) {
     console.error('[voucher-form prefill GET] failed:', error);
     return NextResponse.json({ success: false, error: 'Failed to load prefill' }, { status: 500 });

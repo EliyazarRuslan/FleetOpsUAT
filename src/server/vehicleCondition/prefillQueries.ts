@@ -75,3 +75,30 @@ export async function loadAgreements(pool: Pool, plates: readonly string[]): Pro
   }
   return out;
 }
+
+/** Customer name on the latest ACTIVE agreement per plate — the hirer when the job names none. */
+export async function loadAgreementCustomers(pool: Pool, plates: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (plates.length === 0) return out;
+  const req = pool.request();
+  const list = bindPlates(req, plates);
+  const res = await req.query<Record<string, unknown>>(`
+    WITH hits AS (
+      SELECT a.asset_num AS plate, a.agreement, a.customer_name, a.enddate, a.startdate
+      FROM fc_agreements a WHERE a.status = 'ACTIVE' AND a.asset_num IN (${list})
+      UNION
+      SELECT a.asset_registration_no AS plate, a.agreement, a.customer_name, a.enddate, a.startdate
+      FROM fc_agreements a WHERE a.status = 'ACTIVE' AND a.asset_registration_no IN (${list})
+    )
+    SELECT plate, customer_name FROM (
+      SELECT h.plate, h.customer_name,
+             ROW_NUMBER() OVER (PARTITION BY h.plate ORDER BY h.enddate DESC, h.startdate DESC, h.agreement DESC) AS rn
+      FROM hits h
+    ) x WHERE x.rn = 1
+  `);
+  for (const r of res.recordset) {
+    const name = str(r.customer_name);
+    if (name) out.set(plateKey(r.plate as string), name);
+  }
+  return out;
+}

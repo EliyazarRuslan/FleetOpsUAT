@@ -2,7 +2,7 @@
 // prefill came from, when they are complete, and what the CHECK_IN
 // comparison says. Pure — no React.
 import { evReturnTargetPct, evShortfallPct } from '@/lib/damageBilling/evShortfall';
-import { fmtTime } from '@/lib/format/date';
+import { fmtDate, fmtTime } from '@/lib/format/date';
 import type { CompareResult } from '@/lib/vehicleCondition/compare';
 import type { EnergyKind } from '@/lib/vehicleCondition/types';
 import { FUEL_LEVELS } from '@/lib/vehicleVouchers/types';
@@ -29,6 +29,8 @@ export interface PrefillReading {
 export type ReadingSource =
   | { kind: 'saved' }
   | { kind: 'prefill'; reading: PrefillReading }
+  /** The vehicle's last odometer on record (any job or voucher) — odometer only. */
+  | { kind: 'last'; capturedAt: string }
   | { kind: 'none' };
 
 const CHECKPOINT_PHRASE: Readonly<Record<PrefillReading['checkpoint'], string>> = {
@@ -42,6 +44,10 @@ const CHECKPOINT_PHRASE: Readonly<Record<PrefillReading['checkpoint'], string>> 
 export function sourceLine(source: ReadingSource): string {
   if (source.kind === 'saved') return 'Saved with this voucher';
   if (source.kind === 'none') return 'Enter now';
+  if (source.kind === 'last') {
+    const day = fmtDate(source.capturedAt);
+    return day ? `Last recorded ${day} — check the dashboard` : 'Last recorded — check the dashboard';
+  }
   const time = fmtTime(source.reading.capturedAt);
   const phrase = CHECKPOINT_PHRASE[source.reading.checkpoint];
   return time ? `From ${phrase} ${time}` : `From ${phrase}`;

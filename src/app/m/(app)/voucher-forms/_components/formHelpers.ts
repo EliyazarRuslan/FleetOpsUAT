@@ -78,7 +78,8 @@ export function prefillValues(
     company: card?.company ?? '',
     vehicleNumber: card?.vehicleNumber ?? '',
     vehicleModel: card?.vehicleModel ?? '',
-    hirerName: card?.userName ?? '',
+    // The hirer is the customer renting the vehicle; the named user only when the job has no customer.
+    hirerName: card?.company || card?.userName || '',
     contactNumber: card?.contactNumber ?? '',
     address: card?.addressOfDetail ?? '',
     // Not carried on the job card — the CCR reads it off the agreement.

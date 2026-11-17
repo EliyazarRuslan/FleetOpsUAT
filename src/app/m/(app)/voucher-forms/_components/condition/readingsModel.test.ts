@@ -13,6 +13,7 @@ describe('readingsModel', () => {
     expect(sourceLine({ kind: 'prefill', reading: START })).toBe('From your Start reading 09:12');
     expect(sourceLine({ kind: 'prefill', reading: { ...START, checkpoint: 'HANDOVER' } })).toBe('From the handover reading 09:12');
     expect(sourceLine({ kind: 'none' })).toBe('Enter now');
+    expect(sourceLine({ kind: 'last', capturedAt: '2026-11-12T02:00:00.000Z' })).toBe('Last recorded 12 Nov 2026 — check the dashboard');
   });
 
   it('maps prefill, clears the other gauge on energy switch, knows when complete', () => {

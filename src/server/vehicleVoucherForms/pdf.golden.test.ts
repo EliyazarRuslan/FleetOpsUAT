@@ -75,9 +75,11 @@ describe('voucher PDF golden (no conditions)', () => {
  * box per rental stage (a0892631… → 8673d881…, ca5dd69c… → d18c5e6c…);
  * exchange Cashcard Yes / No with an old "Y" printed as Yes, and "Belongings"
  * on every stage (a1447ede… → 161f83c7…).
+ * Regenerated 2026-11-17 for the rental Details without Agreement no., checked
+ * by eye (8673d881… → 499485dd…, d18c5e6c… → d76fa928…).
  */
-const GOLDEN_RENTAL_LT_COMMERCIAL = '8673d881b863e708ea3e36296037e8d39c8e418734b658c440703979c5b1f61f';
-const GOLDEN_RENTAL_PENDING_CLOSE = 'd18c5e6ce3bd081224679cfb01ef21192d9390601b1615fc479ecaa980efe78a';
+const GOLDEN_RENTAL_LT_COMMERCIAL = '499485dd7fda139871c9c024f992919267a3529cdb2539a33c1fbf216c89bb3e';
+const GOLDEN_RENTAL_PENDING_CLOSE = 'd76fa92893676a92887f762b1d9fba7706653dc502eb752755120732b1f9e320';
 const GOLDEN_EXCHANGE_PASSENGER = '161f83c7f4d774f86db63dc417cc5c444e8019401b33b081ede65a242e086c36';
 
 function v2Form(voucherType: VehicleVoucherForm['voucherType'], slots: string[], formData: VehicleVoucherForm['formData']): VehicleVoucherForm {

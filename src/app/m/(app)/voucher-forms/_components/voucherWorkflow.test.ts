@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { progressSummary } from '@/lib/mobile/workflows';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
-import { blankRequiredFields, missingSignatures, voucherWorkflow } from './voucherWorkflow';
+import { missingSignatures, voucherWorkflow } from './voucherWorkflow';
 
 const rental: VoucherTemplate = {
   id: 'rental-st-commercial', title: 'Short-Term Rental Voucher — Commercial Vehicle', shortTitle: 'ST Rental', category: 'RENTAL', vehicleClass: 'COMMERCIAL',
@@ -66,10 +66,5 @@ describe('missing requirements', () => {
     };
     expect(missingSignatures(loose, [])).toEqual(['At least one signature']);
     expect(missingSignatures(loose, [sig('open-hirer')])).toEqual([]);
-  });
-
-  it('lists blank required fields', () => {
-    expect(blankRequiredFields(rental, {})).toEqual(['Hirer (Open Rental)']);
-    expect(blankRequiredFields(rental, { 'open.hirer': 'Tan' })).toEqual([]);
   });
 });

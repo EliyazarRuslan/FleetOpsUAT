@@ -35,7 +35,7 @@ import { useVoucherDraft } from '../_components/useVoucherDraft';
 import { COPIED_FROM_OPEN_NOTE } from '../_components/stageAutofill';
 import { useVoucherSync } from '../_components/useVoucherSync';
 import { lockedSectionsFor } from '@/lib/vehicleVouchers/sectionLocks';
-import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
+import { missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
 import { voucherFieldGate } from '../_components/damageBillingGate';
 import { stageFieldGate } from '../_components/stageGate';
 
@@ -140,7 +140,6 @@ export default function VoucherFormEditorPage() {
           <VoucherGuide
             workflow={voucherWorkflow(template, signatures, draft.formData, Boolean(form.pdfUrl))}
             missing={missing}
-            blank={blankRequiredFields(template, draft.formData)}
           />
         )}
 
