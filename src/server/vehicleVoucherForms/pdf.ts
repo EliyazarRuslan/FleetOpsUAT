@@ -50,6 +50,7 @@ import type { ConditionDetailDto, ConditionDto } from '@/server/vehicleCondition
 import { renderConditionBlock } from './conditionBlock';
 import { buildConditionModel, type ConditionBlockModel } from './conditionModel';
 import { loadPdfPhotos } from './pdfPhotoScale';
+import { drawWatermark } from './pdfWatermark';
 import { detailsStripText, fitToWidth } from './pdfDetailsStrip';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
@@ -266,6 +267,8 @@ interface Ctx {
   conditionModels: ReadonlyMap<string, ConditionBlockModel>;
   /** Pre-embedded condition photos by url. */
   conditionImages: ReadonlyMap<string, PDFImage>;
+  /** Section keys printed as one "pending" line instead of their content. */
+  pendingSections: ReadonlySet<string>;
 }
 
 function drawBrandMark(
@@ -743,6 +746,19 @@ function renderAcknowledgement(ctx: Ctx, text: string): void {
   ctx.y -= height + 8;
 }
 
+/** A stage with a signature slot that the caller has marked unsigned; `details` is never pending. */
+function isPendingSection(ctx: Ctx, section: VoucherSection): boolean {
+  return section.key !== 'details' && ctx.pendingSections.has(section.key) && section.signatures.length > 0;
+}
+
+function renderPendingLine(ctx: Ctx): void {
+  ensureSpace(ctx, 14);
+  ctx.page.drawText(safeLine(PENDING_STAGE_TEXT), {
+    x: MARGIN + 4, y: ctx.y - 8, size: 8.5, font: ctx.fonts.regular, color: MUTED,
+  });
+  ctx.y -= 22;
+}
+
 async function renderSection(
   ctx: Ctx,
   section: VoucherSection,
@@ -750,6 +766,10 @@ async function renderSection(
   loadImage: VoucherImageLoader,
 ): Promise<void> {
   renderSectionBar(ctx, section.title, index, { group: section.group, subtitle: section.subtitle });
+  if (isPendingSection(ctx, section)) {
+    renderPendingLine(ctx);
+    return;
+  }
 
   let pending: VoucherField | null = null;
   for (const field of section.fields) {
@@ -960,6 +980,18 @@ export async function defaultVoucherImageLoader(url: string): Promise<Buffer | n
 
 /* ── Brand mark ────────────────────────────────────────────────────────── */
 
+/** Printed under the bar of a stage that has not been signed yet. */
+export const PENDING_STAGE_TEXT = 'Pending — not yet completed';
+/** Stamped across every page of a preview shown before the customer signs. */
+export const DRAFT_WATERMARK = 'DRAFT — NOT SIGNED';
+
+export interface RenderVoucherOptions {
+  /** Stage keys to print as "Pending" (ignored for `details` and for stages without a signature slot). */
+  pendingSections?: ReadonlySet<string>;
+  /** Diagonal text drawn on every page. */
+  watermark?: string;
+}
+
 /* ── Entry point ───────────────────────────────────────────────────────── */
 
 /**
@@ -984,6 +1016,7 @@ export async function renderVoucherPdf(
   loadImage: VoucherImageLoader = defaultVoucherImageLoader,
   jobPhotoUrls: string[] = [],
   conditionOpts: VoucherPdfConditions = {},
+  options: RenderVoucherOptions = {},
 ): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
@@ -1017,6 +1050,7 @@ export async function renderVoucherPdf(
   const first = doc.addPage([PAGE_W, PAGE_H]);
   const ctx: Ctx = {
     doc, page: first, pages: [first], y: 0, fonts, template, form, logo, conditionModels, conditionImages,
+    pendingSections: options.pendingSections ?? new Set<string>(),
   };
   drawHeader(ctx, false);
 
@@ -1029,6 +1063,8 @@ export async function renderVoucherPdf(
   renderJobPhotos(ctx, photos, jobPhotoUrls.length, template.sections.length + 1);
   renderFootnotes(ctx, template.footnotes);
   renderPageNumbers(ctx.pages, fonts);
+  const { watermark } = options;
+  if (watermark) for (const page of ctx.pages) drawWatermark(page, fonts.bold, watermark);
 
   return Buffer.from(await doc.save());
 }

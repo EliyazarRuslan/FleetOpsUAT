@@ -73,6 +73,7 @@ describe('voucher PDF golden (no conditions)', () => {
  * header (5d5ccf16… → a0892631…, 508e9fe3… → a1447ede…); page 1 unchanged.
  */
 const GOLDEN_RENTAL_LT_COMMERCIAL = 'a08926310489f2c889ac8234fae3ab29019ac5db25474b549b3780b8f3d87931';
+const GOLDEN_RENTAL_PENDING_CLOSE = 'ca5dd69c353f90859019c8208ac0d3e30afe5dac1e39a4cef90f28e23f45d829';
 const GOLDEN_EXCHANGE_PASSENGER = 'a1447ede5cdbd5d2634e34839e0303528744582483e6eded74c2d78dac227ed7';
 
 function v2Form(voucherType: VehicleVoucherForm['voucherType'], slots: string[], formData: VehicleVoucherForm['formData']): VehicleVoucherForm {
@@ -94,6 +95,16 @@ describe('voucher PDF goldens (v2 templates)', () => {
       getVoucherTemplate('rental-lt-commercial'), async () => PNG_1PX, [],
     );
     expect(sha(pdf)).toBe(GOLDEN_RENTAL_LT_COMMERCIAL);
+  });
+
+  it('rental-lt-commercial with the close stage pending is stable', async () => {
+    const pdf = await renderVoucherPdf(
+      v2Form('rental-lt-commercial', ['open-hirer'], {
+        'details.hirer': 'Tan Ah Kow', 'open.carJackTools': 'No', 'open.carJackTools.detail': 'wrench', 'open.remoteKeySet': 'Qty 2',
+      }),
+      getVoucherTemplate('rental-lt-commercial'), async () => PNG_1PX, [], {}, { pendingSections: new Set(['close']) },
+    );
+    expect(sha(pdf)).toBe(GOLDEN_RENTAL_PENDING_CLOSE);
   });
 
   it('exchange-passenger is stable', async () => {

@@ -4,7 +4,10 @@ import {
 } from '@/lib/vehicleVouchers/registry';
 import type { VehicleVoucherForm, VoucherFormData } from '@/lib/vehicleVouchers/types';
 import { safeLine } from '@/server/pdf/houseStyle';
-import { renderVoucherPdf } from './pdf';
+import {
+  DRAFT_WATERMARK, PENDING_STAGE_TEXT, renderVoucherPdf, type RenderVoucherOptions, type VoucherPdfConditions,
+} from './pdf';
+import { IN_ID, OUT_ID, condition } from './__fixtures__/condition';
 import { extractPdfPages, extractPdfShapes, extractPdfText, type PdfStroke, type PdfTextRun } from './__fixtures__/pdfText';
 
 const PNG_1PX = Buffer.from(
@@ -205,5 +208,76 @@ describe('details strip on every page after the first (spec §2 / §7)', () => {
     expect(strip?.text.startsWith(`Company: ${long.slice(0, 20)}`)).toBe(true);
     expect(strip?.text.endsWith('...')).toBe(true);
     expect(strip?.text).not.toContain('637690');
+  });
+});
+
+describe('pending stages and draft watermark', () => {
+  const pdfOf = (form: VehicleVoucherForm, options?: RenderVoucherOptions, conditions: VoucherPdfConditions = {}): Promise<Buffer> =>
+    renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => PNG_1PX, [], conditions, options);
+  const flat = (pages: string[]): string => pages.join(' ').replace(/\s+/g, ' ');
+  const PENDING = norm(PENDING_STAGE_TEXT);
+  const rentalOpenSigned = (): VehicleVoucherForm =>
+    formFor('rental-st-passenger', { 'details.hirer': 'Tan Ah Kow' }, ['open-hirer']);
+
+  it('rental: a pending close prints one line under its bar and nothing else of that stage', async () => {
+    const text = flat(await extractPdfPages(await pdfOf(rentalOpenSigned(), { pendingSections: new Set(['close']) })));
+    const low = text.toLowerCase();
+    expect(low).toContain('remote / key set');
+    expect(count(text, OPEN_ACK)).toBe(1);
+    expect(text).not.toContain(norm(CLOSE_ACK));
+    expect(count(text, PENDING_STAGE_TEXT)).toBe(1);
+    const closeBar = low.indexOf('close rental');
+    expect(closeBar).toBeGreaterThan(low.indexOf('remote / key set'));
+    expect(low.indexOf(PENDING.toLowerCase(), closeBar)).toBeGreaterThan(closeBar);
+    // Nothing from the Close stage between its bar and the pending line, and no second key-set row.
+    // Bar title and its subtitle, then straight to the pending line.
+    expect(low.slice(closeBar, low.indexOf(PENDING.toLowerCase(), closeBar)).trim()).toBe('close rental car returned by hirer');
+    expect(low.split('remote / key set').length - 1).toBe(1);
+    const shapes = await extractPdfShapes(await pdfOf(rentalOpenSigned(), { pendingSections: new Set(['close']) }));
+    expect(shapes.flatMap((p) => p.runs).filter((r) => r.text === 'SIGNED')).toHaveLength(1);
+    expect(shapes.flatMap((p) => p.runs).filter((r) => r.text === 'UNSIGNED' || r.text === 'AWAITING')).toHaveLength(0);
+  });
+
+  it('exchange: three pending stages, both group headings once, one swop paragraph', async () => {
+    const form = formFor('exchange-passenger', {}, ['repl-out-customer']);
+    const text = flat(await extractPdfPages(await pdfOf(form, { pendingSections: new Set(['cust-in', 'cust-out', 'repl-in']) })));
+    expect(count(text, 'Form 1 · Customer vehicle')).toBe(1);
+    expect(count(text, 'Form 2 · Replacement vehicle')).toBe(1);
+    expect(count(text, PENDING_STAGE_TEXT)).toBe(3);
+    expect(count(text, SWOP_ACK)).toBe(1);
+  });
+
+  it('details is never pending', async () => {
+    const form = rentalOpenSigned();
+    const text = flat(await extractPdfPages(await pdfOf(form, { pendingSections: new Set(['details', 'close']) })));
+    expect(text.toLowerCase()).toContain('tan ah kow');
+    expect(count(text, PENDING_STAGE_TEXT)).toBe(1);
+  });
+
+  it('does not render the condition block of a pending stage', async () => {
+    const form = rentalOpenSigned();
+    const conditions: VoucherPdfConditions = { conditions: [condition({ id: OUT_ID, sectionKey: 'open' }), condition({ id: IN_ID, sectionKey: 'close' })] };
+    const withPending = flat(await extractPdfPages(await pdfOf(form, { pendingSections: new Set(['close']) }, conditions)));
+    const allSigned = flat(await extractPdfPages(await pdfOf(form, undefined, conditions)));
+    const heading = norm('Vehicle condition').toLowerCase();
+    expect(allSigned.toLowerCase().split(heading).length - 1).toBe(2);
+    expect(withPending.toLowerCase().split(heading).length - 1).toBe(1);
+  });
+
+  it('prints the draft watermark on every page of a 3+ page voucher, and only when asked', async () => {
+    const form = formFor('rental-lt-commercial', {}, ['open-hirer', 'close-hirer']);
+    const pages = await extractPdfPages(await pdfOf(form, { watermark: DRAFT_WATERMARK }));
+    expect(pages.length).toBeGreaterThanOrEqual(3);
+    for (const [i, page] of pages.entries()) expect(page, `page ${i + 1}`).toContain(safeLine(DRAFT_WATERMARK));
+    const plain = await extractPdfPages(await pdfOf(form));
+    for (const page of plain) expect(page).not.toContain('NOT SIGNED');
+  });
+
+  it('a watermark with nothing pending prints every stage in full', async () => {
+    const form = formFor('rental-st-passenger', {}, ['open-hirer', 'close-hirer']);
+    const text = flat(await extractPdfPages(await pdfOf(form, { watermark: DRAFT_WATERMARK })));
+    expect(count(text, OPEN_ACK)).toBe(1);
+    expect(count(text, CLOSE_ACK)).toBe(1);
+    expect(text).not.toContain(PENDING);
   });
 });
