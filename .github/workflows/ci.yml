@@ -54,7 +54,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx prisma generate
+      # The project no longer type-checks inside Node's default heap (~2 GB):
+      # tsc died with "JavaScript heap out of memory" before reporting anything.
       - run: npx tsc --noEmit
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
       - run: npm test
 
   build:
