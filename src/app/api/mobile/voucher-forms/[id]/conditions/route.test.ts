@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
-import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 
 const m = vi.hoisted(() => ({
   user: vi.fn(),
@@ -19,7 +18,7 @@ vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.rate }));
 vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({ read: true })) }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.owner,
-  findTemplate: (t: string) => getVoucherTemplate(t as VoucherTypeId) ?? null,
+  findTemplate: (t: string) => findVoucherTemplate(t),
 }));
 vi.mock('@/server/vehicleCondition/store.read', () => ({ findBaseline: m.baseline }));
 vi.mock('@/server/vehicleCondition/store', async () => {
@@ -55,7 +54,7 @@ const BASE = {
   inspectorName: 'Someone', gps: { status: 'OK', lat: 1, lng: 2, accuracyM: 3 }, odometerKm: 1200, energy: 'FUEL',
   fuelEighths: 8, batteryPct: null, lockedAt: '2026-10-20T00:00:00.000Z', marks: [],
 };
-const FORM = { id: 42, voucherType: 'ccr-st-rental-commercial', jobId: 'job-1', vehicleNumber: 'SNB4821K', sectionLocks: {} };
+const FORM = { id: 42, voucherType: 'rental-st-commercial', jobId: 'job-1', vehicleNumber: 'SNB4821K', sectionLocks: {} };
 
 const put = (section: string, body: unknown, qs = '') =>
   PUT(
@@ -107,8 +106,7 @@ describe('PUT /api/mobile/voucher-forms/[id]/conditions/[sectionKey]', () => {
   });
 
   it('400 for a section without a condition, and for a malformed section key', async () => {
-    m.owner.mockResolvedValue({ form: { ...FORM, voucherType: 'spare-key-undertaking' }, createdByMobileUser: 'mu-1' });
-    const res = await put('main', BODY);
+    const res = await put('details', BODY);
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ code: 'NO_CONDITION' });
     expect((await put('Bad Key!', BODY)).status).toBe(400);
@@ -124,7 +122,7 @@ describe('PUT /api/mobile/voucher-forms/[id]/conditions/[sectionKey]', () => {
   it('saves with the server-resolved context, zone labels, CHECK_IN baseline, and returns compare', async () => {
     const res = await put('close', BODY, '?visitSeq=2');
     expect(res.status).toBe(200);
-    expect(m.ctx).toHaveBeenCalledWith({ read: true }, expect.objectContaining({ id: 'ccr-st-rental-commercial' }), FORM, 'close', expect.objectContaining({ id: 'mu-1' }), 2);
+    expect(m.ctx).toHaveBeenCalledWith({ read: true }, expect.objectContaining({ id: 'rental-st-commercial' }), FORM, 'close', expect.objectContaining({ id: 'mu-1' }), 2);
     expect(m.baseline).toHaveBeenCalledWith({ vehicleNumber: 'SNB4821K', sameVoucher: { voucherId: 42, sectionKey: 'open' } });
     const [caller, voucherId, section, payload, ctx] = m.upsert.mock.calls[0];
     expect(caller).toEqual({ mobileUserId: 'mu-1', name: 'Ahmad' });
@@ -211,5 +209,24 @@ describe('GET /api/mobile/voucher-forms/[id]/conditions', () => {
       expect(out.photos[0]).not.toHaveProperty('originalUrl');
       expect(JSON.stringify(out)).not.toContain('.orig.');
     }
+  });
+});
+
+describe('a voucher saved on an old form (removed template)', () => {
+  const OLD = { ...FORM, voucherType: 'ccr-st-rental-commercial' };
+  beforeEach(() => m.owner.mockResolvedValue({ form: OLD, createdByMobileUser: 'mu-1' }));
+
+  it('PUT → 409 FORM_RETIRED, nothing saved', async () => {
+    const res = await put('close', BODY);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'FORM_RETIRED' });
+    expect(m.upsert).not.toHaveBeenCalled();
+  });
+
+  it('GET → no condition sections, no throw', async () => {
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ sections: [] });
+    expect(m.conds).not.toHaveBeenCalled();
   });
 });

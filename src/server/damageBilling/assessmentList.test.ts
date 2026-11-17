@@ -37,6 +37,15 @@ describe('listToAssess', () => {
     expect(out.rows[0]).toMatchObject({ conditionId: 'c1', newMarks: 2, fuelShortfallEighths: 3, dirty: true, missingItems: false, assessment: null });
   });
 
+  it('a key-count drop (Qty 2 at open, Qty 1 at close) is a billable-checklist predicate with bound values', async () => {
+    onSql(LIST, []);
+    onSql(COUNTS, [{ to_assess: 0, needs_manager: 0, open: 0, open_count: 0 }]);
+    await listToAssess(P, { filter: 'to-assess', page: 1 });
+    const call = callsMatching(LIST)[0];
+    expect(call.sql).toMatch(/JSON_VALUE\(j\.fd, '\$\."open\.remoteKeySet"'\) = @kd0_o AND JSON_VALUE\(j\.fd, '\$\."close\.remoteKeySet"'\) = @kd0_c/);
+    expect(call.inputs).toMatchObject({ kd0_o: 'Qty 2', kd0_c: 'Qty 1' });
+  });
+
   it.each([
     ['needs-manager', "a.status = 'PENDING_MANAGER'"],
     ['open', "a.status IN ('DRAFT', 'PENDING_MANAGER', 'READY')"],

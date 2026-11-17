@@ -1,123 +1,192 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import {
+  CLOSE_ACK, FOOTNOTE_FAIR_WEAR, OPEN_ACK, RENTAL_FOOTNOTES, SWOP_ACK,
+  VOUCHER_TEMPLATES, findVoucherTemplate, getVoucherTemplate, isRetiredVoucherType,
+  voucherFieldValueKey, withDamageBillingFields,
+} from './registry';
+import { RETIRED_VOUCHER_TYPES, VOUCHER_TYPE_IDS } from './types';
 
-import { VOUCHER_TEMPLATES, getVoucherTemplate, voucherFieldValueKey, withDamageBillingFields } from './registry';
-import { VOUCHER_TYPE_IDS, type VoucherTypeId } from './types';
+const keys = (id: string, section: string) =>
+  getVoucherTemplate(id).sections.find((s) => s.key === section)!.fields.map((f) => f.key);
 
-describe('VOUCHER_TEMPLATES', () => {
-  it('registers all 9 voucher types in declared order', () => {
-    expect(VOUCHER_TEMPLATES).toHaveLength(9);
-    expect(VOUCHER_TEMPLATES.map((t) => t.id)).toEqual(VOUCHER_TYPE_IDS);
+describe('registry', () => {
+  it('legal paragraphs are unchanged', () => {
+    expect({ OPEN_ACK, CLOSE_ACK, SWOP_ACK, RENTAL_FOOTNOTES, FOOTNOTE_FAIR_WEAR }).toMatchSnapshot();
   });
 
-  it('has unique template ids', () => {
-    const ids = VOUCHER_TEMPLATES.map((t) => t.id);
-    expect(new Set(ids).size).toBe(ids.length);
+  it('holds exactly the six forms', () => {
+    expect(VOUCHER_TEMPLATES.map((t) => t.id)).toEqual([
+      'rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger',
+      'rental-lt-commercial', 'exchange-passenger', 'exchange-commercial',
+    ]);
+    expect(VOUCHER_TYPE_IDS).toEqual(VOUCHER_TEMPLATES.map((t) => t.id));
   });
 
-  it('gives every template at least one section, and every section a title', () => {
+  it('knows the nine removed ids as old forms and never resolves them', () => {
+    expect(RETIRED_VOUCHER_TYPES).toHaveLength(9);
+    for (const id of RETIRED_VOUCHER_TYPES) {
+      expect(isRetiredVoucherType(id)).toBe(true);
+      expect(findVoucherTemplate(id)).toBeNull();
+    }
+    expect(isRetiredVoucherType('rental-st-passenger')).toBe(false);
+    expect(findVoucherTemplate('nonsense')).toBeNull();
+    expect(() => getVoucherTemplate('swop-passenger')).toThrow();
+  });
+
+  it('rental: details, open, close with the condition specs and one hirer signature per stage', () => {
+    const t = getVoucherTemplate('rental-st-passenger');
+    expect(t).toMatchObject({ legs: 'sequential', category: 'RENTAL', vehicleClass: 'PASSENGER',
+      title: 'Short-Term Rental Voucher — Passenger Vehicle', shortTitle: 'ST Rental · Passenger' });
+    expect(t.sections.map((s) => s.key)).toEqual(['details', 'open', 'close']);
+    expect(keys('rental-st-passenger', 'details')).toEqual(['hirer', 'agreementNo', 'makeModel', 'vehicleRegNo']);
+    expect(t.sections[1].condition).toEqual({ role: 'CHECK_OUT', vehicle: 'PRIMARY' });
+    expect(t.sections[2].condition).toEqual({ role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' });
+    expect(t.sections.map((s) => s.signatures.map((x) => [x.key, x.signer, x.required]))).toEqual([
+      [], [['open-hirer', 'CUSTOMER', true]], [['close-hirer', 'CUSTOMER', true]],
+    ]);
+    expect([t.sections[1].subtitle, t.sections[2].subtitle]).toEqual(['Car handed to hirer', 'Car returned by hirer']);
+  });
+
+  it('short-term stage fields, in order; commercial has the same rows', () => {
+    expect(keys('rental-st-passenger', 'open')).toEqual([
+      'date', 'time',
+      'remoteKeySet', 'digitalCard', 'spareTyre', 'carJackTools', 'breakdownSign', 'mirror',
+      'floorMats', 'cleanliness', 'cam', 'sd', 'aircon', 'seat',
+      'exteriorRemarks', 'interiorRemarks', 'ack', 'staff',
+    ]);
+    expect(keys('rental-st-commercial', 'close')).toEqual(keys('rental-st-passenger', 'open'));
+  });
+
+  it('long-term stage has 16 exterior and 18 interior rows', () => {
+    const k = keys('rental-lt-commercial', 'open');
+    expect(k.slice(2, 18)).toEqual([
+      'remoteKeySet', 'lamps', 'wiper', 'spareTyre', 'carJackTools', 'breakdownSign', 'door', 'smell',
+      'cleanliness', 'media', 'cam', 'mirror', 'wcap', 'mud', 'fsens', 'rsens',
+    ]);
+    expect(k.slice(18, 36)).toEqual([
+      'floorMats', 'dash', 'gear', 'trim', 'visor', 'rvm', 'belt', 'rcam', 'board', 'aircon', 'lever',
+      'glove', 'sd', 'seat', 'steer', 'corr', 'lpanel', 'rpanel',
+    ]);
+    expect(k.slice(36)).toEqual(['exteriorRemarks', 'interiorRemarks', 'ack', 'staff']);
+    expect(keys('rental-lt-passenger', 'open')).toEqual(k);
+  });
+
+  it('rows carry their choices, flagged choices, detail prompt and All-OK answer', () => {
+    const open = getVoucherTemplate('rental-lt-passenger').sections[1];
+    const f = (key: string) => open.fields.find((x) => x.key === key)!;
+    expect(f('remoteKeySet')).toMatchObject({ label: 'Remote / key set', kind: 'select', options: ['Qty 1', 'Qty 2', 'Missing'], flagged: ['Missing'], ok: null, required: true });
+    expect(f('carJackTools')).toMatchObject({ label: 'Jack, wrench & tools', kind: 'selectDetail', options: ['Yes', 'No'], flagged: ['No'], detailLabel: 'Missing pieces', detailOn: 'flagged', ok: 'Yes' });
+    expect(f('smell')).toMatchObject({ options: ['None', 'Yes'], flagged: ['Yes'], ok: 'None' });
+    expect(f('fsens')).toMatchObject({ options: ['Yes', 'No', 'Faulty'], flagged: ['Faulty'], ok: null });
+    expect(f('rcam')).toMatchObject({ options: ['OK', 'Broken', 'Missing', 'N/A'], flagged: ['Broken', 'Missing'], ok: 'OK' });
+    expect(f('cam')).toMatchObject({ options: ['Front', 'Front & rear', 'None'], flagged: ['None'], ok: null });
+    expect(f('cleanliness')).toMatchObject({ label: 'Clean', options: ['Yes', 'No'], flagged: ['No'] });
+    expect(f('date')).toMatchObject({ label: 'Date out', kind: 'date', required: true });
+    expect(f('date').prefill).toBeUndefined();
+    expect(f('exteriorRemarks').required).toBeFalsy();
+    expect(f('ack')).toMatchObject({ kind: 'checkbox', required: true, label: 'Vehicle examined and in good condition' });
+    expect(f('staff')).toMatchObject({ label: 'Checked out by', prefill: 'ccrName', required: true });
+    expect(getVoucherTemplate('rental-st-passenger').sections[1].fields.find((x) => x.key === 'mirror')!.label).toBe('Side mirror folding');
+    expect(f('mirror').label).toBe('Side mirror condition');
+  });
+
+  it('no template carries a reading field', () => {
+    for (const t of VOUCHER_TEMPLATES) for (const s of t.sections) {
+      expect(s.fields.filter((x) => x.kind === 'fuel' || x.kind === 'ev' || /mileage/i.test(x.key))).toEqual([]);
+    }
+  });
+
+  it('exchange: four independent signed stages in two groups', () => {
+    const t = getVoucherTemplate('exchange-commercial');
+    expect(t).toMatchObject({ legs: 'independent', category: 'EXCHANGE', vehicleClass: 'COMMERCIAL',
+      title: 'Vehicle Exchange Form — Commercial Vehicle', shortTitle: 'Exchange · Commercial' });
+    expect(t.sections.map((s) => [s.key, s.group ?? null, s.condition ?? null])).toEqual([
+      ['details', null, null],
+      ['cust-in', 'Form 1 · Customer vehicle', { role: 'CHECK_IN', vehicle: 'PRIMARY' }],
+      ['cust-out', null, { role: 'CHECK_OUT', vehicle: 'PRIMARY' }],
+      ['repl-out', 'Form 2 · Replacement vehicle', { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' }],
+      ['repl-in', null, { role: 'CHECK_IN', vehicle: 'REPLACEMENT', baselineFrom: 'repl-out' }],
+    ]);
+    expect(keys('exchange-commercial', 'details')).toEqual(['companyName', 'agreementNo', 'jobCard', 'driverContact', 'address']);
+    expect(keys('exchange-commercial', 'cust-in')).toEqual(['model', 'regNo', 'date', 'time', 'cashcard', 'items', 'remarks', 'ack', 'staff']);
+    expect(keys('exchange-commercial', 'cust-out')).toEqual(['date', 'time', 'items', 'remarks', 'ack', 'staff']);
+    expect(keys('exchange-commercial', 'repl-out')).toEqual(keys('exchange-commercial', 'cust-in'));
+    expect(keys('exchange-commercial', 'repl-in')).toEqual(keys('exchange-commercial', 'cust-out'));
+    expect(t.sections.slice(1).map((s) => s.signatures.map((x) => x.key))).toEqual([
+      ['cust-in-customer'], ['cust-out-customer'], ['repl-out-customer'], ['repl-in-customer'],
+    ]);
+    expect(t.sections.slice(1).map((s) => [s.title, s.subtitle])).toEqual([
+      ['Check-in', 'Customer’s car arrives for service'], ['Check-out', 'Car returned to customer'],
+      ['Check-out', 'Replacement handed to customer'], ['Check-in', 'Replacement returned'],
+    ]);
+  });
+
+  it('prints the full legal text and shows the short wording on screen', () => {
+    const rental = getVoucherTemplate('rental-st-passenger');
+    expect([rental.sections[1].acknowledgement, rental.sections[2].acknowledgement]).toEqual([OPEN_ACK, CLOSE_ACK]);
+    expect(rental.footnotes).toEqual(RENTAL_FOOTNOTES);
+    expect(rental.sections[1].screenAcknowledgement).toEqual({
+      title: 'Vehicle examined and in good condition',
+      body: 'Accessories as listed above. Used with the rental agreement terms and conditions.',
+    });
+    expect(rental.sections[2].screenAcknowledgement).toEqual({
+      title: 'Vehicle returned as recorded',
+      body: 'A final inspection is done at our Service Centre. We will inform the hirer of any additional damage.',
+    });
+    expect(rental.screenFootnotes).toEqual([
+      '$25 + GST surcharge, plus top-up cost, if fuel is lower than at open or EV is under 80%. Top up with premium fuel.',
+      'Hirer pays any parking charges incurred.',
+    ]);
+    const exchange = getVoucherTemplate('exchange-passenger');
+    expect(exchange.sections.slice(1).every((s) => s.acknowledgement === SWOP_ACK)).toBe(true);
+    expect(exchange.footnotes).toEqual([...RENTAL_FOOTNOTES, FOOTNOTE_FAIR_WEAR]);
+    expect(exchange.sections[1].screenAcknowledgement?.title).toBe('Condition checked, belongings removed');
+    expect(exchange.screenFootnotes.at(-1)).toBe('No charge for fair wear and tear.');
+  });
+});
+
+describe('registry invariants', () => {
+  it('keeps field keys unique within a section and signature keys unique per template', () => {
     for (const template of VOUCHER_TEMPLATES) {
-      expect(template.sections.length).toBeGreaterThan(0);
       for (const section of template.sections) {
-        expect(section.key).not.toBe('');
-        expect(section.title).not.toBe('');
-        expect(section.fields.length).toBeGreaterThan(0);
+        const fieldKeys = section.fields.map((f) => f.key);
+        expect(new Set(fieldKeys).size, `${template.id}/${section.key}`).toBe(fieldKeys.length);
       }
+      const slotKeys = template.sections.flatMap((s) => s.signatures.map((sig) => sig.key));
+      expect(new Set(slotKeys).size, template.id).toBe(slotKeys.length);
     }
   });
 
-  it('keeps field keys unique within a section', () => {
-    for (const template of VOUCHER_TEMPLATES) {
-      for (const section of template.sections) {
-        const keys = section.fields.map((f) => f.key);
-        expect(new Set(keys).size, `${template.id}/${section.key}`).toBe(keys.length);
-      }
-    }
-  });
-
-  it('keeps signature slot keys unique across each template', () => {
-    for (const template of VOUCHER_TEMPLATES) {
-      const keys = template.sections.flatMap((s) => s.signatures.map((sig) => sig.key));
-      expect(new Set(keys).size, template.id).toBe(keys.length);
-    }
-  });
-
-  it('gives every select/selectDetail field at least two options', () => {
+  it('gives every choice row two or more options, its flagged and All-OK answers among them, and a detail prompt where needed', () => {
     for (const template of VOUCHER_TEMPLATES) {
       for (const section of template.sections) {
         for (const field of section.fields) {
+          const where = `${template.id}/${section.key}/${field.key}`;
           if (field.kind === 'select' || field.kind === 'selectDetail') {
-            expect(field.options?.length ?? 0, `${template.id}/${section.key}/${field.key}`)
-              .toBeGreaterThanOrEqual(2);
+            expect(field.options?.length ?? 0, where).toBeGreaterThanOrEqual(2);
+            for (const flagged of field.flagged ?? []) expect(field.options, where).toContain(flagged);
+            if (typeof field.ok === 'string') expect(field.options, where).toContain(field.ok);
           }
-          if (field.kind === 'selectDetail') {
-            expect(field.detailLabel, `${template.id}/${section.key}/${field.key}`).toBeTruthy();
-          }
+          if (field.kind === 'selectDetail') expect(field.detailLabel, where).toBeTruthy();
         }
       }
     }
   });
 
-  it('does not share field objects between the open and close sections', () => {
-    const template = getVoucherTemplate('ccr-st-rental-commercial');
-    const [open, close] = template.sections;
+  it('does not share field objects between stages', () => {
+    const [, open, close] = getVoucherTemplate('rental-st-passenger').sections;
     expect(open.fields.some((f) => close.fields.includes(f))).toBe(false);
-  });
-});
-
-describe('getVoucherTemplate', () => {
-  it('returns the template for every registered id', () => {
-    for (const id of VOUCHER_TYPE_IDS) {
-      expect(getVoucherTemplate(id).id).toBe(id);
-    }
-  });
-
-  it('throws on an unknown id', () => {
-    expect(() => getVoucherTemplate('not-a-voucher' as VoucherTypeId)).toThrow(
-      /Unknown voucher template/,
-    );
-  });
-});
-
-describe('voucherFieldValueKey', () => {
-  it('joins section and field with a dot', () => {
-    expect(voucherFieldValueKey('open', 'mileageOut')).toBe('open.mileageOut');
-  });
-});
-
-describe('section condition specs (spec §4)', () => {
-  const conditionMap = (id: VoucherTypeId) =>
-    Object.fromEntries(getVoucherTemplate(id).sections.filter((s) => s.condition).map((s) => [s.key, s.condition]));
-
-  it.each(['ccr-st-rental-commercial', 'ccr-st-rental-passenger', 'ccr-lt-rental-commercial', 'ccr-lt-rental-passenger'] as const)(
-    '%s: open CHECK_OUT, close CHECK_IN with open baseline',
-    (id) => {
-      expect(conditionMap(id)).toEqual({
-        open: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
-        close: { role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' },
-      });
-    },
-  );
-
-  it.each(['swop-commercial', 'swop-passenger'] as const)('%s: customer CHECK_IN, replacement CHECK_OUT', (id) => {
-    expect(conditionMap(id)).toEqual({
-      'customer-vehicle': { role: 'CHECK_IN', vehicle: 'PRIMARY' },
-      'replacement-vehicle': { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' },
-    });
-  });
-
-  it.each(['cce-checklist-van', 'cce-checklist-passenger'] as const)('%s: vehicle CHECKLIST', (id) => {
-    expect(conditionMap(id)).toEqual({ vehicle: { role: 'CHECKLIST', vehicle: 'PRIMARY' } });
-  });
-
-  it('spare key has no condition', () => {
-    expect(conditionMap('spare-key-undertaking')).toEqual({});
   });
 
   it('baselineFrom always names a section in the same template', () => {
     for (const t of VOUCHER_TEMPLATES) {
-      const keys = new Set(t.sections.map((s) => s.key));
-      for (const s of t.sections) if (s.condition?.baselineFrom) expect(keys.has(s.condition.baselineFrom)).toBe(true);
+      const sectionKeys = new Set(t.sections.map((s) => s.key));
+      for (const s of t.sections) if (s.condition?.baselineFrom) expect(sectionKeys.has(s.condition.baselineFrom)).toBe(true);
     }
+  });
+
+  it('voucherFieldValueKey joins section and field with a dot', () => {
+    expect(voucherFieldValueKey('open', 'date')).toBe('open.date');
   });
 });
 
@@ -127,7 +196,7 @@ describe('withDamageBillingFields (warning lights, damage billing)', () => {
   });
 
   it('on: a rental Close leg gains "Warning Lights on Dashboard" NONE / ON with a note, appended last', () => {
-    const base = getVoucherTemplate('ccr-st-rental-commercial');
+    const base = getVoucherTemplate('rental-st-commercial');
     const t = withDamageBillingFields(base, true);
     const close = t.sections.find((s) => s.key === 'close')!;
     const baseClose = base.sections.find((s) => s.key === 'close')!;
@@ -140,7 +209,7 @@ describe('withDamageBillingFields (warning lights, damage billing)', () => {
     expect(withDamageBillingFields(t, true)).toEqual(t);
   });
 
-  it('on: non-rental templates are untouched', () => {
+  it('on: exchange templates are untouched', () => {
     for (const t of VOUCHER_TEMPLATES.filter((x) => x.category !== 'RENTAL')) expect(withDamageBillingFields(t, true)).toBe(t);
   });
 });

@@ -13,6 +13,18 @@ const m = vi.hoisted(() => ({
   voucher: null as R | null,
   conds: [] as R[],
   walkaround: [] as R[],
+  optionalTemplate: {
+    id: 'rental-st-passenger', title: 'Inline', shortTitle: 'Inline', category: 'RENTAL', vehicleClass: 'PASSENGER',
+    legs: 'sequential', footnotes: [], screenFootnotes: [],
+    sections: [
+      { key: 'details', title: 'Details', fields: [], signatures: [] },
+      { key: 'open', title: 'Open', fields: [], signatures: [
+        { key: 'open-hirer', label: 'Hirer', signer: 'CUSTOMER', required: true },
+        { key: 'open-ccr', label: 'CCR', signer: 'STAFF', required: false },
+      ] },
+      { key: 'close', title: 'Close', fields: [], signatures: [{ key: 'close-hirer', label: 'Hirer', signer: 'CUSTOMER', required: true }] },
+    ],
+  },
 }));
 
 function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[] } {
@@ -35,7 +47,7 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
     if (c) c.locked_at = 'now';
     return out([], c ? 1 : 0);
   }
-  if (q.includes('SELECT id FROM fc_vehicle_conditions')) {
+  if (q.includes('SELECT id, odometer_km, fuel_eighths, battery_pct FROM fc_vehicle_conditions')) {
     return out(m.conds.filter((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key));
   }
   if (q.includes('SELECT * FROM fc_vehicle_voucher_forms')) return out(m.voucher && m.voucher.id === i.id ? [{ ...m.voucher }] : []);
@@ -79,16 +91,35 @@ vi.mock('@/server/vehicleCondition/audit', () => ({
   auditCondition: (...a: unknown[]) => { m.events.push('condition-audit'); m.conditionAudit(...a); },
 }));
 
+// No registered template has an optional signature slot; this id resolves to one that does (required
+// open-hirer + optional open-ccr in `open`, required close-hirer in `close`, slot-less `details`).
+vi.mock('./voucherRows', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./voucherRows')>();
+  return { ...actual, findTemplate: (id: string) => (id === 'inline-optional' ? m.optionalTemplate : actual.findTemplate(id)) };
+});
+
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { addSignature, SectionLockedError, updateVoucherFormDataGuarded } from './lockedWrites';
+import { StageIncompleteError } from './stageSignGate';
 import { WalkaroundIncompleteError } from './walkaroundGate';
 
 const SIG = (slotKey: string) => ({ slotKey, name: 'Tan', url: '/uploads/sig/a.png', signedAt: '2026-10-21T01:00:00.000Z' });
 const ACTOR = { mobileUserId: 'mu-1', name: 'CCR Tan' };
 
+/** Every required answer of every section — a sign reaches the lock logic. */
+const answersFor = (typeId: string): Record<string, unknown> => Object.fromEntries(
+  findVoucherTemplate(typeId)!.sections.flatMap((s) => s.fields.filter((f) => f.required).map((f) => [`${s.key}.${f.key}`, f.kind === 'checkbox' ? true : 'Yes'])),
+);
+const ANSWERS = answersFor('rental-st-commercial');
+const answersOf = (section: string) => Object.fromEntries(Object.entries(ANSWERS).filter(([k]) => k.startsWith(`${section}.`)));
+/** A condition row with an odometer and a fuel level — enough to sign its stage. */
+const READINGS = { odometer_km: 1500, fuel_eighths: 6, battery_pct: null };
+const cond = (sectionKey: string, extra: R = {}): R => ({ id: `cond-${sectionKey}`, voucher_id: 7, section_key: sectionKey, locked_at: null, ...READINGS, ...extra });
+
 function voucher(extra: R = {}): R {
   return {
-    id: 7, voucher_type: 'ccr-st-rental-commercial', status: 'DRAFT', job_id: null, vehicle_number: 'SNB4821K',
-    company: null, form_data: JSON.stringify({ 'open.hirer': 'Tan', 'open.mileageOut': 1200, 'close.mileageIn': null }),
+    id: 7, voucher_type: 'rental-st-commercial', status: 'DRAFT', job_id: null, vehicle_number: 'SNB4821K',
+    company: null, form_data: JSON.stringify({ ...ANSWERS, 'open.staff': 'Tan', 'open.remoteKeySet': 'Qty 2', 'close.exteriorRemarks': null }),
     signatures: '[]', section_locks: null, pdf_url: null, created_by_mobile_user: 'mu-1', created_by_name: 'CCR',
     created_at: new Date('2026-10-21T00:00:00.000Z'), updated_at: null, signed_at: null, ...extra,
   };
@@ -101,7 +132,7 @@ beforeEach(() => {
   m.events = [];
   m.schema.mockResolvedValue(true);
   m.voucher = voucher();
-  m.conds = [{ id: 'cond-open', voucher_id: 7, section_key: 'open', locked_at: null }];
+  m.conds = [cond('open'), cond('close')];
   m.walkaround = [];
 });
 
@@ -111,7 +142,6 @@ describe('addSignature — walk-around set required on a check-in (damage billin
   beforeEach(() => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
     vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
-    m.conds.push({ id: 'cond-close', voucher_id: 7, section_key: 'close', locked_at: null });
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -124,9 +154,14 @@ describe('addSignature — walk-around set required on a check-in (damage billin
     expect(JSON.parse(String(m.voucher!.signatures))).toEqual([]);
   });
 
-  it('no condition row on the check-in leg = every angle missing', async () => {
-    m.conds = m.conds.filter((c) => c.section_key !== 'close');
+  it('no walk-around photo on the check-in leg = every angle missing', async () => {
     await expect(addSignature(7, SIG('close-hirer'), ACTOR)).rejects.toMatchObject({ missing: ANGLES });
+  });
+
+  it('the stage gate runs first: a leg with blank answers is STAGE_INCOMPLETE, not WALKAROUND_INCOMPLETE', async () => {
+    m.voucher = voucher({ form_data: JSON.stringify({ ...ANSWERS, 'close.time': '' }) });
+    await expect(addSignature(7, SIG('close-hirer'), ACTOR)).rejects.toBeInstanceOf(StageIncompleteError);
+    expect(m.calls.some((c) => c.sql.includes('WALKAROUND'))).toBe(false);
   });
 
   it('signs once all eight are present; the check-out leg never needs them', async () => {
@@ -157,8 +192,7 @@ describe('updateVoucherFormDataGuarded — cleanliness write-through (damage bil
 
   it('flag on: YES / NO lands on each unlocked condition row as CLEAN / DIRTY, on the save transaction', async () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
-    m.conds.push({ id: 'cond-close', voucher_id: 7, section_key: 'close', locked_at: null });
-    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'YES', 'close.cleanliness': 'NO' });
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'Yes', 'close.cleanliness': 'No' });
     expect(m.conds.map((c) => [c.section_key, c.cleanliness])).toEqual([['open', 'CLEAN'], ['close', 'DIRTY']]);
     const writes = m.calls.filter((c) => c.sql.includes('SET cleanliness'));
     expect(writes.every((c) => c.tx)).toBe(true);
@@ -168,12 +202,12 @@ describe('updateVoucherFormDataGuarded — cleanliness write-through (damage bil
   it('flag on: a locked (signed) leg keeps its cleanliness', async () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
     m.conds[0].locked_at = 'then';
-    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'NO' });
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'No' });
     expect(m.conds[0].cleanliness).toBeUndefined();
   });
 
   it('flag off: no condition write', async () => {
-    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'NO' });
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'No' });
     expect(m.calls.some((c) => c.sql.includes('SET cleanliness'))).toBe(false);
   });
 });
@@ -181,8 +215,8 @@ describe('updateVoucherFormDataGuarded — cleanliness write-through (damage bil
 describe('addSignature — per-leg lock', () => {
   it('locks the rental Open leg when its required hirer slot is signed (fixes the editable baseline)', async () => {
     const form = await addSignature(7, SIG('open-hirer'), ACTOR);
-    expect(form?.sectionLocks).toEqual({ open: expect.any(String) });
-    expect(Object.keys(locks())).toEqual(['open']);
+    expect(form?.sectionLocks).toEqual({ open: expect.any(String), details: expect.any(String) });
+    expect(Object.keys(locks()).sort()).toEqual(['details', 'open']);
     expect(m.conds[0].locked_at).toBe('now');
     // Voucher row first under UPDLOCK, HOLDLOCK; lockSection on the tx before the voucher UPDATE.
     const sqls = m.calls.map((c) => c.sql);
@@ -197,9 +231,12 @@ describe('addSignature — per-leg lock', () => {
   it('audits CONDITION_LOCK and VOUCHER_SECTION_LOCKED only after commit', async () => {
     await addSignature(7, SIG('open-hirer'), ACTOR);
     // carry: the close leg inherits the open leg's damage inside the same tx (regression, see store.write carryBaselineMarks).
-    expect(m.events).toEqual(['begin', 'carry-lookup:open', 'commit', 'condition-audit', 'audit']);
+    expect(m.events).toEqual(['begin', 'carry-lookup:open', 'commit', 'condition-audit', 'audit', 'audit']);
     expect(m.conditionAudit).toHaveBeenCalledWith('CONDITION_LOCK', ACTOR, { conditionId: 'cond-open', voucherId: 7, sectionKey: 'open' });
     expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({ fieldName: 'VOUCHER_SECTION_LOCKED', recordId: '7', userEmail: 'mobile:mu-1' }));
+    // the slot-less details lock with the first stage and get their own section-lock row, but no condition lock
+    expect(m.audit.mock.calls.map((c) => (c[0] as { summary: string }).summary).sort())
+      .toEqual(['VOUCHER_SECTION_LOCKED voucher 7 section details', 'VOUCHER_SECTION_LOCKED voucher 7 section open']);
   });
 
   it('regression: only a leg named as baselineFrom carries; the carry runs after the leg\'s own lock', async () => {
@@ -215,24 +252,38 @@ describe('addSignature — per-leg lock', () => {
     expect(m.events.filter((e) => e.startsWith('carry'))).toEqual([]);
   });
 
-  it('no condition row → section still locks, no CONDITION_LOCK audit', async () => {
+  it('a stage without a condition spec locks with no condition row and no CONDITION_LOCK audit', async () => {
+    m.voucher = voucher({ voucher_type: 'inline-optional' });
     m.conds = [];
     await addSignature(7, SIG('open-hirer'), null);
-    expect(Object.keys(locks())).toEqual(['open']);
+    expect(Object.keys(locks()).sort()).toEqual(['details', 'open']);
     expect(m.conditionAudit).not.toHaveBeenCalled();
-    expect(m.audit).toHaveBeenCalledTimes(1);
+    expect(m.audit).toHaveBeenCalledTimes(2);
+  });
+
+  it('existing locks are preserved on later legs', async () => {
+    m.voucher = voucher({ signatures: JSON.stringify([SIG('open-hirer')]), section_locks: JSON.stringify({ open: '2026-10-20T00:00:00.000Z' }) });
+    await addSignature(7, SIG('close-hirer'));
+    expect(locks()).toEqual({ open: '2026-10-20T00:00:00.000Z', close: expect.any(String), details: expect.any(String) });
   });
 
   it('an optional slot alone does not lock; existing locks are preserved on later legs', async () => {
+    m.voucher = voucher({ voucher_type: 'inline-optional' });
     await addSignature(7, SIG('open-ccr'));
     expect(locks()).toEqual({});
-    m.voucher = voucher({ signatures: JSON.stringify([SIG('open-hirer')]), section_locks: JSON.stringify({ open: '2026-10-20T00:00:00.000Z' }) });
+    m.voucher = voucher({
+      voucher_type: 'inline-optional', signatures: JSON.stringify([SIG('open-hirer')]),
+      section_locks: JSON.stringify({ open: '2026-10-20T00:00:00.000Z', details: '2026-10-20T00:00:00.000Z' }),
+    });
     await addSignature(7, SIG('close-hirer'));
-    expect(locks()).toEqual({ open: '2026-10-20T00:00:00.000Z', close: expect.any(String) });
+    expect(locks()).toEqual({ open: '2026-10-20T00:00:00.000Z', details: '2026-10-20T00:00:00.000Z', close: expect.any(String) });
   });
 
   it('allows the first signature of an optional slot in a locked leg', async () => {
-    m.voucher = voucher({ signatures: JSON.stringify([SIG('open-hirer')]), section_locks: JSON.stringify({ open: 'x' }) });
+    m.voucher = voucher({
+      voucher_type: 'inline-optional', signatures: JSON.stringify([SIG('open-hirer')]),
+      section_locks: JSON.stringify({ open: 'x', details: 'x' }),
+    });
     const form = await addSignature(7, SIG('open-ccr'));
     expect(form?.signatures.map((s) => s.slotKey)).toEqual(['open-hirer', 'open-ccr']);
     expect(m.audit).not.toHaveBeenCalled();
@@ -255,7 +306,7 @@ describe('addSignature — per-leg lock', () => {
     expect(first?.signatures[0].clientSignatureId).toBe(input.clientSignatureId);
     expect(again.map((f) => f?.signatures.length)).toEqual([1, 1]);
     expect(m.calls.filter((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'))).toHaveLength(1);
-    expect(m.audit).toHaveBeenCalledTimes(1);
+    expect(m.audit).toHaveBeenCalledTimes(2);
   });
 
   it('records the sign-time PNG hash on the signature entry (M1)', async () => {
@@ -272,11 +323,11 @@ describe('addSignature — per-leg lock', () => {
     expect(m.calls.filter((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'))).toHaveLength(1);
   });
 
-  it('non-rental template locks its section when its required slot is signed', async () => {
-    m.voucher = voucher({ voucher_type: 'spare-key-undertaking', form_data: '{}' });
-    m.conds = [];
-    const form = await addSignature(7, SIG('hirer-signature'));
-    expect(Object.keys(form?.sectionLocks ?? {})).toHaveLength(1);
+  it('exchange: a stage locks when its customer signs', async () => {
+    m.voucher = voucher({ voucher_type: 'exchange-commercial', form_data: JSON.stringify(answersFor('exchange-commercial')) });
+    m.conds = [cond('repl-out')];
+    const form = await addSignature(7, SIG('repl-out-customer'));
+    expect(Object.keys(form?.sectionLocks ?? {}).sort()).toEqual(['details', 'repl-out']);
   });
 
   it('null for a non-DRAFT voucher; unknown slot still throws', async () => {
@@ -300,10 +351,10 @@ describe('addSignature — per-leg lock', () => {
 describe('trigger safety', () => {
   it('every write returns its row via OUTPUT INSERTED.id INTO a table variable + re-select, never a bare OUTPUT', async () => {
     await addSignature(7, SIG('open-hirer'));
-    await updateVoucherFormDataGuarded(7, { 'close.mileageIn': 1 });
+    await updateVoucherFormDataGuarded(7, { ...answersOf('close'), 'close.exteriorRemarks': '1' });
     m.schema.mockResolvedValue(false);
     await addSignature(7, SIG('close-hirer'));
-    await updateVoucherFormDataGuarded(7, { 'close.mileageIn': 2 });
+    await updateVoucherFormDataGuarded(7, { 'close.exteriorRemarks': '2' });
     const writes = m.calls.filter((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'));
     expect(writes).toHaveLength(4);
     for (const w of writes) {
@@ -318,38 +369,40 @@ describe('updateVoucherFormDataGuarded', () => {
 
   it('strict: rejects a changed key (incl. .detail) of a locked leg', async () => {
     m.voucher = lockedOpen();
-    expect(await updateVoucherFormDataGuarded(7, { 'open.hirer': 'Lim' }, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
-    expect(await updateVoucherFormDataGuarded(7, { 'open.tyres.detail': 'gone' }, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
+    expect(await updateVoucherFormDataGuarded(7, { 'open.staff': 'Lim' }, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
+    expect(await updateVoucherFormDataGuarded(7, { 'open.carJackTools.detail': 'gone' }, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
     expect(m.calls.some((c) => c.sql.includes('UPDATE'))).toBe(false);
   });
 
   it('accepts a full-form payload with unchanged locked keys, and keeps locked keys the payload omits', async () => {
     m.voucher = lockedOpen();
-    const full = await updateVoucherFormDataGuarded(7, { 'open.hirer': 'Tan', 'open.mileageOut': 1200, 'close.mileageIn': 1500 });
+    const full = await updateVoucherFormDataGuarded(7, { 'open.staff': 'Tan', 'open.remoteKeySet': 'Qty 2', 'close.exteriorRemarks': '1500' });
     expect(full.status).toBe('ok');
-    const stripped = await updateVoucherFormDataGuarded(7, { 'close.mileageIn': 1600 });
-    expect(stripped.status === 'ok' && stripped.form.formData).toEqual({ 'close.mileageIn': 1600, 'open.hirer': 'Tan', 'open.mileageOut': 1200 });
+    const stripped = await updateVoucherFormDataGuarded(7, { 'close.exteriorRemarks': '1600' });
+    expect(stripped.status === 'ok' && stripped.form.formData).toEqual({ ...answersOf('open'), 'close.exteriorRemarks': '1600', 'open.staff': 'Tan', 'open.remoteKeySet': 'Qty 2' });
     expect(m.calls[0].sql).toMatch(/WITH \(UPDLOCK, HOLDLOCK\)/);
   });
 
   it('race (strict): sign locks the leg, then a stale PATCH that still edits it → section-locked', async () => {
     await addSignature(7, SIG('open-hirer'));
-    const stale = { 'open.hirer': 'Tan', 'open.mileageOut': 999, 'close.mileageIn': null };
+    const stale = { 'open.staff': 'Tan', 'open.remoteKeySet': 'Qty 1', 'close.exteriorRemarks': null };
     expect(await updateVoucherFormDataGuarded(7, stale, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
-    expect(JSON.parse(String(m.voucher!.form_data))['open.mileageOut']).toBe(1200);
+    expect(JSON.parse(String(m.voucher!.form_data))['open.remoteKeySet']).toBe('Qty 2');
   });
 
   it('replay after sign (autosave, the default): locked changes dropped, unlocked edits saved, legs reported', async () => {
     await addSignature(7, SIG('open-hirer'));
-    const queued = { 'open.hirer': 'Lim', 'open.mileageOut': 999, 'close.mileageIn': 1500 };
+    const queued = { 'open.staff': 'Lim', 'open.remoteKeySet': 'Qty 1', 'close.exteriorRemarks': '1500' };
     const r = await updateVoucherFormDataGuarded(7, queued);
     expect(r).toMatchObject({ status: 'ok', droppedSections: ['open'] });
-    expect(JSON.parse(String(m.voucher!.form_data))).toEqual({ 'open.hirer': 'Tan', 'open.mileageOut': 1200, 'close.mileageIn': 1500 });
+    expect(JSON.parse(String(m.voucher!.form_data))).toEqual({
+      ...answersOf('details'), ...answersOf('open'), 'open.staff': 'Tan', 'open.remoteKeySet': 'Qty 2', 'close.exteriorRemarks': '1500',
+    });
   });
 
   it('autosave with nothing locked changed → droppedSections empty', async () => {
     m.voucher = lockedOpen();
-    expect(await updateVoucherFormDataGuarded(7, { 'close.mileageIn': 1 }, 'autosave')).toMatchObject({ status: 'ok', droppedSections: [] });
+    expect(await updateVoucherFormDataGuarded(7, { 'close.exteriorRemarks': '1' }, 'autosave')).toMatchObject({ status: 'ok', droppedSections: [] });
   });
 
   it('not-draft when the voucher left DRAFT', async () => {
@@ -360,9 +413,133 @@ describe('updateVoucherFormDataGuarded', () => {
   it('without the schema: plain replace, no lock read', async () => {
     m.schema.mockResolvedValue(false);
     m.voucher = lockedOpen();
-    const r = await updateVoucherFormDataGuarded(7, { 'open.hirer': 'Lim' });
+    const r = await updateVoucherFormDataGuarded(7, { 'open.staff': 'Lim' });
     expect(r.status).toBe('ok');
     expect(m.calls.map((c) => c.sql).some((q) => q.includes('UPDLOCK'))).toBe(false);
     expect(m.events).toEqual([]);
+  });
+});
+
+describe('details lock with the first signed stage', () => {
+  const signedOpen = () => voucher({
+    voucher_type: 'rental-st-passenger',
+    form_data: JSON.stringify({ 'details.hirer': 'Tan', 'close.date': null }),
+    signatures: JSON.stringify([SIG('open-hirer')]),
+    section_locks: JSON.stringify({ open: 'x', details: 'x' }),
+  });
+
+  it('rental: changing details.hirer after open is signed is refused', async () => {
+    m.voucher = signedOpen();
+    expect(await updateVoucherFormDataGuarded(7, { 'details.hirer': 'Lim' }, 'strict')).toEqual({ status: 'section-locked', sections: ['details'] });
+  });
+
+  it('rental: the same PATCH with details.hirer unchanged and close.date set succeeds and keeps details', async () => {
+    m.voucher = signedOpen();
+    const r = await updateVoucherFormDataGuarded(7, { 'details.hirer': 'Tan', 'close.date': '2026-11-20' }, 'strict');
+    expect(r.status).toBe('ok');
+    expect(JSON.parse(String(m.voucher!.form_data))).toEqual({ 'details.hirer': 'Tan', 'close.date': '2026-11-20' });
+  });
+
+  it('exchange: with only repl-out signed, cust-in is editable and repl-out is refused', async () => {
+    m.voucher = voucher({
+      voucher_type: 'exchange-passenger', form_data: '{}',
+      signatures: JSON.stringify([SIG('repl-out-customer')]),
+      section_locks: JSON.stringify({ 'repl-out': 'x', details: 'x' }),
+    });
+    expect((await updateVoucherFormDataGuarded(7, { 'cust-in.items': 'ok' }, 'strict')).status).toBe('ok');
+    expect(await updateVoucherFormDataGuarded(7, { 'repl-out.items': 'no' }, 'strict')).toEqual({ status: 'section-locked', sections: ['repl-out'] });
+  });
+
+  it('signing the first stage writes the details lock too', async () => {
+    m.voucher = voucher({ voucher_type: 'rental-st-passenger', form_data: JSON.stringify(answersFor('rental-st-passenger')) });
+    await addSignature(7, SIG('open-hirer'));
+    expect(Object.keys(locks()).sort()).toEqual(['details', 'open']);
+  });
+});
+
+describe('addSignature — stage gate inside the sign transaction', () => {
+  const withData = (data: Record<string, unknown>, extra: R = {}) => { m.voucher = voucher({ form_data: JSON.stringify(data), ...extra }); };
+  const refusal = (slot: string, actor: typeof ACTOR | null = ACTOR) => addSignature(7, SIG(slot), actor).catch((e: unknown) => e);
+  const nothingWritten = () => {
+    expect(m.events).toEqual(['begin', 'rollback']);
+    expect(m.calls.some((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms') || c.sql.includes('IF OBJECT_ID'))).toBe(false);
+    expect(JSON.parse(String(m.voucher!.signatures))).toEqual([]);
+  };
+
+  it('blank required details refuse the first sign, named before the stage; nothing is stored', async () => {
+    withData({ ...ANSWERS, 'details.hirer': '', 'details.vehicleRegNo': '  ', 'open.time': '' });
+    const e = await refusal('open-hirer');
+    expect(e).toBeInstanceOf(StageIncompleteError);
+    expect(e).toMatchObject({ sectionKey: 'details', message: '2 answers still needed in Details: Hirer, Vehicle reg no.' });
+    nothingWritten();
+  });
+
+  it('a blank answer in the stage itself is refused with the stage gate text', async () => {
+    withData({ ...ANSWERS, 'close.time': null });
+    expect(await refusal('close-hirer')).toMatchObject({ sectionKey: 'close', message: '1 answer still needed in Close rental: Time in' });
+    nothingWritten();
+  });
+
+  it('reads the answers from the row it locks (UPDLOCK), on the transaction — a PATCH that blanked one first is seen', async () => {
+    withData({ ...ANSWERS, 'open.staff': '' });
+    expect(await refusal('open-hirer')).toBeInstanceOf(StageIncompleteError);
+    expect(m.calls[0].sql).toMatch(/WITH \(UPDLOCK, HOLDLOCK\)/);
+    expect(m.calls.every((c) => c.tx)).toBe(true);
+  });
+
+  it('no condition row for a stage that captures condition → readings still needed', async () => {
+    m.conds = [cond('close')];
+    const e = await refusal('open-hirer');
+    expect(e).toMatchObject({ sectionKey: 'open', message: 'Readings still needed in Open rental: odometer and fuel or EV level.' });
+    nothingWritten();
+  });
+
+  it('a condition row without an odometer, or without fuel and EV, is not enough', async () => {
+    m.conds = [cond('open', { odometer_km: null })];
+    expect(await refusal('open-hirer')).toBeInstanceOf(StageIncompleteError);
+    m.events = [];
+    m.conds = [cond('open', { fuel_eighths: null, battery_pct: null })];
+    expect(await refusal('open-hirer')).toMatchObject({ message: 'Readings still needed in Open rental: odometer and fuel or EV level.' });
+  });
+
+  it('an empty tank (0 eighths) or an EV battery % counts as a reading', async () => {
+    m.conds = [cond('open', { fuel_eighths: 0 })];
+    expect(await addSignature(7, SIG('open-hirer'), ACTOR)).not.toBeNull();
+    m.voucher = voucher();
+    m.conds = [cond('open', { fuel_eighths: null, battery_pct: 64 })];
+    expect(await addSignature(7, SIG('open-hirer'), ACTOR)).not.toBeNull();
+  });
+
+  it('exchange: the message names the stage by its group', async () => {
+    m.voucher = voucher({ voucher_type: 'exchange-passenger', form_data: JSON.stringify(answersFor('exchange-passenger')) });
+    m.conds = [];
+    expect(await refusal('repl-in-customer')).toMatchObject({
+      sectionKey: 'repl-in', message: 'Readings still needed in Form 2 · Replacement vehicle · Check-in: odometer and fuel or EV level.',
+    });
+  });
+
+  it('details already locked by an earlier sign are not re-checked (they can no longer change)', async () => {
+    withData({ ...ANSWERS, 'details.hirer': '' }, {
+      signatures: JSON.stringify([SIG('open-hirer')]), section_locks: JSON.stringify({ open: 'x', details: 'x' }),
+    });
+    expect(await addSignature(7, SIG('close-hirer'), ACTOR)).not.toBeNull();
+  });
+
+  it('a replay of a sign that already landed takes the idempotent path, never re-gated', async () => {
+    const input = { ...SIG('open-hirer'), clientSignatureId: '55555555-5555-4555-8555-555555555555' };
+    withData({}, { signatures: JSON.stringify([input]), section_locks: JSON.stringify({ open: 'x', details: 'x' }) });
+    m.conds = [];
+    expect((await addSignature(7, input, ACTOR))?.signatures).toHaveLength(1);
+    expect(m.calls.some((c) => c.sql.includes('odometer_km'))).toBe(false);
+  });
+
+  it('without the condition schema: the answers are still gated (no readings can exist there)', async () => {
+    m.schema.mockResolvedValue(false);
+    withData({ ...ANSWERS, 'details.makeModel': '' });
+    expect(await refusal('open-hirer')).toMatchObject({ sectionKey: 'details', message: '1 answer still needed in Details: Make / model' });
+    expect(m.calls.some((c) => c.sql.includes('UPDATE'))).toBe(false);
+    m.conds = [];
+    withData(ANSWERS);
+    expect(await addSignature(7, SIG('open-hirer'), ACTOR)).not.toBeNull();
   });
 });

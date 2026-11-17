@@ -20,7 +20,7 @@ import { conditionDetail, conditionSource } from './condition';
 import { SOURCES } from './index';
 
 const ROW = {
-  id: '6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60', voucher_id: 42, voucher_type: 'ccr-st-rental-commercial', section_key: 'close',
+  id: '6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60', voucher_id: 42, voucher_type: 'rental-st-commercial', section_key: 'close',
   role: 'CHECK_IN', vehicle_number: 'SNB4821K', agreement_no: 'AG-1', captured_at: new Date('2026-10-20T03:00:00Z'),
   inspector_name: 'Ravi Kumar', locked_at: new Date('2026-10-20T03:10:00Z'), sent_at: null,
   energy: 'FUEL', fuel_eighths: 4, odometer_km: 51412, b_energy: 'FUEL', b_fuel_eighths: 6, b_odometer_km: 51000,

@@ -60,7 +60,7 @@ export function scenario(o: ScenarioOptions = {}): void {
   onSql(/FROM fc_vehicle_condition_photos p WHERE p\.condition_id/, (inputs) =>
     inputs.condition_id === COND_IN ? (o.photos ?? []) : []);
   onSql(/FROM fc_vehicle_voucher_forms WHERE id = @id/, [{
-    id: 42, voucher_type: o.voucherType ?? 'ccr-st-rental-passenger', company: 'ACME PTE LTD',
+    id: 42, voucher_type: o.voucherType ?? 'rental-st-passenger', company: 'ACME PTE LTD',
     form_data: JSON.stringify(o.formData ?? {}),
   }]);
   onSql(/FROM fc_fleet_listing/, o.model === null ? [] : [{ model: o.model ?? 'TOYOTA COROLLA ALTIS' }]);

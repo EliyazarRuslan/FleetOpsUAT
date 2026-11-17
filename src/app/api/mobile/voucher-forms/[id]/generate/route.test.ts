@@ -8,12 +8,14 @@ const m = vi.hoisted(() => ({
   conditions: vi.fn(),
   finalize: vi.fn(),
   bytes: vi.fn(),
+  findTemplate: vi.fn(),
+  missingReadings: vi.fn(),
 }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.found,
   finalizeVoucher: m.finalize,
-  findTemplate: () => ({ id: 't', title: 'T', sections: [{ key: 's', signatures: [] }], footnotes: [] }),
+  findTemplate: m.findTemplate,
 }));
 vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: m.render }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.bytes }));
@@ -21,6 +23,7 @@ vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: v
 vi.mock('@/server/sharepoint/store', () => ({ putUpload: vi.fn(async (a: { relativeKey: string }) => ({ appUrl: `/uploads/${a.relativeKey}` })) }));
 vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoUrls: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: m.conditions }));
+vi.mock('@/server/vehicleVoucherForms/stageSignGate', () => ({ stagesMissingReadings: m.missingReadings }));
 
 import { createHash } from 'node:crypto';
 import { POST } from './route';
@@ -36,6 +39,9 @@ beforeEach(() => {
   m.found.mockResolvedValue({ form, createdByMobileUser: 'mu-1' });
   m.render.mockResolvedValue(Buffer.from('%PDF'));
   m.finalize.mockResolvedValue({ ...form, status: 'SIGNED' });
+  m.missingReadings.mockResolvedValue([]);
+  m.findTemplate.mockImplementation((id: string) =>
+    id === 't' ? { id: 't', title: 'T', sections: [{ key: 's', signatures: [] }], footnotes: [] } : null);
 });
 
 describe('POST generate — vehicle conditions', () => {
@@ -98,5 +104,47 @@ describe('POST generate — signed signature integrity (M1)', () => {
     expect(m.finalize).not.toHaveBeenCalled();
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe('POST generate — readings on every signed condition stage', () => {
+  it('409 STAGE_INCOMPLETE naming the stage; nothing rendered or finalized', async () => {
+    m.conditions.mockResolvedValue({});
+    m.missingReadings.mockResolvedValue(['Close rental']);
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false, code: 'STAGE_INCOMPLETE',
+      error: 'Readings are missing for Close rental — open the voucher and complete them.',
+    });
+    expect(m.missingReadings).toHaveBeenCalledWith(expect.objectContaining({ id: 't' }), 7, []);
+    expect(m.render).not.toHaveBeenCalled();
+    expect(m.finalize).not.toHaveBeenCalled();
+  });
+
+  it('an already issued voucher answers its stored PDF without the check', async () => {
+    m.found.mockResolvedValue({ form: { ...form, status: 'SIGNED', pdfUrl: '/uploads/voucher-forms/7/a.pdf' }, createdByMobileUser: 'mu-1' });
+    expect((await call()).status).toBe(200);
+    expect(m.missingReadings).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST generate — a voucher saved on an old form', () => {
+  it('a draft: 409 FORM_RETIRED, nothing rendered or finalized', async () => {
+    m.found.mockResolvedValue({ form: { ...form, voucherType: 'ccr-st-rental-commercial' }, createdByMobileUser: 'mu-1' });
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'FORM_RETIRED', error: "This voucher was started on an old form and can't be continued. Start a new one." });
+    expect(m.render).not.toHaveBeenCalled();
+    expect(m.finalize).not.toHaveBeenCalled();
+  });
+
+  it('already signed: answers its stored PDF as before (an offline replay is a no-op)', async () => {
+    const pdfUrl = '/uploads/voucher-forms/7/old.pdf';
+    m.found.mockResolvedValue({ form: { ...form, voucherType: 'swop-passenger', status: 'SIGNED', pdfUrl }, createdByMobileUser: 'mu-1' });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.pdfUrl).toBe(pdfUrl);
+    expect(m.render).not.toHaveBeenCalled();
   });
 });

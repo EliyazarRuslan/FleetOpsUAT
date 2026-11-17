@@ -11,7 +11,7 @@ import type { AssessmentListFilter } from '@/lib/damageBilling/assessmentSchemas
 import type { AssessmentStatus } from '@/lib/damageBilling/types';
 import { WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON } from '@/lib/vehicleVouchers/registry';
 import { intOrNull, iso, rows, strOrNull, type Row } from '@/server/vendorPortal/sqlRows';
-import { CLOSE_SECTION_KEY, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
+import { CLOSE_SECTION_KEY, KEY_COUNT_DROPS, KEY_COUNT_ITEM, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
 import { DamageBillingError } from './errors';
 import { hasDamageBillingSchema } from './schema';
 
@@ -83,6 +83,12 @@ function boundLists(): Bound {
       });
       return `(${jv(key)} IN (${missingParams.join(', ')}) AND ${jv(key, OPEN_SECTION_KEY)} IN (${presentParams.join(', ')}))`;
     });
+  // Key count: Qty 2 at open and Qty 1 at close is a missing key (values from the registry, bound).
+  const drops = KEY_COUNT_DROPS.map(([open, close], k) => {
+    binds.push((r) => r.input(`kd${k}_o`, sql.VarChar(20), open), (r) => r.input(`kd${k}_c`, sql.VarChar(20), close));
+    return `(${jv(KEY_COUNT_ITEM, OPEN_SECTION_KEY)} = @kd${k}_o AND ${jv(KEY_COUNT_ITEM)} = @kd${k}_c)`;
+  });
+  missing.push(...drops);
   binds.push((r) => r.input('lights_on', sql.VarChar(10), WARNING_LIGHTS_ON));
   return {
     types: types.join(', '),
@@ -103,7 +109,7 @@ function fromSql({ types, missing }: Bound): string {
   CROSS APPLY (SELECT
     CASE WHEN b.energy = 'FUEL' AND c.energy = 'FUEL' THEN b.fuel_eighths - c.fuel_eighths END AS fuel_short,
     CASE WHEN b.energy = 'EV' AND c.energy = 'EV' THEN b.battery_pct - c.battery_pct END AS ev_drop,
-    CASE WHEN c.cleanliness = 'DIRTY' OR ${jv('cleanliness')} = 'NO' THEN 1 ELSE 0 END AS dirty,
+    CASE WHEN c.cleanliness = 'DIRTY' OR ${jv('cleanliness')} = 'No' THEN 1 ELSE 0 END AS dirty,
     CASE WHEN ${missing} THEN 1 ELSE 0 END AS missing_items,
     CASE WHEN ${jv(WARNING_LIGHTS_FIELD_KEY)} = @lights_on THEN 1 ELSE 0 END AS warning_lights) f
   WHERE c.role = 'CHECK_IN' AND c.section_key = '${CLOSE_SECTION_KEY}' AND c.locked_at IS NOT NULL

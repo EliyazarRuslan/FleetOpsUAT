@@ -4,6 +4,9 @@ import { createVoucherForm, findTemplate, listVoucherForms } from '@/server/vehi
 import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucherForms/schemas';
 import { getReadPool } from '@/lib/db';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
+import { conditionEnabled } from '@/lib/vehicleCondition/flag';
+import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
+import { conditionRequiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
@@ -14,6 +17,8 @@ import { callerJobAccess } from '@/server/mobile/jobAssignment';
  * A voucher is only tied to a job the caller is on (the jobs the picker
  * offers come from their own Jobs feed); any other jobId is dropped (logged)
  * and the voucher is created as a manual one.
+ * The forms take readings and damage from vehicle condition, so creating one
+ * while it is off (or not migrated) is 409 CONDITION_REQUIRED.
  */
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -41,6 +46,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (JSON.stringify(parsed.data.formData).length > MAX_FORM_DATA_JSON) {
       return NextResponse.json({ success: false, error: 'Form data too large' }, { status: 400 });
+    }
+
+    if (!conditionEnabled() || !(await hasVehicleConditionSchema(await getReadPool()))) {
+      return conditionRequiredResponse();
     }
 
     // Live-flow safety: a reassigned / closed job must not block the CCR at

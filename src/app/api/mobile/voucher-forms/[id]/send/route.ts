@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getMailerStatus, MAX_ATTACHMENT_BYTES, MailAttachmentTooLarge } from '@/lib/mailer';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
-import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { sendVoucherCopy, VOUCHER_PDF_URL } from '@/server/vehicleVoucherForms/sendCopy';
 
@@ -17,6 +17,7 @@ import { sendVoucherCopy, VOUCHER_PDF_URL } from '@/server/vehicleVoucherForms/s
  * unsigned / no PDF is 409; 10 sends per mobile user per hour (429); mailer
  * not configured is 503; a PDF over the 10 MB attachment cap is 413. Records
  * customer_email / sent_at / sent_to and audits VOUCHER_SENT (recipients only).
+ * A voucher saved on a removed form is 409 FORM_RETIRED (its PDF still opens).
  */
 const SEND_LIMIT = { max: 10, windowMs: 60 * 60 * 1000 };
 
@@ -49,8 +50,8 @@ export async function POST(
     if (form.status !== 'SIGNED' || !match || Number(match[1]) !== form.id) {
       return fail('Finish and sign the voucher first', 409, 'NOT_SIGNED');
     }
-    const template = VOUCHER_TEMPLATES.find((t) => t.id === form.voucherType);
-    if (!template) return fail('Unknown voucher type', 422);
+    const template = findTemplate(form.voucherType);
+    if (!template) return formRetiredResponse();
 
     const limit = await checkRateLimit(`voucher-send:${mobileUser.id}`, SEND_LIMIT);
     if (!limit.allowed) return fail('Too many emails sent — try again later', 429);

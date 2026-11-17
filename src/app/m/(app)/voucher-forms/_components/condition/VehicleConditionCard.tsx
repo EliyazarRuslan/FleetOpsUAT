@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import { useCapturePosition } from '@/lib/mobile/currentPosition';
 import { WORK_STATUS, type StatusWord } from '@/lib/mobile/statusLanguage';
@@ -44,6 +44,10 @@ export interface VehicleConditionCardProps {
   serverPhotos?: readonly ServerWalkaroundPhoto[];
   /** Walk-around shots of this condition still in the phone's queue. */
   queuedWalkaround?: readonly QueuedWalkaroundShot[];
+  /** A line under the readings, fed the odometer as currently typed (cust-out: km driven during service). */
+  readingsNote?: (odometerKm: number | null) => ReactNode;
+  /** A save of this section reached the server (not merely queued) — the page re-reads the voucher's conditions. */
+  onServerSaved?: () => void;
 }
 
 const SAVE_WORD: Readonly<Record<AutosaveStatus, StatusWord | null>> = {
@@ -91,7 +95,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
   const payload = buildPayload({ id: conditionId, readings, marks: carried.outgoing, gps: gpsPayload(position.last), capturedAt });
   // Without the GET, never save over the server's check-in unless the CCR actually added damage.
   const canSave = !readOnly && (!props.baselineUnavailable || marks.some((m) => !m.fromBaseline));
-  const autosave = useConditionAutosave({ voucherId, sectionKey, payload, enabled: canSave, onSaved: carried.onSaved });
+  const autosave = useConditionAutosave({ voucherId, sectionKey, payload, enabled: canSave, onSaved: (condition) => { carried.onSaved(condition); props.onServerSaved?.(); } });
   const compare = useMemo(
     () => (role === 'CHECK_IN' && baseline ? compareConditions({ baseline: baselineSide(baseline), current: { ...readings, marks: [...marks] } }) : null),
     [baseline, marks, readings, role],
@@ -148,6 +152,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
         readOnly={readOnly}
         compare={compare}
       />
+      {props.readingsNote?.(readings.odometerKm)}
       {walkaroundOn && (
         <WalkaroundCard
           shots={walkaround.shots}

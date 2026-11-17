@@ -8,10 +8,11 @@ const m = vi.hoisted(() => ({ upload: vi.fn(), submit: vi.fn(), ids: [] as strin
 vi.mock('@/lib/offline/queue', async (orig) => ({ ...(await orig<object>()), listQueued: m.listQueued }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: m.upload }));
 vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: m.submit }));
-vi.mock('@/lib/mobile/client', () => ({ genId: () => m.ids.shift() ?? 'x', getMobileToken: () => 'tok' }));
+vi.mock('@/lib/mobile/client', async (orig) => ({ ...(await orig<object>()), genId: () => m.ids.shift() ?? 'x', getMobileToken: () => 'tok' }));
 vi.mock('@/lib/mobile/sessionOwner', () => ({ ownerScopedKey: (k: string) => `me:${k}` }));
 
-import { generateOrQueue, newestQueuedWalkaround, signVoucherSlot, voucherQueueState, WALKAROUND_INCOMPLETE_SIGN_MESSAGE } from './voucherOfflineSign';
+import { MobileApiError } from '@/lib/mobile/client';
+import { generateOrQueue, newestQueuedWalkaround, signVoucherSlot, STAGE_INCOMPLETE_SIGN_MESSAGE, voucherQueueState, WALKAROUND_INCOMPLETE_SIGN_MESSAGE } from './voucherOfflineSign';
 import SignatureSlotCard from './SignatureSlotCard';
 import VoucherEditorHeader from './VoucherEditorHeader';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
@@ -99,6 +100,18 @@ describe('signVoucherSlot', () => {
     });
   });
 
+  it('a live 409 STAGE_INCOMPLETE surfaces the server gate text, not "changed elsewhere"', async () => {
+    m.upload.mockResolvedValue({ urls: ['/uploads/x.png'], queued: 0, rejected: [] });
+    m.submit.mockResolvedValue({ status: 'conflict', code: 'STAGE_INCOMPLETE', message: '3 answers still needed in Open rental: A, B, C' });
+    await expect(signVoucherSlot({ voucherId: '42', slotKey: 'open-hirer', name: 'Tan', blob })).rejects.toThrow('3 answers still needed in Open rental: A, B, C');
+  });
+
+  it('a live 409 STAGE_INCOMPLETE without a message falls back to the fixed wording', async () => {
+    m.upload.mockResolvedValue({ urls: ['/uploads/x.png'], queued: 0, rejected: [] });
+    m.submit.mockResolvedValue({ status: 'conflict', code: 'STAGE_INCOMPLETE' });
+    await expect(signVoucherSlot({ voucherId: '42', slotKey: 'open-hirer', name: 'Tan', blob })).rejects.toThrow(STAGE_INCOMPLETE_SIGN_MESSAGE);
+  });
+
   it('a PNG that could not even be parked fails the sign', async () => {
     m.upload.mockResolvedValue({ urls: [], queued: 0, rejected: [{ status: 0 }] });
     await expect(signVoucherSlot({ voucherId: '42', slotKey: 'a', name: 'b', blob })).rejects.toThrow(/sign again/);
@@ -113,6 +126,22 @@ describe('generateOrQueue', () => {
     expect(m.submit).toHaveBeenCalledWith(expect.objectContaining({
       id: 'me:voucher:42:generate', kind: 'voucher-generate', body: { awaitSignatures: true }, forceQueue: true, waitsFor: 'me:voucher-sign:abc',
     }));
+  });
+
+  it('opts into conflictOn409 so a queued issue refused later is set aside on /m/sync, not dropped as sent', async () => {
+    m.submit.mockResolvedValue({ status: 'queued' });
+    await generateOrQueue('42', null);
+    expect(m.submit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'voucher-generate', conflictOn409: true }));
+  });
+
+  it('a live refusal surfaces the server\'s words instead of pretending the issue was queued', async () => {
+    m.submit.mockResolvedValue({ status: 'conflict', code: 'STAGE_INCOMPLETE', message: 'Readings are missing for Close rental — open the voucher and complete them.' });
+    const err = await generateOrQueue('42', null).catch((e: unknown) => e);
+    // The editor shows a MobileApiError's message (as for a live 409 before the item opted in).
+    expect(err).toBeInstanceOf(MobileApiError);
+    expect(err).toMatchObject({ status: 409, code: 'STAGE_INCOMPLETE', message: 'Readings are missing for Close rental — open the voucher and complete them.' });
+    m.submit.mockResolvedValue({ status: 'conflict' });
+    await expect(generateOrQueue('42', null)).rejects.toThrow(/changed elsewhere/);
   });
 });
 
@@ -152,7 +181,7 @@ describe('VoucherEditorHeader — waiting to sync', () => {
   it('shows "Waiting to sync (n)" while this voucher has queued writes', () => {
     const form = { id: 42, voucherNo: 'VF-000042', signatures: [], formData: {} } as unknown as VehicleVoucherForm;
     const props = {
-      template: getVoucherTemplate('spare-key-undertaking'), form, formData: {}, isDraft: true,
+      template: getVoucherTemplate('rental-st-passenger'), form, formData: {}, isDraft: true,
       saving: false, savedFlash: false, onBack: vi.fn(),
     };
     const { rerender } = render(<VoucherEditorHeader {...props} waitingCount={3} />);

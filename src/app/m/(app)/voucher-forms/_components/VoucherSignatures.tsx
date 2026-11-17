@@ -72,7 +72,6 @@ export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots
             {showNote && gate && <GateNote sectionKey={entry.sectionKey} gate={gate} />}
             <SignatureSlotCard
               slot={entry.slot}
-              acknowledgement={entry.acknowledgement}
               signature={signatureBySlot.get(entry.slot.key)}
               pending={pendingSlots.has(entry.slot.key)}
               defaultName={entry.slot.signer === 'STAFF' ? staffName : ''}

@@ -52,10 +52,10 @@ describe.skipIf(!RUN)('vehicle condition — real-DB concurrency & replay', () =
     for (const [mode, patchDelay, signDelay] of [
       ['autosave', 0, 0], ['strict', 0, 0], ['autosave', 30, 0], ['strict', 30, 0], ['autosave', 0, 30], ['strict', 0, 30],
     ] as const) {
-      const id = await createVoucher(ccr.token, await freePlate(), { 'open.hirer': 'Original', 'open.mileageOut': 1000 });
+      const id = await createVoucher(ccr.token, await freePlate(), { 'open.staff': 'Original' });
       const sig = await uploadSignature(ccr.token);
       const [patch, signed] = await Promise.all([
-        after(patchDelay, () => patchVoucher(ccr.token, id, { 'open.hirer': 'Changed', 'open.mileageOut': 1000, 'close.mileageIn': 1200 }, mode)),
+        after(patchDelay, () => patchVoucher(ccr.token, id, { 'open.staff': 'Changed', 'close.exteriorRemarks': '1200' }, mode)),
         after(signDelay, () => signSlot(ccr.token, id, 'open-hirer', sig)),
       ]);
       never500(patch, signed);
@@ -66,20 +66,20 @@ describe.skipIf(!RUN)('vehicle condition — real-DB concurrency & replay', () =
       const landedBefore = patch.status === 200 && !dropped.includes('open');
       orders.add(landedBefore ? 'patch-first' : patch.status === 409 ? 'sign-first:409' : 'sign-first:dropped');
       if (landedBefore) {
-        expect(row.formData['open.hirer']).toBe('Changed');
+        expect(row.formData['open.staff']).toBe('Changed');
       } else {
-        expect(row.formData['open.hirer']).toBe('Original');
+        expect(row.formData['open.staff']).toBe('Original');
         if (patch.status === 409) expect(patch.body.code).toBe('SECTION_LOCKED');
         else expect(patch.status === 200 && mode === 'autosave').toBe(true);
       }
       // After the lock the leg is immutable in both modes.
-      const late = await patchVoucher(ccr.token, id, { 'open.hirer': 'Too late' }, 'strict');
+      const late = await patchVoucher(ccr.token, id, { 'open.staff': 'Too late' }, 'strict');
       expect(late).toMatchObject({ status: 409, body: { code: 'SECTION_LOCKED' } });
-      const lateAuto = await patchVoucher(ccr.token, id, { 'open.hirer': 'Too late', 'close.mileageIn': 1300 });
+      const lateAuto = await patchVoucher(ccr.token, id, { 'open.staff': 'Too late', 'close.exteriorRemarks': '1300' });
       expect(lateAuto.status).toBe(200);
       const final = await voucherRow(id);
-      expect(final.formData['open.hirer']).toBe(row.formData['open.hirer']);
-      expect(final.formData['close.mileageIn']).toBe(1300);
+      expect(final.formData['open.staff']).toBe(row.formData['open.staff']);
+      expect(final.formData['close.exteriorRemarks']).toBe('1300');
     }
     console.info('[5.2a] orders observed:', [...orders].join(', '));
   });
@@ -236,7 +236,7 @@ describe.skipIf(!RUN)('vehicle condition — real-DB concurrency & replay', () =
     const t0 = Date.now();
     const outs = await Promise.all(fx.flatMap((f) => [
       putCondition(ccr.token, f.id, 'open', conditionBody(f.cid, [mark(), mark({ view: 'TOP' })])),
-      patchVoucher(ccr.token, f.id, { 'open.hirer': 'Parallel', 'close.mileageIn': 5 }),
+      patchVoucher(ccr.token, f.id, { 'open.staff': 'Parallel', 'close.exteriorRemarks': '5' }),
       signSlot(ccr.token, f.id, 'open-hirer', f.sig),
     ]));
     const statuses = outs.map((o) => o.status);

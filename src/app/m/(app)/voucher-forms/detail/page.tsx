@@ -34,19 +34,16 @@ import { openVoucherPdf } from '../_components/openPdf';
 import VoucherGuide from '../_components/VoucherGuide';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
 import GeneratedScreen from '../_components/GeneratedScreen';
+import OldFormNotice from '../_components/OldFormNotice';
 import { useVoucherSync } from '../_components/useVoucherSync';
-import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
+import { lockedSectionsFor } from '@/lib/vehicleVouchers/sectionLocks';
 import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
 import { voucherFieldGate } from '../_components/damageBillingGate';
+import { stageFieldGate } from '../_components/stageGate';
 
-/** Why the editor can't render — API failure, unknown template, or nothing. */
-function loadErrorMessage(
-  error: unknown,
-  form: VehicleVoucherForm | undefined,
-  template: VoucherTemplate | null,
-): string {
+/** Why the editor can't render — API failure or nothing. */
+function loadErrorMessage(error: unknown): string {
   if (error instanceof MobileApiError) return error.message;
-  if (!template && form) return `Unknown voucher template "${form.voucherType}".`;
   return 'Could not load this voucher.';
 }
 
@@ -130,13 +127,25 @@ export default function VoucherFormEditorPage() {
     );
   }
 
-  if (error || !form || !template) {
+  if (error || !form) {
     return (
       <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
         <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.back()} />} />
         <p role="alert" className="p-6 text-center text-mobile-support text-[var(--color-danger)]">
-          {loadErrorMessage(error, form, template)}
+          {loadErrorMessage(error)}
         </p>
+      </div>
+    );
+  }
+
+  // Saved on a removed form: no editor, only the notice (and its stored PDF).
+  if (!template) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+        <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.push('/m/voucher-forms')} />} />
+        <div className="p-4">
+          <OldFormNotice form={form} />
+        </div>
       </div>
     );
   }
@@ -157,7 +166,7 @@ export default function VoucherFormEditorPage() {
   const view = { ...form, signatures };
   const gate = signatureGate(template, signatures);
   const missing = missingSignatures(template, signatures);
-  const signedLegs = new Set([...Object.keys(form.sectionLocks ?? {}), ...completedSignatureSections(template, signatures)]);
+  const signedLegs = new Set([...Object.keys(form.sectionLocks ?? {}), ...lockedSectionsFor(template, signatures)]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
@@ -193,6 +202,7 @@ export default function VoucherFormEditorPage() {
         {template.sections.map((section, i) => (
           <VoucherSectionCard
             key={section.key}
+            template={template}
             section={section}
             index={i + 1}
             data={draft.formData}
@@ -225,6 +235,8 @@ export default function VoucherFormEditorPage() {
           disabled={readOnly}
           gateFor={signGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly, data: draft.formData, editing: !readOnly })}
           onConfirm={async (entry, name, blob) => {
+            // Save first, so the server's stage check sees every answer on screen.
+            await draft.flushNow();
             await runBeforeSign(gateKey(voucherId, entry.sectionKey));
             await sync.confirmSignature(entry.slot.key, name, blob);
           }}
@@ -232,7 +244,7 @@ export default function VoucherFormEditorPage() {
 
         <SignedCopy form={form} />
 
-        <Footnotes notes={template.footnotes} />
+        <Footnotes notes={template.screenFootnotes} />
       </div>
 
       <VoucherEditorFooter
@@ -253,12 +265,14 @@ export default function VoucherFormEditorPage() {
   );
 }
 
-/** Signature gate per section: a voucher-field rule first (damage billing), then the condition gate. */
+/** Signature gate per section: the stage's required answers, then a voucher-field rule (damage billing), then the condition gate. */
 function signGateFor(args: Parameters<typeof conditionGateFor>[0] & { data: VoucherFormData; editing: boolean }) {
   const conditionGate = conditionGateFor(args);
   return (sectionKey: string): ConditionGate | undefined => {
-    const field = args.editing && !args.signedLegs.has(sectionKey) ? voucherFieldGate(args.template, sectionKey, args.data) : undefined;
-    return field ?? conditionGate(sectionKey);
+    const open = args.editing && !args.signedLegs.has(sectionKey);
+    const stage = open ? stageFieldGate(args.template, sectionKey, args.data, args.signedLegs) : undefined;
+    const field = open ? voucherFieldGate(args.template, sectionKey, args.data) : undefined;
+    return stage ?? field ?? conditionGate(sectionKey);
   };
 }
 

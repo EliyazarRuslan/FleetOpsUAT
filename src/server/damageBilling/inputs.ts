@@ -14,9 +14,9 @@ import { conditionCleanlinessFrom } from '@/lib/damageBilling/cleanliness';
 import type { EngineChecklist, EngineCompare, EngineMark } from '@/lib/damageBilling/engine';
 import { MISSING_ITEM_RATE_CODES } from '@/lib/damageBilling/engineTypes';
 import {
-  VOUCHER_TEMPLATES, voucherFieldValueKey, WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON, withDamageBillingFields,
+  findVoucherTemplate, VOUCHER_TEMPLATES, voucherFieldValueKey, WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON, withDamageBillingFields,
 } from '@/lib/vehicleVouchers/registry';
-import type { VoucherFormData, VoucherSection } from '@/lib/vehicleVouchers/types';
+import type { VoucherField, VoucherFormData, VoucherSection, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import type { CompareResult } from '@/lib/vehicleCondition/compare';
 import type { DiagramType, EnergyKind } from '@/lib/vehicleCondition/types';
 import { compareWith } from '@/server/vehicleCondition/api';
@@ -31,6 +31,9 @@ import type { Exec } from './txn';
 export const CLOSE_SECTION_KEY = 'close';
 /** The Open Rental leg: a missing key / accessory is billed only if it was present here (D3). */
 export const OPEN_SECTION_KEY = 'open';
+const DETAILS_SECTION_KEY = 'details';
+/** The one item answered as a key count (Qty 1 / Qty 2 / Missing). */
+export const KEY_COUNT_ITEM = 'remoteKeySet';
 
 const RENTAL_TEMPLATES = VOUCHER_TEMPLATES.filter((t) => t.category === 'RENTAL');
 export const RENTAL_VOUCHER_TYPES: readonly string[] = RENTAL_TEMPLATES.map((t) => t.id);
@@ -38,53 +41,83 @@ export const RENTAL_VOUCHER_TYPES: readonly string[] = RENTAL_TEMPLATES.map((t) 
 /** Voucher item keys the engine prices when missing (remoteKeySet, spareTyre, …). */
 export const MISSING_ITEM_KEYS: readonly string[] = Object.keys(MISSING_ITEM_RATE_CODES);
 
-/**
- * A checklist item's first option is "present" (YES); every other listed
- * option is "missing" (NO / MISSING). Unanswered or unknown values are not missing.
- */
-export function isMissingAnswer(options: readonly string[] | undefined, value: unknown): boolean {
-  if (!options || options.length < 2 || typeof value !== 'string') return false;
-  const v = value.trim().toUpperCase();
-  return v !== options[0] && options.slice(1).includes(v);
+type AnswerField = Pick<VoucherField, 'options' | 'flagged'>;
+
+const norm = (value: unknown): string | null => (typeof value === 'string' ? value.trim().toLowerCase() : null);
+
+/** The answer is one of the row's flagged (problem) choices, e.g. spareTyre "No", remoteKeySet "Missing". */
+export function isMissingAnswer(field: AnswerField | undefined, value: unknown): boolean {
+  const v = norm(value);
+  return v !== null && Boolean(field?.flagged?.some((f) => f.toLowerCase() === v));
 }
 
-/** Every "missing" answer any rental Close leg uses, per item key (feeds the list query). */
+/** The answer is a listed choice that is not flagged (e.g. spareTyre "Yes", remoteKeySet "Qty 1" / "Qty 2"). */
+export function isPresentAnswer(field: AnswerField | undefined, value: unknown): boolean {
+  const v = norm(value);
+  return v !== null && Boolean(field?.options?.some((o) => o.toLowerCase() === v))
+    && !isMissingAnswer(field, value);
+}
+
+const KEY_QTY = /^Qty (\d+)$/i;
+
+/** How many keys fewer were returned: both answers "Qty N" -> max(0, open - close); anything else 0. */
+export function keyCountDropped(openValue: unknown, closeValue: unknown): number {
+  const open = typeof openValue === 'string' ? KEY_QTY.exec(openValue.trim()) : null;
+  const close = typeof closeValue === 'string' ? KEY_QTY.exec(closeValue.trim()) : null;
+  return open && close ? Math.max(0, Number(open[1]) - Number(close[1])) : 0;
+}
+
+/** The rental hirer / agreement / make-model header, kept in the `details` section. */
+export function headerValue(formData: VoucherFormData, key: 'agreementNo' | 'hirer' | 'makeModel'): string | null {
+  return trimmedOrNull(formData[voucherFieldValueKey(DETAILS_SECTION_KEY, key)]);
+}
+
+const itemField = (t: VoucherTemplate, sectionKey: string, key: string): VoucherField | undefined =>
+  t.sections.find((s) => s.key === sectionKey)?.fields.find((f) => f.key === key);
+
+/** Every "missing" (flagged) answer any rental Close leg uses, per item key (feeds the list query). */
 export const MISSING_ANSWERS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   MISSING_ITEM_KEYS.map((key) => {
     const answers = new Set<string>();
-    for (const t of RENTAL_TEMPLATES) {
-      const field = t.sections.find((s) => s.key === CLOSE_SECTION_KEY)?.fields.find((f) => f.key === key);
-      field?.options?.slice(1).forEach((o) => answers.add(o));
-    }
+    for (const t of RENTAL_TEMPLATES) itemField(t, CLOSE_SECTION_KEY, key)?.flagged?.forEach((a) => answers.add(a));
     return [key, [...answers]];
   }),
 );
 
-/** Every Open-leg "present" answer (the first option) per item key (feeds the list query, D3). */
+/** Every Open-leg "present" answer (listed and not flagged) per item key (feeds the list query, D3). */
 export const PRESENT_ANSWERS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   MISSING_ITEM_KEYS.map((key) => {
     const answers = new Set<string>();
     for (const t of RENTAL_TEMPLATES) {
-      const first = t.sections.find((s) => s.key === OPEN_SECTION_KEY)?.fields.find((f) => f.key === key)?.options?.[0];
-      if (first) answers.add(first);
+      const field = itemField(t, OPEN_SECTION_KEY, key);
+      const flagged = new Set(field?.flagged);
+      field?.options?.filter((o) => !flagged.has(o)).forEach((o) => answers.add(o));
     }
     return [key, [...answers]];
   }),
 );
 
+/** Open -> Close "Qty a" -> "Qty b" pairs (a > b) the Close leg of the key-count item offers (feeds the list query). */
+export const KEY_COUNT_DROPS: readonly (readonly [string, string])[] = (() => {
+  const pairs = new Map<string, readonly [string, string]>();
+  for (const t of RENTAL_TEMPLATES) {
+    const options = itemField(t, CLOSE_SECTION_KEY, KEY_COUNT_ITEM)?.options ?? [];
+    for (const o of options) for (const c of options) {
+      if (keyCountDropped(o, c) > 0) pairs.set(`${o}|${c}`, [o, c]);
+    }
+  }
+  return [...pairs.values()];
+})();
+
+/** A rental voucher's leg; null for an exchange or a voucher saved on a removed form (not assessable). */
 function sectionOf(voucherType: string, key: string): VoucherSection | null {
-  const t = RENTAL_TEMPLATES.find((x) => x.id === voucherType);
-  if (!t) return null;
+  const t = findVoucherTemplate(voucherType);
+  if (!t || t.category !== 'RENTAL') return null;
   return withDamageBillingFields(t, true).sections.find((s) => s.key === key) ?? null;
 }
 
 export const closeSectionOf = (voucherType: string): VoucherSection | null => sectionOf(voucherType, CLOSE_SECTION_KEY);
 export const openSectionOf = (voucherType: string): VoucherSection | null => sectionOf(voucherType, OPEN_SECTION_KEY);
-
-/** The item's answer is its first option ("present": YES). Unanswered or unknown values are not present. */
-export function isPresentAnswer(options: readonly string[] | undefined, value: unknown): boolean {
-  return Boolean(options?.length) && typeof value === 'string' && value.trim().toUpperCase() === options![0];
-}
 
 /**
  * Cleanliness / missing items / warning lights from the voucher answers. A key
@@ -98,9 +131,12 @@ export function checklistFrom(
   const missingItems = MISSING_ITEM_KEYS.filter((key) => {
     const field = section.fields.find((f) => f.key === key);
     const openField = openSection?.fields.find((f) => f.key === key);
-    return field !== undefined && openField !== undefined
-      && isPresentAnswer(openField.options, data[voucherFieldValueKey(openSection!.key, key)])
-      && isMissingAnswer(field.options, data[voucherFieldValueKey(section.key, key)]);
+    if (field === undefined || openField === undefined) return false;
+    const openValue = data[voucherFieldValueKey(openSection!.key, key)];
+    const closeValue = data[voucherFieldValueKey(section.key, key)];
+    if (isPresentAnswer(openField, openValue) && isMissingAnswer(field, closeValue)) return true;
+    // Keys are counted: Qty 2 at open and Qty 1 at close is a missing key (one line per item).
+    return key === KEY_COUNT_ITEM && keyCountDropped(openValue, closeValue) > 0;
   });
   const stored = conditionCleanliness?.trim().toUpperCase();
   const cleanliness = stored === 'CLEAN' || stored === 'DIRTY' || stored === 'ACCEPTABLE'
@@ -208,7 +244,7 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
   const section = voucher ? closeSectionOf(voucher.type) : null;
   assertAssessable(detail, section);
   const formData = voucher?.data ?? {};
-  const agreementNo = detail.agreementNo ?? trimmedOrNull(formData['open.agreementNo']);
+  const agreementNo = detail.agreementNo ?? headerValue(formData, 'agreementNo');
   const [baselineRaw, fleetModel, customer] = await Promise.all([
     detail.baselineConditionId ? readConditionDetail(exec, detail.baselineConditionId) : Promise.resolve(null),
     readFleetModel(exec, detail.vehicleNumber),
@@ -221,7 +257,7 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
     id: m.id, view: m.view, zoneLabel: m.zone ?? '', damageType: m.damageType, severity: m.severity,
     status: m.status, note: m.note, x: m.x, y: m.y,
   }));
-  const model = fleetModel ?? trimmedOrNull(formData['close.makeModel']) ?? trimmedOrNull(formData['open.makeModel']);
+  const model = fleetModel ?? headerValue(formData, 'makeModel');
   return {
     conditionId: detail.id,
     voucherId: detail.voucherId,
@@ -245,7 +281,7 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
     vehicle: { ...priceTableForVehicle(model, detail.diagramType), model },
     agreementNo,
     customerCode: customer.code,
-    customerName: customer.name ?? trimmedOrNull(formData['open.hirer']) ?? voucher?.company ?? null,
+    customerName: customer.name ?? headerValue(formData, 'hirer') ?? voucher?.company ?? null,
     photos: evidence(detail, new Set(marks.map((m) => m.id))),
   };
 }

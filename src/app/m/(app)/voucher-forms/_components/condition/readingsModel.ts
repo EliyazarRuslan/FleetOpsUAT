@@ -94,8 +94,13 @@ export interface CompareLine {
 
 const eighths = (n: number) => `${n}/8`;
 
+/** Closing sentence of the fuel-lower and EV-under-80% notices — a notice, never a gate. */
+export const SURCHARGE_NOTICE = '$25 + GST surcharge plus top-up applies.';
+/** Below this charge a returned EV carries the surcharge notice. */
+const EV_NOTICE_BELOW_PCT = 80;
+
 /** The CHECK_IN comparison as display lines with semantic tones. */
-export function compareLines(c: CompareResult, energy: EnergyKind | null): CompareLine[] {
+export function compareLines(c: CompareResult, energy: EnergyKind | null, batteryPct: number | null = null): CompareLine[] {
   const lines: CompareLine[] = [];
   if (c.odometerWentBackwards) {
     lines.push({ key: 'km', label: 'Km driven', value: 'Check odometer', tone: 'danger', detail: 'Lower than at check-out — re-read the dashboard.' });
@@ -109,17 +114,23 @@ export function compareLines(c: CompareResult, energy: EnergyKind | null): Compa
       label: 'Fuel',
       value: short > 0 ? `−${eighths(short)}` : short < 0 ? `+${eighths(-short)}` : 'Same',
       tone: short > 0 ? 'danger' : 'success',
-      ...(short > 0 ? { detail: 'Less fuel than at check-out.' } : {}),
+      ...(short > 0 ? { detail: `Less fuel than at check-out. ${SURCHARGE_NOTICE}` } : {}),
     });
   }
-  if (energy === 'EV' && c.evDropPct !== null) {
+  if (energy === 'EV') {
+    const notice = batteryPct !== null && batteryPct < EV_NOTICE_BELOW_PCT ? `Battery below ${EV_NOTICE_BELOW_PCT}%. ${SURCHARGE_NOTICE}` : null;
     const drop = c.evDropPct;
-    lines.push({
-      key: 'ev',
-      label: 'Battery',
-      value: drop > 0 ? `−${drop}%` : drop < 0 ? `+${-drop}%` : 'Same',
-      tone: drop > 0 ? 'danger' : 'success',
-    });
+    if (drop !== null) {
+      lines.push({
+        key: 'ev',
+        label: 'Battery',
+        value: drop > 0 ? `−${drop}%` : drop < 0 ? `+${-drop}%` : 'Same',
+        tone: drop > 0 ? 'danger' : 'success',
+        ...(notice ? { detail: notice } : {}),
+      });
+    } else if (notice && batteryPct !== null) {
+      lines.push({ key: 'ev', label: 'Battery', value: `${batteryPct}%`, tone: 'danger', detail: notice });
+    }
   }
   const { major, minor } = c.newMarks;
   lines.push({

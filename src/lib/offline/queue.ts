@@ -80,6 +80,7 @@ import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
 import { requestBackgroundSync } from './backgroundSync';
 import { clearStableClientId } from './clientId';
 import { classify409, read409Body, stalledPendingMessage } from './conflict409';
+import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 import { mileageRejectionFromText, mileageRejectionNotice, type MileageRejection } from '@/lib/mobile/mileageRejection';
 
 export { SECTION_LOCKED_QUEUE_MESSAGE } from './conflict409';
@@ -184,6 +185,16 @@ export interface QueuedItem {
    * Mirrored in `public/sw-replay.js`.
    */
   waitsFor?: string;
+  /**
+   * Opt-in: when this id is enqueued again while a record with it is still
+   * queued, the record keeps its ORIGINAL `createdAt` (new body, same place in
+   * the replay order) instead of moving to the tail. For a write that signs
+   * queue ahead of it must not overtake — the voucher draft: a later edit
+   * must not push the draft behind a queued sign that needs its answers.
+   * Replay order is `createdAt`, so the worker (`public/sw-replay.js`) needs no
+   * mirror.
+   */
+  keepPosition?: boolean;
   /**
    * Transient (5xx / 429) replay outcomes, counted on EVERY such attempt —
    * unlike `attempts`, which skips a byte-identical repeat. Lets a waiting
@@ -451,7 +462,7 @@ export async function enqueue(item: QueuedItem, opts: EnqueueOptions = {}): Prom
         tx.abort();
         return;
       }
-      store.put(owned);
+      store.put(owned.keepPosition && previous ? { ...owned, createdAt: previous.createdAt } : owned);
     };
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => resolve();
@@ -1077,6 +1088,16 @@ async function recordPending(claimed: QueuedItem, ownerId: string): Promise<bool
   });
 }
 
+/**
+ * The queue as it is now, for a 409 whose meaning depends on what else is
+ * still queued (STAGE_INCOMPLETE on a voucher sign — see conflict409.ts); []
+ * for every other 409. A read failure falls back to the pass's snapshot.
+ */
+async function queueFor409(body: Record<string, unknown>, ownerId: string, snapshot: QueuedItem[]): Promise<QueuedItem[]> {
+  if (body.code !== STAGE_INCOMPLETE_CODE) return [];
+  return listQueued(ownerId).catch(() => snapshot);
+}
+
 export async function flushQueue(
   getToken: () => string | null,
 ): Promise<{ sent: number; failed: number }> {
@@ -1160,7 +1181,9 @@ export async function flushQueue(
     // A 409 is read once (from a clone) and classified — see conflict409.ts:
     // SIGNATURE_PENDING is "not yet" (falls through to the transient branch),
     // a conflictOn409 item is set aside, anything else is server-side dedupe.
-    const verdict = response.status === 409 ? classify409(claimed, await read409Body(response)) : null;
+    // A voucher sign's STAGE_INCOMPLETE waits while its draft / condition save is still queued.
+    const body409 = response.status === 409 ? await read409Body(response) : null;
+    const verdict = body409 ? classify409(claimed, body409, await queueFor409(body409, ownerId, items)) : null;
     if (verdict?.action === 'adopt') {
       const adopted = await updateQueued(
         claimed.id,
@@ -1221,7 +1244,7 @@ export async function flushQueue(
       }
     } else if (verdict?.action === 'retry') {
       if (await recordPending(claimed, ownerId)) failed += 1;
-    } else if (isPermanentRejection(response.status)) {
+    } else if (verdict?.action !== 'wait' && isPermanentRejection(response.status)) {
       // Permanent client-side rejection: retry a bounded number of times,
       // then set aside so a stale token / invalid record isn't hammered forever.
       const retries = (claimed.retries ?? 0) + 1;
@@ -1253,13 +1276,13 @@ export async function flushQueue(
       ).catch(recordAttempt);
       if (wrote) failed += 1;
     } else {
-      // 5xx / 429 / a "not yet" 409 — transient, keep for the next pass
-      // uncounted. Escalates the in-memory backoff on EVERY transient
+      // 5xx / 429 / a "not yet" 409 (`wait`) — transient, keep for the next
+      // pass uncounted. Escalates the in-memory backoff on EVERY transient
       // outcome, independent of whether the record below gets re-put.
       noteTransientFailure(claimed.id, Date.now());
       // Byte-identical to the last recorded outcome (same status, same
       // body) → nothing new to log, the write-back just releases the claim.
-      const detail = await response.text().catch(() => '');
+      const detail = verdict?.action === 'wait' ? verdict.message : await response.text().catch(() => '');
       const wrote = await updateQueued(
         claimed.id,
         guardStamp(claimed.id, claimed.claimedUntil, (current) => {

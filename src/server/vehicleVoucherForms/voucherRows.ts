@@ -7,14 +7,14 @@
  * not run it yet. Writes return their row trigger-safely (see RETURNING).
  */
 import { damageBillingEnabled } from '@/lib/damageBilling/flag';
-import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
+import { findVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import {
   voucherNoFromId,
   type VehicleVoucherForm,
   type VoucherFormData,
   type VoucherSignature,
   type VoucherStatus,
-  type VoucherTypeId,
+  type VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 import { parseSectionLocks } from '@/server/vehicleCondition/store.write';
 
@@ -128,7 +128,7 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
   return {
     id: row.id,
     voucherNo: voucherNoFromId(row.id),
-    voucherType: row.voucher_type as VoucherTypeId,
+    voucherType: row.voucher_type,
     status: normalizeStatus(row.status),
     jobId: row.job_id,
     vehicleNumber: row.vehicle_number,
@@ -146,13 +146,13 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
   };
 }
 
-/** Template lookup that answers null instead of throwing for unknown ids (damage billing fields per flag). */
-export function findTemplate(voucherType: string) {
-  try {
-    const template = getVoucherTemplate(voucherType as VoucherTypeId);
-    return damageBillingEnabled() ? withDamageBillingFields(template, true) : template;
-  } catch {
-    return null;
-  }
+/**
+ * Template for a stored `voucher_type` (damage billing fields per flag), or
+ * null for a voucher saved on a removed form — never throws.
+ */
+export function findTemplate(voucherType: string): VoucherTemplate | null {
+  const template = findVoucherTemplate(voucherType);
+  if (!template) return null;
+  return damageBillingEnabled() ? withDamageBillingFields(template, true) : template;
 }
 

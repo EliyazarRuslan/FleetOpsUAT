@@ -3,7 +3,7 @@ import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { findTemplate, mapRow, parseSentTo, parseSignatures, type VoucherRow } from './voucherRows';
 
 const row: VoucherRow = {
-  id: 42, voucher_type: 'ccr-st-rental-passenger', status: 'SIGNED', job_id: null, vehicle_number: 'SNB4821K', company: null,
+  id: 42, voucher_type: 'rental-st-passenger', status: 'SIGNED', job_id: null, vehicle_number: 'SNB4821K', company: null,
   form_data: '{}', signatures: '[]', pdf_url: null, created_by_mobile_user: 'u1', created_by_name: 'Ahmad',
   created_at: '2026-10-21T01:00:00Z', updated_at: null, signed_at: null,
 };
@@ -40,12 +40,17 @@ describe('findTemplate — damage billing fields', () => {
   const closeKeys = (t: ReturnType<typeof findTemplate>) => t!.sections.find((s) => s.key === 'close')!.fields.map((f) => f.key);
 
   it('flag off: the registry template itself (no warning-lights question)', () => {
-    expect(findTemplate('ccr-st-rental-passenger')).toBe(getVoucherTemplate('ccr-st-rental-passenger'));
+    expect(findTemplate('rental-st-passenger')).toBe(getVoucherTemplate('rental-st-passenger'));
   });
 
   it('flag on: the rental Close leg carries the warning-lights question; unknown ids are still null', () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
-    expect(closeKeys(findTemplate('ccr-st-rental-passenger')).at(-1)).toBe('warningLights');
+    expect(closeKeys(findTemplate('rental-st-passenger')).at(-1)).toBe('warningLights');
     expect(findTemplate('nope')).toBeNull();
+  });
+
+  it('a voucher saved on a removed form has no template (null, never a throw)', () => {
+    expect(findTemplate('ccr-st-rental-passenger')).toBeNull();
+    expect(findTemplate('swop-commercial')).toBeNull();
   });
 });

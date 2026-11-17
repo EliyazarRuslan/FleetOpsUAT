@@ -9,7 +9,7 @@ vi.mock('@/server/appSettings', () => ({
 import { EMPTY_OPTIONS, type AssessmentOptions } from '@/lib/damageBilling/adjustments';
 import type { SaveAssessmentInput } from '@/lib/damageBilling/assessmentSchemas';
 import { callsMatching, db, dbModule, onSql, resetDb, sqlError } from './__fixtures__/fakeDb';
-import { ASSESSMENT_ID, baselineRow, COND_IN, condRow, markRow, scenario } from './__fixtures__/scenario';
+import { ASSESSMENT_ID, baselineRow, COND_IN, condRow, DB_RATES, markRow, scenario } from './__fixtures__/scenario';
 import { approveRaise, getAssessment, markReady, openAssessment, reopenAssessment, saveAssessment, sendBack } from './assessments';
 import { DamageBillingError } from './errors';
 import { formatAssessmentRef } from './refNo';
@@ -411,18 +411,31 @@ describe('M5 review fixes', () => {
     expect(insertedLines()).toMatchObject({ kind1: 'STICKER', amount1: null });
   });
 
-  it('#5: lines store their rate code; approval keys a missing item by code', async () => {
-    standardScenario({ formData: { 'open.remoteKeySet': 'YES', 'close.remoteKeySet': 'NO' } });
+  it('#5: approval keys a missing item by its stored rate code', async () => {
+    // Computed half: a Qty 1 -> Missing key set is priced as a KEYS line keyed by its rate code.
+    standardScenario({ marks: [], baseline: baselineRow({ fuel_eighths: 5 }), formData: { 'open.remoteKeySet': 'Qty 1', 'close.remoteKeySet': 'Missing' } });
     state.header = headerRow();
     await save();
-    const ins = insertedLines();
-    const i = [0, 1, 2, 3].find((n) => ins[`kind${n}`] === 'KEYS')!;
-    expect(ins[`code${i}`]).toBe('KEY_REMOTE_SET');
+    // The default rate card has no price for a remote key set (rate null) → a "price needed" line.
+    expect(insertedLines()).toMatchObject({ kind0: 'KEYS', code0: 'KEY_REMOTE_SET', quantity0: 1, unit_rate0: null, engine_amount0: null, amount0: null });
+    expect(insertedLines().kind1).toBeUndefined(); // one line for the key set
+    resetDb();
+    standardScenario();
     state.header = headerRow({ status: 'PENDING_MANAGER', needs_manager: 1 });
     state.lines = [storedLine({ kind: 'KEYS', label: 'Missing: renamed', mark_ids: '[]', panel_ids: '[]', code: 'KEY_REMOTE_SET', amount: '500.00', raised: 1 })];
     await approveRaise(P, ASSESSMENT_ID, RV, actor);
     const options = JSON.parse(String(callsMatching(/fc_damage_assessment_options SET/).at(-1)!.inputs.options));
     expect(options.approvedRaises).toEqual({ 'KEYS:KEY_REMOTE_SET': 500 });
+  });
+
+  it('#5: a key count dropping Qty 2 → Qty 1 is one KEY_REMOTE_SET line at quantity 1, priced from the rate card', async () => {
+    const priced = DB_RATES.map((r) => (r.code === 'KEY_REMOTE_SET' ? { ...r, rate: 150 } : r));
+    standardScenario({ marks: [], baseline: baselineRow({ fuel_eighths: 5 }), formData: { 'open.remoteKeySet': 'Qty 2', 'close.remoteKeySet': 'Qty 1' }, rates: priced });
+    state.header = headerRow();
+    await save();
+    expect(insertedLines()).toMatchObject({ kind0: 'KEYS', code0: 'KEY_REMOTE_SET', quantity0: 1, unit_rate0: 150, engine_amount0: 150, amount0: 150 });
+    expect(insertedLines().kind1).toBeUndefined();
+    expect(callsMatching(/UPDATE fc_damage_assessments\s+SET price_table/)[0].inputs).toMatchObject({ subtotal: 150 });
   });
 
   it('#6: a claimed send makes the assessment read-only (SEND_IN_PROGRESS) and not editable in the view', async () => {

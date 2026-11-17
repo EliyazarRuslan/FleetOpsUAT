@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CLOSE_ACK, OPEN_ACK, RENTAL_FOOTNOTES, SWOP_ACK, FOOTNOTE_FAIR_WEAR, getVoucherTemplate,
+} from '@/lib/vehicleVouchers/registry';
+import type { VehicleVoucherForm, VoucherFormData } from '@/lib/vehicleVouchers/types';
+import { safeLine } from '@/server/pdf/houseStyle';
+import { renderVoucherPdf } from './pdf';
+import { extractPdfPages, extractPdfShapes, extractPdfText, type PdfStroke, type PdfTextRun } from './__fixtures__/pdfText';
+
+const PNG_1PX = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEAAH/Hgo1WgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/**
+ * What the renderer prints for `text`: only the font-safe mapping (safeLine) and
+ * collapsed line breaks. Case is kept, so legal text is compared exactly.
+ */
+const norm = (text: string): string => safeLine(text).replace(/\s+/g, ' ');
+/** For labels and section titles, which the renderer upper-cases. */
+const lowered = (text: string): string => norm(text).toLowerCase();
+const count = (haystack: string, needle: string): number => haystack.split(norm(needle)).length - 1;
+
+function formFor(voucherType: VehicleVoucherForm['voucherType'], formData: VoucherFormData, slots: string[]): VehicleVoucherForm {
+  return {
+    id: 9, voucherNo: 'VF-000009', voucherType, status: 'SIGNED', jobId: 'JOB-9',
+    vehicleNumber: 'SNB4821K', company: 'Acme Pte Ltd', formData,
+    signatures: slots.map((slotKey) => ({
+      slotKey, name: 'Tan Ah Kow', url: '/uploads/sig.png', signedAt: '2026-10-20T06:00:00.000Z',
+    })),
+    pdfUrl: null, createdByName: 'CCR Tan', createdAt: '2026-10-20T05:00:00.000Z', updatedAt: null, signedAt: null,
+  };
+}
+
+const render = async (form: VehicleVoucherForm): Promise<string> =>
+  extractPdfText(await renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => PNG_1PX));
+
+describe('rental voucher PDF', () => {
+  const rental = (extra: VoucherFormData = {}): VehicleVoucherForm =>
+    formFor('rental-st-passenger', { 'details.hirer': 'Tan Ah Kow', ...extra }, ['open-hirer', 'close-hirer']);
+
+  it('prints title, stages, legal paragraphs and footnotes in order', async () => {
+    const text = await render(rental());
+    const low = text.toLowerCase();
+    // [needle, caseSensitive]: legal text and drawn-as-is titles exact; upper-cased labels/bars lowered.
+    const order: [string, boolean][] = [
+      ['Short-Term Rental Voucher — Passenger Vehicle', true], ['Hirer', false], ['Open rental', false],
+      ['Car handed to hirer', true], ['Remote / key set', false], [OPEN_ACK, true],
+      ['Close rental', false], ['Car returned by hirer', true], [CLOSE_ACK, true],
+      ...RENTAL_FOOTNOTES.map((f): [string, boolean] => [f, true]),
+    ];
+    let from = 0;
+    for (const [piece, exact] of order) {
+      const at = exact ? text.indexOf(norm(piece), from) : low.indexOf(lowered(piece), from);
+      expect(at, piece).toBeGreaterThanOrEqual(from);
+      from = at + piece.length;
+    }
+    expect(count(text, OPEN_ACK)).toBe(1);
+    expect(count(text, CLOSE_ACK)).toBe(1);
+    for (const note of RENTAL_FOOTNOTES) expect(count(text, note), note).toBe(1);
+    expect(text).not.toContain(norm('Accessories as listed above. Used with the rental agreement terms and conditions.'));
+  });
+
+  it('prints a flagged answer with its detail', async () => {
+    const text = (await render(rental({ 'open.carJackTools': 'No', 'open.carJackTools.detail': 'wrench' }))).toLowerCase();
+    expect(text).toContain('missing pieces: wrench');
+  });
+
+  it('drops a stale detail once the answer is no longer flagged', async () => {
+    const text = (await render(rental({ 'open.carJackTools': 'Yes', 'open.carJackTools.detail': 'wrench' }))).toLowerCase();
+    // "wrench" is also part of the row label, so look for the detail itself.
+    expect(text).not.toContain('missing pieces');
+    expect(text).not.toContain('- wrench');
+  });
+
+  it('prints a flagged answer without an empty detail label when the detail is blank', async () => {
+    for (const blank of [undefined, '', '   ']) {
+      const extra: VoucherFormData = { 'open.carJackTools': 'No' };
+      if (blank !== undefined) extra['open.carJackTools.detail'] = blank;
+      const text = (await render(rental(extra))).toLowerCase();
+      expect(text).not.toContain('missing pieces');
+    }
+  });
+
+  it('prints the Warning Lights detail whenever present (legacy always-show)', async () => {
+    const base = getVoucherTemplate('rental-st-passenger');
+    const template = {
+      ...base,
+      sections: base.sections.map((s) => s.key === 'close'
+        ? { ...s, fields: [...s.fields, {
+            key: 'warningLights', label: 'Warning Lights on Dashboard', kind: 'selectDetail' as const,
+            options: ['NONE', 'ON'], detailLabel: 'Which lights',
+          }] }
+        : s),
+    };
+    const form = rental({ 'close.warningLights': 'ON', 'close.warningLights.detail': 'oil' });
+    const pdf = await renderVoucherPdf(form, template, async () => PNG_1PX);
+    expect(await extractPdfText(pdf)).toContain('Which lights: oil');
+    // Chosen "ON" is bold (every chosen answer is) and, with no `flagged`, never underlined.
+    const { runs, strokes } = (await extractPdfShapes(pdf)).reduce(
+      (all, page) => ({ runs: [...all.runs, ...page.runs], strokes: [...all.strokes, ...page.strokes] }),
+      { runs: [] as PdfTextRun[], strokes: [] as PdfStroke[] },
+    );
+    const on = runs.find((r) => r.text === 'ON');
+    expect(on?.bold).toBe(true);
+    expect(strokes.some((s) => underlines(s, on!))).toBe(false);
+  });
+
+  it('draws every chosen answer bold, and underlines only a chosen flagged one', async () => {
+    const pdf = await renderVoucherPdf(
+      rental({ 'open.spareTyre': 'Yes', 'open.carJackTools': 'No', 'open.carJackTools.detail': 'wrench' }),
+      getVoucherTemplate('rental-st-passenger'), async () => PNG_1PX,
+    );
+    const pages = await extractPdfShapes(pdf);
+    const runs = pages.flatMap((p) => p.runs);
+    const strokes = pages.flatMap((p) => p.strokes);
+    const underlined = (r: PdfTextRun): boolean => strokes.some((s) => underlines(s, r));
+
+    const boldYes = runs.filter((r) => r.text === 'Yes' && r.bold);
+    const boldNo = runs.filter((r) => r.text === 'No' && r.bold);
+    expect(boldYes).toHaveLength(1);
+    expect(boldNo).toHaveLength(1);
+    expect(underlined(boldYes[0])).toBe(false);
+    expect(underlined(boldNo[0])).toBe(true);
+    // Unchosen options are neither bold nor underlined; the detail is not underlined.
+    const plain = runs.filter((r) => (r.text === 'Yes' || r.text === 'No') && !r.bold);
+    expect(plain.length).toBeGreaterThan(0);
+    expect(plain.some(underlined)).toBe(false);
+    expect(runs.filter((r) => r.text === 'wrench' && r.bold)).toHaveLength(0);
+    const detail = runs.filter((r) => r.text === 'wrench');
+    expect(detail.some(underlined)).toBe(false);
+  });
+});
+
+/** True when `s` is a short horizontal rule just under the baseline of `run`, starting at its x. */
+function underlines(s: PdfStroke, run: PdfTextRun): boolean {
+  return Math.abs(s.x1 - run.x) < 0.01 && s.x2 > s.x1 && s.y1 === s.y2 && run.y - s.y1 > 0 && run.y - s.y1 < 4;
+}
+
+describe('exchange voucher PDF', () => {
+  it('groups the four stages, prints the swop paragraph per stage and the fair-wear note once', async () => {
+    const form = formFor('exchange-passenger', {}, ['cust-in-customer', 'cust-out-customer', 'repl-out-customer', 'repl-in-customer']);
+    const pdf = await renderVoucherPdf(form, getVoucherTemplate('exchange-passenger'), async () => PNG_1PX);
+    const text = (await extractPdfPages(pdf)).join(' ').replace(/\s+/g, ' ');
+    const low = text.toLowerCase();
+
+    expect(count(text, 'Form 1 · Customer vehicle')).toBe(1);
+    expect(count(text, 'Form 2 · Replacement vehicle')).toBe(1);
+    const form1 = text.indexOf(norm('Form 1 · Customer vehicle'));
+    const form2 = text.indexOf(norm('Form 2 · Replacement vehicle'));
+    expect(form1).toBeLessThan(low.indexOf('check-in'));
+    const firstOut = low.indexOf('check-out');
+    expect(form2).toBeGreaterThan(firstOut);
+    expect(form2).toBeLessThan(low.indexOf('check-out', firstOut + 1));
+    expect((text.match(/\bSIGNED\b/g) ?? []).length).toBe(4);
+    expect(count(text, SWOP_ACK)).toBe(4);
+    expect(count(text, FOOTNOTE_FAIR_WEAR)).toBe(1);
+  });
+
+  it('never leaves a group heading alone at the foot of a page', async () => {
+    const form = formFor('exchange-passenger', {}, []);
+    const pdf = await renderVoucherPdf(form, getVoucherTemplate('exchange-passenger'), async () => null);
+    const pages = (await extractPdfPages(pdf)).map((p) => p.replace(/\s+/g, ' '));
+    for (const heading of ['Form 1 · Customer vehicle', 'Form 2 · Replacement vehicle']) {
+      const page = pages.find((p) => p.includes(norm(heading)));
+      expect(page, heading).toBeDefined();
+      const after = page!.slice(page!.indexOf(norm(heading))).toLowerCase();
+      expect(after).toMatch(/(check-in|check-out)/);
+    }
+  });
+});
+
+describe('details strip on every page after the first (spec §2 / §7)', () => {
+  const LT_DETAILS: VoucherFormData = {
+    'details.hirer': 'Tan Ah Kow', 'details.agreementNo': 'AG-2026-0042', 'details.makeModel': 'Toyota Hiace', 'details.vehicleRegNo': 'SNB4821K',
+  };
+  const pagesOf = async (form: VehicleVoucherForm) =>
+    (await extractPdfPages(await renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => PNG_1PX))).map((p) => p.replace(/\s+/g, ' '));
+  const STRIP = norm('Hirer: Tan Ah Kow · Agreement no.: AG-2026-0042 · Make / model: Toyota Hiace · Vehicle reg no.: SNB4821K');
+
+  it('prints the filled details in template order on every continuation page, never on page 1', async () => {
+    const pages = await pagesOf(formFor('rental-lt-commercial', LT_DETAILS, ['open-hirer', 'close-hirer']));
+    expect(pages.length).toBeGreaterThan(2);
+    expect(pages[0]).not.toContain(STRIP);
+    for (const [i, page] of pages.slice(1).entries()) expect(page, `page ${i + 2}`).toContain(STRIP);
+  });
+
+  it('skips blank values; prints nothing when every detail is blank', async () => {
+    const some = await pagesOf(formFor('rental-lt-commercial', { 'details.hirer': 'Tan Ah Kow', 'details.agreementNo': '  ', 'details.vehicleRegNo': 'SNB4821K' }, []));
+    expect(some[1]).toContain(norm('Hirer: Tan Ah Kow · Vehicle reg no.: SNB4821K'));
+    expect(some[1]).not.toContain('Agreement no.:');
+    const none = await pagesOf(formFor('rental-lt-commercial', {}, []));
+    for (const page of none.slice(1)) expect(page).not.toMatch(/Hirer:|Vehicle reg no\.:/);
+  });
+
+  it('exchange: Company first, and a value too long for the line is cut with an ellipsis', async () => {
+    const long = 'Acme Logistics International Holdings Private Limited (Singapore Branch, Tuas South Depot)';
+    const pdf = await renderVoucherPdf(
+      formFor('exchange-passenger', { 'details.companyName': long, 'details.address': '1 Tuas South Avenue 5, Singapore 637690' }, []),
+      getVoucherTemplate('exchange-passenger'), async () => PNG_1PX,
+    );
+    const shapes = await extractPdfShapes(pdf);
+    expect(shapes.length).toBeGreaterThan(1);
+    const strip = shapes[1].runs.find((r) => r.text.startsWith('Company: '));
+    expect(strip?.text.startsWith(`Company: ${long.slice(0, 20)}`)).toBe(true);
+    expect(strip?.text.endsWith('...')).toBe(true);
+    expect(strip?.text).not.toContain('637690');
+  });
+});

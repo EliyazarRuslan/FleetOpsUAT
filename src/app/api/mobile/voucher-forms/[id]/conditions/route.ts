@@ -35,8 +35,9 @@ export async function GET(
 
     const found = await getVoucherFormWithOwner(id);
     if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    // A voucher saved on a removed form has no condition sections.
     const template = findTemplate(found.form.voucherType);
-    if (!template) return fail('Unknown voucher type', 422);
+    if (!template) return NextResponse.json({ success: true, data: { sections: [] } });
 
     const [conditions, prefill] = await Promise.all([
       getConditionsForVoucher(id, { mobileUserId: mobileUser.id }),

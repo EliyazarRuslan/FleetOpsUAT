@@ -117,7 +117,9 @@ describe('vehicle condition in a voucher section', () => {
 });
 
 describe('VoucherSignatures gate', () => {
-  const slots = templateSignatureSlots(getVoucherTemplate('ccr-st-rental-passenger')).filter((s) => s.sectionKey === 'open');
+  // Today's forms carry one slot per stage; a second slot in the same stage pins "the note shows once per stage".
+  const [openSlot] = templateSignatureSlots(getVoucherTemplate('rental-st-passenger')).filter((s) => s.sectionKey === 'open');
+  const slots = [openSlot, { ...openSlot, slot: { key: 'open-staff', label: 'Checked by', signer: 'STAFF' as const } }];
 
   it('blocks the section\'s slots with the reason and a Show link', () => {
     const onConfirm = vi.fn();

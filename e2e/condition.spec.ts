@@ -1,17 +1,27 @@
-// Vehicle-condition end-to-end (plan Task 5.3). Opt-in: E2E_CONDITION=1,
-// config e2e/playwright.condition.config.ts (fixtures + dev server in global
-// setup). A CCR with a minted mobile session runs two rental vouchers:
-//   A (online):  open leg — 2 marks (1 Major with a photo), readings, confirm,
-//                customer + CCR sign → close leg — baseline marks "Already
-//                there", one Repaired, a new mark, fuel lower → −x/8 → sign →
-//                Generate (PDF url + content type) → Send → mailer is off.
-//   B (offline): open leg signed online; close leg signed with the network
-//                off → "Signed — will sync" → back online → voucher SIGNED.
+// Vehicle-condition end-to-end, on the six voucher forms of Voucher Forms v2
+// (spec 2026-11-16). Opt-in: E2E_CONDITION=1, config
+// e2e/playwright.condition.config.ts (fixtures + dev server in global setup).
+// A CCR with a minted mobile session runs:
+//   A (online rental):  rental-st-passenger — Details → Open (Now, All OK,
+//                key set Qty 2, camera Front, readings, acknowledgement) → sign
+//                Hirer → `details` + `open` lock, `close` active → Close (Jack
+//                & tools No → "At open: Yes" + the Missing pieces box, readings,
+//                walk-around photos, acknowledgement) → sign → Generate → PDF.
+//   B (offline rental): Open signed online; Close signed with the network off →
+//                "Signed — will sync" → back online → voucher SIGNED.
+//   C (exchange): exchange-passenger — four independent stages: repl-out signed
+//                first, then cust-in → both (and `details`) locked while
+//                cust-out and repl-in stay editable → complete + sign both →
+//                Generate → PDF.
+// Executed 2026-11-16 against the dev DB (GBWH03V): 3 of 3 passed. NOT covered: the eight walk-around
+// photos on Close rental (damage-billing flag is off in the harness; the run reports it as an annotation).
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { getPool, sql } from '../src/lib/db';
+import { WALKAROUND_ANGLES } from '../src/lib/damageBilling/walkaround';
+import { freePlate } from './db/conditionFixtures';
 import { enabled, readState, type ConditionE2EState } from './condition.state';
 
 const SHOTS = process.env.E2E_CONDITION_SHOTS
@@ -27,9 +37,9 @@ test.beforeAll(async () => {
   if (!s) throw new Error('condition E2E state missing — global setup did not run');
   state = s;
   fs.mkdirSync(SHOTS, { recursive: true });
-  photoPath = path.resolve(__dirname, '..', 'test-results', 'playwright-condition', `dent-${s.run}.jpg`); // outputDir: emptied every run
+  photoPath = path.resolve(__dirname, '..', 'test-results', 'playwright-condition', `shot-${s.run}.jpg`); // outputDir: emptied every run
   fs.mkdirSync(path.dirname(photoPath), { recursive: true });
-  // A small generated "damage" photo — never a real one.
+  // A small generated walk-around photo — never a real one.
   await sharp({ create: { width: 800, height: 600, channels: 3, background: '#8a9aa8' } })
     .composite([{ input: Buffer.from('<svg width="800" height="600"><circle cx="400" cy="300" r="90" fill="#5a2a2a"/></svg>') }])
     .jpeg({ quality: 80 }).toFile(photoPath);
@@ -53,34 +63,51 @@ async function signedInContext(context: BrowserContext): Promise<void> {
   }, [state.ccr.token, JSON.stringify(user)] as const);
 }
 
-/** New ST commercial rental voucher, manual, plate typed — returns its id. */
-async function newRentalVoucher(page: Page, hirer: string): Promise<number> {
+/** A voucher stage by its section key (exchange titles repeat, the anchor does not). */
+const stage = (page: Page, key: string): Locator => page.locator(`#voucher-section-${key}`);
+
+const conditionOf = (sec: Locator): Locator => sec.getByRole('region', { name: /^Vehicle condition/ });
+
+/** New voucher of one form, manual (no job) — returns its id. */
+async function newVoucher(page: Page, form: RegExp): Promise<number> {
   await page.goto('/m/voucher-forms');
   await page.getByRole('button', { name: 'New voucher' }).click();
-  await page.getByRole('button', { name: /^ST Rental · Commercial/ }).click();
+  await page.getByRole('button', { name: form }).click();
   await page.getByRole('button', { name: /^No job — fill manually/ }).click();
   await page.waitForURL(/\/m\/voucher-forms\/detail\?id=\d+/);
-  const id = Number(new URL(page.url()).searchParams.get('id'));
-  const open = page.getByRole('region', { name: 'Open Rental' });
-  await open.getByRole('textbox', { name: 'Hirer' }).fill(hirer);
-  await open.getByRole('textbox', { name: 'Make / Model' }).fill('Toyota Hiace');
-  await open.getByRole('textbox', { name: 'Vehicle Reg No.' }).fill(state.plate);
-  await open.getByRole('spinbutton', { name: 'Mileage Out' }).fill('12000');
-  return id;
+  return Number(new URL(page.url()).searchParams.get('id'));
 }
 
-/** Expand a leg's card (the signed leg collapses, the next one may not open itself). */
-async function openLeg(page: Page, leg: 'Open Rental' | 'Close Rental'): Promise<void> {
-  const head = page.getByRole('region', { name: leg }).getByRole('button', { name: new RegExp(`^\\d ${leg}`) });
+async function fillRentalDetails(page: Page, hirer: string): Promise<void> {
+  const details = stage(page, 'details');
+  await details.getByRole('textbox', { name: 'Hirer', exact: true }).fill(hirer);
+  await details.getByRole('textbox', { name: 'Make / model' }).fill('Toyota Corolla');
+  await details.getByRole('textbox', { name: 'Vehicle reg no.' }).fill(state.plate);
+}
+
+/** Expand a stage's card (a signed stage collapses, the next may not open itself). */
+async function openStage(page: Page, key: string): Promise<void> {
+  const head = stage(page, key).locator('button[aria-expanded]').first();
   await expect(head).toBeVisible();
-  // Until the previous leg's signature is reflected (cache revalidation), the card reads "Next visit".
+  // Until the previous stage's signature is reflected (cache revalidation), the card reads "Next visit".
   await expect(head).not.toContainText('Next visit', { timeout: 60_000 });
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
   await expect(head).toHaveAttribute('aria-expanded', 'true');
 }
 
-const conditionOf = (page: Page, leg: 'Open Rental' | 'Close Rental') =>
-  page.getByRole('region', { name: leg }).getByRole('region', { name: /^Vehicle condition/ });
+/** One checklist row: tap its chip. */
+async function answer(sec: Locator, row: string, option: string): Promise<void> {
+  const chip = sec.getByRole('group', { name: row, exact: true }).getByRole('button', { name: option, exact: true });
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+}
+
+/** Tick the stage's short acknowledgement (the legal paragraph is on the PDF only). */
+async function tick(sec: Locator, title: string): Promise<void> {
+  const box = sec.getByRole('button', { name: title, exact: true });
+  await box.click();
+  await expect(box).toHaveAttribute('aria-pressed', 'true');
+}
 
 async function readings(cond: Locator, odometer: string, fuel: string): Promise<void> {
   await cond.getByRole('textbox', { name: 'Odometer' }).fill(odometer);
@@ -95,34 +122,35 @@ async function confirmReadings(cond: Locator): Promise<void> {
   await expect(sw).toBeChecked();
 }
 
-async function addMark(page: Page, cond: Locator, view: string, opts: { damage: string; major?: boolean; note: string; photo?: string }) {
-  await cond.getByRole('tab', { name: new RegExp(`^${view} `) }).click();
-  await cond.getByRole('button', { name: `Add mark on ${view} view` }).click();
-  const sheet = page.getByRole('dialog');
-  await sheet.getByRole('radio', { name: opts.damage }).click();
-  if (opts.major) await sheet.getByRole('radio', { name: /^Major/ }).click();
-  await sheet.getByRole('textbox', { name: 'Note (optional)' }).fill(opts.note);
-  if (opts.photo) {
-    await sheet.getByLabel('Choose from gallery').setInputFiles(opts.photo);
-    await expect(sheet.getByRole('img', { name: /^Damage at mark/ })).toBeVisible();
-  }
-  await sheet.getByRole('button', { name: /^Save/ }).click();
-  await expect(sheet).toBeHidden();
-  // The photo uploads at pick time; it lands once the mark's autosave has.
-  if (opts.photo) await expect(cond).not.toContainText('Needs photo', { timeout: 60_000 });
-}
-
 async function waitSaved(cond: Locator): Promise<void> {
   await expect(cond).toContainText('The office has this condition', { timeout: 30_000 });
 }
 
-/** The first unsigned slot with this label (signed slots drop their pad). */
-async function sign(page: Page, label: string, name?: string): Promise<void> {
-  const slot = page.locator('div')
-    .filter({ has: page.getByText(label, { exact: true }) })
-    .filter({ has: page.locator('canvas') })
-    .last();
-  if (name) await slot.getByRole('textbox', { name: 'Name in full' }).fill(name);
+// The walk-around set exists (and is required on Close rental) only with damage billing on. The harness
+// leaves that flag off — damage billing writes assessment rows the E2E purge does not own — so the step
+// is reported as not exercised instead of run. Same flag, read the same way, as the client bundle.
+const WALKAROUND_ON = /^(1|true|yes|on)$/i.test((process.env.NEXT_PUBLIC_DAMAGE_BILLING_ENABLED ?? '').trim());
+
+/** All eight walk-around angles, each from the generated photo (required on Close rental). */
+async function walkaroundPhotos(page: Page, sec: Locator): Promise<void> {
+  const card = sec.getByRole('region', { name: 'Walk-around photos' });
+  await expect(card).toBeVisible(); // damage billing is on, so the card must be there
+  await card.scrollIntoViewIfNeeded();
+  const phoneCamera = card.getByRole('button', { name: /Use the phone camera/ });
+  if (await phoneCamera.isVisible()) await phoneCamera.click(); // a file chooser, not the live viewfinder
+  for (const angle of WALKAROUND_ANGLES) {
+    const tile = card.getByRole('button', { name: `${angle.label}: take photo`, exact: true });
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tile.click()]);
+    await chooser.setFiles(photoPath);
+    await expect(card.getByRole('button', { name: new RegExp(`^${angle.label.replace(/[/]/g, '\\/')}: photo`) })).toBeVisible();
+  }
+  await expect(card).toContainText('8 of 8', { timeout: 120_000 });
+}
+
+/** The unsigned slot with this key (a signed slot drops its pad). */
+async function sign(page: Page, slotKey: string, name: string): Promise<void> {
+  const slot = page.locator(`[data-slot="${slotKey}"]`);
+  await slot.getByRole('textbox', { name: 'Name in full' }).fill(name);
   const pad = slot.locator('canvas');
   await pad.scrollIntoViewIfNeeded();
   const box = await pad.boundingBox();
@@ -142,52 +170,68 @@ async function voucherDb(id: number) {
   return r.recordset[0] as { status: string; pdf_url: string | null; section_locks: string | null; signatures: string };
 }
 
-test('A — rental voucher online: open leg, close leg against the baseline, PDF, send without a mailer', async ({ page, context }) => {
-  await signedInContext(context);
-  const id = await newRentalVoucher(page, 'E2E Hirer A');
+const lockedKeys = async (id: number): Promise<string[]> => Object.keys(JSON.parse((await voucherDb(id)).section_locks ?? '{}'));
+const signedSlots = async (id: number): Promise<string[]> =>
+  (JSON.parse((await voucherDb(id)).signatures) as { slotKey: string }[]).map((s) => s.slotKey).sort();
 
-  // ── Open leg: readings + 2 marks (1 Major with a photo) ──
-  const out = conditionOf(page, 'Open Rental');
-  await readings(out, '12000', '3/4');
-  await addMark(page, out, 'Left', { damage: 'Scratch', note: 'E2E scratch by the sliding door' });
-  await addMark(page, out, 'Front', { damage: 'Dent', major: true, note: 'E2E dent on the bumper', photo: photoPath });
-  await confirmReadings(out);
-  await waitSaved(out);
-  await snap(page, 'a1-open-condition');
+const OPEN_ACK = 'Vehicle examined and in good condition';
+const CLOSE_ACK = 'Vehicle returned as recorded';
+const EXCHANGE_ACK = 'Condition checked, belongings removed';
 
-  await sign(page, 'Hirer / On behalf of the Hirer', 'E2E Hirer A');
-  await sign(page, 'Checked by (CCR)');
-  await expect.poll(async () => Object.keys(JSON.parse((await voucherDb(id)).section_locks ?? '{}'))).toContain('open');
-  await expect(page.getByText('Signed — locked.').first()).toBeVisible();
-  await snap(page, 'a2-open-signed');
+/** Open rental, fully answered: Now, All OK, the two counted rows, readings, acknowledgement. */
+async function completeOpen(page: Page, odometer: string, fuel: string): Promise<void> {
+  const open = stage(page, 'open');
+  await open.getByRole('button', { name: 'Now', exact: true }).click();
+  await open.getByRole('button', { name: 'All OK', exact: true }).click();
+  await answer(open, 'Remote / key set', 'Qty 2');
+  await answer(open, 'In-car camera', 'Front');
+  const cond = conditionOf(open);
+  await readings(cond, odometer, fuel);
+  await confirmReadings(cond);
+  await tick(open, OPEN_ACK);
+  await waitSaved(cond);
+}
 
-  // ── Close leg: baseline pins, one repaired, a new mark, fuel lower ──
-  await page.waitForTimeout(2_000); // let the next leg's card settle its own autosave
-  await page.reload();
-  await openLeg(page, 'Close Rental');
-  const back = conditionOf(page, 'Close Rental');
-  await expect(back).toContainText('Already there');
-  await readings(back, '12250', '1/2');
-  await back.getByRole('list', { name: 'Marks' }).getByRole('button', { name: /Bonnet · Dent · Major · Already there/ }).click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('button', { name: /^Repaired/ })).toBeVisible();
-  await snap(page, 'a3a-pre-existing-sheet');
-  await sheet.getByRole('button', { name: /^Repaired/ }).click(); // the choice applies and closes the sheet
-  if (await sheet.isVisible()) await sheet.getByRole('button', { name: /^(Save|Done|Close)/ }).first().click();
-  await expect(sheet).toBeHidden();
-  await expect(back.getByRole('list', { name: 'Marks' })).toContainText('Repaired');
-  await addMark(page, back, 'Rear', { damage: 'Chip', note: 'E2E new chip on the rear door' });
-  await expect(back).toContainText('−2/8');
-  await confirmReadings(back);
-  await waitSaved(back);
-  await snap(page, 'a3-close-compare');
+/** Close rental, answered like the open except one item gone: Jack, wrench & tools → No. */
+async function completeClose(page: Page, odometer: string, fuel: string, opts: { missing: boolean }): Promise<void> {
+  const close = stage(page, 'close');
+  await close.getByRole('button', { name: 'Now', exact: true }).click();
+  if (opts.missing) {
+    await answer(close, 'Jack, wrench & tools', 'No');
+    await expect(close.getByText('At open: Yes')).toBeVisible(); // what the Open stage recorded
+    const missing = close.getByRole('textbox', { name: 'Jack, wrench & tools — Missing pieces' });
+    await expect(missing).toBeVisible(); // the "Missing pieces" box
+    await missing.fill('Wheel brace');
+  }
+  await answer(close, 'Remote / key set', 'Qty 2');
+  await answer(close, 'In-car camera', 'Front');
+  await close.getByRole('button', { name: 'All OK', exact: true }).click(); // only the still-blank rows
+  const cond = conditionOf(close);
+  await readings(cond, odometer, fuel);
+  if (WALKAROUND_ON) await walkaroundPhotos(page, close);
+  else test.info().annotations.push({ type: 'not-exercised', description: 'walk-around photos: damage-billing flag is off in the E2E harness' });
+  await confirmReadings(cond);
+  await tick(close, CLOSE_ACK);
+  await waitSaved(cond);
+}
 
-  await sign(page, 'Hirer / On behalf of the Hirer', 'E2E Hirer A');
-  await sign(page, 'Checked by (CCR)');
+/** One exchange stage, answered. `plate` only on the two that name a vehicle (cust-in, repl-out). */
+async function completeExchange(page: Page, key: string, opts: { plate?: string; cashcard?: boolean; odometer: string; fuel: string }): Promise<void> {
+  const sec = stage(page, key);
+  if (opts.plate) await sec.getByRole('textbox', { name: 'Reg no.', exact: true }).fill(opts.plate);
+  await sec.getByRole('button', { name: 'Now', exact: true }).click();
+  if (opts.cashcard) await answer(sec, 'Cashcard', 'Y');
+  const cond = conditionOf(sec);
+  await readings(cond, opts.odometer, opts.fuel);
+  await confirmReadings(cond);
+  await tick(sec, EXCHANGE_ACK);
+  await waitSaved(cond);
+}
 
-  // ── Issue: generate the PDF ──
+async function generate(page: Page, id: number): Promise<void> {
   await page.getByRole('button', { name: 'Generate voucher' }).click();
   await expect(page.getByRole('heading', { name: 'Voucher generated' })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole('button', { name: 'View PDF' })).toBeVisible(); // the PDF link
   const row = await voucherDb(id);
   expect(row.status).toBe('SIGNED');
   expect(row.pdf_url).toMatch(new RegExp(`^/uploads/voucher-forms/${id}/[0-9a-f-]{36}\\.pdf$`));
@@ -195,6 +239,38 @@ test('A — rental voucher online: open leg, close leg against the baseline, PDF
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()['content-type']).toBe('application/pdf');
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+}
+
+test('A — rental voucher online: open → sign → close against the open answers, walk-around, PDF, no mailer', async ({ page, context }) => {
+  await signedInContext(context);
+  const id = await newVoucher(page, /^ST Rental · Passenger/);
+  await fillRentalDetails(page, 'E2E Hirer A');
+
+  // ── Open: Now, All OK, key set Qty 2, camera Front, readings, acknowledgement ──
+  await completeOpen(page, '12000', '3/4');
+  await snap(page, 'a1-open-complete');
+  await sign(page, 'open-hirer', 'E2E Hirer A');
+  // The first signature locks the Details block with the stage it was signed on.
+  await expect.poll(() => lockedKeys(id)).toEqual(expect.arrayContaining(['details', 'open']));
+  expect(await lockedKeys(id)).not.toContain('close');
+  await expect(stage(page, 'details').getByText('Signed — locked.')).toBeVisible();
+  await expect(stage(page, 'open').getByText('Signed — locked.')).toBeVisible();
+  await snap(page, 'a2-open-signed');
+
+  // ── Close: the stage is active; a missing item shows the Open answer and the Missing pieces box ──
+  await page.waitForTimeout(2_000); // let the next stage's card settle its own autosave
+  await page.reload();
+  await openStage(page, 'close');
+  await expect(stage(page, 'close').getByText('Signed — locked.')).toHaveCount(0);
+  await completeClose(page, '12250', '1/2', { missing: true });
+  await expect(conditionOf(stage(page, 'close'))).toContainText('−2/8'); // fuel lower than at open
+  await snap(page, 'a3-close-complete');
+  await sign(page, 'close-hirer', 'E2E Hirer A');
+  await expect.poll(() => signedSlots(id)).toEqual(['close-hirer', 'open-hirer']);
+
+  // ── Issue → PDF ──
+  await generate(page, id);
+  expect(await lockedKeys(id)).toEqual(expect.arrayContaining(['details', 'open', 'close']));
   await snap(page, 'a4-generated');
 
   // ── Customer copy: mailer is off → Share ──
@@ -205,40 +281,70 @@ test('A — rental voucher online: open leg, close leg against the baseline, PDF
   await snap(page, 'a5-send-no-mailer');
 });
 
-test('B — offline close-leg signing syncs and the voucher ends SIGNED', async ({ page, context }) => {
+test('B — offline close signing syncs and the voucher ends SIGNED', async ({ page, context }) => {
   await signedInContext(context);
-  const id = await newRentalVoucher(page, 'E2E Hirer B');
-  const out = conditionOf(page, 'Open Rental');
-  await readings(out, '13000', 'F');
-  await confirmReadings(out);
-  await waitSaved(out);
-  await sign(page, 'Hirer / On behalf of the Hirer', 'E2E Hirer B');
-  await sign(page, 'Checked by (CCR)');
-  await expect.poll(async () => Object.keys(JSON.parse((await voucherDb(id)).section_locks ?? '{}'))).toContain('open');
+  const id = await newVoucher(page, /^ST Rental · Passenger/);
+  await fillRentalDetails(page, 'E2E Hirer B');
+  await completeOpen(page, '13000', 'F');
+  await sign(page, 'open-hirer', 'E2E Hirer B');
+  await expect.poll(() => lockedKeys(id)).toContain('open');
   await page.waitForTimeout(2_000); // the persisted query cache is written on a debounce
 
   await page.reload();
-  await openLeg(page, 'Close Rental');
-  const back = conditionOf(page, 'Close Rental');
-  await readings(back, '13100', '7/8');
-  await confirmReadings(back);
-  await waitSaved(back);
+  await openStage(page, 'close');
+  await completeClose(page, '13100', '7/8', { missing: false });
 
   await context.setOffline(true);
-  await sign(page, 'Hirer / On behalf of the Hirer', 'E2E Hirer B');
-  await sign(page, 'Checked by (CCR)');
+  await sign(page, 'close-hirer', 'E2E Hirer B');
   await expect(page.getByText(/Signed — will sync/).first()).toBeVisible();
-  const generate = page.getByRole('button', { name: 'Generate voucher' });
-  if (await generate.isEnabled().catch(() => false)) await generate.click();
+  const issue = page.getByRole('button', { name: 'Generate voucher' });
+  if (await issue.isEnabled().catch(() => false)) await issue.click();
   await snap(page, 'b1-offline-signed');
   expect((await voucherDb(id)).status).toBe('DRAFT');
 
   await context.setOffline(false);
   await expect.poll(async () => (await voucherDb(id)).status, { timeout: 120_000, intervals: [2_000] }).toBe('SIGNED');
   const row = await voucherDb(id);
-  expect(JSON.parse(row.signatures).map((s: { slotKey: string }) => s.slotKey).sort())
-    .toEqual(['close-ccr', 'close-hirer', 'open-ccr', 'open-hirer']);
+  expect(await signedSlots(id)).toEqual(['close-hirer', 'open-hirer']);
   expect(row.pdf_url).toMatch(/^\/uploads\/voucher-forms\/\d+\/[0-9a-f-]{36}\.pdf$/);
   await page.reload();
   await snap(page, 'b2-synced');
+});
+
+test('C — exchange voucher: four independent stages, signed out of order, then issued', async ({ page, context }) => {
+  await signedInContext(context);
+  const loanPlate = await freePlate(); // the replacement is a different vehicle
+  const id = await newVoucher(page, /^Exchange · Passenger/);
+  await stage(page, 'details').getByRole('textbox', { name: 'Company', exact: true }).fill('E2E Company C');
+
+  // ── Replacement handed out (Form 2) first, then the customer's car arrives (Form 1) ──
+  await completeExchange(page, 'repl-out', { plate: loanPlate, cashcard: true, odometer: '30000', fuel: '3/4' });
+  await sign(page, 'repl-out-customer', 'E2E Customer C');
+  await expect.poll(() => lockedKeys(id)).toEqual(expect.arrayContaining(['details', 'repl-out']));
+
+  await completeExchange(page, 'cust-in', { plate: state.plate, cashcard: true, odometer: '12000', fuel: '1/2' });
+  await sign(page, 'cust-in-customer', 'E2E Customer C');
+  await expect.poll(() => lockedKeys(id)).toEqual(expect.arrayContaining(['details', 'repl-out', 'cust-in']));
+  await snap(page, 'c1-two-stages-signed');
+
+  // Signed stages are locked; the other two stay editable, in any order.
+  const locked = await lockedKeys(id);
+  expect(locked).not.toContain('cust-out');
+  expect(locked).not.toContain('repl-in');
+  for (const key of ['repl-out', 'cust-in']) await expect(stage(page, key).getByText('Signed — locked.')).toBeVisible();
+  for (const key of ['cust-out', 'repl-in']) {
+    await expect(stage(page, key).getByText('Signed — locked.')).toHaveCount(0);
+    await expect(stage(page, key).getByRole('textbox', { name: 'Remarks', exact: true })).toBeEnabled();
+  }
+
+  // ── The car goes back to the customer; the replacement comes back ──
+  await completeExchange(page, 'cust-out', { odometer: '12060', fuel: '1/2' });
+  await expect(conditionOf(stage(page, 'cust-out'))).toContainText('Driven during service: 60 km');
+  await sign(page, 'cust-out-customer', 'E2E Customer C');
+  await completeExchange(page, 'repl-in', { odometer: '30180', fuel: '1/2' });
+  await sign(page, 'repl-in-customer', 'E2E Customer C');
+  await expect.poll(() => signedSlots(id)).toEqual(['cust-in-customer', 'cust-out-customer', 'repl-in-customer', 'repl-out-customer']);
+
+  await generate(page, id);
+  await snap(page, 'c2-generated');
 });

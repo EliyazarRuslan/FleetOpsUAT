@@ -60,14 +60,15 @@ describe('wrapText', () => {
 });
 
 const template: VoucherTemplate = {
-  id: 'spare-key-undertaking', title: 'Voucher', shortTitle: 'V', category: 'RENTAL', vehicleClass: null, footnotes: [],
+  id: 'rental-st-passenger', title: 'Voucher', shortTitle: 'V', category: 'RENTAL', vehicleClass: null,
+  legs: 'sequential', footnotes: [], screenFootnotes: [],
   sections: [
     { key: 'checkOut', title: 'Check-out', fields: [{ key: 'a', label: 'A', kind: 'text' }], signatures: [] },
     { key: 'checkIn', title: 'Check-in', fields: [{ key: 'a', label: 'A', kind: 'text' }], signatures: [] },
   ],
 };
 const form: VehicleVoucherForm = {
-  id: 7, voucherNo: 'VF-7', voucherType: 'spare-key-undertaking', status: 'DRAFT', jobId: null, vehicleNumber: 'SNB4821K',
+  id: 7, voucherNo: 'VF-7', voucherType: 'rental-st-passenger', status: 'DRAFT', jobId: null, vehicleNumber: 'SNB4821K',
   company: null, formData: {}, signatures: [], pdfUrl: null, createdByName: null, createdAt: '2026-10-20T05:00:00.000Z', updatedAt: null, signedAt: null,
 };
 

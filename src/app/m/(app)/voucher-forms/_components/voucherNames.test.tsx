@@ -8,6 +8,8 @@ import TemplatePicker from './TemplatePicker';
 import VoucherFormRow from './VoucherFormRow';
 import { splitVoucherForms, VOUCHER_FORM_STATUS } from './voucherList';
 
+// The picker offers forms only with vehicle condition on.
+vi.mock('@/lib/vehicleCondition/flag', () => ({ conditionEnabled: () => true }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>

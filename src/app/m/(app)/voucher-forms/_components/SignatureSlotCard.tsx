@@ -11,8 +11,6 @@ import type { SignatureSlot, VoucherSignature } from '@/lib/vehicleVouchers/type
 import { TENANT } from '@/lib/tenant';
 interface SignatureSlotCardProps {
   slot: SignatureSlot;
-  /** Legal copy printed above the signature block on the paper voucher. */
-  acknowledgement?: string;
   /** Already captured — the card collapses to the signed state. */
   signature?: VoucherSignature;
   /** Captured on this phone, still in the offline queue — "Signed — will sync". */
@@ -31,7 +29,6 @@ interface SignatureSlotCardProps {
  */
 export default function SignatureSlotCard({
   slot,
-  acknowledgement,
   signature,
   pending = false,
   defaultName = '',
@@ -59,7 +56,7 @@ export default function SignatureSlotCard({
   }
 
   return (
-    <div className="card space-y-3 p-4">
+    <div data-slot={slot.key} className="card space-y-3 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[var(--color-charcoal)]">{slot.label}</p>
@@ -74,12 +71,6 @@ export default function SignatureSlotCard({
           signature && <StatusBadge tone="success" size="sm">Signed</StatusBadge>
         )}
       </div>
-
-      {acknowledgement && !signature && (
-        <p className="rounded-lg bg-[var(--color-muted-bg)] p-3 text-mobile-support leading-relaxed text-neutral-700">
-          {acknowledgement}
-        </p>
-      )}
 
       {pending ? (
         <PendingView name={signature?.name ?? ''} />

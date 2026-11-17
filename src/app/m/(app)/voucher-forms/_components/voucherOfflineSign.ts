@@ -21,9 +21,10 @@
  * If the server still lacks angles when the sign replays it answers 409
  * WALKAROUND_INCOMPLETE and the sign is set aside for /m/sync.
  */
-import { genId, getMobileToken } from '@/lib/mobile/client';
+import { genId, getMobileToken, MobileApiError } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
+import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { listQueued, type QueuedItem } from '@/lib/offline/queue';
@@ -77,6 +78,8 @@ async function walkaroundPredecessor(): Promise<string | null> {
 
 export const WALKAROUND_INCOMPLETE_SIGN_MESSAGE = 'Walk-around photos are missing for this leg — take all eight, then sign.';
 
+export const STAGE_INCOMPLETE_SIGN_MESSAGE = 'Some answers in this stage are still missing — complete them, then sign.';
+
 export interface SignSlotInput {
   voucherId: string;
   slotKey: string;
@@ -116,10 +119,18 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob }: SignSl
   }
   if (outcome.code === 'SECTION_LOCKED') throw new Error('This part of the voucher is already signed and locked.');
   if (outcome.code === 'WALKAROUND_INCOMPLETE') throw new Error(WALKAROUND_INCOMPLETE_SIGN_MESSAGE);
+  if (outcome.code === STAGE_INCOMPLETE_CODE) throw new Error(outcome.message || STAGE_INCOMPLETE_SIGN_MESSAGE);
   throw new Error('This voucher changed elsewhere and can no longer be signed — reload it.');
 }
 
-/** Issue the PDF now, or queue it behind the signs still syncing (`lastSignQueueId`). */
+export const GENERATE_CONFLICT_MESSAGE = 'This voucher changed elsewhere and can no longer be issued — reload it.';
+
+/**
+ * Issue the PDF now, or queue it behind the signs still syncing (`lastSignQueueId`).
+ * `conflictOn409`: a queued issue the server later refuses (old form, missing
+ * readings, voucher no longer a draft) is set aside on /m/sync instead of being
+ * dropped as if it had been sent; a live refusal is thrown as before.
+ */
 export async function generateOrQueue(voucherId: string, lastSignQueueId: string | null): Promise<GenerateResult> {
   const outcome = await submitOrQueue<{ pdfUrl: string }>({
     id: ownerScopedKey(`voucher:${voucherId}:generate`),
@@ -127,9 +138,11 @@ export async function generateOrQueue(voucherId: string, lastSignQueueId: string
     method: 'POST',
     body: { awaitSignatures: true },
     kind: VOUCHER_GENERATE_KIND,
+    conflictOn409: true,
     ...(lastSignQueueId ? { forceQueue: true, waitsFor: lastSignQueueId } : {}),
   });
   if (outcome.status === 'sent') return { status: 'generated', pdfUrl: outcome.data.pdfUrl };
+  if (outcome.status === 'conflict') throw new MobileApiError(outcome.message || GENERATE_CONFLICT_MESSAGE, 409, outcome.code);
   return { status: 'queued' };
 }
 

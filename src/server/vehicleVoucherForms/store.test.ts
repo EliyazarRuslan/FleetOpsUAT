@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const m = vi.hoisted(() => ({
   getPool: vi.fn(),
-  getVoucherTemplate: vi.fn(),
+  findVoucherTemplate: vi.fn(),
   query: vi.fn(),
   schema: vi.fn(async () => false),
 }));
@@ -17,7 +17,7 @@ vi.mock('@/lib/db', () => ({
 // Pre-migration: no condition schema → the legacy (untransacted) paths.
 vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.schema }));
 vi.mock('@/lib/vehicleVouchers/registry', () => ({
-  getVoucherTemplate: m.getVoucherTemplate,
+  findVoucherTemplate: m.findVoucherTemplate,
   VOUCHER_TEMPLATES: [],
 }));
 
@@ -33,10 +33,10 @@ import {
 } from './store';
 
 const TEMPLATE = {
-  id: 'spare-key-undertaking',
-  title: 'Spare Key Undertaking',
-  shortTitle: 'Spare Key',
-  category: 'UNDERTAKING',
+  id: 'rental-st-passenger',
+  title: 'Short-Term Rental Voucher — Passenger Vehicle',
+  shortTitle: 'ST Rental · Passenger',
+  category: 'RENTAL',
   vehicleClass: null,
   footnotes: [],
   sections: [
@@ -51,7 +51,7 @@ const TEMPLATE = {
 
 const ROW = {
   id: 42,
-  voucher_type: 'spare-key-undertaking',
+  voucher_type: 'rental-st-passenger',
   status: 'DRAFT',
   job_id: 'JOB-1',
   vehicle_number: 'SBA1234X',
@@ -68,7 +68,7 @@ const ROW = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.getVoucherTemplate.mockReturnValue(TEMPLATE);
+  m.findVoucherTemplate.mockReturnValue(TEMPLATE);
   m.schema.mockResolvedValue(false);
   m.query.mockResolvedValue({ recordset: [ROW] });
   m.getPool.mockResolvedValue({
@@ -106,7 +106,7 @@ describe('row mapping', () => {
     expect(form).toMatchObject({
       id: 42,
       voucherNo: 'VF-000042',
-      voucherType: 'spare-key-undertaking',
+      voucherType: 'rental-st-passenger',
       status: 'DRAFT',
       jobId: 'JOB-1',
       vehicleNumber: 'SBA1234X',
@@ -133,9 +133,7 @@ describe('row mapping', () => {
 
 describe('createVoucherForm', () => {
   it('rejects a voucher type the registry does not know', async () => {
-    m.getVoucherTemplate.mockImplementation(() => {
-      throw new Error('unknown');
-    });
+    m.findVoucherTemplate.mockReturnValue(null);
     await expect(
       createVoucherForm({
         voucherType: 'nope',
@@ -148,7 +146,7 @@ describe('createVoucherForm', () => {
 
   it('inserts and maps the OUTPUT row', async () => {
     const form = await createVoucherForm({
-      voucherType: 'spare-key-undertaking',
+      voucherType: 'rental-st-passenger',
       jobId: 'JOB-1',
       formData: { 'main.name': 'Tan' },
       createdBy: { id: 'mu-1', name: 'CCR Tan' },

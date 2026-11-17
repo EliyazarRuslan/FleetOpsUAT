@@ -11,11 +11,13 @@ const STAGE_TAG: Record<SectionStage, { text: string; cls: string } | null> = {
   plain: null,
 };
 
-/** Sub-line under the title: fields filled, or how many signatures the block carries. */
-function subline(section: VoucherSection, progress: SectionProgress): string {
-  if (progress.total > 0) return `${progress.filled} of ${progress.total} filled`;
+/** "N to go" while required answers are blank, "Complete" once they are in; the signature count for a block with none. */
+function StageCounter({ section, progress }: { section: VoucherSection; progress: SectionProgress }) {
   const n = section.signatures.length;
-  return `${n} signature${n === 1 ? '' : 's'}`;
+  const text = progress.total === 0
+    ? `${n} signature${n === 1 ? '' : 's'}`
+    : progress.complete ? 'Complete' : `${progress.total - progress.filled} to go`;
+  return <span className="block font-mono text-mobile-label tabular-nums text-neutral-500">{text}</span>;
 }
 
 /** Small ring that fills with the section's progress. */
@@ -73,7 +75,8 @@ export default function SectionHead({ section, index, progress, stage, open, onT
             <span className={`shrink-0 rounded-sm px-2 py-0.5 text-mobile-label font-bold uppercase tracking-label ${tag.cls}`}>{tag.text}</span>
           )}
         </span>
-        <span className="block font-mono text-mobile-label tabular-nums text-neutral-500">{subline(section, progress)}</span>
+        {section.subtitle && <span className="block text-mobile-support text-neutral-600">{section.subtitle}</span>}
+        <StageCounter section={section} progress={progress} />
       </span>
       <svg
         aria-hidden

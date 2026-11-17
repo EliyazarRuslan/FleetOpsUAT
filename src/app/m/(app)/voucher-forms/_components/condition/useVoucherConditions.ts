@@ -48,6 +48,8 @@ export interface VoucherConditions {
   confirms: ReadonlyMap<string, StoredConfirm>;
   /** Damage billing: walk-around shots still in the offline queue, per condition id. */
   walkaroundQueued?: ReadonlyMap<string, readonly QueuedWalkaroundShot[]>;
+  /** Re-reads GET /conditions — called once a condition save reached the server, so later stages see it this session. */
+  refresh?: () => void;
 }
 
 /** Walk-around uploads still on the phone (damage billing only). Never fatal: an unreadable queue = none. */
@@ -84,6 +86,7 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
         [] as ConditionsSection[],
       ),
   });
+  const { refetch: refetchConditions } = conditions;
   const prefill = useQuery({
     queryKey: prefillQueryKey(voucherId),
     enabled,
@@ -115,5 +118,6 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
     drafts: new Map(drafts.data?.drafts ?? []),
     confirms: new Map(drafts.data?.confirms ?? []),
     walkaroundQueued: byCondition(drafts.data?.walkaround ?? []),
+    refresh: () => void refetchConditions(),
   };
 }

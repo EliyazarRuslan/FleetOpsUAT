@@ -8,6 +8,24 @@ export const VOUCHER_FORM_STATUS: Readonly<Record<VoucherStatus, StatusWord>> = 
   VOID: { label: 'Void', tone: 'neutral', detail: 'This voucher was voided.' },
 };
 
+/** A voucher saved on one of the nine removed forms: listed, never continued. */
+export function oldFormStatus(form: Pick<VehicleVoucherForm, 'status' | 'pdfUrl'>): StatusWord {
+  return {
+    label: 'Old form',
+    tone: 'neutral',
+    detail: form.status === 'SIGNED' && form.pdfUrl
+      ? 'Issued on an old form. Tap to open the PDF.'
+      : 'Started on an old form. It can no longer be continued.',
+  };
+}
+
+/** Readable name for a voucher whose form was removed (its template no longer exists). */
+export function oldFormTitle(voucherType: string): string {
+  if (voucherType.startsWith('swop-')) return 'Vehicle Exchange Form (old)';
+  if (voucherType.startsWith('ccr-')) return 'Rental Voucher (old)';
+  return 'Voucher (old)';
+}
+
 /** Drafts first (newest first, as served) so unfinished work is continued before new work starts. */
 export function splitVoucherForms(forms: readonly VehicleVoucherForm[]) {
   return {

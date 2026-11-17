@@ -11,7 +11,10 @@ const m = vi.hoisted(() => {
   };
 });
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
-vi.mock('@/server/vehicleVoucherForms/store', () => ({ getVoucherFormWithOwner: m.getVoucherFormWithOwner }));
+vi.mock('@/server/vehicleVoucherForms/store', () => ({
+  getVoucherFormWithOwner: m.getVoucherFormWithOwner,
+  findTemplate: (id: string) => findVoucherTemplate(id),
+}));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.checkRateLimit }));
 vi.mock('@/lib/mailer', () => ({
   getMailerStatus: m.getMailerStatus, sendMail: m.sendMail, MAX_ATTACHMENT_BYTES: 10 * 1024 * 1024,
@@ -34,11 +37,12 @@ vi.mock('@/lib/db', () => {
   return { getPool: async () => pool, getReadPool: async () => pool, sql: { Int: 'Int', NVarChar: () => 'NVarChar' } };
 });
 
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { POST } from './route';
 
 const PDF_URL = '/uploads/voucher-forms/42/0f8fad5b-d9cb-469f-a165-70867728950e.pdf';
 const FORM = {
-  id: 42, voucherNo: 'VF-000042', voucherType: 'swop-commercial', status: 'SIGNED', jobId: 'job-1',
+  id: 42, voucherNo: 'VF-000042', voucherType: 'exchange-commercial', status: 'SIGNED', jobId: 'job-1',
   vehicleNumber: 'SNB4821K', company: 'Acme', formData: {}, signatures: [], pdfUrl: PDF_URL,
 };
 const params = (id = '42') => ({ params: Promise.resolve({ id }) });
@@ -157,5 +161,16 @@ describe('POST voucher send', () => {
     expect((await POST(req(OK_BODY), params())).status).toBe(500);
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe('POST voucher send — a voucher signed on an old form', () => {
+  it('409 FORM_RETIRED, nothing sent or stamped', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...FORM, voucherType: 'swop-commercial' }, createdByMobileUser: 'mu-1' });
+    const res = await POST(req(OK_BODY), params());
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('FORM_RETIRED');
+    expect(m.sendMail).not.toHaveBeenCalled();
+    expect(m.queries).toHaveLength(0);
   });
 });

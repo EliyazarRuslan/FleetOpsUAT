@@ -23,6 +23,10 @@ vi.mock('@/lib/mobile-auth', () => ({
 const access = vi.hoisted(() => ({ callerJobAccess: vi.fn(), getReadPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({ getReadPool: access.getReadPool }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: access.callerJobAccess }));
+const condition = vi.hoisted(() => ({ enabled: vi.fn(() => true), hasSchema: vi.fn(async () => true) }));
+vi.mock('@/lib/vehicleCondition/flag', () => ({ conditionEnabled: condition.enabled }));
+vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: condition.hasSchema }));
+vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   createVoucherForm: m.createVoucherForm,
   listVoucherForms: m.listVoucherForms,
@@ -48,12 +52,13 @@ vi.mock('node:fs/promises', () => ({
   default: { mkdir: m.mkdir, writeFile: m.writeFile, unlink: m.unlink },
 }));
 
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { POST, GET } from './route';
 import { POST as SIGN } from './[id]/sign/route';
 import { POST as GENERATE } from './[id]/generate/route';
 
 const TEMPLATE = {
-  id: 'spare-key-undertaking',
+  id: 'rental-st-passenger',
   sections: [
     {
       key: 'main',
@@ -68,7 +73,7 @@ const TEMPLATE = {
 const DRAFT = {
   id: 42,
   voucherNo: 'VF-000042',
-  voucherType: 'spare-key-undertaking',
+  voucherType: 'rental-st-passenger',
   status: 'DRAFT',
   jobId: 'JOB-1',
   signatures: [{ slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png', signedAt: 'x' }],
@@ -94,6 +99,8 @@ beforeEach(() => {
     id: 'mu-1', email: 'ccr@gbcr.com.sg', fullName: 'CCR Tan',
   });
   m.findTemplate.mockReturnValue(TEMPLATE);
+  condition.enabled.mockReturnValue(true);
+  condition.hasSchema.mockResolvedValue(true);
   m.createVoucherForm.mockResolvedValue(DRAFT);
   m.listVoucherForms.mockResolvedValue([DRAFT]);
   m.getVoucherFormWithOwner.mockResolvedValue({ form: DRAFT, createdByMobileUser: 'mu-1' });
@@ -125,7 +132,7 @@ describe('POST /api/mobile/voucher-forms', () => {
 
   it('400 when formData is missing', async () => {
     const res = await POST(
-      jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking' }),
+      jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'rental-st-passenger' }),
     );
     expect(res.status).toBe(400);
   });
@@ -133,7 +140,7 @@ describe('POST /api/mobile/voucher-forms', () => {
   it('400 on a non-primitive form value', async () => {
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
-        voucherType: 'spare-key-undertaking',
+        voucherType: 'rental-st-passenger',
         formData: { 'main.a': { nested: true } },
       }),
     );
@@ -145,7 +152,7 @@ describe('POST /api/mobile/voucher-forms', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
-        voucherType: 'spare-key-undertaking', jobId: 'JOB-9', formData: {},
+        voucherType: 'rental-st-passenger', jobId: 'JOB-9', formData: {},
       }),
     );
     expect(res.status).toBe(201);
@@ -156,7 +163,7 @@ describe('POST /api/mobile/voucher-forms', () => {
   });
 
   it('a manual voucher (no jobId) skips the job check', async () => {
-    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking', formData: {} }));
+    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'rental-st-passenger', formData: {} }));
     expect(res.status).toBe(201);
     expect(access.callerJobAccess).not.toHaveBeenCalled();
   });
@@ -164,7 +171,7 @@ describe('POST /api/mobile/voucher-forms', () => {
   it('201 and stamps the caller as creator', async () => {
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
-        voucherType: 'spare-key-undertaking',
+        voucherType: 'rental-st-passenger',
         jobId: 'JOB-1',
         formData: { 'main.hirerName': 'Tan' },
       }),
@@ -173,6 +180,44 @@ describe('POST /api/mobile/voucher-forms', () => {
     expect(m.createVoucherForm).toHaveBeenCalledWith(
       expect.objectContaining({ createdBy: { id: 'mu-1', name: 'CCR Tan' } }),
     );
+  });
+});
+
+describe('POST /api/mobile/voucher-forms — old forms and vehicle condition', () => {
+  const create = (voucherType: string) =>
+    POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType, formData: {} }));
+
+  beforeEach(() => m.findTemplate.mockImplementation((id: string) => findVoucherTemplate(id)));
+
+  it('400 unknown voucher type for a removed form, like any unknown id', async () => {
+    const res = await create('swop-passenger');
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Unknown voucher type: swop-passenger');
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('409 CONDITION_REQUIRED when vehicle condition is off — nothing inserted', async () => {
+    condition.enabled.mockReturnValue(false);
+    const res = await create('exchange-passenger');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      code: 'CONDITION_REQUIRED', error: 'Voucher forms need vehicle condition to be switched on.',
+    });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('409 CONDITION_REQUIRED when the vehicle-condition schema is missing — nothing inserted', async () => {
+    condition.hasSchema.mockResolvedValue(false);
+    const res = await create('rental-lt-commercial');
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('CONDITION_REQUIRED');
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('201 for a new form with vehicle condition on', async () => {
+    const res = await create('rental-lt-commercial');
+    expect(res.status).toBe(201);
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'rental-lt-commercial' }));
   });
 });
 

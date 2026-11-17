@@ -1,5 +1,6 @@
 import type {
   VehicleVoucherForm,
+  VoucherField,
   VoucherFormData,
   VoucherSection,
   VoucherSignature,
@@ -10,17 +11,21 @@ import { sectionProgress } from './formHelpers';
 
 /**
  * Where a section stands in the voucher's life:
- *  - `active`   the leg being filled on THIS visit (rental Open, then Close)
- *  - `upcoming` the leg for a later visit — shown folded so the two mirrored
- *               checklists never read as a duplicate
+ *  - `active`   a stage that can be signed on THIS visit
+ *  - `upcoming` a sequential stage for a later visit — shown folded so the two
+ *               mirrored checklists never read as a duplicate
  *  - `done`     every signature slot on it is signed
- *  - `plain`    non-rental sections, all filled on one visit
+ *  - `plain`    a section with no signature slots (details)
  */
 export type SectionStage = 'active' | 'upcoming' | 'done' | 'plain';
 
-/** The rental leg currently being worked: the first section with an unsigned slot. */
+/**
+ * The stage currently being worked on a `sequential` template: the first
+ * section with an unsigned slot. Always null for `independent` templates,
+ * where every stage is open at once.
+ */
 export function activeSectionKey(template: VoucherTemplate, signatures: VoucherSignature[]): string | null {
-  if (template.category !== 'RENTAL') return null;
+  if (template.legs !== 'sequential') return null;
   const signed = new Set(signatures.map((s) => s.slotKey));
   const active = template.sections.find(
     (section) => section.signatures.length > 0 && section.signatures.some((slot) => !signed.has(slot.key)),
@@ -33,13 +38,15 @@ export function sectionStage(
   template: VoucherTemplate,
   signatures: VoucherSignature[],
 ): SectionStage {
-  if (template.category !== 'RENTAL') return 'plain';
+  if (section.signatures.length === 0) return 'plain';
   const signed = new Set(signatures.map((s) => s.slotKey));
-  if (section.signatures.length > 0 && section.signatures.every((slot) => signed.has(slot.key))) return 'done';
-  const active = activeSectionKey(template, signatures);
-  if (active === null || active === section.key) return 'active';
-  return 'upcoming';
+  if (section.signatures.every((slot) => signed.has(slot.key))) return 'done';
+  if (template.legs === 'independent') return 'active';
+  return activeSectionKey(template, signatures) === section.key ? 'active' : 'upcoming';
 }
+
+/** How a stage is named to the user — shared with the server's sign / issue messages. */
+export { stageLabel } from '@/lib/vehicleVouchers/stages';
 
 /** DOM id of a section's card — the header rail scrolls to it. */
 export function sectionAnchorId(sectionKey: string): string {
@@ -89,32 +96,22 @@ export function templateProgress(template: VoucherTemplate, data: VoucherFormDat
   return { filled, total, pct: total === 0 ? 0 : Math.round((filled / total) * 100) };
 }
 
-/**
- * The "nothing wrong" answer of a tick field, or null when the scale is not
- * one of the paper vouchers' condition columns. `OK` and `Good` are
- * unambiguous; `Yes` only counts on the accessory-presence scale
- * (NA / Yes / Missing) — a bare Yes/No question is left alone.
- */
-export function okAnswer(options: readonly string[] | undefined): string | null {
-  if (!options) return null;
-  if (options.includes('OK')) return 'OK';
-  if (options.includes('Good')) return 'Good';
-  if (options.includes('Yes') && options.includes('Missing')) return 'Yes';
-  return null;
+/** The answer "All OK" fills for a row, or null when the CCR must choose it. */
+export function okAnswer(field: VoucherField): string | null {
+  return field.ok ?? null;
 }
 
 /**
- * The patch "All OK" applies to a section: every BLANK select field whose
- * options carry an OK-style answer gets that answer. Filled fields are never
- * touched. Null when fewer than three fields qualify — a bulk action on a
- * couple of fields is just noise.
+ * The patch "All OK" applies to a section: every BLANK select row that has an
+ * `ok` answer gets it. Filled rows are never touched. Null when fewer than
+ * three rows qualify — a bulk action on a couple of rows is just noise.
  */
 export function allOkPatch(section: VoucherSection, data: VoucherFormData): Record<string, string> | null {
   const patch: Record<string, string> = {};
   let eligible = 0;
   for (const field of section.fields) {
     if (field.kind !== 'select' && field.kind !== 'selectDetail') continue;
-    const ok = okAnswer(field.options);
+    const ok = okAnswer(field);
     if (!ok) continue;
     eligible += 1;
     const key = voucherFieldValueKey(section.key, field.key);

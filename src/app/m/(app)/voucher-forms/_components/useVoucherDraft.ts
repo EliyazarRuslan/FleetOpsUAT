@@ -53,6 +53,7 @@ async function flushPendingSave(voucherId: string, formData: VoucherFormData, lo
     method: 'PATCH',
     body: draftPayload(formData, locks),
     kind: 'voucher-draft',
+    keepPosition: true,
   });
 }
 
@@ -91,6 +92,11 @@ export interface VoucherDraftState {
   handleChange: (key: string, value: VoucherFieldValue) => void;
   /** Several fields in one edit (e.g. a section's "All OK") — one state update, one autosave. */
   handleChanges: (patch: Record<string, VoucherFieldValue>) => void;
+  /**
+   * Save what is still debounced (or in flight) now, and resolve once it is sent or parked in the
+   * offline queue. For "save before sign". Never rejects — a failure shows as `saveError`.
+   */
+  flushNow: () => Promise<void>;
 }
 
 /**
@@ -190,6 +196,8 @@ export function useVoucherDraft(
   // and compares against the ref, which only the LATEST call's `sent`
   // branch can still match.
   const saveGenerationRef = useRef(0);
+  // The save currently on the wire, so `flushNow` can wait for it.
+  const inFlightRef = useRef<Promise<void> | null>(null);
 
   // Seed local edits from the server copy on first load (render-phase sync —
   // no effect round-trip, so the first paint already shows the prefilled job
@@ -283,7 +291,17 @@ export function useVoucherDraft(
     return queryClient.getQueryData<VehicleVoucherForm>(voucherQueryKey(voucherId))?.sectionLocks ?? form?.sectionLocks;
   }
 
-  async function save(next: VoucherFormData) {
+  /** One save, tracked so `flushNow` can wait for it. */
+  function save(next: VoucherFormData): Promise<void> {
+    const run = performSave(next);
+    inFlightRef.current = run;
+    void run.finally(() => {
+      if (inFlightRef.current === run) inFlightRef.current = null;
+    });
+    return run;
+  }
+
+  async function performSave(next: VoucherFormData) {
     // A debounce timer scheduled before a lock (see `lockedRef` above) can
     // still fire after it — never let it PATCH a voucher we already know
     // left DRAFT.
@@ -310,6 +328,8 @@ export function useVoucherDraft(
         // A live 409 resolves { status: 'conflict' } instead of throwing —
         // see the JSDoc above and queue.ts's QueuedItem.conflictOn409 doc.
         conflictOn409: true,
+        // A later edit re-queues this item; it must stay ahead of any queued sign (see QueuedItem.keepPosition).
+        keepPosition: true,
       });
       if (outcome.status === 'sent') {
         const saved = splitSaveResponse(outcome.data);
@@ -380,12 +400,26 @@ export function useVoucherDraft(
     saveTimer.current = setTimeout(() => void save(next), AUTOSAVE_DELAY_MS);
   }
 
+  async function flushNow(): Promise<void> {
+    try {
+      const pending = pendingRef.current;
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      if (pending !== null) await save(pending);
+      await inFlightRef.current;
+    } catch (err) {
+      console.error(`[useVoucherDraft] flush before sign failed for voucher ${voucherId}:`, err);
+    }
+  }
+
   function handleChange(key: string, value: VoucherFieldValue) {
     handleChanges({ [key]: value });
   }
 
   return {
     formData: withLockedValues(formData, form), isDraft, saving, savedFlash, savedOffline, saveError,
-    saveNotice, dismissNotice, locked, handleChange, handleChanges,
+    saveNotice, dismissNotice, locked, handleChange, handleChanges, flushNow,
   };
 }

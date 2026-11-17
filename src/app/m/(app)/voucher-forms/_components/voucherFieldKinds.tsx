@@ -1,6 +1,7 @@
 'use client';
 
 import { FUEL_LEVELS, EV_LEVELS } from '@/lib/vehicleVouchers/types';
+import { detailVisible, fieldIsFlagged, isAnswered } from '@/lib/vehicleVouchers/stages';
 import type { VoucherField, VoucherFieldValue } from '@/lib/vehicleVouchers/types';
 
 /** Props every kind renderer receives — the editable slice of VoucherFieldInput. */
@@ -11,6 +12,8 @@ export interface KindRendererProps {
   text: string;
   /** Inline blank for selectDetail fields. */
   detail: string;
+  /** What an earlier stage recorded — checklist rows only. */
+  hint?: { text: string; flagged: boolean };
   onChange: (value: VoucherFieldValue) => void;
   onDetailChange: (value: string) => void;
   disabled: boolean;
@@ -20,15 +23,12 @@ const CHIP_BASE =
   'interactive min-h-[44px] rounded-md border px-3.5 font-mono text-xs font-semibold uppercase tracking-label transition-[background-color,color,box-shadow] active:scale-[0.98]';
 const CHIP_ON =
   'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-charcoal)] shadow-[inset_0_-2px_0_var(--color-primary-dark)]';
+const CHIP_FLAGGED =
+  'border-[var(--color-danger)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]';
 const CHIP_OFF = 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400';
 
 const INPUT_CLS =
   'interactive min-h-[44px] w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-100)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
-
-/** "Is this answered?" — for the gold dot beside the label. */
-function isAnswered(value: VoucherFieldValue | undefined): boolean {
-  return value !== null && value !== undefined && value !== '' && value !== false;
-}
 
 export function FieldLabel({ field, value }: { field: VoucherField; value?: VoucherFieldValue }) {
   const answered = isAnswered(value);
@@ -36,6 +36,7 @@ export function FieldLabel({ field, value }: { field: VoucherField; value?: Vouc
     <span className="mb-1.5 flex items-center gap-1.5">
       <span
         aria-hidden
+        data-answered={answered ? 'true' : 'false'}
         className={`size-1.5 shrink-0 rounded-full transition-colors ${answered ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-warm-border)]'}`}
       />
       <span className="label-section">
@@ -197,27 +198,40 @@ export function EvField({ field, text, onChange, disabled }: KindRendererProps) 
 }
 
 /** select / selectDetail — printed options as chips, plus the inline blank. */
-export function SelectField({ field, text, detail, onChange, onDetailChange, disabled }: KindRendererProps) {
+export function SelectField({ field, value, text, detail, hint, onChange, onDetailChange, disabled }: KindRendererProps) {
   const options = field.options ?? [];
   return (
     <div>
       <FieldLabel field={field} value={text} />
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
+      {hint && (
+        <p
+          data-hint-flagged={hint.flagged ? 'true' : undefined}
+          className={`-mt-1 mb-1.5 text-mobile-label ${hint.flagged ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}
+        >
+          {hint.text}
+        </p>
+      )}
+      <div role="group" aria-label={field.label} className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const selected = text === option;
+          const flagged = selected && fieldIsFlagged(field, option);
+          return (
           <button
             key={option}
             type="button"
             // Re-tap clears — mis-taps must be undoable.
             onClick={() => onChange(text === option ? null : option)}
             disabled={disabled}
-            aria-pressed={text === option}
-            className={`${CHIP_BASE} ${text === option ? CHIP_ON : CHIP_OFF}`}
+            aria-pressed={selected}
+            data-flagged={flagged ? 'true' : undefined}
+            className={`${CHIP_BASE} ${flagged ? CHIP_FLAGGED : selected ? CHIP_ON : CHIP_OFF}`}
           >
             {option}
           </button>
-        ))}
+          );
+        })}
       </div>
-      {field.kind === 'selectDetail' && (
+      {detailVisible(field, value) && (
         <input
           type="text"
           value={detail}

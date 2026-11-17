@@ -97,3 +97,14 @@ describe('GET /api/mobile/voucher-forms/[id]/pdf', () => {
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.7 fake');
   });
 });
+
+describe('GET pdf — a voucher signed on an old form', () => {
+  it('serves its stored file as before', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(signedForm({ voucherType: 'ccr-st-rental-commercial' }));
+    m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.4 old') });
+    const res = await GET(req(), params);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('application/pdf');
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.4 old');
+  });
+});

@@ -1,23 +1,27 @@
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
-import { VOUCHER_TEMPLATES, voucherFieldValueKey, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
+import { isAnswered } from '@/lib/vehicleVouchers/stages';
+import {
+  findVoucherTemplate as findRegistryTemplate,
+  voucherFieldValueKey,
+  withDamageBillingFields,
+} from '@/lib/vehicleVouchers/registry';
 import type {
   PrefillKey,
   VoucherFormData,
   VoucherSection,
   VoucherSignature,
   VoucherTemplate,
-  VoucherTypeId,
 } from '@/lib/vehicleVouchers/types';
 
 /**
- * Template lookup that reports a miss instead of throwing, unlike the
- * registry's `getVoucherTemplate`. A voucher row whose type this build doesn't
- * know must degrade to a message, not take the whole list down with it.
+ * The registry's `findVoucherTemplate` as the editor sees it (damage billing
+ * fields per the browser flag). Null for a voucher saved on a removed form —
+ * the screens show it as an old form instead of the editor.
  */
-export function findVoucherTemplate(id: VoucherTypeId): VoucherTemplate | null {
-  const template = VOUCHER_TEMPLATES.find((t) => t.id === id);
+export function findVoucherTemplate(id: string): VoucherTemplate | null {
+  const template = findRegistryTemplate(id);
   if (!template) return null;
   return damageBillingEnabledInBrowserBundle() ? withDamageBillingFields(template, true) : template;
 }
@@ -29,6 +33,16 @@ export function findVoucherTemplate(id: VoucherTypeId): VoucherTemplate | null {
  */
 export function detailKeyOf(sectionKey: string, fieldKey: string): string {
   return `${voucherFieldValueKey(sectionKey, fieldKey)}.detail`;
+}
+
+/** A section can be stamped ("Now") when it has both a date and a time field. */
+export function hasClockFields(section: { fields: readonly { kind: string }[] }): boolean {
+  return section.fields.some((f) => f.kind === 'date') && section.fields.some((f) => f.kind === 'time');
+}
+
+/** Singapore wall-clock date and time now — the "Now" button and the date/time prefills share it. */
+export function clockNow(now: Date = new Date()): { date: string; time: string } {
+  return { date: todaySg(now), time: fmtSgTime(now) };
 }
 
 /**
@@ -50,8 +64,8 @@ export function prefillValues(
     agreementNo: '',
     jobCard: card?.detailNo ?? card?.jobRef ?? '',
     ccrName,
-    dateToday: todaySg(),
-    timeNow: fmtSgTime(new Date()),
+    dateToday: clockNow().date,
+    timeNow: clockNow().time,
   };
 }
 
@@ -84,14 +98,6 @@ export function buildInitialFormData(
   return data;
 }
 
-/** True when a value counts as filled for progress purposes. */
-function isFilled(value: unknown): boolean {
-  if (value === null || value === undefined) return false;
-  if (typeof value === 'string') return value.trim() !== '';
-  if (typeof value === 'boolean') return value;
-  return true;
-}
-
 export interface SectionProgress {
   filled: number;
   total: number;
@@ -99,15 +105,15 @@ export interface SectionProgress {
 }
 
 /**
- * Per-section fill ratio driving the progress dots. Counts every field, not
- * just required ones — the CCR's sense of "how much is left" is about the
- * whole page, and templates mark almost nothing as required.
+ * Per-section fill ratio driving the progress dots. Counts required fields
+ * only — the same answers the stage gate holds the signature for.
  */
 export function sectionProgress(section: VoucherSection, data: VoucherFormData): SectionProgress {
-  const total = section.fields.length;
+  const required = section.fields.filter((f) => f.required);
+  const total = required.length;
   let filled = 0;
-  for (const field of section.fields) {
-    if (isFilled(data[voucherFieldValueKey(section.key, field.key)])) filled += 1;
+  for (const field of required) {
+    if (isAnswered(data[voucherFieldValueKey(section.key, field.key)])) filled += 1;
   }
   return { filled, total, complete: total > 0 && filled === total };
 }
@@ -119,26 +125,24 @@ export function templateSignatureSlots(template: VoucherTemplate) {
       slot,
       sectionKey: section.key,
       sectionTitle: section.title,
-      acknowledgement: section.acknowledgement,
     })),
   );
 }
 
 /**
- * Signature slots the form should RENDER right now. RENTAL vouchers carry a
- * Hirer + CCR pair in BOTH their Open and Close sections; the two legs are
- * signed on different visits, so showing all four at once reads as a
- * duplicate. Stage them: show the first section whose slots aren't all signed
- * (open leg first; once it signs, the close pair surfaces on the next visit),
- * plus any already-signed slots as the record. Other categories render every
- * slot — their multi-slot sections (e.g. SWOP's two vehicles) sign together.
+ * Signature slots the form should RENDER right now. A `sequential` template
+ * (rental) carries a Hirer + CCR pair in BOTH its Open and Close sections; the
+ * two stages are signed on different visits, so showing all of them at once
+ * reads as a duplicate. Stage them: show the first section whose slots aren't
+ * all signed, plus any already-signed slots as the record. An `independent`
+ * template (exchange) can be signed in any order, so it renders every slot.
  */
 export function visibleSignatureSlots(
   template: VoucherTemplate,
   signatures: VoucherSignature[],
 ): ReturnType<typeof templateSignatureSlots> {
   const all = templateSignatureSlots(template);
-  if (template.category !== 'RENTAL') return all;
+  if (template.legs === 'independent') return all;
 
   const signed = new Set(signatures.map((s) => s.slotKey));
   const activeSection = template.sections.find(

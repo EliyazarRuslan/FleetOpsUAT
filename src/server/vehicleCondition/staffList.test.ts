@@ -19,7 +19,7 @@ vi.mock('@/lib/db', () => ({
 import { buildWhere, listVehicleChecks, mapCheckRow, vehicleChecksQuerySchema } from './staffList';
 
 const ROW = {
-  id: 'c1', voucher_id: 42, voucher_type: 'ccr-st-rental-commercial', section_key: 'close', role: 'CHECK_IN',
+  id: 'c1', voucher_id: 42, voucher_type: 'rental-st-commercial', section_key: 'close', role: 'CHECK_IN',
   vehicle_number: 'SNB4821K', agreement_no: 'AG-1', captured_at: new Date('2026-10-20T03:00:00Z'), inspector_name: 'Ravi',
   locked_at: new Date('2026-10-20T03:10:00Z'), sent_at: null, energy: 'FUEL', fuel_eighths: 4, odometer_km: 51412,
   b_energy: 'FUEL', b_fuel_eighths: 6, b_odometer_km: 51000, new_minor: 1, new_major: 1, pre_existing: 3, resolved: 1, total_count: 120,
@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('mapCheckRow', () => {
   it('maps counts and deltas', () => {
     expect(mapCheckRow(ROW)).toEqual({
-      conditionId: 'c1', voucherId: 42, voucherType: 'ccr-st-rental-commercial', sectionKey: 'close', role: 'CHECK_IN',
+      conditionId: 'c1', voucherId: 42, voucherType: 'rental-st-commercial', sectionKey: 'close', role: 'CHECK_IN',
       plate: 'SNB4821K', agreementNo: 'AG-1', capturedAt: '2026-10-20T03:00:00.000Z', inspector: 'Ravi', locked: true,
       newMarks: { minor: 1, major: 1 }, preExisting: 3, resolved: 1, fuelShortfallEighths: 2, kmDriven: 412, sentAt: null,
     });

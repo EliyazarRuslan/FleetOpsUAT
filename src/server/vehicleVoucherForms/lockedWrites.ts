@@ -18,7 +18,7 @@
  */
 import { getPool, sql } from '@/lib/db';
 import {
-  completedSignatureSections,
+  lockedSectionsFor,
   lockedSectionChanges,
   mergeLockedValues,
   sectionOfSlot,
@@ -32,6 +32,7 @@ import { carryBaselineMarks, lockSection, parseSectionLocks } from '@/server/veh
 import { inConditionTransaction, txExec, type Exec } from '@/server/vehicleCondition/txn';
 import { findTemplate, mapRow, RETURNING, UPLOAD_PATH, type VoucherRow } from './voucherRows';
 import { assertWalkaroundComplete } from './walkaroundGate';
+import { assertAnswersComplete, assertStageSignable, conditionReadingsOf } from './stageSignGate';
 import { writeCleanlinessThrough } from './cleanlinessThrough';
 
 /** A write touched a signed (locked) leg. Routes answer 409 SECTION_LOCKED with `sections`. */
@@ -126,7 +127,11 @@ async function addSignatureLegacy(id: number, input: AddSignatureInput): Promise
   const form = mapRow(row);
   if (isReplay(form, input)) return form;
   if (form.status !== 'DRAFT') return null;
-  assertSlot(form, input.slotKey);
+  const sectionKey = assertSlot(form, input.slotKey);
+  // No condition schema → no readings could exist; the answers are still required.
+  if (!form.signatures.some((s) => s.slotKey === input.slotKey)) {
+    assertAnswersComplete(templateFor(form), sectionKey, form.formData, new Set());
+  }
 
   const result = await pool
     .request()
@@ -168,15 +173,22 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
   const locks: SectionLocks = parseSectionLocks(row.section_locks);
   const alreadySigned = form.signatures.some((s) => s.slotKey === input.slotKey);
   if (Object.hasOwn(locks, sectionKey) && alreadySigned) throw new SectionLockedError([sectionKey]);
-  if (!Object.hasOwn(locks, sectionKey)) await assertWalkaroundComplete(exec, templateFor(form), id, sectionKey);
+  if (!Object.hasOwn(locks, sectionKey)) {
+    // The stage gate first (answers, then readings), then the walk-around set — a 409 stores nothing.
+    const locked = new Set(Object.keys(locks));
+    await assertStageSignable(exec, templateFor(form), id, sectionKey, form.formData, locked);
+    await assertWalkaroundComplete(exec, templateFor(form), id, sectionKey);
+  }
 
   const merged = mergeSignature(form.signatures, input);
-  const newlyLocked = completedSignatureSections(templateFor(form), merged).filter((k) => !Object.hasOwn(locks, k));
+  const newlyLocked = lockedSectionsFor(templateFor(form), merged).filter((k) => !Object.hasOwn(locks, k));
   const lockedAt = new Date().toISOString();
   const nextLocks: SectionLocks = { ...locks, ...Object.fromEntries(newlyLocked.map((k) => [k, lockedAt])) };
 
+  // Only signing stages carry a condition capture; `details` locks with them but has none.
+  const signingKeys = new Set(templateFor(form).sections.filter((s) => s.signatures.length > 0).map((s) => s.key));
   const lockedConditions: LockedCondition[] = [];
-  for (const key of newlyLocked) {
+  for (const key of newlyLocked.filter((k) => signingKeys.has(k))) {
     if (await lockSection(exec(), id, key)) {
       lockedConditions.push({ sectionKey: key, conditionId: await conditionIdOf(exec, id, key) });
     }
@@ -213,13 +225,7 @@ async function carryIntoNextLegs(exec: Exec, form: VehicleVoucherForm, newlyLock
 }
 
 async function conditionIdOf(exec: Exec, voucherId: number, sectionKey: string): Promise<string> {
-  const r = await exec()
-    .input('voucher_id', sql.Int, voucherId)
-    .input('section_key', sql.NVarChar(60), sectionKey)
-    .query<{ id: string }>(
-      `SELECT id FROM fc_vehicle_conditions WHERE voucher_id = @voucher_id AND section_key = @section_key`,
-    );
-  return String(r.recordset[0]?.id ?? '');
+  return String((await conditionReadingsOf(exec, voucherId, sectionKey))?.id ?? '');
 }
 
 /**

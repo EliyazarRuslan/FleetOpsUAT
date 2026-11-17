@@ -99,7 +99,7 @@ export default function ReadingsCard({ readings, source, confirmed, onChange, on
         )}
       </div>
 
-      {compare && <ComparePanel compare={compare} energy={readings.energy} />}
+      {compare && <ComparePanel compare={compare} energy={readings.energy} batteryPct={readings.batteryPct} />}
 
       {!readOnly && (
         <label

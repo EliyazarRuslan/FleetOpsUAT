@@ -40,6 +40,21 @@ export function completedSignatureSections(
     .map((section) => section.key);
 }
 
+/**
+ * Every locked section for a set of signatures: the completed signing stages
+ * plus, once any stage is complete, the slot-less sections (`details`) — the
+ * details freeze together with the first signed stage.
+ */
+export function lockedSectionsFor(
+  template: VoucherTemplate,
+  signatures: readonly VoucherSignature[],
+): string[] {
+  const completed = completedSignatureSections(template, signatures);
+  if (completed.length === 0) return completed;
+  const slotless = template.sections.filter((s) => s.signatures.length === 0).map((s) => s.key);
+  return [...completed, ...slotless];
+}
+
 /** The section a signature slot belongs to, or null for an unknown slot. */
 export function sectionOfSlot(template: VoucherTemplate, slotKey: string): string | null {
   return template.sections.find((s) => s.signatures.some((slot) => slot.key === slotKey))?.key ?? null;

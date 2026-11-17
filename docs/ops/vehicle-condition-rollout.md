@@ -255,3 +255,106 @@ do not run it while another dev server runs from the same worktree.
 - **SMS / WhatsApp sending is out of scope.** The customer copy goes by email, or by the phone's share sheet.
 - **Damage billing (Phase 2 D) and pre-open QC (Phase 2 E)** build on these condition records and marks.
   They are not part of this rollout.
+
+## 11. Voucher forms v2 (Part 1 — the six forms)
+
+Spec: `docs/superpowers/specs/2026-11-16-voucher-forms-v2-design.md`.
+
+**What changes**
+
+- Six forms replace all nine: `rental-st-passenger`, `rental-st-commercial`, `rental-lt-passenger`,
+  `rental-lt-commercial`, `exchange-passenger`, `exchange-commercial`. The spare-key undertaking and both
+  CCE checklists are gone with the old rental and SWOP forms.
+- Rentals have three sections, `details`, `open` and `close`. Exchanges have `details` plus four
+  independently signed stages: `cust-in`, `cust-out`, `repl-out`, `repl-in`.
+- **No database migration.** Old voucher rows stay in `fc_vehicle_voucher_forms`. They are listed as
+  "Old form" and are read-only: a signed one keeps its stored PDF, a draft cannot be continued. On PROD at
+  2026-11-16 that is 11 drafts and 2 signed.
+- Damage billing reads the new answers (`details` / `open` / `close` keys, the new list filter).
+- The first signature on a voucher now writes one extra `VOUCHER_SECTION_LOCKED` audit row, because the
+  `details` section locks with it. Expect one more row per voucher in audit reports.
+- **The server now refuses to sign a stage that is not complete** (409 `STAGE_INCOMPLETE`, nothing stored).
+  It checks, inside the sign transaction: the required `details` answers (Hirer, Make / model, Vehicle reg
+  no. on a rental; Company on an exchange) while `details` is still open, then the stage's own required
+  answers, then, for every stage, a saved condition with an odometer reading and a fuel level or EV battery %.
+  It also refuses to issue the PDF (409 `STAGE_INCOMPLETE`, "Readings are missing for …") when a signed
+  stage has no readings. A voucher signed on UAT before this release without readings cannot be issued:
+  void it and start a new one.
+- Every PDF page after the first carries a details strip under its header (hirer / company, agreement,
+  vehicle), so the Close signature page names whose voucher it is.
+
+**Before deploying (each environment)**
+
+1. **Finish or abandon the old-form drafts first.** After the deploy an old-form draft cannot be saved,
+   signed or issued. PROD had 11 drafts and 2 signed old-form vouchers on 2026-11-16. A rental whose Open
+   was signed on an old form cannot be closed on it; close it before the deploy, or start a new voucher
+   after it and do Open again. The 2 signed ones keep their stored PDF.
+2. **Phones must run a build with `NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED` on** (set at build time, so the
+   rebuild must use it). A browser bundle built with it off shows no condition card and no readings gate on
+   any voucher, including drafts already open, so the CCR cannot enter readings and the server then refuses
+   every sign with "Readings still needed in …".
+3. **Expect old-build queued items for old-form vouchers to be set aside.** A draft, sign or issue that a
+   phone queued offline before the deploy and that replays against an old-form voucher gets 409
+   `FORM_RETIRED`. Once the phone runs the new code (page reloaded; the new service worker installs on the
+   first visit after the deploy) it is set aside on `/m/sync` with "This voucher was started on an old form
+   and can't be continued. Start a new one." — a queued issue included, which is now set aside by its kind
+   even though an older build queued it without `conflictOn409`. If an item replays while the phone still
+   runs the previous build (a tab left open, the old worker), a draft or sign is set aside as the generic
+   "Conflict — changed elsewhere" and an issue is dropped as if sent. Drain phones (open `/m/sync` while
+   online) before the deploy where you can.
+4. **UAT: damage-billing assessments on old-type vouchers drop out of the assessment list.** The list now
+   only reads the new rental types (`assessmentList.ts`, `v.voucher_type IN …`), including rows that
+   already have an assessment. The rows stay in the database (no data is changed or removed).
+
+**Gate: do not release to PROD before vehicle condition is there**
+
+Voucher forms now require vehicle condition. With `VEHICLE_CONDITION_ENABLED` off, or the condition schema
+not migrated, creating a voucher is refused (409 `CONDITION_REQUIRED`) and the mobile picker shows a notice
+instead of the forms. **This release must not reach PROD before the Phase 2B migration and flags** (section 3
+and the flags in section 1, both server and `NEXT_PUBLIC_` build-time). Order: migrate, set flags, rebuild,
+then release.
+
+**Phones and the offline queue**
+
+This release changes shared offline code: `src/lib/offline/queue.ts` (opt-in `keepPosition` re-queue, and
+a `wait` verdict for a voucher sign), `submitOrQueue.ts`, `conflict409.ts` and `public/sw-replay.js` (new
+`STAGE_INCOMPLETE` and `FORM_RETIRED` set-aside messages; the two replayers are kept in step).
+
+- Service worker: nothing needs bumping. `sw-replay.js` is loaded by `sw.js` through `importScripts`, and the
+  browser re-checks imported scripts byte-for-byte, so the changed file makes every phone install the new
+  worker (`skipWaiting` + `clients.claim` are already on, and the shell is re-synced on activate).
+  `SHELL_CACHE` (`fleetops-shell-v10`) is only bumped when `sw.js` and `sw-replay.js` would both stay
+  byte-identical, so it stays. The IndexedDB versions are unchanged (`DB_VERSION` 1 for the queue and the
+  session store), as `keepPosition` adds an optional field only.
+- Query cache: `QUERY_CACHE_BUSTER` stays `v9`. It is bumped when a persisted card gains fields the screens
+  need. Neither the `DetailingCard` nor the voucher wire shape (`VehicleVoucherForm`) gained a field.
+  `voucherType` only carries new ids, and a stale cached old-form row renders as an "Old form" row.
+- A queued sign that the server refuses `STAGE_INCOMPLETE` is held (kept, backed off, not set aside, no
+  retry budget spent) while that voucher's draft save or a condition save on it is still in the queue and not
+  set aside, so a draft that hit a 5xx in the same pass no longer strands the sign. Once nothing queued can
+  supply the answers, the sign is set aside: "Some answers in this stage are still missing — open the
+  voucher, complete it and sign again". Every other queued item treats a 409 exactly as before.
+- A queued issue (`voucher-generate`) now opts into `conflictOn409` (and both replayers treat the kind as
+  opted in, for items queued by an older build): a 409 other than `SIGNATURE_PENDING` (old form, missing
+  readings, voucher no longer a draft, signature image changed) is set aside on `/m/sync` instead of being
+  dropped as if it had been sent.
+- Items queued for **new-form** vouchers by an older build of this branch replay normally. Old-form ones:
+  see "Before deploying" step 3.
+
+**Verification status**
+
+- The Playwright journeys in `e2e/condition.spec.ts` were run on 2026-11-16 against the dev DB (GBWH03V):
+  3 of 3 passed (rental online, rental close signed offline, exchange signed out of order and issued), with the
+  test rows purged afterwards. An issued rental PDF printed the condition block for both stages.
+- **Not verified:**
+  - The eight walk-around photos on rental Close. Damage billing is off in the E2E harness, so the step is
+    reported as `not-exercised`; check it by hand on UAT with damage billing on (the tile names and the
+    "8 of 8" counter have never run).
+  - The "Old form" notice screen (the harness cannot create a row on an old voucher type).
+  - Damage billing's assessment list filter against a real database (changed for the new answers; the unit
+    tests mock the pool). Run the assessment list against UAT before PROD.
+
+**Still to come**
+
+- Part 2: PDF after each stage, a preview before signing, Email / WhatsApp from the phone.
+- Part 3: the second CCR.

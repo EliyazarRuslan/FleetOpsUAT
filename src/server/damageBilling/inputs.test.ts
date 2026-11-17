@@ -3,7 +3,11 @@ vi.mock('@/lib/db', async () => (await import('./__fixtures__/fakeDb')).dbModule
 import { callsMatching, resetDb } from './__fixtures__/fakeDb';
 import { COND_IN, condRow, markRow, scenario } from './__fixtures__/scenario';
 import { DamageBillingError } from './errors';
-import { checklistFrom, closeSectionOf, isMissingAnswer, loadAssessmentInputs, MISSING_ANSWERS, openSectionOf, RENTAL_VOUCHER_TYPES } from './inputs';
+import type { VoucherField, VoucherFormData, VoucherSection } from '@/lib/vehicleVouchers/types';
+import {
+  checklistFrom, closeSectionOf, headerValue, isMissingAnswer, isPresentAnswer, keyCountDropped, loadAssessmentInputs,
+  MISSING_ANSWERS, openSectionOf, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES,
+} from './inputs';
 
 const load = async () => {
   const { dbModule } = await import('./__fixtures__/fakeDb');
@@ -14,45 +18,90 @@ const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => (e instanceof Da
 
 beforeEach(() => resetDb());
 
+// The legs as damage billing sees them (the registry plus its billing-only fields, e.g. warningLights).
+const OPEN: VoucherSection = openSectionOf('rental-lt-passenger')!;
+const CLOSE: VoucherSection = closeSectionOf('rental-lt-passenger')!;
+const closeField = (key: string): VoucherField => CLOSE.fields.find((f) => f.key === key)!;
+
+describe('answer rules (flagged choices)', () => {
+  it.each([
+    ['spareTyre', 'No', true], ['spareTyre', 'no', true], ['spareTyre', ' No ', true], ['spareTyre', 'Yes', false],
+    ['spareTyre', '', false], ['spareTyre', null, false],
+    ['remoteKeySet', 'Missing', true], ['remoteKeySet', 'Qty 1', false], ['floorMats', 'Missing', true], ['floorMats', 'All', false],
+  ])('isMissingAnswer(%s, %s) = %s', (key, value, want) => expect(isMissingAnswer(closeField(key), value)).toBe(want));
+
+  it('isMissingAnswer without a field is false', () => expect(isMissingAnswer(undefined, 'No')).toBe(false));
+
+  it.each([
+    ['spareTyre', 'Yes', true], ['spareTyre', 'No', false], ['remoteKeySet', 'Qty 2', true],
+    ['remoteKeySet', 'Missing', false], ['spareTyre', 'Maybe', false], ['spareTyre', undefined, false],
+  ])('isPresentAnswer(%s, %s) = %s', (key, value, want) => expect(isPresentAnswer(closeField(key), value)).toBe(want));
+
+  it.each([
+    ['Qty 2', 'Qty 1', 1], ['Qty 1', 'Qty 1', 0], ['Qty 1', 'Qty 2', 0],
+    ['Qty 2', 'Missing', 0], [undefined, 'Qty 1', 0], ['YES', 'NO', 0],
+  ])('keyCountDropped(%s, %s) = %s', (o, c, want) => expect(keyCountDropped(o, c)).toBe(want));
+
+  it('reads the header from details', () => {
+    expect(headerValue({ 'details.hirer': ' Acme ', 'open.hirer': 'Old' }, 'hirer')).toBe('Acme');
+    expect(headerValue({ 'open.hirer': 'Old' }, 'hirer')).toBeNull();
+  });
+});
+
 describe('registry-derived checklist rules', () => {
-  it('first option is present, the others are missing', () => {
-    expect(isMissingAnswer(['YES', 'NO'], 'NO')).toBe(true);
-    expect(isMissingAnswer(['YES', 'MISSING'], 'missing')).toBe(true);
-    expect(isMissingAnswer(['YES', 'NO'], 'YES')).toBe(false);
-    expect(isMissingAnswer(['YES', 'NO'], '')).toBe(false);
-    expect(isMissingAnswer(['YES', 'NO'], 'MAYBE')).toBe(false);
+  it('rental vouchers only; answer sets come from the registry flagged / options', () => {
+    expect(RENTAL_VOUCHER_TYPES).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
+    expect(MISSING_ANSWERS.spareTyre).toEqual(['No']);
+    expect(MISSING_ANSWERS.floorMats).toEqual(['Missing']);
+    expect(MISSING_ANSWERS.remoteKeySet).toEqual(['Missing']);
+    expect(PRESENT_ANSWERS.spareTyre).toEqual(['Yes']);
+    expect(PRESENT_ANSWERS.remoteKeySet).toEqual(['Qty 1', 'Qty 2']);
+    expect(closeSectionOf('exchange-passenger')).toBeNull();
+    expect(closeSectionOf('rental-lt-passenger')?.fields.some((f) => f.key === 'warningLights')).toBe(true);
+    expect(openSectionOf('rental-lt-passenger')?.key).toBe('open');
+    // A voucher saved on a removed form is not assessable.
+    expect(closeSectionOf('cce-checklist-van')).toBeNull();
+    expect(closeSectionOf('ccr-st-rental-passenger')).toBeNull();
   });
 
-  it('rental vouchers only; missing answers come from the Close leg fields', () => {
-    expect(RENTAL_VOUCHER_TYPES).toEqual(expect.arrayContaining(['ccr-st-rental-passenger', 'ccr-lt-rental-commercial']));
-    expect(MISSING_ANSWERS.floorMats).toEqual(['MISSING']);
-    expect(MISSING_ANSWERS.remoteKeySet).toEqual(['NO']);
-    expect(closeSectionOf('cce-checklist-van')).toBeNull();
-  });
+  const keys = (data: VoucherFormData, cleanliness: string | null = null) =>
+    checklistFrom(CLOSE, data, cleanliness, OPEN).missingItems;
 
   it('checklist: missing items, voucher cleanliness fallback, warning lights', () => {
-    const section = closeSectionOf('ccr-st-rental-passenger')!;
-    const open = openSectionOf('ccr-st-rental-passenger');
-    const out = checklistFrom(section, {
-      'open.remoteKeySet': 'YES', 'open.floorMats': 'YES', 'open.spareTyre': 'YES',
-      'close.remoteKeySet': 'NO', 'close.floorMats': 'MISSING', 'close.spareTyre': 'YES',
-      'close.cleanliness': 'NO', 'close.warningLights': 'ON', 'open.digitalCard': 'NO',
-    }, null, open);
+    const out = checklistFrom(CLOSE, {
+      'open.remoteKeySet': 'Qty 1', 'open.floorMats': 'All', 'open.spareTyre': 'Yes',
+      'close.remoteKeySet': 'Missing', 'close.floorMats': 'Missing', 'close.spareTyre': 'Yes',
+      'close.cleanliness': 'No', 'close.warningLights': 'ON', 'open.digitalCard': 'No',
+    }, null, OPEN);
     expect(out).toEqual({ cleanliness: 'DIRTY', missingItems: ['remoteKeySet', 'floorMats'], warningLights: true });
-    expect(checklistFrom(section, { 'close.cleanliness': 'NO' }, 'CLEAN', open).cleanliness).toBe('CLEAN');
+    expect(checklistFrom(CLOSE, { 'close.cleanliness': 'No' }, 'CLEAN', OPEN).cleanliness).toBe('CLEAN');
   });
 
   it('D3: a key / accessory is billed only when the Open leg had it AND the Close leg says missing', () => {
-    const section = closeSectionOf('ccr-st-rental-passenger')!;
-    const open = openSectionOf('ccr-st-rental-passenger');
-    const out = checklistFrom(section, {
-      'open.remoteKeySet': 'YES', 'close.remoteKeySet': 'NO', // had it, lost it → billed
-      'open.spareTyre': 'NO', 'close.spareTyre': 'NO', // never had it → not billed
-      'close.floorMats': 'MISSING', // Open unanswered → not billed
-      'open.carJackTools': 'MAYBE', 'close.carJackTools': 'NO', // Open unknown → not billed
-    }, null, open);
-    expect(out.missingItems).toEqual(['remoteKeySet']);
-    expect(checklistFrom(section, { 'open.remoteKeySet': 'YES', 'close.remoteKeySet': 'NO' }, null, null).missingItems).toEqual([]);
+    expect(keys({
+      'open.spareTyre': 'Yes', 'close.spareTyre': 'No', // had it, lost it -> billed
+      'open.carJackTools': 'No', 'close.carJackTools': 'No', // never had it -> not billed
+      'close.floorMats': 'Missing', // Open unanswered -> not billed
+      'open.digitalCard': 'Maybe', 'close.digitalCard': 'No', // Open unknown -> not billed
+    })).toEqual(['spareTyre']);
+    expect(checklistFrom(CLOSE, { 'open.spareTyre': 'Yes', 'close.spareTyre': 'No' }, null, null).missingItems).toEqual([]);
+  });
+
+  it.each([
+    ['Qty 2', 'Qty 1', ['remoteKeySet']],
+    ['Qty 1', 'Qty 1', []],
+    ['Qty 1', 'Qty 2', []],
+    [null, 'Qty 1', []],
+    [null, 'Missing', []],
+    ['Qty 1', 'Missing', ['remoteKeySet']],
+    ['Qty 2', 'Missing', ['remoteKeySet']], // one line, not two
+  ])('remote key set: open %s -> close %s bills %j', (open, close, want) => {
+    expect(keys({ 'open.remoteKeySet': open, 'close.remoteKeySet': close })).toEqual(want);
+  });
+
+  it('close cleanliness No is dirty; Yes is clean', () => {
+    expect(checklistFrom(CLOSE, { 'close.cleanliness': 'No' }, null, OPEN).cleanliness).toBe('DIRTY');
+    expect(checklistFrom(CLOSE, { 'close.cleanliness': 'Yes' }, null, OPEN).cleanliness).toBe('CLEAN');
   });
 });
 
@@ -66,7 +115,7 @@ describe('loadAssessmentInputs', () => {
         { id: 'p3', mark_id: null, kind: 'WALKAROUND', angle: 'FRONT', url: '/uploads/c.jpg', created_at: null },
         { id: 'p4', mark_id: null, kind: 'WALKAROUND', angle: 'REAR', url: 'https://evil/x.jpg', created_at: null },
       ],
-      formData: { 'open.carJackTools': 'YES', 'close.carJackTools': 'NO', 'close.cleanliness': 'YES', 'close.spareTyre': 'NO' },
+      formData: { 'open.carJackTools': 'Yes', 'close.carJackTools': 'No', 'close.cleanliness': 'Yes', 'close.spareTyre': 'No' },
     });
     const out = await load();
     expect(out.marks.map((m) => [m.id, m.zoneLabel])).toEqual([['m1', 'Front door (L)'], ['m3', '']]);
@@ -90,10 +139,15 @@ describe('loadAssessmentInputs', () => {
   });
 
   it('falls back to the voucher for model and hirer name', async () => {
-    scenario({ model: null, customer: null, formData: { 'close.makeModel': 'BMW 320i', 'open.hirer': 'Jane Tan' } });
+    scenario({ model: null, customer: null, formData: { 'details.makeModel': 'BMW 320i', 'details.hirer': 'Jane Tan' } });
     const out = await load();
     expect(out.vehicle).toMatchObject({ model: 'BMW 320i', priceTable: 'CONTINENTAL' });
     expect(out.customerName).toBe('Jane Tan');
+  });
+
+  it('agreement number falls back to the details header', async () => {
+    scenario({ cond: condRow({ agreement_no: null }), formData: { 'details.agreementNo': ' AG-9 ' } });
+    expect((await load()).agreementNo).toBe('AG-9');
   });
 
   it('no baseline → no fuel / km compare', async () => {

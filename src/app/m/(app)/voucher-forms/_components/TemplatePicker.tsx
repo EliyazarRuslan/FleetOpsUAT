@@ -1,20 +1,25 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
+import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
+import { CONDITION_REQUIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
 import type { VoucherCategory, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+
+const subscribeNever = (): (() => void) => () => {};
+/** Server and hydration render the list; the client then switches to the real flag without a mismatch. */
+const SERVER_SNAPSHOT = true;
 
 interface TemplatePickerProps {
   onPick: (template: VoucherTemplate) => void;
 }
 
-/** Printed order of the voucher book: rentals, then exchanges, then the rest. */
-const CATEGORY_ORDER: VoucherCategory[] = ['RENTAL', 'EXCHANGE', 'CHECKLIST', 'UNDERTAKING'];
+/** Printed order of the voucher book: rentals, then exchanges. */
+const CATEGORY_ORDER: readonly VoucherCategory[] = ['RENTAL', 'EXCHANGE'];
 
 const CATEGORY_LABEL: Record<VoucherCategory, string> = {
   RENTAL: 'Rental',
-  EXCHANGE: 'Exchange / SWOP',
-  CHECKLIST: 'CCE Checklist',
-  UNDERTAKING: 'Undertaking',
+  EXCHANGE: 'Exchange',
 };
 
 /** Vehicle class under the title (not a side column) so titles keep full width at 320px. */
@@ -32,12 +37,21 @@ function VehicleClassBadge({ vehicleClass }: { vehicleClass: NonNullable<Voucher
 }
 
 /**
- * The nine Goldbell voucher templates, grouped the way the paper book is.
- * Vehicle class is the fastest disambiguator between near-identical cards, so
- * it carries the only color on the tile: charcoal for commercial, gold for
- * passenger.
+ * The six voucher forms, grouped the way the paper book is. Vehicle class is
+ * the fastest disambiguator between near-identical cards, so it carries the
+ * only color on the tile: charcoal for commercial, gold for passenger. The
+ * forms take readings and damage from vehicle condition, so with it off none
+ * is offered (the server refuses to create one too).
  */
 export default function TemplatePicker({ onPick }: TemplatePickerProps) {
+  const enabled = useSyncExternalStore(subscribeNever, conditionEnabled, () => SERVER_SNAPSHOT);
+  if (!enabled) {
+    return (
+      <p role="status" className="card p-4 text-mobile-support text-[var(--color-charcoal)]">
+        {CONDITION_REQUIRED_MESSAGE}
+      </p>
+    );
+  }
   return (
     <div className="space-y-6">
       {CATEGORY_ORDER.map((category) => {

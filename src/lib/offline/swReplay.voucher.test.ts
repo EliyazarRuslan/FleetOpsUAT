@@ -137,6 +137,15 @@ describe('sw-replay: offline voucher signing', () => {
     expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE });
   });
 
+  it('a sign refused STAGE_INCOMPLETE is set aside with the same message as the page (worker mirror)', async () => {
+    const { STAGE_INCOMPLETE_QUEUE_MESSAGE } = await import('./conflict409');
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'STAGE_INCOMPLETE' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: STAGE_INCOMPLETE_QUEUE_MESSAGE });
+  });
+
   it('caps SIGNATURE_PENDING: PNG set aside → sign + generate set aside; 24 h pending → set aside', async () => {
     await enqueue({ ...png, failed: true, lastStatus: 413 }, { requestSync: false });
     await enqueue(sign, { requestSync: false });
@@ -153,6 +162,66 @@ describe('sw-replay: offline voucher signing', () => {
     ({ swReplay } = await loadSwReplay());
     await swReplay.replay();
     expect((await listQueued())[0]).toMatchObject({ failed: true });
+  });
+
+  it('STAGE_INCOMPLETE while the voucher draft is still queued: the sign waits (worker mirror of queue.ts)', async () => {
+    const { STAGE_WAITING_QUEUE_MESSAGE } = await import('./conflict409');
+    const draft = {
+      id: 'draft-42', url: '/api/mobile/voucher-forms/42', method: 'PATCH', body: { formData: {} },
+      kind: 'voucher-draft', createdAt: T0 - 5, conflictOn409: true, keepPosition: true,
+    };
+    await enqueue(draft, { requestSync: false });
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(503)).mockResolvedValueOnce(res(409, { code: 'STAGE_INCOMPLETE' }));
+    let { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const kept = (await listQueued()).find((i) => i.id === 'sign-1');
+    expect(kept).toMatchObject({ lastStatus: 409, lastError: STAGE_WAITING_QUEUE_MESSAGE, transientTries: 1 });
+    expect(kept?.failed).toBeUndefined();
+    expect(kept?.retries).toBeUndefined();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(200, { data: {} }));
+    ({ swReplay } = await loadSwReplay());
+    await swReplay.replay();
+    expect(await listQueued()).toEqual([]);
+  });
+
+  it('STAGE_INCOMPLETE with the draft set aside, and on an unrelated item, is set aside exactly as before (worker mirror)', async () => {
+    const { STAGE_INCOMPLETE_QUEUE_MESSAGE } = await import('./conflict409');
+    await enqueue({ id: 'draft-42', url: '/api/mobile/voucher-forms/42', method: 'PATCH', body: {}, kind: 'voucher-draft', createdAt: T0 - 5, failed: true }, { requestSync: false });
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    await enqueue({ id: 'x-1', url: '/api/mobile/other/42', method: 'POST', body: {}, kind: 'other', createdAt: T0 + 3, conflictOn409: true }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(409, { code: 'STAGE_INCOMPLETE' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const byId = Object.fromEntries((await listQueued()).map((i) => [i.id, i]));
+    expect(byId['sign-1']).toMatchObject({ failed: true, lastError: STAGE_INCOMPLETE_QUEUE_MESSAGE });
+    expect(byId['x-1']).toMatchObject({ failed: true, lastError: STAGE_INCOMPLETE_QUEUE_MESSAGE });
+  });
+
+  it('a queued condition save for the voucher holds the sign too (worker mirror)', async () => {
+    const { STAGE_WAITING_QUEUE_MESSAGE } = await import('./conflict409');
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    await enqueue({ id: 'cond-42', url: '/api/mobile/voucher-forms/42/conditions/open', method: 'PUT', body: {}, kind: 'vehicle-condition', createdAt: T0 + 4, conflictOn409: true }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'STAGE_INCOMPLETE' })).mockResolvedValueOnce(res(503));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const kept = (await listQueued()).find((i) => i.id === 'sign-1');
+    expect(kept).toMatchObject({ lastError: STAGE_WAITING_QUEUE_MESSAGE });
+    expect(kept?.failed).toBeUndefined();
+  });
+
+  it('FORM_RETIRED on a queued sign is set aside with the old-form message (worker mirror)', async () => {
+    const { FORM_RETIRED_MESSAGE } = await import('@/lib/vehicleVouchers/retired');
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    // As an older build queued it: no conflictOn409 on the generate.
+    await enqueue({ ...generate, waitsFor: undefined }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(409, { code: 'FORM_RETIRED' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued()).map((i) => [i.id, i.failed, i.lastError])).toEqual([
+      ['sign-1', true, FORM_RETIRED_MESSAGE], ['gen-1', true, FORM_RETIRED_MESSAGE],
+    ]);
   });
 
   it('another user’s unsent signature items are never sent by this session', async () => {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import { warningLightsNoteMissing } from './warningLights';
 
-const on = withDamageBillingFields(getVoucherTemplate('ccr-st-rental-passenger'), true);
-const off = getVoucherTemplate('ccr-st-rental-passenger');
+const on = withDamageBillingFields(getVoucherTemplate('rental-st-passenger'), true);
+const off = getVoucherTemplate('rental-st-passenger');
 
 describe('warningLightsNoteMissing', () => {
   it('ON without a note blocks; ON with a note, NONE, or unanswered does not', () => {

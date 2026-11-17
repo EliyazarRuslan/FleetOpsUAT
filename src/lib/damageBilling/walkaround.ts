@@ -47,11 +47,11 @@ export function walkaroundAngleList(codes: readonly string[]): string {
 
 /**
  * The set must be complete before this leg can be signed: the close-rental
- * check-in, the only check-in priced against a check-out on the same voucher
- * (`baselineFrom`). A SWOP hand-back is offered the set but not held by it.
+ * check-in only. Every other leg (a customer car arriving, the exchange
+ * replacement return, every check-out) is offered the set but not held by it.
  */
-export const walkaroundRequired = (spec: Pick<SectionConditionSpec, 'role' | 'baselineFrom'>): boolean =>
-  spec.role === 'CHECK_IN' && Boolean(spec.baselineFrom);
+export const walkaroundRequired = (spec: Pick<SectionConditionSpec, 'role' | 'baselineFrom'>, sectionKey: string): boolean =>
+  spec.role === 'CHECK_IN' && Boolean(spec.baselineFrom) && sectionKey === 'close';
 
 /** The set is shown (required or optional) on this leg. */
 export const walkaroundOffered = (role: ConditionRole): boolean => role === 'CHECK_IN' || role === 'CHECK_OUT';

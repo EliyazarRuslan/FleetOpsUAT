@@ -2,23 +2,19 @@ import { buildWorkflow, type Workflow, type WorkflowStep } from '@/lib/mobile/wo
 import { voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
 import type { VoucherFormData, VoucherSection, VoucherSignature, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { templateSignatureSlots } from './formHelpers';
-import { templateProgress } from './voucherLegs';
+import { stageLabel, templateProgress } from './voucherLegs';
 
 /**
- * The signature legs of a template. Rental vouchers sign each leg (Open,
- * Close) on its own visit, so each section with slots is its own stage;
- * every other template signs everything together as one stage.
+ * The signature stages of a template: one step per section that carries
+ * signature slots, whatever the template's `legs` order.
  */
 function signatureLegs(template: VoucherTemplate): { step: WorkflowStep; slotKeys: string[] }[] {
-  const signing = template.sections.filter((s) => s.signatures.length > 0);
-  if (signing.length === 0) return [];
-  if (template.category !== 'RENTAL') {
-    return [{ step: { id: 'sign', label: 'Signatures' }, slotKeys: signing.flatMap((s) => s.signatures.map((x) => x.key)) }];
-  }
-  return signing.map((section: VoucherSection) => ({
-    step: { id: `sign-${section.key}`, label: `Sign ${section.title}` },
-    slotKeys: section.signatures.map((x) => x.key),
-  }));
+  return template.sections
+    .filter((s) => s.signatures.length > 0)
+    .map((section: VoucherSection) => ({
+      step: { id: `sign-${section.key}`, label: `Sign ${stageLabel(template, section)}` },
+      slotKeys: section.signatures.map((x) => x.key),
+    }));
 }
 
 /**
@@ -48,8 +44,11 @@ export function missingSignatures(template: VoucherTemplate, signatures: readonl
   const signed = new Set(signatures.map((s) => s.slotKey));
   const required = templateSignatureSlots(template).filter((e) => e.slot.required && !signed.has(e.slot.key));
   if (required.length > 0) {
-    const multiLeg = new Set(required.map((e) => e.sectionKey)).size > 1 || template.category === 'RENTAL';
-    return required.map((e) => (multiLeg ? `${e.slot.label} signature (${e.sectionTitle})` : `${e.slot.label} signature`));
+    const labelOf = (sectionKey: string): string => {
+      const section = template.sections.find((s) => s.key === sectionKey);
+      return section ? stageLabel(template, section) : sectionKey;
+    };
+    return required.map((e) => `${e.slot.label} signature (${labelOf(e.sectionKey)})`);
   }
   const anyRequired = templateSignatureSlots(template).some((e) => e.slot.required);
   return !anyRequired && signatures.length === 0 ? ['At least one signature'] : [];

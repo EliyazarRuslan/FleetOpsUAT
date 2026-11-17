@@ -24,14 +24,14 @@ const submitOrQueueMock = vi.mocked(submitOrQueue);
 
 function makeForm(overrides: Partial<VehicleVoucherForm> = {}): VehicleVoucherForm {
   return {
-    id: 7, voucherNo: 'VF-000007', voucherType: 'ccr-st-rental-commercial', status: 'DRAFT', jobId: null,
+    id: 7, voucherNo: 'VF-000007', voucherType: 'rental-st-commercial', status: 'DRAFT', jobId: null,
     vehicleNumber: 'SKA1234A', company: null, formData: {}, signatures: [], pdfUrl: null, createdByName: null,
     createdAt: '2026-01-01T00:00:00.000Z', updatedAt: null, signedAt: null, ...overrides,
   } as VehicleVoucherForm;
 }
 
 const LOCKED = makeForm({
-  formData: { 'open.mileageOut': 1200, 'open.hirer': 'Tan', 'close.mileageIn': null },
+  formData: { 'open.remoteKeySet': 'Qty 2', 'open.staff': 'Tan', 'close.remoteKeySet': null },
   sectionLocks: { open: '2026-10-21T01:00:00.000Z' },
 });
 
@@ -74,21 +74,21 @@ describe('draftPayload', () => {
 describe('useVoucherDraft — locked legs', () => {
   it('autosave never sends a locked leg’s keys', async () => {
     const { result } = render(LOCKED);
-    act(() => result.current.handleChange('close.mileageIn', 1500));
+    act(() => result.current.handleChange('close.remoteKeySet', 'Qty 1'));
     await act(async () => { await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS); });
-    expect(bodies()).toEqual([{ 'close.mileageIn': 1500 }]);
+    expect(bodies()).toEqual([{ 'close.remoteKeySet': 'Qty 1' }]);
   });
 
   it('locked keys always show the server’s values', () => {
     const { result } = render(LOCKED);
-    act(() => result.current.handleChange('open.mileageOut', 9999));
-    expect(result.current.formData['open.mileageOut']).toBe(1200);
+    act(() => result.current.handleChange('open.remoteKeySet', 'Missing'));
+    expect(result.current.formData['open.remoteKeySet']).toBe('Qty 2');
   });
 
   it('a save whose signed-leg changes the server dropped shows the notice and caches only the voucher', async () => {
     submitOrQueueMock.mockResolvedValueOnce({ status: 'sent', data: { ...LOCKED, droppedSections: ['open'] } as VehicleVoucherForm });
     const { result, queryClient } = render(makeForm());
-    act(() => result.current.handleChange('close.mileageIn', 1500));
+    act(() => result.current.handleChange('close.remoteKeySet', 'Qty 1'));
     await act(async () => { await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS); });
     expect(result.current.saveNotice).toBe(DROPPED_SECTIONS_NOTICE);
     expect(result.current.locked).toBe(false);
@@ -99,7 +99,7 @@ describe('useVoucherDraft — locked legs', () => {
 
   it('no notice when nothing was dropped', async () => {
     const { result } = render(LOCKED);
-    act(() => result.current.handleChange('close.mileageIn', 1500));
+    act(() => result.current.handleChange('close.remoteKeySet', 'Qty 1'));
     await act(async () => { await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS); });
     expect(result.current.saveNotice).toBe('');
   });

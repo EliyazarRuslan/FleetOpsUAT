@@ -101,7 +101,7 @@ function VoucherList({ data, isLoading, isError, error, online, dataUpdatedAt, o
  * Vehicle Vouchers — the CCR/SRT's voucher book.
  *
  * Two modes on one route: the recent-vouchers list, and the "new voucher"
- * flow (pick one of the nine templates, then the job it fills itself from).
+ * flow (pick one of the six forms, then the job it fills itself from).
  * Creating pushes straight into the editor with the job's details already in.
  */
 export default function VoucherFormsPage() {

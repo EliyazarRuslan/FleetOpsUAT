@@ -10,10 +10,13 @@ import { renderVoucherPdf } from '@/server/vehicleVoucherForms/pdf';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { attachVoucherPdfToJob } from '@/server/vehicleVoucherForms/attach';
 import { generateVoucherSchema, parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { putUpload } from '@/server/sharepoint/store';
 import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from '@/server/vehicleVoucherForms/signatureIntegrity';
+import { stagesMissingReadings } from '@/server/vehicleVoucherForms/stageSignGate';
+import { readingsMissingAtIssueMessage, STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/generate
@@ -30,6 +33,11 @@ import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from '@/server/vehi
  * offline behind its signs. A required signature still missing then answers
  * 409 SIGNATURE_PENDING (retryable: the queue backs off and tries again once
  * the signs have synced) instead of 400.
+ *
+ * A signed stage that captures condition but has no odometer + fuel / EV
+ * reading saved (signed before the sign-time gate, or on a phone without the
+ * condition card) answers 409 STAGE_INCOMPLETE — the voucher is not issued
+ * without its readings.
  */
 
 /** Attachments that aren't pictures — the column also carries voucher PDFs. */
@@ -94,13 +102,9 @@ export async function POST(
       );
     }
 
+    // A draft on a removed form can't be issued; a signed one answered above.
     const template = findTemplate(form.voucherType);
-    if (!template) {
-      return NextResponse.json(
-        { success: false, error: `Unknown voucher type: ${form.voucherType}` },
-        { status: 400 },
-      );
-    }
+    if (!template) return formRetiredResponse();
 
     // Every required slot must carry a signature before the voucher becomes a
     // document — an unsigned voucher has no legal standing on paper either.
@@ -122,6 +126,14 @@ export async function POST(
           code: 'SIGNATURE_REQUIRED',
         },
         { status: 400 },
+      );
+    }
+
+    const noReadings = await stagesMissingReadings(template, form.id, form.signatures);
+    if (noReadings.length > 0) {
+      return NextResponse.json(
+        { success: false, error: readingsMissingAtIssueMessage(noReadings), code: STAGE_INCOMPLETE_CODE },
+        { status: 409 },
       );
     }
 

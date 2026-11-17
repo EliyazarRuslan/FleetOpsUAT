@@ -3,8 +3,7 @@ import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getReadPool } from '@/lib/db';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
-import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
-import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
 
@@ -41,8 +40,9 @@ export async function GET(
     }
     if (!conditionEnabled()) return NextResponse.json({ success: true, data: { enabled: false, sections: [] } });
 
-    const template = VOUCHER_TEMPLATES.find((t) => t.id === found.form.voucherType);
-    if (!template) return NextResponse.json({ success: false, error: 'Unknown voucher type' }, { status: 422 });
+    // A voucher saved on a removed form has no condition sections.
+    const template = findTemplate(found.form.voucherType);
+    if (!template) return NextResponse.json({ success: true, data: { enabled: true, sections: [] } });
 
     const pool = await getReadPool();
     const { sections } = await loadVoucherPrefill(pool, template, found.form, mobileUser, { visitSeq: seq ? seq.data : null });

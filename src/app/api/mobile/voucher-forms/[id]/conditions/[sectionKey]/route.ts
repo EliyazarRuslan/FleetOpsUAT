@@ -8,6 +8,7 @@ import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { conditionInputSchema } from '@/lib/vehicleCondition/schemas';
 import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { ConditionError, conditionSpecFor, upsertCondition } from '@/server/vehicleCondition/store';
 import { baselineFor, compareWith, conditionErrorResponse, CONDITION_PUT_LIMIT, mobileConditionView, SECTION_KEY } from '@/server/vehicleCondition/api';
 import { resolveSectionContext } from '@/server/vehicleCondition/sectionContext';
@@ -22,6 +23,7 @@ import { resolveSectionContext } from '@/server/vehicleCondition/sectionContext'
  * Idempotent by the client condition id; 409 when the section is locked /
  * the voucher is no longer a draft / the id belongs elsewhere (`existingId`).
  * Rate limited per mobile user (autosave-friendly). Flag off → 404.
+ * A voucher saved on a removed form is 409 FORM_RETIRED.
  */
 const seqSchema = z.coerce.number().int().min(1).max(1000);
 const fail = (error: string, status: number, code?: string) =>
@@ -57,7 +59,7 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
     const found = await getVoucherFormWithOwner(id);
     if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
     const template = findTemplate(found.form.voucherType);
-    if (!template) return fail('Unknown voucher type', 422);
+    if (!template) return formRetiredResponse();
     const spec = conditionSpecFor(template, raw.sectionKey);
     if (!spec) return fail('This section has no vehicle condition', 400, 'NO_CONDITION');
 
