@@ -207,6 +207,14 @@ export interface VehicleVoucherForm {
   signatures: VoucherSignature[];
   /** Generated PDF (/api/uploads/…) — set once signed/generated. */
   pdfUrl: string | null;
+  /**
+   * Derived by the server, never stored: the PDF at `pdfUrl` shows every
+   * signature the voucher holds (SIGNED with a PDF, or a DRAFT whose interim
+   * PDF was issued for exactly its signatures). False when signatures exist and
+   * the PDF is missing or behind, or nothing is signed. Absent on a payload
+   * from an older server — the phone treats that as not current.
+   */
+  pdfCurrent?: boolean;
   createdByName: string | null;
   createdAt: string;
   updatedAt: string | null;

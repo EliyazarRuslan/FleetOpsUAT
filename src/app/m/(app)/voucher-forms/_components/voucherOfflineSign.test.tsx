@@ -178,13 +178,8 @@ describe('voucherQueueState', () => {
       q({ id: 'other', url: '/api/mobile/voucher-forms/420/sign', kind: 'voucher-sign', body: { slotKey: 'x' } }),
     ];
     expect(voucherQueueState(items, 42)).toEqual({
-      pendingSignatures: { 'open-hirer': 'Tan' }, lastSignQueueId: 's1', generateQueued: true, generateFailed: false, waiting: 4,
+      pendingSignatures: { 'open-hirer': 'Tan' }, lastSignQueueId: 's1', generateQueued: true, waiting: 4,
     });
-  });
-
-  it('a set-aside issue is reported as failed, not as queued', () => {
-    const items = [q({ id: 'g', url: '/api/mobile/voucher-forms/42/generate', kind: 'voucher-generate', failed: true })];
-    expect(voucherQueueState(items, 42)).toMatchObject({ generateQueued: false, generateFailed: true });
   });
 });
 

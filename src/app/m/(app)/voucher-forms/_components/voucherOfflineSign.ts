@@ -173,8 +173,6 @@ export interface VoucherQueueState {
   /** Queue id of the newest pending sign — a queued generate waits for it. */
   lastSignQueueId: string | null;
   generateQueued: boolean;
-  /** An issue of this voucher was set aside on /m/sync — its PDF may lag its signatures. */
-  generateFailed: boolean;
   /** Every queued write of this voucher (draft, signs + their PNGs, generate, conditions). */
   waiting: number;
 }
@@ -194,7 +192,6 @@ export function voucherQueueState(items: readonly QueuedItem[], voucherId: strin
     pendingSignatures,
     lastSignQueueId: signs.at(-1)?.id ?? null,
     generateQueued: mine.some((i) => i.kind === VOUCHER_GENERATE_KIND && !i.failed),
-    generateFailed: mine.some((i) => i.kind === VOUCHER_GENERATE_KIND && Boolean(i.failed)),
     waiting: mine.length + items.filter((i) => pngIds.has(i.id)).length,
   };
 }

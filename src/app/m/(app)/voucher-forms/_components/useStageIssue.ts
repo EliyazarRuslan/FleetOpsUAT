@@ -22,8 +22,16 @@ export interface SignedSlot {
 }
 
 export const COPY_SYNCING_MESSAGE = 'Signed — will sync. You can send the customer copy once it has synced.';
+export const COPY_ISSUING_MESSAGE = 'Updating the PDF with the new signature…';
 export const COPY_BEHIND_MESSAGE = 'The PDF is behind the latest signature — tap Issue PDF, then send.';
 const ISSUE_AFTER_SIGN_FAILED = 'The signature is saved, but the PDF could not be issued. Tap Issue PDF to try again.';
+
+/** Why a draft's customer copy is held: an issue in flight, one queued, or a PDF behind its signatures. */
+function holdReason({ signing, syncing, behind }: { signing: boolean; syncing: boolean; behind: boolean }): string | null {
+  if (signing) return COPY_ISSUING_MESSAGE;
+  if (syncing) return COPY_SYNCING_MESSAGE;
+  return behind ? COPY_BEHIND_MESSAGE : null;
+}
 
 /** A server refusal in its own words; anything else logged and said plainly. */
 function failure(err: unknown, fallback: string): string {
@@ -47,7 +55,9 @@ interface Options {
 export function useStageIssue({ form, template, sync }: Options) {
   const [issued, setIssued] = useState<StageIssued | null>(null);
   const [error, setError] = useState('');
-  const [issueFailed, setIssueFailed] = useState(false);
+  // From the tap on Confirm until the issue that follows resolves: the record
+  // already shows the new signature while its PDF is still the older one.
+  const [signing, setSigning] = useState(false);
   const [issuing, setIssuing] = useState(false);
 
   const labelOf = (entry: SignedSlot): string => {
@@ -55,16 +65,23 @@ export function useStageIssue({ form, template, sync }: Options) {
     return template && section ? stageLabel(template, section) : entry.sectionTitle;
   };
 
-  async function sign(entry: SignedSlot, name: string, blob: Blob): Promise<void> {
-    await sync.confirmSignature(entry.slot.key, name, blob);
+  async function issueAfter(entry: SignedSlot): Promise<void> {
     setError('');
     try {
       const result = await sync.issueAfterSign([entry.slot.key]);
-      setIssueFailed(false);
       setIssued({ stageLabel: labelOf(entry), final: result.final, queued: result.status === 'queued' });
     } catch (err) {
-      setIssueFailed(true);
       setError(failure(err, ISSUE_AFTER_SIGN_FAILED));
+    }
+  }
+
+  async function sign(entry: SignedSlot, name: string, blob: Blob): Promise<void> {
+    setSigning(true);
+    try {
+      await sync.confirmSignature(entry.slot.key, name, blob);
+      await issueAfter(entry);
+    } finally {
+      setSigning(false);
     }
   }
 
@@ -73,9 +90,7 @@ export function useStageIssue({ form, template, sync }: Options) {
     setError('');
     try {
       await sync.generate();
-      setIssueFailed(false);
     } catch (err) {
-      setIssueFailed(true);
       setError(failure(err, 'Could not issue the PDF.'));
     } finally {
       setIssuing(false);
@@ -89,19 +104,19 @@ export function useStageIssue({ form, template, sync }: Options) {
 
   const draft = form?.status === 'DRAFT';
   const syncing = sync.pendingSlots.size > 0 || sync.generateQueued;
-  const behind = issueFailed || sync.generateFailed;
-  const unissued = (form?.signatures.length ?? 0) > 0 && !form?.pdfUrl;
-  const copyHold = !draft ? null : syncing ? COPY_SYNCING_MESSAGE : behind ? COPY_BEHIND_MESSAGE : null;
+  // The server's word on whether the stored PDF shows every signature; a
+  // payload without it (older server / cached query) is never current.
+  const behind = (form?.signatures.length ?? 0) > 0 && form?.pdfCurrent !== true;
 
   return {
     issued,
     dismiss: () => setIssued(null),
     error,
     issuing,
-    /** Footer "Issue PDF": signatures the PDF does not show yet, and nothing still syncing. */
-    needsIssue: draft && !syncing && (behind || unissued),
+    /** Footer "Issue PDF": signatures the PDF does not show yet, and nothing still syncing or in flight. */
+    needsIssue: draft && behind && !syncing && !signing,
     /** Why the customer copy can't go out right now (else null). */
-    copyHold,
+    copyHold: draft ? holdReason({ signing, syncing, behind }) : null,
     sign,
     issueNow,
     viewPdf,

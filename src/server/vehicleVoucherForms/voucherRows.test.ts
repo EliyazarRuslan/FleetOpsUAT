@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { findTemplate, mapRow, parseSentTo, parseSignatures, type VoucherRow } from './voucherRows';
+import { issuedPdfUrlFor } from './pdfUrl';
 
 const row: VoucherRow = {
   id: 42, voucher_type: 'rental-st-passenger', status: 'SIGNED', job_id: null, vehicle_number: 'SNB4821K', company: null,
@@ -52,5 +53,34 @@ describe('findTemplate — damage billing fields', () => {
   it('a voucher saved on a removed form has no template (null, never a throw)', () => {
     expect(findTemplate('ccr-st-rental-passenger')).toBeNull();
     expect(findTemplate('swop-commercial')).toBeNull();
+  });
+});
+
+describe('pdfCurrent — whether the stored PDF shows every signature (the send route\'s PDF_OUT_OF_DATE rule)', () => {
+  const open = { slotKey: 'open-hirer', name: 'Lim', url: '/uploads/open.png', signedAt: '2026-11-17T02:00:00Z' };
+  const close = { slotKey: 'close-hirer', name: 'Lim', url: '/uploads/close.png', signedAt: '2026-11-17T05:00:00Z' };
+  const draftWith = (signatures: object[], pdfUrl: string | null) =>
+    mapRow({ ...row, status: 'DRAFT', signatures: JSON.stringify(signatures), pdf_url: pdfUrl });
+  const openPdf = issuedPdfUrlFor(42, [open]);
+
+  it('SIGNED with a PDF: current', () => {
+    expect(mapRow({ ...row, signatures: JSON.stringify([open, close]), pdf_url: '/uploads/voucher-forms/42/x.pdf' }).pdfCurrent).toBe(true);
+  });
+
+  it('DRAFT whose PDF was issued for exactly its signatures: current', () => {
+    expect(draftWith([open], openPdf).pdfCurrent).toBe(true);
+  });
+
+  it('DRAFT signed again after its PDF was issued: behind', () => {
+    expect(draftWith([open, close], openPdf).pdfCurrent).toBe(false);
+  });
+
+  it('DRAFT with signatures but no PDF: not current', () => {
+    expect(draftWith([open], null).pdfCurrent).toBe(false);
+  });
+
+  it('nothing signed: not current', () => {
+    expect(draftWith([], null).pdfCurrent).toBe(false);
+    expect(mapRow({ ...row, status: 'VOID', signatures: JSON.stringify([open]), pdf_url: openPdf }).pdfCurrent).toBe(false);
   });
 });

@@ -23,8 +23,6 @@ export interface VoucherSyncState {
   /** Queued writes of this voucher still to sync. */
   waiting: number;
   generateQueued: boolean;
-  /** A queued issue of this voucher was set aside on /m/sync. */
-  generateFailed: boolean;
   /** Resolves `'queued'` when the sign was parked on the phone; throws when it was refused. */
   confirmSignature: (slotKey: string, name: string, blob: Blob) => Promise<'signed' | 'queued'>;
   /** Issue the PDF after a sign: live when online, else queued behind that sign. */
@@ -106,7 +104,7 @@ export function useVoucherSync(
 
   return {
     online, signatures, pendingSlots, waiting,
-    generateQueued: queue.generateQueued, generateFailed: queue.generateFailed,
+    generateQueued: queue.generateQueued,
     confirmSignature, issueAfterSign, generate: () => issue([]),
   };
 }

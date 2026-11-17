@@ -17,6 +17,7 @@ import {
   type VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 import { parseSectionLocks } from '@/server/vehicleCondition/store.write';
+import { issuedPdfUrlFor } from './pdfUrl';
 
 /** Same stored-XSS guard the mobile save route applies to photo URLs. */
 export const UPLOAD_PATH = /^\/(api\/)?uploads\//;
@@ -124,8 +125,20 @@ function normalizeStatus(raw: string): VoucherStatus {
   return raw === 'SIGNED' || raw === 'VOID' ? raw : 'DRAFT';
 }
 
+/**
+ * Whether the stored PDF shows every signature: a SIGNED voucher's final PDF,
+ * or a DRAFT's interim PDF issued for exactly its signatures — the same
+ * `issuedPdfUrlFor` the send route's PDF_OUT_OF_DATE check reads.
+ */
+export function pdfIsCurrent(form: Pick<VehicleVoucherForm, 'id' | 'status' | 'pdfUrl' | 'signatures'>): boolean {
+  if (!form.pdfUrl) return false;
+  if (form.status === 'SIGNED') return true;
+  if (form.status !== 'DRAFT' || form.signatures.length === 0) return false;
+  return form.pdfUrl === issuedPdfUrlFor(form.id, form.signatures);
+}
+
 export function mapRow(row: VoucherRow): VehicleVoucherForm {
-  return {
+  const form: VehicleVoucherForm = {
     id: row.id,
     voucherNo: voucherNoFromId(row.id),
     voucherType: row.voucher_type,
@@ -144,6 +157,7 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
     sentAt: toIso(row.sent_at ?? null),
     sentTo: parseSentTo(row.sent_to),
   };
+  return { ...form, pdfCurrent: pdfIsCurrent(form) };
 }
 
 /**

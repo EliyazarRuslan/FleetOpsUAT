@@ -77,12 +77,13 @@ function serverSigns(issue?: (input: SubmitOrQueueInput) => unknown) {
   m.submit.mockImplementation(async (input: SubmitOrQueueInput) => {
     const body = input.body as { slotKey?: string };
     if (input.kind === 'voucher-sign') {
-      setForm({ ...current(), signatures: [...current().signatures, sig(body.slotKey ?? '')] });
+      // The stored PDF is now behind the new signature until it is issued again.
+      setForm({ ...current(), signatures: [...current().signatures, sig(body.slotKey ?? '')], pdfCurrent: false });
       return { status: 'sent', data: current() };
     }
     if (input.kind === 'voucher-generate') {
       if (issue) return issue(input);
-      setForm({ ...current(), pdfUrl: PDF });
+      setForm({ ...current(), pdfUrl: PDF, pdfCurrent: true });
       return { status: 'sent', data: { pdfUrl: PDF, voucher: current(), final: false } };
     }
     return { status: 'sent', data: current() };
@@ -139,9 +140,9 @@ describe('issue after each signed stage', () => {
   });
 
   it('online, last stage: the sheet says the voucher is generated and Done goes back to the list', async () => {
-    setForm(voucher({ signatures: [sig('open-hirer')], pdfUrl: PDF }));
+    setForm(voucher({ signatures: [sig('open-hirer')], pdfUrl: PDF, pdfCurrent: true }));
     serverSigns(() => {
-      setForm({ ...current(), status: 'SIGNED', pdfUrl: PDF });
+      setForm({ ...current(), status: 'SIGNED', pdfUrl: PDF, pdfCurrent: true });
       return { status: 'sent', data: { pdfUrl: PDF, voucher: current(), final: true } };
     });
     renderPage();
@@ -190,7 +191,7 @@ describe('issue after each signed stage', () => {
 
 describe('reopening a voucher', () => {
   it('a draft with an issued PDF shows the customer copy and View PDF; the unsigned stage offers a preview', async () => {
-    setForm(voucher({ signatures: [sig('open-hirer')], pdfUrl: PDF }));
+    setForm(voucher({ signatures: [sig('open-hirer')], pdfUrl: PDF, pdfCurrent: true }));
     renderPage();
     expect(await screen.findByRole('button', { name: 'Email' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
@@ -213,9 +214,63 @@ describe('reopening a voucher', () => {
   });
 
   it('a signed voucher: View PDF, no preview', async () => {
-    setForm(voucher({ status: 'SIGNED', signatures: [sig('open-hirer'), sig('close-hirer')], pdfUrl: PDF }));
+    setForm(voucher({ status: 'SIGNED', signatures: [sig('open-hirer'), sig('close-hirer')], pdfUrl: PDF, pdfCurrent: true }));
     renderPage();
     expect(await screen.findByRole('button', { name: 'View PDF' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Preview PDF' })).toBeNull();
+  });
+});
+
+describe('never share a PDF missing a stage the customer signed', () => {
+  const held = () => {
+    expect(screen.queryByRole('button', { name: 'Email' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull();
+  };
+
+  it('reopened draft with signatures newer than its interim PDF: copy held, Issue PDF offered; once issued the copy actions appear', async () => {
+    // Exchange: Check-in's PDF was issued, then Check-out was signed and its issue failed.
+    setForm(voucher({ voucherType: 'exchange-passenger', formData: {}, signatures: [sig('cust-in-customer'), sig('cust-out-customer')], pdfUrl: PDF, pdfCurrent: false }));
+    serverSigns();
+    renderPage();
+    const issue = await screen.findByRole('button', { name: 'Issue PDF' });
+    expect(screen.getByText('The PDF is behind the latest signature — tap Issue PDF, then send.')).toBeInTheDocument();
+    held();
+    await act(async () => {
+      fireEvent.click(issue);
+    });
+    expect(generateCalls()).toHaveLength(1);
+    expect(await screen.findByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Email' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Issue PDF' })).toBeNull();
+  });
+
+  it('a payload without pdfCurrent (cached from an older build) does not unlock sharing', async () => {
+    setForm(voucher({ signatures: [sig('open-hirer')], pdfUrl: PDF }));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Issue PDF' })).toBeInTheDocument();
+    held();
+  });
+
+  it('while the after-sign issue is in flight, Email and WhatsApp are held; they appear once it resolves', async () => {
+    setForm(voucher({ signatures: [sig('open-hirer')], pdfUrl: PDF, pdfCurrent: true }));
+    let release: () => void = () => undefined;
+    serverSigns(() => new Promise((resolve) => {
+      release = () => {
+        setForm({ ...current(), pdfUrl: PDF, pdfCurrent: true });
+        resolve({ status: 'sent', data: { pdfUrl: PDF, voucher: current(), final: false } });
+      };
+    }));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
+    await signAs('Lim');
+
+    expect(await screen.findByText('Updating the PDF with the new signature…')).toBeInTheDocument();
+    held();
+    await act(async () => {
+      release();
+    });
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Email' })).toBeInTheDocument();
   });
 });

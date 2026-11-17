@@ -45,8 +45,11 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *   v8 (2026-10-14) — DetailingCard gained earlyJob (Early Job $25 state,
  *      Depart stamp) — a stale card would hide the badge and Depart.
  *   v9 (2026-10-21) — DetailingCard gained vehicleType,
- *      replacementVehicleType and userEmail (vehicle condition prefill). */
-export const QUERY_CACHE_BUSTER = 'v9';
+ *      replacementVehicleType and userEmail (vehicle condition prefill).
+ *   v10 (2026-11-17) — VehicleVoucherForm gained pdfCurrent (whether the
+ *      stored PDF shows every signature); the phone holds the customer copy
+ *      until it is true. */
+export const QUERY_CACHE_BUSTER = 'v10';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
