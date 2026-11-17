@@ -38,3 +38,27 @@ describe('VoucherSignatures — legal acknowledgement', () => {
     for (const entry of visibleSignatureSlots(rental, [])) expect(entry).not.toHaveProperty('acknowledgement');
   });
 });
+
+describe('VoucherSignatures — preview before signing', () => {
+  const exchange = getVoucherTemplate('exchange-passenger');
+  const signed = { slotKey: 'cust-in-customer', name: 'Lim', url: '/uploads/s.png', signedAt: '2026-11-17T02:00:00Z' };
+
+  it('offers the preview above each stage still to sign, never above a signed one', () => {
+    const preview = vi.fn((sectionKey: string) => <button type="button">Preview {sectionKey}</button>);
+    render(
+      <VoucherSignatures
+        slots={visibleSignatureSlots(exchange, [signed])}
+        signatureBySlot={new Map([[signed.slotKey, signed]])}
+        pendingSlots={new Set()}
+        staffName="Tan Ah Kow"
+        disabled={false}
+        gateFor={() => undefined}
+        preview={preview}
+        onConfirm={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Preview cust-in' })).toBeNull();
+    expect(['cust-out', 'repl-out', 'repl-in'].map((k) => screen.getByRole('button', { name: `Preview ${k}` }))).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Preview details' })).toBeNull();
+  });
+});

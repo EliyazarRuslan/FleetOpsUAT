@@ -4,14 +4,13 @@ import StickyActionBar from '@/components/mobile/kit/StickyActionBar';
 import { WORK_STATUS } from '@/lib/mobile/statusLanguage';
 
 interface VoucherEditorFooterProps {
-  /** Signed voucher — offer the PDF instead of Generate. */
+  /** Signed voucher — the record is read-only. */
   readOnly: boolean;
-  /** Absent PDF disables View PDF. */
+  /** A PDF has been issued (final, or a draft's interim one). */
   hasPdf: boolean;
-  canGenerate: boolean;
-  /** Required signatures still missing (drives the inline reason). */
-  missing: readonly string[];
-  generating: boolean;
+  /** Signatures on the server the PDF does not show yet — offer "Issue PDF". */
+  needsIssue: boolean;
+  issuing: boolean;
   saving: boolean;
   /**
    * The last autosave was parked in the offline queue rather than confirmed
@@ -20,18 +19,12 @@ interface VoucherEditorFooterProps {
   savedOffline?: boolean;
   /** The voucher left DRAFT elsewhere (signed/voided) while this device still had it open. */
   locked?: boolean;
-  generateError: string;
+  error: string;
   onViewPdf: () => void;
-  onGenerate: () => void;
+  onIssue: () => void;
 }
 
-const ISSUE_EFFECT = 'Creates the signed PDF and issues the voucher. It can no longer be edited.';
-
-function generateReason(canGenerate: boolean, missing: readonly string[], saving: boolean): string | null {
-  if (canGenerate) return saving ? 'Saving your changes first…' : null;
-  if (missing.length === 0) return 'Capture a signature to generate the voucher.';
-  return `Still needed: ${missing.join(', ')}.`;
-}
+const ISSUE_EFFECT = 'Issues the PDF for the stages signed so far.';
 
 function FooterStatus({ error, savedOffline, readOnly }: { error: string; savedOffline: boolean; readOnly: boolean }) {
   if (error) {
@@ -51,21 +44,24 @@ function FooterStatus({ error, savedOffline, readOnly }: { error: string; savedO
   return null;
 }
 
-/** Sticky action bar: View PDF for signed vouchers, Generate (with its reason) for drafts. */
+/**
+ * Sticky action bar. The PDF is issued automatically after each signature,
+ * so a draft offers "View PDF" once one exists, and "Issue PDF" only when
+ * signatures are on the server that the PDF does not show yet (an earlier
+ * issue failed). A signed voucher offers its PDF.
+ */
 export default function VoucherEditorFooter({
   readOnly,
   hasPdf,
-  canGenerate,
-  missing,
-  generating,
+  needsIssue,
+  issuing,
   saving,
   savedOffline = false,
   locked = false,
-  generateError,
+  error,
   onViewPdf,
-  onGenerate,
+  onIssue,
 }: VoucherEditorFooterProps) {
-  const status = <FooterStatus error={generateError} savedOffline={savedOffline} readOnly={readOnly} />;
   if (readOnly && locked) {
     return (
       <StickyActionBar
@@ -77,25 +73,19 @@ export default function VoucherEditorFooter({
       />
     );
   }
-  if (readOnly) {
+  const hasStatus = Boolean(error) || (!readOnly && savedOffline);
+  const status = hasStatus ? <FooterStatus error={error} savedOffline={savedOffline} readOnly={readOnly} /> : undefined;
+  const viewPdf = { label: 'View PDF', onClick: onViewPdf, disabledReason: hasPdf ? null : 'The PDF is not ready yet.' };
+  if (readOnly) return <StickyActionBar status={status} primary={viewPdf} />;
+  if (needsIssue) {
     return (
       <StickyActionBar
         status={status}
-        primary={{ label: 'View PDF', onClick: onViewPdf, disabledReason: hasPdf ? null : 'The PDF is not ready yet.' }}
+        primary={{ label: 'Issue PDF', onClick: onIssue, loading: issuing, disabled: saving, effect: ISSUE_EFFECT }}
+        secondary={hasPdf ? { label: 'View PDF', onClick: onViewPdf, disabled: issuing } : null}
       />
     );
   }
-  return (
-    <StickyActionBar
-      status={status}
-      primary={{
-        label: 'Generate voucher',
-        onClick: onGenerate,
-        loading: generating,
-        disabled: saving,
-        disabledReason: generateReason(canGenerate, missing, saving),
-        effect: ISSUE_EFFECT,
-      }}
-    />
-  );
+  if (hasPdf) return <StickyActionBar status={status} primary={viewPdf} />;
+  return hasStatus ? <StickyActionBar status={status} /> : null;
 }

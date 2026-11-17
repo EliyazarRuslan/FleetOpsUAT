@@ -124,8 +124,30 @@ describe('generateOrQueue', () => {
     m.submit.mockResolvedValue({ status: 'queued' });
     expect(await generateOrQueue('42', 'me:voucher-sign:abc')).toEqual({ status: 'queued' });
     expect(m.submit).toHaveBeenCalledWith(expect.objectContaining({
-      id: 'me:voucher:42:generate', kind: 'voucher-generate', body: { awaitSignatures: true }, forceQueue: true, waitsFor: 'me:voucher-sign:abc',
+      id: 'me:voucher:42:generate', kind: 'voucher-generate', body: { awaitSignatures: true, expectSlots: [] }, forceQueue: true, waitsFor: 'me:voucher-sign:abc',
     }));
+  });
+
+  it('after a sign: expects the slots just signed, so a queued issue waits behind that sign', async () => {
+    m.submit.mockResolvedValue({ status: 'queued' });
+    await generateOrQueue('42', 'me:voucher-sign:abc', ['open-hirer']);
+    expect(m.submit).toHaveBeenCalledWith(expect.objectContaining({
+      body: { awaitSignatures: true, expectSlots: ['open-hirer'] }, forceQueue: true, waitsFor: 'me:voucher-sign:abc', conflictOn409: true,
+    }));
+  });
+
+  it('online: issues live and reports whether the voucher is now final', async () => {
+    m.submit.mockResolvedValue({ status: 'sent', data: { pdfUrl: '/uploads/voucher-forms/42/a.pdf', final: false, voucher: { id: 42 } } });
+    expect(await generateOrQueue('42', null, ['open-hirer'])).toEqual({ status: 'generated', pdfUrl: '/uploads/voucher-forms/42/a.pdf', final: false });
+    const input = m.submit.mock.calls[0][0];
+    expect(input.forceQueue).toBeUndefined();
+    expect(input.body).toEqual({ awaitSignatures: true, expectSlots: ['open-hirer'] });
+  });
+
+  it('a live SIGNATURE_PENDING (the sign not readable yet) queues the issue instead of failing', async () => {
+    m.submit.mockResolvedValueOnce({ status: 'conflict', code: 'SIGNATURE_PENDING', message: 'Waiting for signatures to sync' }).mockResolvedValueOnce({ status: 'queued' });
+    expect(await generateOrQueue('42', null, ['open-hirer'])).toEqual({ status: 'queued' });
+    expect(m.submit.mock.calls[1][0]).toMatchObject({ id: 'me:voucher:42:generate', forceQueue: true, body: { awaitSignatures: true, expectSlots: ['open-hirer'] } });
   });
 
   it('opts into conflictOn409 so a queued issue refused later is set aside on /m/sync, not dropped as sent', async () => {
@@ -156,8 +178,13 @@ describe('voucherQueueState', () => {
       q({ id: 'other', url: '/api/mobile/voucher-forms/420/sign', kind: 'voucher-sign', body: { slotKey: 'x' } }),
     ];
     expect(voucherQueueState(items, 42)).toEqual({
-      pendingSignatures: { 'open-hirer': 'Tan' }, lastSignQueueId: 's1', generateQueued: true, waiting: 4,
+      pendingSignatures: { 'open-hirer': 'Tan' }, lastSignQueueId: 's1', generateQueued: true, generateFailed: false, waiting: 4,
     });
+  });
+
+  it('a set-aside issue is reported as failed, not as queued', () => {
+    const items = [q({ id: 'g', url: '/api/mobile/voucher-forms/42/generate', kind: 'voucher-generate', failed: true })];
+    expect(voucherQueueState(items, 42)).toMatchObject({ generateQueued: false, generateFailed: true });
   });
 });
 

@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';
 import CustomerCopyStep from './CustomerCopyStep';
-import { canSend, emailErrors, recipients, sendErrorMessage, sentLine } from './customerCopyModel';
+import { canSend, emailErrors, recipients, sendErrorMessage, sentLine, sharedLine } from './customerCopyModel';
 import { canShareFile, shareOrDownload } from './sharePdf';
 
 const post = vi.fn();
@@ -47,21 +47,35 @@ describe('customerCopyModel', () => {
     expect(canSend(['a@x.sg', 'bad'])).toBe(false);
   });
   it('maps server refusals and formats the sent line', () => {
-    expect(sendErrorMessage(409)).toBe('Finish and sign the voucher first.');
+    expect(sendErrorMessage(409, 'Sign a stage first')).toBe('Sign a stage first');
     expect(sendErrorMessage(429)).toMatch(/Too many sends/);
-    expect(sendErrorMessage(503)).toMatch(/use Share/);
+    expect(sendErrorMessage(503)).toMatch(/use WhatsApp/);
     expect(sendErrorMessage(413)).toMatch(/too large/);
     expect(sentLine(['a@x.sg'], '2026-10-21T06:05:00Z')).toBe('Sent to a@x.sg at 14:05');
     expect(sentLine(['a@x.sg', 'b@y.sg'], null)).toBe('Sent to a@x.sg and 1 more');
   });
+  it('formats the shared line — never "sent"', () => {
+    expect(sharedLine(null)).toBe('');
+    expect(sharedLine('2026-10-21T06:05:00Z')).toBe('Shared from this phone at 14:05');
+  });
 });
 
+const fillReady = async () => waitFor(() => expect(screen.getByLabelText('Customer email')).toHaveValue('lim@acme.sg'));
+
 describe('CustomerCopyStep', () => {
+  it('offers two actions, Email and WhatsApp — the old Share PDF label is gone', async () => {
+    renderStep();
+    await fillReady();
+    expect(screen.getByRole('button', { name: 'Email' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Share PDF/ })).toBeNull();
+  });
+
   it('prefills the customer email and sends', async () => {
     post.mockResolvedValue({ sentTo: ['lim@acme.sg'], sentAt: '2026-10-21T06:05:00Z' });
     renderStep();
-    await waitFor(() => expect(screen.getByLabelText('Customer email')).toHaveValue('lim@acme.sg'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    await fillReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
     await screen.findByText('Sent to lim@acme.sg at 14:05');
     expect(post).toHaveBeenCalledWith('/api/mobile/voucher-forms/42/send', { to: ['lim@acme.sg'] });
   });
@@ -69,7 +83,7 @@ describe('CustomerCopyStep', () => {
   it('adds up to 3 addresses and validates inline before sending', async () => {
     get.mockResolvedValue(prefill(null));
     renderStep();
-    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
     expect(await screen.findByText('Enter the customer’s email.')).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Customer email'), { target: { value: 'a@x.sg' } });
@@ -83,40 +97,148 @@ describe('CustomerCopyStep', () => {
   });
 
   it.each([
-    [409, 'Finish and sign the voucher first.'],
     [429, 'Too many sends — try again later.'],
-    [503, 'Email isn’t set up — use Share instead.'],
-    [413, 'The PDF is too large to email — use Share instead.'],
+    [503, 'Email isn’t set up — use WhatsApp instead.'],
+    [413, 'The PDF is too large to email — use WhatsApp instead.'],
   ])('shows the %i refusal in plain words', async (status, message) => {
     post.mockRejectedValue(new MobileApiError('x', status));
     renderStep();
-    await waitFor(() => expect(screen.getByLabelText('Customer email')).toHaveValue('lim@acme.sg'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    await fillReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });
 
-  it('offline: Send is disabled and says why', () => {
+  it('Email on a draft with an issued PDF sends like a signed one; a 409 shows the server’s own words', async () => {
+    post.mockRejectedValueOnce(new MobileApiError('Sign a stage first', 409, 'NOT_SIGNED'));
+    renderStep();
+    await fillReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign a stage first');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  describe('PDF_OUT_OF_DATE', () => {
+    const outOfDate = () => new MobileApiError('This voucher has a newer signature. Open it again to refresh the PDF, then send.', 409, 'PDF_OUT_OF_DATE');
+    const urls = () => post.mock.calls.map((c) => c[0]);
+
+    it('re-issues the PDF once, then sends again', async () => {
+      post
+        .mockRejectedValueOnce(outOfDate())
+        .mockResolvedValueOnce({ pdfUrl: '/uploads/voucher-forms/42/b.pdf', final: false })
+        .mockResolvedValueOnce({ sentTo: ['lim@acme.sg'], sentAt: '2026-10-21T06:05:00Z' });
+      renderStep();
+      await fillReady();
+      fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+      await screen.findByText('Sent to lim@acme.sg at 14:05');
+      expect(urls()).toEqual(['/api/mobile/voucher-forms/42/send', '/api/mobile/voucher-forms/42/generate', '/api/mobile/voucher-forms/42/send']);
+      expect(post.mock.calls[1][1]).toEqual({});
+    });
+
+    it('a failed re-issue shows its server message and does not send', async () => {
+      post.mockRejectedValueOnce(outOfDate()).mockRejectedValueOnce(new MobileApiError('Readings are missing for Close rental — open the voucher and complete them.', 409, 'STAGE_INCOMPLETE'));
+      renderStep();
+      await fillReady();
+      fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Readings are missing for Close rental — open the voucher and complete them.');
+      expect(urls()).toEqual(['/api/mobile/voucher-forms/42/send', '/api/mobile/voucher-forms/42/generate']);
+    });
+
+    it('a failed retry shows its server message — no loop', async () => {
+      post
+        .mockRejectedValueOnce(outOfDate())
+        .mockResolvedValueOnce({ pdfUrl: '/uploads/voucher-forms/42/b.pdf', final: false })
+        .mockRejectedValueOnce(outOfDate());
+      renderStep();
+      await fillReady();
+      fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('This voucher has a newer signature. Open it again to refresh the PDF, then send.');
+      expect(post).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  it('offline: both actions are disabled and the step says why', async () => {
     setOnline(false);
     renderStep();
-    expect(screen.getByRole('button', { name: 'Send when back online' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Share PDF/ })).toBeEnabled();
+    expect(screen.getByText('Connect to send the customer copy.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Email' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeDisabled();
+  });
+
+  it('held (a newer signature is still syncing): no Email or WhatsApp, only the reason', () => {
+    renderStep({ hold: 'Signed — will sync. You can send the customer copy once it has synced.' });
+    expect(screen.getByText('Signed — will sync. You can send the customer copy once it has synced.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Email' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull();
   });
 
   it('reopening a sent voucher shows the sent state; Send again reopens the form', () => {
     renderStep({ initialSent: { sentTo: ['lim@acme.sg'], sentAt: '2026-10-21T06:05:00Z' } });
     expect(screen.getByText('Sent to lim@acme.sg at 14:05')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Send email' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
-    expect(screen.getByRole('button', { name: 'Send email' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Email' })).toBeInTheDocument();
   });
 
-  it('skip records a reason (UI only) and can be undone', () => {
+  it('skip records a reason (UI only) and can be undone; the reasons are unchanged', () => {
     renderStep();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('Why not send it?')).toBeInTheDocument();
+    expect(['Customer declined', 'No email', 'Will send later'].every((r) => screen.getByRole('button', { name: r }))).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Customer declined' }));
     expect(screen.getByText('Not sent — customer declined.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send anyway' }));
-    expect(screen.getByRole('button', { name: 'Send email' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Email' })).toBeInTheDocument();
+  });
+});
+
+describe('CustomerCopyStep — WhatsApp', () => {
+  const pdfFetch = () => {
+    globalThis.fetch = vi.fn(async () => new Response(new Blob(['%PDF']), { status: 200 })) as typeof fetch;
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'canShare');
+  });
+
+  it('fetches the stored PDF, hands it to the share sheet and says when it was shared', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-21T06:05:00Z'));
+    pdfFetch();
+    const share = vi.fn(async () => undefined);
+    Object.assign(navigator, { share, canShare: () => true });
+    renderStep();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'WhatsApp' }));
+    });
+    expect(await screen.findByText('Shared from this phone at 14:05')).toBeInTheDocument();
+    expect(globalThis.fetch).toHaveBeenCalledWith('/api/mobile/voucher-forms/42/pdf', { headers: { Authorization: 'Bearer tok' } });
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'VF-000042' }));
+    expect(document.body.textContent).not.toMatch(/\bsent\b/i);
+  });
+
+  it('a closed share sheet says nothing', async () => {
+    pdfFetch();
+    Object.assign(navigator, { share: vi.fn(async () => { throw new DOMException('closed', 'AbortError'); }), canShare: () => true });
+    renderStep();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'WhatsApp' }));
+    });
+    expect(screen.queryByText(/Shared from this phone/)).toBeNull();
+    expect(screen.queryByText(/downloaded/)).toBeNull();
+  });
+
+  it('no file sharing on this phone: downloads it and tells the CCR to attach it — never "sent"', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:pdf');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    pdfFetch();
+    renderStep();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'WhatsApp' }));
+    });
+    expect(await screen.findByText('PDF downloaded — attach it in WhatsApp.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\bsent\b/i);
   });
 });
 
@@ -144,17 +266,5 @@ describe('sharePdf', () => {
     expect(canShareFile(file)).toBe(false);
     await expect(shareOrDownload(file, 'VF-000042')).resolves.toBe('downloaded');
     expect(click).toHaveBeenCalled();
-  });
-
-  it('the step tells the CCR when it downloaded instead', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:pdf');
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    globalThis.fetch = vi.fn(async () => new Response(new Blob(['%PDF']), { status: 200 })) as typeof fetch;
-    renderStep();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Share PDF/ }));
-    });
-    expect(await screen.findByText(/PDF was downloaded instead/)).toBeInTheDocument();
-    expect(globalThis.fetch).toHaveBeenCalledWith('/api/mobile/voucher-forms/42/pdf', { headers: { Authorization: 'Bearer tok' } });
   });
 });

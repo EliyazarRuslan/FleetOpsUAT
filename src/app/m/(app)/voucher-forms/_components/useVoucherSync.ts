@@ -23,14 +23,26 @@ export interface VoucherSyncState {
   /** Queued writes of this voucher still to sync. */
   waiting: number;
   generateQueued: boolean;
-  confirmSignature: (slotKey: string, name: string, blob: Blob) => Promise<void>;
+  /** A queued issue of this voucher was set aside on /m/sync. */
+  generateFailed: boolean;
+  /** Resolves `'queued'` when the sign was parked on the phone; throws when it was refused. */
+  confirmSignature: (slotKey: string, name: string, blob: Blob) => Promise<'signed' | 'queued'>;
+  /** Issue the PDF after a sign: live when online, else queued behind that sign. */
+  issueAfterSign: (slotKeys: string[]) => Promise<IssueAfterSign>;
+  /** Issue the PDF once for the signatures already on the server (footer "Issue PDF"). */
   generate: () => Promise<GenerateResult>;
+}
+
+export interface IssueAfterSign {
+  status: 'generated' | 'queued';
+  final: boolean;
 }
 
 /**
  * The editor's view of offline signing (Task 2.3): signatures still in the
- * queue count as signed for gating/staging, issue can be queued behind them,
- * and the record is refetched once this voucher's queue drains.
+ * queue count as signed for gating/staging, each sign is followed by an issue
+ * (queued behind it when the sign was queued), and the record is refetched
+ * once this voucher's queue drains.
  */
 export function useVoucherSync(
   form: VehicleVoucherForm | undefined,
@@ -60,21 +72,41 @@ export function useVoucherSync(
     if (drained) void refetch();
   }, [waiting, refetch]);
 
-  async function confirmSignature(slotKey: string, name: string, blob: Blob) {
+  // The sign this screen just parked, so the issue that follows waits behind it
+  // (the queue poll and `justQueued` only show it on a later render).
+  const lastQueuedSign = useRef<string | null>(null);
+
+  async function confirmSignature(slotKey: string, name: string, blob: Blob): Promise<'signed' | 'queued'> {
     const result = await signVoucherSlot({ voucherId, slotKey, name, blob });
     if (result.status === 'signed') {
+      lastQueuedSign.current = null;
       await refetch();
-      return;
+      return 'signed';
     }
+    lastQueuedSign.current = result.queueId;
     setJustQueued((prev) => [...prev, { slotKey, name, queueId: result.queueId, seenItems: items }]);
+    return 'queued';
   }
 
-  async function generate(): Promise<GenerateResult> {
-    const lastSign = fresh.at(-1)?.queueId ?? queue.lastSignQueueId;
-    const result = await generateOrQueue(voucherId, lastSign);
+  /** Newest sign of this voucher still on the phone — an issue must replay after it. */
+  const pendingSign = () => lastQueuedSign.current ?? fresh.at(-1)?.queueId ?? queue.lastSignQueueId;
+
+  async function issue(expectSlots: string[]): Promise<GenerateResult> {
+    const waitFor = pendingSign();
+    lastQueuedSign.current = null;
+    const result = await generateOrQueue(voucherId, waitFor, expectSlots);
     if (result.status === 'generated') await refetch();
     return result;
   }
 
-  return { online, signatures, pendingSlots, waiting, generateQueued: queue.generateQueued, confirmSignature, generate };
+  async function issueAfterSign(slotKeys: string[]): Promise<IssueAfterSign> {
+    const result = await issue(slotKeys);
+    return { status: result.status, final: result.status === 'generated' && result.final };
+  }
+
+  return {
+    online, signatures, pendingSlots, waiting,
+    generateQueued: queue.generateQueued, generateFailed: queue.generateFailed,
+    confirmSignature, issueAfterSign, generate: () => issue([]),
+  };
 }
