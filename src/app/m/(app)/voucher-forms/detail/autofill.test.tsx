@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VehicleVoucherForm, VoucherFormData, VoucherSignature } from '@/lib/vehicleVouchers/types';
 import type { SubmitOrQueueInput } from '@/lib/offline/submitOrQueue';
@@ -48,11 +48,12 @@ function voucher(over: Partial<VehicleVoucherForm> = {}): VehicleVoucherForm {
 function renderPage(form: VehicleVoucherForm) {
   m.form = form;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <VoucherFormEditorPage />
     </QueryClientProvider>,
   );
+  return { ...view, qc };
 }
 
 const section = (container: HTMLElement, key: string) => container.querySelector(`#voucher-section-${key}`) as HTMLElement;
@@ -72,9 +73,12 @@ beforeEach(() => {
   m.get.mockImplementation(async (url: string) => (url.endsWith('/prefill') ? { sections: [] } : m.form));
   m.submit.mockImplementation(async () => ({ status: 'sent', data: m.form }));
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // An unmount flushes a still-debounced edit (async) — let it land before the mocks reset, not in the next test.
+  await new Promise((r) => setTimeout(r, 0));
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 describe('B — Close starts from Open', () => {
@@ -103,12 +107,6 @@ describe('B — Close starts from Open', () => {
     expect(chip(close, 'Remote / key set', 'Qty 2')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('no hint when nothing was copied (every Close row already answered)', async () => {
-    const closeAnswers = Object.fromEntries(Object.entries(OPEN).filter(([k]) => k.startsWith('open.')).map(([k, v]) => [k.replace('open.', 'close.'), v]));
-    const { container } = renderPage(voucher({ ...OPEN_SIGNED, formData: { ...OPEN, ...closeAnswers, 'close.ack': false } }));
-    await findSection(container, 'close');
-    expect(screen.queryByText(HINT)).toBeNull();
-  });
 
   it('while Open is unsigned nothing is copied and Close stays folded', async () => {
     const { container } = renderPage(voucher());
@@ -138,6 +136,75 @@ describe('C — date and time', () => {
     expect(within(custOut).getByLabelText('Date out')).not.toHaveValue('');
     expect(within(section(container, 'cust-in')).getByLabelText('Date in')).toHaveValue('');
     expect(screen.queryByText(HINT)).toBeNull();
+  });
+});
+
+describe('C — rental Close is dated when the CCR starts it, not at handover', () => {
+  // 02:00 UTC = 10:00 Singapore (handover); 06:05 UTC three days later = 14:05 Singapore (return).
+  const T1 = new Date('2026-11-17T02:00:00Z');
+  const T2 = new Date('2026-11-20T06:05:00Z');
+  const atClock = (when: Date) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(when);
+  };
+  const closeWhen = (close: HTMLElement) => [
+    within(close).getByLabelText('Date in'), within(close).getByLabelText('Time in'),
+  ] as const;
+  const COPIED_CLOSE = { 'close.remoteKeySet': 'Qty 2', 'close.floorMats': 'Missing', 'close.floorMats.detail': 'rear left' };
+
+  it('signing Open in this session copies Open’s answers but leaves Close’s date and time blank, saving none', async () => {
+    atClock(T1);
+    const { container, qc } = renderPage(voucher());
+    await findSection(container, 'open');
+    const signed = voucher({ ...OPEN_SIGNED, updatedAt: '2026-11-17T02:00:05Z' });
+    m.form = signed;
+    act(() => qc.setQueryData(['mobile-voucher-form', '42'], signed));
+    const close = section(container, 'close');
+    await waitFor(() => expect(chip(close, 'Remote / key set', 'Qty 2')).toHaveAttribute('aria-pressed', 'true'));
+    const [date, time] = closeWhen(close);
+    expect(date).toHaveValue('');
+    expect(time).toHaveValue('');
+    expect(within(close).getByText(HINT)).toBeInTheDocument();
+    await waitFor(() => expect(draftSaves().length).toBeGreaterThan(0), { timeout: 2000 });
+    expect(draftSaves().at(-1)).toMatchObject(COPIED_CLOSE);
+    expect(draftSaves().at(-1)).not.toHaveProperty('close.date');
+    expect(draftSaves().at(-1)).not.toHaveProperty('close.time');
+  });
+
+  it('the first Close edit stamps both with the time of that edit', async () => {
+    atClock(T1);
+    const { container } = renderPage(voucher(OPEN_SIGNED));
+    const close = await findSection(container, 'close');
+    await waitFor(() => expect(chip(close, 'Remote / key set', 'Qty 2')).toHaveAttribute('aria-pressed', 'true'));
+    vi.setSystemTime(T2);
+    fireEvent.click(chip(close, 'Remote / key set', 'Qty 1'));
+    const [date, time] = closeWhen(close);
+    expect(date).toHaveValue('2026-11-20');
+    expect(time).toHaveValue('14:05');
+    await waitFor(() => expect(draftSaves().at(-1)).toMatchObject({ 'close.date': '2026-11-20', 'close.time': '14:05' }), { timeout: 2000 });
+  });
+
+  it('a date the CCR typed is never overwritten by the edit stamp', async () => {
+    atClock(T2);
+    const { container } = renderPage(voucher({ ...OPEN_SIGNED, formData: { ...OPEN, 'close.date': '2026-11-19' } }));
+    const close = await findSection(container, 'close');
+    await waitFor(() => expect(chip(close, 'Remote / key set', 'Qty 2')).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.click(chip(close, 'Remote / key set', 'Qty 1'));
+    const [date, time] = closeWhen(close);
+    expect(date).toHaveValue('2026-11-19');
+    expect(time).toHaveValue('14:05');
+  });
+
+  it('reopening on a later day with Close untouched: still blank, the note still shows, nothing saved', async () => {
+    atClock(T2);
+    const { container } = renderPage(voucher({ ...OPEN_SIGNED, formData: { ...OPEN, ...COPIED_CLOSE } }));
+    const close = await findSection(container, 'close');
+    expect(await within(close).findByText(HINT)).toBeInTheDocument();
+    const [date, time] = closeWhen(close);
+    await new Promise((r) => setTimeout(r, 900));
+    expect(date).toHaveValue('');
+    expect(time).toHaveValue('');
+    expect(draftSaves()).toEqual([]);
   });
 });
 

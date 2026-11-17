@@ -390,11 +390,13 @@ a `wait` verdict for a voucher sign), `submitOrQueue.ts`, `conflict409.ts` and `
     not know (bus, motorcycle, blank).
   - The six stored form ids do not change.
 - **Close rental starts from Open's answers.**
-  - Once Open is signed, Close is filled with what Open recorded and shows "Copied from Open rental — change
-    anything that is different." The CCR changes only what is different.
+  - Once Open is signed, Close is filled with what Open recorded and, while it is the stage to do (on every
+    visit), shows "Copied from Open rental — change anything that is different." The CCR changes only what
+    is different.
   - Remarks, readings, photos, the acknowledgement, the staff name and the signature are never copied.
-  - Date and time fill themselves: Open's when the voucher is created, Close's when Open is signed, and an
-    exchange stage's on the first edit in it.
+  - Date and time fill themselves: Open's when the voucher is created; Close's on the CCR's first edit in
+    Close (ticking the acknowledgement counts) — not when Open is signed, so the return is dated when the car
+    comes back; an exchange stage's on the first edit in it. The copy from Open does not fill them.
   - Rental stages have one **Remarks** box (older drafts show their two old boxes joined).
   - Long-Term Passenger has no cargo rows.
   - Cashcard is Yes / No; the sensors are OK / Faulty / Not fitted.

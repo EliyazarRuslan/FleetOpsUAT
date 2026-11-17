@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
-import { activationFill, fillableStage, stageFillFor, stampedEdit, withEditStamp } from './stageAutofill';
+import { activationFill, copyNoteStage, fillableStage, stageFillFor, stampedEdit, withEditStamp } from './stageAutofill';
 
 // 01:30 UTC = 09:30 Singapore; 06:05 UTC = 14:05 Singapore.
 const MORNING = new Date('2026-11-17T01:30:00Z');
@@ -35,8 +35,8 @@ describe('B — Close starts from Open (rental)', () => {
     for (const key of ['close.ack', 'close.staff', 'close.remarks', 'close.warningLights', 'close.warningLights.detail']) {
       expect(fill.values, key).not.toHaveProperty(key);
     }
-    expect(fill.values['close.date']).toBe('2026-11-20'); // the clock, not Open's date
-    expect(fill.values['close.time']).toBe('14:05');
+    expect(fill.values).not.toHaveProperty('close.date'); // neither Open's date nor the clock
+    expect(fill.values).not.toHaveProperty('close.time');
   });
 
   it('keeps every answer the CCR already gave on Close, detail included', () => {
@@ -61,10 +61,9 @@ describe('B — Close starts from Open (rental)', () => {
     expect(Object.keys(fill.values).some((k) => k.startsWith('close.'))).toBe(false);
   });
 
-  it('reports copied=false when every Close row was already answered', () => {
+  it('has nothing to fill when every Close row was already answered, date and time blank or not', () => {
     const answered = Object.fromEntries(Object.entries(OPEN).map(([k, v]) => [k.replace(/^open\./, 'close.'), v]));
-    const fill = activationFill(lt, [sig('open-hirer')], NONE, { ...OPEN, ...answered, 'close.date': '', 'close.time': '' }, AFTERNOON)!;
-    expect(fill.copied).toBe(false);
+    expect(activationFill(lt, [sig('open-hirer')], NONE, { ...OPEN, ...answered, 'close.date': '', 'close.time': '' }, AFTERNOON)).toBeNull();
   });
 
   it('never writes to a locked stage, and has nothing to do once every stage is signed', () => {
@@ -85,19 +84,38 @@ describe('C — date and time filled in (injected clock)', () => {
     expect(fill.values).toEqual({ 'open.date': '2026-11-17', 'open.time': '09:30' });
   });
 
-  it('after Open is signed, Close gets the then-current date and time', () => {
+  it('Close is never stamped when it becomes the active stage (Open signed) — only Open’s answers are copied', () => {
     const fill = activationFill(lt, [sig('open-hirer')], NONE, OPEN, AFTERNOON)!;
-    expect(fill.values).toMatchObject({ 'close.date': '2026-11-20', 'close.time': '14:05' });
-  });
-
-  it('never overwrites a date or time the CCR typed', () => {
-    const fill = activationFill(lt, [sig('open-hirer')], NONE, { ...OPEN, 'close.date': '2026-11-19' }, AFTERNOON)!;
-    expect(fill.values).not.toHaveProperty('close.date');
-    expect(fill.values['close.time']).toBe('14:05');
+    expect(Object.keys(fill.values).filter((k) => /^close\.(date|time)$/.test(k))).toEqual([]);
   });
 
   it('reopening a voucher does not move an already-filled time', () => {
     expect(activationFill(lt, [], NONE, { 'open.date': '2026-11-17', 'open.time': '09:30' }, AFTERNOON)).toBeNull();
+  });
+});
+
+describe('C — rental Close: stamped the first time the CCR edits it, not at handover', () => {
+  it('an edit to Close fills its blank date and time with the clock of that edit', () => {
+    expect(withEditStamp(lt, NONE, OPEN, { 'close.remarks': 'x' }, AFTERNOON)).toEqual({
+      'close.remarks': 'x', 'close.date': '2026-11-20', 'close.time': '14:05',
+    });
+  });
+
+  it('ticking the acknowledgement counts as an edit', () => {
+    expect(withEditStamp(lt, NONE, OPEN, { 'close.ack': true }, AFTERNOON)).toMatchObject({
+      'close.date': '2026-11-20', 'close.time': '14:05',
+    });
+  });
+
+  it('never overwrites a date or time the CCR typed', () => {
+    expect(withEditStamp(lt, NONE, { ...OPEN, 'close.date': '2026-11-19' }, { 'close.remarks': 'x' }, AFTERNOON)).toEqual({
+      'close.remarks': 'x', 'close.time': '14:05',
+    });
+  });
+
+  it('Open (stamped at creation) and a locked Close are left alone', () => {
+    expect(withEditStamp(lt, NONE, {}, { 'open.remarks': 'x' }, AFTERNOON)).toEqual({ 'open.remarks': 'x' });
+    expect(withEditStamp(lt, new Set(['close']), OPEN, { 'close.remarks': 'x' }, AFTERNOON)).toEqual({ 'close.remarks': 'x' });
   });
 });
 
@@ -113,11 +131,10 @@ describe('C — exchange: a stage is stamped the first time the CCR edits it', (
     expect(withEditStamp(exchange, NONE, data, { 'cust-out.remarks': 'x' }, AFTERNOON)).toEqual({ 'cust-out.remarks': 'x' });
   });
 
-  it('leaves alone: an edit of the date or time itself, details, a locked stage, and rental templates', () => {
+  it('leaves alone: an edit of the date or time itself, details, and a locked stage', () => {
     expect(withEditStamp(exchange, NONE, {}, { 'cust-in.date': '2026-11-01' }, AFTERNOON)).toEqual({ 'cust-in.date': '2026-11-01' });
     expect(withEditStamp(exchange, NONE, {}, { 'details.address': 'x' }, AFTERNOON)).toEqual({ 'details.address': 'x' });
     expect(withEditStamp(exchange, new Set(['repl-in']), {}, { 'repl-in.items': 'x' }, AFTERNOON)).toEqual({ 'repl-in.items': 'x' });
-    expect(withEditStamp(lt, NONE, {}, { 'close.remarks': 'x' }, AFTERNOON)).toEqual({ 'close.remarks': 'x' });
   });
 
   it('never mutates the patch it is given', () => {
@@ -141,11 +158,30 @@ describe('the editor’s context (fillableStage / stageFillFor / stampedEdit)', 
   });
 
   it('fills with the injected clock, and does nothing without a template', () => {
-    expect(stageFillFor(ctx(), OPEN)?.values).toMatchObject({ 'close.time': '14:05', 'close.remoteKeySet': 'Qty 2' });
+    expect(stageFillFor(ctx({ signatures: [], signedLegs: new Set() }), {})?.values).toEqual({ 'open.date': '2026-11-20', 'open.time': '14:05' });
+    expect(stageFillFor(ctx(), OPEN)?.values).toMatchObject({ 'close.remoteKeySet': 'Qty 2' });
     expect(stageFillFor(undefined, OPEN)).toBeNull();
     expect(stampedEdit(ctx({ template: exchange, signatures: [], signedLegs: NONE }), {}, { 'repl-in.items': 'x' })).toEqual({
       'repl-in.items': 'x', 'repl-in.date': '2026-11-20', 'repl-in.time': '14:05',
     });
     expect(stampedEdit(undefined, {}, { 'repl-in.items': 'x' })).toEqual({ 'repl-in.items': 'x' });
+  });
+});
+
+describe('copyNoteStage — where the "Copied from Open" note shows', () => {
+  const ctx = (over: Partial<Parameters<typeof copyNoteStage>[0] & object> = {}) => ({
+    template: lt, signatures: [sig('open-hirer')], signedLegs: new Set(['details', 'open']), ...over,
+  });
+
+  it('Close, while it is the active unsigned stage of a rental whose Open is signed — on any visit', () => {
+    expect(copyNoteStage(ctx(), true)).toBe('close');
+  });
+
+  it('nowhere while Open is unsigned, once Close is signed, on an exchange, or when the draft is not editable', () => {
+    expect(copyNoteStage(ctx({ signatures: [], signedLegs: new Set() }), true)).toBeNull();
+    expect(copyNoteStage(ctx({ signatures: [sig('open-hirer'), sig('close-hirer')], signedLegs: new Set(['open', 'close']) }), true)).toBeNull();
+    expect(copyNoteStage(ctx({ template: exchange, signatures: [sig('cust-in-customer')] }), true)).toBeNull();
+    expect(copyNoteStage(ctx(), false)).toBeNull();
+    expect(copyNoteStage(undefined, true)).toBeNull();
   });
 });

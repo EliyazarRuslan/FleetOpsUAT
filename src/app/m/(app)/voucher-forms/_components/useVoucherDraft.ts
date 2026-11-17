@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { MobileApiError } from '@/lib/mobile/client';
@@ -10,7 +10,7 @@ import { listQueued, type QueuedItem } from '@/lib/offline/queue';
 import type { SectionLocks } from '@/lib/vehicleVouchers/sectionLocks';
 import { normalizeVoucherFormData } from '@/lib/vehicleVouchers/normalize';
 import { DROPPED_SECTIONS_NOTICE, draftPayload, splitSaveResponse, withLockedValues } from './voucherDraftLocks';
-import { fillableStage, stageFillFor, stampedEdit, type StageFillContext } from './stageAutofill';
+import { copyNoteStage, fillableStage, stageFillFor, stampedEdit, type StageFillContext } from './stageAutofill';
 import type {
   VehicleVoucherForm,
   VoucherFieldValue,
@@ -78,8 +78,6 @@ function parseStoredDraft(raw: string | null): StoredDraft | null {
   return null;
 }
 
-const rememberStage = (_: string | null, sectionKey: string | null): string | null => sectionKey;
-
 export interface VoucherDraftState {
   /** Local edits, signed legs as the server holds them, old stored values in the current shape. */
   formData: VoucherFormData;
@@ -89,8 +87,8 @@ export interface VoucherDraftState {
    * now write without stopping that copy from being adopted.
    */
   ready: boolean;
-  /** The stage Open's answers were copied into on this visit, if any (it shows a note). */
-  copiedInto: string | null;
+  /** The stage that shows the "Copied from Open" note: Close while it is active and unsigned, on any visit. */
+  copyNoteFor: string | null;
   isDraft: boolean;
   saving: boolean;
   savedFlash: boolean;
@@ -186,7 +184,6 @@ export function useVoucherDraft(
   const [locked, setLocked] = useState(false);
   // Voucher whose first local-mirror check has finished (see `ready`).
   const [mirrorCheckedFor, setMirrorCheckedFor] = useState<string | null>(null);
-  const [copiedInto, markCopied] = useReducer(rememberStage, null);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The most recent still-debounced edit, so it can be flushed if the
@@ -318,14 +315,14 @@ export function useVoucherDraft(
   const view = normalizeVoucherFormData(withLockedValues(formData, form));
 
   // B + C (stageAutofill.ts): once each time a rental stage becomes the active
-  // one (Open on a new voucher, Close once Open is signed) — only after any
-  // newer offline copy was adopted, never on a signed leg — saved like a typed answer.
+  // one (Open on a new voucher: its clock; Close once Open is signed: Open's
+  // answers, never the clock) — only after any newer offline copy was adopted,
+  // never on a signed leg — saved like a typed answer, but not an edit (no stamp).
   const fillKey = fillableStage(stages, isDraft && ready);
+  const copyNoteFor = copyNoteStage(stages, isDraft);
   const fillActiveStage = useEffectEvent(() => {
     const fill = stageFillFor(stages, view);
-    if (!fill) return;
-    applyChanges(fill.values);
-    if (fill.copied) markCopied(fill.sectionKey);
+    if (fill) applyChanges(fill.values);
   });
   useEffect(() => {
     if (fillKey) fillActiveStage();
@@ -460,7 +457,7 @@ export function useVoucherDraft(
     }
   }
 
-  /** The CCR's edit — on an exchange stage the first one also stamps its date and time (C). */
+  /** The CCR's edit — on an exchange stage or a rental's Close the first one also stamps its date and time (C). */
   function handleChanges(patch: Record<string, VoucherFieldValue>) {
     applyChanges(stampedEdit(stages, view, patch));
   }
@@ -470,7 +467,7 @@ export function useVoucherDraft(
   }
 
   return {
-    formData: view, ready, copiedInto, isDraft, saving, savedFlash, savedOffline, saveError,
+    formData: view, ready, copyNoteFor, isDraft, saving, savedFlash, savedOffline, saveError,
     saveNotice, dismissNotice, locked, handleChange, handleChanges, flushNow,
   };
 }

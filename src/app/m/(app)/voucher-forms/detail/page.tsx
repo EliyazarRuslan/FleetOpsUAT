@@ -158,7 +158,7 @@ export default function VoucherFormEditorPage() {
             data={draft.formData}
             onChange={draft.handleChange}
             onChangeMany={draft.handleChanges}
-            note={draft.copiedInto === section.key ? COPIED_FROM_OPEN_NOTE : undefined}
+            note={draft.copyNoteFor === section.key ? COPIED_FROM_OPEN_NOTE : undefined}
             stage={sectionStage(section, template, signatures)}
             delayMs={80 + i * 60}
             readOnly={readOnly}

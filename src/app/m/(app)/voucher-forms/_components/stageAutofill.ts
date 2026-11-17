@@ -6,8 +6,12 @@
  *    flagged answers and their detail text included. Only checklist rows
  *    (select / selectDetail found on both stages, never `warningLights`); never
  *    date, time, the acknowledgement, the staff name or remarks.
- *  - C: the active rental stage's blank date and time get the Singapore wall
- *    clock; an exchange stage gets them the first time the CCR edits it.
+ *  - C: a rental's first stage (Open, active from creation) gets the Singapore
+ *    wall clock in its blank date and time when it becomes active. Every later
+ *    rental stage (Close) and every exchange stage gets them the first time the
+ *    CCR edits it (the acknowledgement included) — never on activation, so a
+ *    return is dated when the car comes back, not when Open was signed. The
+ *    automatic copy of Open's answers is not an edit and stamps nothing.
  *
  * Nothing here writes: the editor applies the result through the normal draft
  * save, so the offline queue and the sign gate see it as typed answers. Only an
@@ -44,7 +48,7 @@ export interface StageFillContext {
 
 const clockOf = (ctx: StageFillContext): Date => (ctx.now ? ctx.now() : new Date());
 
-/** One line above the Close rows after a copy. */
+/** One line above Close while it is the active stage of a rental whose Open is signed. */
 export const COPIED_FROM_OPEN_NOTE = 'Copied from Open rental — change anything that is different.';
 
 export type FieldPatch = Record<string, VoucherFieldValue>;
@@ -72,6 +76,14 @@ export function carryOverPatch(template: VoucherTemplate, section: VoucherSectio
   return Object.assign({}, ...shared.map((f) => copyRow(f, baseline.key, section.key, data))) as FieldPatch;
 }
 
+/** A rental's first signing stage — the one stamped when it becomes active (Open). */
+const isFirstStage = (template: VoucherTemplate, section: VoucherSection): boolean =>
+  template.legs === 'sequential' && activeSectionKey(template, []) === section.key;
+
+/** Whether an edit to this stage stamps its blank date and time: any exchange stage, a rental stage after the first. */
+const stampsOnEdit = (template: VoucherTemplate, section: VoucherSection): boolean =>
+  template.legs === 'independent' || !isFirstStage(template, section);
+
 export interface ActivationFill {
   sectionKey: string;
   values: FieldPatch;
@@ -95,16 +107,16 @@ export function activationFill(
   const section = template.sections.find((s) => s.key === sectionKey);
   if (!section || locked.has(section.key)) return null;
   const copied = carryOverPatch(template, section, data);
-  const values = { ...copied, ...clockPatch(section, data, now) };
+  const values = isFirstStage(template, section) ? { ...copied, ...clockPatch(section, data, now) } : copied;
   if (Object.keys(values).length === 0) return null;
   return { sectionKey: section.key, values, copied: Object.keys(copied).length > 0 };
 }
 
 /**
- * C for an exchange (`independent`) template: an edit to a stage also stamps
- * that stage's blank date and time — the first time the CCR works on it.
- * Leaves the patch as is for a rental, a section without a clock, a locked
- * stage, or an edit of the date / time itself.
+ * C for an exchange stage or a rental stage after Open: an edit to the stage
+ * also stamps its blank date and time — the first time the CCR works on it.
+ * Leaves the patch as is for Open (stamped at creation), a section without a
+ * clock, a locked stage, or an edit of the date / time itself.
  */
 export function withEditStamp(
   template: VoucherTemplate,
@@ -113,10 +125,9 @@ export function withEditStamp(
   patch: Readonly<FieldPatch>,
   now: Date,
 ): FieldPatch {
-  if (template.legs !== 'independent') return { ...patch };
   const touched = new Set(Object.keys(patch).map(sectionKeyOfField));
   const stamps = template.sections
-    .filter((s) => touched.has(s.key) && !locked.has(s.key))
+    .filter((s) => touched.has(s.key) && !locked.has(s.key) && s.signatures.length > 0 && stampsOnEdit(template, s))
     .filter((s) => !s.fields.some((f) => (f.kind === 'date' || f.kind === 'time') && voucherFieldValueKey(s.key, f.key) in patch))
     .map((s) => clockPatch(s, { ...data, ...patch }, now));
   return Object.assign({}, patch, ...stamps) as FieldPatch;
@@ -131,6 +142,17 @@ export function fillableStage(ctx: StageFillContext | undefined, editable: boole
   if (!ctx?.template || !editable) return null;
   const key = activeSectionKey(ctx.template, [...ctx.signatures]);
   return key !== null && !ctx.signedLegs.has(key) ? key : null;
+}
+
+/**
+ * The stage that shows {@link COPIED_FROM_OPEN_NOTE}: the active, unsigned
+ * rental stage that checks back in against an earlier one (Close, once Open is
+ * signed) — on every visit, not only the one that made the copy.
+ */
+export function copyNoteStage(ctx: StageFillContext | undefined, editable: boolean): string | null {
+  const key = fillableStage(ctx, editable);
+  const section = key ? ctx?.template?.sections.find((s) => s.key === key) : undefined;
+  return section && ctx?.template?.category === 'RENTAL' && section.condition?.baselineFrom ? section.key : null;
 }
 
 /** {@link activationFill} for the editor's context. */

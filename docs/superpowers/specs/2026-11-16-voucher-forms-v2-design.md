@@ -358,12 +358,16 @@ done: dropping long-term rows that duplicate the damage diagram, and dropping th
   blank Close checklist row takes Open's answer for the same key, flagged answers and their detail
   included. Not copied: date, time, acknowledgement, staff, remarks, readings / condition,
   `warningLights`. An answer already on Close is kept. The copy is saved like a typed answer (draft
-  autosave → offline queue → sign gate) and never written to a signed leg. On the visit the copy
-  happens, Close shows "Copied from Open rental — change anything that is different." Exchanges copy
+  autosave → offline queue → sign gate) and never written to a signed leg. Whenever Close is the
+  active, unsigned stage of a rental whose Open is signed (every visit, not only the one that made the
+  copy), Close shows "Copied from Open rental — change anything that is different." Exchanges copy
   nothing.
 - **C — date and time filled in.** A rental's Open date/time are set (Singapore wall clock) when the
-  voucher is created; Close's when it becomes active. An exchange stage is stamped the first time the
-  CCR edits it. Only blanks are filled; both stay editable; a later stage is never stamped at creation.
+  voucher is created. Close's are never set when it becomes active (Open signed): they are stamped,
+  if still blank, on the CCR's first edit of the Close stage (ticking the acknowledgement counts), so
+  a return is dated when the car comes back, not at handover. The automatic copy of Open's answers
+  (B) is not an edit and stamps nothing. An exchange stage is stamped the same way, on the first edit
+  in it. Only blanks are filled; both stay editable; a later stage is never stamped at creation.
 - **D — one Remarks box per rental stage.** `exteriorRemarks` + `interiorRemarks` → one optional
   `remarks` (**Remarks**), on screen and on the PDF. An older draft with the two boxes shows / prints
   them joined ("Exterior: … / Interior: …") until a Remarks is saved (`src/lib/vehicleVouchers/normalize.ts`,
