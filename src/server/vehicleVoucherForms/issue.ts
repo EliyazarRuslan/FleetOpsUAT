@@ -48,6 +48,10 @@ export interface IssueVoucherArgs {
   signaturesText: string | null;
 }
 
+/** Shared with the preview route: a signature image that no longer matches what was signed. */
+export const SIGNATURE_MISMATCH_MESSAGE =
+  'A signature image no longer matches what was signed. Ask the office to review this voucher.';
+
 const VOUCHER_LOCKED: IssueOutcome = { kind: 'refused', status: 409, error: 'Voucher cannot be generated', code: 'VOUCHER_LOCKED' };
 const SIGNATURE_PENDING: IssueOutcome = { kind: 'refused', status: 409, error: 'Waiting for signatures to sync', code: 'SIGNATURE_PENDING' };
 
@@ -132,7 +136,7 @@ async function render(args: IssueVoucherArgs, template: VoucherTemplate, pending
   return {
     kind: 'refused',
     status: 409,
-    error: 'A signature image no longer matches what was signed. Ask the office to review this voucher.',
+    error: SIGNATURE_MISMATCH_MESSAGE,
     code: SIGNATURE_MISMATCH_CODE,
     slots: tampered,
   };

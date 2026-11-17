@@ -125,7 +125,7 @@ vi.mock('@/server/mobile/jobAssignment', () => ({
 }));
 vi.mock('@/server/vehicleReadings/latest', () => ({ listLatestReadings: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: vi.fn(async () => ({})) }));
-vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: vi.fn(async () => new Uint8Array([37, 80, 68, 70])) }));
+vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ DRAFT_WATERMARK: 'DRAFT', renderVoucherPdf: vi.fn(async () => new Uint8Array([37, 80, 68, 70])) }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: vi.fn(async () => Buffer.from([1])) }));
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: vi.fn(async () => {}) }));
 vi.mock('@/server/vehicleVoucherForms/sendCopy', () => ({
@@ -152,6 +152,7 @@ import * as sign from '../[id]/sign/route';
 import * as generate from '../[id]/generate/route';
 import * as send from '../[id]/send/route';
 import * as pdf from '../[id]/pdf/route';
+import * as preview from '../[id]/preview/route';
 import * as photos from '../../photos/route';
 import { createVoucherForm, listVoucherForms } from '@/server/vehicleVoucherForms/store';
 
@@ -212,6 +213,8 @@ const ROUTES: Route[] = [
   { file: 'voucher-forms/[id]/send/route.ts', method: 'POST', handler: send.POST as Handler, url: (id) => `${V}/${id}/send`, gated: false,
     ok: { id: '43', body: { to: ['c@cust.test'] }, status: 200 }, foreign: { id: '77', body: { to: ['c@cust.test'] } },
     locked: { id: '42', body: { to: ['c@cust.test'] }, code: 'NOT_SIGNED' }, bad: { id: '43', body: { to: ['not-an-email'] } } },
+  { file: 'voucher-forms/[id]/preview/route.ts', method: 'GET', handler: preview.GET as Handler, url: (id) => `${V}/${id}/preview`, gated: false,
+    ok: { id: '42', status: 200 }, foreign: { id: '77' }, locked: { id: '43', code: 'VOUCHER_LOCKED' }, bad: { id: 'abc' } },
   { file: 'voucher-forms/[id]/pdf/route.ts', method: 'GET', handler: pdf.GET as Handler, url: (id) => `${V}/${id}/pdf`, gated: false,
     ok: { id: '43', status: 200 }, foreign: { id: '77' }, bad: { id: 'abc' } },
   { file: 'photos/route.ts', method: 'POST', handler: photos.POST as unknown as Handler, url: () => '/api/mobile/photos',
