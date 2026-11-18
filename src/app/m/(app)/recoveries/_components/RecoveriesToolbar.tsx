@@ -1,13 +1,6 @@
 'use client';
 
-import SegmentedTabs, { type SegmentOption } from '@/components/mobile/kit/SegmentedTabs';
 import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
-import type { RecoveryTab } from '../_lib/recoveryList';
-
-const TABS: readonly SegmentOption<RecoveryTab>[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'completed', label: 'Completed · 60 days' },
-];
 
 interface RecoveriesToolbarProps {
   isLead: boolean;
@@ -15,8 +8,6 @@ interface RecoveriesToolbarProps {
   canDecide: boolean;
   /** Open recoveries in the pool; undefined until the list loads. */
   activeCount: number | undefined;
-  tab: RecoveryTab;
-  onTab: (tab: RecoveryTab) => void;
 }
 
 /** Your roster role, today — one line, only for rostered SRTs. */
@@ -32,10 +23,10 @@ function RoleLine({ isLead, mySlot }: { isLead: boolean; mySlot: 1 | 2 | 3 | nul
 }
 
 /**
- * Compact controls above the recovery list: roster role, one summary line
- * (open count + send queue, linking to Sync) and the Active / Completed tabs.
+ * Compact controls above the recovery list: roster role and one summary line
+ * (open count + send queue, linking to Sync).
  */
-export default function RecoveriesToolbar({ isLead, mySlot, canDecide, activeCount, tab, onTab }: RecoveriesToolbarProps) {
+export default function RecoveriesToolbar({ isLead, mySlot, canDecide, activeCount }: RecoveriesToolbarProps) {
   return (
     <div className="flex flex-col gap-3 px-4 pt-3">
       {canDecide && <RoleLine isLead={isLead} mySlot={mySlot} />}
@@ -52,7 +43,6 @@ export default function RecoveriesToolbar({ isLead, mySlot, canDecide, activeCou
         </p>
         <SyncIndicator />
       </div>
-      <SegmentedTabs options={TABS} value={tab} onChange={onTab} label="Recovery tabs" />
     </div>
   );
 }

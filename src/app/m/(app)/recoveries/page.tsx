@@ -24,47 +24,30 @@ import {
   leadSheetSubtitle,
   recoveryTapAction,
   sortPool,
-  type RecoveryTab,
 } from './_lib/recoveryList';
+import { recoveryListQuery } from './_lib/recoveryListQuery';
 import RecoveriesToolbar from './_components/RecoveriesToolbar';
 import RecoveryListSection from './_components/RecoveryListSection';
 
-/** Query options for the pool (active) or archive (completed) list. */
-const listQuery = (completed: boolean) => ({
-  queryKey: completed ? (['mobile-recoveries', 'completed'] as const) : (['mobile-recoveries'] as const),
-  queryFn: ({ signal }: { signal?: AbortSignal }) =>
-    mobileApi.get<RecoveryListItem[]>(
-      completed ? '/api/mobile/recoveries?completed=1' : '/api/mobile/recoveries',
-      signal,
-    ),
-  staleTime: 30_000,
-  retry: (count: number, err: Error) =>
-    !(err instanceof MobileApiError && err.status === 401) && count < 2,
-});
-
 /**
- * Recoveries — compact roster + role line, one summary line, Active /
- * Completed tabs, and the pool grouped as Yours / Open pool / Taken.
+ * Recoveries — compact roster + role line, one summary line, and the pool
+ * grouped as Yours / Open pool / Taken.
  *
- * Active = every open recovery (shared pool: mine first, then unclaimed —
- * first Accept wins — then jobs other SRTs hold). Completed = RESOLVED cases
- * from the last 60 days. Tap-through: replicated recovery-lane cases open the
- * Recovery Form on the source job; legacy cases open the case detail hub.
+ * Active work only: every open recovery (shared pool: mine first, then
+ * unclaimed — first Accept wins — then jobs other SRTs hold). Completed
+ * recoveries live on /m/completed (More sheet). Tap-through: replicated
+ * recovery-lane cases open the Recovery Form on the source job; legacy cases
+ * open the case detail hub.
  */
 export default function RecoveriesPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { logout } = useMobileAuth();
-  const [tab, setTab] = useState<RecoveryTab>('active');
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const { online } = useOfflineQueue();
 
-  const activeQuery = useQuery<RecoveryListItem[], Error>(listQuery(false));
-  const completedQuery = useQuery<RecoveryListItem[], Error>({
-    ...listQuery(true),
-    enabled: tab === 'completed',
-  });
-  const current = tab === 'active' ? activeQuery : completedQuery;
+  const activeQuery = useQuery<RecoveryListItem[], Error>(recoveryListQuery(false));
+  const current = activeQuery;
 
   // Warm the persisted cache with the detailing job behind each replicated
   // pool item (`sourceJobId`) so the Recoveries Form opens offline. Online
@@ -134,12 +117,12 @@ export default function RecoveriesPage() {
   // from the row, or opens someone else's job in review.
   const openRecovery = useCallback(
     (r: RecoveryListItem) => {
-      const action = recoveryTapAction(r, tab, canDecide);
+      const action = recoveryTapAction(r, 'active', canDecide);
       if (action === 'decide') setLeadTarget(r);
       else if (action === 'member') setMemberTarget(r);
       else navigateToRecovery(r, action === 'review' ? { review: true } : undefined);
     },
-    [tab, canDecide, navigateToRecovery],
+    [canDecide, navigateToRecovery],
   );
 
   /** Off-roster Accept still claims immediately. Rostered SRTs get the sheet. */
@@ -173,10 +156,7 @@ export default function RecoveriesPage() {
   }, [leadTarget, acceptCase, navigateToRecovery]);
 
   // Pool ordering: mine → unclaimed → taken; urgent first inside each band.
-  const displayed = useMemo(
-    () => (tab === 'completed' ? current.data ?? [] : sortPool(current.data ?? [])),
-    [current.data, tab],
-  );
+  const displayed = useMemo(() => sortPool(current.data ?? []), [current.data]);
 
   if (current.isError && current.error instanceof MobileApiError && current.error.status === 401) {
     handleLogout();
@@ -226,14 +206,12 @@ export default function RecoveriesPage() {
         mySlot={mySlot}
         canDecide={canDecide}
         activeCount={activeQuery.data?.length}
-        tab={tab}
-        onTab={setTab}
       />
 
       <RecoveryListSection
         current={current}
         displayed={displayed}
-        tab={tab}
+        tab="active"
         online={online}
         acceptingId={acceptingId}
         onOpen={openRecovery}

@@ -14,11 +14,13 @@ import { RECOVERY_COPY, groupPool, type RecoveryTab } from '../_lib/recoveryList
 interface RecoveryListSectionProps {
   current: UseQueryResult<RecoveryListItem[], Error>;
   displayed: RecoveryListItem[];
+  /** Which list this is: Recovery shows 'active', Completed jobs shows 'completed'. */
   tab: RecoveryTab;
   online: boolean;
-  acceptingId: string | null;
   onOpen: (r: RecoveryListItem) => void;
-  onAccept: (id: string) => void;
+  /** Active pool only — completed recoveries cannot be claimed. */
+  acceptingId?: string | null;
+  onAccept?: (id: string) => void;
 }
 
 type RowHandlers = Pick<RecoveryListSectionProps, 'tab' | 'acceptingId' | 'onOpen' | 'onAccept'>;
@@ -33,7 +35,7 @@ function Rows({ items, tab, acceptingId, onOpen, onAccept }: RowHandlers & { ite
             onClick={() => onOpen(r)}
             onAccept={
               // Any SRT (1/2/3) may claim an unclaimed pool job — first Accept wins.
-              tab === 'active' && isUnclaimed(r) && !r.mine ? () => onAccept(r.id) : undefined
+              tab === 'active' && onAccept && isUnclaimed(r) && !r.mine ? () => onAccept(r.id) : undefined
             }
             accepting={acceptingId === r.id}
           />
@@ -43,7 +45,7 @@ function Rows({ items, tab, acceptingId, onOpen, onAccept }: RowHandlers & { ite
   );
 }
 
-/** Active tab: Yours / Open pool / Taken by others, each with a count and a one-line hint. */
+/** Active pool: Yours / Open pool / Taken by others, each with a count and a one-line hint. */
 function GroupedPool({ items, ...handlers }: RowHandlers & { items: RecoveryListItem[] }) {
   const groups = useMemo(() => groupPool(items), [items]);
   return (

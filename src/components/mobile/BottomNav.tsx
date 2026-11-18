@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { COMPLETED_PATH } from '@/lib/mobile/routes';
 import { accidentSasEnabledInBrowserBundle } from '@/lib/accidents/flag';
 
 interface NavItem {
@@ -49,6 +50,15 @@ const ACCIDENT_ITEM: NavItem = {
 
 /** Secondary destinations surfaced through the "More" sheet. */
 const BASE_OVERFLOW_ITEMS: NavItem[] = [
+  {
+    href: COMPLETED_PATH,
+    label: 'Completed jobs',
+    icon: (
+      <svg className={ICON_CLS} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+  },
   {
     href: '/m/job-statement',
     label: 'Job Statement',

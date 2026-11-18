@@ -46,6 +46,7 @@ const PRECACHE_ROUTES = [
   '/m/assignments',
   '/m/recoveries',
   '/m/claims',
+  '/m/completed',
   '/m/rentals',
   '/m/vouchers',
   '/m/sync',

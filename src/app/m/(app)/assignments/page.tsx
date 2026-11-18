@@ -4,16 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import CompletedFilterBar from '@/components/mobile/CompletedFilterBar';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
 import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import { EMPTY_COMPLETED_FILTER, type CompletedFilter } from '@/lib/mobile/completedFilter';
 import { prefetchActiveJobDetails } from '@/lib/mobile/prefetchJobs';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
-import { useAssignmentsList, type AssignmentTab } from './useAssignmentsList';
-import AssignmentTabs from './_components/AssignmentTabs';
+import { useAssignmentsList } from './useAssignmentsList';
 import AssignmentsBody from './_components/AssignmentsBody';
 import JobsSummary from './_components/JobsSummary';
 
@@ -21,8 +18,9 @@ import JobsSummary from './_components/JobsSummary';
  * Jobs screen — the field worker's daily starting point.
  *
  *  - Compact greeting + date, small sync indicator, Refresh + Sign out
- *  - Compact tappable summary (active · done today · send queue)
- *  - Active tab: Continue your visit → Next up (with the reason) → other jobs
+ *  - Compact summary (active · done today → Completed jobs · send queue)
+ *  - Active work only: Continue your visit → Next up (with the reason) →
+ *    other jobs. Finished visits live on /m/completed (More sheet).
  *  - Honest empty / offline / error / stale states (never "up to date" on a
  *    failed or offline check)
  */
@@ -33,9 +31,6 @@ export default function AssignmentsPage() {
   // not a clock that flips mid-scroll.
   const [greeting] = useState(greetingNow);
   const [today] = useState(todayLabel);
-  const [tab, setTab] = useState<AssignmentTab>('active');
-  // Completed-tab filters — search + native calendar day/month pickers.
-  const [filter, setFilter] = useState<CompletedFilter>(EMPTY_COMPLETED_FILTER);
 
   const {
     assignments,
@@ -45,11 +40,8 @@ export default function AssignmentsPage() {
     errorMessage,
     refetch,
     unauthorized,
-    completedGroups,
-    shownCount,
-    filtersActive,
     checkedAt,
-  } = useAssignmentsList(tab, filter);
+  } = useAssignmentsList('active');
 
   // Warm the persisted cache with each active detailing job's detail record
   // (recovery-lane jobs are not on this feed but the form falls back to it)
@@ -59,12 +51,12 @@ export default function AssignmentsPage() {
   const { online } = useOfflineQueue();
   const prefetchedFor = useRef<string>('');
   useEffect(() => {
-    if (!online || !assignments || tab !== 'active') return;
+    if (!online || !assignments) return;
     const sig = assignments.map((a) => a.id).join(',');
     if (sig === prefetchedFor.current) return;
     prefetchedFor.current = sig;
     void prefetchActiveJobDetails(queryClient, assignments);
-  }, [online, assignments, tab, queryClient]);
+  }, [online, assignments, queryClient]);
 
   const handleRefresh = useCallback(() => { void refetch(); }, [refetch]);
 
@@ -72,8 +64,6 @@ export default function AssignmentsPage() {
     logout();
     router.replace('/m/login');
   }, [logout, router]);
-
-  const clearFilters = useCallback(() => setFilter(EMPTY_COMPLETED_FILTER), []);
 
   // 401 → bounce to login (effect, not render — logout during render fights the
   // auth gate and looks like a refresh/blink loop on App Proxy).
@@ -88,8 +78,6 @@ export default function AssignmentsPage() {
 
   // Revalidation stripe + spinning refresh icon (not on the very first load).
   const revalidating = isFetching && !isLoading;
-  const total = assignments?.length ?? 0;
-  const showFilters = tab === 'completed' && !isLoading && !isError && total > 0;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -124,37 +112,19 @@ export default function AssignmentsPage() {
       )}
 
       {/* ── Compact summary: active · done today · send queue ─────────── */}
-      <JobsSummary onShowTab={setTab} />
-
-      {/* ── Active / Completed tabs (segmented control) ───────────────── */}
-      <AssignmentTabs tab={tab} onChange={setTab} />
-
-      {/* ── Completed filters — search + calendar day/month ───────────── */}
-      {showFilters && (
-        <CompletedFilterBar
-          filter={filter}
-          onChange={setFilter}
-          shown={shownCount}
-          total={total}
-        />
-      )}
+      <JobsSummary />
 
       {/* ── Body ─────────────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col overflow-y-auto">
         <AssignmentsBody
-          tab={tab}
+          tab="active"
           isLoading={isLoading}
           isError={isError}
           errorMessage={errorMessage}
           assignments={assignments}
-          completedGroups={completedGroups}
-          shownCount={shownCount}
-          filtersActive={filtersActive}
           checkedAt={checkedAt}
           online={online}
           onRefresh={handleRefresh}
-          onClearFilters={clearFilters}
-          onShowTab={setTab}
         />
       </div>
     </div>

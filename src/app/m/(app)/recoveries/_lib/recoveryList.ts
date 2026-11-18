@@ -6,6 +6,7 @@
  */
 import type { RecoveryListItem } from '@/components/mobile/RecoveryRow';
 
+/** Which list a screen shows: Recovery = 'active', Completed jobs → Recovery = 'completed'. */
 export type RecoveryTab = 'active' | 'completed';
 
 /** Toast after a decision-sheet action; anything unlisted = pending replacement. */

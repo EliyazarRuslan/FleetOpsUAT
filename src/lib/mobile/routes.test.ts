@@ -7,6 +7,7 @@ import {
   recoveryJobFormRoute,
   voucherFormRoute,
   accidentReportRoute,
+  completedRoute,
 } from './routes';
 
 describe('mobile detail routes', () => {
@@ -40,5 +41,12 @@ describe('mobile detail routes', () => {
 
   it('accident statements open by id or client ref', () => {
     expect(accidentReportRoute('cr-0f8fad5b-d9cb-469f-a165-70867728950e')).toBe('/m/accidents/report?id=cr-0f8fad5b-d9cb-469f-a165-70867728950e');
+  });
+});
+
+describe('completed jobs route', () => {
+  it('carries the open segment in ?tab= on one static path', () => {
+    expect(completedRoute('jobs')).toBe('/m/completed?tab=jobs');
+    expect(completedRoute('recovery')).toBe('/m/completed?tab=recovery');
   });
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MOBILE_DETAIL_ROUTES } from '@/lib/mobile/routes';
+import { COMPLETED_PATH, MOBILE_DETAIL_ROUTES } from '@/lib/mobile/routes';
 
 /**
  * Every detail screen must be precached by the service worker, otherwise an
@@ -16,6 +16,10 @@ describe('service worker precache list', () => {
 
   it.each(MOBILE_DETAIL_ROUTES)('precaches %s', (route) => {
     expect(precached).toContain(route);
+  });
+
+  it('precaches the Completed jobs screen from the More sheet', () => {
+    expect(precached).toContain(COMPLETED_PATH);
   });
 
   it('precaches the fallback screen', () => {
