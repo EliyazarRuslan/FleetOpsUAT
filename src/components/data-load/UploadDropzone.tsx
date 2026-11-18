@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState, type RefObject } from 'react';
+import { useCallback, useState, type ReactNode, type RefObject } from 'react';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -26,6 +26,8 @@ interface UploadDropzoneProps {
   inputAriaLabel: string;
   inputRef: RefObject<HTMLInputElement | null>;
   onFileChosen: (files: FileList | null) => void;
+  /** Another way to supply the workbook, shown beside "Choose file". */
+  extraAction?: ReactNode;
 }
 
 export default function UploadDropzone({
@@ -36,6 +38,7 @@ export default function UploadDropzone({
   inputAriaLabel,
   inputRef,
   onFileChosen,
+  extraAction,
 }: UploadDropzoneProps) {
   const [dragging, setDragging] = useState(false);
 
@@ -81,9 +84,12 @@ export default function UploadDropzone({
             <p className="text-sm font-semibold text-ink">Drag &amp; drop your spreadsheet here</p>
             <p className="text-xs text-neutral-500 mt-0.5">{idleSubtitle}</p>
           </div>
-          <Button type="button" variant="primary" size="sm" onClick={() => inputRef.current?.click()}>
-            Choose file
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button type="button" variant="primary" size="sm" onClick={() => inputRef.current?.click()}>
+              Choose file
+            </Button>
+            {extraAction}
+          </div>
         </>
       )}
       <input

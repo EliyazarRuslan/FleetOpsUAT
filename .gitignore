@@ -81,3 +81,7 @@ output/
 
 # VAPT evidence (audit JSON, header captures, test logs) — kept local only
 docs/security/2026-09-14-*
+
+# Google service-account keys must never be committed
+/secrets/
+*service-account*.json

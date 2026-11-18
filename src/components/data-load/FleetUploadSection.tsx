@@ -12,6 +12,8 @@ import { type ApiResponse, getErrorMessage } from './uploadShared';
 import LoaderGuide, { LoaderTemplateAction } from './LoaderGuide';
 import { LOADER_STEP_LABELS, loaderSpec } from './loaders';
 import { fmtCount, fmtInt } from '@/lib/format/number';
+import Button from '@/components/ui/Button';
+import { fetchFleetSheet } from './fleetSheetPull';
 
 /* ----------------------------------------------------------------------------
  * FleetUploadSection — guided 3-step dynamic Excel upload for the Fleet table.
@@ -131,6 +133,19 @@ export default function FleetUploadSection() {
     [runPreview],
   );
 
+  /* ---- step 1b: pull the same workbook from the Google Sheet ----------- */
+
+  const pullFromSheet = useCallback(async () => {
+    setStep('previewing');
+    setFile(null);
+    try {
+      await runPreview(await fetchFleetSheet());
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, 'Could not pull the Google Sheet'));
+      setStep('idle');
+    }
+  }, [runPreview]);
+
   /* ---- step 2: edit mapping -------------------------------------------- */
 
   const setHeaderTarget = useCallback((header: string, target: string) => {
@@ -212,6 +227,11 @@ export default function FleetUploadSection() {
           inputAriaLabel="Choose a fleet spreadsheet to upload"
           inputRef={inputRef}
           onFileChosen={onFileChosen}
+          extraAction={
+            <Button type="button" variant="secondary" size="sm" onClick={pullFromSheet}>
+              Pull from Google Sheet
+            </Button>
+          }
         />
       )}
 
