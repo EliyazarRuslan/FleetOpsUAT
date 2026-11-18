@@ -41,6 +41,22 @@ describe('conditionApi', () => {
     expect(startState(null, { ...prefill, lastOdometer: last }, null, newId).source.kind).toBe('prefill');
   });
 
+  it('a condition saved with no odometer still takes the known reading; the CCR’s own fuel answer stays', () => {
+    const blank = { id: uuid(1), diagramType: 'CAR' as const, vehicleNumber: 'SNB4821K', odometerKm: null, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null, remarks: '', capturedAt: null, lockedAt: null, marks: [], photos: [] };
+    const last = { odometerKm: 41500, capturedAt: '2026-11-12T02:00:00.000Z' };
+    const fromJob = startState(section({ condition: blank }), prefill, null, newId);
+    expect(fromJob.readings).toEqual({ odometerKm: 41200, energy: 'FUEL', fuelEighths: 4, batteryPct: null });
+    expect(fromJob.source).toEqual({ kind: 'prefill', reading: START });
+    const fromLast = startState(section({ condition: blank }), { ...prefill, readings: null, lastOdometer: last }, null, newId);
+    expect(fromLast.readings.odometerKm).toBe(41500);
+    expect(fromLast.source).toEqual({ kind: 'last', capturedAt: last.capturedAt });
+    // Nothing saved for energy either: the job reading fills that too.
+    const bare = startState(section({ condition: { ...blank, energy: null, fuelEighths: null } }), prefill, null, newId);
+    expect(bare.readings).toEqual({ odometerKm: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null });
+    // Nothing known: stays as saved.
+    expect(startState(section({ condition: blank }), { ...prefill, readings: null }, null, newId)).toMatchObject({ readings: { odometerKm: null }, source: { kind: 'saved' } });
+  });
+
   it('404 / empty data opens for manual entry', () => {
     expect(startState(null, null, null, newId)).toMatchObject({ marks: [], readings: { odometerKm: null }, source: { kind: 'none' } });
     expect(baselineSide(null)).toBeNull();

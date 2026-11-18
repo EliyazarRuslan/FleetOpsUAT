@@ -79,6 +79,24 @@ export function marksFromBaseline(baseline: ApiBaseline, newId: () => string): M
     .map((m) => ({ ...toMark(m, true), id: newId(), status: 'PRE_EXISTING' as const, baselineMarkId: m.id }));
 }
 
+/**
+ * A condition can be saved before any odometer is typed (the first save lands
+ * as the voucher opens). Its blank odometer then takes the reading known now —
+ * the job's, else the vehicle's last — while whatever the CCR did answer stays.
+ */
+function withKnownOdometer(saved: Readings, prefill: PrefillSection | null): Pick<StartState, 'readings' | 'source'> {
+  if (saved.odometerKm != null) return { readings: saved, source: { kind: 'saved' } };
+  const reading = prefill?.readings ?? null;
+  if (reading) {
+    const known = readingsFromPrefill(reading);
+    const readings = saved.energy ? { ...saved, odometerKm: known.odometerKm } : known;
+    return { readings, source: { kind: 'prefill', reading } };
+  }
+  const last = prefill?.lastOdometer ?? null;
+  if (last) return { readings: { ...saved, odometerKm: last.odometerKm }, source: { kind: 'last', capturedAt: last.capturedAt } };
+  return { readings: saved, source: { kind: 'saved' } };
+}
+
 export interface StartState {
   marks: MarkView[];
   photos: MarkPhoto[];
@@ -113,7 +131,7 @@ export function startState(
       fuelEighths: saved.fuelEighths ?? null,
       batteryPct: saved.batteryPct ?? null,
     };
-    return { marks, photos, readings, source: { kind: 'saved' } };
+    return { marks, photos, ...withKnownOdometer(readings, prefill) };
   }
   const marks = section?.baseline ? marksFromBaseline(section.baseline, newId) : [];
   const reading = prefill?.readings ?? null;
