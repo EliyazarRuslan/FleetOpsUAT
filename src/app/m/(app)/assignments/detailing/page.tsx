@@ -29,6 +29,7 @@ import { useCustomerCheck } from './_lib/useCustomerCheck';
 import { useStartVehicle } from './_lib/useStartVehicle';
 import { useFormRules } from '@/lib/mobile/useFormRules';
 import { findFieldSpec, isRequired, missingRequired } from '@/lib/formRules/catalog';
+import { scopeActionTaken } from '@/lib/mobile/actionTakenRule';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { useMileageRejection } from './_lib/useMileageRejection';
@@ -137,7 +138,7 @@ export default function DetailingFormPage() {
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
   // Odometer for the Start gate — see useStartMileage.
-  const formRules = useFormRules();
+  const loadedRules = useFormRules();
   const mileage = useStartMileage();
   const { hydrate: hydrateMileage } = mileage;
   // Replacement fields from the job card — feeds useReplacementChecks. Set in
@@ -216,6 +217,8 @@ export default function DetailingFormPage() {
     suppressAutoStart,
     photosLocked,
   } = jobFlags;
+  // Action Taken is recovery work only: a detailing visit is never held to it.
+  const formRules = scopeActionTaken(loadedRules, isRecoveryVisit);
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not finished, and Start pressed → attendedBy set).

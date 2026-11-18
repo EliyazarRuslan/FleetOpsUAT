@@ -82,6 +82,8 @@ export interface SectionInput {
   form: FormState;
   fieldErrors: FieldErrors;
   rules: FormRules | undefined;
+  /** Action Taken is asked (recovery work); absent = asked. */
+  actionTakenShown?: boolean;
   /** Fields read-only (not started / finished / review / viewer). */
   fieldsLocked: boolean;
   photosLocked: boolean;
@@ -187,6 +189,7 @@ function summaryFor(id: DetailingSectionId, i: SectionInput): string | null {
     case 'outcome':
       return i.outcome.value ? OUTCOME_TITLE[i.outcome.value] : 'Not chosen yet';
     case 'notes':
+      if (i.actionTakenShown === false) return f.remarks.trim() || 'No remarks';
       return f.actionTaken.trim() || 'Action Taken not filled';
     case 'photos':
       return i.photos.onPhone > 0 ? `${i.photos.onPhone} ${EVIDENCE_STATUS['on-phone'].label.toLowerCase()}` : null;
@@ -206,7 +209,7 @@ export function deriveDetailingSections(i: SectionInput): Record<DetailingSectio
     const view: SectionView = {
       status,
       summary: summaryFor(id, i),
-      // The work being filled in now: Action Taken and the evidence.
+      // The work being filled in now: the notes and the evidence.
       defaultOpen: working && (id === 'notes' || id === 'photos'),
       statusText: id === 'photos' && status !== 'error' ? photoCountText(i.photos) : null,
     };
