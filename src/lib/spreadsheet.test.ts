@@ -66,6 +66,22 @@ describe('spreadsheet round-trip', () => {
     expect((await readWorkbook(buf, { dates: 'text' })).sheets.get('S')?.rows[1]?.[2]).toBe('2023-03-15');
   });
 
+  it('reads the value of a formula filled down a column (shared formula), never "[object Object]"', async () => {
+    // Google Sheets exports a filled-down formula as one master cell plus cells that share it.
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('S');
+    ws.getRow(1).values = ['plate', 'customer', 'when'];
+    ws.getCell('A2').value = 'SGA1A';
+    ws.getCell('B2').value = { formula: 'UPPER("acme")', result: 'ACME' };
+    ws.getCell('C2').value = { formula: 'TODAY()', result: D };
+    ws.getCell('A3').value = 'SGB2B';
+    ws.getCell('B3').value = { sharedFormula: 'B2', result: 'BETA' } as ExcelJS.CellValue;
+    ws.getCell('C3').value = { sharedFormula: 'C2', result: D } as ExcelJS.CellValue;
+    const rows = (await readWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), { dates: 'text' })).sheets.get('S')?.rows;
+    expect(rows?.[1]).toEqual(['SGA1A', 'ACME', '2023-03-15']);
+    expect(rows?.[2]).toEqual(['SGB2B', 'BETA', '2023-03-15']);
+  });
+
   it('rejects garbage input', async () => {
     await expect(readWorkbook(Buffer.from('not a workbook'))).rejects.toThrow();
   });
