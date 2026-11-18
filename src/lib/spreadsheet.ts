@@ -81,7 +81,9 @@ function isError(v: unknown): v is ExcelJS.CellErrorValue {
 function primitive(raw: ExcelJS.CellValue): CellValue {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') return raw;
-  if (raw instanceof Date) return raw;
+  // A date-formatted cell whose number is outside what a date can hold comes
+  // back as an Invalid Date; it has no usable value, so it reads as blank.
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
   if (isRichText(raw)) return raw.richText.map((r) => r.text).join('');
   if (isFormula(raw)) {
     const result = raw.result;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
 import { dateToSerial, objectsToRows, readWorkbook, rowsToObjects, writeWorkbook } from './spreadsheet';
 
 const D = new Date(Date.UTC(2023, 2, 15)); // Excel serial 45000
@@ -46,6 +47,23 @@ describe('spreadsheet round-trip', () => {
     const buf = await writeWorkbook([{ name: 'S', rows: [['d', 'n', 'b'], [D, 12.5, false]] }]);
     const wb = await readWorkbook(buf, { dates: 'text' });
     expect(wb.sheets.get('S')?.rows[1]).toEqual(['2023-03-15', '12.5', 'FALSE']);
+  });
+
+  it('a date-formatted cell holding a number no date can express reads as blank instead of failing the sheet', async () => {
+    // Seen in a Google Sheets export: a long number in a column formatted as a date.
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('S');
+    ws.getRow(1).values = ['plate', 'when', 'ok'];
+    ws.getRow(2).values = ['SGA1A', 1e9, D];
+    ws.getCell('B2').numFmt = 'dd/mm/yyyy';
+    ws.getCell('C2').numFmt = 'dd/mm/yyyy';
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    for (const dates of ['text', 'serial', 'date'] as const) {
+      const row = (await readWorkbook(buf, { dates })).sheets.get('S')?.rows[1];
+      expect(row?.[0]).toBe('SGA1A');
+      expect(row?.[1]).toBeNull();
+    }
+    expect((await readWorkbook(buf, { dates: 'text' })).sheets.get('S')?.rows[1]?.[2]).toBe('2023-03-15');
   });
 
   it('rejects garbage input', async () => {
