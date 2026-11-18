@@ -1089,6 +1089,81 @@ body {
 }
 /* Keep invalid fields' red border visible over the shading. */
 .field-shaded [aria-invalid='true'] { border-color: var(--color-danger); }
+
+/* Limousine is a long-session workspace: keep its canvas and controls dark,
+   while leaving the dashboard shell and other modules on their normal theme. */
+.limousine-dark {
+  --color-primary: #8A6800;
+  --color-primary-dark: #755600;
+  --color-primary-hover: #755600;
+  --color-cream: var(--color-charcoal-dark);
+  --color-surface: var(--color-charcoal-dark);
+  --color-surface-raised: var(--color-charcoal);
+  --color-warm-border: var(--color-neutral-700);
+  --color-muted-bg: var(--color-charcoal-light);
+  --color-field-bg: var(--color-charcoal-light);
+  --color-field-border: var(--color-neutral-500);
+  --color-neutral-50: var(--color-charcoal);
+  --color-neutral-100: var(--color-charcoal-light);
+  --color-neutral-200: var(--color-neutral-700);
+  --color-command-bg: var(--color-charcoal);
+  --color-command-fg: var(--color-white);
+  --color-command-hover-bg: var(--color-charcoal-light);
+  --color-command-active-bg: var(--color-neutral-700);
+  --color-command-active-fg: var(--color-white);
+  --color-primary-accessible: var(--color-primary-light);
+  --color-primary-accessible-hover: var(--color-primary-light);
+  --color-amber-50: color-mix(in srgb, var(--color-primary) 12%, var(--color-charcoal));
+  --color-amber-200: color-mix(in srgb, var(--color-primary) 35%, var(--color-charcoal-light));
+  --color-red-600: color-mix(in srgb, var(--status-danger-fg) 55%, white);
+  --color-emerald-700: color-mix(in srgb, var(--status-success-fg) 35%, white);
+  --color-limousine-gold-wash: color-mix(in srgb, var(--color-primary) 8%, var(--color-charcoal));
+  --color-limousine-gold-wash-strong: color-mix(in srgb, var(--color-primary) 14%, var(--color-charcoal));
+  color-scheme: dark;
+  background-color: var(--color-charcoal-dark);
+  color: var(--color-cream);
+}
+.limousine-dark .card { background-color: var(--color-surface-raised); border-color: var(--color-warm-border); }
+.limousine-dark .bg-white { background-color: var(--color-surface-raised); }
+.limousine-dark :where(*):not(.limousine-selected-tab) { color: var(--color-white); }
+.limousine-dark .limousine-selected-tab {
+  color: var(--color-charcoal);
+  background-color: var(--color-white);
+}
+.limousine-dark .limousine-selected-tab :where(*) { color: var(--color-charcoal); }
+/* Pale status washes keep their dark tone text — the white text rule above made
+   StatusBadge pills (Assigned, Unassigned…) and danger buttons (Hold to delete)
+   white-on-pale and unreadable. */
+.limousine-dark :is([class~="text-[var(--status-success-fg)]"], [class~="text-[var(--status-success-fg)]"] *) { color: var(--status-success-fg); }
+.limousine-dark :is([class~="text-[var(--status-warning-fg)]"], [class~="text-[var(--status-warning-fg)]"] *) { color: var(--status-warning-fg); }
+.limousine-dark :is([class~="text-[var(--status-danger-fg)]"], [class~="text-[var(--status-danger-fg)]"] *) { color: var(--status-danger-fg); }
+.limousine-dark :is([class~="text-[var(--status-info-fg)]"], [class~="text-[var(--status-info-fg)]"] *) { color: var(--status-info-fg); }
+.limousine-dark :is([class~="text-[var(--status-neutral-fg)]"], [class~="text-[var(--status-neutral-fg)]"] *) { color: var(--status-neutral-fg); }
+.limousine-dark :is(.dashboard-button[data-variant="danger"], .dashboard-button[data-variant="danger"] *) { color: var(--status-danger-fg); }
+.limousine-dark .limousine-rates .dashboard-button[data-variant="command"]:not(:disabled):is(:hover, :active, :focus-visible) {
+  background-color: var(--color-white);
+  border-color: var(--color-white);
+  color: var(--color-charcoal);
+}
+.limousine-dark .divide-neutral-100 > :not(:last-child) { border-color: var(--color-warm-border); }
+.limousine-dark :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']), textarea, select) {
+  color: var(--color-white);
+  background-color: var(--color-charcoal-light);
+}
+.limousine-dark :is(input, textarea, select)::placeholder { color: var(--color-neutral-300); }
+.limousine-dark :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.limousine-dark .interactive:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-charcoal-light), 0 0 0 4px var(--color-primary);
+}
+.limousine-dark.field-shaded input:not([readonly]):focus-visible,
+.limousine-dark.field-shaded textarea:not([readonly]):focus-visible,
+.limousine-dark.field-shaded button[aria-haspopup='listbox']:focus-visible {
+  background-color: var(--color-charcoal-light);
+}
+
 .label-section {
   font-size: 11px;
   font-weight: 700;

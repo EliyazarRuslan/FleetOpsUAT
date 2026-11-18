@@ -5,14 +5,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { amountToCents } from '@/lib/limousineCharges';
-import { MALAYSIA_DESTINATION_LABEL, MALAYSIA_DESTINATIONS, MALAYSIA_VEHICLE_TYPES, type MalaysiaDestination } from '@/lib/limousineTrip';
+import { MALAYSIA_DESTINATION_LABEL, MALAYSIA_DESTINATIONS, type MalaysiaDestination } from '@/lib/limousineTrip';
 import { CHAUFFEUR_RATE_FIELDS, isRateValueValid, type ChauffeurRates, type MalaysiaRates } from '@/lib/limousineRates';
 
 export const GENERAL_RATES_QUERY_KEY = ['limousine-general-rates'];
 
-/** The general rates record (fc_limousine_general_rates): the chauffeur hourly
- *  rates and the Malaysia Disposal table. Each section edits its own part and
- *  saves the whole record, the other part unchanged. */
 interface GeneralRates { chauffeur: ChauffeurRates; malaysia: MalaysiaRates }
 
 async function readJson(response: Response) {
@@ -21,7 +18,6 @@ async function readJson(response: Response) {
   return data;
 }
 
-/** "45.00" → "S$45 per hour", '' → "—" */
 function perHour(v: string): string {
   const cents = amountToCents(v);
   if (cents === null) return '—';
@@ -47,8 +43,6 @@ function CellInput({ id, label, value, onChange, valid, prefix, suffix }: { id: 
   );
 }
 
-/** One part of the general rates — the Malaysia Disposal table (Rates →
- *  Disposal) or the Chauffeur job hourly rates (Rates → Chauffeur). */
 export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chauffeur' }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<GeneralRates | null>(null);
@@ -66,7 +60,6 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
     : MALAYSIA_DESTINATIONS.every((d) => isRateValueValid(values!.malaysia[d].rate) && hoursValid(values!.malaysia[d].minHours)));
 
   const save = useMutation({
-    // Only this section's part comes from the draft; the other is sent as saved.
     mutationFn: async () => readJson(await fetch('/api/limousine/general-rates', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(part === 'chauffeur' ? { ...saved, chauffeur: draft!.chauffeur } : { ...saved, malaysia: draft!.malaysia }),
@@ -84,11 +77,6 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">{part === 'chauffeur' ? 'Chauffeur Hourly Rates' : 'Malaysia Disposal'}</h3>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            {part === 'chauffeur'
-              ? <>Minimum 8 hour jobs; hourly block charged at the rate of the time it starts in. Please edit <span className="font-semibold text-charcoal">Admin → Public Holidays</span> to auto-reflect public holiday rates.</>
-              : <>Base fare for Disposal jobs marked Malaysia Disposal ({MALAYSIA_VEHICLE_TYPES.join(' or ')} only). Select Others for no minimum hours.</>}
-          </p>
         </div>
         {saved && (draft ? (
           <div className="flex gap-2">
@@ -154,7 +142,7 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
             </table>
           </div>
         ))}
-      {draft && !valid && <p className="text-xs text-[var(--color-danger)]">Rates must be SGD with up to 2 decimals; minimum bookings are hours (e.g. 6 or 6.5).</p>}
+      {draft && !valid && <p className="text-xs text-[var(--color-danger)]">Use SGD amounts with up to 2 decimals.</p>}
     </section>
   );
 }

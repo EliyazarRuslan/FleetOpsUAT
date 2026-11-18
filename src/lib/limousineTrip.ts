@@ -97,6 +97,15 @@ export function disposalMinutes(pickupDate: string, pickupTime: string, dropoffD
   return span > 0 ? span : span + 1440;
 }
 
+/** Transfer dropoff date: a time at or before pickup is the following day. */
+export function transferDropoffDate(pickupDate: string, pickupTime: string, dropoffTime: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(pickupDate) || !PICKUP_TIME_RE.test(pickupTime) || !PICKUP_TIME_RE.test(dropoffTime)) return null;
+  if (dropoffTime > pickupTime) return pickupDate;
+  const next = new Date(`${pickupDate}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
 /** "1234hrs – 1800hrs"; across days "1234hrs – 27 Sep 2026 0200hrs" (with
  *  `withStartDate`, where no date is shown beside it: "26 Sep 2026 1234hrs – 27 Sep 2026 0200hrs");
  *  a legacy overnight dropoff (no later date) reads "(+1 day)". */
@@ -179,19 +188,48 @@ export function formatJobTypeLines(
   return lines;
 }
 
-/** Limousine job code — "L" + creation date (DDMMYY, Singapore time) + a 2-digit
- *  running number for that day: "L30092601" is the 1st job created 30 Sep 2026
- *  (Chauffeur jobs use "C"). Past 99 jobs in a day the running number widens to
- *  3 digits rather than block. Codes saved before the L (scripts/
- *  prefix-limousine-job-codes.ts) still read. */
+/** Limousine job IDs are YYMMDD plus a three-digit daily sequence, encoded in
+ *  radix 32 (0–9, A–V) and padded to six characters. Legacy IDs remain readable. */
 export const LIMOUSINE_CODE_PREFIX = 'L';
-export const JOB_CODE_RE = /^L?\d{8,9}$/;
+export const JOB_CODE_RE = /^(?:[0-9A-V]{6}|L?\d{8,9})$/;
+
+const JOB_ID_RADIX_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
 
 /** "300926" — the job code's date part for `now`, on the Singapore calendar. */
 export function jobCodeDatePrefix(now: Date): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', day: '2-digit', month: '2-digit', year: '2-digit' }).formatToParts(now);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('day')}${part('month')}${part('year')}`;
+ const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', day: '2-digit', month: '2-digit', year: '2-digit' }).formatToParts(now);
+ const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+ return `${part('day')}${part('month')}${part('year')}`;
+}
+
+/** "260930" — the limousine job ID date part for `now`, on the Singapore calendar. */
+export function limousineJobIdDatePrefix(now: Date): string {
+ const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: '2-digit', month: '2-digit', day: '2-digit' }).formatToParts(now);
+ const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+ return `${part('year')}${part('month')}${part('day')}`;
+}
+
+function decodeLimousineJobId(id: string): number | null {
+ if (!/^[0-9A-V]{6}$/.test(id)) return null;
+ return [...id].reduce((value, character) => value * 32 + JOB_ID_RADIX_ALPHABET.indexOf(character), 0);
+}
+
+/** Issue the next six-character ID for a YYMMDD date and existing daily IDs. */
+export function nextLimousineJobId(datePrefix: string, existing: readonly string[]): string {
+ if (!/^\d{6}$/.test(datePrefix)) throw new Error('Limousine job ID date must be YYMMDD');
+ const targetDate = Number(datePrefix);
+ const maxSequence = existing.reduce((max, id) => {
+   const value = decodeLimousineJobId(id);
+   if (value === null || Math.floor(value / 1000) !== targetDate) return max;
+   const sequence = value % 1000;
+   return sequence > max ? sequence : max;
+ }, 0);
+ if (maxSequence >= 999) throw new Error('Daily limousine job ID limit reached (999)');
+
+ const value = Number(`${datePrefix}${String(maxSequence + 1).padStart(3, '0')}`);
+ const id = value.toString(32).toUpperCase().padStart(6, '0');
+ if (id.length !== 6) throw new Error('Limousine job ID exceeded six characters');
+ return id;
 }
 
 /** The next code for `prefix`, given the codes already issued with it. */
@@ -215,9 +253,9 @@ export interface JobCardInput {
   pickupDate: string;
   /** HH:MM */
   pickupTime: string;
-  /** HH:MM — Disposal only; the card's Time line becomes a range. */
+  /** HH:MM — optional for Transfer, required for Disposal. */
   dropoffTime?: string | null;
-  /** YYYY-MM-DD — Disposal only; a later date makes the Date line a range. */
+  /** YYYY-MM-DD — Disposal end date or next-day Transfer date. */
   dropoffDate?: string | null;
   pickups: readonly TripStop[];
   dropoffs: readonly TripStop[];
@@ -257,7 +295,7 @@ function cardStopLines(prefix: 'PU' | 'DO', stops: readonly TripStop[]): string[
  *
  *    Alphard Transfer
  *    Date: 30 Sep 2026
- *    Time: 1405hrs                (Disposal: "Time: 1405hrs – 1800hrs")
+ *    Time: 1405hrs                (with an end time: "Time: 1405hrs – 1800hrs")
  *
  *    PU: SIN T3 SQ321
  *    DO: 10 Bayfront Ave
@@ -275,12 +313,12 @@ export function formatJobCard(c: JobCardInput): string {
       + (c.serviceType === 'DISPOSAL' && c.malaysiaDestination ? ` (Malaysia — ${MALAYSIA_DESTINATION_LABEL[c.malaysiaDestination]})` : '')
       + (c.peakEvent ? ' · Peak Event' : ''),
     ...(() => {
-      const disposal = c.serviceType === 'DISPOSAL' && c.dropoffTime;
-      // Multi-day Disposal: "Date: 26 Sep 2026 – 27 Sep 2026" / "Time: 2200hrs – 0200hrs".
-      if (disposal && c.dropoffDate && c.dropoffDate > c.pickupDate) {
+      const hasDropoffTime = Boolean(c.dropoffTime);
+      // A multi-day span shows the date range before its time range.
+      if (hasDropoffTime && c.dropoffDate && c.dropoffDate > c.pickupDate) {
         return [`Date: ${formatJobDate(c.pickupDate)} – ${formatJobDate(c.dropoffDate)}`, `Time: ${formatHrs(c.pickupTime)} – ${formatHrs(c.dropoffTime!)}`];
       }
-      return [`Date: ${formatJobDate(c.pickupDate)}`, `Time: ${formatTimeRange(c.pickupTime, disposal ? c.dropoffTime : null)}`];
+      return [`Date: ${formatJobDate(c.pickupDate)}`, `Time: ${formatTimeRange(c.pickupTime, c.dropoffTime)}`];
     })(),
     '',
     ...cardStopLines('PU', c.pickups),
@@ -369,7 +407,7 @@ const DROPOFF_TIME_LINE_RE = /^Dropoff time: (([01]\d|2[0-3]):[0-5]\d)$/;
 const GUEST_NAME_LINE_RE = /^Guest name: (.+)$/;
 const GUEST_PHONE_LINE_RE = /^Guest phone: (\+?[0-9]{7,20})$/;
 const SERVICE_TYPE_LINE_RE = /^Service type: (Disposal|Transfer)$/;
-const JOB_CODE_LINE_RE = /^Job code: (L?\d{8,9})$/;
+const JOB_CODE_LINE_RE = /^Job code: ((?:[0-9A-V]{6}|L?\d{8,9}))$/;
 const CHAUFFEUR_ONLY_LINE_RE = /^Chauffeur-only: (Yes|No)$/;
 const MALAYSIA_LINE_RE = /^Malaysia disposal: (Johor Bahru|Malacca|Kuala Lumpur|Others)$/;
 const BOOSTER_LINE_RE = /^Booster seats: (\d{1,2})$/;
@@ -511,11 +549,10 @@ export function pickupInstant(ymd: string, time: string): Date | null {
   return new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), t[0], t[1]) - SGT_OFFSET_MS);
 }
 
-/** When the 24h auto-complete clock starts: a Disposal's dropoff (on
- *  `dropoffDate`, the booking's end_date — else the pickup day), a Transfer's
- *  pickup. A Disposal without a dropoff time falls back to its pickup. */
+/** When the 24h auto-complete clock starts: the recorded dropoff when present,
+ *  else the pickup. `dropoffDate` is the booking's end_date. */
 export function autoCompleteFrom(p: Pick<ParsedLimousineJob,'serviceType' | 'pickupTime' | 'dropoffTime'>, pickupDate: string, dropoffDate?: string | null): Date | null {
-  if (p.serviceType === 'DISPOSAL' && p.dropoffTime) return pickupInstant(dropoffDate || pickupDate, p.dropoffTime);
+  if (p.dropoffTime) return pickupInstant(dropoffDate || pickupDate, p.dropoffTime);
   return p.pickupTime ? pickupInstant(pickupDate, p.pickupTime) : null;
 }
 

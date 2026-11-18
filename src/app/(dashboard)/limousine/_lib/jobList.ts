@@ -4,6 +4,7 @@ import { formatHrs, formatJobDate } from '@/lib/limousineTrip';
 
 export interface JobRow {
   id: string;
+  jobCode?: string | null;
   company: string;
   /** YYYY-MM-DD */
   date: string;
@@ -32,12 +33,13 @@ export function companyOfCustomerName(customerName: string): string {
   return /\(([^()]+)\)\s*$/.exec(customerName)?.[1].trim() || customerName.trim();
 }
 
-/** Every whitespace-separated term must appear in the company, the date
- *  ("30 Sep 2026" or "2026-09-30") or the time ("1405hrs" / "1405" / "14:05"). */
+/** Every whitespace-separated term must appear in the job code, company, date
+ *  ("30 Sep 2026" or "2026-09-30") or time ("1405hrs" / "1405" / "14:05"). */
 export function jobRowMatches(row: JobRow, query: string): boolean {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
   const haystack = [
+    row.jobCode, row.jobCode ? `#${row.jobCode}` : '',
     row.company, formatJobDate(row.date), row.date,
     ...(row.dropoffDate && row.dropoffDate !== row.date ? [formatJobDate(row.dropoffDate), row.dropoffDate] : []),
     ...[row.time, row.dropoffTime].flatMap((t) => (t ? [formatHrs(t), t] : [])),

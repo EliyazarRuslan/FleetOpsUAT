@@ -50,7 +50,7 @@ export default function JobTypeFields({ value, onChange, malaysiaVehicleTypes }:
         <span id="lj-job-type" className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-charcoal)]">
           Job type
         </span>
-        <span className="text-xs text-neutral-500">Optional — the job becomes Assigned once every field is filled.</span>
+        <span className="text-xs text-neutral-500">Status become Assigned when fully filled.</span>
         <div role="radiogroup" aria-labelledby="lj-job-type" className="inline-flex h-9 w-fit overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
           {JOB_TYPES.map((opt, i) => (
             <button key={opt} type="button" role="radio" aria-checked={value.jobType === opt} onClick={() => onChange({ jobType: opt })} className={segmentClass(value.jobType === opt, i)}>

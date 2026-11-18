@@ -26,7 +26,7 @@ export default function JobListControls({ idPrefix, value, onChange, showStatus 
   return (
     <div className="mt-3 flex flex-wrap items-end gap-3">
       <Input id={`${idPrefix}-search`} className="min-w-0 flex-1 basis-60" label="Search" type="search" autoComplete="off" value={value.search}
-        onChange={(e) => onChange({ ...value, search: e.target.value })} placeholder="Company, date (30 Sep) or time (1405)" />
+        onChange={(e) => onChange({ ...value, search: e.target.value })} placeholder="Company, job ID, date or time" />
       {showStatus && <Select id={`${idPrefix}-status`} className="w-40" label="Status" options={JOB_STATUS_FILTER_OPTIONS} value={value.status}
         onChange={(e) => onChange({ ...value, status: e.target.value as JobStatusFilter })} />}
       <Select id={`${idPrefix}-sort`} className="w-44" label="Sort by" options={JOB_SORT_OPTIONS} value={value.sort}

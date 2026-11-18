@@ -7,7 +7,6 @@ import { RATE_TAB_LABEL_MAX, type RateTabKey } from '@/lib/limousineRates';
 
 export const RATE_TABS_QUERY_KEY = ['limousine-rate-tabs'];
 
-/** A Rates tab's heading — its (shared) name, renamable in place. */
 export default function RateTabTitle({ tabKey, label, headingId }: { tabKey: RateTabKey; label: string; headingId: string }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);

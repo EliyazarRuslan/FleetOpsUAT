@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   composeBookingNotes, formatAirportDetail, formatGuestLines, formatJobTypeLines, isAirportDetailReady, formatPickupTimeLine, formatStopLines, formatTripLine,
   formatServiceTypeLine, guestOf, jobTypeSummaryOf, pickupTimeOf, sameOptionName, serviceTypeOf, tripLinesOf,
-  formatHrs, formatJobCard, formatJobCodeLine, hhmmToTime, jobCodeDatePrefix, jobCodeOf, nextJobCode, parseLimousineNotes, limousineJobStatus, pickupInstant, isAutoCompleteDue,
-  dropoffTimeOf, formatDropoffTimeLine, formatTimeRange, formatChauffeurOnlyLine, minutesBetween, formatMalaysiaLine, isMalaysiaVehicleType, formatAdditionalItemLines, isLargeCoach, PEAK_EVENT_LINE, LIMOUSINE_CODE_PREFIX, JOB_CODE_RE,
+  formatHrs, formatJobCard, formatJobCodeLine, hhmmToTime, jobCodeDatePrefix, jobCodeOf, nextJobCode, limousineJobIdDatePrefix, nextLimousineJobId, parseLimousineNotes, limousineJobStatus, pickupInstant, isAutoCompleteDue,
+  dropoffTimeOf, formatDropoffTimeLine, formatTimeRange, formatChauffeurOnlyLine, minutesBetween, formatMalaysiaLine, isMalaysiaVehicleType, formatAdditionalItemLines, isLargeCoach, PEAK_EVENT_LINE, LIMOUSINE_CODE_PREFIX, JOB_CODE_RE, transferDropoffDate,
 } from './limousineTrip';
 
 describe('dropoff time (Disposal)', () => {
@@ -27,10 +27,27 @@ describe('dropoff time (Disposal)', () => {
     expect(minutesBetween('2026-09-26', '22:00', '2026-09-27', '02:00')).toBe(240);
     expect(minutesBetween('2026-09-26', '12:00', '2026-09-26', '11:00')).toBeLessThan(0);
   });
-  it('puts the range on a Disposal job card only', () => {
+  it('puts the range on a job card when it has a dropoff time', () => {
     const base = { vehicleType: 'V-class', pickupDate: '2026-09-26', pickupTime: '12:34', dropoffTime: '18:00', pickups: [{ locationType: 'NON_AIRPORT' as const, detail: 'A' }], dropoffs: [{ locationType: 'NON_AIRPORT' as const, detail: 'B' }], jobCode: '26092601' };
     expect(formatJobCard({ ...base, serviceType: 'DISPOSAL' }).split('\n')[2]).toBe('Time: 1234hrs – 1800hrs');
-    expect(formatJobCard({ ...base, serviceType: 'TRANSFER' }).split('\n')[2]).toBe('Time: 1234hrs');
+    expect(formatJobCard({ ...base, serviceType: 'TRANSFER' }).split('\n')[2]).toBe('Time: 1234hrs – 1800hrs');
+    expect(formatJobCard({ ...base, serviceType: 'TRANSFER', dropoffTime: null }).split('\n')[2]).toBe('Time: 1234hrs');
+  });
+});
+
+describe('Transfer dropoff time', () => {
+  it('stores the optional dropoff time and derives a next-day date for an overnight transfer', () => {
+    const notes = composeBookingNotes([
+      formatServiceTypeLine('TRANSFER'),
+      formatPickupTimeLine('22:00'),
+      formatDropoffTimeLine('02:00'),
+      ...formatStopLines('PICKUP', [{ locationType: 'NON_AIRPORT', detail: 'A' }]),
+    ], undefined);
+    expect(parseLimousineNotes(notes)).toMatchObject({ serviceType: 'TRANSFER', pickupTime: '22:00', dropoffTime: '02:00' });
+    expect(transferDropoffDate('2026-10-14', '22:00', '02:00')).toBe('2026-10-15');
+    expect(transferDropoffDate('2026-10-14', '09:00', '12:00')).toBe('2026-10-14');
+    expect(transferDropoffDate('2026-10-14', '09:00', '09:00')).toBe('2026-10-15');
+    expect(formatTimeRange('22:00', '02:00', { pickupDate: '2026-10-14', dropoffDate: '2026-10-15' })).toBe('2200hrs – 15 Oct 2026 0200hrs');
   });
 });
 
@@ -117,6 +134,11 @@ describe('limousineJobStatus', () => {
     expect(limousineJobStatus('PENDING', notes, '2026-09-30', new Date('2026-10-01T06:04:59Z'), null)).toBe('ASSIGNED');
     expect(limousineJobStatus('PENDING', notes, '2026-09-30', new Date('2026-10-01T06:05:00Z'), null)).toBe('COMPLETED');
   });
+  it('auto-completes a Transfer 24h after its recorded dropoff', () => {
+    const notes = composeBookingNotes([formatServiceTypeLine('TRANSFER'), formatPickupTimeLine('22:00'), formatDropoffTimeLine('02:00'), ...trip, ...formatJobTypeLines('OUTSOURCE', { sourceName: 'ABC', vehicleType: 'Sedan' })], undefined);
+    expect(limousineJobStatus('PENDING', notes, '2026-09-30', new Date('2026-10-01T17:59:59Z'), '2026-10-01')).toBe('ASSIGNED');
+    expect(limousineJobStatus('PENDING', notes, '2026-09-30', new Date('2026-10-01T18:00:00Z'), '2026-10-01')).toBe('COMPLETED');
+  });
   it('auto-completes a Disposal 24h after its dropoff (on the dropoff date)', () => {
     const notes = composeBookingNotes([formatServiceTypeLine('DISPOSAL'), formatPickupTimeLine('09:00'), formatDropoffTimeLine('18:00'), ...trip, ...formatJobTypeLines('OUTSOURCE', { sourceName: 'ABC', vehicleType: 'Sedan' })], undefined);
     // Dropoff 2 Oct 1800 SGT = 1000Z; due 3 Oct 1000Z — not 24h after the 30 Sep pickup.
@@ -179,6 +201,18 @@ describe('job card', () => {
     expect(nextJobCode('300926', [])).toBe('30092601');
     expect(nextJobCode('300926', ['30092601', '30092603', '29092609'])).toBe('30092604');
     expect(nextJobCode('300926', ['30092699'])).toBe('300926100');
+  });
+  it('creates six-character radix-32 IDs from Singapore YYMMDD and the daily sequence', () => {
+    expect(limousineJobIdDatePrefix(new Date('2026-09-30T10:00:00Z'))).toBe('260930');
+    expect(limousineJobIdDatePrefix(new Date('2026-09-30T17:30:00Z'))).toBe('261001');
+    expect(nextLimousineJobId('261106', [])).toBe('7P0AAH');
+    expect(nextLimousineJobId('261106', ['7P0AAH', '7P0AAJ', 'L06112601'])).toBe('7P0AAK');
+    expect(nextLimousineJobId('000101', [])).toBe('0032K9');
+    expect(() => nextLimousineJobId('991231', ['TH9VVV'])).toThrow('Daily limousine job ID limit reached (999)');
+    expect(JOB_CODE_RE.test('7P0AAH')).toBe(true);
+    expect(JOB_CODE_RE.test('L06112601')).toBe(true);
+    expect(JOB_CODE_RE.test('C06112601')).toBe(false);
+    expect(jobCodeOf(formatJobCodeLine('7P0AAH'))).toBe('7P0AAH');
   });
   it('Limousine codes start with L (Chauffeur with C); codes saved before the L still read', () => {
     const prefix = `${LIMOUSINE_CODE_PREFIX}${jobCodeDatePrefix(new Date('2026-10-05T04:00:00Z'))}`;

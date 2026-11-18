@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import HoldToConfirmButton from '@/components/ui/HoldToConfirmButton';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -15,7 +15,7 @@ import {
 } from '@/lib/chauffeurJobs';
 import { companyOfCustomerName, jobRowMatches, jobRowStatusMatches, sortJobRows, type JobRow } from '../_lib/jobList';
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './JobListControls';
-import CustomerAccountField,{ type CustomerAccount } from './CustomerAccountField';
+import CustomerAccountField, { accountDisplayName, type CustomerAccount } from './CustomerAccountField';
 import JobChargesPanel from './JobChargesPanel';
 import OptionPickerField from './OptionPickerField';
 
@@ -42,27 +42,18 @@ interface FormState { accountText: string; account: CustomerAccount | null; cust
 const emptyForm: FormState = { accountText: '', account: null, customerName: '', customerPhone: '', jobDate: '', startTime: '', endTime: '', driverName: '', location: '', enteringMalaysia: false, notes: '' };
 /** Prefill from a saved job; the account is re-linked by id (null if it no longer exists). */
 const formOf = (j: ChauffeurJob, account: CustomerAccount | null): FormState => ({
-  accountText: account?.company_name ?? j.accountName, account, customerName: j.customerName, customerPhone: j.customerPhone,
+  accountText: account ? accountDisplayName(account) : j.accountName, account, customerName: j.customerName, customerPhone: j.customerPhone,
   jobDate: j.jobDate, startTime: j.startTime.replace(':', ''), endTime: j.endTime.replace(':', ''),
   driverName: j.driverName, location: j.location, enteringMalaysia: j.enteringMalaysia, notes: j.notes,
 });
 
 /** The New / Edit Chauffeur Job form. */
-function ChauffeurJobForm({ editing, editingAccount, onDone, onCreateAccount, linkAccount }: {
-  editing?: ChauffeurJob; editingAccount?: CustomerAccount | null; onDone?: (message: string) => void; onCreateAccount: (companyName: string) => void;
-  /** An account just created from this form's not-in-record prompt — selected when it arrives. */
-  linkAccount?: CustomerAccount | null;
+function ChauffeurJobForm({ editing, editingAccount, onDone }: {
+  editing?: ChauffeurJob; editingAccount?: CustomerAccount | null; onDone?: (message: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => (editing ? formOf(editing, editingAccount ?? null) : emptyForm));
-  // Link a newly created account the moment it is handed back (adjust state on prop change).
-  const [linkedSeen, setLinkedSeen] = useState(linkAccount ?? null);
-  if (linkAccount && linkAccount !== linkedSeen) {
-    setLinkedSeen(linkAccount);
-    setForm((f) => ({ ...f, account: linkAccount, accountText: linkAccount.company_name }));
-  }
   const [message, setMessage] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (patch: Partial<FormState>) => { setForm((f) => ({ ...f, ...patch })); setMessage(''); };
 
   const start = hhmmToTime(form.startTime);
@@ -84,7 +75,7 @@ function ChauffeurJobForm({ editing, editingAccount, onDone, onCreateAccount, li
   });
   const remove = useMutation({
     mutationFn: async () => readJson(await fetch(`/api/chauffeur-jobs/${editing!.id}`, { method: 'DELETE' })),
-    onSuccess: async () => { setConfirmDelete(false); await queryClient.invalidateQueries({ queryKey: QUERY_KEY }); onDone?.(`Chauffeur job #${editing!.jobCode} deleted.`); },
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: QUERY_KEY }); onDone?.(`Chauffeur job #${editing!.jobCode} deleted.`); },
   });
   // Unassign — blank the saved driver; the job reads Unassigned until one is set again.
   const unassign = useMutation({
@@ -113,12 +104,12 @@ function ChauffeurJobForm({ editing, editingAccount, onDone, onCreateAccount, li
             {!completed && <>
               <Button type="button" variant="outline" disabled={!editing.driverName || unassign.isSuccess} loading={unassign.isPending}
                 title={editing.driverName && !unassign.isSuccess ? 'Clear the driver — the job becomes Unassigned' : 'Already unassigned'} onClick={() => unassign.mutate()}>Unassign</Button>
-              <Button type="button" variant="danger" onClick={() => setConfirmDelete(true)}>Delete job</Button>
+              <HoldToConfirmButton onConfirm={() => remove.mutate()} loading={remove.isPending} />
             </>}
           </div>
         </div>
       )}
-      <div className="sm:col-span-2"><CustomerAccountField text={form.accountText} onTextChange={(t) => set({ accountText: t })} selected={form.account} onSelect={(a) => set({ account: a })} onCreateAccount={onCreateAccount} /></div>
+      <div className="sm:col-span-2"><CustomerAccountField text={form.accountText} onTextChange={(t) => set({ accountText: t })} selected={form.account} onSelect={(a) => set({ account: a })} /></div>
       {editing && !editingAccount && !form.account && <p className="sm:col-span-2 text-xs text-[var(--color-warning)]">The saved account ({editing.accountName || 'none'}) was not found — select the customer account again.</p>}
       <Input id="cj-customer-name" label="Customer name" maxLength={200} autoComplete="off" value={form.customerName} onChange={(e) => set({ customerName: e.target.value })} placeholder="" />
       <Input id="cj-customer-phone" label="Customer phone No." type="tel" inputMode="tel" autoComplete="off" value={form.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} placeholder="" />
@@ -151,10 +142,6 @@ function ChauffeurJobForm({ editing, editingAccount, onDone, onCreateAccount, li
         </div>
       )}
       {(message || error) && <p role="status" className={`sm:col-span-2 text-xs ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error?.message ?? message}</p>}
-      {editing && (
-        <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} onConfirm={() => remove.mutate()} loading={remove.isPending} variant="danger"
-          title={`Delete chauffeur job #${editing.jobCode}?`} description="The job and its charges are removed permanently." confirmLabel="Delete job" />
-      )}
     </form>
   );
 }
@@ -189,13 +176,14 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
   const accounts = useQuery<{ data: CustomerAccount[] }>({ queryKey: ['limousine-accounts'], queryFn: async () => readJson(await fetch('/api/limousine/accounts')) });
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const toggleDetails = (id: string) => setExpanded((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  const companyById = new Map((accounts.data?.data ?? []).map((a) => [a.id, a.company_name]));
+  const companyById = new Map((accounts.data?.data ?? []).map((a) => [a.id, a.account_code ?? a.company_name]));
   const now = new Date();
   const inView = (jobs.data?.data ?? []).filter((j) => (chauffeurJobStatus(j, now) === 'COMPLETED') === (view === 'completed'));
   const byId = new Map(inView.map((j) => [j.id, j]));
   // As a Limousine JobRow, so Search / Status / Sort by behave the same on both.
   const rows: JobRow[] = inView.map((j) => ({
     id: j.id,
+    jobCode: j.jobCode,
     // The company only, as on Limousine — the live account's, else from the saved "Person (Company)".
     company: companyById.get(j.accountId) || companyOfCustomerName(j.accountName),
     date: j.jobDate, time: j.startTime, dropoffTime: j.endTime, dropoffDate: chauffeurEndDate(j.jobDate, j.startTime, j.endTime),
@@ -225,7 +213,7 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
             return (
               <li key={j.id} className="px-5 py-2.5">
                 <div className="flex items-center gap-3">
-                  <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{company}</span><span className="text-neutral-500"> · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
+                  <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
                   <StatusBadge status={STATUS_LABEL[status]} tone={STATUS_TONE[status]} size="sm" />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
@@ -236,7 +224,7 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
                 {open && <ChauffeurJobDetails job={j} id={detailsId} />}
                 {chargesOpen && (
                   <JobChargesPanel jobId={j.id} fare={null} chargesUrl={`/api/chauffeur-jobs/${j.id}/charges`}
-                    chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia }} />
+                    chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia, accountId: j.accountId }} />
                 )}
               </li>
             );
@@ -252,16 +240,16 @@ const TITLES: Record<ChauffeurJobsView, string> = { new: 'New Chauffeur Job', ed
 /** One Chauffeur panel. The edit job is held by the page (as on Limousine), so an
  *  open edit survives switching tabs: lists call onEdit, the 'edit' view gets
  *  editing + onDone. */
-export default function ChauffeurJobsTab({ view, onCreateAccount, linkAccount, editing, editingAccount, onEdit, onDone, message, filters, onFiltersChange }: {
-  view: ChauffeurJobsView; onCreateAccount: (companyName: string) => void; linkAccount?: CustomerAccount | null;
+export default function ChauffeurJobsTab({ view, editing, editingAccount, onEdit, onDone, message, filters, onFiltersChange }: {
+  view: ChauffeurJobsView;
   editing?: ChauffeurJob; editingAccount?: CustomerAccount | null; onEdit?: (job: ChauffeurJob) => void; onDone?: (message: string) => void; message?: string;
   /** Lists only — Search / Status / Sort by, held by the page so they survive tab switches. */
   filters?: JobListFilters; onFiltersChange?: (next: JobListFilters) => void;
 }) {
   const headingId = `cj-${view}-heading`;
   const isList = view === 'existing' || view === 'completed';
-  const body = view === 'new' ? <div className="p-5"><ChauffeurJobForm onCreateAccount={onCreateAccount} linkAccount={linkAccount} /></div>
-    : view === 'edit' ? (editing && <div className="p-5"><ChauffeurJobForm editing={editing} editingAccount={editingAccount} onDone={onDone} onCreateAccount={onCreateAccount} linkAccount={linkAccount} /></div>)
+  const body = view === 'new' ? <div className="p-5"><ChauffeurJobForm /></div>
+    : view === 'edit' ? (editing && <div className="p-5"><ChauffeurJobForm editing={editing} editingAccount={editingAccount} onDone={onDone} /></div>)
     : <ChauffeurJobList view={view} onEdit={(j) => onEdit?.(j)} message={message} filters={filters ?? DEFAULT_JOB_LIST_FILTERS} />;
   return (
     <section className="card overflow-hidden p-0" aria-labelledby={headingId}>

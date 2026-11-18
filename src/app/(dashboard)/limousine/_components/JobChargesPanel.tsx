@@ -12,10 +12,11 @@ import {
   MAX_CHARGE_LINES, totalCents, type ChargeLine, type ChargeType,
 } from '@/lib/limousineCharges';
 import {
-  CALCULATED_CHARGE_TYPES, calculateFare, centsToAmount, rateKeyOf,
+  CALCULATED_CHARGE_TYPES, calculateFare, centsToAmount,
   type FareInput, type FareLine, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
   type AdditionalCharge, withAdditionalItems, calculateChauffeurFare, type ChauffeurRates, ADDITIONAL_CHARGE_CODES,
 } from '@/lib/limousineRates';
+import { mergeAccountMasterAdditionalCharges, mergeAccountMasterChauffeurRates, mergeAccountMasterMalaysiaRates, mergeAccountMasterVehicleRates, type AccountMasterRatePeriod } from '@/lib/limousineAccountRates';
 import { noAdditionalItems } from '@/lib/limousineTrip';
 import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
 import { GENERAL_RATES_QUERY_KEY } from './GeneralRatesPanel';
@@ -36,15 +37,16 @@ const newDraft = (chargeType: ChargeType = 'BASE_FARE'): ChargeDraft => ({
 
 /** What the fare calculation needs from the job (vehicle type + trip facts); null
  *  for a booking without a service type. */
-export type JobFareFacts = (FareInput & { vehicleType: string }) | null;
+export type JobFareFacts = (FareInput & { vehicleType: string; accountId?: string }) | null;
 
 interface RatesResponse { data: { vehicleType: string; values: RateValues }[] }
+interface MasterRatesResponse { success: boolean; data: AccountMasterRatePeriod | null }
 
 /** Job charges panel — opened under an Existing jobs row. The base fare, extra
  *  locations and midnight surcharge are calculated from the Rates matrix; other
  *  charges (parking, ERP…) are added by hand. Saved with Save charges. */
 /** A chauffeur job's pricing facts: its start → end and the Entering Malaysia Yes/No. */
-export interface ChauffeurFareFacts { input: FareInput; enteringMalaysia: boolean }
+export interface ChauffeurFareFacts { input: FareInput; enteringMalaysia: boolean; accountId?: string }
 
 interface JobChargesPanelProps {
   jobId: string;
@@ -87,6 +89,22 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
 
   // A Peak Event Period job is priced from the Peak Event rates matrix.
   const rateSet: RateSet = fare?.peakEvent ? 'peak' : 'standard';
+  const accountId = fare?.accountId ?? chauffeur?.accountId;
+  const masterAccountId = accountId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)
+    ? accountId
+    : undefined;
+  const serviceDate = fare?.pickupDate ?? chauffeur?.input.pickupDate;
+  const hasMasterRateLookup = Boolean(masterAccountId && serviceDate);
+  const masterRates = useQuery<MasterRatesResponse>({
+    queryKey: ['limousine-account-master-rates-effective', masterAccountId, serviceDate],
+    queryFn: async () => {
+      const response = await fetch(`/api/limousine/accounts/${encodeURIComponent(masterAccountId!)}/master-rates?date=${encodeURIComponent(serviceDate!)}`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Unable to load Master contract rates');
+      return result;
+    },
+    enabled: hasMasterRateLookup,
+  });
   const rates = useQuery<RatesResponse>({
     queryKey: ['limousine-rates', rateSet],
     queryFn: async () => {
@@ -108,7 +126,7 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
       if (!res.ok || !json.success) throw new Error(json.error || 'Unable to load general rates');
       return json;
     },
-    enabled: malaysia || Boolean(chauffeur),
+    enabled: malaysia || Boolean(chauffeur) || Boolean(accountId),
   });
   // Chauffeur jobs: weekends + public holidays (Admin → Public Holidays) are their own band all day.
   const holidays = useQuery<{ data: { date: string }[] }>({
@@ -132,7 +150,7 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
       if (!res.ok || !json.success) throw new Error(json.error || 'Unable to load additional charges');
       return json;
     },
-    enabled: hasItems || Boolean(chauffeur?.enteringMalaysia),
+    enabled: hasItems || Boolean(chauffeur?.enteringMalaysia) || Boolean(accountId),
   });
 
   const peakTag = fare?.peakEvent ? ' Peak Event' : '';
@@ -142,25 +160,31 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
   const baseCalc: FareResult | null = (() => {
     // A Chauffeur job: hourly bands from Rates → Chauffeur (+ Entering Malaysia).
     if (chauffeur) {
+      if (masterRates.isError) return { ok: false, error: masterRates.error.message };
       if (generalRates.isError) return { ok: false, error: generalRates.error.message };
       if (holidays.isError) return { ok: false, error: holidays.error.message };
       if (chauffeur.enteringMalaysia && additional.isError) return { ok: false, error: additional.error.message };
-      if (!generalRates.data || !holidays.data || (chauffeur.enteringMalaysia && !additional.data)) return null;
-      const entering = additional.data?.data.find((c) => c.code === ADDITIONAL_CHARGE_CODES.CHAUFFEUR_ENTERING_MALAYSIA);
-      return calculateChauffeurFare(chauffeur.input, generalRates.data.data.chauffeur, new Set(holidays.data.data.map((h) => h.date)), {
+      if (!generalRates.data || !holidays.data || (hasMasterRateLookup && !masterRates.data) || (chauffeur.enteringMalaysia && !additional.data)) return null;
+      const master = masterRates.data?.data ?? null;
+      const charges = mergeAccountMasterAdditionalCharges(additional.data?.data ?? [], master?.additionalCharges);
+      const entering = charges.find((c) => c.code === ADDITIONAL_CHARGE_CODES.CHAUFFEUR_ENTERING_MALAYSIA);
+      const chauffeurRates = mergeAccountMasterChauffeurRates(generalRates.data.data.chauffeur, master?.chauffeur);
+      return calculateChauffeurFare(chauffeur.input, chauffeurRates, new Set(holidays.data.data.map((h) => h.date)), {
         enteringMalaysia: chauffeur.enteringMalaysia, enteringMalaysiaCents: entering ? amountToCents(entering.charge) : null,
       });
     }
     if (!fare) return null;
     if (!fare.vehicleType.trim()) return { ok: false, error: 'No vehicle type on this job — set it in Edit Details → Job type.' };
+    if (masterRates.isError) return { ok: false, error: masterRates.error.message };
     if (rates.isError) return { ok: false, error: rates.error.message };
-    if (!rates.data) return null;
-    const row = rates.data.data.find((r) => rateKeyOf(r.vehicleType) === rateKeyOf(fare.vehicleType));
+    if (!rates.data || (hasMasterRateLookup && !masterRates.data)) return null;
+    const master = masterRates.data?.data ?? null;
+    const row = mergeAccountMasterVehicleRates(fare.vehicleType, rates.data.data, master?.[rateSet]);
     if (!row) return { ok: false, error: `No row for “${fare.vehicleType}” in the ${fare.peakEvent ? 'Peak Event rates' : 'Rates'} matrix.` };
     if (malaysia) {
       if (generalRates.isError) return { ok: false, error: generalRates.error.message };
       if (!generalRates.data) return null;
-      return calculateFare(fare, row.values, { malaysiaRates: generalRates.data.data.malaysia });
+      return calculateFare(fare, row.values, { malaysiaRates: mergeAccountMasterMalaysiaRates(generalRates.data.data.malaysia, master?.malaysia) });
     }
     return calculateFare(fare, row.values);
   })();
@@ -170,7 +194,8 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
     if (!baseCalc || !baseCalc.ok || !hasItems || !fare) return baseCalc;
     if (additional.isError) return { ok: false, error: additional.error.message };
     if (!additional.data) return null;
-    return withAdditionalItems(baseCalc, items, fare.vehicleType, additional.data.data);
+    if (hasMasterRateLookup && !masterRates.data) return null;
+    return withAdditionalItems(baseCalc, items, fare.vehicleType, mergeAccountMasterAdditionalCharges(additional.data.data, masterRates.data?.data?.additionalCharges));
   })();
 
   const charges = useQuery<ChargesResponse>({

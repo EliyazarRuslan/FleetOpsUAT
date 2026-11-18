@@ -6,7 +6,8 @@ import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 import {
   composeBookingNotes, minutesBetween, GUEST_NAME_MAX, GUEST_PHONE_RE, JOB_TYPES, MAX_STOPS_PER_LEG, OPTION_NAME_MAX, PICKUP_TIME_RE,
-  VEHICLE_NAME_MAX, SERVICE_TYPES, formatJobCodeLine, jobCodeDatePrefix, jobCodeOf, nextJobCode, LIMOUSINE_CODE_PREFIX,
+  VEHICLE_NAME_MAX, SERVICE_TYPES, formatJobCodeLine, limousineJobIdDatePrefix, jobCodeOf, nextLimousineJobId,
+  transferDropoffDate,
 } from '@/lib/limousineTrip';
 import { additionalItemsShape, limousineHeaderLines, malaysiaDestinationSchema, malaysiaRuleError, optionName, tripStopSchema } from '@/server/limousineJobs';
 
@@ -50,8 +51,8 @@ const createSchema = z.object({
   endDate: z.string().min(1).optional(),
   pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pickup date must be YYYY-MM-DD').optional(),
   pickupTime: z.string().regex(PICKUP_TIME_RE, 'Pickup time must be HH:MM').optional(),
-  // Disposal jobs also carry a dropoff date + time (ignored for Transfer);
-  // the date is stored as the booking's end_date.
+  // Disposal jobs carry a dropoff date + time. Transfer jobs derive the
+  // dropoff date from the pickup date and optional dropoff time.
   dropoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Dropoff date must be YYYY-MM-DD').optional(),
   dropoffTime: z.string().regex(PICKUP_TIME_RE, 'Dropoff time must be HH:MM').optional(),
   // Limousine guest (the passenger, not the account holder). One line each —
@@ -97,6 +98,9 @@ const createSchema = z.object({
   (b) => b.serviceType !== 'DISPOSAL' || !b.pickups || !b.pickupDate || !b.pickupTime || !b.dropoffDate || !b.dropoffTime
     || minutesBetween(b.pickupDate, b.pickupTime, b.dropoffDate, b.dropoffTime) > 0,
   { message: 'The end must be after the start' },
+).refine(
+  (b) => !b.dropoffTime || b.serviceType !== 'TRANSFER' || !b.pickups || Boolean(b.pickupDate && b.pickupTime),
+  { message: 'Transfer dropoff time needs a pickup date and time' },
 ).superRefine((b, ctx) => {
   const error = malaysiaRuleError(b);
   if (error) ctx.addIssue({ code: 'custom', message: error });
@@ -122,7 +126,13 @@ export async function POST(request: NextRequest) {
     // A pickup is a same-day job: the pickup date fills both ends of the range.
     const startDate = pickupDate ?? parsed.data.startDate!;
     // …except a Disposal, which ends on its dropoff date.
-    const endDate = (parsed.data.serviceType === 'DISPOSAL' && parsed.data.dropoffDate) || pickupDate || parsed.data.endDate!;
+    const transferEndDate = parsed.data.serviceType === 'TRANSFER' && parsed.data.dropoffTime && pickups
+      ? transferDropoffDate(pickupDate!, parsed.data.pickupTime!, parsed.data.dropoffTime)
+      : null;
+    const endDate = (parsed.data.serviceType === 'DISPOSAL' && parsed.data.dropoffDate)
+      || transferEndDate
+      || pickupDate
+      || parsed.data.endDate!;
     // bookings has no time column — the pickup time and trip legs lead the notes.
     const header = limousineHeaderLines(parsed.data);
     // Compute total
@@ -152,9 +162,9 @@ export async function POST(request: NextRequest) {
     let bookingId: unknown;
     let jobCode: string | null = null;
     if (pickups && dropoffs) {
-      // Limousine job — issue the day's next job code (DDMMYY + running no.).
+      // Limousine job IDs encode YYMMDD + the day's 001–999 sequence in radix 32.
       // The app lock serialises concurrent creates so no two get the same number.
-      const prefix = `${LIMOUSINE_CODE_PREFIX}${jobCodeDatePrefix(new Date())}`;
+      const datePrefix = limousineJobIdDatePrefix(new Date());
       const tx = new sql.Transaction(pool);
       await tx.begin();
       try {
@@ -164,9 +174,8 @@ export async function POST(request: NextRequest) {
           IF @lock < 0 THROW 50001, 'Could not reserve a job code — try again', 1;
         `);
         const issued = await new sql.Request(tx)
-          .input('like', sql.NVarChar(40), `%Job code: ${prefix}%`)
-          .query<{ notes: string | null }>(`SELECT notes FROM bookings WHERE notes LIKE @like`);
-        jobCode = nextJobCode(prefix, issued.recordset.flatMap((r) => jobCodeOf(r.notes) ?? []));
+          .query<{ notes: string | null }>(`SELECT notes FROM bookings WHERE notes LIKE N'%Job code: ______%'`);
+        jobCode = nextLimousineJobId(datePrefix, issued.recordset.flatMap((r) => jobCodeOf(r.notes) ?? []));
         const inserted = await insertBooking(new sql.Request(tx), composeBookingNotes([formatJobCodeLine(jobCode), ...header], parsed.data.notes));
         bookingId = inserted.recordset[0]?.id;
         await tx.commit();

@@ -68,7 +68,7 @@ export default function AdditionalChargesTable({ scope = 'other' }: { scope?: 'c
 
   const startEdit = (row: AdditionalCharge) => { setDraft({ id: row.id, item: row.item, charge: row.charge, description: row.description }); setMessage(''); save.reset(); };
   const editRow = (d: Draft) => (
-    <tr key={d.id ?? 'new'} className="bg-[color-mix(in_srgb,var(--color-primary)_8%,white)]">
+    <tr key={d.id ?? 'new'} className="bg-[var(--color-limousine-gold-wash)]">
       <td className={TD}>
         <label htmlFor="lj-addl-item" className="sr-only">Item</label>
         <input id="lj-addl-item" autoFocus maxLength={ADDITIONAL_ITEM_MAX} value={d.item} placeholder="e.g. Child seat" onChange={(e) => setDraft({ ...d, item: e.target.value })} className={`${FIELD} border-neutral-200 font-semibold`} />

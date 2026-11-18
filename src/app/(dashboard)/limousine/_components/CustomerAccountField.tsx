@@ -2,16 +2,20 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
 import { useDebounced } from '@/hooks/useDebounced';
 
 export interface CustomerAccount {
   id: string;
+  account_code?: string | null;
   prefix: string;
   first_name: string;
   last_name: string;
   company_name: string;
   account_email: string;
+  cellular_phone?: string;
+  address?: string;
+  postal_code?: string;
+  persons_in_charge?: { prefix: string; first_name: string; last_name: string; email: string; phone: string }[];
 }
 
 interface CustomerAccountFieldProps {
@@ -19,20 +23,27 @@ interface CustomerAccountFieldProps {
   onTextChange: (text: string) => void;
   selected: CustomerAccount | null;
   onSelect: (account: CustomerAccount | null) => void;
-  /** "Yes" on the not-in-record prompt — hand the typed company to Add new Account. */
-  onCreateAccount: (companyName: string) => void;
+  showSelectedAccountDetails?: boolean;
 }
 
-export function accountDisplayName(a: Pick<CustomerAccount, 'first_name' | 'last_name' | 'company_name'>): string {
+export function accountDisplayName(a: Pick<CustomerAccount, 'first_name' | 'last_name' | 'company_name'> & Partial<Pick<CustomerAccount, 'account_code'>>): string {
+  if (a.account_code || a.company_name) return a.account_code || a.company_name;
   const person = `${a.first_name} ${a.last_name}`.trim();
-  return a.company_name ? `${person} (${a.company_name})` : person;
+  return person;
+}
+
+function peopleForAccount(account: CustomerAccount) {
+  return account.persons_in_charge?.length
+    ? account.persons_in_charge
+    : [{ prefix: account.prefix, first_name: account.first_name, last_name: account.last_name, email: account.account_email, phone: '' }];
 }
 
 /** New Job customer — must resolve to an existing limousine account. */
-export default function CustomerAccountField({ text, onTextChange, selected, onSelect, onCreateAccount }: CustomerAccountFieldProps) {
+export default function CustomerAccountField({
+  text, onTextChange, selected, onSelect, showSelectedAccountDetails = true,
+}: CustomerAccountFieldProps) {
   const [open, setOpen] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [promptDismissed, setPromptDismissed] = useState(false);
   const term = useDebounced(text.trim());
 
   const search = useQuery<{ success: boolean; data: CustomerAccount[] }>({
@@ -47,13 +58,13 @@ export default function CustomerAccountField({ text, onTextChange, selected, onS
 
   const matches = search.data?.data ?? [];
   const settled = term === text.trim() && search.isSuccess && !search.isFetching;
-  const notInRecord = !selected && touched && !promptDismissed && term.length >= 2 && settled && matches.length === 0;
+  const notInRecord = !selected && touched && term.length >= 2 && settled && matches.length === 0;
   const unpicked = !selected && touched && settled && matches.length > 0 && !open;
 
   return (
     <div className="relative flex flex-col gap-1.5">
       <label htmlFor="lj-customer" className="label-th">
-        Company name
+        Account Code
         <span className="ml-1 text-[var(--color-danger)]">*</span>
       </label>
       <input
@@ -68,12 +79,11 @@ export default function CustomerAccountField({ text, onTextChange, selected, onS
         onChange={(e) => {
           onTextChange(e.target.value);
           if (selected) onSelect(null);
-          setPromptDismissed(false);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => { setOpen(false); setTouched(true); }}
-        placeholder="Existing company name will appear, else you will be prompted to create if not in system."
+        placeholder="Search account code or contact"
         className="dashboard-control h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
       />
 
@@ -84,29 +94,42 @@ export default function CustomerAccountField({ text, onTextChange, selected, onS
               <button
                 type="button"
                 // mousedown, not click — fires before the input's blur closes the list.
-                onMouseDown={(e) => { e.preventDefault(); onSelect(a); onTextChange(a.company_name); setOpen(false); }}
+                onMouseDown={(e) => { e.preventDefault(); onSelect(a); onTextChange(accountDisplayName(a)); setOpen(false); }}
                 className="interactive block w-full px-3 py-2 text-left hover:bg-amber-50"
               >
-                <span className="block text-sm font-semibold text-charcoal">{a.company_name}</span>
-                <span className="block text-xs text-neutral-500">{a.prefix} {a.first_name} {a.last_name} · {a.account_email}</span>
+                <span className="mb-1 block text-sm font-semibold text-charcoal">{accountDisplayName(a)}</span>
+                <span className="block space-y-1 text-xs text-neutral-600">
+                  {peopleForAccount(a).map((person, index) => (
+                    <span key={`${person.email}-${index}`} className="block">
+                      {[person.prefix, person.first_name, person.last_name].filter(Boolean).join(' ')}
+                      {person.email && <> · {person.email}</>}
+                    </span>
+                  ))}
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      {selected && <p className="text-xs text-[var(--color-success)]">Linked to account · {selected.account_email}</p>}
+      {selected && showSelectedAccountDetails && (
+        <div className="mt-1 space-y-1 text-xs text-[var(--color-success)]">
+          <p className="font-semibold">Existing account</p>
+          {peopleForAccount(selected).map((person, index) => (
+            <p key={`${person.email}-${index}`}>
+              {[person.prefix, person.first_name, person.last_name].filter(Boolean).join(' ')}
+              {person.email && <> · {person.email}</>}
+            </p>
+          ))}
+        </div>
+      )}
       {unpicked && <p className="text-xs text-[var(--color-warning)]">Select a customer from the list.</p>}
       {search.isError && <p className="text-xs text-[var(--color-danger)]">Could not search accounts.</p>}
 
       {notInRecord && (
-        <div role="alertdialog" aria-labelledby="lj-customer-missing" className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-          <p id="lj-customer-missing" className="text-sm font-semibold text-charcoal">Customer is not in record.</p>
-          <p className="mt-0.5 text-sm text-neutral-700">Create new account for &ldquo;{text.trim()}&rdquo;?</p>
-          <div className="mt-2 flex gap-2">
-            <Button type="button" size="sm" onClick={() => onCreateAccount(text.trim())}>Yes</Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => setPromptDismissed(true)}>No</Button>
-          </div>
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <p id="lj-customer-missing" className="text-sm font-semibold text-charcoal">Account not found.</p>
+          <p className="mt-0.5 text-sm text-neutral-700">Accounts are read-only. Check the code or contact an administrator to sync it from the upstream source.</p>
         </div>
       )}
     </div>

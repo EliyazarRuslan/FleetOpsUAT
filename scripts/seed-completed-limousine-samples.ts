@@ -1,7 +1,8 @@
 /**
  * Sample data (on request): one Completed Limousine job (Disposal) and one
  * Completed Chauffeur job, to try Edit Details / Edit Charges on Completed jobs.
- * Codes are issued like the app does (L / C + today's DDMMYY + running no.).
+ * Codes are issued like the app does (Limousine: YYMMDD + daily sequence in base 32;
+ * Chauffeur: C + today's DDMMYY + running number).
  * Both are marked "Sample completed job — safe to delete." in their notes.
  *
  * Dry run (inserts inside a transaction, then rolls back — nothing is saved):
@@ -11,7 +12,7 @@
  */
 import { getPool, sql } from '../src/lib/db';
 import {
-  composeBookingNotes, formatJobCodeLine, jobCodeDatePrefix, jobCodeOf, LIMOUSINE_CODE_PREFIX, nextJobCode,
+  composeBookingNotes, formatJobCodeLine, jobCodeDatePrefix, jobCodeOf, limousineJobIdDatePrefix, nextJobCode, nextLimousineJobId,
 } from '../src/lib/limousineTrip';
 import { CHAUFFEUR_CODE_PREFIX } from '../src/lib/chauffeurJobs';
 import { limousineHeaderLines } from '../src/server/limousineJobs';
@@ -40,7 +41,9 @@ async function run() {
     const driver = await firstOption(tx, 'DRIVER', 'Sample Driver');
     const vehicle = await firstOption(tx, 'VEHICLE', 'SBA1234A');
     const vehicleType = await firstOption(tx, 'VEHICLE_TYPE', 'V-Class');
-    const today = jobCodeDatePrefix(new Date());
+    const now = new Date();
+    const chauffeurToday = jobCodeDatePrefix(now);
+    const limousineToday = limousineJobIdDatePrefix(now);
 
     // ── Limousine: a Disposal on 2 Oct 2026, 0900 – 1800hrs, In house, Completed.
     await new sql.Request(tx).query(`
@@ -48,10 +51,9 @@ async function run() {
       EXEC @lock = sp_getapplock @Resource = 'limousine-job-code', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
       IF @lock < 0 THROW 50001, 'Could not reserve a job code', 1;
     `);
-    const lPrefix = `${LIMOUSINE_CODE_PREFIX}${today}`;
-    const lIssued = await new sql.Request(tx).input('like', sql.NVarChar(40), `%Job code: ${lPrefix}%`)
-      .query<{ notes: string | null }>('SELECT notes FROM bookings WHERE notes LIKE @like');
-    const lCode = nextJobCode(lPrefix, lIssued.recordset.flatMap((r) => jobCodeOf(r.notes) ?? []));
+    const lIssued = await new sql.Request(tx)
+      .query<{ notes: string | null }>(`SELECT notes FROM bookings WHERE notes LIKE N'%Job code: ______%'`);
+    const lCode = nextLimousineJobId(limousineToday, lIssued.recordset.flatMap((r) => jobCodeOf(r.notes) ?? []));
     const header = limousineHeaderLines({
       serviceType: 'DISPOSAL', pickupTime: '09:00', dropoffTime: '18:00',
       pickups: [{ locationType: 'NON_AIRPORT', detail: 'Marina Bay Sands Hotel Lobby' }], dropoffs: [],
@@ -76,7 +78,7 @@ async function run() {
       EXEC @lock = sp_getapplock @Resource = 'chauffeur-job-code', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
       IF @lock < 0 THROW 50001, 'Could not reserve a job code', 1;
     `);
-    const cPrefix = `${CHAUFFEUR_CODE_PREFIX}${today}`;
+    const cPrefix = `${CHAUFFEUR_CODE_PREFIX}${chauffeurToday}`;
     const cIssued = await new sql.Request(tx).input('like', sql.NVarChar(20), `${cPrefix}%`)
       .query<{ job_code: string }>('SELECT job_code FROM dbo.fc_chauffeur_jobs WHERE job_code LIKE @like');
     const cCode = nextJobCode(cPrefix, cIssued.recordset.map((r) => r.job_code));

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import HoldToConfirmButton from '@/components/ui/HoldToConfirmButton';
 import { OPTION_KIND_META, sameOptionName, type OptionKind } from '@/lib/limousineTrip';
 
 interface OptionRow { id: string; name: string }
@@ -11,6 +12,7 @@ interface OptionPickerFieldProps {
   kind: OptionKind;
   value: string;
   onChange: (value: string) => void;
+  label?: string;
   /** Marked compulsory (*) and blocks submit while blank. Default true. */
   required?: boolean;
 }
@@ -24,7 +26,7 @@ async function readJson(response: Response) {
 /** A New Job dropdown backed by fc_limousine_options: picks from the list,
  *  autofills an exact (case-insensitive) match, offers to add an unknown name,
  *  and deletes the selected entry from the list. */
-export default function OptionPickerField({ kind, value, onChange, required = true }: OptionPickerFieldProps) {
+export default function OptionPickerField({ kind, value, onChange, label, required = true }: OptionPickerFieldProps) {
   const meta = OPTION_KIND_META[kind];
   const inputId = `lj-option-${kind.toLowerCase()}`;
   const queryClient = useQueryClient();
@@ -32,7 +34,6 @@ export default function OptionPickerField({ kind, value, onChange, required = tr
   const [open, setOpen] = useState(false);
   const [touched, setTouched] = useState(false);
   const [addDismissed, setAddDismissed] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const list = useQuery<{ success: boolean; data: OptionRow[] }>({
     queryKey,
@@ -52,7 +53,7 @@ export default function OptionPickerField({ kind, value, onChange, required = tr
 
   const remove = useMutation({
     mutationFn: async (id: string) => readJson(await fetch(`/api/limousine/options/${id}`, { method: 'DELETE' })),
-    onSuccess: () => { setConfirmDelete(false); onChange(''); void queryClient.invalidateQueries({ queryKey }); },
+    onSuccess: () => { onChange(''); void queryClient.invalidateQueries({ queryKey }); },
   });
 
   // Autofill: an exact match snaps to the stored spelling when leaving the field.
@@ -67,7 +68,7 @@ export default function OptionPickerField({ kind, value, onChange, required = tr
   return (
     <div className="relative flex flex-col gap-1.5">
       <label htmlFor={inputId} className="label-th">
-        {meta.field}
+        {label ?? meta.field}
         {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
       </label>
       <input
@@ -80,7 +81,7 @@ export default function OptionPickerField({ kind, value, onChange, required = tr
         required={required}
         maxLength={meta.max}
         value={value}
-        onChange={(e) => { onChange(e.target.value); setOpen(true); setConfirmDelete(false); add.reset(); }}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); add.reset(); }}
         onFocus={() => setOpen(true)}
         onBlur={settle}
         placeholder={`Pick or type a ${meta.noun}`}
@@ -105,24 +106,16 @@ export default function OptionPickerField({ kind, value, onChange, required = tr
       )}
 
       {list.isError && <p className="text-xs text-[var(--color-danger)]">{list.error.message}</p>}
-      {exact && !confirmDelete && (
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="text-[var(--color-success)]">In {meta.list}</span>
-          {/* Vehicle types carry rates — they are removed from Limousine → Rates only. */}
-          {kind !== 'VEHICLE_TYPE' && (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="interactive font-semibold text-[var(--color-danger)] underline-offset-2 hover:underline">
-              Delete from list
-            </button>
-          )}
-        </div>
-      )}
-      {exact && confirmDelete && kind !== 'VEHICLE_TYPE' && (
-        <div role="alertdialog" aria-labelledby={`${inputId}-delete`} className="rounded-lg border border-red-200 bg-red-50 p-3">
-          <p id={`${inputId}-delete`} className="text-sm text-charcoal">Delete &ldquo;{exact.name}&rdquo; from {meta.list}?</p>
-          <div className="mt-2 flex gap-2">
-            <Button type="button" size="sm" variant="danger" loading={remove.isPending} onClick={() => remove.mutate(exact.id)}>Delete</Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => setConfirmDelete(false)}>Cancel</Button>
-          </div>
+      {exact && kind !== 'VEHICLE_TYPE' && (
+        <div className="flex items-center justify-start text-xs">
+          <HoldToConfirmButton
+            onConfirm={() => remove.mutate(exact.id)}
+            loading={remove.isPending}
+            durationMs={3000}
+            label="Delete from list (hold 3s)"
+            className="!border-[var(--color-primary)] !bg-neutral-600 !text-white hover:!bg-neutral-700"
+            progressClassName="bg-[var(--color-primary)]"
+          />
         </div>
       )}
       {remove.isError && <p className="text-xs text-[var(--color-danger)]">{remove.error.message}</p>}

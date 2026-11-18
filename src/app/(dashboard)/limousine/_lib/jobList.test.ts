@@ -17,6 +17,13 @@ describe('jobRowMatches', () => {
     expect(jobRowMatches(r, 'globex')).toBe(false);
     expect(jobRowMatches(r, 'acme oct')).toBe(false);
   });
+  it('matches job IDs with or without the leading hash', () => {
+    const r = row({ jobCode: '30092601' });
+    expect(jobRowMatches(r, '30092601')).toBe(true);
+    expect(jobRowMatches(r, '#30092601')).toBe(true);
+    expect(jobRowMatches(r, 'acme #30092601')).toBe(true);
+    expect(jobRowMatches(r, '30092602')).toBe(false);
+  });
 });
 
 describe('sortJobRows', () => {

@@ -24,7 +24,7 @@ function End({ title, end, emphasis }: { title: string; end: FlightEnd; emphasis
   const best = bestTime(end);
   const where = [end.airport, terminalLabel(end.terminal), end.gate ? `Gate ${end.gate}` : null].filter(Boolean).join(' · ');
   return (
-    <div className={`rounded-lg p-2.5 ${emphasis ? 'bg-[color-mix(in_srgb,var(--color-primary)_12%,white)] ring-1 ring-[var(--color-primary)]' : 'bg-neutral-50'}`}>
+    <div className={`rounded-lg p-2.5 ${emphasis ? 'bg-[var(--color-limousine-gold-wash-strong)] ring-1 ring-[var(--color-primary)]' : 'bg-neutral-50'}`}>
       <p className="label-th">{title}</p>
       <p className="mt-0.5 text-sm font-semibold text-charcoal">{where || '—'}</p>
       {best ? (
@@ -42,11 +42,14 @@ function End({ title, end, emphasis }: { title: string; end: FlightEnd; emphasis
  *  departure for a dropoff. Times are the airport's local time. */
 export default function FlightStatusCard({ data, leg }: { data: FlightStatus; leg: 'PICKUP' | 'DROPOFF' }) {
   const keyEnd = leg === 'PICKUP' ? data.arrival : data.departure;
+  const keyTime = bestTime(keyEnd);
   return (
     <div className="rounded-lg border border-[var(--color-warm-border)] bg-white p-3" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-bold text-charcoal">
-          {data.flight}{data.airline ? <span className="font-normal text-neutral-600"> · {data.airline}</span> : null}
+        <p className="flex min-w-0 flex-1 flex-nowrap items-baseline gap-x-1.5 overflow-x-auto whitespace-nowrap text-sm font-bold text-charcoal">
+          <span>{data.flight}{data.airline ? <span className="font-normal text-neutral-600"> · {data.airline}</span> : null}</span>
+          <span className="font-normal text-neutral-600">· {keyEnd.airport ?? 'Airport unavailable'}</span>
+          <span className="font-normal text-neutral-600">· ETA {keyTime?.time ?? '—'}{keyTime ? ` (${keyTime.kind})` : ''}</span>
         </p>
         <StatusBadge tone={statusTone(data.status, keyEnd.delayMin)} size="sm" status={data.status ?? 'unknown'} />
       </div>
@@ -55,7 +58,7 @@ export default function FlightStatusCard({ data, leg }: { data: FlightStatus; le
         <End title="Arrives" end={data.arrival} emphasis={leg === 'PICKUP'} />
       </div>
       {leg === 'PICKUP' && data.baggage && <p className="mt-2 text-xs text-neutral-600">Baggage belt {data.baggage}</p>}
-      <p className="mt-2 text-xs text-neutral-500">Live data via AirLabs · local airport time · refreshes every 5 min</p>
+      <p className="mt-2 text-xs text-neutral-500"></p>
     </div>
   );
 }

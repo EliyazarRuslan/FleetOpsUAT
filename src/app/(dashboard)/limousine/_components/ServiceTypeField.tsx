@@ -10,13 +10,10 @@ interface ServiceTypeFieldProps {
 /** Type of service: Disposal XOR Transfer. */
 export default function ServiceTypeField({ value, onChange }: ServiceTypeFieldProps) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span id="lj-service-type" className="label-th">
-        Type of service
-        <span className="ml-1 text-[var(--color-danger)]">*</span>
-      </span>
-      <div role="radiogroup" aria-labelledby="lj-service-type" aria-required="true" className="inline-flex h-9 w-fit overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
-        {SERVICE_TYPES.map((opt, i) => {
+    <section aria-labelledby="lj-service-type" className="grid content-start gap-2 rounded-lg border border-[var(--color-warm-border)] p-3">
+      <h3 id="lj-service-type" className="text-xs font-semibold text-charcoal">Service Type<span className="ml-1 text-[var(--color-danger)]">*</span></h3>
+      <div role="radiogroup" aria-labelledby="lj-service-type" aria-required="true" className="grid w-full grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
+        {SERVICE_TYPES.map((opt) => {
           const selected = value === opt;
           return (
             <button
@@ -25,13 +22,13 @@ export default function ServiceTypeField({ value, onChange }: ServiceTypeFieldPr
               role="radio"
               aria-checked={selected}
               onClick={() => onChange(opt)}
-              className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${selected ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
+              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${selected ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
             >
               {SERVICE_TYPE_LABEL[opt]}
             </button>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

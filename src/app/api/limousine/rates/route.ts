@@ -6,7 +6,7 @@ import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
 import { OPTION_NAME_MAX } from '@/lib/limousineTrip';
 import { CHARGE_AMOUNT_RE } from '@/lib/limousineCharges';
-import { isBlankRate, RATE_FIELDS, RATE_SETS, type RateSet, type RateValues } from '@/lib/limousineRates';
+import { isBlankRate, RATE_FIELDS, RATE_HOURS_RE, RATE_SETS, type RateField, type RateSet, type RateValues } from '@/lib/limousineRates';
 import { isMissingTable, LIMOUSINE_WRITE_ROLES } from '@/server/limousineOptions';
 
 // The standard and Peak Event matrices share one shape. Table names come from
@@ -23,14 +23,15 @@ const RATE_COLUMNS = RATE_FIELDS.map((f) => f.column);
 
 type RateRow = { vehicle_type: string; updated_at: Date } & Record<string, number | null>;
 
-/** DB row → wire shape: each rate as a "123.45" string, '' when not set. */
+/** DB row → wire shape: money as "123.45", hours as "3", '' when not set. */
 function toWire(r: RateRow) {
   return {
     vehicleType: r.vehicle_type,
     updatedAt: r.updated_at,
     values: Object.fromEntries(RATE_FIELDS.map((f) => {
       const v = r[f.column];
-      return [f.key, v === null || v === undefined ? '' : Number(v).toFixed(2)];
+      if (v === null || v === undefined) return [f.key, ''];
+      return [f.key, f.kind === 'hours' ? String(Number(v)) : Number(v).toFixed(2)];
     })) as RateValues,
   };
 }
@@ -55,11 +56,14 @@ export async function GET(request: NextRequest) {
   }
 }
 
-const rateCell = (label: string) => z.string().trim()
-  .refine((v) => v === '' || CHARGE_AMOUNT_RE.test(v), `${label} must be SGD with up to 2 decimals`).default('');
+const rateCell = (f: RateField) => z.string().trim()
+  .refine(
+    (v) => v === '' || (f.kind === 'hours' ? RATE_HOURS_RE.test(v) : CHARGE_AMOUNT_RE.test(v)),
+    f.kind === 'hours' ? `${f.label} must be whole hours (1–999)` : `${f.label} must be SGD with up to 2 decimals`,
+  ).default('');
 
 // Built from RATE_FIELDS; the cast restores the per-key type Object.fromEntries loses.
-const valuesSchema = z.object(Object.fromEntries(RATE_FIELDS.map((f) => [f.key, rateCell(f.label)]))) as unknown as z.ZodType<RateValues>;
+const valuesSchema = z.object(Object.fromEntries(RATE_FIELDS.map((f) => [f.key, rateCell(f)]))) as unknown as z.ZodType<RateValues>;
 
 const putSchema = z.object({
   set: setSchema,
@@ -109,7 +113,7 @@ export async function PUT(request: NextRequest) {
         req.input('updated_by', sql.Int, user.userId);
         for (const f of RATE_FIELDS) {
           const v = row.values[f.key];
-          req.input(f.column, sql.Decimal(12, 2), v === '' ? null : Number(v));
+          req.input(f.column, f.kind === 'hours' ? sql.Int : sql.Decimal(12, 2), v === '' ? null : Number(v));
         }
         // HOLDLOCK makes the MERGE an atomic upsert on the vehicle_type key.
         await req.query(`

@@ -8,7 +8,7 @@ import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 import {
   composeBookingNotes, formatJobCodeLine, GUEST_NAME_MAX, GUEST_PHONE_RE, JOB_TYPES, jobCodeOf, MAX_STOPS_PER_LEG,
-  minutesBetween, OPTION_NAME_MAX, PICKUP_TIME_RE, SERVICE_TYPES, VEHICLE_NAME_MAX,
+  minutesBetween, OPTION_NAME_MAX, PICKUP_TIME_RE, SERVICE_TYPES, VEHICLE_NAME_MAX, transferDropoffDate,
 } from '@/lib/limousineTrip';
 import { additionalItemsShape, limousineHeaderLines, loadEditableLimousineJob, malaysiaDestinationSchema, malaysiaRuleError, optionName, tripStopSchema } from '@/server/limousineJobs';
 
@@ -164,7 +164,7 @@ const editSchema = z.object({
   serviceType: z.enum(SERVICE_TYPES),
   pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pickup date must be YYYY-MM-DD'),
   pickupTime: z.string().regex(PICKUP_TIME_RE, 'Pickup time must be HH:MM'),
-  // Disposal only (ignored for Transfer).
+  // Required for Disposal; optional for Transfer.
   dropoffTime: z.string().regex(PICKUP_TIME_RE, 'Dropoff time must be HH:MM').optional(),
   // Disposal only — stored as the booking's end_date.
   dropoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Dropoff date must be YYYY-MM-DD').optional(),
@@ -196,6 +196,9 @@ const editSchema = z.object({
 ).refine(
   (b) => b.serviceType !== 'DISPOSAL' || !b.dropoffDate || !b.dropoffTime || minutesBetween(b.pickupDate, b.pickupTime, b.dropoffDate, b.dropoffTime) > 0,
   { message: 'The end must be after the start' },
+).refine(
+  (b) => !b.dropoffTime || b.serviceType !== 'TRANSFER' || Boolean(b.pickupDate && b.pickupTime),
+  { message: 'Transfer dropoff time needs a pickup date and time' },
 ).superRefine((b, ctx) => {
   const error = malaysiaRuleError(b);
   if (error) ctx.addIssue({ code: 'custom', message: error });
@@ -233,7 +236,11 @@ export async function PUT(
       .input('customer_name', sql.VarChar(200), d.customerName)
       .input('customer_code', sql.VarChar(50), d.customerCode)
       .input('pickup_date', sql.Date, new Date(d.pickupDate))
-      .input('end_date', sql.Date, new Date(d.serviceType === 'DISPOSAL' && d.dropoffDate ? d.dropoffDate : d.pickupDate))
+      .input('end_date', sql.Date, new Date(
+        (d.serviceType === 'DISPOSAL' && d.dropoffDate)
+        || (d.serviceType === 'TRANSFER' && d.dropoffTime ? transferDropoffDate(d.pickupDate, d.pickupTime, d.dropoffTime) : null)
+        || d.pickupDate,
+      ))
       .input('notes', sql.NVarChar, notes)
       .input('updated_by', sql.Int, user.userId)
       .input('loaded_status', sql.VarChar(20), job.status)
@@ -293,6 +300,10 @@ export async function DELETE(
             DELETE FROM dbo.fc_limousine_job_charges WHERE booking_id = @id;
           IF @deleted > 0 AND OBJECT_ID('dbo.fc_limousine_job_cancellations', 'U') IS NOT NULL
             DELETE FROM dbo.fc_limousine_job_cancellations WHERE booking_id = @id;
+          IF @deleted > 0 AND OBJECT_ID('dbo.fc_limousine_job_subcon_costs', 'U') IS NOT NULL
+            DELETE FROM dbo.fc_limousine_job_subcon_costs WHERE booking_id = @id;
+          IF @deleted > 0 AND OBJECT_ID('dbo.fc_limousine_job_documents', 'U') IS NOT NULL
+            DELETE FROM dbo.fc_limousine_job_documents WHERE booking_id = @id;
           COMMIT TRANSACTION;
           SELECT @deleted AS deleted;
         `);

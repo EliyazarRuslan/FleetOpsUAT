@@ -25,16 +25,21 @@ export const RATE_TAB_LABEL_MAX = 40;
 export const RATE_SETS = ['standard', 'peak'] as const;
 export type RateSet = (typeof RATE_SETS)[number];
 
-/** The matrix columns, in display order. */
+/** The matrix columns, in display order. `kind` decides storage and input:
+ *  money = SGD DECIMAL(12,2) ("123.45"); hours = whole hours INT ("3"). */
 export const RATE_FIELDS = [
-  { key: 'transferAirportRate', column: 'transfer_airport_rate', label: 'Transfer Pickup at airport' },
-  { key: 'transferRate', column: 'transfer_rate', label: 'Transfer Standard' },
-  { key: 'disposalHourlyRate', column: 'disposal_hourly_rate', label: 'Disposal per hour', note: 'Min. 3 hrs' },
-  { key: 'midnightSurcharge', column: 'midnight_surcharge', label: 'Midnight Surcharge', note: '2300–0659hrs' },
-  { key: 'extraStopRate', column: 'extra_stop_rate', label: 'Extra pickup/dropoff location' },
+  { key: 'transferAirportRate', column: 'transfer_airport_rate', label: 'Transfer Pickup at airport', kind: 'money' },
+  { key: 'transferRate', column: 'transfer_rate', label: 'Transfer Standard', kind: 'money' },
+  { key: 'disposalHourlyRate', column: 'disposal_hourly_rate', label: 'Disposal per hour', kind: 'money' },
+  // Per-vehicle Disposal floor (billed hours never below it). Stored only for now —
+  // calculateFare still uses DISPOSAL_MIN_HOURS / PEAK_DISPOSAL_MIN_HOURS.
+  { key: 'minDisposalHours', column: 'min_disposal_hours', label: 'Minimum Disposal Hours', kind: 'hours' },
+  { key: 'midnightSurcharge', column: 'midnight_surcharge', label: 'Midnight Surcharge', note: '2300–0659hrs', kind: 'money' },
+  { key: 'extraStopRate', column: 'extra_stop_rate', label: 'Extra pickup/dropoff location', kind: 'money' },
 ] as const;
 
-export type RateFieldKey = (typeof RATE_FIELDS)[number]['key'];
+export type RateField = (typeof RATE_FIELDS)[number];
+export type RateFieldKey = RateField['key'];
 export type RateValues = Record<RateFieldKey, string>;
 
 export const emptyRateValues = (): RateValues =>
@@ -44,6 +49,20 @@ export const emptyRateValues = (): RateValues =>
 export function isRateValueValid(value: string): boolean {
   const v = value.trim();
   return v === '' || CHARGE_AMOUNT_RE.test(v);
+}
+
+/** Whole hours, 1–999. */
+export const RATE_HOURS_RE = /^[1-9]\d{0,2}$/;
+
+/** Blank, or valid for the field's kind (SGD amount / whole hours). */
+export function isRateFieldValueValid(field: RateField, value: string): boolean {
+  const v = value.trim();
+  return v === '' || (field.kind === 'hours' ? RATE_HOURS_RE.test(v) : CHARGE_AMOUNT_RE.test(v));
+}
+
+/** Strip what the field can't hold as the user types: digits only for hours. */
+export function cleanRateFieldInput(field: RateField, value: string): string {
+  return value.replace(field.kind === 'hours' ? /\D/g : /[^\d.]/g, '');
 }
 
 /** Every cell blank — saving such a row removes it from the matrix. */
@@ -282,7 +301,7 @@ export const CHAUFFEUR_RATE_FIELDS = [
 export type ChauffeurRateKey = (typeof CHAUFFEUR_RATE_FIELDS)[number]['key'];
 export type ChauffeurRates = Record<ChauffeurRateKey, string>;
 
-/** Chauffeur-Only Service is billed for at least 8 hourly blocks. */
+/** Chauffeur time is billed per minute, for at least 8 hours. */
 export const CHAUFFEUR_MIN_HOURS = 8;
 const DAY_BAND_FROM = 7 * 60;   // 0700
 const DAY_BAND_UNTIL = 23 * 60; // 2259 inclusive
@@ -303,16 +322,27 @@ function spanText(fromAbs: number, toAbs: number): string {
   const at = (abs: number) => ({ ymd: ymdOfDay(Math.floor(abs / 1440)), hhmm: `${String(Math.floor((abs % 1440) / 60)).padStart(2, '0')}${String(abs % 60).padStart(2, '0')}hrs` });
   const a = at(fromAbs);
   const b = at(toAbs);
-  const hours = (toAbs - fromAbs) / 60;
   const range = a.ymd === b.ymd ? `${formatJobDate(a.ymd)} ${a.hhmm} – ${b.hhmm}` : `${formatJobDate(a.ymd)} ${a.hhmm} – ${formatJobDate(b.ymd)} ${b.hhmm}`;
-  return `${range} (${hours} hour${hours === 1 ? '' : 's'})`;
+  return `${range} (${hrsMins(toAbs - fromAbs)})`;
 }
 
-/** Chauffeur-Only Service, as ONE charge line: billed hours = ceil(hours used),
- *  minimum 8. The hourly blocks run on from the pickup (minimum-padding blocks
- *  included) and each is charged at the band in force when it STARTS — weekday
- *  non-midnight / midnight, or weekend / public holiday all day. The amount is
- *  the total; the description breaks it down per band with its time spans. */
+/** Seconds past midnight of "HH:MM" or "HH:MM:SS". */
+const secondsOf = (time: string) => minutesOf(time) * 60 + (Number(time.slice(6, 8)) || 0);
+
+/** Chauffeur minutes billed: time used rounded UP to the whole minute
+ *  (18 min 42 s → 19 min), never below the 8-hour minimum. */
+export function chauffeurBilledMinutes(pickupDate: string, pickupTime: string, dropoffDate: string | null, dropoffTime: string): number {
+  const seconds = disposalMinutes(pickupDate, pickupTime, dropoffDate, dropoffTime) * 60 + secondsOf(dropoffTime) % 60 - secondsOf(pickupTime) % 60;
+  return Math.max(CHAUFFEUR_MIN_HOURS * 60, Math.ceil(seconds / 60 - 1e-9));
+}
+
+/** Chauffeur-Only Service, as ONE charge line, priced per minute from the
+ *  hourly rates: billed minutes = time used rounded up to the minute, minimum
+ *  8 hours. Minutes run on from the pickup (minimum padding included) and each
+ *  is charged at the band in force at that minute — weekday non-midnight /
+ *  midnight, or weekend / public holiday all day. A band's amount is
+ *  minutes × hourly ÷ 60, rounded to the cent. The amount is the total; the
+ *  description breaks it down per band with its time spans. */
 export function calculateChauffeurFare(
   job: FareInput, rates: ChauffeurRates, holidays: ReadonlySet<string>,
   // enteringMalaysia: a Chauffeur job's own Yes/No (default: the job is a Malaysia Disposal).
@@ -320,37 +350,38 @@ export function calculateChauffeurFare(
 ): FareResult {
   if (!job.pickupTime) return { ok: false, error: 'The job has no pickup time.' };
   if (!job.dropoffTime) return { ok: false, error: 'Disposal jobs need a dropoff time to calculate.' };
-  const used = disposalHoursUsed(job.pickupDate, job.pickupTime, job.dropoffDate, job.dropoffTime);
-  const billed = disposalBilledHours(used, CHAUFFEUR_MIN_HOURS);
+  const billed = chauffeurBilledMinutes(job.pickupDate, job.pickupTime, job.dropoffDate, job.dropoffTime);
 
-  // Absolute minute of the pickup; block k starts at start + 60k.
+  // Absolute minute of the pickup; minute k is start + k.
   const start = (Date.parse(`${job.pickupDate}T00:00:00Z`) / 86_400_000) * 1440 + minutesOf(job.pickupTime);
-  const hoursByBand = new Map<ChauffeurRateKey, number>();
+  const minutesByBand = new Map<ChauffeurRateKey, number>();
   const spansByBand = new Map<ChauffeurRateKey, [number, number][]>();
   for (let k = 0; k < billed; k += 1) {
-    const at = start + k * 60;
+    const at = start + k;
     const band = chauffeurBandAt(ymdOfDay(Math.floor(at / 1440)), at % 1440, holidays);
-    hoursByBand.set(band, (hoursByBand.get(band) ?? 0) + 1);
+    minutesByBand.set(band, (minutesByBand.get(band) ?? 0) + 1);
     const spans = spansByBand.get(band) ?? [];
     const last = spans[spans.length - 1];
-    if (last && last[1] === at) last[1] = at + 60; // contiguous with the previous block of this band
-    else spans.push([at, at + 60]);
+    if (last && last[1] === at) last[1] = at + 1; // contiguous with the previous minute of this band
+    else spans.push([at, at + 1]);
     spansByBand.set(band, spans);
   }
 
   // One Chauffeur line: the amount is the total of every band; the description
   // keeps the breakdown — a block per band, separated by a blank line:
-  //   "Weekday non-midnight: 16h × S$45 = S$720" + one time span per line.
+  //   "Weekday non-midnight: 16 hrs × S$45/hr = S$720" + one time span per line.
   const blocks: string[] = [];
   let totalCents = 0;
   for (const f of CHAUFFEUR_RATE_FIELDS) {
-    const hours = hoursByBand.get(f.key);
-    if (!hours) continue;
+    const minutes = minutesByBand.get(f.key);
+    if (!minutes) continue;
     const hourly = amountToCents(rates[f.key] ?? '');
     if (hourly === null) return { ok: false, error: `No "${f.label}" chauffeur rate set in General rates.` };
+    // Per minute from the hourly rate, rounded to the cent per band.
+    const cents = Math.round((minutes * hourly) / 60);
     const spans = (spansByBand.get(f.key) ?? []).map(([a, b]) => spanText(a, b));
-    blocks.push([`${f.band}: ${hours}h × ${sgd(hourly)} = ${sgd(hours * hourly)}`, ...spans].join('\n'));
-    totalCents += hours * hourly;
+    blocks.push([`${f.band}: ${hrsMins(minutes)} × ${sgd(hourly)}/hr = ${sgd(cents)}`, ...spans].join('\n'));
+    totalCents += cents;
   }
   // Entering Malaysia adds the "Chauffeur Entering Malaysia" additional charge.
   if (opts.enteringMalaysia ?? Boolean(job.malaysiaDestination)) {

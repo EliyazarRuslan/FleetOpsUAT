@@ -44,12 +44,12 @@ describe('chauffeur job timing and status', () => {
 });
 
 describe('chauffeur job charges', () => {
-  it('price start → end with the hourly bands, min 8h, as one consolidated Chauffeur line', () => {
-    // Wed 7 Oct 2026, 2100 → 0100 (4h used → 8 blocks): 2 day + 6 night.
+  it('price start → end per minute from the hourly bands, min 8h, as one consolidated Chauffeur line', () => {
+    // Wed 7 Oct 2026, 2100 → 0100 (4h used → 8h minimum): 2 day + 6 night.
     const r = calculateChauffeurFare(chauffeurFareInput({ jobDate: '2026-10-07', startTime: '21:00', endTime: '01:00' }), rates, none);
     expect(r.ok && r.lines).toEqual([{
       chargeType: 'CHAUFFEUR', cents: 2 * 4500 + 6 * 5500,
-      description: 'Weekday non-midnight: 2h × S$45 = S$90\n7 Oct 2026 2100hrs – 2300hrs (2 hours)\n\nWeekday midnight: 6h × S$55 = S$330\n7 Oct 2026 2300hrs – 8 Oct 2026 0500hrs (6 hours)',
+      description: 'Weekday non-midnight: 2 hrs × S$45/hr = S$90\n7 Oct 2026 2100hrs – 2300hrs (2 hrs)\n\nWeekday midnight: 6 hrs × S$55/hr = S$330\n7 Oct 2026 2300hrs – 8 Oct 2026 0500hrs (6 hrs)',
     }]);
   });
   it('adds Entering Malaysia from the job’s own Yes/No', () => {

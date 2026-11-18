@@ -49,17 +49,17 @@ export const toChauffeurJob = (r: ChauffeurRow): ChauffeurJob => ({
   notes: r.notes ?? '', status: r.status, createdAt: new Date(r.created_at).toISOString(),
 });
 
-/** The account's display name — "Jane Tan (Acme)" — or null when no such
- *  Limousine account exists (the job is then refused). */
+/** Resolve the linked account code, or null when the Limousine account is missing. */
 export async function resolveChauffeurAccount(pool: sql.ConnectionPool, accountId: string): Promise<string | null> {
   const r = await pool.request().input('id', sql.UniqueIdentifier, accountId)
-    .query<{ first_name: string; last_name: string; company_name: string }>('SELECT first_name, last_name, company_name FROM dbo.Limousine WHERE id = @id');
+    .query<{ account_code: string | null; first_name: string; last_name: string; company_name: string }>('SELECT account_code, first_name, last_name, company_name FROM dbo.Limousine WHERE id = @id');
   const a = r.recordset[0];
   if (!a) return null;
+  if (a.account_code) return a.account_code;
   const person = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim();
   return a.company_name ? `${person} (${a.company_name})` : person;
 }
-export const ACCOUNT_NOT_FOUND = 'That account is not on record — select an existing account, or add it in Accounts';
+export const ACCOUNT_NOT_FOUND = 'That account is not on record — select an existing synced account or contact an administrator.';
 
 /** Binds the editable fields of a parsed body (create + edit share them). */
 export function bindChauffeurFields(req: sql.Request, d: z.infer<typeof chauffeurJobSchema>, accountName: string): sql.Request {

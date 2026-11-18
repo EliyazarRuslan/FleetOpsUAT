@@ -360,6 +360,7 @@ built from constant SQL fragments (never user input). Fullscreen TV mode cycles 
 | Incentives | `/api/management-dashboard/incentives` | per-crew detailing/recovery/roster-duty payout, 6-month trend, projected month end |
 | Crew Performance | `/api/management-dashboard/crew` | assigned vs completed per crew, completion %, failed, OT hours, completion trend |
 | Analytics | `/api/analytics` | fleet/customer/job/event/accident counts, status & type breakdowns |
+| Limousine Analytics | `/limousine` → Analytics; `/api/limousine/analytics` | Monthly completed-job hours by driver (total, Limousine, Chauffeur) and by car; Limousine Transfer end time is optional, with at-or-before pickup times treated as next-day |
 
 **Excel export** — `GET /api/export/[type]` (xlsx), 26+ types, role-gated, row caps (1k–5k):
 `fleet, jobs, workshop, servicing, breakdowns, incentives, customer-bills, customer-claims,

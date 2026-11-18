@@ -8,8 +8,11 @@ import {
   TERMINAL_MAX, TRIP_DETAIL_MAX, LOCATION_TYPES, MALAYSIA_DESTINATIONS, MALAYSIA_VEHICLE_TYPES, isMalaysiaVehicleType, isAutoCompleteDue, tripLinesOf, type JobType, type ServiceType, type TripStop,
 } from '@/lib/limousineTrip';
 
+const FLIGHT_NO_PATTERN = FLIGHT_NO_RE.source.replace(/^\^|\$$/g, '');
+/** Airport stops: "SIN · T3 · SQ321" (Edit Details), or "Changi Airport · SQ321"
+ *  (New Job route — a free-text airport name, no terminal). */
 const AIRPORT_DETAIL_RE = new RegExp(
-  `^[A-Z]{3} · [A-Z0-9-]{1,${TERMINAL_MAX}} · ${FLIGHT_NO_RE.source.replace(/^\^|\$$/g, '')}$`,
+  `^(?:[A-Z]{3} · [A-Z0-9-]{1,${TERMINAL_MAX}}|[^·\r\n]{1,100}) · ${FLIGHT_NO_PATTERN}$`,
 );
 
 /** A driver / vehicle / source name — one line, it rides in the notes header. */
@@ -42,13 +45,13 @@ export const tripStopSchema = z.object({
 }).refine(
   // Airport stops are structured: "SIN · T3 · SQ321".
   (s) => s.locationType !== 'AIRPORT' || AIRPORT_DETAIL_RE.test(s.detail),
-  { message: 'Airport stops need an airport code, terminal and flight number (e.g. SIN · T3 · SQ321)' },
+  { message: 'Airport stops need an airport and a flight number (e.g. SIN · T3 · SQ321, or Changi Airport · SQ321)' },
 );
 
 export interface LimousineHeaderFields {
   serviceType?: ServiceType;
   pickupTime?: string;
-  /** Written for Disposal jobs only — Transfer keeps just the pickup time. */
+  /** Required for Disposal; optional for Transfer. */
   dropoffTime?: string;
   pickups?: TripStop[];
   dropoffs?: TripStop[];
@@ -76,7 +79,7 @@ export function limousineHeaderLines(d: LimousineHeaderFields): string[] {
   return [
     ...(d.serviceType ? [formatServiceTypeLine(d.serviceType)] : []),
     ...(d.pickupTime ? [formatPickupTimeLine(d.pickupTime)] : []),
-    ...(d.serviceType === 'DISPOSAL' && d.dropoffTime ? [formatDropoffTimeLine(d.dropoffTime)] : []),
+    ...(d.dropoffTime ? [formatDropoffTimeLine(d.dropoffTime)] : []),
     ...(d.serviceType === 'DISPOSAL' && d.malaysiaDestination ? [formatMalaysiaLine(d.malaysiaDestination)] : []),
     ...(d.peakEvent ? [PEAK_EVENT_LINE] : []),
     // A Disposal has pickups only — no dropoff location (an old one is dropped on its next save).

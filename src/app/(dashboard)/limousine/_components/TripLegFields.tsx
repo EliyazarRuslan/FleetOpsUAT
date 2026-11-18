@@ -142,7 +142,7 @@ export default function TripLegFields({ leg, stop, index, onChange, onAdd, onRem
               autoComplete="off"
               value={stop.airportCode}
               onChange={(e) => onChange({ airportCode: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })}
-              placeholder="SIN"
+              placeholder="SIN or XSP"
               error={stop.airportCode && stop.airportCode.length !== 3 ? '3 letters' : undefined}
             />
             <Input
@@ -206,7 +206,7 @@ export default function TripLegFields({ leg, stop, index, onChange, onAdd, onRem
           maxLength={TRIP_DETAIL_MAX}
           value={stop.detail}
           onChange={(e) => onChange({ detail: e.target.value })}
-          placeholder={!locationType ? 'Choose Airport or Non-airport first' : 'Address or landmark (e.g. 10 Bayfront Ave, MBS lobby)'}
+          placeholder={!locationType ? ' Airport or Non-airport?' : ''}
         />
       )}
     </fieldset>
