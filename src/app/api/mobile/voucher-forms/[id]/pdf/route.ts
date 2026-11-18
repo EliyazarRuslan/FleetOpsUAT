@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { draftPdfIsBehind, isIssuedPdfOf, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
@@ -48,8 +48,8 @@ export async function GET(
     }
     const currentOnly = query.data.current === '1';
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
     const form = found.form;

@@ -24,9 +24,9 @@ import { normalizePlate, readConditionDetail, type ConditionDetailDto } from './
 import { hasVehicleConditionSchema } from './schema';
 import { baselineMarksOf, carryIntoCheckIn, missingBaselineMarks } from './store.carry';
 import { inConditionTransaction, isUniqueViolation, txExec, type Exec } from './txn';
+import { callerMayUseVoucher, VOUCHER_ACCESS_COLUMNS, type VoucherAccessRow, type VoucherCaller } from './voucherAccess';
 
-export interface ConditionCaller {
-  mobileUserId: string;
+export interface ConditionCaller extends VoucherCaller {
   name: string;
 }
 
@@ -70,7 +70,7 @@ export async function upsertCondition(
 
   const { dto, created } = await inConditionTransaction(async (tx) => {
     const exec = txExec(tx);
-    const formData = await lockOwnedDraftVoucher(exec, voucherId, caller.mobileUserId, sectionKey);
+    const formData = await lockOwnedDraftVoucher(exec, voucherId, caller, sectionKey);
     const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx, spec, cleanliness: cleanlinessFor(payload, formData, sectionKey) };
     const existing = await lockConditionRow(exec, voucherId, sectionKey);
     if (existing) {
@@ -136,12 +136,12 @@ async function withCarriedBaseline(exec: Exec, w: RowWrite): Promise<MarkInput[]
 }
 
 /** Step 1 of the lock order. Foreign / missing → 404 (no existence leak). Returns the raw form_data. */
-async function lockOwnedDraftVoucher(exec: Exec, voucherId: number, mobileUserId: string, sectionKey: string): Promise<unknown> {
+async function lockOwnedDraftVoucher(exec: Exec, voucherId: number, caller: VoucherCaller, sectionKey: string): Promise<unknown> {
   const v = rows(await exec().input('voucher_id', sql.Int, voucherId).query(
-    `SELECT id, status, created_by_mobile_user, section_locks, form_data
+    `SELECT id, status, ${VOUCHER_ACCESS_COLUMNS}, section_locks, form_data
      FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK) WHERE id = @voucher_id`,
   ))[0];
-  if (!v || String(v.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  if (!v || !(await callerMayUseVoucher(exec, v as unknown as VoucherAccessRow, caller))) throw new ConditionError('NOT_FOUND', MSG.notFound);
   if (v.status !== 'DRAFT') throw new ConditionError('NOT_DRAFT', MSG.notDraft);
   if (Object.hasOwn(parseSectionLocks(v.section_locks), sectionKey)) throw new ConditionError('SECTION_LOCKED', MSG.locked);
   return v.form_data;

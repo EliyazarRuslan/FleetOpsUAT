@@ -1,11 +1,12 @@
 // Read side of the condition store (read pool). Reads no-op (empty / null)
-// until the schema exists; ownership is the voucher's created_by_mobile_user.
+// until the schema exists; access is voucherAccess.ts (owner, or on the voucher's job).
 import { getReadPool, sql } from '@/lib/db';
 import { rows } from '@/server/vendorPortal/sqlRows';
 import { ConditionError, MSG } from './errors';
 import { CONDITION_COLUMNS, mapCondition, normalizePlate, readMarks, readVoucherConditions, type ConditionDetailDto, type ConditionDto } from './rows';
 import { hasVehicleConditionSchema } from './schema';
 import type { Exec } from './txn';
+import { callerMayUseVoucher, VOUCHER_ACCESS_COLUMNS, type VoucherAccessRow, type VoucherCaller } from './voucherAccess';
 
 /** How far back a plate's latest locked CHECK_OUT still counts as a baseline. */
 export const BASELINE_MAX_AGE_DAYS = 400;
@@ -16,16 +17,16 @@ async function readExec(): Promise<Exec | null> {
   return () => pool.request();
 }
 
-/** Mobile: the caller's own voucher only — a foreign or missing voucher is 404. */
+/** Mobile: a voucher the caller started or is on the job of (voucherAccess.ts) — anything else is 404. */
 export async function getConditionsForVoucher(
-  voucherId: number, caller: { mobileUserId: string },
+  voucherId: number, caller: VoucherCaller,
 ): Promise<ConditionDetailDto[]> {
   const exec = await readExec();
   if (!exec) return [];
   const owner = rows(await exec().input('id', sql.Int, voucherId).query(
-    `SELECT created_by_mobile_user FROM fc_vehicle_voucher_forms WHERE id = @id`,
+    `SELECT ${VOUCHER_ACCESS_COLUMNS} FROM fc_vehicle_voucher_forms WHERE id = @id`,
   ))[0];
-  if (!owner || String(owner.created_by_mobile_user ?? '') !== caller.mobileUserId) {
+  if (!owner || !(await callerMayUseVoucher(exec, owner as unknown as VoucherAccessRow, caller))) {
     throw new ConditionError('NOT_FOUND', MSG.notFound);
   }
   return readVoucherConditions(exec, voucherId);

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
 import { getMailerStatus, MAX_ATTACHMENT_BYTES, MailAttachmentTooLarge } from '@/lib/mailer';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
-import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { sendVoucherCopy } from '@/server/vehicleVoucherForms/sendCopy';
@@ -47,8 +48,8 @@ export async function POST(
     if (!parsed.success) return fail('Give 1–3 valid email addresses and a note under 500 characters', 400);
     const to = [...new Set(parsed.data.to.map((e) => e.trim().toLowerCase()))];
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) return fail('Voucher not found', 404);
     const form = found.form;
     const pdfUrl = form.pdfUrl;
     if (form.status === 'VOID' || !isIssuedPdfOf(form.id, pdfUrl)) {

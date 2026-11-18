@@ -95,9 +95,9 @@ vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: 
 vi.mock('@/server/vehicleCondition/store.photos', async () => {
   const { ConditionError } = await vi.importActual<typeof import('@/server/vehicleCondition/errors')>('@/server/vehicleCondition/errors');
   return {
-    getConditionPhotoContext: vi.fn(async (userId: string, conditionId: string) => {
+    getConditionPhotoContext: vi.fn(async (caller: { mobileUserId: string }, conditionId: string) => {
       const c = W.conditions.get(conditionId);
-      if (!c || W.vouchers.get(c.voucherId)?.owner !== userId) throw new ConditionError('NOT_FOUND', 'Voucher or condition not found');
+      if (!c || W.vouchers.get(c.voucherId)?.owner !== caller.mobileUserId) throw new ConditionError('NOT_FOUND', 'Voucher or condition not found');
       return {
         vehicleNumber: c.vehicleNumber, inspectorName: 'Ahmad', locked: c.locked, voucherStatus: 'DRAFT',
         gps: { status: 'DENIED', lat: null, lng: null, accuracyM: null }, existing: null,

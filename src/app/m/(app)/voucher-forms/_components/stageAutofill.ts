@@ -13,6 +13,11 @@
  *    return is dated when the car comes back, not when Open was signed. The
  *    automatic copy of Open's answers is not an edit and stamps nothing.
  *
+ *  - §11: a stage's staff name ("Checked out by") belongs to the CCR doing
+ *    that stage. Every stage is prefilled with the CCR who started the
+ *    voucher, so when a different CCR edits a stage its staff name — still
+ *    blank or still the starter's — becomes theirs. A typed name is kept.
+ *
  * Nothing here writes: the editor applies the result through the normal draft
  * save, so the offline queue and the sign gate see it as typed answers. Only an
  * unlocked stage is ever filled, and an answer already given is never touched.
@@ -42,8 +47,17 @@ export interface StageFillContext {
   signatures: readonly VoucherSignature[];
   /** Signed legs (server locks + completed stages): never written to. */
   signedLegs: ReadonlySet<string>;
+  /** Who is editing, and who started the voucher (§11). Absent = staff names are left alone. */
+  staff?: StageStaff;
   /** Injected for tests. */
   now?: () => Date;
+}
+
+export interface StageStaff {
+  /** The signed-in CCR's name. */
+  me: string;
+  /** `createdByName` — the name every stage's staff field was prefilled with. */
+  startedBy: string | null;
 }
 
 const clockOf = (ctx: StageFillContext): Date => (ctx.now ? ctx.now() : new Date());
@@ -133,6 +147,44 @@ export function withEditStamp(
   return Object.assign({}, patch, ...stamps) as FieldPatch;
 }
 
+const text = (value: VoucherFieldValue | undefined): string => (typeof value === 'string' ? value.trim() : '');
+
+/** The staff-name keys of a stage that should now read `me`: blank or still the starter's, and not being typed. */
+function staffKeysToTake(section: VoucherSection, data: VoucherFormData, patch: Readonly<FieldPatch>, staff: StageStaff): string[] {
+  const me = staff.me.trim();
+  const starter = (staff.startedBy ?? '').trim();
+  return section.fields
+    .filter((f) => f.prefill === 'ccrName')
+    .map((f) => voucherFieldValueKey(section.key, f.key))
+    .filter((key) => !(key in patch))
+    .filter((key) => {
+      const current = text(data[key]);
+      return current !== me && (current === '' || current === starter);
+    });
+}
+
+/**
+ * §11 for an edit: each touched, unsigned signing stage's staff name becomes
+ * the editing CCR's when it is blank or still the name of the CCR who started
+ * the voucher. Never a signed stage, a stage the edit does not touch, a name
+ * someone typed, or the staff field being edited itself.
+ */
+export function withStageStaff(
+  template: VoucherTemplate,
+  locked: ReadonlySet<string>,
+  data: VoucherFormData,
+  patch: Readonly<FieldPatch>,
+  staff: StageStaff | undefined,
+): FieldPatch {
+  const me = staff?.me.trim() ?? '';
+  if (!staff || !me) return { ...patch };
+  const touched = new Set(Object.keys(patch).map(sectionKeyOfField));
+  const keys = template.sections
+    .filter((s) => touched.has(s.key) && !locked.has(s.key) && s.signatures.length > 0)
+    .flatMap((s) => staffKeysToTake(s, data, patch, staff));
+  return Object.assign({}, patch, ...keys.map((key) => ({ [key]: me }))) as FieldPatch;
+}
+
 /**
  * The rental stage an automatic fill may write to right now — the active,
  * unsigned one while the draft is `editable` — or null. Its change is the
@@ -160,7 +212,10 @@ export function stageFillFor(ctx: StageFillContext | undefined, data: VoucherFor
   return ctx?.template ? activationFill(ctx.template, ctx.signatures, ctx.signedLegs, data, clockOf(ctx)) : null;
 }
 
-/** {@link withEditStamp} for the editor's context. */
+/** {@link withEditStamp} and {@link withStageStaff} for the editor's context. */
 export function stampedEdit(ctx: StageFillContext | undefined, data: VoucherFormData, patch: Readonly<FieldPatch>): FieldPatch {
-  return ctx?.template ? withEditStamp(ctx.template, ctx.signedLegs, data, patch, clockOf(ctx)) : { ...patch };
+  if (!ctx?.template) return { ...patch };
+  const stamped = withEditStamp(ctx.template, ctx.signedLegs, data, patch, clockOf(ctx));
+  // The stamp adds only the stage's own date / time, so the touched stages are unchanged.
+  return withStageStaff(ctx.template, ctx.signedLegs, data, stamped, ctx.staff);
 }

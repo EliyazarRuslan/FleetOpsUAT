@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { addSignature, findTemplate, getVoucherFormWithOwner, SectionLockedError } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
+import { addSignature, findTemplate, SectionLockedError } from '@/server/vehicleVoucherForms/store';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { SECTION_LOCKED_CODE } from '@/lib/vehicleVouchers/sectionLocks';
 import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
@@ -72,8 +73,8 @@ export async function POST(
     const parsed = signVoucherSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail(parsed.error.issues[0].message, 400);
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) return fail('Voucher not found', 404);
     const template = findTemplate(found.form.voucherType);
     if (!template) return formRetiredResponse();
 

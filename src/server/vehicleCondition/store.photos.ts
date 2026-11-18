@@ -11,6 +11,7 @@ import { rows } from '@/server/vendorPortal/sqlRows';
 import { ConditionError, MSG } from './errors';
 import { hasVehicleConditionSchema } from './schema';
 import { LOCK_PREFIX, inConditionTransaction, isUniqueViolation, txExec, type Exec } from './txn';
+import { callerIdOf, callerMayUseVoucher, VOUCHER_ACCESS_COLUMNS, type VoucherAccessRow, type VoucherCallerRef } from './voucherAccess';
 
 /** Same stored-XSS guard as the voucher store. */
 const UPLOAD_PATH = /^\/(api\/)?uploads\//;
@@ -32,7 +33,7 @@ export interface LinkPhotoInput {
  * Who links: a mobile user (the condition's voucher must be theirs, else 404)
  * or staff (no ownership check — the staff route's RBAC gate is the guard).
  */
-export type PhotoAccess = { kind: 'MOBILE'; mobileUserId: string } | { kind: 'STAFF' };
+export type PhotoAccess = { kind: 'MOBILE'; caller: VoucherCallerRef } | { kind: 'STAFF' };
 
 export interface LinkPhotoResult {
   /** false = the photo id was already linked to this condition (replay or retake). */
@@ -58,14 +59,14 @@ function assertWalkaroundShape(input: LinkPhotoInput): void {
  * statement-scoped LOCK_PREFIX because the caller's tx may not have set one.
  */
 export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput, access: PhotoAccess): Promise<LinkPhotoResult> {
-  if (access.kind === 'MOBILE' && !access.mobileUserId) throw new ConditionError('INVALID', MSG.owner);
+  if (access.kind === 'MOBILE' && !callerIdOf(access.caller)) throw new ConditionError('INVALID', MSG.owner);
   if (!UPLOAD_PATH.test(input.url) || (input.originalUrl !== null && !UPLOAD_PATH.test(input.originalUrl))) {
     throw new ConditionError('INVALID', MSG.badUrl);
   }
   assertWalkaroundShape(input);
   const exec = txExec(tx);
   const voucherId = await conditionVoucherId(exec, input.conditionId, access);
-  const voucherStatus = await lockVoucher(exec, voucherId, access.kind === 'MOBILE' ? access.mobileUserId : null);
+  const voucherStatus = await lockVoucher(exec, voucherId, access.kind === 'MOBILE' ? access.caller : null);
   const locked = await lockCondition(exec, input.conditionId, voucherId);
 
   const prior = rows(await exec().input('id', sql.NVarChar(100), input.photoId).query(
@@ -94,9 +95,9 @@ async function linkInOwnTx(input: LinkPhotoInput, access: PhotoAccess): Promise<
   return inConditionTransaction((tx) => linkPhoto(tx, input, access), 'link-photo');
 }
 
-/** Mobile: link in its own write tx; the condition's voucher must belong to `mobileUserId`. */
-export function linkConditionPhoto(mobileUserId: string, input: LinkPhotoInput): Promise<LinkPhotoResult> {
-  return linkInOwnTx(input, { kind: 'MOBILE', mobileUserId });
+/** Mobile: link in its own write tx; the caller must have the condition's voucher (voucherAccess.ts). */
+export function linkConditionPhoto(caller: VoucherCallerRef, input: LinkPhotoInput): Promise<LinkPhotoResult> {
+  return linkInOwnTx(input, { kind: 'MOBILE', caller });
 }
 
 /** Staff: link WITHOUT an ownership check — call only behind a staff RBAC gate. */
@@ -115,14 +116,14 @@ async function conditionVoucherId(exec: Exec, conditionId: string, access: Photo
   return Number(r.voucher_id);
 }
 
-async function lockVoucher(exec: Exec, voucherId: number, mobileUserId: string | null): Promise<string> {
+async function lockVoucher(exec: Exec, voucherId: number, caller: VoucherCallerRef | null): Promise<string> {
   const v = rows(await exec().input('voucher_id', sql.Int, voucherId).query(
     `${LOCK_PREFIX}
-     SELECT status, created_by_mobile_user FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK)
+     SELECT status, ${VOUCHER_ACCESS_COLUMNS} FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK)
      WHERE id = @voucher_id`,
   ))[0];
   if (!v) throw new ConditionError('NOT_FOUND', MSG.notFound);
-  if (mobileUserId !== null && String(v.created_by_mobile_user ?? '') !== mobileUserId) {
+  if (caller !== null && !(await callerMayUseVoucher(exec, v as unknown as VoucherAccessRow, caller))) {
     throw new ConditionError('NOT_FOUND', MSG.notFound);
   }
   return String(v.status);
@@ -241,19 +242,19 @@ const numOrNull = (v: unknown): number | null => (v == null || !Number.isFinite(
  * UUID v4s, so "unknown" vs "someone else's" reveals nothing guessable.
  */
 export async function getConditionPhotoContext(
-  mobileUserId: string, conditionId: string, photoId: string,
+  caller: VoucherCallerRef, conditionId: string, photoId: string,
 ): Promise<ConditionPhotoContext> {
-  if (!mobileUserId) throw new ConditionError('INVALID', MSG.owner);
+  if (!callerIdOf(caller)) throw new ConditionError('INVALID', MSG.owner);
   const pool = await getReadPool();
   if (!(await hasVehicleConditionSchema(pool))) throw new ConditionError('SCHEMA', MSG.schema);
   const c = rows(await pool.request().input('id', sql.NVarChar(100), conditionId).query(
     `SELECT c.vehicle_number, c.inspector_name, c.locked_at, c.gps_status, c.gps_lat, c.gps_lng, c.gps_accuracy_m,
-            v.status AS voucher_status, v.created_by_mobile_user
+            v.status AS voucher_status, v.created_by_mobile_user, v.job_id
      FROM fc_vehicle_conditions c JOIN fc_vehicle_voucher_forms v ON v.id = c.voucher_id
      WHERE c.id = @id`,
   ))[0];
   if (!c) throw new ConditionError('PENDING', MSG.pending);
-  if (String(c.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  if (!(await callerMayUseVoucher(() => pool.request(), c as unknown as VoucherAccessRow, caller))) throw new ConditionError('NOT_FOUND', MSG.notFound);
   const p = rows(await pool.request().input('id', sql.NVarChar(100), photoId).query(
     `SELECT condition_id, url, original_url FROM fc_vehicle_condition_photos WHERE id = @id`,
   ))[0];

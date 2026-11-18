@@ -21,7 +21,7 @@ import { useNewVoucher, type NewVoucherFlow } from './_components/useNewVoucher'
 import VoucherFormRow from './_components/VoucherFormRow';
 import { splitVoucherForms } from './_components/voucherList';
 
-function VoucherGroup({ id, title, hint, forms }: { id: string; title: string; hint?: string; forms: VehicleVoucherForm[] }) {
+function VoucherGroup({ id, title, hint, forms, viewerName }: { id: string; title: string; hint?: string; forms: VehicleVoucherForm[]; viewerName: string }) {
   if (forms.length === 0) return null;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
@@ -34,7 +34,7 @@ function VoucherGroup({ id, title, hint, forms }: { id: string; title: string; h
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {forms.map((form) => (
           <li key={form.id}>
-            <VoucherFormRow form={form} />
+            <VoucherFormRow form={form} viewerName={viewerName} />
           </li>
         ))}
       </ul>
@@ -50,6 +50,8 @@ interface VoucherListProps {
   online: boolean;
   dataUpdatedAt: number;
   onRetry: () => void;
+  /** The signed-in CCR — a voucher someone else started says who. */
+  viewerName: string;
 }
 
 function listEmptyCopy(state: ListState, error: unknown): { title: string; description: string } {
@@ -61,7 +63,7 @@ function listEmptyCopy(state: ListState, error: unknown): { title: string; descr
 }
 
 /** Drafts to continue first, then issued / void — with honest empty, error and offline states. */
-function VoucherList({ data, isLoading, isError, error, online, dataUpdatedAt, onRetry }: VoucherListProps) {
+function VoucherList({ data, isLoading, isError, error, online, dataUpdatedAt, onRetry, viewerName }: VoucherListProps) {
   const state = listState({ isLoading, isError, online, count: data?.length ?? 0 });
   if (state === 'loading') {
     return (
@@ -91,8 +93,8 @@ function VoucherList({ data, isLoading, isError, error, online, dataUpdatedAt, o
   const { drafts, finished } = splitVoucherForms(data);
   return (
     <div className="flex flex-col gap-5">
-      <VoucherGroup id="voucher-drafts" title="Continue a draft" hint="Not issued yet — finish and collect signatures." forms={drafts} />
-      <VoucherGroup id="voucher-finished" title="Issued and void" forms={finished} />
+      <VoucherGroup id="voucher-drafts" title="Continue a draft" hint="Not issued yet — finish and collect signatures." forms={drafts} viewerName={viewerName} />
+      <VoucherGroup id="voucher-finished" title="Issued and void" forms={finished} viewerName={viewerName} />
     </div>
   );
 }
@@ -195,6 +197,7 @@ export default function VoucherFormsPage() {
           online={online}
           dataUpdatedAt={dataUpdatedAt}
           onRetry={() => void refetch()}
+          viewerName={user?.fullName ?? ''}
         />
       </div>
     </div>

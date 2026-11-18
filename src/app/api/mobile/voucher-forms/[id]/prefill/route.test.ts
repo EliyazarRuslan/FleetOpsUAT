@@ -57,6 +57,7 @@ describe('GET voucher prefill', () => {
   it('404 for a missing or foreign voucher', async () => {
     m.getVoucherFormWithOwner.mockResolvedValueOnce(null);
     expect((await GET(req(), params())).status).toBe(404);
+    m.callerJobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: FORM, createdByMobileUser: 'mu-2' });
     expect((await GET(req(), params())).status).toBe(404);
     expect(m.loadPrefillJob).not.toHaveBeenCalled();

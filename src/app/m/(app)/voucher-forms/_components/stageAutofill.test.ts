@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
-import { activationFill, copyNoteStage, fillableStage, stageFillFor, stampedEdit, withEditStamp } from './stageAutofill';
+import { activationFill, copyNoteStage, fillableStage, stageFillFor, stampedEdit, withEditStamp, withStageStaff } from './stageAutofill';
 
 // 01:30 UTC = 09:30 Singapore; 06:05 UTC = 14:05 Singapore.
 const MORNING = new Date('2026-11-17T01:30:00Z');
@@ -183,5 +183,41 @@ describe('copyNoteStage — where the "Copied from Open" note shows', () => {
     expect(copyNoteStage(ctx({ template: exchange, signatures: [sig('cust-in-customer')] }), true)).toBeNull();
     expect(copyNoteStage(ctx(), false)).toBeNull();
     expect(copyNoteStage(undefined, true)).toBeNull();
+  });
+});
+
+describe('§11 — the staff name follows the CCR doing the stage', () => {
+  const bala = { me: 'Bala', startedBy: 'Ahmad' };
+  const started = { ...OPEN, 'open.staff': 'Ahmad', 'close.staff': 'Ahmad' };
+
+  it('a second CCR editing Close replaces the name the first CCR was prefilled with', () => {
+    expect(withStageStaff(lt, new Set(['details', 'open']), started, { 'close.remarks': 'x' }, bala)).toEqual({
+      'close.remarks': 'x', 'close.staff': 'Bala',
+    });
+  });
+
+  it('fills a blank staff name with whoever edits the stage', () => {
+    expect(withStageStaff(exchange, NONE, {}, { 'repl-in.items': 'x' }, bala)).toMatchObject({ 'repl-in.staff': 'Bala' });
+  });
+
+  it('never touches a signed stage, an untouched stage, or a name someone typed', () => {
+    const signed = withStageStaff(lt, new Set(['open']), started, { 'open.remarks': 'x' }, bala);
+    expect(signed).toEqual({ 'open.remarks': 'x' });
+    const other = withStageStaff(lt, NONE, started, { 'close.remarks': 'x' }, bala);
+    expect(other).not.toHaveProperty('open.staff');
+    const typed = withStageStaff(lt, NONE, { ...started, 'close.staff': 'Chandra' }, { 'close.remarks': 'x' }, bala);
+    expect(typed).toEqual({ 'close.remarks': 'x' });
+  });
+
+  it('leaves the name alone when the CCR is editing it, is the one who started, or is unknown', () => {
+    expect(withStageStaff(lt, NONE, started, { 'close.staff': 'B' }, bala)).toEqual({ 'close.staff': 'B' });
+    expect(withStageStaff(lt, NONE, started, { 'close.remarks': 'x' }, { me: 'Ahmad', startedBy: 'Ahmad' })).toEqual({ 'close.remarks': 'x' });
+    expect(withStageStaff(lt, NONE, started, { 'close.remarks': 'x' }, { me: ' ', startedBy: 'Ahmad' })).toEqual({ 'close.remarks': 'x' });
+    expect(withStageStaff(lt, NONE, started, { 'close.remarks': 'x' }, undefined)).toEqual({ 'close.remarks': 'x' });
+  });
+
+  it('rides on the editor’s edit along with the date and time', () => {
+    const ctx = { template: lt, signatures: [sig('open-hirer')], signedLegs: new Set(['details', 'open']), now: () => AFTERNOON, staff: bala };
+    expect(stampedEdit(ctx, started, { 'close.ack': true })).toMatchObject({ 'close.ack': true, 'close.staff': 'Bala', 'close.date': '2026-11-20' });
   });
 });

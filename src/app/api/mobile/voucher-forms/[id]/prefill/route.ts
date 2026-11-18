@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
 import { getReadPool } from '@/lib/db';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
-import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
 import { loadLastOdometers, withLastOdometers } from '@/server/vehicleCondition/lastOdometer';
@@ -35,8 +36,8 @@ export async function GET(
     const seq = rawSeq == null || rawSeq === '' ? null : seqSchema.safeParse(rawSeq);
     if (seq && !seq.success) return NextResponse.json({ success: false, error: 'Invalid visitSeq' }, { status: 400 });
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
     if (!conditionEnabled()) return NextResponse.json({ success: true, data: { enabled: false, sections: [] } });

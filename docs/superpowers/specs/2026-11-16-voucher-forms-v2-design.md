@@ -342,6 +342,28 @@ today (another CCR gets 404).
 first CCR, and it follows who is actually assigned. Cost if wrong: a CCR with job access but not meant
 to touch the voucher can continue it; every action is audited.)
 
+**Design as built (approved by Eliyazar 2026-11-17).**
+
+Approaches considered: (1) job access — any mobile user on the voucher's job; (2) an explicit hand-over
+step by the first CCR; (3) open to every CCR. Picked (1): no extra tap, follows who is assigned, and
+every action is audited. (2) blocks the second visit when the first CCR forgets or is off shift; (3)
+opens customer documents to people with no reason to see them.
+
+- **One rule, two places.** `src/server/vehicleCondition/voucherAccess.ts` (`callerMayUseVoucher`):
+  the CCR who started the voucher, or — for a job-linked voucher — a caller for whom `callerJobAccess`
+  answers `OK`. The mobile routes use it through `getVoucherFormForCaller`
+  (`src/server/vehicleVoucherForms/access.ts`); the condition store re-checks it under its own locks
+  (readings save, photo upload / link, conditions read, PDF conditions). Anything else reads as 404.
+- **The first CCR keeps access** after someone else continues the voucher. Both can edit an unsigned
+  stage; the last save wins. A CCR taken off the job loses access; the CCR who started it never does.
+- **List.** A CCR's list is their own vouchers plus, from the last 60 days, vouchers another CCR
+  started on a job they are on (`sharedList.ts`), newest first. Those rows read "Started by <name>".
+  The admin / branch-manager "every job" bypass applies when opening a voucher, not to the list.
+- **Staff name.** Every stage is prefilled with the CCR who started the voucher. When a different CCR
+  edits an unsigned stage, its staff name — still blank or still the starter's — becomes theirs
+  (`withStageStaff`). A typed name is kept. Signatures are stored under the signer's own upload folder.
+- **Not built:** a hand-over button, a notification to either CCR, a database change.
+
 ### 12. Simplifications (2026-11-17)
 
 Approved by Eliyazar after testing the six forms on a phone (items A B C D E G). Not approved, so not

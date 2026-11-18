@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getReadPool } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getVoucherFormForCaller, voucherCallerOf } from '@/server/vehicleVoucherForms/access';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { resolveZone } from '@/lib/vehicleCondition/diagrams';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { conditionInputSchema } from '@/lib/vehicleCondition/schemas';
-import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { ConditionError, conditionSpecFor, upsertCondition } from '@/server/vehicleCondition/store';
@@ -56,8 +57,8 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
     const parsed = conditionInputSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid condition', 400);
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) return fail('Voucher not found', 404);
     const template = findTemplate(found.form.voucherType);
     if (!template) return formRetiredResponse();
     const spec = conditionSpecFor(template, raw.sectionKey);
@@ -70,7 +71,7 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
 
     const baseline = await baselineFor(spec, id, ctx.vehicleNumber, { callerOnJob: ctx.jobId !== null });
     const condition = await upsertCondition(
-      { mobileUserId: mobileUser.id, name: mobileUser.fullName },
+      voucherCallerOf(mobileUser),
       id,
       raw.sectionKey,
       parsed.data,

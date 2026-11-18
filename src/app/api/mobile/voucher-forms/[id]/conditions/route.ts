@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getReadPool } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getVoucherFormForCaller, voucherCallerOf } from '@/server/vehicleVoucherForms/access';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
-import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { ConditionError, getConditionsForVoucher } from '@/server/vehicleCondition/store';
 import { baselineFor, baselineView, compareWith, conditionErrorResponse, mobileConditionView } from '@/server/vehicleCondition/api';
@@ -33,14 +34,14 @@ export async function GET(
     const id = parseVoucherId((await params).id);
     if (id === null) return fail('Invalid voucher id', 400);
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) return fail('Voucher not found', 404);
     // A voucher saved on a removed form has no condition sections.
     const template = findTemplate(found.form.voucherType);
     if (!template) return NextResponse.json({ success: true, data: { sections: [] } });
 
     const [conditions, prefill] = await Promise.all([
-      getConditionsForVoucher(id, { mobileUserId: mobileUser.id }),
+      getConditionsForVoucher(id, voucherCallerOf(mobileUser)),
       loadVoucherPrefill(await getReadPool(), template, found.form, mobileUser, { withReadings: false }),
     ]);
     const locks = found.form.sectionLocks ?? {};

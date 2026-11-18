@@ -5,16 +5,19 @@ import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucher
 import { getReadPool } from '@/lib/db';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
+import { listSharedVoucherForms, mergeVoucherLists } from '@/server/vehicleVoucherForms/sharedList';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { conditionRequiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
- * GET  /api/mobile/voucher-forms?jobId= — the caller's own vouchers.
+ * GET  /api/mobile/voucher-forms?jobId= — the caller's vouchers: the ones they
+ *   started, plus the ones another CCR started on a job they are on (§11).
  *
- * Auth: mobile bearer JWT. A CCR only ever sees vouchers they created; the web
- * Command Center reads the job-wide list through /api/voucher-forms.
+ * Auth: mobile bearer JWT. A CCR sees a voucher they created or one on a job
+ * they are on (vehicleVoucherForms/access.ts); the web Command Center reads
+ * the job-wide list through /api/voucher-forms.
  * A voucher is only tied to a job the caller is on (the jobs the picker
  * offers come from their own Jobs feed); any other jobId is dropped (logged)
  * and the voucher is created as a manual one.
@@ -95,13 +98,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const jobId = new URL(request.url).searchParams.get('jobId');
-    const forms = await listVoucherForms({
-      jobId: jobId && jobId.trim() !== '' ? jobId.trim() : null,
-      createdByMobileUserId: mobileUser.id,
-    });
+    const raw = new URL(request.url).searchParams.get('jobId');
+    const jobId = raw && raw.trim() !== '' ? raw.trim() : null;
+    const [own, shared] = await Promise.all([
+      listVoucherForms({ jobId, createdByMobileUserId: mobileUser.id }),
+      listSharedVoucherForms(mobileUser, jobId),
+    ]);
 
-    return NextResponse.json({ success: true, data: forms });
+    return NextResponse.json({ success: true, data: mergeVoucherLists(own, shared) });
   } catch (error) {
     console.error('[voucher-forms GET] failed:', error);
     return NextResponse.json(

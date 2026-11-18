@@ -75,7 +75,10 @@ export default function VoucherFormEditorPage() {
   // Signatures still syncing count as signed for staging, gating and locks.
   const signatures = sync.signatures;
   const signedLegs = signedLegsOf(template, form, signatures);
-  const draft = useVoucherDraft(form, voucherId, { template, signatures, signedLegs });
+  const draft = useVoucherDraft(form, voucherId, {
+    template, signatures, signedLegs,
+    staff: { me: user?.fullName ?? '', startedBy: form?.createdByName ?? null },
+  });
   const issue = useStageIssue({ form, template, sync });
   const readOnly = !draft.isDraft;
   const conditions = useVoucherConditions(voucherId, template);

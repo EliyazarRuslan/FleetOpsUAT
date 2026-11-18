@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getVoucherFormForCaller, voucherCallerOf } from '@/server/vehicleVoucherForms/access';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
-import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { jobPhotosFor, SIGNATURE_MISMATCH_MESSAGE } from '@/server/vehicleVoucherForms/issue';
@@ -37,8 +38,8 @@ export async function GET(
     const id = parseVoucherId((await params).id);
     if (id === null) return fail('Invalid voucher id', 400);
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) return fail('Voucher not found', 404);
     const form = found.form;
 
     if (form.status !== 'DRAFT') {
@@ -52,7 +53,7 @@ export async function GET(
 
     const [jobPhotoUrls, conditions] = await Promise.all([
       jobPhotosFor(form.jobId),
-      loadVoucherPdfConditions(form.id, mobileUser.id),
+      loadVoucherPdfConditions(form.id, voucherCallerOf(mobileUser)),
     ]);
     const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);
     const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, conditions, {

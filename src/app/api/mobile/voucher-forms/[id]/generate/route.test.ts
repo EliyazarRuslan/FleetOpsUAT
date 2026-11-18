@@ -59,7 +59,7 @@ describe('POST generate — vehicle conditions', () => {
     const loaded = { conditions: [{ id: 'c1' }], baselines: [] };
     m.conditions.mockResolvedValue(loaded);
     expect((await call()).status).toBe(200);
-    expect(m.conditions).toHaveBeenCalledWith(7, 'mu-1');
+    expect(m.conditions).toHaveBeenCalledWith(7, { mobileUserId: 'mu-1', name: '', email: null, role: null });
     expect(m.render.mock.calls[0][4]).toBe(loaded);
   });
 

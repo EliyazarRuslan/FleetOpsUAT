@@ -24,6 +24,7 @@ import { ConditionError } from '@/server/vehicleCondition/errors';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { parseFormGps, pickStampGps, stampConditionPhoto, UnsupportedImageError } from '@/server/vehicleCondition/stamp';
 import { getConditionPhotoContext, linkConditionPhoto } from '@/server/vehicleCondition/store.photos';
+import { voucherCallerOf } from '@/server/vehicleVoucherForms/access';
 import { isSafePhotoUrl } from '@/server/vehicleHistory/util';
 import { storageKeyFor } from './storageKey';
 
@@ -32,6 +33,8 @@ export const CONDITION_PHOTO_RATE = { max: 200, windowMs: 15 * 60 * 1000 } as co
 
 export interface ConditionUploader {
   id: string;
+  /** With the name, what the job rule matches a second CCR on (voucherAccess.ts). */
+  email?: string | null;
   fullName?: string | null;
   role?: string | null;
 }
@@ -152,7 +155,7 @@ export async function handleConditionPhoto({ form, file, mime, user }: Condition
   if (badFile) return badFile;
 
   try {
-    const ctx = await getConditionPhotoContext(user.id, input.conditionId, input.id);
+    const ctx = await getConditionPhotoContext(voucherCallerOf(user), input.conditionId, input.id);
     const early = existingAnswer(input, ctx);
     if (early) return early;
     if (ctx.voucherStatus !== 'DRAFT') return fail(409, 'Voucher is no longer a draft', 'NOT_DRAFT');
@@ -165,7 +168,7 @@ export async function handleConditionPhoto({ form, file, mime, user }: Condition
     });
     const key = ctx.existing ? `${input.id}-r${at.getTime()}` : input.id;
     const stored = await storeBoth(input.conditionId, user.id, key, ctx.vehicleNumber, stamp);
-    const linked = await linkConditionPhoto(user.id, {
+    const linked = await linkConditionPhoto(voucherCallerOf(user), {
       photoId: input.id, conditionId: input.conditionId, markId: input.markId ?? null, kind: input.kind,
       angle: input.angle ?? null, url: stored.url, originalUrl: stored.originalUrl, takenAt: at.toISOString(),
       gpsLat: gps?.lat ?? null, gpsLng: gps?.lng ?? null,

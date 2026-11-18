@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { findTemplate, getVoucherFormWithOwner, updateVoucherFormDataGuarded } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
+import { findTemplate, updateVoucherFormDataGuarded } from '@/server/vehicleVoucherForms/store';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { SECTION_LOCKED_CODE, SECTION_LOCKED_MESSAGE } from '@/lib/vehicleVouchers/sectionLocks';
 import { ConditionError } from '@/server/vehicleCondition/errors';
@@ -34,8 +35,8 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Invalid voucher id' }, { status: 400 });
     }
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
 
@@ -76,8 +77,8 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: 'Form data too large' }, { status: 400 });
     }
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
     if (!findTemplate(found.form.voucherType)) return formRetiredResponse();

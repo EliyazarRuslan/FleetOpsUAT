@@ -11,11 +11,13 @@ const m = vi.hoisted(() => ({
   ctx: vi.fn(),
   prefill: vi.fn(),
   baseline: vi.fn(),
+  jobAccess: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.rate }));
-vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({ read: true })) }));
+vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({ read: true, request: () => ({}) })) }));
+vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: m.jobAccess }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.owner,
   findTemplate: (t: string) => findVoucherTemplate(t),
@@ -99,10 +101,26 @@ describe('PUT /api/mobile/voucher-forms/[id]/conditions/[sectionKey]', () => {
     expect(m.upsert).not.toHaveBeenCalled();
   });
 
-  it('404 for another CCR’s voucher', async () => {
+  it('404 for another CCR’s voucher when the caller is not on its job', async () => {
+    m.jobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
     m.owner.mockResolvedValueOnce({ form: FORM, createdByMobileUser: 'mu-2' });
     expect((await put('close', BODY)).status).toBe(404);
     expect(m.upsert).not.toHaveBeenCalled();
+  });
+
+  it('404 for another CCR’s manual voucher even when the caller has jobs', async () => {
+    m.jobAccess.mockResolvedValue('OK');
+    m.owner.mockResolvedValueOnce({ form: { ...FORM, jobId: null }, createdByMobileUser: 'mu-2' });
+    expect((await put('close', BODY)).status).toBe(404);
+    expect(m.upsert).not.toHaveBeenCalled();
+  });
+
+  it('a second CCR on the job saves the check under their own name', async () => {
+    m.jobAccess.mockResolvedValue('OK');
+    m.owner.mockResolvedValueOnce({ form: FORM, createdByMobileUser: 'mu-2' });
+    expect((await put('close', BODY)).status).toBe(200);
+    expect(m.jobAccess).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ id: 'mu-1' }));
+    expect(m.upsert.mock.calls[0][0]).toEqual({ mobileUserId: 'mu-1', name: 'Ahmad', email: 'a@b.c', role: 'ccr' });
   });
 
   it('400 for a section without a condition, and for a malformed section key', async () => {
@@ -122,10 +140,10 @@ describe('PUT /api/mobile/voucher-forms/[id]/conditions/[sectionKey]', () => {
   it('saves with the server-resolved context, zone labels, CHECK_IN baseline, and returns compare', async () => {
     const res = await put('close', BODY, '?visitSeq=2');
     expect(res.status).toBe(200);
-    expect(m.ctx).toHaveBeenCalledWith({ read: true }, expect.objectContaining({ id: 'rental-st-commercial' }), FORM, 'close', expect.objectContaining({ id: 'mu-1' }), 2);
+    expect(m.ctx).toHaveBeenCalledWith(expect.objectContaining({ read: true }), expect.objectContaining({ id: 'rental-st-commercial' }), FORM, 'close', expect.objectContaining({ id: 'mu-1' }), 2);
     expect(m.baseline).toHaveBeenCalledWith({ vehicleNumber: 'SNB4821K', sameVoucher: { voucherId: 42, sectionKey: 'open' } });
     const [caller, voucherId, section, payload, ctx] = m.upsert.mock.calls[0];
-    expect(caller).toEqual({ mobileUserId: 'mu-1', name: 'Ahmad' });
+    expect(caller).toEqual({ mobileUserId: 'mu-1', name: 'Ahmad', email: 'a@b.c', role: 'ccr' });
     expect([voucherId, section, payload.id]).toEqual([42, 'close', CID]);
     expect(ctx).toMatchObject({
       sectionCondition: { role: 'CHECK_IN', baselineFrom: 'open' }, vehicleNumber: 'SNB4821K', diagramType: 'VAN',
@@ -175,6 +193,7 @@ describe('GET /api/mobile/voucher-forms/[id]/conditions', () => {
     vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
     m.user.mockResolvedValueOnce(null);
     expect((await get()).status).toBe(401);
+    m.jobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
     m.owner.mockResolvedValueOnce({ form: FORM, createdByMobileUser: 'mu-2' });
     expect((await get()).status).toBe(404);
   });

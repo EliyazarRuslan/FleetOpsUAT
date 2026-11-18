@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormForCaller, voucherCallerOf } from '@/server/vehicleVoucherForms/access';
+import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { generateVoucherSchema, parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { issueVoucher } from '@/server/vehicleVoucherForms/issue';
 
@@ -54,8 +55,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 });
     }
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
 
@@ -63,6 +64,7 @@ export async function POST(
       form: found.form,
       template: findTemplate(found.form.voucherType),
       mobileUserId: mobileUser.id,
+      caller: voucherCallerOf(mobileUser),
       awaitSignatures: body.data.awaitSignatures === true,
       expectSlots: body.data.expectSlots,
       signaturesText: found.signaturesText,

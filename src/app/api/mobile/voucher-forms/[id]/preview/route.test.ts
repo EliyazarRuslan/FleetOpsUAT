@@ -15,9 +15,12 @@ const m = vi.hoisted(() => ({
   setInterimPdf: vi.fn(),
   finalizeVoucher: vi.fn(),
   attachVoucherPdfToJob: vi.fn(),
+  callerJobAccess: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
+vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({ request: () => ({}) })) }));
+vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: m.callerJobAccess }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.checkRateLimit }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.getVoucherFormWithOwner,
@@ -110,6 +113,7 @@ describe('GET /api/mobile/voucher-forms/[id]/preview', () => {
   });
 
   it("404s another CCR's voucher, before any status check", async () => {
+    m.callerJobAccess.mockResolvedValue('NOT_ASSIGNED');
     m.getVoucherFormWithOwner.mockResolvedValue({ ...form({ status: 'SIGNED' }), createdByMobileUser: 'other' });
     expect((await GET(req(), params())).status).toBe(404);
     expect(m.renderVoucherPdf).not.toHaveBeenCalled();

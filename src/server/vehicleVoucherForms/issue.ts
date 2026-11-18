@@ -19,6 +19,7 @@ import type { VehicleVoucherForm, VoucherSignature, VoucherTemplate } from '@/li
 import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { putUpload, readUploadByAppUrl } from '@/server/sharepoint/store';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
+import type { VoucherCaller } from '@/server/vehicleCondition/voucherAccess';
 import { attachVoucherPdfToJob } from './attach';
 import { issueFileName } from './pdfUrl';
 import { renderVoucherPdf } from './pdf';
@@ -36,6 +37,8 @@ export interface IssueVoucherArgs {
   /** Null for a voucher saved on a removed form (answers FORM_RETIRED unless already signed). */
   template: VoucherTemplate | null;
   mobileUserId: string;
+  /** The full caller, so a second CCR on the job can load the conditions (absent = owner only). */
+  caller?: VoucherCaller;
   /** Queued behind its signs: a signature not on the server yet answers 409 SIGNATURE_PENDING (retryable). */
   awaitSignatures: boolean;
   /**
@@ -123,7 +126,7 @@ async function render(args: IssueVoucherArgs, template: VoucherTemplate, pending
   // (5xx → the offline queue retries) rather than printing without them.
   const [jobPhotoUrls, conditions] = await Promise.all([
     jobPhotosFor(form.jobId),
-    loadVoucherPdfConditions(form.id, args.mobileUserId),
+    loadVoucherPdfConditions(form.id, args.caller ?? args.mobileUserId),
   ]);
   // Signatures print only if their PNG still hashes to what was signed (M1).
   const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);

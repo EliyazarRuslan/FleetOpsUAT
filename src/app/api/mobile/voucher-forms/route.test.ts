@@ -23,6 +23,11 @@ vi.mock('@/lib/mobile-auth', () => ({
 const access = vi.hoisted(() => ({ callerJobAccess: vi.fn(), getReadPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({ getReadPool: access.getReadPool }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: access.callerJobAccess }));
+const shared = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock('@/server/vehicleVoucherForms/sharedList', async (orig) => ({
+  ...(await orig<typeof import('@/server/vehicleVoucherForms/sharedList')>()),
+  listSharedVoucherForms: shared.list,
+}));
 const condition = vi.hoisted(() => ({ enabled: vi.fn(() => true), hasSchema: vi.fn(async () => true) }));
 vi.mock('@/lib/vehicleCondition/flag', () => ({ conditionEnabled: condition.enabled }));
 vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: condition.hasSchema }));
@@ -109,6 +114,7 @@ beforeEach(() => {
   condition.hasSchema.mockResolvedValue(true);
   m.createVoucherForm.mockResolvedValue(DRAFT);
   m.listVoucherForms.mockResolvedValue([DRAFT]);
+  shared.list.mockResolvedValue([]);
   m.getVoucherFormWithOwner.mockResolvedValue({ form: DRAFT, createdByMobileUser: 'mu-1' });
   m.addSignature.mockResolvedValue(DRAFT);
   m.finalizeVoucher.mockResolvedValue({ ...DRAFT, status: 'SIGNED', pdfUrl: '/uploads/x.pdf' });
@@ -239,6 +245,16 @@ describe('GET /api/mobile/voucher-forms', () => {
       createdByMobileUserId: 'mu-1',
     });
   });
+
+  it('adds the vouchers another CCR started on the caller’s jobs, newest first', async () => {
+    const mine = { ...DRAFT, id: 42, createdAt: '2026-11-10T00:00:00.000Z' };
+    const theirs = { ...DRAFT, id: 50, createdAt: '2026-11-12T00:00:00.000Z', createdByName: 'Bala' };
+    m.listVoucherForms.mockResolvedValueOnce([mine]);
+    shared.list.mockResolvedValueOnce([theirs]);
+    const res = await GET(new NextRequest('http://x/api/mobile/voucher-forms', { headers: { authorization: 'Bearer t' } }));
+    expect((await res.json()).data.map((f: { id: number }) => f.id)).toEqual([50, 42]);
+    expect(shared.list).toHaveBeenCalledWith(expect.objectContaining({ id: 'mu-1' }), null);
+  });
 });
 
 describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
@@ -268,7 +284,19 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
     expect(res.status).toBe(400);
   });
 
-  it('404 when the voucher belongs to another CCR', async () => {
+  it('a second CCR on the job signs the voucher another CCR started', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: DRAFT, createdByMobileUser: 'mu-2' });
+    const res = await SIGN(
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
+      params('42'),
+    );
+    expect(res.status).toBe(200);
+    expect(access.callerJobAccess).toHaveBeenCalledWith(expect.anything(), 'JOB-1', expect.objectContaining({ id: 'mu-1' }));
+    expect(m.addSignature.mock.calls.at(-1)?.[2]).toMatchObject({ mobileUserId: 'mu-1' });
+  });
+
+  it('404 when the voucher belongs to another CCR and the caller is not on its job', async () => {
+    access.callerJobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: DRAFT, createdByMobileUser: 'mu-2' });
     const res = await SIGN(
       jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),

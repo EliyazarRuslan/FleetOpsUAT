@@ -33,3 +33,15 @@ export function splitVoucherForms(forms: readonly VehicleVoucherForm[]) {
     finished: forms.filter((f) => f.status !== 'DRAFT'),
   };
 }
+
+/**
+ * "Started by Ahmad" on a voucher another CCR started and this CCR can finish
+ * because they are on its job (§11). Null on the CCR's own voucher, or when a
+ * name is missing (nothing to compare — say nothing rather than guess).
+ */
+export function startedByLine(form: Pick<VehicleVoucherForm, 'createdByName'>, myName: string): string | null {
+  const starter = (form.createdByName ?? '').trim();
+  const me = myName.trim();
+  if (!starter || !me || starter.toLowerCase() === me.toLowerCase()) return null;
+  return `Started by ${starter}`;
+}
