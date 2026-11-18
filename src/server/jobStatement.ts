@@ -20,9 +20,9 @@ export interface JobStatementRow {
   company: string | null;
   /** Planner job date (or breakdown activation date) — context only. */
   jobDate: string | null;
-  /** Day the crew member did the work — the period/chart basis. Same rule
-   *  as the timesheet: the latest filed report's detail_date, else its
-   *  submit day, else the claim's submit day, else the job date. */
+  /** Day the crew member completed the work — the period/chart basis. Uses
+   *  the latest original visit submission, else the claim submit day, else
+   *  the job date. Later amendments must not move a completed job. */
   workDate: string | null;
   submittedAt: string | null;
   numDetails: number | null;
@@ -149,10 +149,11 @@ const isoOrNull = (v: unknown): string | null =>
 type Pool = Awaited<ReturnType<typeof getReadPool>>;
 
 /**
- * Detailing claims. The work date mirrors the timesheet's day key
- * (COALESCE(detail_date, CAST(submitted_at AS DATE)) on detailing_reports):
- * a job planned for Monday but done on Wednesday belongs to Wednesday — the
- * planner job_date only decides the period when nothing better exists.
+ * Detailing claims. The work date is the latest original visit submission:
+ * a job planned for Monday but completed on Wednesday belongs to Wednesday.
+ * detail_date is the planner date copied into the mobile form and can be stale
+ * on a delayed visit; amendment rows are ignored so a later correction does
+ * not move the completed job to the amendment day.
  */
 async function loadRunnerRows(
   pool: Pool,
@@ -176,12 +177,13 @@ async function loadRunnerRows(
     LEFT JOIN mobile_users mu ON mu.id = s.mobile_user_id
     OUTER APPLY (SELECT TOP 1 u.full_name FROM users u WHERE LOWER(u.email) = LOWER(mu.email)) wu
     OUTER APPLY (
-      SELECT MAX(COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE))) AS filed_date
+      SELECT MAX(CAST(dr.submitted_at AS DATE)) AS completed_date
       FROM detailing_reports dr
       WHERE dr.detailing_job_id = s.job_id AND dr.mobile_user_id = s.mobile_user_id
+        AND dr.supersedes_report_id IS NULL
     ) rep
     CROSS APPLY (
-      SELECT COALESCE(rep.filed_date, CAST(s.submitted_at AS DATE), j.job_date) AS work_date
+      SELECT COALESCE(rep.completed_date, CAST(s.submitted_at AS DATE), j.job_date) AS work_date
     ) wd
     ${whereClause(where)}
     ORDER BY wd.work_date DESC, s.id DESC
