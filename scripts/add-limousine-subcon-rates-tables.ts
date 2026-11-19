@@ -30,7 +30,10 @@ function parseUrl(url: string): sql.config {
   } satisfies sql.config;
 }
 
-/** Normal and Peak Period matrices share one shape. Table names are constants. */
+/** Normal and Peak Period matrices share one shape: Vehicle Type × Arrival
+ *  (transfer_airport_rate), Departure, Transfer, Disposal, Minimum Disposal Hours,
+ *  Midnight Surcharge, Stopover charge (extra_stop_rate), Outside City surcharge.
+ *  Table names are constants. */
 function vehicleRatesTable(table: 'fc_limousine_subcon_vehicle_rates' | 'fc_limousine_subcon_peak_rates') {
   return `
     IF OBJECT_ID('dbo.${table}', 'U') IS NULL
@@ -39,11 +42,13 @@ function vehicleRatesTable(table: 'fc_limousine_subcon_vehicle_rates' | 'fc_limo
         subcon_id UNIQUEIDENTIFIER NOT NULL,
         vehicle_type NVARCHAR(200) NOT NULL,
         transfer_airport_rate DECIMAL(12, 2) NULL,
+        departure_rate DECIMAL(12, 2) NULL CONSTRAINT CK_${table}_departure_rate CHECK (departure_rate IS NULL OR departure_rate >= 0),
         transfer_rate DECIMAL(12, 2) NULL,
         disposal_hourly_rate DECIMAL(12, 2) NULL,
         min_disposal_hours INT NULL,
         midnight_surcharge DECIMAL(12, 2) NULL,
         extra_stop_rate DECIMAL(12, 2) NULL,
+        outside_city_surcharge DECIMAL(12, 2) NULL CONSTRAINT CK_${table}_outside_city_surcharge CHECK (outside_city_surcharge IS NULL OR outside_city_surcharge >= 0),
         CONSTRAINT PK_${table} PRIMARY KEY (subcon_id, vehicle_type),
         CONSTRAINT FK_${table}_subcon FOREIGN KEY (subcon_id)
           REFERENCES dbo.fc_limousine_subcons(id) ON DELETE CASCADE,
@@ -55,6 +60,15 @@ function vehicleRatesTable(table: 'fc_limousine_subcon_vehicle_rates' | 'fc_limo
       );
     END
   `;
+}
+
+/** Tables created before Departure / Outside City surcharge existed get the two columns. */
+function addNewRateColumns(table: 'fc_limousine_subcon_vehicle_rates' | 'fc_limousine_subcon_peak_rates') {
+  return (['departure_rate', 'outside_city_surcharge'] as const).map((column) => `
+    IF COL_LENGTH('dbo.${table}', '${column}') IS NULL
+      ALTER TABLE dbo.${table} ADD ${column} DECIMAL(12, 2) NULL
+        CONSTRAINT CK_${table}_${column} CHECK (${column} IS NULL OR ${column} >= 0);
+  `).join('\n');
 }
 
 async function run() {
@@ -77,6 +91,8 @@ async function run() {
     `);
     await pool.request().query(vehicleRatesTable('fc_limousine_subcon_vehicle_rates'));
     await pool.request().query(vehicleRatesTable('fc_limousine_subcon_peak_rates'));
+    await pool.request().query(addNewRateColumns('fc_limousine_subcon_vehicle_rates'));
+    await pool.request().query(addNewRateColumns('fc_limousine_subcon_peak_rates'));
     await pool.request().query(`
       IF OBJECT_ID('dbo.fc_limousine_subcon_general_rates', 'U') IS NULL
       BEGIN

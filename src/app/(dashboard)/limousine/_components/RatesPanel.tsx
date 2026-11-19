@@ -23,7 +23,11 @@ async function readJson(response: Response) {
   return data;
 }
 
-function cellText(field: RateField, v: string): string {
+/** A rate column's kind: SGD amount or whole hours (General and Subcon Rates). */
+type RateKind = Pick<RateField, 'kind'>;
+
+/** A rate cell as read: "S$95" / "S$12.50" / "3 hrs" / "—". */
+export function cellText(field: RateKind, v: string): string {
   if (field.kind === 'hours') return v.trim() ? `${v.trim()} hr${v.trim() === '1' ? '' : 's'}` : '—';
   const cents = amountToCents(v);
   if (cents === null) return '—';
@@ -35,10 +39,14 @@ const putRates = async (set: RateSet, rows: SaveRow[]) => readJson(await fetch('
   method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ set, rows }),
 }));
 
-const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-charcoal';
-const TD = 'border border-[var(--color-warm-border)] px-2 py-1.5';
+/** Rate table cell classes, shared with Subcon Rates so both read the same. */
+export const RATE_TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-charcoal';
+export const RATE_TD = 'border border-[var(--color-warm-border)] px-2 py-1.5';
+const TH = RATE_TH;
+const TD = RATE_TD;
 
-function RateInput({ id, label, field, value, onChange }: { id: string; label: string; field: RateField; value: string; onChange: (v: string) => void }) {
+/** A rate cell being edited: "S$ [ 95 ]" or "[ 3 ] hrs". */
+export function RateInput({ id, label, field, value, onChange }: { id: string; label: string; field: RateKind; value: string; onChange: (v: string) => void }) {
   const ok = isRateFieldValueValid(field, value);
   const hours = field.kind === 'hours';
   return (

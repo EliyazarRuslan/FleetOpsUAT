@@ -3,10 +3,9 @@ import { z } from 'zod';
 import { getUserFromRequest } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { subconRateValuesSchema, type LimousineSubcon } from '@/lib/limousineSubconRates';
-import { emptyAccountMasterRateValues } from '@/lib/limousineAccountRates';
 import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
-import { readAccountMasterRateValues, replaceAccountMasterRateValues, SUBCON_RATE_TABLES } from '@/server/limousineAccountMasterRates';
+import { readSubconRateValues, replaceSubconRateValues } from '@/server/limousineAccountMasterRates';
 import { LIMOUSINE_WRITE_ROLES } from '@/server/limousineOptions';
 import { subconsFail } from '@/server/limousineSubcons';
 
@@ -29,8 +28,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       .query<LimousineSubcon>('SELECT id, name FROM dbo.fc_limousine_subcons WHERE id = @id');
     const subcon = found.recordset[0];
     if (!subcon) return notFound();
-    const { standard, peak, malaysia, additionalCharges } = await readAccountMasterRateValues(pool.request(), subconId, SUBCON_RATE_TABLES);
-    return NextResponse.json({ success: true, data: { ...subcon, rates: { standard, peak, malaysia, additionalCharges } } });
+    const rates = await readSubconRateValues(pool.request(), subconId);
+    return NextResponse.json({ success: true, data: { ...subcon, rates } });
   } catch (error) {
     return subconsFail(error, 'load Subcon rates');
   }
@@ -63,9 +62,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
         await tx.rollback();
         return notFound();
       }
-      // Subcons carry no Chauffeur rates — always saved blank.
-      const { chauffeur } = emptyAccountMasterRateValues();
-      await replaceAccountMasterRateValues(tx, subconId, { ...rates, chauffeur }, SUBCON_RATE_TABLES);
+      await replaceSubconRateValues(tx, subconId, rates);
       await tx.commit();
       logActionAudit(user, {
         action: 'UPDATE', module: 'limousine', recordTable: 'fc_limousine_subcons', recordId: subconId,

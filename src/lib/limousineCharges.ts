@@ -2,9 +2,12 @@
  *  Amounts are SGD DECIMAL(12,2), carried as "123.45" strings on the wire and
  *  summed in integer cents so totals never pick up float error. */
 
-export const CHARGE_TYPES = ['BASE_FARE', 'CHAUFFEUR', 'ADDITIONAL_ITEM', 'ADDITIONAL_HOURS', 'WAITING_TIME', 'MIDNIGHT_SURCHARGE', 'EXTRA_STOP', 'PARKING', 'ERP_TOLL', 'OTHER'] as const;
+export const CHARGE_TYPES = ['BASE_FARE', 'CHAUFFEUR', 'ADDITIONAL_ITEM', 'ADDITIONAL_HOURS', 'WAITING_TIME', 'MIDNIGHT_SURCHARGE', 'EXTRA_STOP', 'PARKING', 'ERP_TOLL', 'OTHER', 'DISCOUNT'] as const;
 export type ChargeType = (typeof CHARGE_TYPES)[number];
+/** A DISCOUNT line is stored as a positive amount and deducted from the total. */
+export const DEDUCTED_CHARGE_TYPES: readonly ChargeType[] = ['DISCOUNT'];
 export const CHARGE_TYPE_LABEL: Record<ChargeType, string> = {
+  DISCOUNT: 'Discount',
   BASE_FARE: 'Base fare',
   CHAUFFEUR: 'Chauffeur',
   ADDITIONAL_ITEM: 'Additional item',
@@ -47,9 +50,16 @@ export function amountToCents(amount: string): number | null {
   return Number(whole) * 100 + Number(frac.padEnd(2, '0'));
 }
 
-/** Sum of the valid lines, in cents. */
-export function totalCents(lines: readonly { amount: string }[]): number {
-  return lines.reduce((sum, l) => sum + (amountToCents(l.amount) ?? 0), 0);
+/** A line's signed value in cents: a deducted type (Discount) counts negative.
+ *  null when the amount is not valid. */
+export function lineCents(l: { amount: string; chargeType?: string }): number | null {
+  const cents = amountToCents(l.amount);
+  return cents === null ? null : DEDUCTED_CHARGE_TYPES.includes(l.chargeType as ChargeType) ? -cents : cents;
+}
+
+/** Sum of the valid lines, in cents (Discount lines deducted). */
+export function totalCents(lines: readonly { amount: string; chargeType?: string }[]): number {
+  return lines.reduce((sum, l) => sum + (lineCents(l) ?? 0), 0);
 }
 
 /** 123450 → "S$1,234.50" */

@@ -1,0 +1,86 @@
+'use client';
+
+import { formatSgd } from '@/lib/limousineCharges';
+import { formatMarginPercent } from '@/lib/limousineCostComparison';
+import type { FareResult } from '@/lib/limousineRates';
+import type { LimousineSubcon } from '@/lib/limousineSubconRates';
+import type { SubconQuote } from './useNewJobCosts';
+
+/** Farm-Out: what Goldbell charges the customer, what each subcon would charge us
+ *  for the same job, and the margin — pick a subcon from here. Highest margin first. */
+export default function SubconQuotes({ charges, quotes, selectedId, onSelect }: {
+  charges: FareResult | null;
+  /** null — no Vehicle Type yet (or not loaded). */
+  quotes: SubconQuote[] | null;
+  selectedId: string | null;
+  onSelect: (subcon: LimousineSubcon) => void;
+}) {
+  if (!quotes) return <p className="text-xs text-neutral-500">Add the route and a Vehicle Type to compare subcon prices.</p>;
+  const chargeCents = charges?.ok ? charges.totalCents : null;
+  const marginOf = (quote: SubconQuote) => (chargeCents !== null && quote.cost?.ok ? chargeCents - quote.cost.totalCents : null);
+  const ranked = [...quotes].sort((a, b) => (marginOf(b) ?? -Infinity) - (marginOf(a) ?? -Infinity) || a.subcon.name.localeCompare(b.subcon.name));
+
+  return (
+    <section aria-labelledby="lj-subcon-quotes-heading" className="grid gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 id="lj-subcon-quotes-heading" className="text-xs font-semibold text-charcoal">Compare subcons</h4>
+        <p className="text-xs text-neutral-700">
+          Goldbell charge{' '}
+          <span className="font-semibold tabular-nums text-charcoal">
+            {chargeCents !== null ? formatSgd(chargeCents) : charges && !charges.ok ? '—' : '...'}
+          </span>
+        </p>
+      </div>
+      {charges && !charges.ok && <p className="text-xs text-[var(--color-warning)]">{charges.error}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[28rem] border-collapse text-xs">
+          <thead>
+            <tr className="border-b border-[var(--color-warm-border)] text-left text-neutral-500">
+              <th scope="col" className="py-1.5 pr-2 font-semibold">Subcon</th>
+              <th scope="col" className="py-1.5 pr-2 text-right font-semibold">Subcon cost</th>
+              <th scope="col" className="py-1.5 pr-2 text-right font-semibold">Margin</th>
+              <th scope="col" className="py-1.5 pr-2 text-right font-semibold">Margin percentage</th>
+              <th scope="col" className="py-1.5"><span className="sr-only">Select</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked.map((quote) => {
+              const margin = marginOf(quote);
+              const selected = quote.subcon.id === selectedId;
+              return (
+                <tr key={quote.subcon.id} className={`border-b border-[var(--color-warm-border)] ${selected ? 'bg-[var(--color-limousine-gold-wash-strong)]' : ''}`}>
+                  <th scope="row" className="py-1.5 pr-2 text-left font-semibold text-charcoal">
+                    {quote.subcon.name}
+                  </th>
+                  {quote.cost === null ? (
+                    <td colSpan={3} className="py-1.5 pr-2 text-right text-neutral-500">Pricing...</td>
+                  ) : !quote.cost.ok ? (
+                    <td colSpan={3} className="py-1.5 pr-2 text-right text-[var(--color-warning)]">{quote.cost.error}</td>
+                  ) : (
+                    <>
+                      <td className="limousine-subcon-cost py-1.5 pr-2 text-right tabular-nums">{formatSgd(quote.cost.totalCents)}</td>
+                      <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${margin !== null && margin < 0 ? 'limousine-margin-negative' : 'limousine-margin'}`}>
+                        {margin === null ? '—' : formatSgd(margin)}
+                      </td>
+                      <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${margin !== null && margin < 0 ? 'limousine-margin-negative' : 'limousine-margin'}`}>
+                        {margin === null || chargeCents === null ? '—' : formatMarginPercent(margin, chargeCents)}
+                      </td>
+                    </>
+                  )}
+                  <td className="py-1.5 text-right">
+                    <button type="button" aria-pressed={selected} disabled={selected}
+                      onClick={() => onSelect(quote.subcon)}
+                      aria-label={selected ? `${quote.subcon.name} selected` : `Select ${quote.subcon.name}`}
+                      className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${selected ? 'limousine-status-farm-out' : 'border border-[var(--color-warm-border)] hover:bg-neutral-100'}`}>
+                      {selected ? 'Selected' : 'Select'}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

@@ -29,8 +29,9 @@ vi.mock('@/hooks/useDebounced', () => ({
 afterEach(cleanup);
 
 describe('RouteItinerary', () => {
-  it('creates and displays an itinerary step with only a location description', () => {
+  it('creates and displays a Disposal step with only a location description', () => {
     render(<RouteItinerary />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Disposal' }));
 
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Step' })).getByRole('radio', { name: 'Stop' }));
     fireEvent.change(screen.getByLabelText('PU Date'), { target: { value: '2026-11-03' } });
@@ -99,14 +100,69 @@ describe('RouteItinerary', () => {
     expect(within(itinerary).getByText('2026-11-03 10:00 (Estimated)')).toBeTruthy();
   });
 
-  it('offers four mutually exclusive step type options and a separate Route area', () => {
+  it('offers four mutually exclusive step types on a Disposal and a separate Route area', () => {
     render(<RouteItinerary />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Disposal' }));
 
     const stepOptions = within(screen.getByRole('radiogroup', { name: 'Step' })).getAllByRole('radio');
     expect(stepOptions.map((option) => option.textContent)).toEqual(['Pickup', 'Drop-off', 'Stop', 'Wait']);
     expect(stepOptions[0].getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('Route')).toBeTruthy();
     expect(screen.getByLabelText('Empty route')).toBeTruthy();
+  });
+
+  it('offers only Pickup and Drop-off on a Transfer', () => {
+    render(<RouteItinerary />);
+
+    const stepOptions = within(screen.getByRole('radiogroup', { name: 'Step' })).getAllByRole('radio');
+    expect(stepOptions.map((option) => option.textContent)).toEqual(['Pickup', 'Drop-off']);
+  });
+
+  it('uses one Transfer schedule for every step, shown once above the route', () => {
+    const onChange = vi.fn();
+    render(<RouteItinerary onChange={onChange} />);
+
+    // Steps need only a location — the schedule can be set before or after.
+    fireEvent.change(screen.getByLabelText('Location Description'), { target: { value: 'Hotel' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Step' })).getByRole('radio', { name: 'Drop-off' }));
+    fireEvent.change(screen.getByLabelText('Location Description'), { target: { value: 'Office' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.change(screen.getByLabelText('PU Date'), { target: { value: '2026-12-09' } });
+    fireEvent.change(screen.getByLabelText('PU Time'), { target: { value: '1300' } });
+    fireEvent.change(screen.getByLabelText('DO Time'), { target: { value: '1500' } });
+
+    expect(screen.getByLabelText('Job schedule').textContent).toBe('PU: 2026-12-09 1300hrs · DO: 1500hrs');
+    const itinerary = screen.getByRole('list', { name: 'Route itinerary' });
+    expect(within(itinerary).queryByText(/^PU:/)).toBeNull();
+    expect(within(itinerary).getByRole('heading', { name: '1. Pickup' })).toBeTruthy();
+    expect(within(itinerary).getByRole('heading', { name: '2. Drop-off' })).toBeTruthy();
+
+    const { steps } = onChange.mock.calls.at(-1)![0];
+    expect(steps.map((s: { pickupDate: string; pickupTime: string; dropoffTime: string }) => [s.pickupDate, s.pickupTime, s.dropoffTime]))
+      .toEqual([['2026-12-09', '1300', ''], ['2026-12-09', '1300', '1500']]);
+  });
+
+  it('turns Disposal Stops into Pickups and hides Waits on a Transfer, keeping them for Disposal', () => {
+    const onChange = vi.fn();
+    render(<RouteItinerary onChange={onChange} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Disposal' }));
+    fireEvent.change(screen.getByLabelText('PU Date'), { target: { value: '2026-12-09' } });
+    fireEvent.change(screen.getByLabelText('PU Time'), { target: { value: '1300' } });
+    for (const [stepType, place] of [['Stop', 'Mall'], ['Wait', 'Lobby']]) {
+      fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Step' })).getByRole('radio', { name: stepType }));
+      fireEvent.change(screen.getByLabelText('Location Description'), { target: { value: place } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    }
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Transfer' }));
+    let itinerary = screen.getByRole('list', { name: 'Route itinerary' });
+    expect(within(itinerary).getAllByRole('heading').map((h) => h.textContent)).toEqual(['1. Pickup']);
+    expect(onChange.mock.calls.at(-1)![0].steps.map((s: { type: string }) => s.type)).toEqual(['Pickup']);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Disposal' }));
+    itinerary = screen.getByRole('list', { name: 'Route itinerary' });
+    expect(within(itinerary).getAllByRole('heading').map((h) => h.textContent)).toEqual(['1. Stop', '2. Wait']);
   });
 
   it('places the PU/DO time row above Location Type and the remaining route details', () => {
@@ -159,7 +215,10 @@ describe('RouteItinerary', () => {
     expect(unassigned.className).toContain('bg-[var(--color-danger)]');
     fireEvent.click(farmOutAssigned);
     expect(farmOutAssigned.getAttribute('aria-checked')).toBe('true');
-    expect(farmOutAssigned.className).toContain('bg-[var(--color-success)]');
+    expect(farmOutAssigned.className).toContain('limousine-status-farm-out');
+    const assigned = screen.getByRole('radio', { name: 'Assigned' });
+    fireEvent.click(assigned);
+    expect(assigned.className).toContain('limousine-status-assigned');
     expect(statuses.filter((status) => status.getAttribute('aria-checked') === 'true')).toHaveLength(1);
 
     const statusHeading = screen.getByRole('heading', { name: 'Status' });
@@ -185,8 +244,9 @@ describe('RouteItinerary', () => {
     expect(screen.getByRole('button', { name: 'Create' }).hasAttribute('disabled')).toBe(false);
   });
 
-  it('requires pickup date and time while leaving drop-off time optional', () => {
+  it('requires pickup date and time on a Disposal step while leaving drop-off time optional', () => {
     render(<RouteItinerary />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Disposal' }));
 
     expect(screen.getByLabelText('PU Date').hasAttribute('required')).toBe(true);
     expect(screen.getByLabelText('PU Time').hasAttribute('required')).toBe(true);
@@ -195,8 +255,9 @@ describe('RouteItinerary', () => {
     expect(screen.getByRole('button', { name: 'Create' }).hasAttribute('disabled')).toBe(true);
   });
 
-  it('accepts 24-hour HHMM times and rejects invalid times', () => {
+  it('accepts 24-hour HHMM times and rejects invalid times on a Disposal step', () => {
     render(<RouteItinerary />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Disposal' }));
 
     const pickupTime = screen.getByLabelText('PU Time') as HTMLInputElement;
     expect(pickupTime.getAttribute('inputmode')).toBe('numeric');

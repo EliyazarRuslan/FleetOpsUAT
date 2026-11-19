@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { companyOfCustomerName, jobRowMatches, jobRowStatusMatches, sortJobRows, type JobRow } from './jobList';
+import {
+  companyOfCustomerName, DEFAULT_JOB_LIST_FILTERS, filterJobRows, jobRowInDateRange, jobRowMatchesFilters,
+  jobRowStatusMatches, sortJobRows, type JobListFilters, type JobRow,
+} from './jobList';
 
 const row = (over: Partial<JobRow>): JobRow => ({ id: 'x', company: 'Acme', date: '2026-09-30', time: '14:05', createdAt: '2026-09-30T01:00:00Z', assigned: false, ...over });
+const filters = (over: Partial<JobListFilters>): JobListFilters => ({ ...DEFAULT_JOB_LIST_FILTERS, ...over });
 
 describe('companyOfCustomerName', () => {
   it('takes the bracketed company, else the whole name', () => {
@@ -10,39 +14,74 @@ describe('companyOfCustomerName', () => {
   });
 });
 
-describe('jobRowMatches', () => {
-  it('matches company, either date form and any time form', () => {
-    const r = row({});
-    for (const q of ['', 'acme', '30 sep', '2026-09-30', '1405hrs', '1405', '14:05', 'acme 1405']) expect(jobRowMatches(r, q)).toBe(true);
-    expect(jobRowMatches(r, 'globex')).toBe(false);
-    expect(jobRowMatches(r, 'acme oct')).toBe(false);
+describe('DEFAULT_JOB_LIST_FILTERS', () => {
+  it('shows every job, nearest job date first', () => {
+    expect(DEFAULT_JOB_LIST_FILTERS).toEqual({ dateFrom: '', dateTo: '', status: 'all', company: '', jobId: '', sort: 'nearest' });
   });
-  it('matches job IDs with or without the leading hash', () => {
-    const r = row({ jobCode: '30092601' });
-    expect(jobRowMatches(r, '30092601')).toBe(true);
-    expect(jobRowMatches(r, '#30092601')).toBe(true);
-    expect(jobRowMatches(r, 'acme #30092601')).toBe(true);
-    expect(jobRowMatches(r, '30092602')).toBe(false);
+});
+
+describe('jobRowStatusMatches', () => {
+  const unassigned = row({ id: 'u' });
+  const inHouse = row({ id: 'a', assigned: true });
+  const farmOut = row({ id: 'f', assigned: true, farmOut: true });
+  it('All keeps every job; Unassigned, Assigned (in-house) and Farm-Out Assigned (subcon) each keep their own', () => {
+    const all = [unassigned, inHouse, farmOut];
+    expect(all.filter((r) => jobRowStatusMatches(r, 'all')).map((r) => r.id)).toEqual(['u', 'a', 'f']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'unassigned')).map((r) => r.id)).toEqual(['u']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'assigned')).map((r) => r.id)).toEqual(['a']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'farm-out')).map((r) => r.id)).toEqual(['f']);
+  });
+});
+
+describe('jobRowInDateRange', () => {
+  it('is inclusive at both ends; open bounds match everything on that side', () => {
+    const r = row({ date: '2026-09-30' });
+    expect(jobRowInDateRange(r, '2026-09-30', '2026-09-30')).toBe(true);
+    expect(jobRowInDateRange(r, '2026-10-01', '')).toBe(false);
+    expect(jobRowInDateRange(r, '', '2026-09-29')).toBe(false);
+    expect(jobRowInDateRange(r, '', '')).toBe(true);
+  });
+  it('a job running past midnight counts on its dropoff day too', () => {
+    const r = row({ date: '2026-09-30', dropoffDate: '2026-10-01' });
+    expect(jobRowInDateRange(r, '2026-10-01', '2026-10-05')).toBe(true);
+  });
+});
+
+describe('jobRowMatchesFilters', () => {
+  const r = row({ jobCode: '30092601', company: 'Acme Pte Ltd' });
+  it('company is a case-insensitive part match', () => {
+    expect(jobRowMatchesFilters(r, filters({ company: 'acme' }))).toBe(true);
+    expect(jobRowMatchesFilters(r, filters({ company: 'pte' }))).toBe(true);
+    expect(jobRowMatchesFilters(r, filters({ company: 'globex' }))).toBe(false);
+  });
+  it('job ID matches with or without the leading hash, in part', () => {
+    for (const q of ['30092601', '#30092601', '0926', ' 3009 ']) expect(jobRowMatchesFilters(r, filters({ jobId: q }))).toBe(true);
+    expect(jobRowMatchesFilters(r, filters({ jobId: '30092602' }))).toBe(false);
+    expect(jobRowMatchesFilters(row({ jobCode: null }), filters({ jobId: '1' }))).toBe(false);
+  });
+  it('every filter must match', () => {
+    expect(jobRowMatchesFilters(r, filters({ company: 'acme', jobId: '3009', dateFrom: '2026-09-01', dateTo: '2026-09-30' }))).toBe(true);
+    expect(jobRowMatchesFilters(r, filters({ company: 'acme', status: 'assigned' }))).toBe(false);
   });
 });
 
 describe('sortJobRows', () => {
+  const now = new Date('2026-09-30T12:00:00');
   const rows = [
-    row({ id: 'a', company: 'beta', createdAt: '2026-09-30T03:00:00Z' }),
-    row({ id: 'b', company: 'Alpha', createdAt: '2026-09-30T01:00:00Z' }),
-    row({ id: 'c', company: 'alpha', createdAt: '2026-09-30T02:00:00Z' }),
+    row({ id: 'nextWeek', company: 'beta', date: '2026-10-07', time: '09:00', createdAt: '3' }),
+    row({ id: 'yesterday', company: 'Alpha', date: '2026-09-29', time: '18:00', createdAt: '1' }),
+    row({ id: 'soon', company: 'alpha', date: '2026-09-30', time: '14:00', createdAt: '2' }),
   ];
+  it('nearest = job date and time closest to now first, past or upcoming', () => {
+    expect(sortJobRows(rows, 'nearest', now).map((r) => r.id)).toEqual(['soon', 'yesterday', 'nextWeek']);
+  });
   it('recent = newest created first', () => {
-    expect(sortJobRows(rows, 'recent').map((r) => r.id)).toEqual(['a', 'c', 'b']);
+    expect(sortJobRows(rows, 'recent', now).map((r) => r.id)).toEqual(['nextWeek', 'soon', 'yesterday']);
   });
-  it('combines with the status filter (filter first, then sort)', () => {
-    const mixed = [row({ id: 'u1', company: 'b', createdAt: '1' }), row({ id: 'a1', assigned: true, createdAt: '2' }), row({ id: 'u2', company: 'a', createdAt: '3' })];
-    const unassigned = mixed.filter((r) => jobRowStatusMatches(r, 'unassigned'));
-    expect(sortJobRows(unassigned, 'company').map((r) => r.id)).toEqual(['u2', 'u1']);
-    expect(mixed.filter((r) => jobRowStatusMatches(r, 'assigned')).map((r) => r.id)).toEqual(['a1']);
-    expect(mixed.filter((r) => jobRowStatusMatches(r, 'all'))).toHaveLength(3);
+  it('company = A–Z case-insensitive, nearest first within a company', () => {
+    expect(sortJobRows(rows, 'company', now).map((r) => r.id)).toEqual(['soon', 'yesterday', 'nextWeek']);
   });
-  it('company = A–Z case-insensitive, newest first within a company', () => {
-    expect(sortJobRows(rows, 'company').map((r) => r.id)).toEqual(['c', 'b', 'a']);
+  it('filterJobRows filters, then sorts', () => {
+    expect(filterJobRows(rows, filters({ company: 'alpha' }), now).map((r) => r.id)).toEqual(['soon', 'yesterday']);
   });
 });

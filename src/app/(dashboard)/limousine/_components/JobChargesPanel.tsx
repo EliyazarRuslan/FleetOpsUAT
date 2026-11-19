@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -9,10 +9,10 @@ import Select from '@/components/ui/Select';
 import {
   amountToCents, CANCELLATION_PERCENTS, cancellationCents, type CancellationPercent,
   CHARGE_DESCRIPTION_MAX, CHARGE_TYPE_LABEL, CHARGE_TYPES, formatSgd, isChargeLineReady,
-  MAX_CHARGE_LINES, totalCents, type ChargeLine, type ChargeType,
+  lineCents, MAX_CHARGE_LINES, totalCents, type ChargeLine, type ChargeType,
 } from '@/lib/limousineCharges';
 import {
-  CALCULATED_CHARGE_TYPES, calculateFare, centsToAmount,
+  applyDiscount, CALCULATED_CHARGE_TYPES, calculateFare, centsToAmount,
   type FareInput, type FareLine, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
   type AdditionalCharge, withAdditionalItems, calculateChauffeurFare, type ChauffeurRates, ADDITIONAL_CHARGE_CODES,
 } from '@/lib/limousineRates';
@@ -56,15 +56,17 @@ interface JobChargesPanelProps {
   chauffeur?: ChauffeurFareFacts;
   /** Where the charges load / save (default: the Limousine booking's). */
   chargesUrl?: string;
+  /** The charge lines as currently edited (saved or not) — e.g. for the Farm-Out margin. */
+  onLinesChange?: (lines: ChargeLine[]) => void;
 }
 
-export default function JobChargesPanel({ jobId, fare, chauffeur, chargesUrl }: JobChargesPanelProps) {
+export default function JobChargesPanel({ jobId, fare, chauffeur, chargesUrl, onLinesChange }: JobChargesPanelProps) {
   const headingId = `lj-charges-heading-${jobId}`;
   return (
     <section className="mt-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-3" aria-labelledby={headingId}>
       <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-charcoal)]">Job charges</h3>
       {/* Keyed by job so opening another job starts from that job's saved lines. */}
-      <ChargeLinesEditor key={jobId} jobId={jobId} fare={fare} chauffeur={chauffeur} chargesUrl={chargesUrl ?? `/api/bookings/${jobId}/charges`} />
+      <ChargeLinesEditor key={jobId} jobId={jobId} fare={fare} chauffeur={chauffeur} chargesUrl={chargesUrl ?? `/api/bookings/${jobId}/charges`} onLinesChange={onLinesChange} />
     </section>
   );
 }
@@ -74,13 +76,16 @@ export default function JobChargesPanel({ jobId, fare, chauffeur, chargesUrl }: 
 function matchesCalculation(saved: ChargeLine[], calculated: FareLine[]): boolean {
   const ownSaved = saved.filter((l) => CALCULATED_CHARGE_TYPES.includes(l.chargeType));
   return ownSaved.length === calculated.length
-    && ownSaved.every((l, i) => l.chargeType === calculated[i].chargeType && amountToCents(l.amount) === calculated[i].cents);
+    && ownSaved.every((l, i) => l.chargeType === calculated[i].chargeType && lineCents(l) === calculated[i].cents);
 }
 
+// A Discount line is calculated as negative cents but stored as a positive amount.
 const toDrafts = (lines: FareLine[]): ChargeDraft[] =>
-  lines.map((l) => ({ ...newDraft(l.chargeType), description: l.description, amount: centsToAmount(l.cents) }));
+  lines.map((l) => ({ ...newDraft(l.chargeType), description: l.description, amount: centsToAmount(Math.abs(l.cents)) }));
 
-function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: string; fare: JobFareFacts; chauffeur?: ChauffeurFareFacts; chargesUrl: string }) {
+function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }: {
+  jobId: string; fare: JobFareFacts; chauffeur?: ChauffeurFareFacts; chargesUrl: string; onLinesChange?: (lines: ChargeLine[]) => void;
+}) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<ChargeDraft[] | null>(null);
   const [message, setMessage] = useState('');
@@ -190,13 +195,17 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
   })();
 
   // …then the additional items (booster / baby seats, outside city area).
-  const calc: FareResult | null = (() => {
+  const withItems: FareResult | null = (() => {
     if (!baseCalc || !baseCalc.ok || !hasItems || !fare) return baseCalc;
     if (additional.isError) return { ok: false, error: additional.error.message };
     if (!additional.data) return null;
     if (hasMasterRateLookup && !masterRates.data) return null;
     return withAdditionalItems(baseCalc, items, fare.vehicleType, mergeAccountMasterAdditionalCharges(additional.data.data, masterRates.data?.data?.additionalCharges));
   })();
+  // …then the job's discount % — unless a Master contract prices it (its rates are final).
+  const calc: FareResult | null = withItems && fare && !masterRates.data?.data
+    ? applyDiscount(withItems, items.discountPercent)
+    : withItems;
 
   const charges = useQuery<ChargesResponse>({
     queryKey: ['limousine-job-charges', jobId],
@@ -234,6 +243,13 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
   // Blank lines (no amount, no description) are dropped on save.
   const filled = lines.filter((l) => l.amount.trim() || l.description.trim());
   const ready = filled.every(isChargeLineReady);
+
+  // Report the lines as edited. Keyed by content (lines is rebuilt every render)
+  // so the parent hears only real changes; nothing while the saved lines load.
+  const reportKey = charges.data ? JSON.stringify(filled.map(({ chargeType, description, amount }) => ({ chargeType, description, amount }))) : null;
+  useEffect(() => {
+    if (reportKey !== null) onLinesChange?.(JSON.parse(reportKey) as ChargeLine[]);
+  }, [onLinesChange, reportKey]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -302,7 +318,7 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl }: { jobId: stri
               <Select id={`${line.key}-type`} label="Charge" options={chargeTypeOptionsFor(line.chargeType)} value={line.chargeType} onChange={(e) => patch(line.key, { chargeType: e.target.value as ChargeType })} />
               {/* Multi-line: Enter adds a new line (it doesn't save); rows grow with the text. */}
               <Textarea id={`${line.key}-desc`} label="Description" required={line.chargeType === 'OTHER'} maxLength={CHARGE_DESCRIPTION_MAX} rows={Math.max(1, line.description.split('\n').length)} value={line.description} onChange={(e) => patch(line.key, { description: e.target.value })} placeholder={line.chargeType === 'OTHER' ? 'What is this charge for?' : 'Optional (e.g. 2 extra hours)'} />
-              <Input id={`${line.key}-amount`} label="Amount (S$)" inputMode="decimal" autoComplete="off" value={line.amount} onChange={(e) => patch(line.key, { amount: e.target.value.replace(/[^\d.]/g, '') })} placeholder="0.00" error={badAmount ? 'e.g. 80 or 12.50' : undefined} />
+              <Input id={`${line.key}-amount`} label={line.chargeType === 'DISCOUNT' ? 'Amount deducted (S$)' : 'Amount (S$)'} inputMode="decimal" autoComplete="off" value={line.amount} onChange={(e) => patch(line.key, { amount: e.target.value.replace(/[^\d.]/g, '') })} placeholder="0.00" error={badAmount ? 'e.g. 80 or 12.50' : undefined} />
               <div className="flex sm:pt-6">
                 <Button type="button" variant="outline" size="sm" disabled={lines.length === 1} aria-label={`Remove charge ${i + 1}`} onClick={() => edit(lines.filter((l) => l.key !== line.key))}>Remove</Button>
               </div>

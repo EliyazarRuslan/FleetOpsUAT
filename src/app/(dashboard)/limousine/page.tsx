@@ -25,12 +25,13 @@ import { type CustomerAccount } from './_components/CustomerAccountField';
 import NewJobAccountFields, { type NewJobAccountInitial } from './_components/NewJobAccountFields';
 import RouteItinerary from './_components/RouteItinerary';
 import NewJobCostSummary from './_components/NewJobCostSummary';
+import SubconQuotes from './_components/SubconQuotes';
 import JobAttachmentsField, { uploadJobDocument } from './_components/JobAttachmentsField';
-import JobSubconCost from './_components/JobSubconCost';
+import { FarmOutJobCharges } from './_components/JobSubconCost';
 import { useNewJobCosts } from './_components/useNewJobCosts';
 import { assignmentStatusOf, buildNewJob, emptyNewJobAccount, emptyNewJobRoute, newJobFromSaved, type NewJobAccount, type NewJobExtras, type NewJobRoute } from './_lib/newJob';
 import { centsToAmount, type FareResult } from '@/lib/limousineRates';
-import { companyOfCustomerName, jobRowMatches, jobRowStatusMatches, sortJobRows, type JobRow } from './_lib/jobList';
+import { companyOfCustomerName, filterJobRows, type JobRow } from './_lib/jobList';
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './_components/JobListControls';
 import AnalyticsTab from './_components/AnalyticsTab';
 
@@ -131,7 +132,7 @@ export default function LimousinePage() {
   // `completed`: a Completed job opened for edit — it stays Completed (no Unassign / Delete).
   const [editingJob, setEditingJob] = useState<{ id: string; jobCode: string | null; hasJobType: boolean; completed: boolean } | null>(null);
   const [jobsMessage, setJobsMessage] = useState('');
-  // Search · Status · Sort by — kept apart for Existing and Completed jobs.
+  // Time range · Status · Company · Job ID · Sort by — kept apart for each list.
   const [existingFilters, setExistingFilters] = useState<JobListFilters>(DEFAULT_JOB_LIST_FILTERS);
   const [completedFilters, setCompletedFilters] = useState<JobListFilters>(DEFAULT_JOB_LIST_FILTERS);
   const [chauffeurExistingFilters, setChauffeurExistingFilters] = useState<JobListFilters>(DEFAULT_JOB_LIST_FILTERS);
@@ -239,9 +240,14 @@ export default function LimousinePage() {
   const [newJobFiles, setNewJobFiles] = useState<File[]>([]);
   // Edit Details: the saved job, as the panels' starting values.
   const [editInitial, setEditInitial] = useState<{ account: NewJobAccountInitial; route: NewJobRoute; extras: NewJobExtras } | null>(null);
-  const newJob = buildNewJob(newJobAccount, newJobRoute, job.items ?? noAdditionalItems, editingJob ? editInitial?.extras : undefined);
+  const newJobItems = job.items ?? noAdditionalItems;
+  const draftNewJob = buildNewJob(newJobAccount, newJobRoute, newJobItems, editingJob ? editInitial?.extras : undefined);
   const newJobFarmOut = newJobAccount.assignmentType === 'FARM_OUT';
-  const newJobCosts = useNewJobCosts(newJob.ok ? newJob.fare : null, newJobFarmOut ? newJobAccount.subcon?.id || null : null);
+  const newJobCosts = useNewJobCosts(draftNewJob.ok ? draftNewJob.fare : null, newJobFarmOut ? newJobAccount.subcon?.id || null : null, { compareSubcons: newJobFarmOut });
+  // A Master contract's rates are final: a discount typed earlier is not saved with the job.
+  const newJob = newJobCosts.masterContractApplies && newJobItems.discountPercent
+    ? buildNewJob(newJobAccount, newJobRoute, { ...newJobItems, discountPercent: 0 }, editingJob ? editInitial?.extras : undefined)
+    : draftNewJob;
 
   const createNewJob = useMutation({
     mutationFn: async () => {
@@ -252,8 +258,9 @@ export default function LimousinePage() {
       const { id, jobCode } = created.data;
       // The job exists now — a failed cost save is reported, not thrown, so it isn't created twice.
       const warnings: string[] = [];
+      // A Discount line is negative cents in the calculation, stored as a positive amount.
       const linesOf = (result: FareResult | null) => (result?.ok
-        ? result.lines.map((l) => ({ chargeType: l.chargeType, description: l.description, amount: centsToAmount(l.cents) }))
+        ? result.lines.map((l) => ({ chargeType: l.chargeType, description: l.description, amount: centsToAmount(Math.abs(l.cents)) }))
         : null);
       const put = async (url: string, body: unknown, what: string) => {
         try {
@@ -415,8 +422,8 @@ export default function LimousinePage() {
         onChange={(e) => setItems({ [key]: Math.max(0, Math.min(MAX_CHILD_SEATS, Math.floor(Number(e.target.value) || 0))) })} />
     );
     return (
-      <section aria-labelledby="lj-pre-job-charges-heading" className="grid grid-cols-1 items-center gap-3 rounded-lg border border-[var(--color-warm-border)] p-3 sm:grid-cols-3">
-        <h3 id="lj-pre-job-charges-heading" className="mb-1 text-xs !text-xs font-semibold text-charcoal sm:col-span-3">Pre-Job Charges</h3>
+      <section aria-labelledby="lj-pre-job-charges-heading" className="grid grid-cols-1 items-center gap-3 rounded-lg border border-[var(--color-warm-border)] p-3 sm:grid-cols-4">
+        <h3 id="lj-pre-job-charges-heading" className="mb-1 text-xs !text-xs font-semibold text-charcoal sm:col-span-4">Pre-Job Charges</h3>
         {seats('boosterSeats', 'Booster seat')}
         {seats('babySeats', 'Baby seat')}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -430,7 +437,21 @@ export default function LimousinePage() {
             ))}
           </div>
         </div>
-        <p id="lj-outside-city-description" className="text-xs text-neutral-500 sm:col-span-3">Outside city area: Woodlands, Jurong Island, Shipyards, Tuas, Airbase and Naval Base.</p>
+        {/* Customer discount — off the customer charge only; the subcon cost is unchanged. */}
+        {newJobCosts.masterContractApplies ? (
+          <div className="grid gap-1">
+            <Input id="lj-discount" className="w-40" label="Discount (%)" value="0" disabled aria-describedby="lj-discount-note" />
+            <p id="lj-discount-note" className="text-xs text-neutral-500">Master contract rates apply — no discount.</p>
+          </div>
+        ) : (
+          <Input id="lj-discount" className="w-40" label="Discount (%)" type="number" inputMode="decimal" min={0} max={100} step={0.01}
+            placeholder="0" value={items.discountPercent ? String(items.discountPercent) : ''}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              setItems({ discountPercent: Number.isFinite(n) ? Math.round(Math.min(100, Math.max(0, n)) * 100) / 100 : 0 });
+            }} />
+        )}
+        <p id="lj-outside-city-description" className="text-xs text-neutral-500 sm:col-span-4">Outside city area: Woodlands, Jurong Island, Shipyards, Tuas, Airbase and Naval Base.</p>
       </section>
     );
   }
@@ -486,21 +507,29 @@ export default function LimousinePage() {
     const byId = new Map(items.map((item) => [item.id, item]));
     const rows: JobRow[] = items.map((item) => ({
       id: item.id,
+      jobCode: jobCodeOf(item.notes),
       company: companyById.get(item.customer_code) || companyOfCustomerName(item.customer_name),
       date: String(item.start_date).slice(0, 10),
       time: pickupTimeOf(item.notes),
       dropoffTime: dropoffTimeOf(item.notes),
       dropoffDate: dropoffDateOf(item),
       createdAt: String(item.created_at ?? ''),
-      assigned: statusOf(item) === 'ASSIGNED',
+      assigned: statusOf(item) !== 'UNASSIGNED',
+      farmOut: parseLimousineNotes(item.notes).jobType === 'OUTSOURCE',
     }));
-    const shown = sortJobRows(rows.filter((r) => jobRowMatches(r, filters.search) && (completed || jobRowStatusMatches(r, filters.status))), filters.sort);
-    if (shown.length === 0) return <EmptyState bare title="No matching jobs" description="Try a different company, date or time." />;
+    const shown = filterJobRows(rows, filters, now);
+    if (shown.length === 0) return <EmptyState bare title="No matching jobs" description="Try a different time range, status, company or job ID." />;
     return <ul className="divide-y divide-neutral-100">{shown.map((r) => { const item = byId.get(r.id)!; const open = expandedJobs.has(r.id); const detailsId = `lj-job-details-${r.id}`; const chargesOpen = chargesJobId === r.id; const chargesId = `lj-job-charges-${r.id}`; return (
       <li key={r.id} className="px-5 py-2.5">
         <div className="flex items-center gap-3">
-          <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{r.company}</span><span className="text-neutral-500"> · {formatJobDate(r.date)}{r.time ? ` · ${formatTimeRange(r.time, r.dropoffTime, { pickupDate: r.date, dropoffDate: r.dropoffDate })}` : ''}</span></p>
-          {(() => { const s = statusOf(item); return <StatusBadge status={LIMOUSINE_STATUS_LABEL[s]} tone={STATUS_TONE[s]} size="sm" />; })()}
+          <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{r.company}</span><span className="text-neutral-500">{r.jobCode ? ` · #${r.jobCode}` : ''} · {formatJobDate(r.date)}{r.time ? ` · ${formatTimeRange(r.time, r.dropoffTime, { pickupDate: r.date, dropoffDate: r.dropoffDate })}` : ''}</span></p>
+          {(() => {
+            const s = statusOf(item);
+            // Assigned splits into in-house and Farm-Out, each with its own fill.
+            const farmOut = s === 'ASSIGNED' && parseLimousineNotes(item.notes).jobType === 'OUTSOURCE';
+            const fill = s !== 'ASSIGNED' ? undefined : farmOut ? 'limousine-status-farm-out' : 'limousine-status-assigned';
+            return <StatusBadge status={farmOut ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} tone={STATUS_TONE[s]} size="sm" className={fill} />;
+          })()}
           {isEditableJob(item, statusOf(item)) &&<Button type="button" variant="outline" size="sm" onClick={() => startEditJob(item)}>Edit Details</Button>}
           {tripLinesOf(item.notes).length > 0 && <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} aria-controls={chargesId} onClick={() => setChargesJobId(chargesOpen ? null : r.id)}>Edit Charges</Button>}
           <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${r.company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleJobDetails(r.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-charcoal hover:text-charcoal">
@@ -508,7 +537,9 @@ export default function LimousinePage() {
           </button>
         </div>
         {open && renderJobDetails(item, detailsId)}
-        {chargesOpen && <div id={chargesId}><JobChargesPanel jobId={r.id} fare={fareFactsOf(item)} />{parseLimousineNotes(item.notes).jobType === 'OUTSOURCE' && <JobSubconCost jobId={r.id} />}</div>}
+        {chargesOpen && <div id={chargesId}>{parseLimousineNotes(item.notes).jobType === 'OUTSOURCE'
+          ? <FarmOutJobCharges jobId={r.id} fare={fareFactsOf(item)} />
+          : <JobChargesPanel jobId={r.id} fare={fareFactsOf(item)} />}</div>}
       </li>
     ); })}</ul>;
   }
@@ -531,6 +562,7 @@ export default function LimousinePage() {
       ['Guest', [p.guestName, p.guestPhone].filter(Boolean).join(' · ') || '—'],
       ['Peak Event Period', p.peakEvent ? 'Yes' : 'No'],
       ['Additional items', additionalItemsSummary(p.items) || '—'],
+      ['Discount', p.items.discountPercent ? `${p.items.discountPercent}%` : '—'],
       ['Job type', jobTypeSummaryOf(item.notes) ?? '—'],
       ['Job notes', p.notes ? <span className="whitespace-pre-wrap">{p.notes}</span> : '—'],
     ];
@@ -683,7 +715,8 @@ export default function LimousinePage() {
                       className="!h-[41px]"
                     />
                   </section>
-                  <NewJobAccountFields key={newJobFormKey} initial={editingJob ? editInitial?.account : undefined} preJobCharges={renderAdditionalItems()} attachments={<JobAttachmentsField jobId={editingJob?.id ?? null} pending={newJobFiles} onPendingChange={setNewJobFiles} />} onChange={setNewJobAccount} />
+                  <NewJobAccountFields key={newJobFormKey} initial={editingJob ? editInitial?.account : undefined} preJobCharges={renderAdditionalItems()}
+                    farmOutQuotes={(pick, selectedId) => <SubconQuotes charges={newJobCosts.charges} quotes={newJobCosts.subconQuotes} selectedId={selectedId} onSelect={pick} />} attachments={<JobAttachmentsField jobId={editingJob?.id ?? null} pending={newJobFiles} onPendingChange={setNewJobFiles} />} onChange={setNewJobAccount} />
                   <NewJobCostSummary className="flex-1" charges={newJobCosts.charges} subconCost={newJobCosts.subconCost} farmOut={newJobFarmOut} subconName={newJobAccount.subcon?.name ?? null} />
                 </div>
                 <RouteItinerary key={newJobFormKey} initial={editingJob ? editInitial?.route : undefined} status={assignmentStatusOf(newJobAccount)} onChange={setNewJobRoute} />
@@ -718,7 +751,7 @@ export default function LimousinePage() {
         {activeTab === 'rates' && <div role="tabpanel" className="space-y-4 p-4"><DisposalRatesTab label={rateTabLabel('DISPOSAL')} /><ChauffeurRatesTab label={rateTabLabel('CHAUFFEUR')} /></div>}
         {activeTab === 'subcon-rates' && <div role="tabpanel" className="p-4"><SubconRatesTab /></div>}
         {activeTab === 'account-master-rates' && <div role="tabpanel" className="p-4"><AccountMasterRatesTab /></div>}
-        {activeTab === 'completed' &&<section role="tabpanel" className="p-4" aria-labelledby="completed-jobs-heading"><div className="card overflow-hidden p-0"><div className="border-b border-[var(--color-warm-border)] px-5 py-4"><p className="label-th">Limousine</p><h2 id="completed-jobs-heading" className="mt-1 text-lg font-semibold text-charcoal">Completed jobs</h2><JobListControls idPrefix="lj-completed" value={completedFilters} onChange={setCompletedFilters} showStatus={false} /></div>{renderExistingJobs(completedJobs, completedFilters, true)}</div></section>}
+        {activeTab === 'completed' &&<section role="tabpanel" className="p-4" aria-labelledby="completed-jobs-heading"><div className="card overflow-hidden p-0"><div className="border-b border-[var(--color-warm-border)] px-5 py-4"><p className="label-th">Limousine</p><h2 id="completed-jobs-heading" className="mt-1 text-lg font-semibold text-charcoal">Completed jobs</h2><JobListControls idPrefix="lj-completed" value={completedFilters} onChange={setCompletedFilters} /></div>{renderExistingJobs(completedJobs, completedFilters, true)}</div></section>}
         {activeTab === 'analytics' && <AnalyticsTab />}
       </div>
     </div>

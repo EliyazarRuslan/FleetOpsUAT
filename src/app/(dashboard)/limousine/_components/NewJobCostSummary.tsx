@@ -1,7 +1,9 @@
 'use client';
 
 import { formatSgd } from '@/lib/limousineCharges';
+import { compareCosts } from '@/lib/limousineCostComparison';
 import type { FareLine, FareResult } from '@/lib/limousineRates';
+import CostComparisonList from './CostComparisonList';
 
 function Lines({ title, result, empty }: { title: string; result: FareResult | null; empty: string }) {
   return (
@@ -26,8 +28,8 @@ function Lines({ title, result, empty }: { title: string; result: FareResult | n
   );
 }
 
-/** New Job → Costs: the customer price, and for a Farm-Out job the subcon's
- *  price and our margin. Saved with the job on Create job. */
+/** New Job → Costs: the customer price, and for a Farm-Out job each line's subcon
+ *  price in brackets, with Total, Subcon total and Margin. Saved with the job on Create job. */
 export default function NewJobCostSummary({ charges, subconCost, farmOut, subconName, className = '' }: {
   charges: FareResult | null;
   subconCost: FareResult | null;
@@ -35,21 +37,22 @@ export default function NewJobCostSummary({ charges, subconCost, farmOut, subcon
   subconName: string | null;
   className?: string;
 }) {
-  const margin = farmOut && charges?.ok && subconCost?.ok ? charges.totalCents - subconCost.totalCents : null;
+  const compared = farmOut && subconName && charges?.ok && subconCost?.ok
+    ? compareCosts(charges.lines, subconCost.lines)
+    : null;
   return (
     <section aria-labelledby="lj-new-job-costs-heading" className={`grid content-start gap-3 rounded-lg border border-[var(--color-warm-border)] p-3 ${className}`}>
       <h3 id="lj-new-job-costs-heading" className="text-xs font-semibold text-charcoal">Costs</h3>
-      <div className={`grid gap-4 ${farmOut ? 'sm:grid-cols-2' : ''}`}>
-        <Lines title="Customer charges" result={charges} empty="Add the account, a route and a Vehicle Type to price the job." />
-        {farmOut && (
-          <Lines title={subconName ? `Subcon cost — ${subconName}` : 'Subcon cost'} result={subconCost}
-            empty={subconName ? 'Add a route and a Vehicle Type to price the subcon cost.' : 'Pick a Sub-Con to price its cost.'} />
-        )}
-      </div>
-      {margin !== null && (
-        <p className={`flex justify-between border-t border-[var(--color-warm-border)] pt-2 text-sm font-semibold ${margin < 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-success)]'}`}>
-          <span>Margin</span><span className="tabular-nums">{formatSgd(margin)}</span>
-        </p>
+      {compared && subconName ? <CostComparisonList comparison={compared} subconName={subconName} /> : (
+        <>
+          <Lines title="Customer charges" result={charges} empty="Add the account, a route and a Vehicle Type to price the job." />
+          {/* Farm-Out without a priced subcon cost yet: say why, under the charges. */}
+          {farmOut && charges?.ok !== false && (
+            subconCost && !subconCost.ok
+              ? <p className="text-xs text-[var(--color-warning)]">Subcon cost: {subconCost.error}</p>
+              : <p className="text-xs text-neutral-500">{subconName ? 'Add a route and a Vehicle Type to price the subcon cost.' : 'Pick a Sub-Con to price its cost.'}</p>
+          )}
+        </>
       )}
     </section>
   );

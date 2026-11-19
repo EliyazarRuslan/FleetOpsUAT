@@ -24,6 +24,10 @@ export const additionalItemsShape = {
   boosterSeats: z.number().int().min(0).max(MAX_CHILD_SEATS, `At most ${MAX_CHILD_SEATS} booster seats`).optional(),
   babySeats: z.number().int().min(0).max(MAX_CHILD_SEATS, `At most ${MAX_CHILD_SEATS} baby seats`).optional(),
   outsideCity: z.boolean().optional(),
+  // Customer discount %, 0–100 with up to 2 decimals (not applied to the subcon cost).
+  discountPercent: z.number().min(0).max(100, 'Discount is at most 100%')
+    .refine((v) => Number.isInteger(Math.round(v * 100)) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Discount takes up to 2 decimals')
+    .optional(),
   // Peak Event Period (any service type).
   peakEvent: z.boolean().optional(),
 };
@@ -70,6 +74,8 @@ export interface LimousineHeaderFields {
   boosterSeats?: number;
   babySeats?: number;
   outsideCity?: boolean;
+  /** Customer discount %, written as "Discount: 10%". */
+  discountPercent?: number;
   /** Peak Event Period — priced from the Peak Event rates. */
   peakEvent?: boolean;
 }

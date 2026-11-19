@@ -88,6 +88,9 @@ export interface NewJobAccountInitial {
 
 interface NewJobAccountFieldsProps {
   preJobCharges?: ReactNode;
+  /** Farm-Out: the subcon price comparison, shown under Farm-Out Details. Picking
+   *  a subcon there sets the Sub-Con field. */
+  farmOutQuotes?: (pick: (subcon: LimousineSubcon) => void, selectedId: string | null) => ReactNode;
   /** Rendered under PO/Client Ref (job attachments). */
   attachments?: ReactNode;
   /** Start from a saved job (Edit Details) instead of blank. */
@@ -110,7 +113,7 @@ function accountCode(account: AccountMatch): string {
   return account.account_code || account.company_name;
 }
 
-export default function NewJobAccountFields({ preJobCharges, attachments, initial, onChange }: NewJobAccountFieldsProps) {
+export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, attachments, initial, onChange }: NewJobAccountFieldsProps) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<Record<SearchField, string>>(() => {
     const account = initial?.account;
@@ -831,6 +834,7 @@ export default function NewJobAccountFields({ preJobCharges, attachments, initia
               <SubconPicker compact label="Sub-Con" selected={linkedSubcon} onSelect={setSubcon} />
               <OptionPickerField kind="VEHICLE_TYPE" label="Vehicle Type" required={false} value={assignmentDetails.carType} onChange={(carType) => setAssignmentDetails((current) => ({ ...current, carType }))} />
             </div>
+            {farmOutQuotes?.(setSubcon, linkedSubcon?.id || null)}
           </div>
         )}
       </section>

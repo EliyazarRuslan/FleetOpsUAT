@@ -352,11 +352,18 @@ export function isMalaysiaVehicleType(vehicleType: string): boolean {
  *  matrix (and a Disposal bills at least 4 hours). */
 export const PEAK_EVENT_LINE = 'Peak event period: Yes';
 
-/** Additional items on a job: child seats (counts) and an outside-city-area
- *  pickup/dropoff. Saved as "Booster seats: 2" / "Baby seats: 1" /
- *  "Outside city area: Yes" header lines (only when set). */
+/** Additional items on a job: child seats (counts), an outside-city-area
+ *  pickup/dropoff and a customer discount %. Saved as "Booster seats: 2" /
+ *  "Baby seats: 1" / "Outside city area: Yes" / "Discount: 10%" header lines
+ *  (only when set). The discount cuts the customer charge only, never the subcon cost. */
 export const MAX_CHILD_SEATS = 10;
-export interface AdditionalItems { boosterSeats: number; babySeats: number; outsideCity: boolean }
+export interface AdditionalItems {
+  boosterSeats: number;
+  babySeats: number;
+  outsideCity: boolean;
+  /** 0–100; 0 or absent = no discount. */
+  discountPercent?: number;
+}
 export const noAdditionalItems: AdditionalItems = { boosterSeats: 0, babySeats: 0, outsideCity: false };
 
 export function formatAdditionalItemLines(a: Partial<AdditionalItems>): string[] {
@@ -364,6 +371,7 @@ export function formatAdditionalItemLines(a: Partial<AdditionalItems>): string[]
     ...(a.boosterSeats ? [`Booster seats: ${a.boosterSeats}`] : []),
     ...(a.babySeats ? [`Baby seats: ${a.babySeats}`] : []),
     ...(a.outsideCity ? ['Outside city area: Yes'] : []),
+    ...(a.discountPercent ? [`Discount: ${a.discountPercent}%`] : []),
   ];
 }
 
@@ -372,6 +380,7 @@ export function additionalItemsSummary(a: AdditionalItems): string {
   return [
     ...(a.boosterSeats ? [`${a.boosterSeats} booster seat${a.boosterSeats > 1 ? 's' : ''}`] : []),
     ...(a.babySeats ? [`${a.babySeats} baby seat${a.babySeats > 1 ? 's' : ''}`] : []),
+    // Not the discount: this goes on the job card (driver-facing).
     ...(a.outsideCity ? ['outside city area'] : []),
   ].join(', ');
 }
@@ -413,8 +422,9 @@ const MALAYSIA_LINE_RE = /^Malaysia disposal: (Johor Bahru|Malacca|Kuala Lumpur|
 const BOOSTER_LINE_RE = /^Booster seats: (\d{1,2})$/;
 const BABY_LINE_RE = /^Baby seats: (\d{1,2})$/;
 const OUTSIDE_CITY_LINE_RE = /^Outside city area: Yes$/;
+const DISCOUNT_LINE_RE = /^Discount: (100(?:\.0{1,2})?|\d{1,2}(?:\.\d{1,2})?)%$/;
 const PEAK_EVENT_LINE_RE = /^Peak event period: Yes$/;
-const HEADER_RES = [JOB_CODE_LINE_RE, SERVICE_TYPE_LINE_RE, TRIP_LINE_RE, PICKUP_TIME_LINE_RE, DROPOFF_TIME_LINE_RE, GUEST_NAME_LINE_RE, GUEST_PHONE_LINE_RE, JOB_TYPE_LINE_RE, ASSIGNEE_LINE_RE, CHAUFFEUR_ONLY_LINE_RE, MALAYSIA_LINE_RE, BOOSTER_LINE_RE, BABY_LINE_RE, OUTSIDE_CITY_LINE_RE, PEAK_EVENT_LINE_RE];
+const HEADER_RES = [JOB_CODE_LINE_RE, SERVICE_TYPE_LINE_RE, TRIP_LINE_RE, PICKUP_TIME_LINE_RE, DROPOFF_TIME_LINE_RE, GUEST_NAME_LINE_RE, GUEST_PHONE_LINE_RE, JOB_TYPE_LINE_RE, ASSIGNEE_LINE_RE, CHAUFFEUR_ONLY_LINE_RE, MALAYSIA_LINE_RE, BOOSTER_LINE_RE, BABY_LINE_RE, OUTSIDE_CITY_LINE_RE, DISCOUNT_LINE_RE, PEAK_EVENT_LINE_RE];
 
 /** "In house · Driver: Ali · Vehicle: SBA1234A" / "Outsource · Source: ABC Limo", or null. */
 export function jobTypeSummaryOf(notes: string | null | undefined): string | null {
@@ -513,6 +523,7 @@ export function parseLimousineNotes(raw: string | null | undefined): ParsedLimou
     else if ((m = BOOSTER_LINE_RE.exec(l))) out.items.boosterSeats = Number(m[1]);
     else if ((m = BABY_LINE_RE.exec(l))) out.items.babySeats = Number(m[1]);
     else if (OUTSIDE_CITY_LINE_RE.test(l)) out.items.outsideCity = true;
+    else if ((m = DISCOUNT_LINE_RE.exec(l))) out.items.discountPercent = Number(m[1]);
     else if (PEAK_EVENT_LINE_RE.test(l)) out.peakEvent = true;
     else if ((m = ASSIGNEE_LINE_RE.exec(l))) {
       const field = ({ Driver: 'driverName', Vehicle: 'vehicleName', Source: 'sourceName', 'Vehicle type': 'vehicleType' } as const)[m[1] as 'Driver' | 'Vehicle' | 'Source' | 'Vehicle type'];

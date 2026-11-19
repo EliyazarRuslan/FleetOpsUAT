@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounced } from '@/hooks/useDebounced';
 import { bestTime, type FlightStatus } from '@/lib/flightStatus';
@@ -11,6 +11,14 @@ import {
 } from '../_lib/newJob';
 
 const ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = ['Unassigned', 'Assigned', 'Farm-Out Assigned'];
+/** A Transfer has no Stop or Wait steps. */
+const TRANSFER_STEP_TYPES: readonly RouteStepType[] = ['Pickup', 'Drop-off'];
+/** Fill of the selected status (Assigned / Farm-Out Assigned colours live in globals.css). */
+const SELECTED_STATUS_CLASS: Record<AssignmentStatus, string> = {
+  Unassigned: 'bg-[var(--color-danger)] text-white',
+  Assigned: 'limousine-status-assigned',
+  'Farm-Out Assigned': 'limousine-status-farm-out',
+};
 
 interface AddressSuggestion {
   address: string;
@@ -37,11 +45,13 @@ interface RouteItineraryProps {
 export default function RouteItinerary({ status: statusProp, onChange, initial }: RouteItineraryProps = {}) {
   const [pickedStatus, setAssignmentStatus] = useState<AssignmentStatus>('Unassigned');
   const assignmentStatus = statusProp ?? pickedStatus;
-  const [type, setType] = useState<RouteStepType>('Pickup');
+  const [pickedType, setType] = useState<RouteStepType>('Pickup');
   const [serviceType, setServiceType] = useState<ServiceType>(initial?.serviceType ?? 'Transfer');
-  const [pickupDate, setPickupDate] = useState('');
-  const [pickupTime, setPickupTime] = useState('');
-  const [dropoffTime, setDropoffTime] = useState('');
+  // A saved job starts from its own PU date/time and DO time.
+  const initialStart = initial?.steps.find((s) => s.type !== 'Wait');
+  const [pickupDate, setPickupDate] = useState(initialStart?.pickupDate ?? '');
+  const [pickupTime, setPickupTime] = useState(initialStart?.pickupTime ?? '');
+  const [dropoffTime, setDropoffTime] = useState(() => [...(initial?.steps ?? [])].reverse().find((s) => s.dropoffTime)?.dropoffTime ?? '');
   const [locationType, setLocationType] = useState<RouteLocationType>('Address');
   const [description, setDescription] = useState('');
   const [postal, setPostal] = useState('');
@@ -82,9 +92,25 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
     retry: false,
   });
 
+  // Transfer: one PU date/time and DO time for the whole job (the schedule above
+  // the route), Pickup / Drop-off steps only. A Stop counts as another Pickup and
+  // Waits are left out — both come back if the job is switched to Disposal.
+  const transfer = serviceType === 'Transfer';
+  const stepTypes = transfer ? TRANSFER_STEP_TYPES : ROUTE_STEP_TYPES;
+  const type: RouteStepType = stepTypes.includes(pickedType) ? pickedType : 'Pickup';
+  const routeSteps = useMemo<RouteStep[]>(() => (transfer
+    ? steps.filter((s) => s.type !== 'Wait').map((s, i, all) => ({
+      ...s,
+      type: s.type === 'Stop' ? 'Pickup' : s.type,
+      pickupDate,
+      pickupTime,
+      dropoffTime: i === all.length - 1 ? dropoffTime : '',
+    }))
+    : steps), [transfer, steps, pickupDate, pickupTime, dropoffTime]);
+
   useEffect(() => {
-    onChange?.({ serviceType, steps });
-  }, [onChange, serviceType, steps]);
+    onChange?.({ serviceType, steps: routeSteps });
+  }, [onChange, serviceType, routeSteps]);
 
   const suggestions = addressSearch.data?.data ?? [];
   const currentFlight = flightNo === debouncedFlightNo && flightStatus.data?.flight === flightNo
@@ -115,11 +141,15 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
     setSearchText('');
   }
 
+  const hasLocation = locationType === 'Address'
+    ? Boolean(description.trim() || postal.trim() || street.trim())
+    : Boolean(airportName.trim() && flight.trim());
+  // A Transfer step takes the job's schedule, so it needs only a location; a
+  // Disposal step carries its own PU / DO times.
+  const canCreate = hasLocation && (transfer || (Boolean(pickupDate) && pickupTimeValid && dropoffTimeValid));
+
   function createStep() {
-    const hasLocation = locationType === 'Address'
-      ? Boolean(description.trim() || postal.trim() || street.trim())
-      : Boolean(airportName.trim() && flight.trim());
-    if (!pickupDate || !pickupTimeValid || !dropoffTimeValid || !hasLocation) return;
+    if (!canCreate) return;
     setSteps((current) => [...current, {
       id: `route-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       type,
@@ -168,7 +198,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
               aria-disabled={Boolean(statusProp) || undefined}
               title={statusProp ? 'Set by Assignment and Vehicle — Assigned once every field is filled' : undefined}
               onClick={() => { if (!statusProp) setAssignmentStatus(status); }}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentStatus === status ? status === 'Unassigned' ? 'bg-[var(--color-danger)] text-white' : 'bg-[var(--color-success)] text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
+              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentStatus === status ? SELECTED_STATUS_CLASS[status] : 'text-neutral-700 hover:bg-neutral-100'}`}
             >
               {status}
             </button>
@@ -330,8 +360,8 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
         <legend className={labelClass}>Step</legend>
         {/* Step type and Create share one row. */}
         <div className="flex items-center gap-2">
-          <div role="radiogroup" aria-label="Step" className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1 sm:grid-cols-4">
-            {ROUTE_STEP_TYPES.map((stepType) => (
+          <div role="radiogroup" aria-label="Step" className={`grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1 ${transfer ? '' : 'sm:grid-cols-4'}`}>
+            {stepTypes.map((stepType) => (
               <button
                 key={stepType}
                 type="button"
@@ -344,7 +374,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
               </button>
             ))}
           </div>
-          <button type="button" onClick={createStep} disabled={!pickupDate || !pickupTimeValid || !dropoffTimeValid || (locationType === 'Address' ? !description.trim() && !postal.trim() && !street.trim() : !airportName.trim() || !flight.trim())} className="interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-charcoal)] disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={createStep} disabled={!canCreate} className="interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-charcoal)] disabled:cursor-not-allowed disabled:opacity-50">
             Create
           </button>
         </div>
@@ -352,13 +382,21 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
       {addressSearch.isError && <p role="alert" className="text-2xs text-[var(--color-danger)]">{addressSearch.error.message}</p>}
       <fieldset className="grid min-h-24 content-start gap-2 rounded-lg border border-[var(--color-warm-border)] p-2">
         <legend className={`${labelClass} px-1`}>Route</legend>
-        {steps.length > 0 ? (
+        {/* Transfer: the job's schedule once, above the steps. */}
+        {transfer && (
+          <p aria-label="Job schedule" className="rounded-lg border border-[var(--color-warm-border)] px-2 py-1.5 text-xs font-semibold text-charcoal">
+            {pickupDate && pickupTimeValid
+              ? <>PU: {pickupDate} {formatHrs(pickupTime)}{dropoffTime && dropoffTimeValid ? ` · DO: ${formatHrs(dropoffTime)}` : ''}</>
+              : <span className="font-normal text-neutral-500">Set the PU Date and PU Time above.</span>}
+          </p>
+        )}
+        {routeSteps.length > 0 ? (
           <ol aria-label="Route itinerary" className="grid gap-2">
-            {steps.map((step, index) => (
+            {routeSteps.map((step, index) => (
               <li key={step.id} className="grid grid-cols-[1fr_auto] items-start gap-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-2 text-xs">
                 <div className="grid gap-1">
                   <h4 className="font-semibold text-charcoal">{index + 1}. {step.type}</h4>
-                  <span className="text-neutral-700">PU: {step.pickupDate} {formatHrs(step.pickupTime)}{step.dropoffTime ? ` · DO: ${formatHrs(step.dropoffTime)}` : ''}</span>
+                  {!transfer && <span className="text-neutral-700">PU: {step.pickupDate} {formatHrs(step.pickupTime)}{step.dropoffTime ? ` · DO: ${formatHrs(step.dropoffTime)}` : ''}</span>}
                   <dl className="grid gap-0.5 text-neutral-700">
                     {step.locationType === 'Airport' ? (
                       <>

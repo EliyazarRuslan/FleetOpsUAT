@@ -1119,6 +1119,11 @@ body {
   --color-emerald-700: color-mix(in srgb, var(--status-success-fg) 35%, white);
   --color-limousine-gold-wash: color-mix(in srgb, var(--color-primary) 8%, var(--color-charcoal));
   --color-limousine-gold-wash-strong: color-mix(in srgb, var(--color-primary) 14%, var(--color-charcoal));
+  /* Farm-Out costing: the subcon's number in "S$60 (S$50)", and the job status fills. */
+  --color-limousine-subcon-cost: #E87A1C;
+  --color-limousine-assigned: #68C223;
+  --color-limousine-farm-out: #B8E398;
+  --color-limousine-margin: #55B30C;
   color-scheme: dark;
   background-color: var(--color-charcoal-dark);
   color: var(--color-cream);
@@ -1140,6 +1145,16 @@ body {
 .limousine-dark :is([class~="text-[var(--status-info-fg)]"], [class~="text-[var(--status-info-fg)]"] *) { color: var(--status-info-fg); }
 .limousine-dark :is([class~="text-[var(--status-neutral-fg)]"], [class~="text-[var(--status-neutral-fg)]"] *) { color: var(--status-neutral-fg); }
 .limousine-dark :is(.dashboard-button[data-variant="danger"], .dashboard-button[data-variant="danger"] *) { color: var(--status-danger-fg); }
+/* Subcon cost figures and the Assigned / Farm-Out Assigned status fills (charcoal
+   text: white on these greens is below 4.5:1). Declared after the white-text rule. */
+.limousine-dark :is(.limousine-subcon-cost, .limousine-subcon-cost *) { color: var(--color-limousine-subcon-cost); }
+/* Margin: green, or red when the subcon costs more than we charge. */
+.limousine-dark :is(.limousine-margin, .limousine-margin *) { color: var(--color-limousine-margin); }
+.limousine-dark :is(.limousine-margin-negative, .limousine-margin-negative *) { color: var(--color-red-600); }
+.limousine-dark .limousine-status-assigned { background-color: var(--color-limousine-assigned); }
+.limousine-dark .limousine-status-farm-out { background-color: var(--color-limousine-farm-out); }
+/* Text and a StatusBadge's dot (bg-current) — overrides the badge tone's own text colour. */
+.limousine-dark :is(.limousine-status-assigned, .limousine-status-assigned *, .limousine-status-farm-out, .limousine-status-farm-out *) { color: var(--color-charcoal); }
 .limousine-dark .limousine-rates .dashboard-button[data-variant="command"]:not(:disabled):is(:hover, :active, :focus-visible) {
   background-color: var(--color-white);
   border-color: var(--color-white);

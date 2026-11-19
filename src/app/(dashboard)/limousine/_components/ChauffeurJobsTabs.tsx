@@ -13,7 +13,7 @@ import {
   CHAUFFEUR_LOCATION_MAX, CHAUFFEUR_NOTES_MAX, chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus,
   type ChauffeurJob, type ChauffeurJobStatus,
 } from '@/lib/chauffeurJobs';
-import { companyOfCustomerName, jobRowMatches, jobRowStatusMatches, sortJobRows, type JobRow } from '../_lib/jobList';
+import { companyOfCustomerName, filterJobRows, type JobRow } from '../_lib/jobList';
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './JobListControls';
 import CustomerAccountField, { accountDisplayName, type CustomerAccount } from './CustomerAccountField';
 import JobChargesPanel from './JobChargesPanel';
@@ -180,16 +180,16 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
   const now = new Date();
   const inView = (jobs.data?.data ?? []).filter((j) => (chauffeurJobStatus(j, now) === 'COMPLETED') === (view === 'completed'));
   const byId = new Map(inView.map((j) => [j.id, j]));
-  // As a Limousine JobRow, so Search / Status / Sort by behave the same on both.
+  // As a Limousine JobRow, so the list filters behave the same on both.
   const rows: JobRow[] = inView.map((j) => ({
     id: j.id,
     jobCode: j.jobCode,
     // The company only, as on Limousine — the live account's, else from the saved "Person (Company)".
     company: companyById.get(j.accountId) || companyOfCustomerName(j.accountName),
     date: j.jobDate, time: j.startTime, dropoffTime: j.endTime, dropoffDate: chauffeurEndDate(j.jobDate, j.startTime, j.endTime),
-    createdAt: j.createdAt, assigned: chauffeurJobStatus(j, now) === 'ASSIGNED',
+    createdAt: j.createdAt, assigned: chauffeurJobStatus(j, now) !== 'UNASSIGNED',
   }));
-  const shown = sortJobRows(rows.filter((r) => jobRowMatches(r, filters.search) && (view === 'completed' || jobRowStatusMatches(r, filters.status))), filters.sort);
+  const shown = filterJobRows(rows, filters, now);
 
   if (jobs.isLoading) return <p className="px-5 py-8 text-sm text-neutral-500">Loading chauffeur jobs...</p>;
   if (jobs.isError) return <EmptyState bare tone="error" title="Could not load chauffeur jobs" description={jobs.error.message} />;
@@ -200,7 +200,7 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
       {inView.length === 0 ? (
         <EmptyState bare title={view === 'completed' ? 'No completed chauffeur jobs' : 'No chauffeur jobs yet'} description={view === 'completed' ? 'Completed chauffeur jobs will appear here.' : 'New chauffeur jobs appear here after they are created.'} />
       ) : shown.length === 0 ? (
-        <EmptyState bare title="No matching jobs" description="Try a different company, date or time." />
+        <EmptyState bare title="No matching jobs" description="Try a different time range, status, company or job ID." />
       ) : (
         <ul className="divide-y divide-neutral-100">
           {shown.map((r) => {
@@ -214,7 +214,8 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
               <li key={j.id} className="px-5 py-2.5">
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
-                  <StatusBadge status={STATUS_LABEL[status]} tone={STATUS_TONE[status]} size="sm" />
+                  <StatusBadge status={STATUS_LABEL[status]} tone={STATUS_TONE[status]} size="sm"
+                    className={status === 'ASSIGNED' ? 'limousine-status-assigned' : undefined} />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
                   <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(j.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-charcoal hover:text-charcoal">
@@ -243,7 +244,7 @@ const TITLES: Record<ChauffeurJobsView, string> = { new: 'New Chauffeur Job', ed
 export default function ChauffeurJobsTab({ view, editing, editingAccount, onEdit, onDone, message, filters, onFiltersChange }: {
   view: ChauffeurJobsView;
   editing?: ChauffeurJob; editingAccount?: CustomerAccount | null; onEdit?: (job: ChauffeurJob) => void; onDone?: (message: string) => void; message?: string;
-  /** Lists only — Search / Status / Sort by, held by the page so they survive tab switches. */
+  /** Lists only — the job list filters, held by the page so they survive tab switches. */
   filters?: JobListFilters; onFiltersChange?: (next: JobListFilters) => void;
 }) {
   const headingId = `cj-${view}-heading`;
@@ -257,7 +258,7 @@ export default function ChauffeurJobsTab({ view, editing, editingAccount, onEdit
         <p className="label-th">Chauffeur</p>
         <h2 id={headingId} className="mt-1 text-lg font-semibold text-charcoal">{TITLES[view]}</h2>
         {view === 'new' && <p className="mt-1 text-sm text-neutral-500">A chauffeur service on its own — no vehicle. Charged from Rates → Chauffeur (minimum 8 hours).</p>}
-        {isList && filters && onFiltersChange && <JobListControls idPrefix={`cj-${view}`} value={filters} onChange={onFiltersChange} showStatus={view === 'existing'} />}
+        {isList && filters && onFiltersChange && <JobListControls idPrefix={`cj-${view}`} value={filters} onChange={onFiltersChange} />}
       </div>
       {body}
     </section>

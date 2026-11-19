@@ -1,8 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import {
-  calculateFare, withAdditionalItems, type AdditionalCharge, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
+  applyDiscount, calculateFare, withAdditionalItems, type AdditionalCharge, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
 } from '@/lib/limousineRates';
 import {
   mergeAccountMasterAdditionalCharges, mergeAccountMasterMalaysiaRates, mergeAccountMasterVehicleRates, type AccountMasterRatePeriod,
@@ -24,12 +24,23 @@ async function readJson<T>(url: string, fallback: string): Promise<T> {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const subconRatesKey = (id: string) => ['limousine-subcon-rates', id] as const;
+/** The subcon list (re-exported by SubconRatesTab). */
+export const SUBCONS_QUERY_KEY = ['limousine-subcons'] as const;
 export interface SubconRatesResponse { success: boolean; data: LimousineSubcon & { rates: SubconRateValues } }
 
+/** One subcon's price for the job (null cost = still loading). */
+export interface SubconQuote { subcon: LimousineSubcon; cost: FareResult | null }
+
 /** The New Job's price to the customer (Master contract, else General Rates —
- *  the same rules as Edit Charges) and, for a Farm-Out job, what the subcon
- *  charges us. null = still loading or nothing to price yet. */
-export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null): { charges: FareResult | null; subconCost: FareResult | null } {
+ *  the same rules as Edit Charges) and, for a Farm-Out job, what the picked
+ *  subcon charges us. With compareSubcons, every subcon is priced too (subconQuotes)
+ *  so they can be compared and one picked. null = still loading or nothing to price yet. */
+export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null, { compareSubcons = false } = {}): {
+  charges: FareResult | null;
+  subconCost: FareResult | null;
+  subconQuotes: SubconQuote[] | null;
+  masterContractApplies: boolean;
+} {
   const rateSet: RateSet = fare?.peakEvent ? 'peak' : 'standard';
   const accountId = fare?.accountId && UUID_RE.test(fare.accountId) ? fare.accountId : undefined;
   const malaysia = Boolean(fare?.malaysiaDestination && fare.serviceType === 'DISPOSAL');
@@ -54,12 +65,25 @@ export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null)
   const additional = useQuery<{ data: AdditionalCharge[] }>({
     queryKey: ADDITIONAL_CHARGES_QUERY_KEY,
     queryFn: () => readJson('/api/limousine/additional-charges', 'Unable to load additional charges'),
-    enabled: Boolean(fare) && (hasItems || Boolean(subconId)),
+    enabled: Boolean(fare) && (hasItems || Boolean(subconId) || compareSubcons),
   });
   const subcon = useQuery<SubconRatesResponse>({
     queryKey: subconRatesKey(subconId ?? ''),
     queryFn: () => readJson(`/api/limousine/subcons/${encodeURIComponent(subconId!)}`, 'Unable to load Subcon rates'),
     enabled: Boolean(fare && subconId),
+  });
+  const comparing = Boolean(fare && compareSubcons && fare.vehicleType.trim());
+  const subconList = useQuery<{ data: LimousineSubcon[] }>({
+    queryKey: SUBCONS_QUERY_KEY,
+    queryFn: () => readJson('/api/limousine/subcons', 'Unable to load subcons'),
+    enabled: comparing,
+  });
+  // Same keys as the single-subcon query, so the picked subcon's sheet is shared.
+  const allRates = useQueries({
+    queries: (comparing ? subconList.data?.data ?? [] : []).map((s) => ({
+      queryKey: subconRatesKey(s.id),
+      queryFn: () => readJson<SubconRatesResponse>(`/api/limousine/subcons/${encodeURIComponent(s.id)}`, 'Unable to load Subcon rates'),
+    })),
   });
 
   const charges: FareResult | null = (() => {
@@ -73,10 +97,14 @@ export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null)
     const base = malaysia
       ? calculateFare(fare, row.values, { malaysiaRates: mergeAccountMasterMalaysiaRates(general.data!.data.malaysia, contract?.malaysia) })
       : calculateFare(fare, row.values);
-    return hasItems
+    const priced = hasItems
       ? withAdditionalItems(base, items, fare.vehicleType, mergeAccountMasterAdditionalCharges(additional.data!.data, contract?.additionalCharges))
       : base;
+    // A Master contract's rates are final — no discount on top.
+    return contract ? priced : applyDiscount(priced, items.discountPercent);
   })();
+  /** A Master contract is valid for this account on the pickup date (its rates price the job). */
+  const masterContractApplies = Boolean(accountId && master.data?.data);
 
   const subconCost: FareResult | null = (() => {
     if (!fare || !subconId) return null;
@@ -86,5 +114,16 @@ export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null)
     return calculateSubconCost(fare, { name: subcon.data.data.name, rates: subcon.data.data.rates }, additional.data.data);
   })();
 
-  return { charges, subconCost };
+  const subconQuotes: SubconQuote[] | null = (() => {
+    if (!comparing || !fare || !subconList.data) return null;
+    return subconList.data.data.map((s, index): SubconQuote => {
+      const sheet = allRates[index];
+      if (sheet?.isError) return { subcon: s, cost: { ok: false, error: sheet.error.message } };
+      if (additional.isError) return { subcon: s, cost: { ok: false, error: additional.error.message } };
+      if (!sheet?.data || !additional.data) return { subcon: s, cost: null };
+      return { subcon: s, cost: calculateSubconCost(fare, { name: s.name, rates: sheet.data.data.rates }, additional.data.data) };
+    });
+  })();
+
+  return { charges, subconCost, subconQuotes, masterContractApplies };
 }

@@ -10,7 +10,7 @@ import Input from '@/components/ui/Input';
 import CustomerAccountField, { type CustomerAccount } from './CustomerAccountField';
 import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
 import MasterRateDocuments, { masterRateDocumentError, uploadMasterRateDocument } from './MasterRateDocuments';
-import { CHAUFFEUR_RATE_FIELDS, cleanRateFieldInput, emptyRateValues, isBlankRate, RATE_FIELDS, type AdditionalCharge, type RateSet } from '@/lib/limousineRates';
+import { CHAUFFEUR_RATE_FIELDS, cleanRateFieldInput, RATE_FIELDS, type AdditionalCharge, type RateSet } from '@/lib/limousineRates';
 import { MALAYSIA_DESTINATIONS, MALAYSIA_DESTINATION_LABEL } from '@/lib/limousineTrip';
 import { emptyAccountMasterRateValues, MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRatePeriod, type AccountMasterRateRow, type AccountMasterRateValues } from '@/lib/limousineAccountRates';
 
@@ -86,36 +86,41 @@ export function FollowGeneralSection({
   );
 }
 
-export function RateMatrix({
-  title, rows, models, setRows, followGeneral = true, placeholder = 'General rates',
+/** A Vehicle model × rate-column table. `fields` picks the columns: RATE_FIELDS
+ *  for Master contracts, SUBCON_RATE_FIELDS for Subcon Rates. */
+export function RateMatrix<K extends string>({
+  title, rows, models, setRows, fields, vehicleLabel = 'Vehicle model', followGeneral = true, placeholder = 'General rates',
 }: {
   title: string;
-  rows: AccountMasterRateRow[];
+  rows: { vehicleType: string; values: Record<K, string> }[];
   models: string[];
-  setRows: (rows: AccountMasterRateRow[]) => void;
+  setRows: (rows: { vehicleType: string; values: Record<K, string> }[]) => void;
+  fields: readonly { key: K; label: string; kind: 'money' | 'hours' }[];
+  vehicleLabel?: string;
   /** false: no "Follow General rates" toggle — blank cells are simply blank. */
   followGeneral?: boolean;
   placeholder?: string;
 }) {
+  const emptyValues = () => Object.fromEntries(fields.map((field) => [field.key, ''])) as Record<K, string>;
   const matrix = models.map((name) => rows.find((row) => row.vehicleType.toLowerCase() === name.toLowerCase())
-    ?? { vehicleType: name, values: emptyRateValues() });
-  const followsGeneral = matrix.every((row) => isBlankRate(row.values));
+    ?? { vehicleType: name, values: emptyValues() });
+  const followsGeneral = matrix.every((row) => fields.every((field) => !row.values[field.key]?.trim()));
   return (
     <FollowGeneralSection
       title={title}
       followsGeneral={followsGeneral}
-      onFollowGeneral={followGeneral ? () => setRows(matrix.map((row) => ({ ...row, values: emptyRateValues() }))) : undefined}
+      onFollowGeneral={followGeneral ? () => setRows(matrix.map((row) => ({ ...row, values: emptyValues() }))) : undefined}
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[52rem] border-collapse text-sm text-white">
+        <table className={`w-full ${fields.length > 6 ? 'min-w-[64rem]' : 'min-w-[52rem]'} border-collapse text-sm text-white`}>
           <thead><tr className="bg-black">
-            <th className="border border-[var(--color-primary)] px-2 py-2 text-left text-white">Vehicle model</th>
-            {RATE_FIELDS.map((field) => <th key={field.key} className="border border-[var(--color-primary)] px-2 py-2 text-white">{field.label}</th>)}
+            <th className="border border-[var(--color-primary)] px-2 py-2 text-left text-white">{vehicleLabel}</th>
+            {fields.map((field) => <th key={field.key} className="border border-[var(--color-primary)] px-2 py-2 text-white">{field.label}</th>)}
           </tr></thead>
           <tbody>{matrix.map((row) => (
             <tr key={row.vehicleType} className="bg-[var(--color-charcoal)]">
               <th scope="row" className="border border-[var(--color-primary)] px-2 py-2 text-left font-semibold text-white">{row.vehicleType}</th>
-              {RATE_FIELDS.map((field) => (
+              {fields.map((field) => (
                 <td key={field.key} className="border border-[var(--color-primary)] p-1.5">
                   <Input
                     aria-label={`${title} ${row.vehicleType} ${field.label}`}
@@ -248,8 +253,8 @@ function MasterRateEditor({
         : vehicles.isError ? <p role="alert" className="text-sm text-[var(--color-danger)]">{vehicles.error.message}</p>
         : additional.isError ? <p role="alert" className="text-sm text-[var(--color-danger)]">{additional.error.message}</p>
         : <>
-          <RateMatrix title="Normal Period" rows={period.standard} models={models} setRows={(rows) => setRateSet('standard', rows)} />
-          <RateMatrix title="Peak Period" rows={period.peak} models={models} setRows={(rows) => setRateSet('peak', rows)} />
+          <RateMatrix title="Normal Period" rows={period.standard} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('standard', rows)} />
+          <RateMatrix title="Peak Period" rows={period.peak} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('peak', rows)} />
           <FollowGeneralSection title="Chauffeur rates" followsGeneral={chauffeurFollowsGeneral} onFollowGeneral={followGeneralChauffeurRates}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[36rem] border-collapse text-sm text-white">
@@ -465,8 +470,8 @@ function MasterContractDialog({
         {vehicles.isLoading ? <p className="text-sm text-neutral-500">Loading vehicle models...</p>
           : vehicles.isError ? <p role="alert" className="text-sm text-[var(--color-danger)]">{vehicles.error.message}</p>
           : <>
-            <RateMatrix title="Normal Period" rows={rates.standard} models={models} setRows={(rows) => setRateSet('standard', rows)} />
-            <RateMatrix title="Peak Period" rows={rates.peak} models={models} setRows={(rows) => setRateSet('peak', rows)} />
+            <RateMatrix title="Normal Period" rows={rates.standard} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('standard', rows)} />
+            <RateMatrix title="Peak Period" rows={rates.peak} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('peak', rows)} />
             <FollowGeneralSection title="Malaysia Disposal" followsGeneral={malaysiaFollowsGeneral} onFollowGeneral={followGeneralMalaysiaRates}>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[36rem] border-collapse text-sm text-white">

@@ -162,6 +162,7 @@ export function buildNewJob(a: NewJobAccount, route: NewJobRoute, items: Additio
   const dropoffTime = endStep ? hhmmToTime(endStep.dropoffTime) : null;
   const endPickupTime = endStep ? hhmmToTime(endStep.pickupTime) : null;
   const dropoffDate = endStep && dropoffTime && endPickupTime ? transferDropoffDate(endStep.pickupDate, endPickupTime, dropoffTime) : null;
+  if (first && (!pickupDate || !pickupTime)) errors.push(disposal ? 'Each step needs a PU Date and PU Time.' : 'Set the PU Date and PU Time.');
   if (disposal && first) {
     if (!dropoffTime || !dropoffDate) errors.push('A Disposal needs a DO Time on its last step.');
     else if (pickupTime && minutesBetween(pickupDate, pickupTime, dropoffDate, dropoffTime) <= 0) errors.push('The Disposal must end after it starts.');

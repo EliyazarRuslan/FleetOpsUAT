@@ -55,13 +55,13 @@ export function isRateValueValid(value: string): boolean {
 export const RATE_HOURS_RE = /^[1-9]\d{0,2}$/;
 
 /** Blank, or valid for the field's kind (SGD amount / whole hours). */
-export function isRateFieldValueValid(field: RateField, value: string): boolean {
+export function isRateFieldValueValid(field: Pick<RateField, 'kind'>, value: string): boolean {
   const v = value.trim();
   return v === '' || (field.kind === 'hours' ? RATE_HOURS_RE.test(v) : CHARGE_AMOUNT_RE.test(v));
 }
 
 /** Strip what the field can't hold as the user types: digits only for hours. */
-export function cleanRateFieldInput(field: RateField, value: string): string {
+export function cleanRateFieldInput(field: Pick<RateField, 'kind'>, value: string): string {
   return value.replace(field.kind === 'hours' ? /\D/g : /[^\d.]/g, '');
 }
 
@@ -86,7 +86,25 @@ const MIDNIGHT_FROM_MIN = 23 * 60;
 const MIDNIGHT_UNTIL_MIN = 7 * 60;
 
 /** The charge-line types the calculation owns; Recalculate replaces only these. */
-export const CALCULATED_CHARGE_TYPES: readonly ChargeType[] = ['BASE_FARE', 'CHAUFFEUR', 'EXTRA_STOP', 'MIDNIGHT_SURCHARGE', 'ADDITIONAL_ITEM'];
+export const CALCULATED_CHARGE_TYPES: readonly ChargeType[] = ['BASE_FARE', 'CHAUFFEUR', 'EXTRA_STOP', 'MIDNIGHT_SURCHARGE', 'ADDITIONAL_ITEM', 'DISCOUNT'];
+
+/** "12.5" → 12.5 (0–100, up to 2 decimals); 0 for blank or anything else. */
+export const DISCOUNT_PERCENT_RE = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
+export function parseDiscountPercent(value: string): number {
+  const v = value.trim();
+  return DISCOUNT_PERCENT_RE.test(v) ? Number(v) : 0;
+}
+
+/** The customer fare less a percentage discount, as its own Discount line
+ *  (negative cents; rounded to the cent). Not applied to subcon costs, nor when a
+ *  Master contract prices the job — the caller decides. 0% = unchanged. */
+export function applyDiscount(fare: FareResult, percent: number | undefined): FareResult {
+  if (!fare.ok || !percent || percent <= 0) return fare;
+  const off = Math.round((fare.totalCents * Math.min(percent, 100)) / 100);
+  if (off <= 0) return fare;
+  const lines = [...fare.lines, { chargeType: 'DISCOUNT' as const, description: `Discount ${percent}%`, cents: -off }];
+  return { ok: true, lines, totalCents: fare.totalCents - off };
+}
 
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
@@ -149,7 +167,11 @@ const sgd = (cents: number) => `S$${cents % 100 ? (cents / 100).toFixed(2) : cen
  *    rate × ceil(hours used), never below that destination's minimum booking.
  *  - Extra pickup/dropoff — every pickup / dropoff beyond the first of each (both types).
  *  - Midnight surcharge — once, when the pickup is at 2300–0659hrs (both types). */
-export function calculateFare(job: FareInput, rate: RateValues, opts: { malaysiaRates?: MalaysiaRates } = {}): FareResult {
+export function calculateFare(job: FareInput, rate: RateValues, opts: {
+  malaysiaRates?: MalaysiaRates;
+  /** Disposal floor in hours, replacing the 3h / 4h (Peak) default — Subcon Rates' Minimum Disposal Hours. */
+  disposalMinHours?: number;
+} = {}): FareResult {
   if (!job.pickupTime) return { ok: false, error: 'The job has no pickup time.' };
   const lines: FareLine[] = [];
   const matrix = job.peakEvent ? 'Peak Event rates matrix' : 'matrix';
@@ -181,13 +203,14 @@ export function calculateFare(job: FareInput, rate: RateValues, opts: { malaysia
     const hourly = amountToCents(rate.disposalHourlyRate);
     if (hourly === null) return missing('Disposal per hour');
     const used = disposalHoursUsed(job.pickupDate, job.pickupTime, job.dropoffDate, job.dropoffTime);
-    // Peak Event Period: at least 4 hours instead of 3.
-    const minHours = job.peakEvent ? PEAK_DISPOSAL_MIN_HOURS : DISPOSAL_MIN_HOURS;
+    // Peak Event Period: at least 4 hours instead of 3 — unless the caller sets its own floor.
+    const minHours = opts.disposalMinHours ?? (job.peakEvent ? PEAK_DISPOSAL_MIN_HOURS : DISPOSAL_MIN_HOURS);
     const billed = disposalBilledHours(used, minHours);
     const span = formatTimeRange(job.pickupTime, job.dropoffTime, { pickupDate: job.pickupDate, dropoffDate: job.dropoffDate });
+    const showMinimum = job.peakEvent || opts.disposalMinHours !== undefined;
     lines.push({
       chargeType: 'BASE_FARE',
-      description: `Disposal${peak} ${span} (${hrsMins(Math.round(used * 60))}${job.peakEvent ? `; minimum ${minHours} hrs` : ''}) → ${hrsMins(billed * 60)} × ${sgd(hourly)}`,
+      description: `Disposal${peak} ${span} (${hrsMins(Math.round(used * 60))}${showMinimum ? `; minimum ${hrsMins(minHours * 60)}` : ''}) → ${hrsMins(billed * 60)} × ${sgd(hourly)}`,
       cents: billed * hourly,
     });
   }

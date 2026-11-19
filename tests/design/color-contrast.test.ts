@@ -41,6 +41,13 @@ describe('FleetOps enhanced text contrast', () => {
     expect(readFileSync('src/app/dark.css', 'utf8')).not.toMatch(/--color-avatar-(?:bg|fg)\s*:/);
     expect(css).not.toMatch(/--color-avatar-bg:\s*var\(--color-neutral-/);
   });
+  it('keeps the Limousine subcon cost colour and status fills legible', () => {
+    const charcoal = token('--color-charcoal');
+    expect(contrastHex(scopedToken('.limousine-dark', '--color-limousine-subcon-cost'), charcoal)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastHex(scopedToken('.limousine-dark', '--color-limousine-margin'), charcoal)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastHex(charcoal, scopedToken('.limousine-dark', '--color-limousine-assigned'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastHex(charcoal, scopedToken('.limousine-dark', '--color-limousine-farm-out'))).toBeGreaterThanOrEqual(4.5);
+  });
   it('keeps neutral badge text legible', () => {
     expect(contrast('--status-neutral-fg', '--status-neutral-bg')).toBeGreaterThanOrEqual(7);
   });
