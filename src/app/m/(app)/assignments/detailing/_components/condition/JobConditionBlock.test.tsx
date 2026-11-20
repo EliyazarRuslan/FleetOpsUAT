@@ -61,14 +61,12 @@ vi.mock('@/app/m/(app)/voucher-forms/_components/condition/readingsConfirm', () 
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }));
 
-vi.mock('@/lib/jobMarking/flag', () => ({ jobMarkingEnabled: () => m.enabled }));
-
 // A small stand-in for the real hook: same contract (state, start, startError),
 // no network. A resolved start makes the voucher ready, a rejected one keeps its reason.
 vi.mock('../../_lib/useJobVoucher', async () => {
   const { useState } = await import('react');
   return {
-    jobVoucherQueryKey: (jobId: string) => ['mobile-job-voucher', jobId],
+    jobVoucherQueryKey: (jobId: string, kind: string) => ['mobile-job-voucher', jobId, kind],
     useJobVoucher: () => {
       const [state, setState] = useState(m.enabled ? m.initial : { kind: 'off' });
       const [startError, setStartError] = useState('');
@@ -168,6 +166,7 @@ afterEach(() => {
 
 describe('JobConditionBlock', () => {
   it('renders nothing with the flag off', () => {
+    // The hook reads the flag and answers `off` (see useJobVoucher.test).
     m.enabled = false;
     const { container } = block();
     expect(container.textContent).toBe('');
@@ -343,14 +342,6 @@ describe('JobConditionBlock', () => {
     expect((await sheetCondition()).dataset.readonly).toBe('true');
   });
 
-  it('a voucher on another kind of form shows no chips, only the link', () => {
-    m.initial = { kind: 'ready', voucher: { ...EXCHANGE, voucherType: 'pre-open-check' } };
-    block();
-    expect(screen.queryByRole('group', { name: 'Stage' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Mark damage' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open voucher' })).toBeTruthy();
-  });
-
   it('unreachable says so and Try again refetches the voucher', async () => {
     m.initial = { kind: 'unreachable' };
     block();
@@ -359,7 +350,7 @@ describe('JobConditionBlock', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mobile-job-voucher', '77'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mobile-job-voucher', '77', 'exchange'] });
   });
 
   describe('Open voucher', () => {

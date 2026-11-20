@@ -7,6 +7,7 @@ import {
   jobHasReplacement,
   jobStages,
   jobVoucherType,
+  voucherTypesOf,
   type JobFacts,
 } from './jobVoucher';
 
@@ -35,6 +36,14 @@ describe('formKindOf', () => {
   it('is null for pre-open and unknown ids', () => {
     expect(formKindOf('pre-open-check')).toBeNull();
     expect(formKindOf('nonsense')).toBeNull();
+  });
+});
+
+describe('voucherTypesOf', () => {
+  it("lists each kind's template ids from the registry, and never the pre-open check", () => {
+    expect(voucherTypesOf('exchange')).toEqual(['exchange-passenger', 'exchange-commercial']);
+    expect(voucherTypesOf('rental')).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
+    expect([...voucherTypesOf('exchange'), ...voucherTypesOf('rental')]).not.toContain('pre-open-check');
   });
 });
 

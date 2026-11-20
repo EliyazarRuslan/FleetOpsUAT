@@ -49,6 +49,10 @@ describe('shouldPersistQuery', () => {
     expect(shouldPersistQuery(successQuery(['mobile-fleet-plates']))).toBe(true);
   });
 
+  it("persists a job's voucher ref, so the job's marking block survives a reload", () => {
+    expect(shouldPersistQuery(successQuery(['mobile-job-voucher', '77', 'exchange']))).toBe(true);
+  });
+
   it('never persists customer plate lookups or the earnings statement', () => {
     expect(shouldPersistQuery(successQuery(['mobile-vehicle-lookup', 'SKA1']))).toBe(false);
     expect(shouldPersistQuery(successQuery(['mobile-job-statement', '2026-09-01', '2026-09-07']))).toBe(false);

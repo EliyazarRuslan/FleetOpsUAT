@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   createVoucherForm: vi.fn(),
   withJobFacts: vi.fn(),
   readQuery: vi.fn(),
+  readInputs: [] as [string, unknown][],
 }));
 
 vi.mock('@/lib/db', () => {
@@ -43,7 +44,12 @@ vi.mock('@/lib/db', () => {
   return {
     getPool: async () => pool,
     getLockPool: async () => m.lockPool,
-    getReadPool: async () => ({ request: () => ({ input() { return this; }, query: m.readQuery }) }),
+    getReadPool: async () => ({
+      request: () => ({
+        input(name: string, _type: unknown, value: unknown) { m.readInputs.push([name, value]); return this; },
+        query: m.readQuery,
+      }),
+    }),
     sql: {
       Request, Transaction,
       NVarChar: Object.assign((n?: number) => `NVarChar(${n})`, { MAX: 'MAX' }),
@@ -76,6 +82,7 @@ beforeEach(() => {
   m.calls.length = 0;
   m.txPools.length = 0;
   m.requestTx.length = 0;
+  m.readInputs.length = 0;
   m.begin.mockResolvedValue(undefined);
   m.lockResult = 0;
   m.draftRows = [];
@@ -165,7 +172,7 @@ describe('ensureJobVoucher', () => {
 describe('findJobVoucher', () => {
   it('prefers DRAFT over a newer SIGNED and never returns VOID', async () => {
     m.readQuery.mockResolvedValueOnce({ recordset: [row({ id: 3 }), row({ id: 8, status: 'SIGNED' })] });
-    const out = await findJobVoucher('JOB-1');
+    const out = await findJobVoucher('JOB-1', 'rental');
     expect(out).toEqual({ id: 3, voucherNo: 'VF-000003', voucherType: 'rental-st-passenger', status: 'DRAFT' });
     const text = m.readQuery.mock.calls[0][0] as string;
     expect(text).toMatch(/status IN \('DRAFT', 'SIGNED'\)/);
@@ -175,6 +182,21 @@ describe('findJobVoucher', () => {
 
   it('returns null when the job has no usable voucher', async () => {
     m.readQuery.mockResolvedValueOnce({ recordset: [] });
-    expect(await findJobVoucher('JOB-1')).toBeNull();
+    expect(await findJobVoucher('JOB-1', 'exchange')).toBeNull();
+  });
+
+  it('ignores a pre-open check and a voucher of the other kind', async () => {
+    m.readQuery.mockResolvedValue({ recordset: [] });
+    await findJobVoucher('JOB-1', 'exchange');
+    // Only the exchange forms are asked for — as bound parameters, never as text from the caller.
+    expect(m.readQuery.mock.calls[0][0]).toMatch(/voucher_type IN \(@type0, @type1\)/);
+    expect(m.readInputs).toEqual([['jobId', 'JOB-1'], ['type0', 'exchange-passenger'], ['type1', 'exchange-commercial']]);
+
+    m.readInputs.length = 0;
+    await findJobVoucher('JOB-1', 'rental');
+    expect(m.readQuery.mock.calls[1][0]).toMatch(/voucher_type IN \(@type0, @type1, @type2, @type3\)/);
+    const types = m.readInputs.slice(1).map(([, value]) => value);
+    expect(types).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
+    expect(types).not.toContain('pre-open-check');
   });
 });

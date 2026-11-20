@@ -48,7 +48,11 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *      replacementVehicleType and userEmail (vehicle condition prefill).
  *   v10 (2026-11-17) — VehicleVoucherForm gained pdfCurrent (whether the
  *      stored PDF shows every signature); the phone holds the customer copy
- *      until it is true. */
+ *      until it is true.
+ *  Not a bump (2026-11-20) — `mobile-job-voucher` joined the persisted
+ *      allowlist (a job's voucher ref: id, number, form, status — no PII), so
+ *      the job's marking block opens offline after a reload. A new key; no
+ *      cached payload changed shape. */
 export const QUERY_CACHE_BUSTER = 'v10';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
@@ -80,6 +84,7 @@ export const PERSISTED_QUERY_KEY_PREFIXES: readonly string[] = [
   'mobile-lta',
   'mobile-charges',
   'mobile-vouchers',
+  'mobile-job-voucher',
 ];
 
 /** Persist only settled, successful queries on the allowlist. */

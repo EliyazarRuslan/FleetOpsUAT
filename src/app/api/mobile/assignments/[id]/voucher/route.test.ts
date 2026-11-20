@@ -34,7 +34,7 @@ vi.mock('@/server/jobMarking/ensureJobVoucher', () => ({
 import { GET, POST } from './route';
 
 const ctx = (id = 'job-1') => ({ params: Promise.resolve({ id }) });
-const get = () => new NextRequest('http://localhost/api/mobile/assignments/job-1/voucher');
+const get = (query = '?kind=rental') => new NextRequest(`http://localhost/api/mobile/assignments/job-1/voucher${query}`);
 const post = (body: unknown) =>
   new NextRequest('http://localhost/api/mobile/assignments/job-1/voucher', {
     method: 'POST',
@@ -82,7 +82,22 @@ describe('GET /voucher', () => {
   it('returns the job voucher ref', async () => {
     m.find.mockResolvedValue(voucher);
     expect((await (await GET(get(), ctx())).json()).data.voucher).toEqual(voucher);
-    expect(m.find).toHaveBeenCalledWith('job-1');
+    expect(m.find).toHaveBeenCalledWith('job-1', 'rental');
+  });
+  it('kind is required', async () => {
+    const res = await GET(get(''), ctx());
+    expect(res.status).toBe(400);
+    expect(m.find).not.toHaveBeenCalled();
+  });
+  it('an unknown kind is refused', async () => {
+    for (const query of ['?kind=pre-open', '?kind=', "?kind=exchange'%20OR%201=1"]) {
+      expect((await GET(get(query), ctx())).status).toBe(400);
+    }
+    expect(m.find).not.toHaveBeenCalled();
+  });
+  it('asks the store for the kind in the query', async () => {
+    await GET(get('?kind=exchange'), ctx());
+    expect(m.find).toHaveBeenCalledWith('job-1', 'exchange');
   });
 });
 

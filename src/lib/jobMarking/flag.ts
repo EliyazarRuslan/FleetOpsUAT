@@ -17,3 +17,8 @@ export function jobMarkingEnabled(): boolean {
       : truthy(process.env.NEXT_PUBLIC_JOB_MARKING_ENABLED);
   return own && conditionEnabled();
 }
+
+/** Client components: the inlined public flags only (no window branch → SSR and hydration agree). */
+export function jobMarkingEnabledInBrowserBundle(): boolean {
+  return truthy(process.env.NEXT_PUBLIC_JOB_MARKING_ENABLED) && truthy(process.env.NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED);
+}

@@ -4,8 +4,7 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
-import { currentStageKey, formKindOf, jobFormKind, jobStages, type JobFacts, type JobStage, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import { currentStageKey, jobFormKind, jobStages, type JobFacts, type JobStage, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
@@ -31,12 +30,11 @@ interface JobConditionBlockProps {
 
 const REPLACEMENT_STAGES: ReadonlySet<string> = new Set(['repl-out', 'repl-in']);
 
-/** Before a voucher: the job's stages. After: the voucher form's (none for a form of another kind). */
+/** Before a voucher: the job's stages. After: those its form (always of the job's kind) has a condition block for. */
 function stagesFor(voucher: JobVoucherRef | null, template: VoucherTemplate | null, facts: JobFacts): JobStage[] {
-  if (!voucher) return jobStages(jobFormKind(facts), facts);
-  const kind = formKindOf(voucher.voucherType);
-  if (!kind || !template) return [];
-  return jobStages(kind, facts).filter((s) => template.sections.some((t) => t.key === s.sectionKey && t.condition));
+  const stages = jobStages(jobFormKind(facts), facts);
+  if (!voucher) return stages;
+  return stages.filter((s) => template?.sections.some((t) => t.key === s.sectionKey && t.condition));
 }
 
 function plateOf(stage: JobStage, card: DetailingCard, data: VoucherConditions): string {
@@ -115,13 +113,13 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
     else flow.begin();
   };
 
-  if (!jobMarkingEnabled() || state.kind === 'off') return null;
+  if (state.kind === 'off') return null;
   if (state.kind === 'loading') {
     return <p role="status" className="m-0 text-mobile-support text-neutral-600">Checking vehicle condition…</p>;
   }
   if (state.kind === 'unreachable') {
     const retry = () =>
-      void queryClient.invalidateQueries({ queryKey: jobVoucherQueryKey(card.id) }).catch((err: unknown) => console.error('[job-marking] voucher refetch failed', err));
+      void queryClient.invalidateQueries({ queryKey: jobVoucherQueryKey(card.id, jobFormKind(facts)) }).catch((err: unknown) => console.error('[job-marking] voucher refetch failed', err));
     return <Unreachable headingId={headingId} onRetry={retry} />;
   }
 
