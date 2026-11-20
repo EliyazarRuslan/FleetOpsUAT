@@ -60,7 +60,9 @@ async function queuedCopyOf(queueId: string): Promise<LocalDraft | null> {
 
 /** The server copy in the cache is from after this phone's last landed save — waiting for, or making, that read. */
 async function serverCopyReady(qc: QueryClient, voucherId: string): Promise<boolean> {
-  // A read on the wire (not one paused offline, which may never settle).
+  if (serverCopyCurrent(qc, voucherId)) return true;
+  // A save landed since the copy was read: wait for the re-read its landing
+  // started — while it is on the wire, not paused offline (that may never settle).
   await waitUntil(() => qc.getQueryState(conditionsQueryKey(voucherId))?.fetchStatus !== 'fetching', WAIT_MS);
   if (serverCopyCurrent(qc, voucherId)) return true;
   try {

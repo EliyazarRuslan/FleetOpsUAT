@@ -47,6 +47,8 @@ const server = {
   putGates: [] as Gate[],
   /** GET /conditions waits here once a stage has been saved (a slow re-read after a landing). */
   rereadGate: null as Gate | null,
+  /** Every GET /conditions waits here (a slow link with nothing new on the server). */
+  readGate: null as Gate | null,
 };
 
 const ok = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { status: 200 });
@@ -82,6 +84,7 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   }
   if (init.method === 'PUT') return put(url, init);
   if (url.endsWith('/prefill')) return ok({ sections: [PREFILL] });
+  await server.readGate?.promise;
   if (server.stages.size > 0) await server.rereadGate?.promise;
   if (server.down) throw new TypeError('Failed to fetch');
   if (server.conditionsBroken) return new Response(JSON.stringify({ success: false, error: 'boom' }), { status: 500 });
@@ -132,6 +135,12 @@ const voucherId = () => String(server.voucherId);
 const chip = () => within(screen.getByRole('group', { name: 'Stage' })).getAllByRole('button')[0];
 const jobSheet = () => screen.findByRole('dialog', { name: 'Customer car · In' });
 const sheetIsClosed = () => expect(screen.queryByRole('dialog')).toBeNull();
+/** Well past any read of the phone's own stores: the sheet is being held shut, not just slow to mount. */
+async function stillShut() {
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  sheetIsClosed();
+  expect(screen.getByRole('button', { name: 'Opening…' })).toBeTruthy();
+}
 const marks = () => screen.queryAllByRole('button', { name: /^\d+ · .* view$/ });
 const lastPut = () => server.puts.at(-1) as ConditionPayload;
 
@@ -168,7 +177,7 @@ beforeEach(async () => {
   // A signed-in driver: the queue and the phone copies are kept per owner.
   window.localStorage.setItem('fleetops_mobile_token', `h.${btoa(JSON.stringify({ sub: 'u1', type: 'mobile' }))}.s`);
   // A voucher of its own per test: nothing on the phone carries over.
-  Object.assign(server, { voucherId: server.voucherId + 1, stages: new Map(), down: false, conditionsBroken: false, puts: [], putGates: [], rereadGate: null });
+  Object.assign(server, { voucherId: server.voucherId + 1, stages: new Map(), down: false, conditionsBroken: false, puts: [], putGates: [], rereadGate: null, readGate: null });
   online = true;
   onlineManager.setOnline(true);
   resetConditionGates();
@@ -265,6 +274,23 @@ describe('marks made in the job sheet survive closing it', () => {
 });
 
 describe('the sheet never opens on a copy older than what this phone saved', () => {
+  it('a slow refresh with nothing saved since the last read does not hold the sheet shut', async () => {
+    await mountBlock();
+    await openSheet();
+    // Looked, changed nothing; the refresh that Done starts crawls.
+    const slow = gate();
+    server.readGate = slow;
+    await done();
+    await waitFor(() => expect(qc.getQueryState(['mobile-voucher-conditions', voucherId()])?.fetchStatus).toBe('fetching'));
+
+    await openSheet();
+    expect(marks()).toHaveLength(0);
+    expect(server.puts).toHaveLength(0);
+    slow.open();
+    await done();
+  });
+
+
   it('a save that landed while the stage is being re-read: the sheet waits for the re-read', async () => {
     await mountBlock();
     await openSheet();
@@ -278,7 +304,7 @@ describe('the sheet never opens on a copy older than what this phone saved', () 
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
     await screen.findByRole('button', { name: 'Opening…' });
-    sheetIsClosed();
+    await stillShut();
 
     reread.open();
     await jobSheet();
@@ -327,7 +353,7 @@ describe('the sheet never opens on a copy older than what this phone saved', () 
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
     await screen.findByRole('button', { name: 'Opening…' });
-    sheetIsClosed();
+    await stillShut();
 
     second.open();
     await jobSheet();
