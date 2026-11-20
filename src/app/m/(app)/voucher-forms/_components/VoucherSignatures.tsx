@@ -18,6 +18,8 @@ interface VoucherSignaturesProps {
   gateFor: (sectionKey: string) => ConditionGate | undefined;
   /** Shown above a stage still to sign (the draft PDF preview); omit on a voucher that is not a draft. */
   preview?: (sectionKey: string) => ReactNode;
+  /** Names the hand-over a slot belongs to, shown on its card. */
+  stageFor?: (sectionKey: string) => string | undefined;
   onConfirm: (entry: SlotEntry, name: string, blob: Blob) => Promise<void>;
 }
 
@@ -49,7 +51,7 @@ function GateNote({ sectionKey, gate }: { sectionKey: string; gate: ConditionGat
 }
 
 /** The active leg's signature slots, or nothing when none are due. */
-export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots, staffName, disabled, gateFor, preview, onConfirm }: VoucherSignaturesProps) {
+export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots, staffName, disabled, gateFor, preview, stageFor, onConfirm }: VoucherSignaturesProps) {
   if (slots.length === 0) return null;
   const noted = new Set<string>();
   const previewed = new Set<string>();
@@ -79,6 +81,7 @@ export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots
             {showNote && gate && <GateNote sectionKey={entry.sectionKey} gate={gate} />}
             <SignatureSlotCard
               slot={entry.slot}
+              stage={stageFor?.(entry.sectionKey)}
               signature={signatureBySlot.get(entry.slot.key)}
               pending={pendingSlots.has(entry.slot.key)}
               defaultName={entry.slot.signer === 'STAFF' ? staffName : ''}

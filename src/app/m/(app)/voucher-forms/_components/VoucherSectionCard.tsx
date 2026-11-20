@@ -34,6 +34,8 @@ interface VoucherSectionCardProps {
   extraProgress?: { filled: number; total: number };
   /** One line above the rows, e.g. that Close started from Open's answers. */
   note?: string;
+  /** The group name is carried by a tab instead of a heading above the card. */
+  hideGroup?: boolean;
 }
 
 /** Left spine colour: green when every field is in, grey for a later leg, gold while working. */
@@ -204,6 +206,7 @@ export default function VoucherSectionCard({
   conditionSlot,
   extraProgress,
   note,
+  hideGroup = false,
 }: VoucherSectionCardProps) {
   const readOnly = readOnlyProp || locked;
   const effectiveStage: SectionStage = readOnlyProp && stage === 'upcoming' ? 'plain' : stage;
@@ -217,7 +220,7 @@ export default function VoucherSectionCard({
 
   return (
     <>
-      <GroupHeading group={section.group} />
+      {!hideGroup && <GroupHeading group={section.group} />}
       <CspSection
         id={sectionAnchorId(section.key)}
         aria-labelledby={`${sectionAnchorId(section.key)}-title`}
