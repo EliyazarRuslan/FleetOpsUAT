@@ -20,6 +20,8 @@ import { runEscalationSweep } from './src/server/workflow/escalation';
 import { writeUtilizationSnapshot } from './src/server/utilization';
 import { runCarryForwardSweep } from './src/server/detailing/carryForward';
 import { reconcileVendorApprovals } from './src/server/vendorPortal/reconcile';
+import { runMaximoSync } from './src/server/maximo/runSync';
+import { runMaximoStatusPoll } from './src/server/maximo/statusPoll';
 
 initSocketServer();
 console.log('[server] Socket.io server started');
@@ -119,6 +121,25 @@ startCronScheduler({
       console.log(
         `[vendor-reconcile-cron] scanned ${res.scanned} • routed ${res.routed} • skipped ${res.skipped}${res.failed ? ` • failed ${res.failed}` : ''} in ${Date.now() - t0}ms`,
       );
+    }
+  },
+
+  // Maximo work-order sync: push approved quotations, then read statuses back.
+  // Both return at once while MAXIMO_SYNC_MODE is off and never throw.
+  maximo_wo_sync: async () => {
+    const t0 = Date.now();
+    const res = await runMaximoSync();
+    if (!res.skipped && (res.marked || res.synced || res.held || res.retried || res.failed)) {
+      console.log(
+        `[maximo-sync-cron] marked ${res.marked} • synced ${res.synced} • held ${res.held} • retried ${res.retried} • failed ${res.failed} in ${Date.now() - t0}ms`,
+      );
+    }
+  },
+  maximo_wo_status: async () => {
+    const t0 = Date.now();
+    const res = await runMaximoStatusPoll();
+    if (!res.skipped && (res.read || res.changed)) {
+      console.log(`[maximo-status-cron] read ${res.read} • changed ${res.changed} in ${Date.now() - t0}ms`);
     }
   },
 });

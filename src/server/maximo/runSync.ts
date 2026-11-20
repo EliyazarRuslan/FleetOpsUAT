@@ -1,0 +1,100 @@
+// Scheduled entry point of the work-order sync (spec 2026-11-20 §4.3, §5). Never throws.
+import { getReadPool } from '@/lib/db';
+import { BACKFILL_QUOTATION_WO_NUM, maximoPilotVendorIds, maximoSiteIds, maximoSyncMode, maximoSyncStartAt } from './config';
+import { maximoPorts } from './gateway';
+import { loadJobSnapshot } from './jobSnapshot';
+import { hasMaximoSyncSchema } from './schema';
+import {
+  claimNext, findStaleJobs, markDesired, markFailed, markHeld, markRetry, markSynced, saveLink, type LinkRow,
+} from './store';
+import { SYNC_SOURCE, writeMaximoSyncState } from './syncState';
+import { syncJob, type SyncOutcome } from './syncJob';
+
+export const SWEEP_LIMIT = 200;
+export const MAX_JOBS_PER_TICK = 20;
+export const TICK_BUDGET_MS = 45_000;
+export const LEASE_SECONDS = 120;
+
+export interface SyncRunResult {
+  skipped: 'off' | 'no-schema' | null;
+  marked: number;
+  synced: number;
+  held: number;
+  retried: number;
+  failed: number;
+}
+
+export type AlertFn = (row: LinkRow, outcome: SyncOutcome) => Promise<void>;
+
+const noAlert: AlertFn = async () => {};
+const ZERO = { marked: 0, synced: 0, held: 0, retried: 0, failed: 0 } as const;
+
+async function markStale(counts: { marked: number }): Promise<void> {
+  const stale = await findStaleJobs({
+    startAt: maximoSyncStartAt(),
+    pilotVendorIds: maximoPilotVendorIds(),
+    limit: SWEEP_LIMIT,
+  });
+  for (const job of stale) {
+    try {
+      await markDesired(job.workshopJobId, job.sig);
+      counts.marked += 1;
+    } catch (e) {
+      console.error('[maximo] markDesired failed for job', job.workshopJobId, e);
+    }
+  }
+}
+
+async function raiseAlert(alert: AlertFn, row: LinkRow, outcome: SyncOutcome): Promise<void> {
+  if ((outcome.kind !== 'HELD' && outcome.kind !== 'FAILED') || !outcome.firstAlert) return;
+  try {
+    await alert(row, outcome);
+  } catch (e) {
+    console.error('[maximo] alert failed for job', row.workshopJobId, e);
+  }
+}
+
+export async function runMaximoSync(deps: { alert?: AlertFn } = {}): Promise<SyncRunResult> {
+  const mode = maximoSyncMode();
+  if (mode === 'off') return { skipped: 'off', ...ZERO };
+
+  const alert = deps.alert ?? noAlert;
+  const counts = { ...ZERO };
+  let failure: unknown = null;
+  try {
+    if (!(await hasMaximoSyncSchema(await getReadPool()))) return { skipped: 'no-schema', ...ZERO };
+    const startedAt = Date.now();
+    await markStale(counts);
+
+    const syncDeps = {
+      ports: maximoPorts(mode),
+      siteIds: maximoSiteIds(),
+      backfillQuotations: BACKFILL_QUOTATION_WO_NUM,
+      loadJob: loadJobSnapshot,
+      store: { saveLink, markSynced, markHeld, markRetry, markFailed },
+    };
+    let processed = 0;
+    while (processed < MAX_JOBS_PER_TICK && Date.now() - startedAt < TICK_BUDGET_MS) {
+      const row = await claimNext(LEASE_SECONDS);
+      if (!row) break;
+      processed += 1;
+      const outcome = await syncJob(row, syncDeps);
+      if (outcome.kind === 'SYNCED') counts.synced += 1;
+      else if (outcome.kind === 'HELD') counts.held += 1;
+      else if (outcome.kind === 'RETRY') counts.retried += 1;
+      else counts.failed += 1;
+      await raiseAlert(alert, row, outcome);
+    }
+  } catch (e) {
+    failure = e;
+    console.error('[maximo] sync run failed:', e);
+  }
+
+  const summary = `marked ${counts.marked} · synced ${counts.synced} · held ${counts.held} · retried ${counts.retried} · failed ${counts.failed}`;
+  await writeMaximoSyncState(SYNC_SOURCE.sync, {
+    status: failure ? 'ERROR' : 'OK',
+    count: counts.synced,
+    message: failure ? `${summary} · ${failure instanceof Error ? failure.message : String(failure)}` : summary,
+  });
+  return { skipped: null, ...counts };
+}

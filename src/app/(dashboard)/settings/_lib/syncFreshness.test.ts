@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STALE_AFTER_MS, syncFreshness } from './syncFreshness';
+import { STALE_AFTER_MS, SYNC_SOURCE_JOB, syncFreshness } from './syncFreshness';
 
 const NOW = new Date('2026-10-11T12:00:00+08:00').getTime();
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
@@ -60,5 +60,12 @@ describe('syncFreshness', () => {
   it('treats SKIPPED like OK for freshness', () => {
     const f = syncFreshness({ lastStatus: 'SKIPPED', lastSyncedAt: ago(30 * HOUR), jobEnabled: true, now: NOW });
     expect(f.tone).toBe('warning');
+  });
+});
+
+describe('SYNC_SOURCE_JOB', () => {
+  it('links the Maximo work-order sources to their cron jobs', () => {
+    expect(SYNC_SOURCE_JOB['maximo-wo-sync']).toBe('maximo_wo_sync');
+    expect(SYNC_SOURCE_JOB['maximo-wo-status']).toBe('maximo_wo_status');
   });
 });

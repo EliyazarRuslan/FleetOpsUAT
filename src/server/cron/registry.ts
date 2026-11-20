@@ -66,6 +66,33 @@ export const CRON_JOBS: CronJobMeta[] = [
     tzEnvVar: 'VENDOR_RECONCILE_CRON_TZ',
     defaultSchedule: '*/10 * * * *',
   },
+  {
+    key: 'maximo_wo_sync',
+    label: 'Maximo Work-Order Sync',
+    description:
+      'Pushes approved vendor quotations to Maximo as work orders: marks changed jobs, then creates, adopts or updates each work order. Runs only while Maximo sync is switched on.',
+    envVar: 'MAXIMO_WO_SYNC_CRON',
+    tzEnvVar: 'MAXIMO_WO_SYNC_CRON_TZ',
+    defaultSchedule: '* * * * *',
+  },
+  {
+    key: 'maximo_wo_status',
+    label: 'Maximo Work-Order Status Reader',
+    description:
+      'Reads the current status of open Maximo work orders and stores it on the linked jobs. Runs only while Maximo sync is switched on.',
+    envVar: 'MAXIMO_WO_STATUS_CRON',
+    tzEnvVar: 'MAXIMO_WO_STATUS_CRON_TZ',
+    defaultSchedule: '*/5 * * * *',
+  },
+  {
+    key: 'maximo_reconcile',
+    label: 'Maximo Reconciliation',
+    description:
+      'Compares FleetOps work-order links against Maximo during working hours and flags drift. Runs only while Maximo sync is switched on.',
+    envVar: 'MAXIMO_RECONCILE_CRON',
+    tzEnvVar: 'MAXIMO_RECONCILE_CRON_TZ',
+    defaultSchedule: '0 8-18 * * 1-6',
+  },
 ];
 
 export type CronConfigSource = 'database' | 'env' | 'default';

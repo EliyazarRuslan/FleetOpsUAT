@@ -9,6 +9,8 @@ const DAY_MS = 24 * HOUR_MS;
 /** fc_sync_state.source → the scheduled job (fc_cron_settings.job_key) that feeds it. */
 export const SYNC_SOURCE_JOB: Readonly<Record<string, string>> = {
   'fleet-listing-maximo': 'fleet_listing',
+  'maximo-wo-sync': 'maximo_wo_sync',
+  'maximo-wo-status': 'maximo_wo_status',
 };
 
 export interface SyncFreshnessInput {
