@@ -128,7 +128,7 @@ describe('syncJob', () => {
     const s = setup();
     const out = await syncJob(row({ wonum: 'WO-9', siteid: null, assetnum: null }), s.deps);
     expect(out).toMatchObject({ kind: 'FAILED', firstAlert: true });
-    expect(s.store.markFailed).toHaveBeenCalledWith('job-1', 'Link is incomplete: work order number without site or asset');
+    expect(s.store.markFailed).toHaveBeenCalledWith('job-1', 'Link is incomplete: work order number without site or asset', 'sig-1');
     noGatewayCall(s);
   });
 
@@ -208,6 +208,7 @@ describe('syncJob', () => {
       const out = await syncJob(row({ attempts: 12 }), s.deps);
       expect(out.kind).toBe('FAILED');
       expect(s.store.markFailed.mock.calls[0][1]).toMatch(/^Gave up after 12 tries/);
+      expect(s.store.markFailed.mock.calls[0][2]).toBe('sig-1');
       expect(s.store.markRetry).not.toHaveBeenCalled();
     });
 
@@ -216,7 +217,14 @@ describe('syncJob', () => {
       s.mock.failNext('create', new RejectedError('bad request'));
       const out = await syncJob(row({ attempts: 1 }), s.deps);
       expect(out).toEqual({ kind: 'FAILED', message: 'bad request', firstAlert: true });
-      expect(s.store.markFailed).toHaveBeenCalledWith('job-1', 'bad request');
+      expect(s.store.markFailed).toHaveBeenCalledWith('job-1', 'bad request', 'sig-1');
+    });
+
+    it('passes the signature the attempt was claimed with, not the one it loaded', async () => {
+      const s = setup();
+      s.mock.failNext('create', new RejectedError('bad request'));
+      await syncJob(row({ desiredSig: null }), s.deps);
+      expect(s.store.markFailed).toHaveBeenCalledWith('job-1', 'bad request', null);
     });
 
     it('a rejecting loadJob retries like any other error', async () => {

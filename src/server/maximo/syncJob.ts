@@ -61,12 +61,12 @@ async function mapError(error: unknown, row: LinkRow, store: SyncStore): Promise
     return { kind: 'HELD', code: error.code, message, ...(await store.markHeld(row.workshopJobId, error.code, message)) };
   }
   if (error instanceof RejectedError) {
-    return { kind: 'FAILED', message, ...(await store.markFailed(row.workshopJobId, message)) };
+    return { kind: 'FAILED', message, ...(await store.markFailed(row.workshopJobId, message, row.desiredSig)) };
   }
   console.error(`[maximo] sync of job ${row.workshopJobId} failed (attempt ${row.attempts})`, error);
   if (isExhausted(row.attempts)) {
     const gaveUp = `Gave up after ${MAX_ATTEMPTS} tries: ${message}`;
-    return { kind: 'FAILED', message: gaveUp, ...(await store.markFailed(row.workshopJobId, gaveUp)) };
+    return { kind: 'FAILED', message: gaveUp, ...(await store.markFailed(row.workshopJobId, gaveUp, row.desiredSig)) };
   }
   await store.markRetry(row.workshopJobId, row.attempts, message);
   return { kind: 'RETRY', message };
@@ -84,7 +84,7 @@ async function run(row: LinkRow, deps: SyncDeps): Promise<SyncOutcome> {
   } else {
     if (!row.assetnum || !row.siteid) {
       const message = 'Link is incomplete: work order number without site or asset';
-      return { kind: 'FAILED', message, ...(await deps.store.markFailed(row.workshopJobId, message)) };
+      return { kind: 'FAILED', message, ...(await deps.store.markFailed(row.workshopJobId, message, row.desiredSig)) };
     }
     const intent = buildIntent(job, { assetnum: row.assetnum, siteid: row.siteid, agreement: null, customer: null });
     await deps.ports.gateway.updateWorkOrder({ wonum: row.wonum, siteid: row.siteid }, intent);

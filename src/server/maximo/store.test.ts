@@ -121,9 +121,16 @@ describe('claimNext', () => {
     }]);
     const row = await claimNext(120);
     const q = m.calls[0].sql;
-    for (const part of ['READPAST', 'UPDLOCK', 'ORDER BY next_attempt_at', 'attempts = attempts + 1']) expect(q).toContain(part);
+    for (const part of ['READPAST', 'UPDLOCK', 'attempts = attempts + 1']) expect(q).toContain(part);
     expect(m.calls[0].inputs.lease).toBe(120);
     expect(row).toMatchObject({ workshopJobId: 'j1', syncStatus: 'PENDING', holdCode: null, attempts: 1, desiredSig: 's' });
+  });
+
+  it('serves pending rows before held re-checks, then by due time', async () => {
+    await claimNext(60);
+    expect(m.calls[0].sql).toContain(
+      "ORDER BY CASE WHEN sync_status = 'PENDING' THEN 0 ELSE 1 END, next_attempt_at, workshop_job_id",
+    );
   });
 
   it('keeps a known hold code', async () => {
@@ -139,6 +146,34 @@ describe('claimNext', () => {
 describe('saveLink', () => {
   const link = { wonum: '12345', siteid: 'GBE', assetnum: 'A1', origin: 'CREATED' as const, backfillQuotations: true };
   const touching = (re: RegExp) => by('tx').filter((c) => re.test(c.sql));
+
+  beforeEach(() => on(/UPDATE fc_maximo_work_orders/, [{ workshop_job_id: 'j1' }]));
+
+  it('takes locks in the global order: link row, then quotations, then the job row last', async () => {
+    await saveLink('j1', link);
+    const order = by('tx').map((c) => (/UPDATE (\w+)/.exec(c.sql) ?? [])[1]);
+    expect(order).toEqual(['fc_maximo_work_orders', 'quotations', 'workshop_jobs']);
+  });
+
+  it('keeps the job row last when quotations are not backfilled', async () => {
+    await saveLink('j1', { ...link, backfillQuotations: false });
+    const order = by('tx').map((c) => (/UPDATE (\w+)/.exec(c.sql) ?? [])[1]);
+    expect(order).toEqual(['fc_maximo_work_orders', 'workshop_jobs']);
+  });
+
+  it('only links a row that has no work order yet, and reads the row back', async () => {
+    await saveLink('j1', link);
+    const upd = touching(/UPDATE fc_maximo_work_orders/)[0].sql;
+    expect(upd).toContain('AND wonum IS NULL');
+    expect(upd).toContain('OUTPUT INSERTED.workshop_job_id');
+  });
+
+  it('throws and rolls back, writing no job or quotation, when the row is missing or already linked', async () => {
+    on(/UPDATE fc_maximo_work_orders/, []);
+    await expect(saveLink('j1', link)).rejects.toThrow('Link row missing or already linked');
+    expect(m.events).toEqual(['begin', 'rollback']);
+    expect(touching(/workshop_jobs|quotations/)).toHaveLength(0);
+  });
 
   it('updates the link row and backfills the job and quotations in one transaction', async () => {
     await saveLink('j1', link);
@@ -225,15 +260,41 @@ describe('markRetry', () => {
 });
 
 describe('markFailed', () => {
-  it('always logs FAIL and reports the first alert', async () => {
-    on(/UPDATE fc_maximo_work_orders/, [{ hold_code: null, last_error: 'a', alerted_at: null }]);
-    expect(await markFailed('j1', 'dead')).toEqual({ firstAlert: true });
-    expect(by('tx')[0].sql).toContain("sync_status = 'FAILED'");
+  const SAME_SIG = "ISNULL(desired_sig, '') = ISNULL(@claimedSig, '')";
+
+  it('fails the row only while it still wants the signature that was claimed; logs FAIL; first alert', async () => {
+    on(/sync_status = 'FAILED'/, [{ alerted_at: null }]);
+    expect(await markFailed('j1', 'dead', 'S')).toEqual({ firstAlert: true });
+    const upd = by('tx')[0];
+    expect(upd.sql).toContain("sync_status = 'FAILED'");
+    expect(upd.sql).toContain(SAME_SIG);
+    expect(upd.sql).toMatch(/OUTPUT .*DELETED.alerted_at/);
+    expect(upd.inputs).toMatchObject({ id: 'j1', msg: 'dead', claimedSig: 'S' });
     expect(by('tx')[1].inputs.action).toBe('FAIL');
+    expect(by('tx')).toHaveLength(2);
+    expect(m.events).toEqual(['begin', 'commit']);
+  });
+
+  it('binds a null claimed signature as null', async () => {
+    on(/sync_status = 'FAILED'/, [{ alerted_at: new Date() }]);
+    expect(await markFailed('j1', 'dead', null)).toEqual({ firstAlert: false });
+    expect(by('tx')[0].inputs.claimedSig).toBeNull();
+  });
+
+  it('a new approval during the push wins: only the lease is cleared, no FAIL log, no alert', async () => {
+    expect(await markFailed('j1', 'dead', 'OLD')).toEqual({ firstAlert: false });
+    const [guarded, release] = by('tx');
+    expect(guarded.sql).toContain(SAME_SIG);
+    expect(release.sql).toContain('locked_until = NULL');
+    expect(release.sql).not.toMatch(/FAILED|last_error|alerted_at|sync_status|attempts/);
+    expect(release.inputs).toEqual({ id: 'j1' });
+    expect(by('tx')).toHaveLength(2);
+    expect(m.calls.some((c) => c.sql.includes('fc_maximo_sync_log'))).toBe(false);
+    expect(m.events).toEqual(['begin', 'commit']);
   });
 
   it('does not throw for an unknown job', async () => {
-    expect(await markFailed('ghost', 'dead')).toEqual({ firstAlert: false });
+    expect(await markFailed('ghost', 'dead', 'S')).toEqual({ firstAlert: false });
   });
 });
 
@@ -242,6 +303,12 @@ describe('requestRetry', () => {
     on(/UPDATE fc_maximo_work_orders/, [{ workshop_job_id: 'j1' }]);
     expect(await requestRetry('j1', 5)).toBe(true);
     expect(by('tx')[1].inputs).toMatchObject({ action: 'REQUEUE', actor: 5 });
+  });
+
+  it('leaves the lease alone, so a row being worked is not handed to a second worker', async () => {
+    on(/UPDATE fc_maximo_work_orders/, [{ workshop_job_id: 'j1' }]);
+    await requestRetry('j1', 5);
+    expect(by('tx')[0].sql).not.toContain('locked_until');
   });
 
   it('returns false when there is no row and writes no log', async () => {

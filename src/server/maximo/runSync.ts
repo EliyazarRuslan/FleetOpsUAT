@@ -1,6 +1,8 @@
 // Scheduled entry point of the work-order sync (spec 2026-11-20 §4.3, §5). Never throws.
 import { getReadPool } from '@/lib/db';
-import { BACKFILL_QUOTATION_WO_NUM, maximoPilotVendorIds, maximoSiteIds, maximoSyncMode, maximoSyncStartAt } from './config';
+import {
+  BACKFILL_QUOTATION_WO_NUM, maximoPilotVendorIds, maximoSiteIds, maximoSyncMode, maximoSyncStartAt, type MaximoSyncMode,
+} from './config';
 import { alertOutcome } from './alerts';
 import { maximoPorts } from './gateway';
 import { loadJobSnapshot } from './jobSnapshot';
@@ -14,10 +16,15 @@ import { syncJob, type SyncOutcome } from './syncJob';
 export const SWEEP_LIMIT = 200;
 export const MAX_JOBS_PER_TICK = 20;
 export const TICK_BUDGET_MS = 45_000;
-export const LEASE_SECONDS = 120;
+/**
+ * How long a claimed row stays out of other workers' reach. It must outlast the slowest single attempt as a
+ * whole — connect, the Fabric asset read, the gateway call and the store writes — not only the gateway call:
+ * a lease that runs out mid-attempt lets a second worker claim the same job and create a second work order.
+ */
+export const LEASE_SECONDS = 600;
 
 export interface SyncRunResult {
-  skipped: 'off' | 'no-schema' | null;
+  skipped: 'off' | 'no-schema' | 'busy' | null;
   marked: number;
   synced: number;
   held: number;
@@ -54,11 +61,22 @@ async function raiseAlert(alert: AlertFn, row: LinkRow, outcome: SyncOutcome): P
   }
 }
 
+/** One run at a time per process: a tick that arrives while the previous one is still going returns at once. */
+let inFlight = false;
+
 export async function runMaximoSync(deps: { alert?: AlertFn } = {}): Promise<SyncRunResult> {
   const mode = maximoSyncMode();
   if (mode === 'off') return { skipped: 'off', ...ZERO };
+  if (inFlight) return { skipped: 'busy', ...ZERO };
+  inFlight = true;
+  try {
+    return await runOnce(mode, deps.alert ?? alertOutcome);
+  } finally {
+    inFlight = false;
+  }
+}
 
-  const alert = deps.alert ?? alertOutcome;
+async function runOnce(mode: Exclude<MaximoSyncMode, 'off'>, alert: AlertFn): Promise<SyncRunResult> {
   const counts = { ...ZERO };
   let failure: unknown = null;
   try {

@@ -112,7 +112,7 @@ export async function claimNext(leaseSeconds: number): Promise<LinkRow | null> {
       SELECT TOP (1) * FROM fc_maximo_work_orders WITH (UPDLOCK, READPAST, ROWLOCK)
       WHERE sync_status IN ('PENDING', 'HELD') AND next_attempt_at <= GETDATE()
         AND (locked_until IS NULL OR locked_until < GETDATE())
-      ORDER BY next_attempt_at, workshop_job_id
+      ORDER BY CASE WHEN sync_status = 'PENDING' THEN 0 ELSE 1 END, next_attempt_at, workshop_job_id
     )
     UPDATE due SET locked_until = DATEADD(SECOND, @lease, GETDATE()), attempts = attempts + 1, updated_at = GETDATE()
     OUTPUT INSERTED.*;`);
@@ -120,6 +120,11 @@ export async function claimNext(leaseSeconds: number): Promise<LinkRow | null> {
   return row ? toLinkRow(row) : null;
 }
 
+/**
+ * Links a job to its work order. Lock order follows the global rule (src/server/vendorPortal/lifecycle.lock.ts):
+ * the link row, then the job's quotations, then the workshop_jobs row last. Only a row with no work order yet is
+ * linked; a missing or already-linked row throws, the transaction rolls back and the next attempt updates instead.
+ */
 export async function saveLink(
   workshopJobId: string,
   link: { wonum: string; siteid: string; assetnum: string; origin: LinkOrigin; backfillQuotations: boolean },
@@ -128,18 +133,21 @@ export async function saveLink(
     const bind = (req: SqlNs.Request) => req
       .input('id', sql.NVarChar(100), workshopJobId)
       .input('wonum', sql.NVarChar(30), link.wonum);
-    await bind(tx.request())
+    const linked = await bind(tx.request())
       .input('siteid', sql.NVarChar(20), link.siteid)
       .input('assetnum', sql.NVarChar(50), link.assetnum)
       .input('origin', sql.VarChar(10), link.origin)
-      .query(`UPDATE fc_maximo_work_orders SET wonum = @wonum, siteid = @siteid, assetnum = @assetnum,
-                origin = @origin, updated_at = GETDATE() WHERE workshop_job_id = @id`);
-    await bind(tx.request()).query(`UPDATE workshop_jobs SET work_order_number = @wonum
-      WHERE id = @id AND (work_order_number IS NULL OR LTRIM(RTRIM(work_order_number)) = '')`);
+      .query<Row>(`UPDATE fc_maximo_work_orders SET wonum = @wonum, siteid = @siteid, assetnum = @assetnum,
+                origin = @origin, updated_at = GETDATE()
+              OUTPUT INSERTED.workshop_job_id
+              WHERE workshop_job_id = @id AND wonum IS NULL`);
+    if (!linked.recordset[0]) throw new Error('Link row missing or already linked');
     if (link.backfillQuotations && link.wonum.length <= 30) {
       await bind(tx.request()).query(`UPDATE quotations SET wo_num = @wonum
         WHERE workshop_job_id = @id AND (wo_num IS NULL OR LTRIM(RTRIM(wo_num)) = '')`);
     }
+    await bind(tx.request()).query(`UPDATE workshop_jobs SET work_order_number = @wonum
+      WHERE id = @id AND (work_order_number IS NULL OR LTRIM(RTRIM(work_order_number)) = '')`);
   }, 'maximo saveLink');
 }
 
@@ -201,16 +209,29 @@ export async function markRetry(workshopJobId: string, attempts: number, message
   }, 'maximo markRetry');
 }
 
-export async function markFailed(workshopJobId: string, message: string): Promise<{ firstAlert: boolean }> {
+/**
+ * Fails the row only while it still wants the signature this attempt was claimed with. When a new approval reset the
+ * row during the push (markDesired), it only releases the lease: the row stays pending from zero, no FAIL, no alert.
+ * Two guarded writes in one transaction; nothing is read first.
+ */
+export async function markFailed(
+  workshopJobId: string, message: string, claimedSig: string | null,
+): Promise<{ firstAlert: boolean }> {
   const msg = cut(message);
   return inWriteTransaction(async (tx) => {
     const prev = await updateReturningPrevious(tx, `
       UPDATE fc_maximo_work_orders SET sync_status = 'FAILED', hold_code = NULL, last_error = @msg, locked_until = NULL,
         alerted_at = COALESCE(alerted_at, GETDATE()), updated_at = GETDATE()
       OUTPUT DELETED.hold_code, DELETED.last_error, DELETED.alerted_at
-      WHERE workshop_job_id = @id`,
-    (r) => r.input('id', sql.NVarChar(100), workshopJobId).input('msg', sql.NVarChar(MSG_MAX), msg));
-    if (!prev) return { firstAlert: false };
+      WHERE workshop_job_id = @id AND ISNULL(desired_sig, '') = ISNULL(@claimedSig, '')`,
+    (r) => r.input('id', sql.NVarChar(100), workshopJobId)
+      .input('msg', sql.NVarChar(MSG_MAX), msg)
+      .input('claimedSig', sql.VarChar(120), claimedSig));
+    if (!prev) {
+      await tx.request().input('id', sql.NVarChar(100), workshopJobId)
+        .query('UPDATE fc_maximo_work_orders SET locked_until = NULL WHERE workshop_job_id = @id');
+      return { firstAlert: false };
+    }
     await writeLog(tx, workshopJobId, 'FAIL', { detail: msg });
     return { firstAlert: prev.alerted_at == null };
   }, 'maximo markFailed');
@@ -220,7 +241,7 @@ export async function requestRetry(workshopJobId: string, actorUserId: number): 
   return inWriteTransaction(async (tx) => {
     const r = await tx.request().input('id', sql.NVarChar(100), workshopJobId).query<Row>(`
       UPDATE fc_maximo_work_orders SET sync_status = 'PENDING', attempts = 0, next_attempt_at = GETDATE(),
-        hold_code = NULL, last_error = NULL, locked_until = NULL, alerted_at = NULL, updated_at = GETDATE()
+        hold_code = NULL, last_error = NULL, alerted_at = NULL, updated_at = GETDATE()
       OUTPUT INSERTED.workshop_job_id
       WHERE workshop_job_id = @id`);
     if (!r.recordset[0]) return false;

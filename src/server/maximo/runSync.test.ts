@@ -35,7 +35,7 @@ vi.mock('./syncState', () => ({
   writeMaximoSyncState: m.writeState,
 }));
 
-import { MAX_JOBS_PER_TICK, runMaximoSync, TICK_BUDGET_MS } from './runSync';
+import { LEASE_SECONDS, MAX_JOBS_PER_TICK, runMaximoSync, TICK_BUDGET_MS } from './runSync';
 
 const row = (id: string): LinkRow => ({ workshopJobId: id } as LinkRow);
 const synced: SyncOutcome = { kind: 'SYNCED', action: 'CREATE', wonum: 'W1' };
@@ -86,6 +86,50 @@ describe('runMaximoSync', () => {
     expect(r).toEqual({ skipped: null, marked: 2, synced: 1, held: 1, retried: 1, failed: 0 });
     expect(m.writeState).toHaveBeenCalledWith('maximo-wo-sync', expect.objectContaining({ status: 'OK', count: 1 }));
     expect(m.writeState.mock.calls[0][1].message).toBe('marked 2 · synced 1 · held 1 · retried 1 · failed 0');
+  });
+
+  it('claims with a 600-second lease', async () => {
+    await runMaximoSync();
+    expect(LEASE_SECONDS).toBe(600);
+    expect(m.claimNext).toHaveBeenCalledWith(600);
+  });
+
+  it('a run that starts while one is still going returns busy at once and touches nothing', async () => {
+    let release: (v: unknown[]) => void = () => {};
+    m.findStaleJobs.mockReturnValueOnce(new Promise((r) => { release = r; }));
+    const first = runMaximoSync();
+    const second = await runMaximoSync();
+    expect(second).toEqual({ skipped: 'busy', marked: 0, synced: 0, held: 0, retried: 0, failed: 0 });
+    expect(m.hasSchema).toHaveBeenCalledTimes(1);
+    expect(m.writeState).not.toHaveBeenCalled();
+    release([]);
+    expect((await first).skipped).toBeNull();
+    expect(m.findStaleJobs).toHaveBeenCalledTimes(1);
+    expect(m.writeState).toHaveBeenCalledTimes(1);
+    expect((await runMaximoSync()).skipped).toBeNull();
+    expect(m.findStaleJobs).toHaveBeenCalledTimes(2);
+  });
+
+  it('off is answered before busy', async () => {
+    let release: (v: unknown[]) => void = () => {};
+    m.findStaleJobs.mockReturnValueOnce(new Promise((r) => { release = r; }));
+    const first = runMaximoSync();
+    m.mode.mockReturnValue('off');
+    expect((await runMaximoSync()).skipped).toBe('off');
+    release([]);
+    await first;
+  });
+
+  it('the in-flight flag clears after a run that failed or found no tables', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.findStaleJobs.mockRejectedValueOnce(new Error('boom'));
+    expect((await runMaximoSync()).skipped).toBeNull();
+    m.hasSchema.mockResolvedValueOnce(false);
+    expect((await runMaximoSync()).skipped).toBe('no-schema');
+    m.hasSchema.mockRejectedValueOnce(new Error('probe down'));
+    expect((await runMaximoSync()).skipped).toBeNull();
+    expect((await runMaximoSync()).skipped).toBeNull();
+    err.mockRestore();
   });
 
   it('passes the full site id list to syncJob', async () => {
