@@ -1,3 +1,7 @@
+> **Note (2026-11-20):** the work-order sync is specified in
+> `docs/superpowers/specs/2026-11-20-maximo-wo-sync-design.md` and rolled out per
+> `docs/ops/maximo-sync-rollout.md`. The inbound stubs and `queueOutbound` described below are not used by it.
+
 # Maximo ↔ FleetOps Integration — Phase 2 Preparation
 
 Status: **scaffolding in place, integration disabled** (no `MAXIMO_WEBHOOK_SECRET` set,
