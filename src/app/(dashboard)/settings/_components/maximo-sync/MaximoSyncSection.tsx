@@ -63,11 +63,11 @@ function SyncOverview({ summary, retryingJobId, onRetry }: OverviewProps) {
       </div>
       <StatusRead at={summary.lastStatusRead.at} />
       <section aria-labelledby="maximo-problems" className="space-y-2">
-        <h3 id="maximo-problems" className="text-sm font-semibold text-[var(--color-charcoal)]">Needs attention</h3>
+        <h3 id="maximo-problems" className="text-sm font-semibold text-ink">Needs attention</h3>
         <ProblemTable problems={summary.problems} retryingJobId={retryingJobId} onRetry={onRetry} />
       </section>
       <section aria-labelledby="maximo-recent" className="space-y-2">
-        <h3 id="maximo-recent" className="text-sm font-semibold text-[var(--color-charcoal)]">Recent activity</h3>
+        <h3 id="maximo-recent" className="text-sm font-semibold text-ink">Recent activity</h3>
         <RecentActivity recent={summary.recent} />
       </section>
     </div>

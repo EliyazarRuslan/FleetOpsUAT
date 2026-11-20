@@ -34,7 +34,7 @@ export default function ProblemTable({ problems, retryingJobId, onRetry }: Probl
             const anyBusy = retryingJobId != null;
             return (
               <tr key={p.workshopJobId} className="border-b border-neutral-100 last:border-0 align-top">
-                <td className="px-3 py-2.5 font-medium text-[var(--color-charcoal)]">{p.plate ?? NO_PLATE}</td>
+                <td className="px-3 py-2.5 font-medium text-ink">{p.plate ?? NO_PLATE}</td>
                 <td className="px-3 py-2.5">{p.workshopName ?? MISSING}</td>
                 <td className="px-3 py-2.5"><StatusBadge tone={STATE_TONE[p.syncStatus]}>{STATE_LABEL[p.syncStatus]}</StatusBadge></td>
                 <td className="px-3 py-2.5 break-words">{p.reason}</td>

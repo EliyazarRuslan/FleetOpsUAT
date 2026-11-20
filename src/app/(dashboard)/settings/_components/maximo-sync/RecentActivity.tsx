@@ -25,7 +25,7 @@ export default function RecentActivity({ recent }: { recent: MaximoSyncSummary['
               <td className="px-3 py-2 whitespace-nowrap">
                 <time dateTime={r.at} title={r.at}>{formatRelative(r.at)}</time>
               </td>
-              <td className="px-3 py-2 font-medium text-[var(--color-charcoal)]" title={r.workshopJobId}>{r.plate ?? NO_PLATE}</td>
+              <td className="px-3 py-2 font-medium text-ink" title={r.workshopJobId}>{r.plate ?? NO_PLATE}</td>
               <td className="px-3 py-2">
                 {ACTION_LABEL[r.action]}
                 {r.detail && ACTIONS_WITH_REASON.includes(r.action) && (
