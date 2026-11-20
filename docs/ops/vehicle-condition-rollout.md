@@ -470,3 +470,83 @@ a `wait` verdict for a voucher sign), `submitOrQueue.ts`, `conflict409.ts` and `
 **Still to come**
 
 - Part 3: the second CCR.
+
+## 12. Job marking (marking damage from the detailing job)
+
+Phase 1 · spec `docs/superpowers/specs/2026-11-20-job-marking-design.md`.
+
+A CCR can record readings and damage marks from the mobile detailing job form. It writes the same condition
+record the job's voucher uses, so the voucher shows the same marks. No migration, no schema change, no new
+table and no permission seeding.
+
+### Flags
+
+| Variable | Where | Default | Effect |
+|---|---|---|---|
+| `JOB_MARKING_ENABLED` | server env | off | `1` / `true` / `yes` / `on`. Turns on the job voucher route (`/api/mobile/assignments/[id]/voucher`). Off answers 404. |
+| `NEXT_PUBLIC_JOB_MARKING_ENABLED` | client, **build time** | off | Shows the Vehicle condition block in the job form. Inlined at **build**, so set it **before `npm run build`**; a restart is not enough. Same value as the server flag. |
+
+Both vehicle-condition flags (section 1) must be on too. Job marking is off whenever either of them is off.
+All four are in `.env.example`.
+
+### What a driver sees (flags on)
+
+A **Vehicle condition** block in the Vehicle section of the job form: one chip per stage with its state,
+**Mark damage** (the same drawing and mark sheet as the voucher), **No new damage**, and **Open voucher**.
+
+- Marking is never required. It never blocks saving, submitting or completing the job.
+- **Open voucher** saves the job form first when it is editable, then opens the voucher.
+- The block shows for someone on the job. A caller not on the job gets 404 and sees nothing. A viewer sees
+  it read-only. A signed stage is read-only, as on the voucher.
+- Flags off: no block, no new network calls, behaviour as before.
+
+### How the voucher comes to exist
+
+On the driver's first tap the server finds the job's draft voucher or creates one, linked to the job
+(`src/server/jobMarking/ensureJobVoucher.ts`). One draft per job and form; two phones tapping together get one
+voucher (a per-job application lock on the lock pool). A job where marking is never touched gets no voucher.
+A draft the driver already started by hand for that job and form is reused.
+
+Which form (`src/lib/jobMarking/jobVoucher.ts`):
+
+- a rental job (Open / Close rental) gets the rental form and is asked short- or long-term once
+- any other detailing job gets the Exchange form
+- Passenger / Commercial comes from the vehicle type, and is asked only when it is unknown
+
+### Connection limits
+
+Operators will be asked, so plainly:
+
+- **The first tap on a job needs a connection**, because it creates the voucher. After that, **Mark damage**
+  works offline exactly as the voucher form does.
+- **No new damage needs a connection every time.** It reads the server fresh and saves directly; it is never
+  queued. With no connection it saves nothing and tells the driver to use Mark damage. A one-tap save carries
+  no marks, so it is never sent on stale data.
+
+### Known limit (Phase 2)
+
+A job with no replacement vehicle still gets an Exchange voucher whose two Replacement stages stay unsigned.
+A voucher started by hand does the same today.
+
+### Rollout order
+
+1. UAT first: set both job-marking flags and both vehicle-condition flags, **rebuild**, run the smoke
+   checklist below.
+2. PROD can take the code with the flags off (nothing changes). Turn the flags on later with a rebuild.
+
+### Smoke checklist
+
+| # | Check | Expected |
+|---|---|---|
+| 1 | Open a detailing job, tap **Mark damage** | The voucher is created; the mark sheet opens with the stage's drawing |
+| 2 | Add a mark, close the sheet | The stage chip shows the mark |
+| 3 | Tap **Open voucher** | The job saves, the voucher opens, the same mark is on it |
+| 4 | On a second stage, tap **No new damage** | "Saved"; the chip shows no new damage |
+| 5 | Airplane mode, **Mark damage** on a job already started | A mark saves, shown "on this phone", and syncs when back online |
+| 6 | Airplane mode, **No new damage** | Nothing saved; "No connection. Use Mark damage — it works offline." |
+| 7 | Flags off | No block in the job form |
+
+### Rollback
+
+Unset both job-marking flags and **rebuild**. Vouchers already created stay ordinary vouchers; there is
+nothing to undo in the database.
