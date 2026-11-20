@@ -65,6 +65,24 @@ describe('saveConditionOrQueue', () => {
     expect(await saveConditionOrQueue(42, 'close', PAYLOAD)).toEqual({ status: 'conflict', code: 'NOT_DRAFT' });
   });
 
+  it('with adoptExistingId false an ID_CONFLICT is returned as a conflict and nothing is retried', async () => {
+    m.submit.mockResolvedValueOnce({ status: 'conflict', code: 'ID_CONFLICT', existingId: SRV });
+    const r = await saveConditionOrQueue(42, 'close', PAYLOAD, { adoptExistingId: false });
+    expect(r).toEqual({ status: 'conflict', code: 'ID_CONFLICT' });
+    expect(m.submit).toHaveBeenCalledTimes(1);
+    expect(m.store.has(MIRROR)).toBe(false);
+  });
+
+  it('with adoptExistingId false the queued item carries no adoptExistingIdOnce', async () => {
+    m.submit.mockResolvedValue({ status: 'queued' });
+    expect(await saveConditionOrQueue(42, 'close', PAYLOAD, { adoptExistingId: false })).toEqual({ status: 'queued' });
+    expect(m.submit).toHaveBeenCalledWith({
+      id: conditionQueueId(42, 'close'), url: '/api/mobile/voucher-forms/42/conditions/close', method: 'PUT',
+      body: PAYLOAD, kind: 'vehicle-condition', conflictOn409: true,
+    });
+    expect(m.store.has(MIRROR)).toBe(true);
+  });
+
   it('loadConditionDraft tolerates garbage', async () => {
     m.store.set(MIRROR, 'not json{');
     vi.spyOn(console, 'error').mockImplementation(() => {});

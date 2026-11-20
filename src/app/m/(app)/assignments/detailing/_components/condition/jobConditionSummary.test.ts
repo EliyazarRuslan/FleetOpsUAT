@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ApiMark, ConditionsSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
+import type { ApiMark, ConditionsSection, LocalDraft } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import { stageSummary } from './jobConditionSummary';
 
 const mark = (id: string, status: ApiMark['status']): ApiMark => ({
@@ -46,5 +46,34 @@ describe('stageSummary', () => {
   it('reads Signed for a locked stage with no marks or no condition row', () => {
     expect(stageSummary(section([], true))).toEqual({ state: 'signed', line: 'Signed · No new damage' });
     expect(stageSummary(section(null, true))).toEqual({ state: 'signed', line: 'Signed' });
+  });
+
+  describe('with a phone draft', () => {
+    const draft = (marks: ApiMark[]): LocalDraft => ({
+      savedAt: 1,
+      payload: {
+        id: 'd1', odometerKm: 1000, energy: 'FUEL', fuelEighths: 4, batteryPct: null, remarks: '',
+        gps: { status: 'UNAVAILABLE' }, capturedAt: '2026-11-20T02:00:00.000Z', marks,
+      },
+    });
+
+    it('No new damage · on this phone', () => {
+      expect(stageSummary(section(null), draft([]))).toEqual({ state: 'recorded', line: 'No new damage · on this phone' });
+      expect(stageSummary(null, draft([]))).toEqual({ state: 'recorded', line: 'No new damage · on this phone' });
+    });
+
+    it('3 marks · 1 new · on this phone', () => {
+      const marks = [mark('a', 'NEW'), mark('b', 'PRE_EXISTING'), mark('c', 'PRE_EXISTING'), mark('d', 'RESOLVED')];
+      expect(stageSummary(section(null), draft(marks))).toEqual({ state: 'recorded', line: '3 marks · 1 new · on this phone' });
+    });
+
+    it('a server condition wins over a draft', () => {
+      expect(stageSummary(section([mark('a', 'PRE_EXISTING')]), draft([]))).toEqual({ state: 'recorded', line: '1 mark' });
+    });
+
+    it('a signed stage still reads as signed', () => {
+      expect(stageSummary(section([], true), draft([mark('a', 'NEW')]))).toEqual({ state: 'signed', line: 'Signed · No new damage' });
+      expect(stageSummary(section(null, true), draft([]))).toEqual({ state: 'signed', line: 'Signed' });
+    });
   });
 });
