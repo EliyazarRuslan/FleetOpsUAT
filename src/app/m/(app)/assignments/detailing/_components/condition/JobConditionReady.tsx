@@ -7,10 +7,11 @@ import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
 import { useVoucherConditions, type VoucherConditions } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
 import { jobFactsOf } from './jobFacts';
-import { chipSummary, jobConditionView } from './jobConditionView';
+import { chipSummary, jobConditionView, stageDrawing } from './jobConditionView';
 import MarkingActions from './JobConditionActions';
 import { ConditionHeading, StageChips } from './JobConditionParts';
 import JobConditionSheet from './JobConditionSheet';
+import JobConditionThumb from './JobConditionThumb';
 import { useMarkingSheet, type MarkingSheet } from './useMarkingSheet';
 import { useMarkingStart } from './useMarkingStart';
 import { useNoNewDamage } from './useNoNewDamage';
@@ -85,6 +86,7 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
           }}
         />
       )}
+      {stage && <JobConditionThumb {...stageDrawing(data, stage.sectionKey)} />}
       <MarkingActions
         opener={opener}
         showButton={view.showButton}

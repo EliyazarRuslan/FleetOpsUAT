@@ -10,8 +10,9 @@ import {
   type JobVoucherRef,
 } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
-import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
+import type { DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import type { MarkView } from '@/app/m/(app)/voucher-forms/_components/condition/markModel';
 import type { VoucherConditions } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
 import { stageSummary, type StageSummary } from './jobConditionSummary';
 
@@ -65,6 +66,32 @@ function offersNoNewDamage(stage: JobStage, voucher: JobVoucherRef | null, data:
 /** One stage's chip line, from the same data the buttons and the sheet read. */
 export function chipSummary(data: VoucherConditions, sectionKey: string): StageSummary {
   return stageSummary(data.conditions.get(sectionKey) ?? null, data.drafts.get(sectionKey) ?? null, data.error);
+}
+
+/** A mark as the block's small drawing needs it. */
+export type DrawnMark = Pick<MarkView, 'id' | 'view' | 'x' | 'y' | 'status' | 'severity'>;
+
+export interface StageDrawing {
+  /** The vehicle's body outline; null = not known yet, nothing is drawn. */
+  diagramType: DiagramType | null;
+  marks: readonly DrawnMark[];
+}
+
+/**
+ * One stage's small drawing: the marks the chip counts — the server
+ * condition's, else the phone draft's, else those carried from the vehicle's
+ * last record (as "already there") — on the condition's diagram, else the
+ * prefill's.
+ */
+export function stageDrawing(data: VoucherConditions, sectionKey: string): StageDrawing {
+  const section = data.conditions.get(sectionKey);
+  const condition = section?.condition ?? null;
+  const diagramType = condition?.diagramType ?? data.prefill.get(sectionKey)?.diagramType ?? null;
+  const draft = data.drafts.get(sectionKey);
+  if (condition) return { diagramType, marks: condition.marks };
+  if (draft) return { diagramType, marks: draft.payload.marks };
+  const carried = (section?.baseline?.marks ?? []).filter((m) => m.status !== 'RESOLVED');
+  return { diagramType, marks: carried.map((m) => ({ ...m, status: 'PRE_EXISTING' as const })) };
 }
 
 export function jobConditionView(input: JobConditionInput): JobConditionView {
