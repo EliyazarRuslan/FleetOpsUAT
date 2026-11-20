@@ -297,7 +297,7 @@ FROM (
   SELECT COALESCE(a.workshop_job_id, mw.workshop_job_id) AS workshop_job_id, a.sig, a.last_approved, mw.desired_sig,
          CASE WHEN mw.workshop_job_id IS NULL THEN 0 ELSE 1 END AS tracked
   FROM (SELECT q.workshop_job_id, <signature:group> AS sig, MAX(q.approved_at) AS last_approved
-        FROM quotations q WHERE q.status = 'approved' AND q.workshop_job_id IS NOT NULL GROUP BY q.workshop_job_id) a
+        FROM quotations q WHERE q.status = 'APPROVED' AND q.workshop_job_id IS NOT NULL GROUP BY q.workshop_job_id) a
   FULL OUTER JOIN fc_maximo_work_orders mw ON mw.workshop_job_id = a.workshop_job_id
 ) j
 LEFT JOIN workshop_jobs wj ON wj.id = j.workshop_job_id
@@ -318,7 +318,7 @@ Other rules:
 - `markRetry`: `sync_status = 'PENDING'` (a held row that hits a temporary failure goes back to pending; `alerted_at` is kept), `next_attempt_at = DATEADD(MINUTE, @delay, GETDATE())` with `@delay = retryDelayMinutes(attempts)`, lock cleared, log `RETRY`.
 - `markFailed`: `FAILED`, lock cleared, `alerted_at` / `firstAlert` as in `markHeld`, log `FAIL`.
 - `requestRetry`: `PENDING`, `attempts=0`, `next_attempt_at=GETDATE()`, hold / error / lock / `alerted_at` cleared, log `REQUEUE` with `actor_user_id`.
-- Stored names (verified in the codebase): approved quotations are `quotations.status = 'approved'` (lower case, as the workflow projector writes it); the quotation reference is `quotations.quotation_ref`, GST is `quotations.tax_amount`, kind is `quotations.kind` (`ORIGINAL` / `SUPPLEMENTARY`); the plate is `vehicles.vehicle_number`; the vendor name is `fc_vendors.name`; job columns are `workshop_name`, `repair_type`, `status`, `mileage_in`, `work_order_number`, `vendor_id`, `vehicle_id`.
+- Stored names (verified in the codebase): approved quotations are `quotations.status = 'APPROVED'` (upper case — what the workflow projector and the approve route write; the same literal every other module compares against); the quotation reference is `quotations.quotation_ref`, GST is `quotations.tax_amount`, kind is `quotations.kind` (`ORIGINAL` / `SUPPLEMENTARY`); the plate is `vehicles.vehicle_number`; the vendor name is `fc_vendors.name`; job columns are `workshop_name`, `repair_type`, `status`, `mileage_in`, `work_order_number`, `vendor_id`, `vehicle_id`.
 - `loadJobSnapshot`: one statement for the job (`workshop_jobs` ⟕ `vehicles` on `vehicle_id` ⟕ `fc_vendors` on `vendor_id`) and **one** statement for the approved quotations that returns each row plus `<signature:window> AS sig`, `CONVERT(VARCHAR(24), CAST(SUM(q.subtotal) OVER () AS DECIMAL(14,2))) AS sum_subtotal`, likewise `sum_total`; money columns of each row read as `CONVERT(VARCHAR(24), …)`. `kind` other than `SUPPLEMENTARY` maps to `ORIGINAL`. No rows → `approved: []`, `sig: null`.
 
 - [ ] **Step 1: Failing tests** (recording fake pool / transaction, as in `src/server/preopen/baseline.test.ts`):
