@@ -9,12 +9,9 @@ import { loadConditionDraft, type ConditionPayload } from '@/lib/offline/vehicle
 import type { ConditionsSection, PrefillSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import { conditionClientIdScope } from '@/app/m/(app)/voucher-forms/_components/condition/conditionScope';
 import { saveReadingsConfirm } from '@/app/m/(app)/voucher-forms/_components/condition/readingsConfirm';
-import { prefillQueryKey } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
+import { conditionsQueryKey, prefillQueryKey } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
+import { refreshStages } from './conditionQueries';
 import { noNewDamagePayload, readingsOf } from './noNewDamage';
-
-// The keys useVoucherConditions reads, so the block's own hook sees what is loaded and saved here.
-const conditionsQueryKey = (voucherId: string) => ['mobile-voucher-conditions', voucherId] as const;
-const draftsQueryPrefix = (voucherId: string) => ['mobile-voucher-condition-drafts', voucherId] as const;
 
 /** What a press came to. Only `saved` wrote anything; `open` = open the sheet instead. */
 type Outcome = 'saved' | 'locked' | 'conflict' | 'open' | 'offline' | 'failed';
@@ -104,13 +101,6 @@ async function record(qc: QueryClient, voucher: JobVoucherRef, sectionKey: strin
   return payload ? sendLive(voucherId, sectionKey, payload) : 'open';
 }
 
-/** Re-read the voucher's conditions and phone drafts, so the chips and the button catch up. */
-function refresh(qc: QueryClient, voucherId: string): void {
-  for (const queryKey of [conditionsQueryKey(voucherId), draftsQueryPrefix(voucherId)]) {
-    qc.invalidateQueries({ queryKey }).catch((err: unknown) => console.error('[job-marking] could not refresh the stages', err));
-  }
-}
-
 export interface NoNewDamage {
   busy: boolean;
   note: NoNewDamageNote | null;
@@ -123,7 +113,7 @@ export interface NoNewDamage {
 }
 
 /** "No new damage" in one tap; opens the sheet whenever it cannot record the stage as it stands. */
-export function useNoNewDamage(openSheet: () => void): NoNewDamage {
+export function useNoNewDamage(openSheet: (voucher: JobVoucherRef, sectionKey: string) => void): NoNewDamage {
   const qc = useQueryClient();
   const inFlight = useRef(false);
   const waiting = useRef<string | null>(null);
@@ -137,12 +127,12 @@ export function useNoNewDamage(openSheet: () => void): NoNewDamage {
     try {
       const outcome = await record(qc, voucher, sectionKey);
       setNote(NOTES[outcome] ?? null);
-      if (outcome === 'open' || outcome === 'conflict') openSheet();
+      if (outcome === 'open' || outcome === 'conflict') openSheet(voucher, sectionKey);
     } catch (err) {
       console.error('[job-marking] No new damage was not saved', err);
       setNote(NOTES.failed ?? null);
     } finally {
-      refresh(qc, String(voucher.id));
+      refreshStages(qc, String(voucher.id));
       inFlight.current = false;
       setBusy(false);
     }

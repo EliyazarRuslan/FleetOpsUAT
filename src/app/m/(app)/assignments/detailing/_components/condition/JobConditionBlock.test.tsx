@@ -15,7 +15,6 @@ const m = vi.hoisted(() => ({
   initial: { kind: 'none' } as { kind: string; voucher?: unknown },
   startImpl: vi.fn(),
   conditions: new Map<string, unknown>(),
-  refresh: vi.fn(),
   push: vi.fn(),
   prefill: new Map<string, unknown>(),
   drafts: new Map<string, unknown>(),
@@ -89,8 +88,14 @@ vi.mock('../../_lib/useJobVoucher', async () => {
   };
 });
 
-vi.mock('@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions', () => ({
-  prefillQueryKey: (voucherId: string) => ['mobile-voucher-prefill', voucherId],
+// No IndexedDB here: nothing of this phone's is waiting in the offline queue.
+vi.mock('@/lib/offline/queue', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/offline/queue')>()),
+  listQueued: vi.fn(async () => []),
+}));
+
+vi.mock('@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions', async (importActual) => ({
+  ...(await importActual<typeof import('@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions')>()),
   useVoucherConditions: (voucherId: string) => ({
     enabled: voucherId !== '',
     loading: false,
@@ -99,7 +104,6 @@ vi.mock('@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions'
     prefill: voucherId === '' ? new Map() : m.prefill,
     drafts: voucherId === '' ? new Map() : m.drafts,
     confirms: new Map(),
-    refresh: m.refresh,
   }),
 }));
 
@@ -259,18 +263,21 @@ describe('JobConditionBlock', () => {
     expect(m.startImpl).not.toHaveBeenCalled();
   });
 
-  it('Done closes the sheet, refreshes the chips and returns focus to Mark damage', async () => {
+  it('Done closes the sheet, re-reads the stages and the phone drafts, and returns focus to Mark damage', async () => {
     m.initial = { kind: 'ready', voucher: EXCHANGE };
     block();
+    const invalidate = vi.spyOn(qc, 'invalidateQueries');
     const opener = screen.getByRole('button', { name: 'Mark damage' });
     fireEvent.click(opener);
     await sheetCondition();
     const done = within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' });
     // Focus lands on Done, not on a reading field (no keyboard popping up on open).
     await waitFor(() => expect(document.activeElement).toBe(done));
+    expect(invalidate).not.toHaveBeenCalled();
     fireEvent.click(done);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(m.refresh).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mobile-voucher-conditions', '5'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mobile-voucher-condition-drafts', '5'] });
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
@@ -279,9 +286,10 @@ describe('JobConditionBlock', () => {
     block();
     fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
     await sheetCondition();
+    const invalidate = vi.spyOn(qc, 'invalidateQueries');
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(m.refresh).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mobile-voucher-condition-drafts', '5'] });
   });
 
   it('the block is editable while the job form is read-only', async () => {

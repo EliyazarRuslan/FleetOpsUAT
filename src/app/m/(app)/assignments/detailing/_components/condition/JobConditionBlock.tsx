@@ -16,6 +16,7 @@ import { jobFactsOf } from './jobFacts';
 import { stageSummary } from './jobConditionSummary';
 import { OpenVoucherLink, RentalTermQuestion, StageChips } from './JobConditionParts';
 import JobConditionSheet from './JobConditionSheet';
+import { useMarkingSheet, SHEET_UNREAD_MESSAGE, type MarkingSheet } from './useMarkingSheet';
 import { useMarkingStart, type MarkingStart } from './useMarkingStart';
 import { useNoNewDamage, type NoNewDamageNote } from './useNoNewDamage';
 
@@ -52,6 +53,12 @@ function offersNoNewDamage(stage: JobStage | null, voucher: JobVoucherRef | null
   return !data.loading && section != null && section.condition == null && !data.drafts.has(stage.sectionKey);
 }
 
+/** The block's data as the chips, the buttons and the sheet read it: the sheet's queued copy counts as the stage's phone draft. */
+function withSheet(data: VoucherConditions, sheet: MarkingSheet): VoucherConditions {
+  const drafts = sheet.sectionKey && sheet.queuedCopy ? new Map([...data.drafts, [sheet.sectionKey, sheet.queuedCopy]]) : data.drafts;
+  return { ...data, drafts, refresh: sheet.onSaved };
+}
+
 function Heading({ id }: { id: string }) {
   return (
     <h4 id={id} className="m-0 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
@@ -83,28 +90,28 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
   const headingId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [chosenKey, setChosenKey] = useState<string | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
 
   const voucher = state.kind === 'ready' ? state.voucher : null;
   const template = voucher ? findVoucherTemplate(voucher.voucherType) : null;
-  const data = useVoucherConditions(voucher ? String(voucher.id) : '', template);
+  // Focus the opener first so the sheet's focus trap returns focus to it.
+  const sheet = useMarkingSheet(voucher ? String(voucher.id) : '', () => opener.current?.focus());
+  const data = withSheet(useVoucherConditions(voucher ? String(voucher.id) : '', template), sheet);
   const facts = jobFactsOf(card);
   const stages = stagesFor(voucher, template, facts);
   const nowKey = currentStageKey(stages, facts);
   const stage = stages.find((s) => s.sectionKey === chosenKey) ?? stages.find((s) => s.sectionKey === nowKey) ?? stages[0] ?? null;
 
-  const openSheet = () => {
-    // Focus the opener first so the sheet's focus trap returns focus to it.
-    opener.current?.focus();
-    setSheetOpen(true);
+  const openSheet = (on: JobVoucherRef, sectionKey: string) => {
+    setChosenKey(sectionKey);
+    sheet.show(on, sectionKey);
   };
   const noNew = useNoNewDamage(openSheet);
   const flow = useMarkingStart(facts, start, (started) => {
-    if (!noNew.afterStart(started)) openSheet();
+    if (!noNew.afterStart(started) && stage) openSheet(started, stage.sectionKey);
   });
   const markDamage = () => {
     noNew.forget();
-    if (voucher) openSheet();
+    if (voucher && stage) openSheet(voucher, stage.sectionKey);
     else flow.begin();
   };
 
@@ -121,10 +128,6 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
   const section = stage ? data.conditions.get(stage.sectionKey) ?? null : null;
   const readOnly = viewerOnly || (voucher != null && voucher.status !== 'DRAFT') || Boolean(section?.locked);
   const spec = stage && template?.sections.find((s) => s.key === stage.sectionKey)?.condition;
-  const closeSheet = () => {
-    setSheetOpen(false);
-    data.refresh?.();
-  };
   const recordNothingNew = () => {
     if (!stage) return;
     setChosenKey(stage.sectionKey);
@@ -139,7 +142,10 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
           stages={stages}
           selectedKey={stage?.sectionKey ?? null}
           summaryOf={(key) => stageSummary(data.conditions.get(key) ?? null, data.drafts.get(key) ?? null)}
-          onSelect={setChosenKey}
+          onSelect={(key) => {
+            // Not while a press is opening the sheet on a stage.
+            if (!sheet.opening) setChosenKey(key);
+          }}
         />
       )}
       <MarkingActions
@@ -148,6 +154,8 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
         showButton={Boolean(stage) && (voucher != null || !viewerOnly)}
         readOnly={readOnly}
         starting={starting}
+        opening={sheet.opening}
+        unread={sheet.unread && sheet.sectionKey === stage?.sectionKey}
         onPress={markDamage}
         nothingNew={{ show: offersNoNewDamage(stage, voucher, data, readOnly), busy: noNew.busy, note: noNew.note, onPress: recordNothingNew }}
         voucherId={voucher?.id ?? null}
@@ -155,7 +163,7 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
         flow={flow}
         onBeforeLeave={onBeforeLeave}
       />
-      {sheetOpen && voucher && stage && spec && (
+      {sheet.open && voucher && stage && spec && (
         <JobConditionSheet
           voucherId={String(voucher.id)}
           stage={stage}
@@ -163,7 +171,7 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
           vehicleNumber={plateOf(stage, card, data)}
           data={data}
           readOnly={readOnly}
-          onClose={closeSheet}
+          onClose={sheet.close}
         />
       )}
     </section>
@@ -182,6 +190,10 @@ interface MarkingActionsProps {
   showButton: boolean;
   readOnly: boolean;
   starting: boolean;
+  /** A press is bringing the stage up to date before the sheet opens. */
+  opening: boolean;
+  /** The stage's saved marks could not be read — the sheet did not open. */
+  unread: boolean;
   onPress: () => void;
   nothingNew: NothingNewProps;
   voucherId: number | null;
@@ -221,8 +233,9 @@ function NothingNewButton({ busy, starting, onPress }: { busy: boolean; starting
 }
 
 /** Mark damage / View marks, No new damage, the Open voucher link, a failed start's reason and the start questions. */
-function MarkingActions({ opener, showButton, readOnly, starting, onPress, nothingNew, voucherId, startError, flow, onBeforeLeave }: MarkingActionsProps) {
+function MarkingActions({ opener, showButton, readOnly, starting, opening, unread, onPress, nothingNew, voucherId, startError, flow, onBeforeLeave }: MarkingActionsProps) {
   const { note } = nothingNew;
+  const blocked = starting || opening || nothingNew.busy;
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -231,12 +244,12 @@ function MarkingActions({ opener, showButton, readOnly, starting, onPress, nothi
             ref={opener}
             type="button"
             variant={readOnly ? 'command' : 'primary'}
-            aria-disabled={starting || nothingNew.busy || undefined}
+            aria-disabled={blocked || undefined}
             onClick={() => {
-              if (!starting && !nothingNew.busy) onPress();
+              if (!blocked) onPress();
             }}
           >
-            {starting ? 'Starting…' : readOnly ? 'View marks' : 'Mark damage'}
+            {starting ? 'Starting…' : opening ? 'Opening…' : readOnly ? 'View marks' : 'Mark damage'}
           </Button>
         )}
         {nothingNew.show && <NothingNewButton busy={nothingNew.busy} starting={starting} onPress={nothingNew.onPress} />}
@@ -248,6 +261,11 @@ function MarkingActions({ opener, showButton, readOnly, starting, onPress, nothi
       {note?.role === 'alert' && (
         <p role="alert" className={cn('m-0 rounded-md px-3 py-2 text-mobile-support', ALERT_STYLE[note.tone])}>
           {note.text}
+        </p>
+      )}
+      {unread && (
+        <p role="alert" className={cn('m-0 rounded-md px-3 py-2 text-mobile-support', ALERT_STYLE.danger)}>
+          {SHEET_UNREAD_MESSAGE}
         </p>
       )}
       {startError && (
