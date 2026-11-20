@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -478,16 +478,47 @@ describe('JobConditionBlock', () => {
       // The phone's cache says the stage has nothing; the server cannot be read.
       qc.setQueryData(['mobile-voucher-conditions', '5'], [open(), open('cust-out')]);
       qc.setQueryData(['mobile-voucher-prefill', '5'], [prefillFor('cust-in', COLLECTED)]);
-      const down = async () => {
-        throw new MobileNetworkError('Failed to fetch');
+      // The server was reached and refused (not a dead link).
+      const broken = async () => {
+        throw new MobileApiError('Server error', 500);
       };
-      vi.mocked(mobileApi.get).mockImplementationOnce(down).mockImplementationOnce(down);
+      vi.mocked(mobileApi.get).mockImplementationOnce(broken).mockImplementationOnce(broken);
       fireEvent.click(noNewDamage());
       expect((await sheetCondition()).dataset.section).toBe('cust-in');
       // No fallback to that cache: nothing sent, nothing queued.
       expect(m.put).not.toHaveBeenCalled();
       expect(m.save).not.toHaveBeenCalled();
       expect(m.saveConfirm).not.toHaveBeenCalled();
+    });
+
+    it('an offline read settles at once with the no-connection note and does not open the sheet', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      const { mobileApi } = await import('@/lib/mobile/client');
+      const down = async () => {
+        throw new MobileNetworkError('Failed to fetch');
+      };
+      block();
+      // The phone knows it is offline, and a refetch of the stages (the one closing
+      // the sheet starts) failed and sits paused — it never settles while offline.
+      const queryKey = ['mobile-voucher-conditions', '5'];
+      onlineManager.setOnline(false);
+      const stop = new QueryObserver(qc, { queryKey, queryFn: down, networkMode: 'offlineFirst', retry: 1 }).subscribe(() => {});
+      // (after the first failure's retry delay)
+      await waitFor(() => expect(qc.getQueryState(queryKey)?.fetchStatus).toBe('paused'), { timeout: 3000 });
+      vi.mocked(mobileApi.get).mockImplementationOnce(down).mockImplementationOnce(down);
+      try {
+        fireEvent.click(noNewDamage());
+        expect((await screen.findByRole('alert')).textContent).toBe('No connection. Use Mark damage — it works offline.');
+        expect(screen.queryByRole('dialog')).toBeNull();
+        // The press settled: the button is back, nothing was sent or kept.
+        expect(noNewDamage().getAttribute('aria-disabled')).toBeNull();
+        expect(m.put).not.toHaveBeenCalled();
+        expect(m.saveConfirm).not.toHaveBeenCalled();
+        expect(m.idbSet).not.toHaveBeenCalled();
+      } finally {
+        stop();
+        onlineManager.setOnline(true);
+      }
     });
 
     it('with no connection it saves nothing and says to use Mark damage', async () => {

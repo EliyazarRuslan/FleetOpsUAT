@@ -6,11 +6,9 @@ import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import { isOfflineError, mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { getStableClientId } from '@/lib/offline/clientId';
 import { loadConditionDraft, type ConditionPayload } from '@/lib/offline/vehicleCondition';
-import type { ConditionsSection, PrefillSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import { conditionClientIdScope } from '@/app/m/(app)/voucher-forms/_components/condition/conditionScope';
 import { saveReadingsConfirm } from '@/app/m/(app)/voucher-forms/_components/condition/readingsConfirm';
-import { conditionsQueryKey, prefillQueryKey } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
-import { refreshStages } from './conditionQueries';
+import { readConditionsFresh, readPrefillFresh, refreshStages, serverMovedOn } from './conditionQueries';
 import { noNewDamagePayload, readingsOf } from './noNewDamage';
 
 /** What a press came to. Only `saved` wrote anything; `open` = open the sheet instead. */
@@ -30,27 +28,13 @@ const NOTES: Partial<Record<Outcome, NoNewDamageNote>> = {
   failed: { text: 'Could not save. Try again.', role: 'alert', tone: 'danger' },
 };
 
-/** A voucher's per-section list. 404 (endpoint off) is "none"; any other failure throws. */
-async function getSections<T>(url: string): Promise<T[]> {
-  try {
-    return (await mobileApi.get<{ sections: T[] }>(url)).sections;
-  } catch (err) {
-    if (err instanceof MobileApiError && err.status === 404) return [];
-    throw err;
-  }
-}
-
-/** Always a fresh server read (never the cache), stored on the key the block's hook reads. */
-function fresh<T>(qc: QueryClient, queryKey: readonly unknown[], url: string): Promise<T[]> {
-  return qc.fetchQuery({ queryKey, queryFn: () => getSections<T>(url), staleTime: 0, retry: false });
-}
-
+/**
+ * The stage as the server has it now — read directly (never the cache, never
+ * a join onto a query that may sit paused offline) and stored where the
+ * block's hook reads it.
+ */
 async function loadStage(qc: QueryClient, voucherId: string, sectionKey: string) {
-  const base = `/api/mobile/voucher-forms/${voucherId}`;
-  const [sections, prefills] = await Promise.all([
-    fresh<ConditionsSection>(qc, conditionsQueryKey(voucherId), `${base}/conditions`),
-    fresh<PrefillSection>(qc, prefillQueryKey(voucherId), `${base}/prefill`),
-  ]);
+  const [sections, prefills] = await Promise.all([readConditionsFresh(qc, voucherId), readPrefillFresh(qc, voucherId)]);
   return {
     section: sections.find((s) => s.sectionKey === sectionKey) ?? null,
     prefill: prefills.find((s) => s.sectionKey === sectionKey) ?? null,
@@ -87,11 +71,16 @@ async function sendLive(voucherId: string, sectionKey: string, payload: Conditio
 async function record(qc: QueryClient, voucher: JobVoucherRef, sectionKey: string): Promise<Outcome> {
   if (voucher.status !== 'DRAFT') return 'open';
   const voucherId = String(voucher.id);
-  const stage = await loadStage(qc, voucherId, sectionKey).catch((err: unknown) => {
+  let stage: Awaited<ReturnType<typeof loadStage>>;
+  try {
+    stage = await loadStage(qc, voucherId, sectionKey);
+  } catch (err) {
+    // No connection: say so. Marking itself works offline; this one tap does not.
+    if (isOfflineError(err)) return 'offline';
     console.error('[job-marking] could not read the stage for No new damage', err);
-    return null;
-  });
-  if (!stage?.section) return 'open';
+    return 'open';
+  }
+  if (!stage.section) return 'open';
   if (stage.section.locked) return 'locked';
   if (stage.section.condition || (await loadConditionDraft(voucherId, sectionKey))) return 'open';
   // SectionCondition's id rule with no server condition and no phone draft:
@@ -124,15 +113,20 @@ export function useNoNewDamage(openSheet: (voucher: JobVoucherRef, sectionKey: s
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
+    const voucherId = String(voucher.id);
     try {
       const outcome = await record(qc, voucher, sectionKey);
       setNote(NOTES[outcome] ?? null);
+      // Saved, or refused over a record this phone has not seen: what was read before is out of date,
+      // and the sheet opens only on a read made after (see settleStage).
+      if (outcome === 'saved' || outcome === 'conflict') serverMovedOn(qc, voucherId);
+      else refreshStages(qc, voucherId);
       if (outcome === 'open' || outcome === 'conflict') openSheet(voucher, sectionKey);
     } catch (err) {
       console.error('[job-marking] No new damage was not saved', err);
       setNote(NOTES.failed ?? null);
+      refreshStages(qc, voucherId);
     } finally {
-      refreshStages(qc, String(voucher.id));
       inFlight.current = false;
       setBusy(false);
     }

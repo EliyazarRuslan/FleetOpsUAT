@@ -7,8 +7,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { isInFlight } from '@/lib/offline/queue';
 import { conditionQueueId } from '@/lib/offline/vehicleCondition';
-import type { ConditionsSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
-import { conditionsQueryKey, draftsQueryPrefix } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
+import type { ConditionsSection, PrefillSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
+import { conditionsQueryKey, draftsQueryPrefix, prefillQueryKey } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
 
 /** How many conditions reads had arrived when this phone's last save reached the server. */
 const landedKey = (voucherId: string) => ['job-marking-landed', voucherId] as const;
@@ -36,11 +36,12 @@ export async function rereadDrafts(qc: QueryClient, voucherId: string): Promise<
 }
 
 /**
- * A save from this phone reached the server: the conditions read so far no
- * longer show everything the server holds. A read begun before it landed is
- * dropped (it cannot pass for one made after), and the stages are read again.
+ * The server now holds something no conditions read so far shows — a save
+ * from this phone landed, or the server refused one over a record this phone
+ * has not seen. A read begun before this is dropped (it cannot pass for one
+ * made after), and the stages are read again.
  */
-export function savedToServer(qc: QueryClient, voucherId: string): void {
+export function serverMovedOn(qc: QueryClient, voucherId: string): void {
   const queryKey = conditionsQueryKey(voucherId);
   qc.cancelQueries({ queryKey }).catch((err: unknown) => console.error('[job-marking] could not drop a stale conditions read', err));
   qc.setQueryData(landedKey(voucherId), readsSoFar(qc, voucherId));
@@ -54,7 +55,7 @@ export function savedToServer(qc: QueryClient, voucherId: string): void {
  * next settles it (`settleStage`).
  */
 export function stageSaved(qc: QueryClient, voucherId: string, sectionKey: string): void {
-  savedToServer(qc, voucherId);
+  serverMovedOn(qc, voucherId);
   if (isInFlight(conditionQueueId(voucherId, sectionKey))) setLoose(qc, voucherId, sectionKey, true);
 }
 
@@ -66,7 +67,7 @@ export function isLoose(qc: QueryClient, voucherId: string, sectionKey: string):
   return qc.getQueryData<boolean>(looseKey(voucherId, sectionKey)) === true;
 }
 
-/** True when the conditions in the cache were read after this phone's last save landed. */
+/** True when the conditions in the cache were read after the server last moved on (`serverMovedOn`). */
 export function serverCopyCurrent(qc: QueryClient, voucherId: string): boolean {
   const landedAt = qc.getQueryData<number>(landedKey(voucherId));
   return landedAt === undefined || readsSoFar(qc, voucherId) > landedAt;
@@ -90,8 +91,10 @@ export async function readFresh<T>(qc: QueryClient, queryKey: readonly unknown[]
   return sections;
 }
 
-export const conditionsUrl = (voucherId: string) => `/api/mobile/voucher-forms/${voucherId}/conditions`;
-
 export function readConditionsFresh(qc: QueryClient, voucherId: string): Promise<ConditionsSection[]> {
-  return readFresh<ConditionsSection>(qc, conditionsQueryKey(voucherId), conditionsUrl(voucherId));
+  return readFresh<ConditionsSection>(qc, conditionsQueryKey(voucherId), `/api/mobile/voucher-forms/${voucherId}/conditions`);
+}
+
+export function readPrefillFresh(qc: QueryClient, voucherId: string): Promise<PrefillSection[]> {
+  return readFresh<PrefillSection>(qc, prefillQueryKey(voucherId), `/api/mobile/voucher-forms/${voucherId}/prefill`);
 }
