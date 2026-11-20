@@ -5,7 +5,6 @@ import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import VehicleClassQuestion from '@/app/m/(app)/voucher-forms/_components/VehicleClassQuestion';
 import { OpenVoucherLink, RentalTermQuestion } from './JobConditionParts';
-import { SHEET_UNREAD_MESSAGE } from './useMarkingSheet';
 import type { MarkingStart } from './useMarkingStart';
 import type { NoNewDamageNote } from './useNoNewDamage';
 
@@ -23,8 +22,8 @@ interface MarkingActionsProps {
   starting: boolean;
   /** A press is bringing the stage up to date before the sheet opens. */
   opening: boolean;
-  /** The stage's saved marks could not be read — the sheet did not open. */
-  unread: boolean;
+  /** The last press on Mark damage opened nothing: the reason to show, else null. */
+  refusal: string | null;
   onPress: () => void;
   nothingNew: NothingNewProps;
   voucherId: number | null;
@@ -101,7 +100,7 @@ function NothingNewButton({ busy, starting, onPress }: { busy: boolean; starting
 }
 
 /** What the last press came to: "Saved" announced politely, a refusal or a failure as an alert. */
-function Notes({ note, unread }: { note: NoNewDamageNote | null; unread: boolean }) {
+function Notes({ note, refusal }: { note: NoNewDamageNote | null; refusal: string | null }) {
   const status = note?.role === 'status' ? note : null;
   const alert = note?.role === 'alert' ? note : null;
   return (
@@ -110,7 +109,7 @@ function Notes({ note, unread }: { note: NoNewDamageNote | null; unread: boolean
         {status?.text ?? ''}
       </p>
       {alert && <Alert tone={alert.tone}>{alert.text}</Alert>}
-      {unread && <Alert tone="danger">{SHEET_UNREAD_MESSAGE}</Alert>}
+      {refusal && <Alert tone="danger">{refusal}</Alert>}
     </>
   );
 }
@@ -132,7 +131,7 @@ function StartFlow({ startError, starting, flow }: Pick<MarkingActionsProps, 'st
 }
 
 /** Mark damage / View marks, No new damage, the Open voucher link, then what the last press came to and the start questions. */
-export default function MarkingActions({ opener, showButton, readOnly, starting, opening, unread, onPress, nothingNew, voucherId, startError, flow, onBeforeLeave }: MarkingActionsProps) {
+export default function MarkingActions({ opener, showButton, readOnly, starting, opening, refusal, onPress, nothingNew, voucherId, startError, flow, onBeforeLeave }: MarkingActionsProps) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -140,7 +139,7 @@ export default function MarkingActions({ opener, showButton, readOnly, starting,
         {nothingNew.show && <NothingNewButton busy={nothingNew.busy} starting={starting} onPress={nothingNew.onPress} />}
         {voucherId != null && <OpenVoucherLink voucherId={voucherId} onBeforeLeave={onBeforeLeave} />}
       </div>
-      <Notes note={nothingNew.note} unread={unread} />
+      <Notes note={nothingNew.note} refusal={refusal} />
       <StartFlow startError={startError} starting={starting} flow={flow} />
     </>
   );

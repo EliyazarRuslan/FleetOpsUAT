@@ -84,11 +84,13 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   }
   if (init.method === 'PUT') return put(url, init);
   if (url.endsWith('/prefill')) return ok({ sections: [PREFILL] });
+  // The server answers with what it holds when the request arrives; a slow link only delays the answer.
+  const answer = server.conditionsBroken ? null : sections();
+  const afterSave = server.stages.size > 0;
   await server.readGate?.promise;
-  if (server.stages.size > 0) await server.rereadGate?.promise;
+  if (afterSave) await server.rereadGate?.promise;
   if (server.down) throw new TypeError('Failed to fetch');
-  if (server.conditionsBroken) return new Response(JSON.stringify({ success: false, error: 'boom' }), { status: 500 });
-  return ok({ sections: sections() });
+  return answer ? ok({ sections: answer }) : new Response(JSON.stringify({ success: false, error: 'boom' }), { status: 500 });
 }
 
 /** jsdom here ships no working `window.localStorage` (see auth.test.tsx): a minimal in-memory one. */
@@ -112,6 +114,11 @@ function goOffline() {
   server.down = true;
   onlineManager.setOnline(false);
 }
+function goOnline() {
+  online = true;
+  server.down = false;
+  onlineManager.setOnline(true);
+}
 
 const CARD = {
   id: '77', vehicleNumber: 'SNB1234A', vehicleType: 'Sedan', replacementVehicle: null, replacementDecision: null,
@@ -132,7 +139,9 @@ async function mountBlock() {
 }
 
 const voucherId = () => String(server.voucherId);
-const chip = () => within(screen.getByRole('group', { name: 'Stage' })).getAllByRole('button')[0];
+const stageChips = () => within(screen.getByRole('group', { name: 'Stage' })).getAllByRole('button');
+const chip = () => stageChips()[0];
+const conditionReads = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/conditions')).length;
 const jobSheet = () => screen.findByRole('dialog', { name: 'Customer car · In' });
 const sheetIsClosed = () => expect(screen.queryByRole('dialog')).toBeNull();
 /** Well past any read of the phone's own stores: the sheet is being held shut, not just slow to mount. */
@@ -322,9 +331,7 @@ describe('the sheet never opens on a copy older than what this phone saved', () 
     await waitFor(async () => expect(await loadConditionDraft(voucherId(), 'cust-in')).toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
-    expect((await screen.findByRole('alert', {}, { timeout: 5000 })).textContent).toBe(
-      'Could not load the marks saved for this stage. Check your connection and try again.',
-    );
+    expect((await screen.findByRole('alert', {}, { timeout: 5000 })).textContent).toBe('Could not load the latest saved marks. Connect and try again.');
     sheetIsClosed();
 
     server.conditionsBroken = false;
@@ -377,6 +384,95 @@ describe('the sheet never opens on a copy older than what this phone saved', () 
     expect(marks()).toHaveLength(1);
     await waitFor(() => expect(chip().textContent).toBe('Customer car · In1 mark · 1 new · on this phone'));
     expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
+  });
+});
+
+describe('the sheet opens only on a stage read in this session', () => {
+  const MARK = { id: '00000000-0000-4000-8000-000000000011', view: 'TOP', x: 0.5, y: 0.5, damageType: 'SCRATCH', severity: 'MINOR', note: '', status: 'NEW', baselineMarkId: null };
+  /**
+   * What an offline reload leaves: the job's voucher ref (it is persisted), no
+   * conditions (they never are), and no phone draft — the earlier save landed,
+   * so the server holds a mark this session has never read.
+   */
+  function reloadedOffline() {
+    server.stages.set('cust-in', {
+      id: '00000000-0000-4000-8000-000000000012', diagramType: 'CAR', vehicleNumber: 'SNB1234A', odometerKm: 41200, energy: 'FUEL',
+      fuelEighths: 6, batteryPct: null, remarks: '', capturedAt: null, lockedAt: null, marks: [MARK] as ApiCondition['marks'],
+    });
+    goOffline();
+    qc.setQueryData(['mobile-job-voucher', '77', 'exchange'], { id: server.voucherId, voucherNo: 'VF-000100', voucherType: 'exchange-passenger', status: 'DRAFT' });
+    render(ui());
+  }
+  const CONNECT_ONCE = 'Connect once to load this stage. After that, marking works offline.';
+
+  it('after an offline reload the sheet does not open on a stage it has not read, and says to connect once', async () => {
+    reloadedOffline();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark damage' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(CONNECT_ONCE);
+    // No sheet and no marking card: nothing can be saved over the marks the server holds.
+    sheetIsClosed();
+    expect(document.querySelector('[id^="condition-"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mark damage' }).getAttribute('aria-disabled')).toBeNull();
+    expect(server.puts).toHaveLength(0);
+    expect(await queuedMarks()).toBeNull();
+  });
+
+  it('once the stage has been read, marking works offline again', async () => {
+    reloadedOffline();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark damage' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(CONNECT_ONCE);
+
+    goOnline();
+    await openSheet();
+    expect(marks()).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await done();
+
+    goOffline();
+    await openSheet();
+    expect(marks()).toHaveLength(1);
+    addMark();
+    await done();
+    // The save queued offline keeps the mark the server already had.
+    await waitFor(async () => expect(await queuedMarks()).toBe(2));
+  });
+
+  it('a stage that lands while another stage is being read is read again before its sheet opens', async () => {
+    const landing = gate();
+    server.putGates.push(landing);
+    await mountBlock();
+    await openSheet();
+    addMark();
+    await done();
+    // Customer car · In is saved on the phone and still on the wire.
+    await waitFor(() => expect(server.puts).toHaveLength(1));
+    await waitFor(() => expect(qc.getQueryState(['mobile-voucher-conditions', voucherId()])?.fetchStatus).toBe('idle'));
+
+    // No new damage on the other stage reads the server; the answer is slow…
+    const slow = gate();
+    server.readGate = slow;
+    const readsBefore = conditionReads();
+    fireEvent.click(stageChips()[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'No new damage' }));
+    await waitFor(() => expect(conditionReads()).toBe(readsBefore + 1));
+    // …and the first stage's save lands while it is on its way (its own re-read is slow too).
+    landing.open();
+    await waitFor(() => expect(server.stages.get('cust-in')?.marks).toHaveLength(1));
+    await waitFor(() => expect(conditionReads()).toBe(readsBefore + 2));
+    await waitFor(async () => expect(await loadConditionDraft(voucherId(), 'cust-in')).toBeNull());
+    // From here on the server cannot be read: only what is already on its way arrives.
+    server.conditionsBroken = true;
+    server.readGate = null;
+    slow.open();
+
+    // The other stage has no reading to confirm, so its sheet opens; close it.
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Customer car · Out' })).getByRole('button', { name: 'Done' }));
+    await waitFor(sheetIsClosed);
+
+    // The answer that left the server before the landing was not taken for the stage as it stands.
+    fireEvent.click(stageChips()[0]);
+    await openSheet();
+    expect(marks()).toHaveLength(1);
   });
 });
 

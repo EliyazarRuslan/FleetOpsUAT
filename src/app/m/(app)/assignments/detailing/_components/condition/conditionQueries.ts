@@ -10,8 +10,14 @@ import { conditionQueueId } from '@/lib/offline/vehicleCondition';
 import type { ConditionsSection, LocalDraft, PrefillSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import { conditionsQueryKey, draftsQueryPrefix, prefillQueryKey } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
 
-/** How many conditions reads had arrived when this phone's last save reached the server. */
+/** The server moving on (`serverMovedOn`): how often it has, and how many conditions reads had arrived the last time. */
+interface Landed {
+  landings: number;
+  reads: number;
+}
 const landedKey = (voucherId: string) => ['job-marking-landed', voucherId] as const;
+
+const landingsOf = (qc: QueryClient, voucherId: string): number => qc.getQueryData<Landed>(landedKey(voucherId))?.landings ?? 0;
 
 /** A stage whose latest save lost its phone draft while it was still on the wire (see `stageSaved`). */
 const looseKey = (voucherId: string, sectionKey: string) => ['job-marking-loose', voucherId, sectionKey] as const;
@@ -55,7 +61,7 @@ export async function rereadDrafts(qc: QueryClient, voucherId: string): Promise<
 export function serverMovedOn(qc: QueryClient, voucherId: string): void {
   const queryKey = conditionsQueryKey(voucherId);
   qc.cancelQueries({ queryKey }).catch((err: unknown) => console.error('[job-marking] could not drop a stale conditions read', err));
-  qc.setQueryData(landedKey(voucherId), readsSoFar(qc, voucherId));
+  qc.setQueryData<Landed>(landedKey(voucherId), { landings: landingsOf(qc, voucherId) + 1, reads: readsSoFar(qc, voucherId) });
   refreshStages(qc, voucherId);
 }
 
@@ -80,32 +86,52 @@ export function isLoose(qc: QueryClient, voucherId: string, sectionKey: string):
 
 /** True when the conditions in the cache were read after the server last moved on (`serverMovedOn`). */
 export function serverCopyCurrent(qc: QueryClient, voucherId: string): boolean {
-  const landedAt = qc.getQueryData<number>(landedKey(voucherId));
-  return landedAt === undefined || readsSoFar(qc, voucherId) > landedAt;
+  const landed = qc.getQueryData<Landed>(landedKey(voucherId));
+  return landed === undefined || readsSoFar(qc, voucherId) > landed.reads;
+}
+
+/** True when the voucher's conditions have been read from the server in this app session (they are never kept across a reload). */
+export function conditionsLoaded(qc: QueryClient, voucherId: string): boolean {
+  return qc.getQueryData(conditionsQueryKey(voucherId)) !== undefined;
 }
 
 /**
  * One of a voucher's per-section lists, read straight from the server — the
  * API client's own timeout bounds it, where joining the query's fetch could
- * wait on one paused offline — and stored on the key the block's hook reads.
- * 404 (endpoint off) is "none"; any other failure throws and stores nothing.
+ * wait on one paused offline. 404 (endpoint off) is "none"; any other failure throws.
  */
-async function readFresh<T>(qc: QueryClient, queryKey: readonly unknown[], url: string): Promise<T[]> {
-  let sections: T[] = [];
+async function getSections<T>(url: string): Promise<T[]> {
   try {
-    sections = (await mobileApi.get<{ sections: T[] }>(url)).sections;
+    return (await mobileApi.get<{ sections: T[] }>(url)).sections;
   } catch (err) {
-    if (!(err instanceof MobileApiError && err.status === 404)) throw err;
+    if (err instanceof MobileApiError && err.status === 404) return [];
+    throw err;
   }
+}
+
+/**
+ * The voucher's conditions, read straight from the server and stored on the
+ * key the block's hook reads — unless the server moved on while the read was
+ * on the wire. Its answer may then predate that save: it is returned to the
+ * caller but not stored, so it never passes for a copy read after the
+ * landing, and the re-read the landing started is left to finish.
+ */
+export async function readConditionsFresh(qc: QueryClient, voucherId: string): Promise<ConditionsSection[]> {
+  const queryKey = conditionsQueryKey(voucherId);
+  const landings = landingsOf(qc, voucherId);
+  const sections = await getSections<ConditionsSection>(`/api/mobile/voucher-forms/${voucherId}/conditions`);
+  if (landingsOf(qc, voucherId) !== landings) return sections;
   await qc.cancelQueries({ queryKey });
-  qc.setQueryData(queryKey, sections);
+  // Checked again: nothing may come between this check and the store.
+  if (landingsOf(qc, voucherId) === landings) qc.setQueryData(queryKey, sections);
   return sections;
 }
 
-export function readConditionsFresh(qc: QueryClient, voucherId: string): Promise<ConditionsSection[]> {
-  return readFresh<ConditionsSection>(qc, conditionsQueryKey(voucherId), `/api/mobile/voucher-forms/${voucherId}/conditions`);
-}
-
-export function readPrefillFresh(qc: QueryClient, voucherId: string): Promise<PrefillSection[]> {
-  return readFresh<PrefillSection>(qc, prefillQueryKey(voucherId), `/api/mobile/voucher-forms/${voucherId}/prefill`);
+/** The voucher's prefill, read straight from the server and stored on the key the block's hook reads. */
+export async function readPrefillFresh(qc: QueryClient, voucherId: string): Promise<PrefillSection[]> {
+  const queryKey = prefillQueryKey(voucherId);
+  const sections = await getSections<PrefillSection>(`/api/mobile/voucher-forms/${voucherId}/prefill`);
+  await qc.cancelQueries({ queryKey });
+  qc.setQueryData(queryKey, sections);
+  return sections;
 }
