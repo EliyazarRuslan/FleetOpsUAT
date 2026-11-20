@@ -50,7 +50,7 @@ describe('useJobVoucher state', () => {
     expect(m.get).not.toHaveBeenCalled();
   });
 
-  it('loads, then reads none when the job has no voucher', async () => {
+  it('200 with voucher null reads as none', async () => {
     const { result } = setup();
     expect(result.current.state).toEqual({ kind: 'loading' });
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
@@ -63,10 +63,13 @@ describe('useJobVoucher state', () => {
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'ready', voucher: REF }));
   });
 
-  it('reads a 404 as none', async () => {
+  it('404 reads as off — the caller is not on the job (or marking is off on the server)', async () => {
     m.get.mockRejectedValue(new MobileApiError('Not found', 404));
     const { result } = setup();
-    await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'off' }));
+    // Settled, not an error: no retry and no refetch loop.
+    expect(qc.getQueryState(jobVoucherQueryKey('77'))?.status).toBe('success');
+    expect(m.get).toHaveBeenCalledTimes(1);
   });
 
   it('is unreachable when the GET fails otherwise and nothing is cached', async () => {
