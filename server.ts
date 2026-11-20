@@ -21,6 +21,7 @@ import { writeUtilizationSnapshot } from './src/server/utilization';
 import { runCarryForwardSweep } from './src/server/detailing/carryForward';
 import { reconcileVendorApprovals } from './src/server/vendorPortal/reconcile';
 import { runMaximoSync } from './src/server/maximo/runSync';
+import { runMaximoReconcile } from './src/server/maximo/reconcile';
 import { runMaximoStatusPoll } from './src/server/maximo/statusPoll';
 
 initSocketServer();
@@ -140,6 +141,13 @@ startCronScheduler({
     const res = await runMaximoStatusPoll();
     if (!res.skipped && (res.read || res.changed)) {
       console.log(`[maximo-status-cron] read ${res.read} • changed ${res.changed} in ${Date.now() - t0}ms`);
+    }
+  },
+  maximo_reconcile: async () => {
+    const t0 = Date.now();
+    const res = await runMaximoReconcile();
+    if (!res.skipped && (res.findings > 0 || res.emailed)) {
+      console.log(`[maximo-reconcile-cron] ${res.findings} finding(s) • ${res.emailed ? 'e-mailed' : 'not e-mailed'} in ${Date.now() - t0}ms`);
     }
   },
 });

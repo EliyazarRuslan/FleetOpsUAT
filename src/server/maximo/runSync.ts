@@ -1,6 +1,7 @@
 // Scheduled entry point of the work-order sync (spec 2026-11-20 §4.3, §5). Never throws.
 import { getReadPool } from '@/lib/db';
 import { BACKFILL_QUOTATION_WO_NUM, maximoPilotVendorIds, maximoSiteIds, maximoSyncMode, maximoSyncStartAt } from './config';
+import { alertOutcome } from './alerts';
 import { maximoPorts } from './gateway';
 import { loadJobSnapshot } from './jobSnapshot';
 import { hasMaximoSyncSchema } from './schema';
@@ -26,7 +27,6 @@ export interface SyncRunResult {
 
 export type AlertFn = (row: LinkRow, outcome: SyncOutcome) => Promise<void>;
 
-const noAlert: AlertFn = async () => {};
 const ZERO = { marked: 0, synced: 0, held: 0, retried: 0, failed: 0 } as const;
 
 async function markStale(counts: { marked: number }): Promise<void> {
@@ -58,7 +58,7 @@ export async function runMaximoSync(deps: { alert?: AlertFn } = {}): Promise<Syn
   const mode = maximoSyncMode();
   if (mode === 'off') return { skipped: 'off', ...ZERO };
 
-  const alert = deps.alert ?? noAlert;
+  const alert = deps.alert ?? alertOutcome;
   const counts = { ...ZERO };
   let failure: unknown = null;
   try {
