@@ -44,7 +44,7 @@ interface DetailingFormBodyProps {
   amendPrompt: ReactNode;
   state: FormStateSlice;
   jobTypes: ReturnType<typeof useJobTypeRows>;
-  vehicle: { mileage: ComponentProps<typeof VehicleSection>['mileage']; condition?: ReactNode };
+  vehicle: { mileage: ComponentProps<typeof VehicleSection>['mileage']; condition?: ReactNode; conditionPeek?: string | null };
   claim: { eligibility: ClaimEligibilityState };
   expenses: ReturnType<typeof useExpenseRows>;
   busy: { submitting: boolean; saving: boolean };
@@ -96,6 +96,7 @@ export default function DetailingFormBody(p: DetailingFormBodyProps) {
         mileage={p.vehicle.mileage}
         view={p.sections.vehicle}
         condition={p.vehicle.condition}
+        conditionPeek={p.vehicle.conditionPeek}
       />
       <CustomerSection form={form} set={set} locked={fieldsLocked} view={p.sections.customer} />
       <ScheduleSection form={form} set={set} locked={fieldsLocked} view={p.sections.schedule} />

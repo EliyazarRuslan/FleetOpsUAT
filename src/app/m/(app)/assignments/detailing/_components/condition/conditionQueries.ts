@@ -7,7 +7,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { isInFlight } from '@/lib/offline/queue';
 import { conditionQueueId } from '@/lib/offline/vehicleCondition';
-import type { ConditionsSection, PrefillSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
+import type { ConditionsSection, LocalDraft, PrefillSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import { conditionsQueryKey, draftsQueryPrefix, prefillQueryKey } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
 
 /** How many conditions reads had arrived when this phone's last save reached the server. */
@@ -24,6 +24,17 @@ export function refreshStages(qc: QueryClient, voucherId: string): void {
   for (const queryKey of [conditionsQueryKey(voucherId), draftsQueryPrefix(voucherId)]) {
     qc.invalidateQueries({ queryKey }).catch((err: unknown) => console.error('[job-marking] could not refresh the stages', err));
   }
+}
+
+/** The part of the drafts read (useVoucherConditions) this module looks at. */
+interface DraftsRead {
+  drafts?: readonly (readonly [string, LocalDraft])[];
+}
+
+/** A stage's phone draft as the block's hook last read it, or null. */
+export function phoneDraftInCache(qc: QueryClient, voucherId: string, sectionKey: string): LocalDraft | null {
+  const reads = qc.getQueriesData<DraftsRead>({ queryKey: draftsQueryPrefix(voucherId) });
+  return reads.flatMap(([, read]) => read?.drafts ?? []).find(([key]) => key === sectionKey)?.[1] ?? null;
 }
 
 /** Re-read the phone drafts only (no network). Resolves once they are read. */

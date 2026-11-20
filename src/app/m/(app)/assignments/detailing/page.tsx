@@ -59,6 +59,7 @@ import VisitActionArea from './_components/DetailingActionBar';
 import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
 import JobConditionBlock from './_components/condition/JobConditionBlock';
+import { useConditionPeekLine } from './_components/condition/useConditionPeekLine';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
 import ReplacementArrivalCheck from './_components/mileage/ReplacementArrivalCheck';
 import { useVisitDepart } from './_lib/useEarlyJobDepart';
@@ -180,6 +181,8 @@ export default function DetailingFormPage() {
   // render read-only; Open/Close Rental legs change the action set. See
   // deriveVisitFlags for the rules.
   const visitFlags = deriveVisitFlags(workshopPairs, savedPhotoUrls);
+  // Under the closed Vehicle header: where vehicle condition stands (job marking; null when off or not on the job).
+  const conditionPeek = useConditionPeekLine(jobCard && { ...jobCard, workshopPairs });
   const { currentVisitPair, currentVisitSaved, previousVisitGroups, openCloseVisit, openRentalVisit, closeRentalVisit } = visitFlags;
   // Which vehicle the Start reads + what each visit already had read — see useStartVehicle.
   const startVehicle = useStartVehicle(currentVisitPair?.seq);
@@ -929,6 +932,7 @@ export default function DetailingFormPage() {
                 onBeforeLeave={async () => fieldsLocked || handleSave()}
               />
             ),
+            conditionPeek,
           }}
           claim={{ eligibility: claimEligibility }}
           expenses={expenses}
