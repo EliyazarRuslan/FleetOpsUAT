@@ -50,7 +50,7 @@ export default function DiagramCanvas({
   readOnly = false, needsPhotoIds = NO_IDS, announcement = '', initialView = 'LEFT',
 }: DiagramCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [sheet, setSheet] = useState<Sheet>(sheetOf(initialView));
+  const [sheet, setSheet] = useState<Sheet>(() => sheetOf(initialView));
   /** A pin being dragged, in the sheet's 0–1 space. */
   const [drag, setDrag] = useState<{ id: string; sx: number; sy: number } | null>(null);
   const [message, setMessage] = useState('');

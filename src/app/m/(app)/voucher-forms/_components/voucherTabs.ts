@@ -50,7 +50,8 @@ export function tabProgress(
   signatures: readonly VoucherSignature[],
 ): { signed: number; total: number } {
   const have = new Set(signatures.map((s) => s.slotKey));
-  const stages = template.sections.filter((s) => tab.sectionKeys.includes(s.key) && s.signatures.length > 0);
+  const inTab = new Set(tab.sectionKeys);
+  const stages = template.sections.filter((s) => inTab.has(s.key) && s.signatures.length > 0);
   return {
     signed: stages.filter((s) => s.signatures.every((slot) => have.has(slot.key))).length,
     total: stages.length,

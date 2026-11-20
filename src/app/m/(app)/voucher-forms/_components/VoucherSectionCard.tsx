@@ -182,6 +182,43 @@ function LockedNote() {
   );
 }
 
+interface CardStateInput {
+  readOnlyProp: boolean;
+  locked: boolean;
+  disabled: boolean;
+  stage: SectionStage;
+  canFillMany: boolean;
+}
+
+interface CardState {
+  /** Fields cannot be edited: a finished record, or a leg already signed. */
+  readOnly: boolean;
+  /** The stage as shown — a finished record never folds a leg as "next visit". */
+  stage: SectionStage;
+  upcoming: boolean;
+  editable: boolean;
+  /** The "All OK" shortcut is on offer. */
+  offersAllOk: boolean;
+  /** The "signed — locked" note: a signed leg of a voucher still being filled in. */
+  showLockedNote: boolean;
+}
+
+/** What one section card shows this render, from its props alone. */
+function cardState({ readOnlyProp, locked, disabled, stage, canFillMany }: CardStateInput): CardState {
+  const readOnly = readOnlyProp || locked;
+  const shown: SectionStage = readOnlyProp && stage === 'upcoming' ? 'plain' : stage;
+  const upcoming = shown === 'upcoming';
+  const editable = !readOnly && !disabled;
+  return {
+    readOnly,
+    stage: shown,
+    upcoming,
+    editable,
+    offersAllOk: editable && !upcoming && canFillMany,
+    showLockedNote: locked && !readOnlyProp,
+  };
+}
+
 /**
  * One numbered block of the voucher. A gold spine on the left, the block's
  * title in the display face, a progress ring, and — on checklist-heavy blocks
@@ -208,15 +245,15 @@ export default function VoucherSectionCard({
   note,
   hideGroup = false,
 }: VoucherSectionCardProps) {
-  const readOnly = readOnlyProp || locked;
-  const effectiveStage: SectionStage = readOnlyProp && stage === 'upcoming' ? 'plain' : stage;
-  const upcoming = effectiveStage === 'upcoming';
+  const { readOnly, stage: effectiveStage, upcoming, editable, offersAllOk, showLockedNote } = cardState({
+    readOnlyProp, locked, disabled, stage, canFillMany: Boolean(onChangeMany),
+  });
   // Folded by default only while the leg is upcoming; a manual toggle wins,
   // and the leg unfolds on its own the render it becomes this visit's.
   const [manualOpen, setManualOpen] = useState<boolean | null>(null);
   const open = manualOpen ?? !upcoming;
   const progress = withExtra(sectionProgress(section, data), extraProgress);
-  const okPatch = !readOnly && !disabled && !upcoming && onChangeMany ? allOkPatch(section, data) : null;
+  const okPatch = offersAllOk ? allOkPatch(section, data) : null;
 
   return (
     <>
@@ -229,14 +266,14 @@ export default function VoucherSectionCard({
       >
         <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${spineClass(progress, effectiveStage)}`} />
         <SectionHead section={section} index={index} progress={progress} stage={effectiveStage} open={open} onToggle={() => setManualOpen(!open)} />
-        {locked && !readOnlyProp && <LockedNote />}
+        {showLockedNote && <LockedNote />}
         {open && (
           <SectionBody
             upcoming={upcoming}
             okPatch={okPatch}
             onChangeMany={onChangeMany}
             conditionSlot={conditionSlot}
-            editable={!readOnly && !disabled}
+            editable={editable}
             note={note}
             template={template}
             section={section}
