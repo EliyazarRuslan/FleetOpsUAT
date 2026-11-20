@@ -82,9 +82,9 @@ function MarkButton({ opener, readOnly, starting, opening, busy, onPress }: Mark
   );
 }
 
-/** No new damage beside Mark damage — one press at a time, never while a voucher is starting. */
-function NothingNewButton({ busy, starting, onPress }: { busy: boolean; starting: boolean; onPress: () => void }) {
-  const blocked = busy || starting;
+/** No new damage beside Mark damage — one press at a time, never while a voucher is starting or the sheet is opening. */
+function NothingNewButton({ busy, starting, opening, onPress }: { busy: boolean; starting: boolean; opening: boolean; onPress: () => void }) {
+  const blocked = busy || starting || opening;
   return (
     <Button
       type="button"
@@ -136,7 +136,7 @@ export default function MarkingActions({ opener, showButton, readOnly, starting,
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {showButton && <MarkButton opener={opener} readOnly={readOnly} starting={starting} opening={opening} busy={nothingNew.busy} onPress={onPress} />}
-        {nothingNew.show && <NothingNewButton busy={nothingNew.busy} starting={starting} onPress={nothingNew.onPress} />}
+        {nothingNew.show && <NothingNewButton busy={nothingNew.busy} starting={starting} opening={opening} onPress={nothingNew.onPress} />}
         {voucherId != null && <OpenVoucherLink voucherId={voucherId} onBeforeLeave={onBeforeLeave} />}
       </div>
       <Notes note={nothingNew.note} refusal={refusal} />

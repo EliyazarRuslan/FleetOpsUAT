@@ -715,6 +715,23 @@ describe('JobConditionBlock', () => {
       await sheetCondition();
     });
 
+    it('No new damage waits while the sheet is opening', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      const { listQueued } = await import('@/lib/offline/queue');
+      // The press on Mark damage is still bringing the stage up to date.
+      let answer: (queued: never[]) => void = () => {};
+      vi.mocked(listQueued).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+      block();
+      fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+      await screen.findByRole('button', { name: 'Opening…' });
+      expect(noNewDamage().getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(noNewDamage());
+      expect(screen.queryByRole('button', { name: 'Saving…' })).toBeNull();
+      await act(async () => answer([]));
+      await sheetCondition();
+      expect(m.put).not.toHaveBeenCalled();
+    });
+
     it('one press at a time', async () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
       let finish: (v: unknown) => void = () => {};

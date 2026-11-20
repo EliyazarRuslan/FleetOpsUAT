@@ -67,7 +67,8 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
     else flow.begin();
   };
   const recordNothingNew = () => {
-    if (!stage) return;
+    // Not while a press on Mark damage is still opening the sheet.
+    if (!stage || sheet.opening) return;
     setChosenKey(stage.sectionKey);
     noNew.press(stage.sectionKey, voucher, flow.begin);
   };
