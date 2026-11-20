@@ -51,3 +51,18 @@ describe('pre-open QC entry', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('maximo sync entry', () => {
+  it.each([['true', true], ['', false]])('NEXT_PUBLIC_MAXIMO_SYNC_ENABLED=%j → listed %s (super_admin)', async (flag, listed) => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_MAXIMO_SYNC_ENABLED', flag);
+    const { SETTINGS_NAV: nav } = await import('./settingsNav');
+    const entry = nav.find((i) => i.id === 'maximo-sync');
+    expect(Boolean(entry)).toBe(listed);
+    if (entry) {
+      expect(entry).toMatchObject({ label: 'Maximo Sync', role: 'super_admin', group: 'system' });
+      expect(entry.keywords).toEqual(['maximo', 'work order', 'wo', 'sync', 'integration', 'retry']);
+    }
+    vi.unstubAllEnvs();
+  });
+});

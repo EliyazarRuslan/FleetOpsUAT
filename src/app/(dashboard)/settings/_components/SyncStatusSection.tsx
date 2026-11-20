@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { formatRelative } from '../_lib/formatRelative';
 import { SYNC_SOURCE_JOB, syncFreshness } from '../_lib/syncFreshness';
 import SyncJobLink from './SyncJobLink';
 
@@ -21,17 +22,6 @@ interface SyncRow {
 const SOURCE_LABELS: Record<string, string> = {
   'fleet-listing-maximo': 'Fleet Listing — Maximo',
 };
-
-function formatRelative(iso: string | null): string {
-  if (!iso) return '—';
-  const ts = new Date(iso).getTime();
-  if (Number.isNaN(ts)) return '—';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return `${diffSec}s ago`;
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86_400) return `${Math.floor(diffSec / 3600)}h ago`;
-  return `${Math.floor(diffSec / 86_400)}d ago`;
-}
 
 function formatAbsolute(iso: string | null): string {
   if (!iso) return '—';

@@ -17,6 +17,7 @@ import IncentiveRulesSection from './IncentiveRulesSection';
 import IncentiveTypesSection from './IncentiveTypesSection';
 import DamageRatesSection from './DamageRatesSection';
 import PreopenQcSection from './PreopenQcSection';
+import MaximoSyncSection from './maximo-sync/MaximoSyncSection';
 import AuditLogSection from './AuditLogSection';
 import ActiveSessionsSection from './ActiveSessionsSection';
 import EmailSettingsSection from './EmailSettingsSection';
@@ -57,6 +58,7 @@ const SECTION_PANES: Record<string, ComponentType> = {
   'incentive-types': IncentiveTypesSection,
   'damage-rates': DamageRatesSection,
   'preopen-qc': PreopenQcSection,
+  'maximo-sync': MaximoSyncSection,
   'active-sessions': ActiveSessionsSection,
   'audit-log': AuditLogSection,
   email: EmailSettingsSection,
