@@ -90,7 +90,7 @@ export function serverCopyCurrent(qc: QueryClient, voucherId: string): boolean {
  * wait on one paused offline — and stored on the key the block's hook reads.
  * 404 (endpoint off) is "none"; any other failure throws and stores nothing.
  */
-export async function readFresh<T>(qc: QueryClient, queryKey: readonly unknown[], url: string): Promise<T[]> {
+async function readFresh<T>(qc: QueryClient, queryKey: readonly unknown[], url: string): Promise<T[]> {
   let sections: T[] = [];
   try {
     sections = (await mobileApi.get<{ sections: T[] }>(url)).sections;
