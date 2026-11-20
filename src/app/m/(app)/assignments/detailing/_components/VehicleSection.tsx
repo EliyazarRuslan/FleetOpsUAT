@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Input from '@/components/ui/Input';
 import DetailingFormSection from './DetailingFormSection';
 import type { SectionView } from '../_lib/sectionStatus';
@@ -51,6 +52,8 @@ interface VehicleSectionProps {
   mileage: MileageInfo & { required: boolean; onEnter: () => void; editable?: EditableMileage };
   /** Open state / status / summary from the page (absent = standalone, open). */
   view?: SectionView;
+  /** Vehicle condition block (job marking), shown last. Not part of the section's status. */
+  condition?: ReactNode;
 }
 
 export default function VehicleSection({
@@ -62,6 +65,7 @@ export default function VehicleSection({
   rentalLabels,
   mileage,
   view,
+  condition,
 }: VehicleSectionProps) {
   const labels = rentalLabels ? LABELS.rental : LABELS.standard;
   return (
@@ -164,6 +168,8 @@ export default function VehicleSection({
             />
           </div>
         )}
+
+        {condition}
       </div>
     </DetailingFormSection>
   );

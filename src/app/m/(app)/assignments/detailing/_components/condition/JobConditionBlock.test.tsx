@@ -1,0 +1,299 @@
+/** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiMark, ConditionsSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
+import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import type { DetailingCard } from '@/lib/mobile/types';
+import type { JobVoucherState } from '../../_lib/useJobVoucher';
+
+const m = vi.hoisted(() => ({
+  enabled: true,
+  initial: { kind: 'none' } as { kind: string; voucher?: unknown },
+  startImpl: vi.fn(),
+  conditions: new Map<string, unknown>(),
+  refresh: vi.fn(),
+}));
+
+vi.mock('@/lib/jobMarking/flag', () => ({ jobMarkingEnabled: () => m.enabled }));
+
+// A small stand-in for the real hook: same contract (state, start, startError),
+// no network. A resolved start makes the voucher ready, a rejected one keeps its reason.
+vi.mock('../../_lib/useJobVoucher', async () => {
+  const { useState } = await import('react');
+  return {
+    jobVoucherQueryKey: (jobId: string) => ['mobile-job-voucher', jobId],
+    useJobVoucher: () => {
+      const [state, setState] = useState(m.enabled ? m.initial : { kind: 'off' });
+      const [startError, setStartError] = useState('');
+      const start = async (voucherType: string) => {
+        setStartError('');
+        try {
+          const voucher = await m.startImpl(voucherType);
+          setState({ kind: 'ready', voucher });
+          return voucher;
+        } catch (err) {
+          setStartError((err as Error).message);
+          throw err;
+        }
+      };
+      return { state, start, starting: false, startError };
+    },
+  };
+});
+
+vi.mock('@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions', () => ({
+  useVoucherConditions: (voucherId: string) => ({
+    enabled: voucherId !== '',
+    loading: false,
+    error: false,
+    conditions: voucherId === '' ? new Map() : m.conditions,
+    prefill: new Map(),
+    drafts: new Map(),
+    confirms: new Map(),
+    refresh: m.refresh,
+  }),
+}));
+
+vi.mock('@/app/m/(app)/voucher-forms/_components/condition/SectionCondition', () => ({
+  default: (p: { voucherId: string; sectionKey: string; readOnly: boolean }) => (
+    <div data-testid="section-condition" data-voucher={p.voucherId} data-section={p.sectionKey} data-readonly={String(p.readOnly)} />
+  ),
+}));
+
+import JobConditionBlock from './JobConditionBlock';
+import VehicleSection from '../VehicleSection';
+import { EMPTY_FORM } from '../../_lib/formDefaults';
+
+const EXCHANGE: JobVoucherRef = { id: 5, voucherNo: 'VF-000005', voucherType: 'exchange-passenger', status: 'DRAFT' };
+
+const card = (over: Partial<DetailingCard> = {}): DetailingCard =>
+  ({
+    id: '77', vehicleNumber: 'SNB1234A', vehicleType: 'Sedan', replacementVehicle: null, replacementDecision: null,
+    status: 'IN_PROGRESS', isOpenRental: false, workshopPairs: [], ...over,
+  }) as unknown as DetailingCard;
+
+const mark = (id: string, status: ApiMark['status']): ApiMark => ({
+  id, view: 'LEFT', x: 0.5, y: 0.5, damageType: 'DENT', severity: 'MINOR', note: '', status,
+});
+
+function signedSection(sectionKey: string, marks: ApiMark[]): ConditionsSection {
+  return {
+    sectionKey, role: 'CHECK_IN', locked: true, baseline: null,
+    condition: {
+      id: 'c1', diagramType: 'CAR', vehicleNumber: 'SNB1234A', odometerKm: 1000, energy: 'FUEL', fuelEighths: 4,
+      batteryPct: null, remarks: '', capturedAt: null, lockedAt: '2026-11-20T10:00:00', marks,
+    },
+  };
+}
+
+let qc: QueryClient;
+function wrap(ui: ReactNode) {
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
+const block = (c: DetailingCard = card(), viewerOnly = false) =>
+  wrap(<JobConditionBlock card={c} ccrName="Tan Ah Kow" viewerOnly={viewerOnly} />);
+
+const chips = () => within(screen.getByRole('group', { name: 'Stage' })).getAllByRole('button');
+const pressed = () => chips().find((b) => b.getAttribute('aria-pressed') === 'true');
+const sheetCondition = async () => within(await screen.findByRole('dialog')).getByTestId('section-condition');
+
+beforeEach(() => {
+  m.enabled = true;
+  m.initial = { kind: 'none' } satisfies JobVoucherState;
+  m.conditions = new Map();
+  m.startImpl.mockResolvedValue(EXCHANGE);
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('JobConditionBlock', () => {
+  it('renders nothing with the flag off', () => {
+    m.enabled = false;
+    const { container } = block();
+    expect(container.textContent).toBe('');
+  });
+
+  it('shows one quiet line while the voucher is loading', () => {
+    m.initial = { kind: 'loading' };
+    block();
+    expect(screen.getByRole('status').textContent).toBe('Checking vehicle condition…');
+  });
+
+  it('a job without a replacement shows two stage chips, with one four', () => {
+    block();
+    expect(screen.getByRole('heading', { name: 'Vehicle condition' })).toBeTruthy();
+    expect(chips().map((b) => b.textContent)).toEqual(['Customer car · InNot recorded', 'Customer car · OutNot recorded']);
+    cleanup();
+    block(card({ replacementVehicle: 'SMC3685J', replacementDecision: 'NEEDED' }));
+    expect(chips()).toHaveLength(4);
+  });
+
+  it('the stage for now is selected — collection before return, return at READY_RETURN', () => {
+    block();
+    expect(pressed()?.textContent).toContain('Customer car · In');
+    cleanup();
+    block(card({ status: 'READY_RETURN' }));
+    expect(pressed()?.textContent).toContain('Customer car · Out');
+  });
+
+  it('a tapped chip becomes the selected stage', () => {
+    block();
+    fireEvent.click(chips()[1]);
+    expect(pressed()?.textContent).toContain('Customer car · Out');
+  });
+
+  it('Mark damage with no voucher starts one and opens the sheet', async () => {
+    block();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    const sheet = await sheetCondition();
+    expect(m.startImpl).toHaveBeenCalledWith('exchange-passenger');
+    expect(sheet.dataset.voucher).toBe('5');
+    expect(sheet.dataset.section).toBe('cust-in');
+    expect(sheet.dataset.readonly).toBe('false');
+    expect(within(screen.getByRole('dialog')).getByText('SNB1234A')).toBeTruthy();
+  });
+
+  it('a failed start shows the reason and Try again, and no sheet', async () => {
+    m.startImpl.mockRejectedValueOnce(new Error('Someone else is starting this just now. Try again.'));
+    block();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Someone else is starting this just now. Try again.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await sheetCondition();
+    expect(m.startImpl).toHaveBeenCalledTimes(2);
+    expect(m.startImpl).toHaveBeenLastCalledWith('exchange-passenger');
+  });
+
+  it('a rental job asks short or long term first', async () => {
+    m.startImpl.mockResolvedValue({ ...EXCHANGE, voucherType: 'rental-lt-passenger' });
+    block(card({ isOpenRental: true }));
+    expect(chips().map((b) => b.textContent)).toEqual(['Open rentalNot recorded', 'Close rentalNot recorded']);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    expect(m.startImpl).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Long-term' }));
+    expect((await sheetCondition()).dataset.section).toBe('open');
+    expect(m.startImpl).toHaveBeenCalledWith('rental-lt-passenger');
+  });
+
+  it('an unknown vehicle type asks Passenger or Commercial', async () => {
+    m.startImpl.mockResolvedValue({ ...EXCHANGE, voucherType: 'exchange-commercial' });
+    block(card({ vehicleType: null }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    expect(screen.getByRole('heading', { name: 'Passenger or commercial?' })).toBeTruthy();
+    expect(m.startImpl).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Commercial' }));
+    await sheetCondition();
+    expect(m.startImpl).toHaveBeenCalledWith('exchange-commercial');
+  });
+
+  it('a voucher that exists opens the sheet on the selected stage and links to the voucher', async () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    block();
+    expect(screen.getByRole('link', { name: 'Open voucher' }).getAttribute('href')).toBe('/m/voucher-forms/detail?id=5');
+    fireEvent.click(chips()[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    expect((await sheetCondition()).dataset.section).toBe('cust-out');
+    expect(m.startImpl).not.toHaveBeenCalled();
+  });
+
+  it('Done closes the sheet, refreshes the chips and returns focus to Mark damage', async () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    block();
+    const opener = screen.getByRole('button', { name: 'Mark damage' });
+    fireEvent.click(opener);
+    await sheetCondition();
+    const done = within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' });
+    // Focus lands on Done, not on a reading field (no keyboard popping up on open).
+    await waitFor(() => expect(document.activeElement).toBe(done));
+    fireEvent.click(done);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(m.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('Escape closes the sheet', async () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    block();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    await sheetCondition();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(m.refresh).toHaveBeenCalled();
+  });
+
+  it('the block is editable while the job form is read-only', async () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    const noMileage = { lastServiceKm: null, lastServiceDate: null, nextServiceKm: null, currentKm: null, required: false, onEnter: vi.fn() };
+    wrap(
+      <VehicleSection
+        form={EMPTY_FORM}
+        set={vi.fn()}
+        fieldErrors={{}}
+        locked
+        hideReplacement
+        rentalLabels={false}
+        mileage={noMileage}
+        view={{ status: 'locked', summary: null, defaultOpen: true }}
+        condition={<JobConditionBlock card={card()} ccrName="Tan Ah Kow" viewerOnly={false} />}
+      />,
+    );
+    expect(screen.getByText('Read only')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    expect((await sheetCondition()).dataset.readonly).toBe('false');
+  });
+
+  it('viewerOnly makes the sheet read-only', async () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    block(card(), true);
+    expect(screen.queryByRole('button', { name: 'Mark damage' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View marks' }));
+    expect((await sheetCondition()).dataset.readonly).toBe('true');
+  });
+
+  it('viewerOnly never starts a voucher', () => {
+    block(card(), true);
+    expect(screen.queryByRole('button', { name: 'Mark damage' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'View marks' })).toBeNull();
+  });
+
+  it("a signed stage's chip says Signed and its sheet is read-only", async () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    m.conditions = new Map([['cust-in', signedSection('cust-in', [mark('a', 'NEW'), mark('b', 'PRE_EXISTING'), mark('c', 'PRE_EXISTING')])]]);
+    block();
+    expect(pressed()?.textContent).toBe('Customer car · InSigned · 3 marks');
+    fireEvent.click(screen.getByRole('button', { name: 'View marks' }));
+    expect((await sheetCondition()).dataset.readonly).toBe('true');
+  });
+
+  it('an issued voucher opens read-only', async () => {
+    m.initial = { kind: 'ready', voucher: { ...EXCHANGE, status: 'ISSUED' } };
+    block();
+    fireEvent.click(screen.getByRole('button', { name: 'View marks' }));
+    expect((await sheetCondition()).dataset.readonly).toBe('true');
+  });
+
+  it('a voucher on another kind of form shows no chips, only the link', () => {
+    m.initial = { kind: 'ready', voucher: { ...EXCHANGE, voucherType: 'pre-open-check' } };
+    block();
+    expect(screen.queryByRole('group', { name: 'Stage' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark damage' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open voucher' })).toBeTruthy();
+  });
+
+  it('unreachable says so and Try again refetches the voucher', async () => {
+    m.initial = { kind: 'unreachable' };
+    block();
+    expect(screen.getByText('Could not load vehicle condition. Check your connection.')).toBeTruthy();
+    const invalidate = vi.spyOn(qc, 'invalidateQueries');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mobile-job-voucher', '77'] });
+  });
+});
