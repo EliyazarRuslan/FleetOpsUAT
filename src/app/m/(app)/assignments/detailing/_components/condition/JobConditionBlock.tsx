@@ -1,13 +1,11 @@
 'use client';
 
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
 import { currentStageKey, formKindOf, jobFormKind, jobStages, type JobFacts, type JobStage, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
-import { voucherFormRoute } from '@/lib/mobile/routes';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
 import VehicleClassQuestion from '@/app/m/(app)/voucher-forms/_components/VehicleClassQuestion';
@@ -15,7 +13,7 @@ import { useVoucherConditions, type VoucherConditions } from '@/app/m/(app)/vouc
 import { jobVoucherQueryKey, useJobVoucher } from '../../_lib/useJobVoucher';
 import { jobFactsOf } from './jobFacts';
 import { stageSummary } from './jobConditionSummary';
-import { RentalTermQuestion, StageChips } from './JobConditionParts';
+import { OpenVoucherLink, RentalTermQuestion, StageChips } from './JobConditionParts';
 import JobConditionSheet from './JobConditionSheet';
 import { useMarkingStart, type MarkingStart } from './useMarkingStart';
 
@@ -24,6 +22,8 @@ interface JobConditionBlockProps {
   ccrName: string;
   /** The caller is only viewing this job (not on it) — everything read-only. */
   viewerOnly: boolean;
+  /** Runs before Open voucher leaves the job form (the page saves it); false = stay. */
+  onBeforeLeave?: () => Promise<boolean>;
 }
 
 const REPLACEMENT_STAGES: ReadonlySet<string> = new Set(['repl-out', 'repl-in']);
@@ -67,7 +67,7 @@ function Unreachable({ headingId, onRetry }: { headingId: string; onRetry: () =>
  * of the form's required fields or lock — it stays usable after the job
  * form goes read-only, until the stage is signed.
  */
-export default function JobConditionBlock({ card, ccrName, viewerOnly }: JobConditionBlockProps): ReactNode {
+export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeLeave }: JobConditionBlockProps): ReactNode {
   const { state, start, starting, startError } = useJobVoucher(card, ccrName);
   const queryClient = useQueryClient();
   const headingId = useId();
@@ -129,6 +129,7 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly }: JobCond
         voucherId={voucher?.id ?? null}
         startError={startError}
         flow={flow}
+        onBeforeLeave={onBeforeLeave}
       />
       {sheetOpen && voucher && stage && spec && (
         <JobConditionSheet
@@ -154,10 +155,11 @@ interface MarkingActionsProps {
   voucherId: number | null;
   startError: string;
   flow: MarkingStart;
+  onBeforeLeave?: () => Promise<boolean>;
 }
 
 /** Mark damage / View marks, the Open voucher link, a failed start's reason and the start questions. */
-function MarkingActions({ opener, showButton, readOnly, starting, onPress, voucherId, startError, flow }: MarkingActionsProps) {
+function MarkingActions({ opener, showButton, readOnly, starting, onPress, voucherId, startError, flow, onBeforeLeave }: MarkingActionsProps) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -174,11 +176,7 @@ function MarkingActions({ opener, showButton, readOnly, starting, onPress, vouch
             {starting ? 'Starting…' : readOnly ? 'View marks' : 'Mark damage'}
           </Button>
         )}
-        {voucherId != null && (
-          <Link href={voucherFormRoute(voucherId)} className="interactive inline-flex min-h-11 items-center text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2">
-            Open voucher
-          </Link>
-        )}
+        {voucherId != null && <OpenVoucherLink voucherId={voucherId} onBeforeLeave={onBeforeLeave} />}
       </div>
       {startError && (
         <div className="flex flex-col gap-2">

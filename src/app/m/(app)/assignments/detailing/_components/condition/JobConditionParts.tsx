@@ -1,9 +1,11 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import type { JobStage } from '@/lib/jobMarking/jobVoucher';
+import { voucherFormRoute } from '@/lib/mobile/routes';
 import type { RentalFamilyId } from '@/lib/vehicleVouchers/families';
 import type { StageState, StageSummary } from './jobConditionSummary';
 
@@ -84,5 +86,49 @@ export function RentalTermQuestion({ busy, onPick }: { busy: boolean; onPick: (f
         ))}
       </div>
     </section>
+  );
+}
+
+interface OpenVoucherLinkProps {
+  voucherId: number;
+  /** Saves the job form first; resolves false to stay (its own error is shown). */
+  onBeforeLeave?: () => Promise<boolean>;
+}
+
+/**
+ * "Open voucher", styled as a link: leaves for the voucher editor only once
+ * the job form is saved, so nothing typed on the job is lost. One press at a
+ * time; busy while the save runs.
+ */
+export function OpenVoucherLink({ voucherId, onBeforeLeave }: OpenVoucherLinkProps) {
+  const router = useRouter();
+  const inFlight = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+
+  const open = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setLeaving(true);
+    try {
+      const saved = onBeforeLeave ? await onBeforeLeave() : true;
+      if (saved) router.push(voucherFormRoute(voucherId));
+    } catch (err) {
+      console.error('[job-marking] could not save the job before opening the voucher', err);
+    } finally {
+      inFlight.current = false;
+      setLeaving(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void open()}
+      aria-busy={leaving || undefined}
+      aria-disabled={leaving || undefined}
+      className="interactive inline-flex min-h-11 items-center text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 aria-disabled:opacity-60"
+    >
+      {leaving ? 'Saving job…' : 'Open voucher'}
+    </button>
   );
 }
