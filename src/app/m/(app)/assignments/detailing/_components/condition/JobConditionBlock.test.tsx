@@ -202,6 +202,15 @@ describe('JobConditionBlock', () => {
     expect(pressed()?.textContent).toContain('Customer car · Out');
   });
 
+  it('a Close Rental visit opens on the close stage, an Open Rental visit on the open stage', () => {
+    const visit = (scope: string) => [{ workshop: '', scope, seq: 1, mine: true, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }];
+    block(card({ isOpenRental: true, workshopPairs: visit('Close Rental') as never }));
+    expect(pressed()?.textContent).toContain('Close rental');
+    cleanup();
+    block(card({ isOpenRental: true, workshopPairs: visit('Open Rental') as never }));
+    expect(pressed()?.textContent).toContain('Open rental');
+  });
+
   it('a tapped chip becomes the selected stage', () => {
     block();
     fireEvent.click(chips()[1]);
