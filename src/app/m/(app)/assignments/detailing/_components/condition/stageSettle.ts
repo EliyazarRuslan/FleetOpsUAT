@@ -115,23 +115,29 @@ async function conditionsRead(qc: QueryClient, voucherId: string): Promise<boole
   return conditionsLoaded(qc, voucherId);
 }
 
+/**
+ * One go at a server copy read after this phone's last landed save: wait for
+ * the re-read that landing started — while it is on the wire, not paused
+ * offline (that may never settle) — else read the server directly. False =
+ * a save landed during the direct read and voided it. Throws when the read fails.
+ */
+async function bringCurrent(qc: QueryClient, voucherId: string): Promise<boolean> {
+  if (serverCopyCurrent(qc, voucherId)) return true;
+  await waitUntil(() => !conditionsOnTheWire(qc, voucherId), WAIT_MS);
+  if (serverCopyCurrent(qc, voucherId)) return true;
+  await readConditionsFresh(qc, voucherId);
+  return serverCopyCurrent(qc, voucherId);
+}
+
 /** The server copy in the cache is from after this phone's last landed save — waiting for, or making, that read. */
 async function serverCopyReady(qc: QueryClient, voucherId: string): Promise<boolean> {
-  // Twice at most: a save landing during the direct read voids it (readConditionsFresh), and its own re-read follows.
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (serverCopyCurrent(qc, voucherId)) return true;
-    // A save landed since the copy was read: wait for the re-read its landing
-    // started — while it is on the wire, not paused offline (that may never settle).
-    await waitUntil(() => !conditionsOnTheWire(qc, voucherId), WAIT_MS);
-    if (serverCopyCurrent(qc, voucherId)) return true;
-    try {
-      await readConditionsFresh(qc, voucherId);
-    } catch (err) {
-      console.error('[job-marking] could not read back the saved stage', err);
-      return false;
-    }
+  try {
+    // Twice at most: a voided direct read is followed by the landing's own re-read.
+    return (await bringCurrent(qc, voucherId)) || (await bringCurrent(qc, voucherId));
+  } catch (err) {
+    console.error('[job-marking] could not read back the saved stage', err);
+    return false;
   }
-  return serverCopyCurrent(qc, voucherId);
 }
 
 /**
