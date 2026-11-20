@@ -21,7 +21,15 @@ export interface JobFacts {
   replacementDecision: string | null;
   status: string | null;
   /** The caller's current visit, from workshopPairs (mine && !completed && !unsuccessful), or null. */
-  visit: { collected: boolean; delivered: boolean; returned: boolean } | null;
+  visit: JobVisit | null;
+}
+
+export interface JobVisit {
+  collected: boolean;
+  delivered: boolean;
+  returned: boolean;
+  /** The visit's rental leg: an Open Rental delivery, a Close Rental collection, or neither. */
+  rentalLeg: 'open' | 'close' | null;
 }
 
 /** The job's voucher as the phone needs it. Shared by the server route and the client hook. */
@@ -91,9 +99,14 @@ export function jobStages(kind: JobFormKind, job: JobFacts): JobStage[] {
   return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_KEYS.has(s.sectionKey));
 }
 
-/** The first stage of the moment the job is at: return once ready/returned, else collection. */
+/**
+ * The first stage of the moment the job is at: return once ready/returned,
+ * else collection. A rental job's Close Rental visit takes the vehicle back,
+ * so it is at the return moment (the close stage) from its start.
+ */
 export function currentStageKey(stages: readonly JobStage[], job: JobFacts): string | null {
-  const atReturn = job.status === 'READY_RETURN' || job.visit?.returned === true;
+  const closingRental = jobFormKind(job) === 'rental' && job.visit?.rentalLeg === 'close';
+  const atReturn = closingRental || job.status === 'READY_RETURN' || job.visit?.returned === true;
   const moment = atReturn ? 'return' : 'collection';
   return stages.find((s) => s.moment === moment)?.sectionKey ?? null;
 }

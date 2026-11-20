@@ -107,11 +107,11 @@ describe('currentStageKey', () => {
     expect(currentStageKey([], job())).toBeNull();
   });
   it('is the first collection stage before return', () => {
-    const visit = { collected: false, delivered: false, returned: false };
+    const visit = { collected: false, delivered: false, returned: false, rentalLeg: null };
     expect(currentStageKey(stages, job({ visit }))).toBe('cust-in');
   });
   it('is the first return stage once returned', () => {
-    const visit = { collected: true, delivered: true, returned: true };
+    const visit = { collected: true, delivered: true, returned: true, rentalLeg: null };
     expect(currentStageKey(stages, job({ visit }))).toBe('cust-out');
   });
   it('is the return stage when the job is READY_RETURN', () => {
@@ -119,5 +119,23 @@ describe('currentStageKey', () => {
   });
   it('treats a missing visit as collection otherwise', () => {
     expect(currentStageKey(stages, job({ visit: null }))).toBe('cust-in');
+  });
+
+  describe('a rental job', () => {
+    const rental = (rentalLeg: 'open' | 'close' | null) =>
+      job({ isOpenRental: true, visit: { collected: false, delivered: false, returned: false, rentalLeg } });
+    const rentalStages = jobStages('rental', rental(null));
+
+    it('a Close Rental visit is on the close stage from its start', () => {
+      expect(currentStageKey(rentalStages, rental('close'))).toBe('close');
+    });
+    it('an Open Rental visit (and one with no rental leg) is on the open stage', () => {
+      expect(currentStageKey(rentalStages, rental('open'))).toBe('open');
+      expect(currentStageKey(rentalStages, rental(null))).toBe('open');
+    });
+    it('the close leg only counts on a rental job', () => {
+      const visit = { collected: false, delivered: false, returned: false, rentalLeg: 'close' as const };
+      expect(currentStageKey(stages, job({ replacementVehicle: 'SGX1234A', visit }))).toBe('cust-in');
+    });
   });
 });
