@@ -33,6 +33,10 @@ describe('MAXIMO_SYNC_DDL', () => {
     }
   });
 
+  it('carries no dynamic SQL (the keyword scan above strips string literals)', () => {
+    for (const s of MAXIMO_SYNC_DDL) expect(s).not.toMatch(/\bEXEC(UTE)?\b|\bsp_executesql\b/i);
+  });
+
   it('uses SGT wall time, never UTC', () => {
     for (const s of MAXIMO_SYNC_DDL) expect(s).not.toContain('SYSUTCDATETIME');
     expect(find('CREATE TABLE fc_maximo_work_orders')).toContain('DEFAULT GETDATE()');
