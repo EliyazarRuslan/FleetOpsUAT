@@ -1,0 +1,118 @@
+'use client';
+
+import { useCallback, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isOfflineError, mobileApi, MobileApiError } from '@/lib/mobile/client';
+import type { DetailingCard } from '@/lib/mobile/types';
+import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
+import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import type { VehicleVoucherForm, VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { buildInitialFormData, findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
+
+export type JobVoucherState =
+  | { kind: 'off' }
+  | { kind: 'loading' }
+  | { kind: 'none' }
+  | { kind: 'ready'; voucher: JobVoucherRef }
+  | { kind: 'unreachable' };
+
+export interface UseJobVoucher {
+  state: JobVoucherState;
+  /** Find or create. Resolves with the voucher, or rejects with a message fit to show. */
+  start: (voucherType: VoucherTypeId) => Promise<JobVoucherRef>;
+  starting: boolean;
+  /** Plain-words reason the last start failed, or ''. */
+  startError: string;
+}
+
+const OFFLINE_MESSAGE = 'Connect to start marking for this job. After that it works offline.';
+const BUSY_MESSAGE = 'Someone else is starting this just now. Try again.';
+const UNKNOWN_FORM_MESSAGE = 'This form is not available. Ask the office.';
+const GENERIC_MESSAGE = 'Could not start marking. Try again.';
+
+export const jobVoucherQueryKey = (jobId: string): readonly unknown[] => ['mobile-job-voucher', jobId];
+
+const voucherUrl = (jobId: string) => `/api/mobile/assignments/${encodeURIComponent(jobId)}/voucher`;
+
+function toRef(form: VehicleVoucherForm): JobVoucherRef {
+  return { id: form.id, voucherNo: form.voucherNo, voucherType: form.voucherType, status: form.status };
+}
+
+/** Plain-words reason a start failed. Logs anything that is not an expected failure. */
+function startFailure(err: unknown): string {
+  if (isOfflineError(err)) return OFFLINE_MESSAGE;
+  if (err instanceof MobileApiError) return err.code === 'BUSY' ? BUSY_MESSAGE : err.message;
+  console.error('[job-voucher] start failed', err);
+  return GENERIC_MESSAGE;
+}
+
+function stateOf(enabled: boolean, query: { data?: JobVoucherRef | null; isError: boolean }): JobVoucherState {
+  if (!enabled) return { kind: 'off' };
+  if (query.data) return { kind: 'ready', voucher: query.data };
+  if (query.data === null) return { kind: 'none' };
+  return query.isError ? { kind: 'unreachable' } : { kind: 'loading' };
+}
+
+/** The job's voucher (marking is drawn on it), and the first-tap find-or-create. */
+export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJobVoucher {
+  const queryClient = useQueryClient();
+  const enabled = jobMarkingEnabled();
+  const jobId = card?.id ?? '';
+  const inFlight = useRef<Promise<JobVoucherRef> | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
+
+  const query = useQuery({
+    queryKey: jobVoucherQueryKey(jobId),
+    enabled: enabled && !!card,
+    queryFn: async (): Promise<JobVoucherRef | null> => {
+      try {
+        const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(voucherUrl(jobId));
+        return res.voucher;
+      } catch (err) {
+        if (err instanceof MobileApiError && err.status === 404) return null;
+        throw err;
+      }
+    },
+  });
+
+  const run = useCallback(
+    async (voucherType: VoucherTypeId): Promise<JobVoucherRef> => {
+      const template = findVoucherTemplate(voucherType);
+      if (!card || !template) throw new Error(UNKNOWN_FORM_MESSAGE);
+      const res = await mobileApi.post<{ voucher: VehicleVoucherForm; created: boolean }>(voucherUrl(card.id), {
+        voucherType: template.id,
+        ...(card.vehicleNumber ? { vehicleNumber: card.vehicleNumber } : {}),
+        ...(card.company ? { company: card.company } : {}),
+        formData: buildInitialFormData(template, card, ccrName),
+      });
+      const ref = toRef(res.voucher);
+      queryClient.setQueryData(jobVoucherQueryKey(card.id), ref);
+      return ref;
+    },
+    [card, ccrName, queryClient],
+  );
+
+  const start = useCallback(
+    (voucherType: VoucherTypeId): Promise<JobVoucherRef> => {
+      if (inFlight.current) return inFlight.current;
+      setStartError('');
+      setStarting(true);
+      const attempt = run(voucherType)
+        .catch((err: unknown) => {
+          const message = err instanceof Error && err.message === UNKNOWN_FORM_MESSAGE ? UNKNOWN_FORM_MESSAGE : startFailure(err);
+          setStartError(message);
+          throw new Error(message, { cause: err });
+        })
+        .finally(() => {
+          inFlight.current = null;
+          setStarting(false);
+        });
+      inFlight.current = attempt;
+      return attempt;
+    },
+    [run],
+  );
+
+  return { state: stateOf(enabled, query), start, starting, startError };
+}
