@@ -164,6 +164,14 @@ describe('usePreOpenStatus', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/pre-open/status?plate=SBA1234A');
   });
 
+  it('flag on, with the job the hint sits on: the job id goes to the server', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+    const fetchMock = stubFetch(200, { success: true, data: BLOCKED });
+    const { result } = renderHook(() => usePreOpenStatus('SBA1234A', 'jab12'), { wrapper });
+    await waitFor(() => expect(result.current).toEqual(BLOCKED));
+    expect(fetchMock).toHaveBeenCalledWith('/api/pre-open/status?plate=SBA1234A&jobId=jab12');
+  });
+
   it('flag on: a clear state is no hint', async () => {
     vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
     const fetchMock = stubFetch(200, { success: true, data: { ...BLOCKED, kind: 'VALID', status: 'QC_PASSED', mode: null } });

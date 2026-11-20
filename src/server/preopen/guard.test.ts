@@ -531,6 +531,21 @@ describe('preOpenStatus (UI hint)', () => {
     expect(stateQueries()[0].sql).not.toContain('@jobId');
   });
 
+  it('with the job the hint sits on: a check that job already consumed reads as the same hand-over, not used', async () => {
+    m.resolveHandoffDetailingJob.mockResolvedValue('cdet9');
+    m.verifyHandoverJob.mockResolvedValue('cdet9');
+    m.rows = [row({ status: 'CONSUMED', consumed_at: new Date(), consumed_ref: 'job:cdet9' })];
+    expect(await preOpenStatus('SBA1234A', 'jab12')).toMatchObject({ kind: 'SAME_HANDOVER', mode: null });
+    expect(m.resolveHandoffDetailingJob).toHaveBeenCalledWith('jab12', 'SBA1234A');
+    expect(m.getEnumSetting).not.toHaveBeenCalled();
+  });
+
+  it('a job that does not verify for the plate counts for nothing: the consumed check reads used', async () => {
+    m.resolveHandoffDetailingJob.mockResolvedValue(null);
+    m.rows = [row({ status: 'CONSUMED', consumed_at: new Date(), consumed_ref: 'job:cdet9' })];
+    expect(await preOpenStatus('SBA1234A', 'someone-elses')).toMatchObject({ kind: 'USED' });
+  });
+
   it('a state that is not clear carries the enforcement mode', async () => {
     m.rows = [IN_PREP];
     m.getEnumSetting.mockResolvedValue('block');

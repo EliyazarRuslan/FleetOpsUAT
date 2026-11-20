@@ -77,7 +77,7 @@ const PLATE_EVENTS = `
         WHERE UPPER(REPLACE(REPLACE(COALESCE(v.vehicle_number, re.asset_id),' ',''),'-','')) = @plate`;
 
 // Timestamps: rental_events.created_at and consumed_at are SQL GETDATE();
-// qc_signed_at is the app clock at sign-off. submitted_at is NOT the
+// so is qc_signed_at (qc.ts writePass). submitted_at is NOT the
 // inspection: it is the voucher's signed_at, the server GETDATE() when the
 // generate ran (finalizeVoucher), which an offline phone may sync hours later.
 // The inspection time is the bodywork condition's captured_at (the phone clock
@@ -235,12 +235,16 @@ export async function guardMobilePreOpen(plate: string | null, opts: PreOpenGuar
 export type PreOpenStatus = PreopenState & { mode: EnforcementMode | null };
 
 /**
- * UI hint for GET /api/pre-open/status: same evaluation as the guard, no job key.
+ * UI hint for GET /api/pre-open/status: same evaluation as the guard.
+ * `handoffJobId` is the web Open Rentals job the hint is shown on; it is
+ * resolved and verified exactly as the check-out does, so a check that this
+ * very job already consumed (the CCR tapped Delivered first) reads as the same
+ * hand-over instead of "already used". Without it no job key is honoured.
  * null = nothing applies (flag off, schema absent, no plate). The enforcement
  * setting is read only when the state is not clear (mode null otherwise).
  */
-export async function preOpenStatus(plate: string): Promise<PreOpenStatus | null> {
-  const e = await evaluate(plate, {});
+export async function preOpenStatus(plate: string, handoffJobId: string | null = null): Promise<PreOpenStatus | null> {
+  const e = await evaluate(plate, handoffJobId ? { handoffJobId } : {});
   if (!e) return null;
   const mode = isPreopenClear(e.state.kind) ? null : await getEnumSetting('preopen.enforcement');
   return { ...e.state, mode };

@@ -105,9 +105,19 @@ describe('GET /api/pre-open/status', () => {
   it('returns the state and mode for the normalised plate, no-store', async () => {
     const res = await GET(req(' sba 1234a '));
     expect(res.status).toBe(200);
-    expect(m.status).toHaveBeenCalledWith('SBA1234A');
+    expect(m.status).toHaveBeenCalledWith('SBA1234A', null);
     expect(await res.json()).toEqual({ success: true, data: STATE });
     expect(res.headers.get('cache-control')).toContain('no-store');
+  });
+
+  it('passes the Open Rentals job the hint sits on; a malformed one is 400 with no lookup', async () => {
+    const withJob = (jobId: string) => new NextRequest(`http://localhost/api/pre-open/status?plate=SBA1234A&jobId=${encodeURIComponent(jobId)}`);
+    expect((await GET(withJob(' jab12 '))).status).toBe(200);
+    expect(m.status).toHaveBeenCalledWith('SBA1234A', 'jab12');
+    m.status.mockClear();
+    expect((await GET(withJob(''))).status).toBe(400);
+    expect((await GET(withJob('x'.repeat(101)))).status).toBe(400);
+    expect(m.status).not.toHaveBeenCalled();
   });
 
   it('404 when nothing applies any more (flag or schema flipped mid-request)', async () => {

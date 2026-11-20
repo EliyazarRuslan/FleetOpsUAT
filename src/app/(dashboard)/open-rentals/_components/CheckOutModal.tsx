@@ -75,7 +75,7 @@ export default function CheckOutModal({
   const { value, setValue, reset } = useRentalEventForm();
   const accidentHold = useAccidentHold(open ? vehicleNumber : null);
   const holdFlow = useHoldOverride();
-  const preOpen = usePreOpenStatus(open ? vehicleNumber : null);
+  const preOpen = usePreOpenStatus(open ? vehicleNumber : null, preOpenJobId ?? null);
   const preOpenFlow = usePreOpenOverride();
 
   // Reset on every close path (Cancel, X, Escape, success) — no effect needed.
