@@ -32,6 +32,13 @@ const GENERIC_MESSAGE = 'Could not start marking. Try again.';
 
 export const jobVoucherQueryKey = (jobId: string): readonly unknown[] => ['mobile-job-voucher', jobId];
 
+/**
+ * GET 404: marking is off on the server, or the caller is not on this job.
+ * Kept as a settled value (not an error) so it never retries or refetch-loops.
+ */
+const NOT_FOR_CALLER = 'not-for-caller' as const;
+type VoucherLookup = JobVoucherRef | null | typeof NOT_FOR_CALLER;
+
 const voucherUrl = (jobId: string) => `/api/mobile/assignments/${encodeURIComponent(jobId)}/voucher`;
 
 function toRef(form: VehicleVoucherForm): JobVoucherRef {
@@ -46,8 +53,8 @@ function startFailure(err: unknown): string {
   return GENERIC_MESSAGE;
 }
 
-function stateOf(enabled: boolean, query: { data?: JobVoucherRef | null; isError: boolean }): JobVoucherState {
-  if (!enabled) return { kind: 'off' };
+function stateOf(enabled: boolean, query: { data?: VoucherLookup; isError: boolean }): JobVoucherState {
+  if (!enabled || query.data === NOT_FOR_CALLER) return { kind: 'off' };
   if (query.data) return { kind: 'ready', voucher: query.data };
   if (query.data === null) return { kind: 'none' };
   return query.isError ? { kind: 'unreachable' } : { kind: 'loading' };
@@ -65,12 +72,12 @@ export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJ
   const query = useQuery({
     queryKey: jobVoucherQueryKey(jobId),
     enabled: enabled && !!card,
-    queryFn: async (): Promise<JobVoucherRef | null> => {
+    queryFn: async (): Promise<VoucherLookup> => {
       try {
         const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(voucherUrl(jobId));
         return res.voucher;
       } catch (err) {
-        if (err instanceof MobileApiError && err.status === 404) return null;
+        if (err instanceof MobileApiError && err.status === 404) return NOT_FOR_CALLER;
         throw err;
       }
     },
