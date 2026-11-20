@@ -18,6 +18,8 @@ interface VoucherEditorHeaderProps {
   /** Queued writes of this voucher (signs, PNGs, issue, drafts) still to sync. */
   waitingCount?: number;
   onBack: () => void;
+  /** Called before the rail scrolls to a section, so a section on another tab can be brought on screen. */
+  onJump?: (sectionKey: string) => void;
 }
 
 /** "Waiting to sync (n)" — offline signs/issue held on this phone. */
@@ -70,10 +72,15 @@ export default function VoucherEditorHeader({
   savedOffline = false,
   waitingCount = 0,
   onBack,
+  onJump,
 }: VoucherEditorHeaderProps) {
   const jump = (key: string) => {
+    onJump?.(key);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById(sectionAnchorId(key))?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    // Next frame: a tab switch has to put the section on screen first.
+    requestAnimationFrame(() => {
+      document.getElementById(sectionAnchorId(key))?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    });
   };
 
   return (

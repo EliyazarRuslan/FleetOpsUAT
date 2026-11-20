@@ -187,6 +187,7 @@ const exchangeDetails = (): VoucherSection => ({
   title: 'Details',
   fields: [
     textField('companyName', 'Company', { prefill: 'company', required: true }),
+    textField('userName', 'User’s name', { prefill: 'userName' }),
     textField('agreementNo', 'Agreement no.', { prefill: 'agreementNo' }),
     textField('jobCard', 'Job card', { prefill: 'jobCard' }),
     textField('driverContact', 'Driver / contact', { prefill: 'contactNumber' }),
