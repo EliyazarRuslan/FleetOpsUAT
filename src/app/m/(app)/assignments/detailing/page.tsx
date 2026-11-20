@@ -665,10 +665,12 @@ export default function DetailingFormPage() {
 
   // Mid-job save: jobs that can't be completed today — persist the remarks
   // back to fc_detailing_jobs so the Command Center planner reflects them.
-  async function handleSave() {
-    if (jobLockedForMe || saving || submitting) return;
+  // Resolves whether the job is saved (a queued save counts) — Open voucher waits on it.
+  async function handleSave(): Promise<boolean> {
+    if (jobLockedForMe) return true;
+    if (saving || submitting) return false;
     const typedKm = checkTypedMileage();
-    if (!typedKm.ok) return;
+    if (!typedKm.ok) return false;
     setSubmitError('');
     setSaving(true);
     try {
@@ -695,16 +697,18 @@ export default function DetailingFormPage() {
       checklist.commitChecklistUploads(checklistUploaded);
       if (saveOutcome.status === 'queued') {
         flashOffline();
-        return;
+        return true;
       }
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
+      return true;
     } catch (err) {
       // 409 = the job (or our part of it) finished while the form was open.
       // Lock rather than invite a retry that can never succeed.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
       mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Save failed. Please try again.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -916,7 +920,15 @@ export default function DetailingFormPage() {
           vehicle={{
             mileage: { ...mileage.info(notStarted, mileageTyped), required: view.readingNeeded, onEnter: mileage.openSheet, editable: mileageTyped ? mileage.editable() : undefined },
             // Live pairs, so "the stage for now" follows Collected / Return this session.
-            condition: jobCard && <JobConditionBlock card={{ ...jobCard, workshopPairs }} ccrName={mobileUser?.fullName ?? ''} viewerOnly={jobFlags.viewerOnly} />,
+            // Open voucher saves the job first; read-only fields have nothing to save.
+            condition: jobCard && (
+              <JobConditionBlock
+                card={{ ...jobCard, workshopPairs }}
+                ccrName={mobileUser?.fullName ?? ''}
+                viewerOnly={jobFlags.viewerOnly}
+                onBeforeLeave={async () => fieldsLocked || handleSave()}
+              />
+            ),
           }}
           claim={{ eligibility: claimEligibility }}
           expenses={expenses}

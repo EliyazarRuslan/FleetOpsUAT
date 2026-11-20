@@ -14,7 +14,10 @@ const m = vi.hoisted(() => ({
   startImpl: vi.fn(),
   conditions: new Map<string, unknown>(),
   refresh: vi.fn(),
+  push: vi.fn(),
 }));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }));
 
 vi.mock('@/lib/jobMarking/flag', () => ({ jobMarkingEnabled: () => m.enabled }));
 
@@ -93,8 +96,8 @@ function wrap(ui: ReactNode) {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
-const block = (c: DetailingCard = card(), viewerOnly = false) =>
-  wrap(<JobConditionBlock card={c} ccrName="Tan Ah Kow" viewerOnly={viewerOnly} />);
+const block = (c: DetailingCard = card(), viewerOnly = false, onBeforeLeave?: () => Promise<boolean>) =>
+  wrap(<JobConditionBlock card={c} ccrName="Tan Ah Kow" viewerOnly={viewerOnly} onBeforeLeave={onBeforeLeave} />);
 
 const chips = () => within(screen.getByRole('group', { name: 'Stage' })).getAllByRole('button');
 const pressed = () => chips().find((b) => b.getAttribute('aria-pressed') === 'true');
@@ -114,6 +117,13 @@ afterEach(() => {
 describe('JobConditionBlock', () => {
   it('renders nothing with the flag off', () => {
     m.enabled = false;
+    const { container } = block();
+    expect(container.textContent).toBe('');
+  });
+
+  it('renders nothing when the caller is not on the job (voucher GET 404)', () => {
+    // The hook reads that 404 as `off` (see useJobVoucher.test); the flag itself is on.
+    m.initial = { kind: 'off' };
     const { container } = block();
     expect(container.textContent).toBe('');
   });
@@ -195,7 +205,6 @@ describe('JobConditionBlock', () => {
   it('a voucher that exists opens the sheet on the selected stage and links to the voucher', async () => {
     m.initial = { kind: 'ready', voucher: EXCHANGE };
     block();
-    expect(screen.getByRole('link', { name: 'Open voucher' }).getAttribute('href')).toBe('/m/voucher-forms/detail?id=5');
     fireEvent.click(chips()[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
     expect((await sheetCondition()).dataset.section).toBe('cust-out');
@@ -283,7 +292,7 @@ describe('JobConditionBlock', () => {
     block();
     expect(screen.queryByRole('group', { name: 'Stage' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Mark damage' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Open voucher' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open voucher' })).toBeTruthy();
   });
 
   it('unreachable says so and Try again refetches the voucher', async () => {
@@ -295,5 +304,50 @@ describe('JobConditionBlock', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mobile-job-voucher', '77'] });
+  });
+
+  describe('Open voucher', () => {
+    function deferred() {
+      let resolve: (ok: boolean) => void = () => {};
+      const promise = new Promise<boolean>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    }
+
+    beforeEach(() => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+    });
+
+    it('Open voucher waits for the job form to save, then opens the voucher', async () => {
+      const save = deferred();
+      const onBeforeLeave = vi.fn(() => save.promise);
+      block(card(), false, onBeforeLeave);
+      fireEvent.click(screen.getByRole('button', { name: 'Open voucher' }));
+      const busy = screen.getByRole('button', { name: 'Saving job…' });
+      expect(busy.getAttribute('aria-busy')).toBe('true');
+      fireEvent.click(busy);
+      expect(onBeforeLeave).toHaveBeenCalledTimes(1);
+      expect(m.push).not.toHaveBeenCalled();
+      await act(async () => save.resolve(true));
+      expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5');
+    });
+
+    it('a failed save keeps the driver on the job form', async () => {
+      const onBeforeLeave = vi.fn(async () => false);
+      block(card(), false, onBeforeLeave);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Open voucher' }));
+      });
+      expect(onBeforeLeave).toHaveBeenCalledTimes(1);
+      expect(m.push).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Open voucher' }).getAttribute('aria-busy')).toBeNull();
+    });
+
+    it('with no leave handler it opens the voucher straight away', () => {
+      block();
+      fireEvent.click(screen.getByRole('button', { name: 'Open voucher' }));
+      expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5');
+    });
   });
 });
