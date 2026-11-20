@@ -138,7 +138,7 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
         <StageChips
           stages={stages}
           selectedKey={stage?.sectionKey ?? null}
-          summaryOf={(key) => stageSummary(data.conditions.get(key) ?? null)}
+          summaryOf={(key) => stageSummary(data.conditions.get(key) ?? null, data.drafts.get(key) ?? null)}
           onSelect={setChosenKey}
         />
       )}
@@ -224,9 +224,9 @@ function MarkingActions({ opener, showButton, readOnly, starting, onPress, nothi
             ref={opener}
             type="button"
             variant={readOnly ? 'command' : 'primary'}
-            aria-disabled={starting || undefined}
+            aria-disabled={starting || nothingNew.busy || undefined}
             onClick={() => {
-              if (!starting) onPress();
+              if (!starting && !nothingNew.busy) onPress();
             }}
           >
             {starting ? 'Starting…' : readOnly ? 'View marks' : 'Mark damage'}

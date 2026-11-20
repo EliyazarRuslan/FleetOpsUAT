@@ -502,11 +502,17 @@ describe('JobConditionBlock', () => {
 
     it('a queued save reads as saved on this phone', async () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
-      m.save.mockResolvedValue({ status: 'queued' });
+      // Queued: the server has nothing yet; the phone keeps the payload as a draft.
+      m.save.mockImplementation(async (_voucherId: string, sectionKey: string, payload: unknown) => {
+        m.drafts = new Map([[sectionKey, { savedAt: 1, payload }]]);
+        return { status: 'queued' };
+      });
       block();
       fireEvent.click(noNewDamage());
       const note = await screen.findByText('Saved on this phone — it sends when you are back online.');
       expect(note.closest('[role="status"]')).toBeTruthy();
+      expect(pressed()?.textContent).toBe('Customer car · InNo new damage · on this phone');
+      expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
       expect(m.saveConfirm).toHaveBeenCalledWith('5', 'cust-in', { odometerKm: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null });
     });
 
@@ -520,13 +526,23 @@ describe('JobConditionBlock', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('a conflict opens the sheet', async () => {
+    it('No new damage never adopts another phone\'s record', async () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
-      m.save.mockResolvedValue({ status: 'conflict', code: 'VALIDATION' });
+      block();
+      fireEvent.click(noNewDamage());
+      await waitFor(() => expect(m.save).toHaveBeenCalled());
+      expect(m.save.mock.calls[0][3]).toEqual({ adoptExistingId: false });
+    });
+
+    it('a conflict saves nothing more and opens the sheet', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      m.save.mockResolvedValue({ status: 'conflict', code: 'ID_CONFLICT' });
       block();
       fireEvent.click(noNewDamage());
       expect((await sheetCondition()).dataset.section).toBe('cust-in');
+      expect(m.save).toHaveBeenCalledTimes(1);
       expect(m.saveConfirm).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Saved/)).toBeNull();
     });
 
     it('a stage recorded on another phone meanwhile is left alone', async () => {
@@ -541,6 +557,23 @@ describe('JobConditionBlock', () => {
       fireEvent.click(noNewDamage());
       expect((await sheetCondition()).dataset.section).toBe('cust-in');
       expect(m.save).not.toHaveBeenCalled();
+    });
+
+    it('Mark damage waits while No new damage saves', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      let finish: (v: unknown) => void = () => {};
+      m.save.mockImplementation(() => new Promise((r) => { finish = r; }));
+      block();
+      fireEvent.click(noNewDamage());
+      await screen.findByRole('button', { name: 'Saving…' });
+      const markDamage = screen.getByRole('button', { name: 'Mark damage' });
+      expect(markDamage.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(markDamage);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await act(async () => finish({ status: 'queued' }));
+      expect(markDamage.getAttribute('aria-disabled')).toBeNull();
+      fireEvent.click(markDamage);
+      await sheetCondition();
     });
 
     it('one press at a time', async () => {

@@ -86,7 +86,9 @@ async function record(qc: QueryClient, voucher: JobVoucherRef, sectionKey: strin
   const conditionId = getStableClientId(conditionClientIdScope(voucherId, sectionKey));
   const payload = noNewDamagePayload({ conditionId, section: stage.section, prefill: stage.prefill, draft: null, now: new Date() });
   if (!payload) return 'open';
-  const result = await saveConditionOrQueue(voucherId, sectionKey, payload);
+  // Never adopt another phone's record on ID_CONFLICT: this save carries no new marks
+  // and would drop the marks that phone recorded. The conflict opens the sheet instead.
+  const result = await saveConditionOrQueue(voucherId, sectionKey, payload, { adoptExistingId: false });
   if (result.status === 'saved' || result.status === 'queued') await saveReadingsConfirm(voucherId, sectionKey, readingsOf(payload));
   return result.status;
 }
