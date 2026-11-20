@@ -59,4 +59,31 @@ describe('VehicleSection', () => {
     // Highlighted for assistive tech too, not only by the red border.
     expect(cur.getAttribute('aria-invalid')).toBe('true');
   });
+
+  describe('the vehicle condition line under the closed header', () => {
+    const closed = { status: 'complete' as const, summary: 'SNN8731G · Altis', defaultOpen: false };
+    const section = (conditionPeek?: string | null) =>
+      render(<VehicleSection form={form} set={vi.fn()} fieldErrors={{}} hideReplacement rentalLabels={false} locked={false} mileage={NO_MILEAGE} view={closed} conditionPeek={conditionPeek} />);
+
+    it('shows one quiet line while the section is closed, and leaves its status, summary and open state alone', () => {
+      section('Vehicle condition · 3 marks · 1 new');
+      const toggle = screen.getByRole('button', { name: /Vehicle/ });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.textContent).toContain('SNN8731G · Altis');
+      expect(toggle.textContent).not.toContain('Vehicle condition');
+      expect(screen.getByText('Vehicle condition · 3 marks · 1 new').tagName).toBe('P');
+      // Open: the block itself is on screen, the line is gone.
+      fireEvent.click(toggle);
+      expect(screen.queryByText('Vehicle condition · 3 marks · 1 new')).toBeNull();
+    });
+
+    it('adds nothing at all without a line (flag off, or not on the job)', () => {
+      const withNothing = section(null).container.innerHTML;
+      cleanup();
+      const before = render(<VehicleSection form={form} set={vi.fn()} fieldErrors={{}} hideReplacement rentalLabels={false} locked={false} mileage={NO_MILEAGE} view={closed} />).container.innerHTML;
+      // Same markup, but for the ids React generates.
+      const plain = (html: string) => html.replace(/_r_\w+_/g, 'id');
+      expect(plain(withNothing)).toBe(plain(before));
+    });
+  });
 });

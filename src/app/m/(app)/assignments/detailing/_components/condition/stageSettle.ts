@@ -17,17 +17,12 @@ import type { QueryClient } from '@tanstack/react-query';
 import { isInFlight, listQueued } from '@/lib/offline/queue';
 import { conditionQueueId, type ConditionPayload } from '@/lib/offline/vehicleCondition';
 import type { LocalDraft } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
-import { conditionsQueryKey, draftsQueryPrefix } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
-import { isLoose, readConditionsFresh, rereadDrafts, serverMovedOn, serverCopyCurrent, setLoose } from './conditionQueries';
+import { conditionsQueryKey } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
+import { isLoose, phoneDraftInCache, readConditionsFresh, rereadDrafts, serverMovedOn, serverCopyCurrent, setLoose } from './conditionQueries';
 
 /** Longest a press waits on a save or a read still on the wire before it gives up (the driver can press again). */
 const WAIT_MS = 15_000;
 const POLL_MS = 100;
-
-/** The part of the drafts read (useVoucherConditions) this module looks at. */
-interface DraftsRead {
-  drafts?: readonly (readonly [string, LocalDraft])[];
-}
 
 export type StageStart =
   /** Open the sheet. `queuedCopy` = the stage's latest state is a queued save with no phone draft left. */
@@ -49,11 +44,8 @@ function waitUntil(done: () => boolean, timeoutMs: number): Promise<boolean> {
   });
 }
 
-function hasPhoneDraft(qc: QueryClient, voucherId: string, sectionKey: string): boolean {
-  return qc
-    .getQueriesData<DraftsRead>({ queryKey: draftsQueryPrefix(voucherId) })
-    .some(([, read]) => read?.drafts?.some(([key]) => key === sectionKey) ?? false);
-}
+const hasPhoneDraft = (qc: QueryClient, voucherId: string, sectionKey: string): boolean =>
+  phoneDraftInCache(qc, voucherId, sectionKey) !== null;
 
 /** The stage's queued save, as a draft. Never throws: an unreadable queue reads as nothing queued. */
 async function queuedCopyOf(queueId: string): Promise<LocalDraft | null> {
