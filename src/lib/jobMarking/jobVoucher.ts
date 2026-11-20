@@ -92,11 +92,12 @@ const RENTAL_STAGES: readonly JobStage[] = [
   { sectionKey: RENTAL_CLOSE, label: 'Close rental', moment: 'return' },
 ];
 
-const REPLACEMENT_KEYS: ReadonlySet<string> = new Set([REPL_OUT, REPL_IN]);
+/** The exchange form's replacement-vehicle stages. */
+export const REPLACEMENT_STAGE_KEYS: ReadonlySet<string> = new Set([REPL_OUT, REPL_IN]);
 
 export function jobStages(kind: JobFormKind, job: JobFacts): JobStage[] {
   if (kind === 'rental') return [...RENTAL_STAGES];
-  return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_KEYS.has(s.sectionKey));
+  return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_STAGE_KEYS.has(s.sectionKey));
 }
 
 /**

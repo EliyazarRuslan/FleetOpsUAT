@@ -2,18 +2,48 @@
 
 import { useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
+import Button from '@/components/ui/Button';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
-import type { JobStage } from '@/lib/jobMarking/jobVoucher';
+import { jobFormKind, type JobStage } from '@/lib/jobMarking/jobVoucher';
 import { voucherFormRoute } from '@/lib/mobile/routes';
+import type { DetailingCard } from '@/lib/mobile/types';
 import type { RentalFamilyId } from '@/lib/vehicleVouchers/families';
+import { jobVoucherQueryKey } from '../../_lib/useJobVoucher';
+import { jobFactsOf } from './jobFacts';
 import type { StageState, StageSummary } from './jobConditionSummary';
 
 const STATE_TONE: Record<StageState, StatusTone> = {
   none: 'neutral',
   recorded: 'info',
   signed: 'success',
+  unknown: 'neutral',
 };
+
+export function ConditionHeading({ id }: { id: string }) {
+  return (
+    <h4 id={id} className="m-0 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
+      Vehicle condition
+    </h4>
+  );
+}
+
+/** "Could not load" — never blocks the rest of the Vehicle section. Try again reads the job's voucher again. */
+export function ConditionUnreachable({ card, headingId }: { card: DetailingCard; headingId: string }) {
+  const queryClient = useQueryClient();
+  const retry = () =>
+    void queryClient
+      .invalidateQueries({ queryKey: jobVoucherQueryKey(card.id, jobFormKind(jobFactsOf(card))) })
+      .catch((err: unknown) => console.error('[job-marking] voucher refetch failed', err));
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-2 border-t border-[var(--color-warm-border)] pt-4">
+      <ConditionHeading id={headingId} />
+      <p className="m-0 text-mobile-support text-neutral-600">Could not load vehicle condition. Check your connection.</p>
+      <Button type="button" variant="command" onClick={retry} className="self-start">Try again</Button>
+    </section>
+  );
+}
 
 interface StageChipsProps {
   stages: readonly JobStage[];
@@ -22,7 +52,11 @@ interface StageChipsProps {
   onSelect: (sectionKey: string) => void;
 }
 
-/** One chip per stage, single-select. The selected one carries a check mark and a heavier border, not colour alone. */
+/**
+ * One chip per stage, single-select. The selected one carries a check mark and
+ * a heavier border, not colour alone. The check sits on the chip's corner, so
+ * the label keeps the chip's full width and every chip keeps one height.
+ */
 export function StageChips({ stages, selectedKey, summaryOf, onSelect }: StageChipsProps) {
   return (
     <div role="group" aria-label="Stage" className="grid grid-cols-2 gap-2">
@@ -36,20 +70,20 @@ export function StageChips({ stages, selectedKey, summaryOf, onSelect }: StageCh
             aria-pressed={selected}
             onClick={() => onSelect(stage.sectionKey)}
             className={cn(
-              'interactive flex min-h-16 flex-col items-start justify-center gap-1 rounded-md border bg-white px-3 py-2 text-left',
+              'interactive relative flex min-h-16 flex-col items-start justify-center gap-1 rounded-md border bg-white px-3 py-2 text-left',
               selected
                 ? 'border-2 border-[var(--color-charcoal)] bg-[var(--color-muted-bg)]'
                 : 'border-[var(--color-warm-border)] hover:border-[var(--color-primary)]',
             )}
           >
-            <span className="flex w-full items-start gap-1.5 text-mobile-support font-semibold text-[var(--color-charcoal)]">
-              <span className="min-w-0 flex-1 break-words">{stage.label}</span>
-              {selected && (
-                <svg aria-hidden className="mt-0.5 size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <span className="w-full break-words text-mobile-support font-semibold text-[var(--color-charcoal)]">{stage.label}</span>
+            {selected && (
+              <span aria-hidden className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-[var(--color-charcoal)] text-white">
+                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                 </svg>
-              )}
-            </span>
+              </span>
+            )}
             <StatusBadge tone={STATE_TONE[summary.state]} size="sm">{summary.line}</StatusBadge>
           </button>
         );
