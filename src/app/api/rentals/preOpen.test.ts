@@ -227,14 +227,14 @@ describe('POST /api/rentals/check-out — pre-open guard', () => {
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
 
-  it('WARN: checks out, reports preOpenWarning, writes a WARN event, does not consume', async () => {
+  it('WARN: checks out, reports preOpenWarning, writes a WARN_HANDOVER event, does not consume', async () => {
     m.latest = [IN_PREP];
     m.getEnumSetting.mockResolvedValue('warn');
     const res = await checkOut(post('check-out', { vehicleNumber: 'SBB2B' }));
     expect(res.status).toBe(201);
     expect((await res.json()).preOpenWarning).toEqual(IN_PREP_STATE);
     const guard = await vi.mocked(guardPreOpen).mock.results[0].value;
-    expect(recordPreOpenWarning).toHaveBeenCalledWith(guard, { userId: 4 }, { where: 'Rental check-out', ref: 'event:41' });
+    expect(recordPreOpenWarning).toHaveBeenCalledWith(guard, { userId: 4 }, { where: 'Rental check-out', ref: 'event:41' }, { handedOver: true });
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
 
@@ -311,13 +311,13 @@ describe('POST /api/rentals/exchange — pre-open guard', () => {
     expect(m.recordRentalEvent).not.toHaveBeenCalled();
   });
 
-  it('WARN: records the exchange, reports preOpenWarning, writes a WARN event', async () => {
+  it('WARN: records the exchange, reports preOpenWarning, writes a WARN_HANDOVER event', async () => {
     m.latest = [IN_PREP];
     m.getEnumSetting.mockResolvedValue('warn');
     const json = await (await exchange(post('exchange', body))).json();
     expect(json.preOpenWarning).toEqual(IN_PREP_STATE);
     expect(recordPreOpenWarning).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'warn' }), { userId: 4 }, { where: 'Rental exchange', ref: `exchange:${json.data.exchangeRef}` },
+      expect.objectContaining({ mode: 'warn' }), { userId: 4 }, { where: 'Rental exchange', ref: `exchange:${json.data.exchangeRef}` }, { handedOver: true },
     );
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });

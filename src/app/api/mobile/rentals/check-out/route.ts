@@ -5,9 +5,8 @@ import { db } from '@/server/db';
 import { resolveWebUserId } from '@/lib/mobile/resolveWebUserId';
 import { recordRentalEvent } from '@/server/rentalEvents';
 import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
-import { consumePreOpen } from '@/server/preopen/consume';
-import { guardMobilePreOpen, preOpenResponseExtra, recordPreOpenWarning, type PreOpenGuard } from '@/server/preopen/guard';
-import type { PreopenActor } from '@/server/preopen/events';
+import { settlePreOpenHandover } from '@/server/preopen/settle';
+import { guardMobilePreOpen, preOpenResponseExtra } from '@/server/preopen/guard';
 
 /**
  * POST /api/mobile/rentals/check-out
@@ -49,22 +48,6 @@ const bodySchema = z.object({
 });
 
 const WHERE = 'Mobile rental check-out';
-
-/**
- * Pre-open after the hand-out is recorded (plan Task 4.5): a warned hand-out
- * writes a WARN event; a clear one consumes the QC pass (`job:<id>` for a
- * verified Command Center job, else `event:<id>`). CLEAR (flag off, schema
- * absent) and SAME_HANDOVER do nothing. No override on the phone. Never throws.
- */
-async function afterPreOpenHandover(guard: PreOpenGuard, actor: PreopenActor, plate: string, eventId: number): Promise<void> {
-  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
-  const ref = guard.handoverRef ?? `event:${eventId}`;
-  if (guard.mode === 'warn') {
-    await recordPreOpenWarning(guard, actor, { where: WHERE, ref });
-    return;
-  }
-  await consumePreOpen({ plate, kind: 'RENTAL_CHECK_OUT', ref, actor, guardKind: guard.state.kind });
-}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -137,7 +120,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       performedBy,
     });
 
-    await afterPreOpenHandover(preOpenGuard, { userId: performedBy, mobileUserId: mobileUser.id }, data.vehicleNumber, eventId);
+    await settlePreOpenHandover(preOpenGuard, {
+      where: WHERE, plate: data.vehicleNumber, ref: `event:${eventId}`, jobKeyed: true,
+      kind: 'RENTAL_CHECK_OUT', actor: { userId: performedBy, mobileUserId: mobileUser.id },
+    });
 
     // preOpenWarning sits inside data: mobileApi.post returns json.data only.
     return NextResponse.json({

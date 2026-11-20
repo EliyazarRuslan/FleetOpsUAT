@@ -559,3 +559,21 @@ describe('preOpenStatus (UI hint)', () => {
     });
   });
 });
+
+describe('a hand-over that went ahead in warn mode', () => {
+  it('records WARN_HANDOVER when the vehicle left, plain WARN when a job was only booked', async () => {
+    const guard = { ok: true, state: { plate: 'SBA1234A', kind: 'NOT_PASSED', checkId: CHECK, ref: 'POC-2026-00012', status: 'IN_PREP' }, mode: 'warn', override: null, handoverRef: null } as never;
+    await recordPreOpenWarning(guard, { mobileUserId: 'mu-1' }, { where: 'Mobile Delivered', ref: 'job:j1' }, { handedOver: true });
+    await recordPreOpenWarning(guard, { userId: 7 }, { where: 'Command Center job', ref: 'j1' });
+    expect(m.recordPreopenEvent.mock.calls.map((c) => c[1].kind)).toEqual(['WARN_HANDOVER', 'WARN']);
+  });
+
+  it('the state read counts a warned hand-over since the inspection as used, on the plate index', async () => {
+    m.rows = [row({ used_since_pass: 1 })];
+    expect(await preOpenStatus('SBA1234A')).toMatchObject({ kind: 'USED' });
+    const sqlText = stateQueries()[0].sql;
+    expect(sqlText).toContain("we.vehicle_number = @plate AND we.kind = 'WARN_HANDOVER' AND we.at > ins.inspected_at");
+    // A job that was only booked (plain WARN) never makes a pass stale.
+    expect(sqlText).not.toMatch(/kind = 'WARN'[^_]/);
+  });
+});

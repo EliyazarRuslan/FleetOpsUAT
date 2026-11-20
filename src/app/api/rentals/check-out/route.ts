@@ -8,11 +8,10 @@ import { issueVoucher } from '@/server/voucherIssue';
 import { logActionAudit } from '@/server/audit';
 import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
 import { preopenQcEnabled } from '@/lib/preopen/flag';
-import { consumePreOpen } from '@/server/preopen/consume';
+import { settlePreOpenHandover } from '@/server/preopen/settle';
 import {
-  guardPreOpen, preOpenResponseExtra, recordPreOpenOverride, recordPreOpenWarning, type PreOpenGuard,
+  guardPreOpen, preOpenResponseExtra, recordPreOpenOverride,
 } from '@/server/preopen/guard';
-import type { AuthUser } from '@/types/auth';
 import { z } from 'zod';
 
 const checkOutSchema = z.object({
@@ -37,24 +36,6 @@ const checkOutSchema = z.object({
 const preOpenJobIdSchema = z.string().trim().min(1).max(100).optional();
 
 const WHERE = 'Rental check-out';
-
-/**
- * Pre-open after the hand-out is recorded (plan Task 4.4): a warned hand-out
- * writes a WARN event; a clear or overridden one consumes the QC pass. CLEAR
- * (flag off, schema absent) and SAME_HANDOVER do nothing. Neither call throws.
- */
-async function afterPreOpenHandover(guard: PreOpenGuard, user: AuthUser, plate: string, eventId: number): Promise<void> {
-  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
-  const actor = { userId: user.userId };
-  const ref = guard.handoverRef ?? `event:${eventId}`;
-  if (guard.mode === 'warn') {
-    await recordPreOpenWarning(guard, actor, { where: WHERE, ref });
-    return;
-  }
-  await consumePreOpen({
-    plate, kind: guard.override ? 'OVERRIDE' : 'RENTAL_CHECK_OUT', ref, actor, guardKind: guard.state.kind,
-  });
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -127,7 +108,10 @@ export async function POST(request: NextRequest) {
       notes: data.bookingId ? `Rental check-out: ${data.bookingId}` : 'Rental check-out',
     }).catch(() => {});
 
-    await afterPreOpenHandover(preOpenGuard, user, data.vehicleNumber, eventId);
+    await settlePreOpenHandover(preOpenGuard, {
+      where: WHERE, plate: data.vehicleNumber, ref: `event:${eventId}`, jobKeyed: true,
+      kind: 'RENTAL_CHECK_OUT', actor: { userId: user.userId },
+    });
 
     logActionAudit(user, {
       action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(eventId),

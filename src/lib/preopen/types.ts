@@ -29,6 +29,8 @@ export const PREOPEN_EVENT_KINDS = [
   'VEHICLE_STATUS', 'QC_PASS', 'QC_FAIL', 'WARN', 'OVERRIDE', 'CONSUMED', 'CONSUME_FAILED', 'LAPSED',
   // Owner decision Q4: an older check lapsed because a newer one was created.
   'SUPERSEDED',
+  // Warn mode: the vehicle was handed over without a valid sign-off (WARN alone = a job was only booked).
+  'WARN_HANDOVER',
 ] as const;
 export type PreopenEventKind = (typeof PREOPEN_EVENT_KINDS)[number];
 

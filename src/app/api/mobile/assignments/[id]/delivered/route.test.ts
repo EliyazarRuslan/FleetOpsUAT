@@ -275,7 +275,7 @@ describe('POST delivered — pre-open guard', () => {
     expect(refs).toEqual([`job:${JOB}`, `job:${JOB}`]);
   });
 
-  it('WARN: 200, preOpenWarning inside data, WARN event, no consume', async () => {
+  it('WARN: 200, preOpenWarning inside data, WARN_HANDOVER event, no consume', async () => {
     m.latest = [IN_PREP];
     m.getEnumSetting.mockResolvedValue('warn');
     const res = await post();
@@ -283,7 +283,7 @@ describe('POST delivered — pre-open guard', () => {
     expect(await res.json()).toEqual({ success: true, data: { ...DELIVERED.data, preOpenWarning: IN_PREP_STATE } });
     expect(jobUpdates()).toHaveLength(1);
     const guard = await vi.mocked(guardMobilePreOpen).mock.results[0].value;
-    expect(recordPreOpenWarning).toHaveBeenCalledWith(guard, ACTOR, { where: 'Mobile Delivered', ref: `job:${JOB}` });
+    expect(recordPreOpenWarning).toHaveBeenCalledWith(guard, ACTOR, { where: 'Mobile Delivered', ref: `job:${JOB}` }, { handedOver: true });
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
 

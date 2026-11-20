@@ -35,6 +35,7 @@ vi.mock('@/lib/db', () => ({
 vi.mock('./schema', () => ({ hasPreopenQcSchema: m.schema }));
 
 import { findPreopenBaseline, withoutRepairedMarks } from './baseline';
+import { usedSincePassSql } from './usedSince';
 
 const PRE_COND = 'pre-cond-1';
 const STORED = 'stored-cond-1';
@@ -64,7 +65,7 @@ function on(re: RegExp, h: Handler): void {
 /** The world: the open leg's stored baseline, the plate's latest check, conditions, marks, DONE BODYWORK actions. */
 function world(o: { stored?: string | null; latest?: Row | null; conditions?: Row[]; marks?: Row[]; repaired?: string[][] } = {}) {
   on(/SELECT baseline_condition_id FROM fc_vehicle_conditions/, o.stored ? [{ baseline_condition_id: o.stored }] : []);
-  on(/FROM fc_preopen_checks p\s+WHERE p\.vehicle_number = @plate/, o.latest === null ? [] : [o.latest ?? passed()]);
+  on(/FROM fc_preopen_checks p[\s\S]*WHERE p\.vehicle_number = @plate/, o.latest === null ? [] : [o.latest ?? passed()]);
   const conditions = o.conditions ?? [condRow()];
   on(/FROM fc_vehicle_conditions c\s+WHERE c\.id = @id AND c\.locked_at IS NOT NULL/, (i) => conditions.filter((c) => c.id === i.id));
   const marks = o.marks ?? [markRow('m1'), markRow('m2'), markRow('m3')];
@@ -103,13 +104,15 @@ describe('findPreopenBaseline', () => {
     expect(b?.marks.map((mk) => mk.id)).toEqual(['m1', 'm2', 'm3']);
     expect(m.getPool).not.toHaveBeenCalled();
     expect(sqlOf(/SELECT baseline_condition_id/)[0].inputs).toEqual({ voucher_id: 42, section_key: 'open' });
-    const latest = sqlOf(/FROM fc_preopen_checks p\s+WHERE/)[0];
+    const latest = sqlOf(/FROM fc_preopen_checks p[\s\S]*WHERE p\.vehicle_number/)[0];
     expect(latest.inputs).toEqual({ plate: 'SBA1234A' });
     expect(latest.sql).toMatch(/SELECT TOP 1/);
     expect(latest.sql).toMatch(/ORDER BY p\.submitted_at DESC/);
     // The baseline condition must be locked; RESOLVED marks are not part of a baseline.
     expect(sqlOf(/FROM fc_vehicle_conditions c\s+WHERE c\.id/)[0].sql).toMatch(/locked_at IS NOT NULL/);
     expect(sqlOf(/FROM fc_vehicle_condition_marks/)[0].sql).toMatch(/status <> 'RESOLVED'/);
+    // The same used-since-pass rule as the hand-over guard (rental events and warned hand-overs).
+    expect(latest.sql).toContain(usedSincePassSql());
     // No lock hints: a read outside any transaction.
     expect(m.calls.some((c) => /UPDLOCK|HOLDLOCK/.test(c.sql))).toBe(false);
   });
@@ -120,6 +123,7 @@ describe('findPreopenBaseline', () => {
     ['not passed yet', passed({ status: 'READY_FOR_QC' })],
     ['failed', passed({ status: 'QC_FAILED' })],
     ['passed without a condition', passed({ condition_id: null })],
+    ['passed but used since (a hand-over or return the guard already counts)', passed({ used_since_pass: 1 })],
   ])('nothing stored and the latest check is %s: null', async (_label, latest) => {
     world({ latest });
     expect(await findPreopenBaseline(input)).toBeNull();

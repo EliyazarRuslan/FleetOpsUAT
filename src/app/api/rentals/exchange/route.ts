@@ -10,11 +10,11 @@ import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { logActionAudit } from '@/server/audit';
 import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
-import { consumePreOpen, lapsePreOpen } from '@/server/preopen/consume';
+import { lapsePreOpen } from '@/server/preopen/consume';
+import { settlePreOpenHandover } from '@/server/preopen/settle';
 import {
-  guardPreOpen, preOpenResponseExtra, recordPreOpenOverride, recordPreOpenWarning, type PreOpenGuard,
+  guardPreOpen, preOpenResponseExtra, recordPreOpenOverride,
 } from '@/server/preopen/guard';
-import type { AuthUser } from '@/types/auth';
 
 /**
  * POST /api/rentals/exchange  (web cookie auth)
@@ -48,23 +48,6 @@ const EXCHANGE_IN = 'EXCHANGE_IN' as RentalEventType;
 const EXCHANGE_OUT = 'EXCHANGE_OUT' as RentalEventType;
 
 const WHERE = 'Rental exchange';
-
-/**
- * Pre-open after the exchange is recorded (plan Task 4.4): a warned exchange
- * writes a WARN event; a clear or overridden one consumes the incoming plate's
- * QC pass on `exchange:<ref>`. CLEAR (flag off, schema absent) does nothing.
- * Neither call throws.
- */
-async function afterPreOpenExchange(guard: PreOpenGuard, user: AuthUser, plate: string, exchangeRef: string): Promise<void> {
-  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
-  const actor = { userId: user.userId };
-  const ref = `exchange:${exchangeRef}`;
-  if (guard.mode === 'warn') {
-    await recordPreOpenWarning(guard, actor, { where: WHERE, ref });
-    return;
-  }
-  await consumePreOpen({ plate, kind: guard.override ? 'OVERRIDE' : 'EXCHANGE', ref, actor, guardKind: guard.state.kind });
-}
 
 function newExchangeRef(): string {
   const ymd = todaySg().replace(/-/g, '');
@@ -162,7 +145,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // return and lapses its unconsumed QC pass. Flag off = immediate no-op.
     await lapsePreOpen({ plate: data.outgoingVehicle, ref: `event:${outgoingEventId}`, actor: { userId: user.userId } })
       .catch((e) => console.error('[rentals exchange] pre-open lapse failed:', e));
-    await afterPreOpenExchange(preOpenGuard, user, data.incomingVehicle, exchangeRef);
+    await settlePreOpenHandover(preOpenGuard, {
+      where: WHERE, plate: data.incomingVehicle, ref: `exchange:${exchangeRef}`,
+      kind: 'EXCHANGE', actor: { userId: user.userId },
+    });
 
     logActionAudit(user, {
       action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(outgoingEventId),

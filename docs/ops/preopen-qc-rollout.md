@@ -268,6 +268,15 @@ shows in Settings → Access control with the flag off (permission data, not beh
   between an offline inspection and its sync still counts. Limits: if the inspector re-opens the
   draft after the hand-out, the inspection time moves to that re-opening; a phone clock that is
   badly behind can make an older hand-out count (the check then reads used, so file a new one).
+- A warned hand-over is recorded as a `WARN_HANDOVER` event (a warned **Add job** stays `WARN`: a
+  job was only booked). The guard reads `WARN_HANDOVER` back, so a car that left through
+  **Delivered** alone — which writes no rental event — still makes a later QC pass of an earlier
+  inspection stale.
+- The rental open leg takes its baseline from the pre-open only while the guard also reads that
+  pass as unused (same rule, one shared query).
+- QC sign time is the database clock, like the rental events it is compared with.
+- The check-out hint on Open Rentals knows its job: after the CCR's Delivered, the same job's web
+  check-out no longer shows the check as already used.
 - **Accident + pre-open override**: the accident override audit commits first, then the pre-open
   override audit, as two separate transactions. If the pre-open audit then fails, the route answers
   503 and **nothing is booked**, but an accident `BOOKING_OVERRIDE` event remains. It records an
@@ -280,9 +289,12 @@ shows in Settings → Access control with the flag off (permission data, not beh
 - A signed pre-open voucher whose check was not created (a failed generate) shows on `/pre-open`
   under "Signed pre-open checks not logged" with **Log it** (needs `preopen:manage-actions`).
   Logging is idempotent.
-- Stage 1 is edited only on the phone (E4). Only the bodywork section carries the signature, so
-  signing locks the bodywork condition; tyres, interior, kit and electrical answers stay editable
-  until Issue (open question 14, default accepted).
+- Stage 1 is edited only on the phone (E4). Since the new voucher forms (merged 2026-11-20) the
+  signature issues the PDF at once and locks every section, so nothing can be edited after
+  signing. The sign button waits until every Stage 1 answer is in, and — like every form with a
+  vehicle condition — until the odometer and fuel / EV reading are saved.
+- The Pre-Open Check is the fourth form on the phone's New Voucher list, shown only while the
+  feature is on and the schema is ready. It never asks Passenger or Commercial.
 
 **Still open (decide before or during the warn period)**
 
@@ -298,7 +310,27 @@ shows in Settings → Access control with the flag off (permission data, not beh
   invalid). Add a best-effort mirror later only if the owner asks.
 - **Q16 Visual screenshots** (plan Task 5.5 Step 5) were **skipped**, pending the owner's go-ahead.
 
+**One-off, only if `fc_preopen_events` was created before 2026-11-20** (the migration is
+additive-only and will not change an existing constraint). Without it a warned hand-over is still
+allowed, but its `WARN_HANDOVER` event is refused and only logged:
+
+```sql
+IF EXISTS (SELECT 1 FROM sys.check_constraints
+           WHERE name = 'CK_fc_preopen_events_kind' AND definition NOT LIKE '%WARN_HANDOVER%')
+BEGIN
+  ALTER TABLE fc_preopen_events DROP CONSTRAINT CK_fc_preopen_events_kind;
+  ALTER TABLE fc_preopen_events ADD CONSTRAINT CK_fc_preopen_events_kind CHECK (kind IN (
+    'CREATED','ACTION_ADDED','ACTION_STATUS','ACTION_VERIFIED','ACTION_REOPENED','STATUS','WORKSHOP',
+    'VEHICLE_STATUS','QC_PASS','QC_FAIL','WARN','OVERRIDE','CONSUMED','CONSUME_FAILED','LAPSED',
+    'SUPERSEDED','WARN_HANDOVER'));
+END
+```
+
 **Known limitations accepted at M4 review**
+
+- The guard's scan of `rental_events` for a plate cannot use an index (older rows hold the plate,
+  newer ones the vehicle id). Fine at today's volume; the fix is a normalised plate column with an
+  index on `rental_events`, which is a schema change on a shared table and needs sign-off.
 
 - A photo upload on a **major-damage mark** that is still in flight does not hold the sign button
   (the walk-around set does).

@@ -7,7 +7,8 @@
 // current status — consumption between two autosaves never yields a 400 from
 // assertBaselineRefs. Only when nothing is stored is the plate's LATEST check
 // (TOP 1 by submitted_at, the same order the guard reads) used, and only when
-// it is QC_PASSED, unconsumed, unlapsed and has a condition.
+// it is QC_PASSED, unconsumed, unlapsed, not used since the pass (the guard's
+// own rule, usedSince.ts) and has a condition.
 //
 // Owner decision Q11: marks repaired in prep (their BODYWORK action ended DONE)
 // are not part of the baseline; WAIVED or action-less marks are.
@@ -21,6 +22,7 @@ import { conditionBaselineById } from '@/server/vehicleCondition/store.read';
 import type { Exec } from '@/server/vehicleCondition/txn';
 import { parseMarkIds } from './rows';
 import { hasPreopenQcSchema } from './schema';
+import { INSPECTED_AT, usedSincePassSql } from './usedSince';
 
 export interface PreopenBaselineInput {
   /** The rental voucher and its open-leg section. */
@@ -93,11 +95,13 @@ async function storedBaseline(exec: Exec, input: PreopenBaselineInput, plate: st
 
 async function passedCheckBaseline(exec: Exec, plate: string): Promise<ConditionDto | null> {
   const latest = rows(await exec().input('plate', sql.NVarChar(50), plate).query(`
-    SELECT TOP 1 p.status, p.condition_id, p.consumed_at, p.lapsed_at
-    FROM fc_preopen_checks p
+    SELECT TOP 1 p.status, p.condition_id, p.consumed_at, p.lapsed_at,
+      CASE WHEN p.qc_signed_at IS NOT NULL AND ${usedSincePassSql()} THEN 1 ELSE 0 END AS used_since_pass
+    FROM fc_preopen_checks p${INSPECTED_AT}
     WHERE p.vehicle_number = @plate
     ORDER BY p.submitted_at DESC, p.created_at DESC`))[0];
+  // A pass the guard already reads as used (a hand-over or return since) is no baseline either.
   const usable = latest && latest.status === 'QC_PASSED' && latest.consumed_at == null
-    && latest.lapsed_at == null && latest.condition_id != null;
+    && latest.lapsed_at == null && latest.condition_id != null && !Number(latest.used_since_pass);
   return usable ? onPlate(await conditionBaselineById(String(latest.condition_id), exec), plate) : null;
 }

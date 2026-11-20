@@ -8,14 +8,12 @@ import {
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
-import { consumePreOpen } from '@/server/preopen/consume';
-import type { PreopenActor } from '@/server/preopen/events';
+import { settlePreOpenHandover } from '@/server/preopen/settle';
 import type { HandoverAssignee } from '@/server/preopen/handoverJob';
 import {
   PREOPEN_CLEAR,
   guardMobilePreOpen,
   preOpenResponseExtra,
-  recordPreOpenWarning,
   type PreOpenGuard,
 } from '@/server/preopen/guard';
 
@@ -45,24 +43,6 @@ async function guardDelivery(
   const rentalLeg = isOpenCloseRentalScopePair(pair) || isOpenRentalScopePair(pair);
   if (!rentalLeg) return PREOPEN_CLEAR;
   return guardMobilePreOpen(plate, { jobId, assignee });
-}
-
-/**
- * Pre-open after the delivery is stamped: a warned handover writes a WARN
- * event; a clear one consumes the QC pass on `job:<id>`. CLEAR (flag off,
- * schema absent, not a rental leg) and SAME_HANDOVER do nothing. A concurrent
- * double-tap consumes on the same ref, so the second is a no-op. Never throws.
- */
-async function afterPreOpenDelivery(
-  guard: PreOpenGuard, actor: PreopenActor, plate: string | null, jobId: string,
-): Promise<void> {
-  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
-  const ref = guard.handoverRef ?? `job:${jobId}`;
-  if (guard.mode === 'warn') {
-    await recordPreOpenWarning(guard, actor, { where: PREOPEN_WHERE, ref });
-    return;
-  }
-  await consumePreOpen({ plate, kind: 'DELIVERED', ref, actor, guardKind: guard.state.kind });
 }
 
 /**
@@ -193,7 +173,11 @@ export async function POST(
         `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
       );
 
-    await afterPreOpenDelivery(preOpenGuard, { mobileUserId: mobileUser.id }, job.vehicle_number, id);
+    // A concurrent double-tap consumes on the same ref, so the second is a no-op.
+    await settlePreOpenHandover(preOpenGuard, {
+      where: PREOPEN_WHERE, plate: job.vehicle_number, ref: `job:${id}`, jobKeyed: true,
+      kind: 'DELIVERED', actor: { mobileUserId: mobileUser.id },
+    });
 
     // Mirror the delivery photos into job-level photo_urls (planner grid).
     if (photoUrls.length > 0) {

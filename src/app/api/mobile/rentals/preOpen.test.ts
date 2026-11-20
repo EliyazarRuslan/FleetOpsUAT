@@ -179,7 +179,7 @@ describe('POST /api/mobile/rentals/check-out — pre-open guard', () => {
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
 
-  it('WARN: 200, preOpenWarning inside data (mobileApi.post returns json.data), WARN event, no consume', async () => {
+  it('WARN: 200, preOpenWarning inside data (mobileApi.post returns json.data), WARN_HANDOVER event, no consume', async () => {
     m.latest = [IN_PREP];
     m.getEnumSetting.mockResolvedValue('warn');
     const res = await checkOut(post('check-out', { vehicleNumber: 'SBB2B' }));
@@ -187,7 +187,7 @@ describe('POST /api/mobile/rentals/check-out — pre-open guard', () => {
     const json = await res.json();
     expect(json).toEqual({ success: true, data: { eventId: 41, preOpenWarning: IN_PREP_STATE } });
     const guard = await vi.mocked(guardMobilePreOpen).mock.results[0].value;
-    expect(recordPreOpenWarning).toHaveBeenCalledWith(guard, ACTOR, { where: 'Mobile rental check-out', ref: 'event:41' });
+    expect(recordPreOpenWarning).toHaveBeenCalledWith(guard, ACTOR, { where: 'Mobile rental check-out', ref: 'event:41' }, { handedOver: true });
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
 });
@@ -237,7 +237,7 @@ describe('POST /api/mobile/rentals/exchange — pre-open guard', () => {
     expect(m.consumePreOpen.mock.invocationCallOrder[0]).toBeGreaterThan(m.recordRentalEvent.mock.invocationCallOrder[1]);
   });
 
-  it('WARN: 201, preOpenWarning inside data, WARN event, no consume', async () => {
+  it('WARN: 201, preOpenWarning inside data, WARN_HANDOVER event, no consume', async () => {
     m.latest = [IN_PREP];
     m.getEnumSetting.mockResolvedValue('warn');
     const res = await exchange(post('exchange', body));
@@ -246,7 +246,7 @@ describe('POST /api/mobile/rentals/exchange — pre-open guard', () => {
     expect(json.data.preOpenWarning).toEqual(IN_PREP_STATE);
     expect(json.preOpenWarning).toBeUndefined();
     expect(recordPreOpenWarning).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'warn' }), ACTOR, { where: 'Mobile rental exchange', ref: `exchange:${json.data.exchangeRef}` },
+      expect.objectContaining({ mode: 'warn' }), ACTOR, { where: 'Mobile rental exchange', ref: `exchange:${json.data.exchangeRef}` }, { handedOver: true },
     );
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
