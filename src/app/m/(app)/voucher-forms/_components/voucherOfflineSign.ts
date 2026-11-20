@@ -8,8 +8,12 @@
  *   2. the sign — `voucher-sign`, carrying `clientSignatureId` (idempotent
  *      replay) and `signatureClientPhotoId` (the server derives the URL);
  *      when the PNG is still queued it is queued too, `waitsFor` the PNG.
- * Issue (`voucher-generate`, `awaitSignatures`) waits for the last queued
- * sign. Ordering: `flushQueue` / sw-replay replay oldest-first and honour
+ * Issue (`voucher-generate`, `awaitSignatures` + `expectSlots`) follows each
+ * signature and waits for the last queued sign; the server holds it (409
+ * SIGNATURE_PENDING) until the slots it expects are on the server. One queued
+ * issue per voucher (fixed id): a later stage's replaces an earlier one, which
+ * is safe — replay is oldest-first, so the earlier sign lands before it.
+ * Ordering: `flushQueue` / sw-replay replay oldest-first and honour
  * `waitsFor`; if a predecessor is released early (stuck past its retry
  * budget) the server answers 409 SIGNATURE_PENDING, which both replayers
  * treat as "not yet" — back off and retry, never drop or set aside.
@@ -28,9 +32,10 @@
  * walk-around shots, and never for another voucher's photo. Other templates
  * are unchanged.
  */
-import { genId, getMobileToken } from '@/lib/mobile/client';
+import { genId, getMobileToken, MobileApiError } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
+import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 import { preopenQcEnabledInBrowserBundle } from '@/lib/preopen/flag';
 import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 import { walkaroundSetEnabledInBrowserBundle } from '@/lib/preopen/walkaroundFlag';
@@ -44,7 +49,8 @@ export const VOUCHER_GENERATE_KIND = 'voucher-generate';
 const voucherUrl = (voucherId: string | number) => `/api/mobile/voucher-forms/${voucherId}`;
 
 export type SignResult = { status: 'signed'; voucher: VehicleVoucherForm } | { status: 'queued'; queueId: string };
-export type GenerateResult = { status: 'generated'; pdfUrl: string } | { status: 'queued' };
+/** `final`: every stage is signed and the voucher is now SIGNED; else an interim PDF of the stages so far. */
+export type GenerateResult = { status: 'generated'; pdfUrl: string; final: boolean } | { status: 'queued' };
 
 function objectUrl(blob: Blob): string {
   return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : '';
@@ -117,6 +123,8 @@ export const walkaroundPredecessor = conditionPhotoPredecessor;
 
 export const WALKAROUND_INCOMPLETE_SIGN_MESSAGE = 'Walk-around photos are missing for this leg — take all eight, then sign.';
 
+export const STAGE_INCOMPLETE_SIGN_MESSAGE = 'Some answers in this stage are still missing — complete them, then sign.';
+
 export interface SignSlotInput {
   voucherId: string;
   slotKey: string;
@@ -160,6 +168,7 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob, voucherT
   }
   if (outcome.code === 'SECTION_LOCKED') throw new Error('This part of the voucher is already signed and locked.');
   if (outcome.code === 'WALKAROUND_INCOMPLETE') throw new Error(WALKAROUND_INCOMPLETE_SIGN_MESSAGE);
+  if (outcome.code === STAGE_INCOMPLETE_CODE) throw new Error(outcome.message || STAGE_INCOMPLETE_SIGN_MESSAGE);
   throw new Error('This voucher changed elsewhere and can no longer be signed — reload it.');
 }
 
@@ -167,22 +176,46 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob, voucherT
 const queuedVoucherType = (voucherType?: string): { voucherType?: string } =>
   voucherType === PREOPEN_VOUCHER_TYPE && preopenQcEnabledInBrowserBundle() ? { voucherType } : {};
 
+export const GENERATE_CONFLICT_MESSAGE = 'This voucher changed elsewhere and can no longer be issued — reload it.';
+
 /**
- * Issue the PDF now, or queue it behind the signs still syncing (`lastSignQueueId`).
- * `voucherType` only labels a queued pre-open issue on the sync screen; it is never sent.
+ * Issue the PDF for the stages signed so far, or queue it behind the signs
+ * still syncing (`lastSignQueueId`). `expectSlots` = the slots just signed:
+ * the server answers 409 SIGNATURE_PENDING until each is on the server, so a
+ * queued issue never prints a stage the customer just signed as pending. A
+ * live SIGNATURE_PENDING (the sign not readable yet) parks the issue in the
+ * queue, which retries it. `conflictOn409`: a queued issue the server later
+ * refuses (old form, missing readings, voucher no longer a draft) is set aside
+ * on /m/sync instead of being dropped as if it had been sent; a live refusal
+ * is thrown with the server's words. `voucherType` only labels a queued
+ * pre-open issue on the sync screen; it is never sent.
  */
-export async function generateOrQueue(voucherId: string, lastSignQueueId: string | null, voucherType?: string): Promise<GenerateResult> {
-  const outcome = await submitOrQueue<{ pdfUrl: string }>({
-    id: ownerScopedKey(`voucher:${voucherId}:generate`),
-    url: `${voucherUrl(voucherId)}/generate`,
-    method: 'POST',
-    body: { awaitSignatures: true },
-    kind: VOUCHER_GENERATE_KIND,
-    ...(lastSignQueueId ? { forceQueue: true, waitsFor: lastSignQueueId } : {}),
-    ...queuedVoucherType(voucherType),
-  });
-  if (outcome.status === 'sent') return { status: 'generated', pdfUrl: outcome.data.pdfUrl };
-  return { status: 'queued' };
+export async function generateOrQueue(
+  voucherId: string,
+  lastSignQueueId: string | null,
+  expectSlots: readonly string[] = [],
+  voucherType?: string,
+): Promise<GenerateResult> {
+  const send = (queueOnly: boolean) =>
+    submitOrQueue<{ pdfUrl: string; final?: boolean }>({
+      id: ownerScopedKey(`voucher:${voucherId}:generate`),
+      url: `${voucherUrl(voucherId)}/generate`,
+      method: 'POST',
+      body: { awaitSignatures: true, expectSlots: [...expectSlots] },
+      kind: VOUCHER_GENERATE_KIND,
+      conflictOn409: true,
+      ...(queueOnly ? { forceQueue: true } : {}),
+      ...(lastSignQueueId ? { waitsFor: lastSignQueueId } : {}),
+      ...queuedVoucherType(voucherType),
+    });
+  const outcome = await send(lastSignQueueId !== null);
+  if (outcome.status === 'sent') return { status: 'generated', pdfUrl: outcome.data.pdfUrl, final: outcome.data.final === true };
+  if (outcome.status === 'queued') return { status: 'queued' };
+  if (outcome.code === 'SIGNATURE_PENDING') {
+    await send(true);
+    return { status: 'queued' };
+  }
+  throw new MobileApiError(outcome.message || GENERATE_CONFLICT_MESSAGE, 409, outcome.code);
 }
 
 export interface VoucherQueueState {

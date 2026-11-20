@@ -25,7 +25,10 @@ ENV JWT_SECRET="build-placeholder-jwt-secret-min-32-chars-long-xxxxx"
 ENV MOBILE_JWT_SECRET="build-placeholder-mobile-jwt-secret-min-32-chars-xxxxx"
 
 RUN npx prisma generate
-RUN npm run build
+# next build's type-check no longer fits Node's default heap (it died with
+# "JavaScript heap out of memory"). Set for this command only, so the runtime
+# stage keeps Node's defaults.
+RUN NODE_OPTIONS=--max-old-space-size=5120 npm run build
 
 # ── Stage 3: Production runtime ───────────────────────────
 FROM node:24-alpine AS runner

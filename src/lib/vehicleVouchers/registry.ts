@@ -1,47 +1,43 @@
 /**
  * Vehicle Voucher Forms — template registry.
  *
- * The 9 Goldbell paper vouchers expressed as data. Each entry mirrors the
- * printed form: sections in page order, fields in printed order, the
- * acknowledgement paragraph, and the signature slots at the foot of the block.
- * The mobile renderer, API validation and the PDF generator all read from here,
- * so a change to a paper form is a change to exactly one object below.
+ * The six mobile voucher forms (spec 2026-11-16) expressed as data: rental
+ * (short- and long-term) and vehicle exchange, each in a Passenger and a
+ * Commercial variant. Passenger and Commercial share their rows except on a
+ * long-term rental, where a Passenger car has no cargo rows; the printed title
+ * differs (the condition engine picks the diagram from the vehicle). The phone
+ * offers three forms and picks the class from the vehicle (families.ts). Each entry lists its sections in page order, fields in printed
+ * order, the acknowledgement paragraph and the signature slots. The mobile
+ * renderer, API validation and the PDF generator all read from here.
+ *
+ * The nine forms these replaced are only known by id (RETIRED_VOUCHER_TYPES)
+ * so their stored rows can be recognised; they never resolve to a template.
  *
  * Client-safe module: pure data, no DB/server imports.
  */
 
-import type {
-  SignatureSlot,
-  VehicleClass,
-  VoucherField,
-  VoucherSection,
-  VoucherTemplate,
-  VoucherTypeId,
+import {
+  checkboxField,
+  dateField,
+  longTermRows,
+  selectDetailField,
+  selectField,
+  shortTermRows,
+  textareaField,
+  textField,
+  timeField,
+} from './rows';
+import {
+  RETIRED_VOUCHER_TYPES,
+  type SignatureSlot,
+  type VehicleClass,
+  type VoucherField,
+  type VoucherSection,
+  type VoucherTemplate,
+  type VoucherTypeId,
 } from './types';
 
-import {
-  checkbox,
-  dateField,
-  evField,
-  fuelField,
-  num,
-  qtyField,
-  sel,
-  selD,
-  text,
-  textarea,
-  timeField,
-} from './fieldBuilders';
 import { TENANT } from '@/lib/tenant';
-
-/* ── Shared option scales ──────────────────────────────────────────────── */
-
-const YES_NO = ['YES', 'NO'] as const;
-const NA_YES_MISSING = ['NA', 'YES', 'MISSING'] as const;
-const OK_DAMAGE = ['OK', 'DAMAGE'] as const;
-const OK_BROKEN = ['OK', 'BROKEN'] as const;
-const OK_TORN_STAIN = ['OK', 'TORN', 'STAIN'] as const;
-const OK_CRACK_SCRATCHES_STAIN = ['OK', 'CRACK', 'SCRATCHES', 'STAIN'] as const;
 
 /* ── Footnotes & acknowledgements (printed copy — keep verbatim) ────────── */
 
@@ -50,153 +46,104 @@ const FOOTNOTE_SURCHARGE =
 
 const FOOTNOTE_PARKING = 'Hirer will be liable for any parking charges incurred.';
 
-const FOOTNOTE_FAIR_WEAR = 'No charges for fair wear & tear condition.';
+export const FOOTNOTE_FAIR_WEAR = 'No charges for fair wear & tear condition.';
 
-const RENTAL_FOOTNOTES: string[] = [FOOTNOTE_SURCHARGE, FOOTNOTE_PARKING];
+export const RENTAL_FOOTNOTES: readonly string[] = [FOOTNOTE_SURCHARGE, FOOTNOTE_PARKING];
 
-const OPEN_ACK =
+export const OPEN_ACK =
   'I acknowledge & confirm that I have examined the above said vehicle and that the same is in good condition and to my satisfaction in every respect together with the accessories/items listed above. This voucher is used in conjunction with the rental agreement terms and conditions.';
 
-const CLOSE_ACK =
+export const CLOSE_ACK =
   'A final inspection on the above said vehicle will be carried out at our Service Centre. We will inform you accordingly should we discover any additional damages on the vehicle. This voucher is used in conjunction with the rental agreement terms and conditions.';
 
-const SWOP_ACK =
+export const SWOP_ACK =
   `I acknowledge & confirm that I have examined the above said vehicle and that the same is in the condition stated, together with the accessories/items listed. 1. Fuel/EV level incurred during maintenance process will be at the hirer's expenses. 2. I have been reminded to remove all personal belongings or other items from the vehicle and agree that ${TENANT.tradingName} will not be responsible for loss or damage to any of the Hirer's belongings or other items left in the vehicle.`;
 
-const SPARE_KEY_ACK =
-  'We are agreeable to the provision of an additional vehicle key subject to your acceptance of the following: 1) The hirer shall be liable for all associated recovery/repair/replacement costs in the event that the key is misplaced, damaged or locked inside the vehicle.';
+/* ── On-screen wording (spec §5 — the PDF prints the paragraphs above) ─── */
 
-/* ── Signature slots ───────────────────────────────────────────────────── */
+const SCREEN_OPEN_ACK = {
+  title: 'Vehicle examined and in good condition',
+  body: 'Accessories as listed above. Used with the rental agreement terms and conditions.',
+} as const;
 
-const rentalSignatures = (sectionKey: string): SignatureSlot[] => [
-  {
-    key: `${sectionKey}-hirer`,
-    label: 'Hirer / On behalf of the Hirer',
-    signer: 'CUSTOMER',
-    required: true,
-  },
-  { key: `${sectionKey}-ccr`, label: 'Checked by (CCR)', signer: 'STAFF' },
+const SCREEN_CLOSE_ACK = {
+  title: 'Vehicle returned as recorded',
+  body: 'A final inspection is done at our Service Centre. We will inform the hirer of any additional damage.',
+} as const;
+
+const SCREEN_EXCHANGE_ACK = {
+  title: 'Condition checked, belongings removed',
+  body: `Fuel/EV used during maintenance is at the hirer’s expense. ${TENANT.tradingName} is not liable for items left in the vehicle.`,
+} as const;
+
+const RENTAL_SCREEN_FOOTNOTES: readonly string[] = [
+  '$25 + GST surcharge, plus top-up cost, if fuel is lower than at open or EV is under 80%. Top up with premium fuel.',
+  'Hirer pays any parking charges incurred.',
 ];
 
-/* ── Rental voucher blocks ─────────────────────────────────────────────── */
+const SCREEN_FAIR_WEAR = 'No charge for fair wear and tear.';
 
-const openHeaderFields = (): VoucherField[] => [
-  text('hirer', 'Hirer', { prefill: 'hirerName', required: true }),
-  text('agreementNo', 'Agreement No.', { prefill: 'agreementNo' }),
-  text('makeModel', 'Make / Model', { prefill: 'vehicleModel', required: true }),
-  text('vehicleRegNo', 'Vehicle Reg No.', { prefill: 'vehicleNumber', required: true }),
-  dateField('dateOut', 'Date Out', { prefill: 'dateToday', half: true, required: true }),
-  timeField('timeOut', 'Time Out', { prefill: 'timeNow', half: true, required: true }),
-  num('mileageOut', 'Mileage Out', { half: true, required: true }),
-  fuelField('fuelLevelOut', 'Fuel Level Out'),
-  evField('evLevelOut', 'EV Level Out'),
+/* ── Stage building blocks ─────────────────────────────────────────────── */
+
+/** Wording that follows the direction of a stage: the car going out or coming in. */
+interface Direction {
+  date: string;
+  time: string;
+  staff: string;
+}
+
+const OUT: Direction = { date: 'Date out', time: 'Time out', staff: 'Checked out by' };
+const IN: Direction = { date: 'Date in', time: 'Time in', staff: 'Checked in by' };
+
+const whenFields = (dir: Direction): VoucherField[] => [
+  dateField('date', dir.date, { required: true, half: true }),
+  timeField('time', dir.time, { required: true, half: true }),
 ];
 
-const closeHeaderFields = (): VoucherField[] => [
-  text('makeModel', 'Make / Model', { prefill: 'vehicleModel' }),
-  text('vehicleRegNo', 'Vehicle Reg No.', { prefill: 'vehicleNumber' }),
-  dateField('dateIn', 'Date In', { prefill: 'dateToday', half: true }),
-  timeField('timeIn', 'Time In', { prefill: 'timeNow', half: true }),
-  num('mileageIn', 'Mileage In', { half: true }),
-  fuelField('fuelLevelIn', 'Fuel Level In'),
-  evField('evLevelIn', 'EV Level In'),
+const signOffFields = (dir: Direction, ackTitle: string): VoucherField[] => [
+  checkboxField('ack', ackTitle, { required: true }),
+  textField('staff', dir.staff, { prefill: 'ccrName', required: true }),
 ];
 
-/** Short-term voucher exterior checklist. Passenger drops the wheel cap row
- *  and inspects mirror folding rather than mirror damage. */
-const stExteriorFields = (vehicleClass: VehicleClass): VoucherField[] => {
-  const fields: VoucherField[] = [
-    selD('remoteKeySet', 'Remote / Key Set / Digital Card', YES_NO, 'Qty'),
-    selD('digitalCard', 'Digital Card', YES_NO, 'Qty'),
-    sel('spareTyre', 'Spare Tyre / Doughnut', YES_NO),
-    selD('carJackTools', 'Car Jack / Wrench / Tools', YES_NO, 'Missing pcs'),
-    sel('breakdownSign', 'Breakdown Sign / Patch Kit', YES_NO),
-    selD(
-      'sideMirror',
-      vehicleClass === 'PASSENGER' ? 'Side Mirror Folding' : 'Side Mirror Condition',
-      ['OK', 'DAMAGED'],
-      'Damage cover if any',
-    ),
-  ];
-  if (vehicleClass === 'COMMERCIAL') {
-    fields.push(selD('wheelCap', 'Wheel Cap', YES_NO, 'Missing/Damage pcs'));
-  }
-  fields.push(textarea('exteriorRemarks', 'Exterior Remarks'));
-  return fields;
-};
-
-/** Short-term voucher interior checklist. Passenger drops the cargo rows. */
-const stInteriorFields = (vehicleClass: VehicleClass): VoucherField[] => {
-  const fields: VoucherField[] = [
-    selD('floorMats', 'All Floor Mats', ['YES', 'MISSING'], 'Missing pcs'),
-    sel('cleanliness', 'Cleanliness', YES_NO),
-    sel('inCarCamera', 'In Car Camera', ['FRONT ONLY', 'FRONT & REAR', 'NO']),
-    sel('sdCard', 'SD Card', ['OK', 'MISSING']),
-    sel('airconDuct', 'Aircon Duct', OK_BROKEN),
-    selD('leatherSeat', 'Leather Seat', OK_TORN_STAIN, 'Which side'),
-  ];
-  if (vehicleClass === 'COMMERCIAL') {
-    fields.push(
-      sel('rearCargoBoard', 'Rear Cargo Board', ['OK', 'DAMAGE', 'STAIN']),
-      sel('lRearCargoPanel', 'L Rear Cargo Side Panel', OK_DAMAGE),
-      sel('rRearCargoPanel', 'R Rear Cargo Side Panel', OK_DAMAGE),
-    );
-  }
-  fields.push(textarea('interiorRemarks', 'Interior Remarks'));
-  return fields;
-};
-
-/** Long-term voucher exterior checklist (16 rows + remarks). */
-const ltExteriorFields = (): VoucherField[] => [
-  selD('remoteKeySet', 'Remote / Key Set / Digital Card', YES_NO, 'Qty'),
-  sel('headlampFogLamp', 'Headlamp / Fog Lamp', ['OK', 'DAMAGED']),
-  sel('frontRearWiper', 'Front / Rear Wiper', YES_NO),
-  sel('spareTyre', 'Spare Tyre / Doughnut', YES_NO),
-  selD('carJackTools', 'Car Jack / Wrench / Tools', YES_NO, 'Missing pcs'),
-  sel('breakdownSign', 'Breakdown Sign / Patch Kit', YES_NO),
-  sel('doorLockHandle', 'Door Lock / Handle', YES_NO),
-  sel('badSmell', 'Bad / Cigarette / Chemical Smell', YES_NO),
-  sel('cleanliness', 'Cleanliness', YES_NO),
-  sel('multimedia', 'In Car Multi Media / Radio & Player', YES_NO),
-  sel('inCarCamera', 'In Car Camera', ['FRONT ONLY', 'FRONT & REAR', 'NO']),
-  selD('sideMirror', 'Side Mirror Condition', ['OK', 'DAMAGED'], 'Damage cover if any'),
-  selD('wheelCap', 'Wheel Cap', YES_NO, 'Missing/Damage pcs'),
-  selD('mudguard', 'MudGuard', YES_NO, 'Missing/Damage pcs'),
-  sel('forwardSensor', 'Forward Sensor', YES_NO),
-  sel('reverseSensor', 'Reverse Sensor', YES_NO),
-  textarea('exteriorRemarks', 'Exterior Remarks'),
+const customerSlot = (sectionKey: string, suffix: string, label: string): SignatureSlot[] => [
+  { key: `${sectionKey}-${suffix}`, label, signer: 'CUSTOMER', required: true },
 ];
 
-/** Long-term voucher interior checklist (18 rows + remarks). */
-const ltInteriorFields = (): VoucherField[] => [
-  selD('floorMats', 'All Floor Mats', ['YES', 'MISSING'], 'Missing pcs'),
-  sel('dashboard', 'DashBoard', OK_CRACK_SCRATCHES_STAIN),
-  sel('gearKnob', 'Gear Knob', ['OK', 'MISSING', 'DAMAGE']),
-  sel('doorTrimboard', 'Door Trimboard', OK_CRACK_SCRATCHES_STAIN),
-  sel('sunVisorMirror', 'Sun Visor & Mirror', ['OK', 'DAMAGE', 'DIRTY', 'MISSING']),
-  sel('rearViewMirror', 'Rear View Mirror', ['OK', 'DAMAGE', 'DROPPING']),
-  sel('seatBeltBuckle', 'Seat Belt / Buckle', ['OK', 'BROKEN', 'MISSING']),
-  sel('reverseCamera', 'Reverse Camera', ['OK', 'BROKEN', 'MISSING', 'NA']),
-  sel('rearCargoBoard', 'Rear Cargo Board', ['OK', 'DAMAGE', 'STAIN']),
-  sel('airconDuct', 'Aircon Duct', OK_BROKEN),
-  sel('seatLever', 'Seat Lever', OK_BROKEN),
-  sel('gloveCompartment', 'Glove Compartment', OK_BROKEN),
-  sel('sdCard', 'SD Card', ['OK', 'MISSING']),
-  sel('leatherSeat', 'Leather Seat', OK_TORN_STAIN),
-  sel('steeringLeather', 'Steering Leather', OK_TORN_STAIN),
-  sel('corrosiveParts', 'Corrosive Parts', ['OK', 'DAMAGED']),
-  sel('lRearCargoPanel', 'L Rear Cargo Side Panel', ['OK', 'DAMAGED']),
-  sel('rRearCargoPanel', 'R Rear Cargo Side Panel', ['OK', 'DAMAGED']),
-  textarea('interiorRemarks', 'Interior Remarks'),
+/* ── Rental (short- and long-term) ─────────────────────────────────────── */
+
+const rentalDetails = (): VoucherSection => ({
+  key: 'details',
+  title: 'Details',
+  fields: [
+    textField('hirer', 'Hirer', { prefill: 'hirerName', required: true }),
+    textField('makeModel', 'Make / model', { prefill: 'vehicleModel', required: true }),
+    textField('vehicleRegNo', 'Vehicle reg no.', { prefill: 'vehicleNumber', required: true }),
+  ],
+  signatures: [],
+});
+
+/** A rental stage's checklist rows for the template's vehicle class. */
+type RentalRows = (vehicleClass: VehicleClass) => VoucherField[];
+
+const rentalStageFields = (
+  dir: Direction,
+  ackTitle: string,
+  rows: VoucherField[],
+): VoucherField[] => [
+  ...whenFields(dir),
+  ...rows,
+  textareaField('remarks', 'Remarks'),
+  ...signOffFields(dir, ackTitle),
 ];
+
+const HIRER_SLOT_LABEL = 'Hirer / On behalf of the Hirer';
 
 interface RentalTemplateSpec {
   id: VoucherTypeId;
   title: string;
   shortTitle: string;
   vehicleClass: VehicleClass;
-  exterior: () => VoucherField[];
-  interior: () => VoucherField[];
+  rows: RentalRows;
 }
 
 const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
@@ -205,246 +152,79 @@ const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
   shortTitle: spec.shortTitle,
   category: 'RENTAL',
   vehicleClass: spec.vehicleClass,
+  legs: 'sequential',
   footnotes: [...RENTAL_FOOTNOTES],
+  screenFootnotes: [...RENTAL_SCREEN_FOOTNOTES],
   sections: [
+    rentalDetails(),
     {
       key: 'open',
-      title: 'Open Rental',
-      fields: [...openHeaderFields(), ...spec.exterior(), ...spec.interior()],
+      title: 'Open rental',
+      subtitle: 'Car handed to hirer',
+      fields: rentalStageFields(OUT, SCREEN_OPEN_ACK.title, spec.rows(spec.vehicleClass)),
       acknowledgement: OPEN_ACK,
-      signatures: rentalSignatures('open'),
+      screenAcknowledgement: { ...SCREEN_OPEN_ACK },
+      signatures: customerSlot('open', 'hirer', HIRER_SLOT_LABEL),
       condition: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
     },
     {
       key: 'close',
-      title: 'Close Rental',
-      fields: [...closeHeaderFields(), ...spec.exterior(), ...spec.interior()],
+      title: 'Close rental',
+      subtitle: 'Car returned by hirer',
+      fields: rentalStageFields(IN, SCREEN_CLOSE_ACK.title, spec.rows(spec.vehicleClass)),
       acknowledgement: CLOSE_ACK,
-      signatures: rentalSignatures('close'),
+      screenAcknowledgement: { ...SCREEN_CLOSE_ACK },
+      signatures: customerSlot('close', 'hirer', HIRER_SLOT_LABEL),
       condition: { role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' },
     },
   ],
 });
 
-/* ── Vehicle exchange (SWOP) ───────────────────────────────────────────── */
+/* ── Vehicle exchange ──────────────────────────────────────────────────── */
 
-const swopHeaderSection = (): VoucherSection => ({
-  key: 'header',
+const exchangeDetails = (): VoucherSection => ({
+  key: 'details',
   title: 'Details',
   fields: [
-    text('companyName', 'Company Name', { prefill: 'company', required: true }),
-    text('agreementNo', 'Agreement No.', { prefill: 'agreementNo' }),
-    text('driverContact', 'Driver / Contact', { prefill: 'contactNumber' }),
-    text('jobCard', 'Job Card', { prefill: 'jobCard' }),
-    text('address', 'Address', { prefill: 'address' }),
+    textField('companyName', 'Company', { prefill: 'company', required: true }),
+    textField('agreementNo', 'Agreement no.', { prefill: 'agreementNo' }),
+    textField('jobCard', 'Job card', { prefill: 'jobCard' }),
+    textField('driverContact', 'Driver / contact', { prefill: 'contactNumber' }),
+    textField('address', 'Address', { prefill: 'address' }),
   ],
   signatures: [],
 });
 
-/** Form 1 — the vehicle the customer hands over: checked in, then released. */
-const customerVehicleSection = (): VoucherSection => ({
-  key: 'customer-vehicle',
-  title: "Form 1 — Customer's Vehicle",
-  condition: { role: 'CHECK_IN', vehicle: 'PRIMARY' },
-  fields: [
-    text('model', 'Model', { prefill: 'vehicleModel' }),
-    text('regNo', 'Reg No.', { prefill: 'vehicleNumber' }),
-    dateField('dateIn', 'Date In', { prefill: 'dateToday', half: true }),
-    timeField('timeIn', 'Time In', { prefill: 'timeNow', half: true }),
-    num('mileageIn', 'Mileage In', { half: true }),
-    fuelField('petrolLvlIn', 'Petrol Level In'),
-    evField('evLvlIn', 'EV Level In'),
-    sel('cashcard', 'Cashcard', YES_NO),
-    textarea('belongings', "Customer's Belongings / Others"),
-    textarea('remarksIn', 'Remarks (Check-In)'),
-    checkbox('personalReminder', 'Customer reminded to remove all personal belongings'),
-    text('checkInBy', 'Check In By', { prefill: 'ccrName' }),
-    dateField('dateOut', 'Date Out', { half: true }),
-    timeField('timeOut', 'Time Out', { half: true }),
-    num('mileageOut', 'Mileage Out', { half: true }),
-    fuelField('fuelLvlOut', 'Fuel Level Out'),
-    evField('evLvlOut', 'EV Level Out'),
-    textarea('belongingsOut', "Customer's Belongings (Check-Out)"),
-    textarea('remarksOut', 'Remarks (Check-Out)'),
-    text('checkOutBy', 'Check Out By'),
-  ],
+/** The first stage of each vehicle names it and records its cashcard. */
+const firstStageFields = (dir: Direction): VoucherField[] => [
+  textField('model', 'Model', { prefill: 'vehicleModel' }),
+  textField('regNo', 'Reg no.', { prefill: 'vehicleNumber', required: true }),
+  ...whenFields(dir),
+  selectField('cashcard', 'Cashcard', ['Yes', 'No'], { required: true, ok: null }),
+  textareaField('items', 'Belongings'),
+  textareaField('remarks', 'Remarks'),
+  ...signOffFields(dir, SCREEN_EXCHANGE_ACK.title),
+];
+
+const secondStageFields = (dir: Direction): VoucherField[] => [
+  ...whenFields(dir),
+  textareaField('items', 'Belongings'),
+  textareaField('remarks', 'Remarks'),
+  ...signOffFields(dir, SCREEN_EXCHANGE_ACK.title),
+];
+
+const exchangeStage = (
+  stage: Pick<VoucherSection, 'key' | 'title' | 'subtitle' | 'group' | 'condition'>,
+  fields: VoucherField[],
+): VoucherSection => ({
+  ...stage,
+  fields,
   acknowledgement: SWOP_ACK,
-  signatures: [
-    {
-      key: 'cust-veh-signature',
-      label: 'Customer Signature (Customer Vehicle)',
-      signer: 'CUSTOMER',
-      required: true,
-    },
-  ],
+  screenAcknowledgement: { ...SCREEN_EXCHANGE_ACK },
+  signatures: customerSlot(stage.key, 'customer', 'Customer signature'),
 });
 
-/** Form 2 — the replacement vehicle: released first, returned later. */
-const replacementVehicleSection = (): VoucherSection => ({
-  key: 'replacement-vehicle',
-  title: 'Form 2 — Replacement Vehicle',
-  condition: { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' },
-  fields: [
-    text('model', 'Model', { prefill: 'vehicleModel' }),
-    text('regNo', 'Reg No.', { prefill: 'vehicleNumber' }),
-    dateField('dateOut', 'Date Out', { prefill: 'dateToday', half: true }),
-    timeField('timeOut', 'Time Out', { prefill: 'timeNow', half: true }),
-    num('mileageOut', 'Mileage Out', { half: true }),
-    fuelField('fuelLvlOut', 'Fuel Level Out'),
-    evField('evLvlOut', 'EV Level Out'),
-    sel('cashcard', 'Cashcard', YES_NO),
-    textarea('belongings', "Customer's Belongings / Others"),
-    textarea('remarksOut', 'Remarks (Check-Out)'),
-    checkbox('personalReminder', 'Customer reminded to remove all personal belongings'),
-    text('checkOutBy', 'Check Out By', { prefill: 'ccrName' }),
-    dateField('dateIn', 'Date In', { half: true }),
-    timeField('timeIn', 'Time In', { half: true }),
-    num('mileageIn', 'Mileage In', { half: true }),
-    fuelField('petrolLvlIn', 'Petrol Level In'),
-    evField('evLvlIn', 'EV Level In'),
-    textarea('belongingsIn', "Customer's Belongings (Check-In)"),
-    textarea('remarksIn', 'Remarks (Check-In)'),
-    text('checkInBy', 'Check In By'),
-  ],
-  acknowledgement: SWOP_ACK,
-  signatures: [
-    {
-      key: 'repl-veh-signature',
-      label: 'Customer Signature (Replacement Vehicle)',
-      signer: 'CUSTOMER',
-      required: true,
-    },
-  ],
-});
-
-const swopTemplate = (
-  id: VoucherTypeId,
-  shortTitle: string,
-  vehicleClass: VehicleClass,
-): VoucherTemplate => ({
-  id,
-  title: 'Vehicle Exchange Form (SWOP)',
-  shortTitle,
-  category: 'EXCHANGE',
-  vehicleClass,
-  footnotes: [...RENTAL_FOOTNOTES, FOOTNOTE_FAIR_WEAR],
-  sections: [swopHeaderSection(), customerVehicleSection(), replacementVehicleSection()],
-});
-
-/* ── CCE final checklist / QC ──────────────────────────────────────────── */
-
-const cceVehicleSection = (vehicleClass: VehicleClass): VoucherSection => ({
-  key: 'vehicle',
-  title: 'Vehicle / QC',
-  condition: { role: 'CHECKLIST', vehicle: 'PRIMARY' },
-  fields: [
-    text('companyName', 'Company Name', { prefill: 'company' }),
-    text('vehicleNo', 'Vehicle No.', { prefill: 'vehicleNumber', required: true }),
-    text('makeModel', 'Make / Model', { prefill: 'vehicleModel' }),
-    text('iuNo', 'IU No.'),
-    dateField('date', 'Date', { prefill: 'dateToday', half: true }),
-    timeField('time', 'Time', { prefill: 'timeNow', half: true }),
-    num('mileage', 'Mileage', { half: true }),
-    qtyField('masterKeys', 'No. of Master Key(s) Given'),
-    qtyField('serviceKeys', 'No. of Service Key(s) Given'),
-    qtyField('digitalCardKeys', 'No. of Digital Card Key'),
-    sel('spareTyre', 'Spare Tyre', NA_YES_MISSING),
-    sel('runFlat', 'Run Flat', YES_NO),
-    sel('doughnut', 'Doughnut', NA_YES_MISSING),
-    text('sizeFront', 'Size Front', { half: true }),
-    text('sizeRear', 'Size Rear', { half: true }),
-    sel('carJack', 'Car Jack', NA_YES_MISSING),
-    sel('wrench', 'Wrench', NA_YES_MISSING),
-    sel('tools', 'Tools', NA_YES_MISSING),
-    sel('patchKit', 'Patch Kit', NA_YES_MISSING),
-    sel('breakdownSign', 'Breakdown Sign', NA_YES_MISSING),
-    sel(
-      'mudguard',
-      'MudGuard',
-      vehicleClass === 'PASSENGER' ? NA_YES_MISSING : ['YES', 'MISSING'],
-    ),
-    sel('badSmell', 'Bad / Cigarette / Chemical Smell', YES_NO),
-    sel('cleanliness', 'Cleanliness', YES_NO),
-    sel('multimedia', 'In Car Multi Media / Radio & Player', YES_NO),
-    sel('inCarCamera', 'In Car Camera', ['FRONT ONLY', 'F/R', 'DAMAGE', 'NO']),
-    sel('fogLamps', 'Fog Lamps', YES_NO),
-    sel('sideMirror', 'Side Mirror Condition / Damage Cover', OK_DAMAGE),
-    sel('wheelCap', 'Wheel Cap', YES_NO),
-    sel('forwardSensor', 'Forward Sensor', YES_NO),
-    sel('reverseSensor', 'Reverse Sensor', YES_NO),
-    sel('livery', 'Livery / Sticker', ['NOT INSTALLED', 'NEED REMOVE']),
-    sel('carTrack', 'Car Track / VETA / Blinker', ['NOT INSTALLED', 'NEED REMOVE']),
-    fuelField('fuel', 'Fuel'),
-    evField('evBattery', 'EV Battery'),
-    text('tyreYearFL', 'Tyre Year — Front Left', { half: true }),
-    text('tyreSizeFL', 'Tyre Size — Front Left', { half: true }),
-    text('tyreYearFR', 'Tyre Year — Front Right', { half: true }),
-    text('tyreSizeFR', 'Tyre Size — Front Right', { half: true }),
-    text('tyreYearRL', 'Tyre Year — Rear Left', { half: true }),
-    text('tyreSizeRL', 'Tyre Size — Rear Left', { half: true }),
-    text('tyreYearRR', 'Tyre Year — Rear Right', { half: true }),
-    text('tyreSizeRR', 'Tyre Size — Rear Right', { half: true }),
-    text('nextSvc', 'Next Service Date / Mileage'),
-    textarea('remarks', 'Remarks'),
-    sel('billDamages', 'Bill Damages (Admin)', YES_NO),
-    sel('billPetrol', 'Bill Petrol (Admin)', YES_NO),
-    sel('serviceNeeded', 'Service Needed (Asset)', YES_NO),
-    sel('parkedZone', 'Parked Zone', ['SPOTTI', 'HQ']),
-  ],
-  signatures: [],
-});
-
-const cceInteriorSection = (vehicleClass: VehicleClass): VoucherSection => {
-  const fields: VoucherField[] = [
-    sel('floorMat', 'All Floor Mat', ['OK', 'TORN', 'DIRTY', 'MISSING']),
-    sel('dashboard', 'Dashboard', OK_CRACK_SCRATCHES_STAIN),
-    sel('gearKnob', 'Gear Knob', ['OK', 'MISSING', 'DAMAGE', 'SCRATCHES']),
-    sel('airconDuct', 'Aircon Duct', OK_BROKEN),
-    sel('seatLever', 'Seat Lever / Adjustment', OK_BROKEN),
-    sel('gloveCompartment', 'Glove Compartment', ['OK', 'BROKEN', 'MISSING']),
-    sel('doorTrimboard', 'Door Trimboard', OK_CRACK_SCRATCHES_STAIN),
-    sel('sunVisor', 'Sun Visor', ['OK', 'TORN', 'DIRTY', 'MISSING']),
-    sel('leatherSeat', 'Leather Seat', OK_TORN_STAIN),
-    sel('steeringLeather', 'Steering Leather', OK_TORN_STAIN),
-    sel('rearViewMirror', 'Rear View Mirror', ['OK', 'DAMAGE', 'DROPPING']),
-    sel('seatBeltBuckle', 'Seat Belt / Buckle', ['OK', 'BROKEN', 'MISSING']),
-    sel('reverseCamera', 'Reverse Camera', ['OK', 'DAMAGE', 'NOT WORKING']),
-    sel('rearCargoFloorboard', 'Rear Cargo Floorboard', ['OK', 'NA', 'DAMAGE', 'STAIN']),
-    sel('rearCargoSidePanel', 'Rear Cargo Side Panel', ['OK', 'NA', 'DAMAGE', 'CORRODED']),
-    sel('corrosiveParts', 'Corrosive Parts', ['OK', 'CORROSIVE', 'DAMAGE', 'SCRATCHES']),
-    sel('doorLockHandle', 'Door Lock / Handle', ['OK', 'NOT WORKING', 'DAMAGE']),
-    sel('cleanlinessInterior', 'Cleanliness', ['OK', 'PESTS', 'DIRTY', 'PET FUR']),
-    sel('aircon', 'Aircon', ['OK', 'NOT COLD']),
-    sel('sideMirrorMotor', 'Side Mirror Motor', ['OK', 'DAMAGE', 'NOT WORKING']),
-    sel('doorSteeringSwitch', 'Door / Steering Switch', ['OK', 'DAMAGE', 'NOT WORKING']),
-    sel('sdCard', 'SD Card', ['OK', 'NA', 'MISSING', 'NOT WORKING']),
-    sel('wiperSpray', 'Wiper / Spray', ['OK', 'DIRTY', 'NOT WORKING']),
-    sel('speaker', 'Speaker', ['OK', 'NO SOUND', 'BUZZING']),
-    sel('powerWindow', 'Power Window', ['OK', 'NOT WORKING']),
-    sel('roofBoard', 'Roof Board', OK_TORN_STAIN),
-    sel('lighting', 'Lighting', ['OK', 'DAMAGE', 'MODIFIED', 'NO LIGHT']),
-    sel('airconPanelLeft', 'Left Aircon Panels', OK_DAMAGE),
-    sel('airconPanelCentral', 'Central Aircon Panels', OK_DAMAGE),
-    sel('airconPanelRight', 'Right Aircon Panels', OK_DAMAGE),
-  ];
-  if (vehicleClass === 'PASSENGER') {
-    fields.push(sel('airconPanelRear', 'Rear Aircon Panels', OK_DAMAGE));
-  }
-  fields.push(
-    textarea('interiorRemarks', 'Remarks / Any Billing Required?'),
-    sel('billDamagesInterior', 'Bill Damages (Admin)', YES_NO),
-  );
-  return {
-    key: 'interior',
-    title: 'Interior / CCE Checks',
-    fields,
-    signatures: [
-      { key: 'cce-signature', label: 'Last Check By (CCE)', signer: 'STAFF', required: true },
-    ],
-  };
-};
-
-const cceTemplate = (
+const exchangeTemplate = (
   id: VoucherTypeId,
   title: string,
   shortTitle: string,
@@ -453,37 +233,51 @@ const cceTemplate = (
   id,
   title,
   shortTitle,
-  category: 'CHECKLIST',
+  category: 'EXCHANGE',
   vehicleClass,
-  footnotes: [],
-  sections: [cceVehicleSection(vehicleClass), cceInteriorSection(vehicleClass)],
-});
-
-/* ── Spare key undertaking ─────────────────────────────────────────────── */
-
-const spareKeyTemplate = (): VoucherTemplate => ({
-  id: 'spare-key-undertaking',
-  title: 'Request for Vehicle Additional Key',
-  shortTitle: 'Spare Key Undertaking',
-  category: 'UNDERTAKING',
-  vehicleClass: null,
-  footnotes: [],
+  legs: 'independent',
+  footnotes: [...RENTAL_FOOTNOTES, FOOTNOTE_FAIR_WEAR],
+  screenFootnotes: [...RENTAL_SCREEN_FOOTNOTES, SCREEN_FAIR_WEAR],
   sections: [
-    {
-      key: 'undertaking',
-      title: 'Undertaking',
-      fields: [
-        text('vehicleNumber', 'Vehicle Number', { prefill: 'vehicleNumber', required: true }),
-        dateField('issueDate', 'Issue Date', { prefill: 'dateToday', required: true }),
-        text('ccrName', 'CCR Name', { prefill: 'ccrName', required: true }),
-        text('hirerName', 'Hirer Name', { prefill: 'hirerName', required: true }),
-        dateField('dateReceived', 'Date Received', { prefill: 'dateToday' }),
-      ],
-      acknowledgement: SPARE_KEY_ACK,
-      signatures: [
-        { key: 'hirer-signature', label: 'Hirer Signature', signer: 'CUSTOMER', required: true },
-      ],
-    },
+    exchangeDetails(),
+    exchangeStage(
+      {
+        key: 'cust-in',
+        title: 'Check-in',
+        subtitle: 'Customer’s car arrives for service',
+        group: 'Form 1 · Customer vehicle',
+        condition: { role: 'CHECK_IN', vehicle: 'PRIMARY' },
+      },
+      firstStageFields(IN),
+    ),
+    exchangeStage(
+      {
+        key: 'cust-out',
+        title: 'Check-out',
+        subtitle: 'Car returned to customer',
+        condition: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
+      },
+      secondStageFields(OUT),
+    ),
+    exchangeStage(
+      {
+        key: 'repl-out',
+        title: 'Check-out',
+        subtitle: 'Replacement handed to customer',
+        group: 'Form 2 · Replacement vehicle',
+        condition: { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' },
+      },
+      firstStageFields(OUT),
+    ),
+    exchangeStage(
+      {
+        key: 'repl-in',
+        title: 'Check-in',
+        subtitle: 'Replacement returned',
+        condition: { role: 'CHECK_IN', vehicle: 'REPLACEMENT', baselineFrom: 'repl-out' },
+      },
+      secondStageFields(IN),
+    ),
   ],
 });
 
@@ -491,64 +285,63 @@ const spareKeyTemplate = (): VoucherTemplate => ({
 
 export const VOUCHER_TEMPLATES: readonly VoucherTemplate[] = [
   rentalTemplate({
-    id: 'ccr-st-rental-commercial',
-    title: 'Short Term Commercial Vehicle Rental Voucher',
-    shortTitle: 'ST Rental · Commercial',
-    vehicleClass: 'COMMERCIAL',
-    exterior: () => stExteriorFields('COMMERCIAL'),
-    interior: () => stInteriorFields('COMMERCIAL'),
-  }),
-  rentalTemplate({
-    id: 'ccr-st-rental-passenger',
-    title: 'Short Term Passenger Vehicle Rental Voucher',
+    id: 'rental-st-passenger',
+    title: 'Short-Term Rental Voucher — Passenger Vehicle',
     shortTitle: 'ST Rental · Passenger',
     vehicleClass: 'PASSENGER',
-    exterior: () => stExteriorFields('PASSENGER'),
-    interior: () => stInteriorFields('PASSENGER'),
+    rows: shortTermRows,
   }),
   rentalTemplate({
-    id: 'ccr-lt-rental-commercial',
-    title: 'Long Term Commercial Vehicle Rental Voucher',
-    shortTitle: 'LT Rental · Commercial',
+    id: 'rental-st-commercial',
+    title: 'Short-Term Rental Voucher — Commercial Vehicle',
+    shortTitle: 'ST Rental · Commercial',
     vehicleClass: 'COMMERCIAL',
-    exterior: ltExteriorFields,
-    interior: ltInteriorFields,
+    rows: shortTermRows,
   }),
   rentalTemplate({
-    id: 'ccr-lt-rental-passenger',
-    title: 'Long Term Passenger Vehicle Rental Voucher',
+    id: 'rental-lt-passenger',
+    title: 'Long-Term Rental Voucher — Passenger Vehicle',
     shortTitle: 'LT Rental · Passenger',
     vehicleClass: 'PASSENGER',
-    exterior: ltExteriorFields,
-    interior: ltInteriorFields,
+    rows: longTermRows,
   }),
-  swopTemplate('swop-commercial', 'SWOP / Exchange · Commercial', 'COMMERCIAL'),
-  swopTemplate('swop-passenger', 'SWOP / Exchange · Passenger', 'PASSENGER'),
-  spareKeyTemplate(),
-  cceTemplate(
-    'cce-checklist-van',
-    'Final Vehicle Checklist In / QC Form (Van)',
-    'CCE Final Checklist · Van',
-    'COMMERCIAL',
-  ),
-  cceTemplate(
-    'cce-checklist-passenger',
-    'Final Vehicle Checklist In / QC Form (Passenger)',
-    'CCE Final Checklist · Passenger',
-    'PASSENGER',
-  ),
+  rentalTemplate({
+    id: 'rental-lt-commercial',
+    title: 'Long-Term Rental Voucher — Commercial Vehicle',
+    shortTitle: 'LT Rental · Commercial',
+    vehicleClass: 'COMMERCIAL',
+    rows: longTermRows,
+  }),
+  exchangeTemplate('exchange-passenger', 'Vehicle Exchange Form — Passenger Vehicle', 'Exchange · Passenger', 'PASSENGER'),
+  exchangeTemplate('exchange-commercial', 'Vehicle Exchange Form — Commercial Vehicle', 'Exchange · Commercial', 'COMMERCIAL'),
 ];
 
-const TEMPLATES_BY_ID = new Map<VoucherTypeId, VoucherTemplate>(
+const TEMPLATES_BY_ID: ReadonlyMap<string, VoucherTemplate> = new Map(
   VOUCHER_TEMPLATES.map((template) => [template.id, template]),
 );
 
-export function getVoucherTemplate(id: VoucherTypeId): VoucherTemplate {
-  const template = TEMPLATES_BY_ID.get(id);
+const RETIRED: ReadonlySet<string> = new Set(RETIRED_VOUCHER_TYPES);
+
+/** The template for a stored `voucher_type`, or null — never throws (old forms, unknown ids). */
+export function findVoucherTemplate(id: string): VoucherTemplate | null {
+  return TEMPLATES_BY_ID.get(id) ?? null;
+}
+
+/**
+ * The template for an id known to be one of the six. Throws on anything
+ * else — call it only after {@link findVoucherTemplate} (or with a literal id).
+ */
+export function getVoucherTemplate(id: string): VoucherTemplate {
+  const template = findVoucherTemplate(id);
   if (!template) {
     throw new Error(`Unknown voucher template: ${id}`);
   }
   return template;
+}
+
+/** True for a row saved on one of the nine forms the six replaced. */
+export function isRetiredVoucherType(id: string): boolean {
+  return RETIRED.has(id);
 }
 
 /* ── Damage billing additions (spec 2026-10-26 §4) ─────────────────────── */
@@ -562,7 +355,7 @@ export const WARNING_LIGHTS_ON = 'ON';
  * the photo is the walk-around Dashboard shot (or a mark photo).
  */
 const warningLightsField = (): VoucherField =>
-  selD(WARNING_LIGHTS_FIELD_KEY, 'Warning Lights on Dashboard', ['NONE', WARNING_LIGHTS_ON], 'Which lights');
+  selectDetailField(WARNING_LIGHTS_FIELD_KEY, 'Warning Lights on Dashboard', ['NONE', WARNING_LIGHTS_ON], 'Which lights');
 
 /**
  * The template as damage billing sees it: with `enabled`, a rental's Close

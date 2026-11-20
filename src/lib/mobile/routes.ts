@@ -54,3 +54,12 @@ export function voucherFormRoute(id: string | number): string {
 export function accidentReportRoute(ref: string): string {
   return withId(ACCIDENT_REPORT_PATH, ref);
 }
+
+/** Completed jobs screen (More sheet) — static; the open segment rides `?tab=`. */
+export const COMPLETED_PATH = '/m/completed';
+
+export type CompletedSegment = 'jobs' | 'recovery';
+
+export function completedRoute(segment: CompletedSegment): string {
+  return `${COMPLETED_PATH}?tab=${segment}`;
+}

@@ -5,18 +5,21 @@ const m = vi.hoisted(() => ({
   getMobileUserFromRequest: vi.fn(),
   getVoucherFormWithOwner: vi.fn(),
   updateVoucherFormDataGuarded: vi.fn(),
+  findTemplate: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.getVoucherFormWithOwner,
   updateVoucherFormDataGuarded: m.updateVoucherFormDataGuarded,
+  findTemplate: m.findTemplate,
 }));
 
-import { PATCH } from './route';
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { GET, PATCH } from './route';
 import { ConditionError } from '@/server/vehicleCondition/errors';
 
-const DRAFT = { id: 42, status: 'DRAFT', formData: {}, signatures: [] };
+const DRAFT = { id: 42, voucherType: 'rental-st-passenger', status: 'DRAFT', formData: {}, signatures: [] };
 const patch = (body: unknown) =>
   PATCH(
     new NextRequest('http://x/v/42', {
@@ -32,6 +35,7 @@ beforeEach(() => {
   m.getMobileUserFromRequest.mockResolvedValue({ id: 'mu-1', fullName: 'CCR' });
   m.getVoucherFormWithOwner.mockResolvedValue({ form: DRAFT, createdByMobileUser: 'mu-1' });
   m.updateVoucherFormDataGuarded.mockResolvedValue({ status: 'ok', form: DRAFT, droppedSections: [] });
+  m.findTemplate.mockImplementation((id: string) => findVoucherTemplate(id));
 });
 
 describe('PATCH /api/mobile/voucher-forms/[id]', () => {
@@ -81,5 +85,28 @@ describe('PATCH /api/mobile/voucher-forms/[id]', () => {
     const res = await patch({ formData: {} });
     expect(res.status).toBe(404);
     expect(m.updateVoucherFormDataGuarded).not.toHaveBeenCalled();
+  });
+});
+
+describe('a voucher saved on an old form (removed template)', () => {
+  const OLD = { ...DRAFT, voucherType: 'ccr-st-rental-commercial', formData: { 'open.hirer': 'Tan', 'open.mileageOut': 1200 } };
+  beforeEach(() => m.getVoucherFormWithOwner.mockResolvedValue({ form: OLD, createdByMobileUser: 'mu-1' }));
+
+  it('PATCH → 409 FORM_RETIRED, nothing written', async () => {
+    const res = await patch({ formData: { 'open.hirer': 'Lim' } });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      code: 'FORM_RETIRED', error: "This voucher was started on an old form and can't be continued. Start a new one.",
+    });
+    expect(m.updateVoucherFormDataGuarded).not.toHaveBeenCalled();
+  });
+
+  it('GET → 200 with the stored row', async () => {
+    const res = await GET(
+      new NextRequest('http://x/v/42', { headers: { authorization: 'Bearer t' } }),
+      { params: Promise.resolve({ id: '42' }) },
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual(OLD);
   });
 });

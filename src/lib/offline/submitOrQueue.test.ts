@@ -219,6 +219,24 @@ describe('submitOrQueue', () => {
     expect(enqueueMock).not.toHaveBeenCalled();
   });
 
+  it('a live 409 conflict carries the envelope code and the server message', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: '2 answers still needed in Open rental: A, B', code: 'STAGE_INCOMPLETE' }), { status: 409 }),
+    );
+    expect(await submitOrQueue({ ...input, conflictOn409: true })).toEqual({
+      status: 'conflict', code: 'STAGE_INCOMPLETE', message: '2 answers still needed in Open rental: A, B',
+    });
+  });
+
+  it('carries keepPosition onto the queued item only when set', async () => {
+    setOnline(false);
+    await submitOrQueue({ ...input, keepPosition: true });
+    expect(enqueueMock).toHaveBeenCalledWith(expect.objectContaining({ keepPosition: true }));
+    enqueueMock.mockClear();
+    await submitOrQueue(input);
+    expect(enqueueMock.mock.calls[0][0]).not.toHaveProperty('keepPosition');
+  });
+
   it('still rethrows a live 409 as MobileApiError when conflictOn409 is not set (unchanged behaviour)', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: false, error: 'Already submitted' }), { status: 409 }),

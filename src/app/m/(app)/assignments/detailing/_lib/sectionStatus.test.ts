@@ -40,6 +40,14 @@ describe('deriveDetailingSections', () => {
     expect(at({ form: { ...form, timeSlot: '9:30' } }).schedule.summary).toBe('2026-10-13 · Start 09:30 · 1 Sample Road');
   });
 
+  it('a detailing visit is not asked for Action Taken: notes read from the remarks', () => {
+    const rules = { ...DEFAULT_FORM_RULES, 'mobile-detailing-job': { ...DEFAULT_FORM_RULES['mobile-detailing-job'], actionTaken: false } };
+    const s = at({ rules, actionTakenShown: false, form: { ...base.form, actionTaken: '', remarks: '' } });
+    expect(s.notes.status).not.toBe('needs-input');
+    expect(s.notes.summary).toBe('No remarks');
+    expect(at({ rules, actionTakenShown: false, form: { ...base.form, actionTaken: '', remarks: 'Key left at guard house' } }).notes.summary).toBe('Key left at guard house');
+  });
+
   it('opens a section with a missing required field', () => {
     const s = at({ form: { ...base.form, actionTaken: '' } });
     expect(s.notes.status).toBe('needs-input');

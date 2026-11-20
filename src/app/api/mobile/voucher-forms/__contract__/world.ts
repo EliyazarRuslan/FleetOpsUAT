@@ -1,6 +1,7 @@
 // In-memory "database" behind condition.contract.test.ts: two CCRs, their
 // vouchers / jobs / conditions. Foreign data carries marker strings
 // (FOREIGN_SECRETS) that no answer to CCR A may ever contain.
+import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 
 export const C_OPEN = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -22,10 +23,17 @@ const USERS = {
 interface Voucher { owner: string; form: VehicleVoucherForm }
 interface Cond { id: string; voucherId: number; sectionKey: string; vehicleNumber: string; locked: boolean; owner: string }
 
+/** The Close leg's required answers — voucher 42 reaches its Close sign with the stage complete. */
+const CLOSE_ANSWERS = Object.fromEntries(
+  (getVoucherTemplate('rental-st-commercial').sections.find((x) => x.key === 'close')?.fields ?? [])
+    .filter((f) => f.required)
+    .map((f) => [`close.${f.key}`, f.kind === 'checkbox' ? true : 'Yes']),
+);
+
 const SIG = '/uploads/breakdown-photos/unlinked/mu-a/sig-0.png';
 function form(id: number, over: Partial<VehicleVoucherForm>): VehicleVoucherForm {
   return {
-    id, voucherNo: `VF-${String(id).padStart(6, '0')}`, voucherType: 'ccr-st-rental-commercial', status: 'DRAFT',
+    id, voucherNo: `VF-${String(id).padStart(6, '0')}`, voucherType: 'rental-st-commercial', status: 'DRAFT',
     jobId: null, vehicleNumber: 'SNB4821K', company: null, formData: {}, signatures: [], pdfUrl: null,
     createdByName: 'Ahmad', createdAt: '2026-10-21T01:00:00.000Z', updatedAt: null, signedAt: null, sectionLocks: {},
     ...over,
@@ -36,14 +44,14 @@ function vouchers(): Map<number, Voucher> {
   const openSigned = [{ slotKey: 'open-hirer', name: 'Own Hirer', url: SIG, signedAt: '2026-10-21T01:00:00.000Z' }];
   return new Map<number, Voucher>([
     [42, { owner: 'mu-a', form: form(42, {
-      jobId: 'job-a', formData: { 'open.hirer': 'Own Hirer', 'open.mileageOut': 1000 }, signatures: openSigned,
+      jobId: 'job-a', formData: { 'details.hirer': 'Own Hirer', 'open.staff': 'Ahmad', ...CLOSE_ANSWERS }, signatures: openSigned,
       sectionLocks: { open: '2026-10-21T01:00:00.000Z' },
     }) }],
     [43, { owner: 'mu-a', form: form(43, { status: 'SIGNED', pdfUrl: PDF_43, signatures: openSigned }) }],
     [44, { owner: 'mu-a', form: form(44, { jobId: 'job-b' }) }],
     [45, { owner: 'mu-a', form: form(45, { status: 'VOID' }) }],
     [77, { owner: 'mu-b', form: form(77, {
-      jobId: 'job-b', formData: { 'open.hirer': 'Foreign Hirer', 'open.agreementNo': 'AG-FOREIGN-77' },
+      jobId: 'job-b', formData: { 'details.hirer': 'Foreign Hirer', 'details.agreementNo': 'AG-FOREIGN-77' },
       createdByName: 'Bala Foreign', sentTo: ['foreign@cust.test'],
     }) }],
   ]);

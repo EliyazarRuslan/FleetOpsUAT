@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { MobileApiError } from '@/lib/mobile/client';
@@ -8,7 +8,9 @@ import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { listQueued, type QueuedItem } from '@/lib/offline/queue';
 import type { SectionLocks } from '@/lib/vehicleVouchers/sectionLocks';
+import { normalizeVoucherFormData } from '@/lib/vehicleVouchers/normalize';
 import { DROPPED_SECTIONS_NOTICE, draftPayload, splitSaveResponse, withLockedValues } from './voucherDraftLocks';
+import { copyNoteStage, fillableStage, stageFillFor, stampedEdit, type StageFillContext } from './stageAutofill';
 import type {
   VehicleVoucherForm,
   VoucherFieldValue,
@@ -53,6 +55,7 @@ async function flushPendingSave(voucherId: string, formData: VoucherFormData, lo
     method: 'PATCH',
     body: draftPayload(formData, locks),
     kind: 'voucher-draft',
+    keepPosition: true,
   });
 }
 
@@ -76,7 +79,16 @@ function parseStoredDraft(raw: string | null): StoredDraft | null {
 }
 
 export interface VoucherDraftState {
+  /** Local edits, signed legs as the server holds them, old stored values in the current shape. */
   formData: VoucherFormData;
+  /**
+   * The local-mirror check for this voucher has settled (a newer offline copy
+   * adopted or ruled out), or the CCR has already edited — automatic fills may
+   * now write without stopping that copy from being adopted.
+   */
+  ready: boolean;
+  /** The stage that shows the "Copied from Open" note: Close while it is active and unsigned, on any visit. */
+  copyNoteFor: string | null;
   isDraft: boolean;
   saving: boolean;
   savedFlash: boolean;
@@ -91,6 +103,11 @@ export interface VoucherDraftState {
   handleChange: (key: string, value: VoucherFieldValue) => void;
   /** Several fields in one edit (e.g. a section's "All OK") — one state update, one autosave. */
   handleChanges: (patch: Record<string, VoucherFieldValue>) => void;
+  /**
+   * Save what is still debounced (or in flight) now, and resolve once it is sent or parked in the
+   * offline queue. For "save before sign". Never rejects — a failure shows as `saveError`.
+   */
+  flushNow: () => Promise<void>;
 }
 
 /**
@@ -139,6 +156,7 @@ export interface VoucherDraftState {
 export function useVoucherDraft(
   form: VehicleVoucherForm | undefined,
   voucherId: string,
+  stages?: StageFillContext,
 ): VoucherDraftState {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<VoucherFormData>({});
@@ -164,6 +182,8 @@ export function useVoucherDraft(
   // Stable so the toast's auto-hide timer is not restarted on every render.
   const dismissNotice = useCallback(() => setSaveNotice(''), []);
   const [locked, setLocked] = useState(false);
+  // Voucher whose first local-mirror check has finished (see `ready`).
+  const [mirrorCheckedFor, setMirrorCheckedFor] = useState<string | null>(null);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The most recent still-debounced edit, so it can be flushed if the
@@ -190,6 +210,8 @@ export function useVoucherDraft(
   // and compares against the ref, which only the LATEST call's `sent`
   // branch can still match.
   const saveGenerationRef = useRef(0);
+  // The save currently on the wire, so `flushNow` can wait for it.
+  const inFlightRef = useRef<Promise<void> | null>(null);
 
   // Seed local edits from the server copy on first load (render-phase sync —
   // no effect round-trip, so the first paint already shows the prefilled job
@@ -224,7 +246,7 @@ export function useVoucherDraft(
     let cancelled = false;
     const reference = form.updatedAt ?? form.createdAt;
     const referenceMs = new Date(reference).getTime();
-    void (async () => {
+    const adoptNewerMirror = async (): Promise<void> => {
       const stored = parseStoredDraft(await idbStorage.getItem(voucherMirrorKey(voucherId)));
       if (!stored || stored.savedAt <= referenceMs || dirtyRef.current) return;
 
@@ -249,7 +271,16 @@ export function useVoucherDraft(
       }
       setFormData(stored.formData);
       setSavedOffline(true);
-    })();
+    };
+    // Settled either way (adopted, ruled out, or the lookup failed and was
+    // logged) — automatic fills may write from now on.
+    void adoptNewerMirror()
+      .catch((err: unknown) => {
+        console.error(`[useVoucherDraft] failed to read the local copy of voucher ${voucherId}:`, err);
+      })
+      .finally(() => {
+        if (!cancelled) setMirrorCheckedFor(voucherId);
+      });
     return () => {
       cancelled = true;
     };
@@ -277,13 +308,42 @@ export function useVoucherDraft(
   );
 
   const isDraft = form?.status === 'DRAFT' && !locked;
+  // Once the CCR has typed, a newer local copy can no longer be adopted, so
+  // there is nothing left for an automatic fill to wait for.
+  const ready = sameVoucher && (mirrorCheckedFor === voucherId || hasPendingEdit);
+  // What the editor shows and the fills read: signed legs as stored, old values in the current shape.
+  const view = normalizeVoucherFormData(withLockedValues(formData, form));
+
+  // B + C (stageAutofill.ts): once each time a rental stage becomes the active
+  // one (Open on a new voucher: its clock; Close once Open is signed: Open's
+  // answers, never the clock) — only after any newer offline copy was adopted,
+  // never on a signed leg — saved like a typed answer, but not an edit (no stamp).
+  const fillKey = fillableStage(stages, isDraft && ready);
+  const copyNoteFor = copyNoteStage(stages, isDraft);
+  const fillActiveStage = useEffectEvent(() => {
+    const fill = stageFillFor(stages, view);
+    if (fill) applyChanges(fill.values);
+  });
+  useEffect(() => {
+    if (fillKey) fillActiveStage();
+  }, [fillKey]);
 
   /** Signed legs as of the freshest cached record (a refetch after a sign updates it before React re-renders). */
   function currentLocks(): SectionLocks | undefined {
     return queryClient.getQueryData<VehicleVoucherForm>(voucherQueryKey(voucherId))?.sectionLocks ?? form?.sectionLocks;
   }
 
-  async function save(next: VoucherFormData) {
+  /** One save, tracked so `flushNow` can wait for it. */
+  function save(next: VoucherFormData): Promise<void> {
+    const run = performSave(next);
+    inFlightRef.current = run;
+    void run.finally(() => {
+      if (inFlightRef.current === run) inFlightRef.current = null;
+    });
+    return run;
+  }
+
+  async function performSave(next: VoucherFormData) {
     // A debounce timer scheduled before a lock (see `lockedRef` above) can
     // still fire after it — never let it PATCH a voucher we already know
     // left DRAFT.
@@ -310,6 +370,8 @@ export function useVoucherDraft(
         // A live 409 resolves { status: 'conflict' } instead of throwing —
         // see the JSDoc above and queue.ts's QueuedItem.conflictOn409 doc.
         conflictOn409: true,
+        // A later edit re-queues this item; it must stay ahead of any queued sign (see QueuedItem.keepPosition).
+        keepPosition: true,
       });
       if (outcome.status === 'sent') {
         const saved = splitSaveResponse(outcome.data);
@@ -366,7 +428,8 @@ export function useVoucherDraft(
     }
   }
 
-  function handleChanges(patch: Record<string, VoucherFieldValue>) {
+  /** One edit (typed or filled): local state, then the debounced autosave. */
+  function applyChanges(patch: Record<string, VoucherFieldValue>) {
     dirtyRef.current = true;
     const next = { ...formData, ...patch };
     setFormData(next);
@@ -380,12 +443,31 @@ export function useVoucherDraft(
     saveTimer.current = setTimeout(() => void save(next), AUTOSAVE_DELAY_MS);
   }
 
+  async function flushNow(): Promise<void> {
+    try {
+      const pending = pendingRef.current;
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      if (pending !== null) await save(pending);
+      await inFlightRef.current;
+    } catch (err) {
+      console.error(`[useVoucherDraft] flush before sign failed for voucher ${voucherId}:`, err);
+    }
+  }
+
+  /** The CCR's edit — on an exchange stage or a rental's Close the first one also stamps its date and time (C). */
+  function handleChanges(patch: Record<string, VoucherFieldValue>) {
+    applyChanges(stampedEdit(stages, view, patch));
+  }
+
   function handleChange(key: string, value: VoucherFieldValue) {
     handleChanges({ [key]: value });
   }
 
   return {
-    formData: withLockedValues(formData, form), isDraft, saving, savedFlash, savedOffline, saveError,
-    saveNotice, dismissNotice, locked, handleChange, handleChanges,
+    formData: view, ready, copyNoteFor, isDraft, saving, savedFlash, savedOffline, saveError,
+    saveNotice, dismissNotice, locked, handleChange, handleChanges, flushNow,
   };
 }

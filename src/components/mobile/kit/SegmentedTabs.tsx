@@ -16,8 +16,8 @@ interface SegmentedTabsProps<T extends string> {
 }
 
 /**
- * The one mobile segmented control (Active / Completed on Jobs and
- * Recovery). 48px targets; the selected segment is white on the muted track
+ * The one mobile segmented control (Jobs / Recovery on Completed jobs).
+ * 48px targets; the selected segment is white on the muted track
  * with charcoal text, so selection never relies on gold alone.
  */
 export default function SegmentedTabs<T extends string>({ options, value, onChange, label }: SegmentedTabsProps<T>) {

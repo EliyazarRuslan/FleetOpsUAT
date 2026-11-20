@@ -65,8 +65,9 @@ function isRichText(v: unknown): v is ExcelJS.CellRichTextValue {
   return typeof v === 'object' && v !== null && Array.isArray((v as ExcelJS.CellRichTextValue).richText);
 }
 
-function isFormula(v: unknown): v is ExcelJS.CellFormulaValue {
-  return typeof v === 'object' && v !== null && 'formula' in (v as object);
+/** A formula cell: its own formula, or one filled down from another cell (shared). */
+function isFormula(v: unknown): v is ExcelJS.CellFormulaValue | ExcelJS.CellSharedFormulaValue {
+  return typeof v === 'object' && v !== null && ('formula' in (v as object) || 'sharedFormula' in (v as object));
 }
 
 function isHyperlink(v: unknown): v is ExcelJS.CellHyperlinkValue {
@@ -81,7 +82,9 @@ function isError(v: unknown): v is ExcelJS.CellErrorValue {
 function primitive(raw: ExcelJS.CellValue): CellValue {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') return raw;
-  if (raw instanceof Date) return raw;
+  // A date-formatted cell whose number is outside what a date can hold comes
+  // back as an Invalid Date; it has no usable value, so it reads as blank.
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
   if (isRichText(raw)) return raw.richText.map((r) => r.text).join('');
   if (isFormula(raw)) {
     const result = raw.result;
@@ -94,7 +97,9 @@ function primitive(raw: ExcelJS.CellValue): CellValue {
     return isRichText(text) ? text.richText.map((r) => r.text).join('') : (text ?? raw.hyperlink);
   }
   if (isError(raw)) return null;
-  return String(raw);
+  // A cell shape this reader does not know has no value it can trust: blank,
+  // never the text "[object Object]".
+  return null;
 }
 
 function applyDateMode(value: CellValue, mode: DateMode): CellValue {

@@ -11,6 +11,7 @@ import {
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { autoClaimScopeVisit, stampMajorJobClaim } from '@/server/detailing/autoClaim';
+import { isRecoveryVisitOf } from '@/lib/mobile/actionTakenRule';
 import { isRequired } from '@/lib/formRules/catalog';
 import { loadEffectiveFormRules } from '@/server/formRules/store';
 
@@ -86,8 +87,8 @@ export async function POST(
     const jobResult = await pool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .query<{ workshop_scopes: string | null }>(
-        `SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id`,
+      .query<{ workshop_scopes: string | null; time_slot: string | null; detail_id: string | null }>(
+        `SELECT workshop_scopes, time_slot, detail_id FROM fc_detailing_jobs WHERE id = @id`,
       );
 
     const job = jobResult.recordset[0];
@@ -124,11 +125,14 @@ export async function POST(
     }
 
     const incomingAction = parsed.data.actionTaken?.trim() ?? '';
-    // Each visit files its own Action Taken. A previously stored value does
-    // not carry over — an open job starts the field blank on purpose. A
-    // re-tap of an already-finished visit has no currentVisit and changes
-    // nothing, so it is not blocked.
-    if (currentVisit) {
+    // Each recovery visit files its own Action Taken. A previously stored
+    // value does not carry over — an open job starts the field blank on
+    // purpose. A re-tap of an already-finished visit has no currentVisit and
+    // changes nothing, so it is not blocked. A detailing visit is never asked.
+    const recoveryVisit = isRecoveryVisitOf({
+      timeSlot: job.time_slot, detailNo: job.detail_id, visitSeq: currentVisit?.seq, visitScope: currentVisit?.scope,
+    });
+    if (currentVisit && recoveryVisit) {
       const rules = await loadEffectiveFormRules();
       if (isRequired(rules, 'mobile-detailing-job', 'actionTaken', true) && !incomingAction) {
         return NextResponse.json(

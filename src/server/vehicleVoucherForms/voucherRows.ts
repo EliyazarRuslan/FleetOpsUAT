@@ -8,7 +8,7 @@
  */
 import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import { isPreopenTemplateId, lookupTemplate } from '@/lib/vehicleVouchers/catalog';
-import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
+import { findVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import {
   voucherNoFromId,
   type VehicleVoucherForm,
@@ -16,9 +16,9 @@ import {
   type VoucherSignature,
   type VoucherStatus,
   type VoucherTemplate,
-  type VoucherTypeId,
 } from '@/lib/vehicleVouchers/types';
 import { parseSectionLocks } from '@/server/vehicleCondition/store.write';
+import { issuedPdfUrlFor } from './pdfUrl';
 
 /** Same stored-XSS guard the mobile save route applies to photo URLs. */
 export const UPLOAD_PATH = /^\/(api\/)?uploads\//;
@@ -126,11 +126,23 @@ function normalizeStatus(raw: string): VoucherStatus {
   return raw === 'SIGNED' || raw === 'VOID' ? raw : 'DRAFT';
 }
 
+/**
+ * Whether the stored PDF shows every signature: a SIGNED voucher's final PDF,
+ * or a DRAFT's interim PDF issued for exactly its signatures — the same
+ * `issuedPdfUrlFor` the send route's PDF_OUT_OF_DATE check reads.
+ */
+export function pdfIsCurrent(form: Pick<VehicleVoucherForm, 'id' | 'status' | 'pdfUrl' | 'signatures'>): boolean {
+  if (!form.pdfUrl) return false;
+  if (form.status === 'SIGNED') return true;
+  if (form.status !== 'DRAFT' || form.signatures.length === 0) return false;
+  return form.pdfUrl === issuedPdfUrlFor(form.id, form.signatures);
+}
+
 export function mapRow(row: VoucherRow): VehicleVoucherForm {
-  return {
+  const form: VehicleVoucherForm = {
     id: row.id,
     voucherNo: voucherNoFromId(row.id),
-    voucherType: row.voucher_type as VoucherTypeId,
+    voucherType: row.voucher_type,
     status: normalizeStatus(row.status),
     jobId: row.job_id,
     vehicleNumber: row.vehicle_number,
@@ -146,26 +158,18 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
     sentAt: toIso(row.sent_at ?? null),
     sentTo: parseSentTo(row.sent_to),
   };
+  return { ...form, pdfCurrent: pdfIsCurrent(form) };
 }
 
 /**
- * Template lookup that answers null for unknown ids (damage billing fields per
- * flag). Resolves the pre-open template whatever its flag says, so existing
- * records keep rendering; creation is gated at the route.
+ * Template for a stored `voucher_type` (damage billing fields per flag), or
+ * null for a voucher saved on a removed form — never throws. Resolves the
+ * pre-open template whatever its flag says, so existing records keep
+ * rendering; creation is gated at the route.
  */
 export function findTemplate(voucherType: string): VoucherTemplate | null {
-  const template = baseTemplate(voucherType);
+  const template = isPreopenTemplateId(voucherType) ? lookupTemplate(voucherType) : findVoucherTemplate(voucherType);
   if (!template) return null;
   return damageBillingEnabled() ? withDamageBillingFields(template, true) : template;
-}
-
-/** Pre-open via the gated catalog; every other id via the registry (same map as VOUCHER_TEMPLATES). */
-function baseTemplate(voucherType: string): VoucherTemplate | null {
-  if (isPreopenTemplateId(voucherType)) return lookupTemplate(voucherType);
-  try {
-    return getVoucherTemplate(voucherType as VoucherTypeId);
-  } catch {
-    return null;
-  }
 }
 

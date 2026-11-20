@@ -122,6 +122,8 @@ export interface SubmitOrQueueInput {
   adoptExistingIdOnce?: boolean;
   /** Display-only voucher template for the sync screen — see `QueuedItem.voucherType`. Never sent. */
   voucherType?: string;
+  /** Re-queueing this id keeps its original place in the replay order instead of moving to the tail — see `QueuedItem.keepPosition`. */
+  keepPosition?: boolean;
 }
 
 /**
@@ -140,7 +142,7 @@ export type SubmitOutcome<T> =
   | { status: 'sent'; data: T }
   | { status: 'queued' }
   /** `code` = the 409 envelope's code (e.g. SECTION_LOCKED vs VOUCHER_LOCKED), when sent. */
-  | { status: 'conflict'; code?: string; existingId?: string };
+  | { status: 'conflict'; code?: string; existingId?: string; /** The server's own words, sent with `code`. */ message?: string };
 
 /** True when the browser reports no connection. (It can also be wrong the other way — hence the error handling below.) */
 function isBrowserOffline(): boolean {
@@ -150,7 +152,7 @@ function isBrowserOffline(): boolean {
 export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
   const token = getMobileToken();
   const ownerId = ownerFromToken(token);
-  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue, waitsFor, adoptExistingIdOnce, voucherType } = input;
+  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue, waitsFor, adoptExistingIdOnce, keepPosition, voucherType } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
@@ -166,6 +168,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
         ...(conflictOn409 ? { conflictOn409: true } : {}),
         ...(waitsFor ? { waitsFor } : {}),
         ...(adoptExistingIdOnce ? { adoptExistingIdOnce: true } : {}),
+        ...(keepPosition ? { keepPosition: true } : {}),
         ...(voucherType ? { voucherType } : {}),
       });
     } catch (err) {
@@ -224,7 +227,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     if (conflictOn409 && err instanceof MobileApiError && err.status === 409) {
       return {
         status: 'conflict',
-        ...(err.code ? { code: err.code } : {}),
+        ...(err.code ? { code: err.code, message: err.message } : {}),
         ...(err.existingId ? { existingId: err.existingId } : {}),
       };
     }

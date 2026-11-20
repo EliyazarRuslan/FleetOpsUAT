@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { draftPdfIsBehind, isIssuedPdfOf, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
 
 /**
- * GET /api/mobile/voucher-forms/[id]/pdf — stream the caller's signed voucher
- * PDF with a real `application/pdf` content type.
+ * GET /api/mobile/voucher-forms/[id]/pdf — stream the caller's latest issued
+ * voucher PDF (the final one once SIGNED; while DRAFT, the interim PDF of the
+ * stages signed so far) with a real `application/pdf` content type.
  *
  * Exists because the raw `/uploads/…` static path is served by whatever sits
  * in front of the app (UAT's reverse proxy returns it as
@@ -16,11 +19,14 @@ import { resolveServedBytes } from '@/server/sharepoint/serve';
  *
  * When SharePoint-primary storage is enabled, bytes come from Graph via the
  * fc_sharepoint_files mapping; otherwise (or for legacy rows) disk fallback.
+ *
+ * `?current=1` (the WhatsApp share path) refuses a DRAFT whose stored PDF is
+ * behind its signatures — 409 PDF_OUT_OF_DATE, as the send route does — so
+ * the customer never gets a copy that shows a signed stage as pending; the
+ * answer is never cached. Without it (the CCR's own View PDF) the stored PDF
+ * is served as is. Ownership is checked first either way (non-owner → 404).
  */
-
-// Server-issued shape only (see generate route) — anything else is rejected
-// before touching storage, so a tampered DB value can't traverse paths.
-const PDF_URL_SHAPE = /^\/uploads\/voucher-forms\/(\d{1,10})\/([0-9a-f-]{36})\.pdf$/;
+const querySchema = z.object({ current: z.literal('1').optional() });
 
 export async function GET(
   request: NextRequest,
@@ -36,22 +42,36 @@ export async function GET(
     if (id === null) {
       return NextResponse.json({ success: false, error: 'Invalid voucher id' }, { status: 400 });
     }
+    const query = querySchema.safeParse({ current: request.nextUrl.searchParams.get('current') ?? undefined });
+    if (!query.success) {
+      return NextResponse.json({ success: false, error: 'Invalid query' }, { status: 400 });
+    }
+    const currentOnly = query.data.current === '1';
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
     const form = found.form;
 
-    const match = form.pdfUrl ? PDF_URL_SHAPE.exec(form.pdfUrl) : null;
-    if (form.status !== 'SIGNED' || !match || Number(match[1]) !== form.id) {
+    // Server-issued shape for this voucher only — anything else is rejected
+    // before touching storage, so a tampered DB value can't traverse paths.
+    const pdfUrl = form.pdfUrl;
+    if (form.status === 'VOID' || !isIssuedPdfOf(form.id, pdfUrl)) {
       return NextResponse.json(
         { success: false, error: 'Voucher has no generated PDF' },
         { status: 404 },
       );
     }
 
-    const resolved = await resolveServedBytes({ appUrl: form.pdfUrl! });
+    if (currentOnly && draftPdfIsBehind(form)) {
+      return NextResponse.json(
+        { success: false, error: PDF_OUT_OF_DATE.message, code: PDF_OUT_OF_DATE.code },
+        { status: 409 },
+      );
+    }
+
+    const resolved = await resolveServedBytes({ appUrl: pdfUrl });
     if (!resolved) {
       return NextResponse.json(
         { success: false, error: 'PDF file not found on this server' },
@@ -63,7 +83,7 @@ export async function GET(
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename="${form.voucherNo}.pdf"`,
-        'Cache-Control': 'private, max-age=3600',
+        'Cache-Control': currentOnly ? 'private, no-store' : 'private, max-age=3600',
       },
     });
   } catch (error) {

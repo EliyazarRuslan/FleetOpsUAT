@@ -1,7 +1,8 @@
 // Readings (odometer + fuel / EV) for one condition section: where the
 // prefill came from, when they are complete, and what the CHECK_IN
 // comparison says. Pure — no React.
-import { fmtTime } from '@/lib/format/date';
+import { evReturnTargetPct, evShortfallPct } from '@/lib/damageBilling/evShortfall';
+import { fmtDate, fmtTime } from '@/lib/format/date';
 import type { CompareResult } from '@/lib/vehicleCondition/compare';
 import type { EnergyKind } from '@/lib/vehicleCondition/types';
 import { FUEL_LEVELS } from '@/lib/vehicleVouchers/types';
@@ -28,6 +29,8 @@ export interface PrefillReading {
 export type ReadingSource =
   | { kind: 'saved' }
   | { kind: 'prefill'; reading: PrefillReading }
+  /** The vehicle's last odometer on record (any job or voucher) — odometer only. */
+  | { kind: 'last'; capturedAt: string }
   | { kind: 'none' };
 
 const CHECKPOINT_PHRASE: Readonly<Record<PrefillReading['checkpoint'], string>> = {
@@ -41,6 +44,10 @@ const CHECKPOINT_PHRASE: Readonly<Record<PrefillReading['checkpoint'], string>> 
 export function sourceLine(source: ReadingSource): string {
   if (source.kind === 'saved') return 'Saved with this voucher';
   if (source.kind === 'none') return 'Enter now';
+  if (source.kind === 'last') {
+    const day = fmtDate(source.capturedAt);
+    return day ? `Last recorded ${day} — check the dashboard` : 'Last recorded — check the dashboard';
+  }
   const time = fmtTime(source.reading.capturedAt);
   const phrase = CHECKPOINT_PHRASE[source.reading.checkpoint];
   return time ? `From ${phrase} ${time}` : `From ${phrase}`;
@@ -94,8 +101,17 @@ export interface CompareLine {
 
 const eighths = (n: number) => `${n}/8`;
 
+/** Closing sentence of the fuel-lower and EV-below-target notices — a notice, never a gate. */
+export const SURCHARGE_NOTICE = '$25 + GST surcharge plus top-up applies.';
+
+/** The EV surcharge notice, exactly when damage billing would charge (same rule as the engine). */
+function evNotice(c: CompareResult, batteryPct: number | null): string | null {
+  const given = batteryPct !== null && c.evDropPct !== null ? batteryPct + c.evDropPct : null;
+  return evShortfallPct(given, batteryPct) > 0 ? `Battery below ${evReturnTargetPct(given)}%. ${SURCHARGE_NOTICE}` : null;
+}
+
 /** The CHECK_IN comparison as display lines with semantic tones. */
-export function compareLines(c: CompareResult, energy: EnergyKind | null): CompareLine[] {
+export function compareLines(c: CompareResult, energy: EnergyKind | null, batteryPct: number | null = null): CompareLine[] {
   const lines: CompareLine[] = [];
   if (c.odometerWentBackwards) {
     lines.push({ key: 'km', label: 'Km driven', value: 'Check odometer', tone: 'danger', detail: 'Lower than at check-out — re-read the dashboard.' });
@@ -109,17 +125,23 @@ export function compareLines(c: CompareResult, energy: EnergyKind | null): Compa
       label: 'Fuel',
       value: short > 0 ? `−${eighths(short)}` : short < 0 ? `+${eighths(-short)}` : 'Same',
       tone: short > 0 ? 'danger' : 'success',
-      ...(short > 0 ? { detail: 'Less fuel than at check-out.' } : {}),
+      ...(short > 0 ? { detail: `Less fuel than at check-out. ${SURCHARGE_NOTICE}` } : {}),
     });
   }
-  if (energy === 'EV' && c.evDropPct !== null) {
+  if (energy === 'EV') {
+    const notice = evNotice(c, batteryPct);
     const drop = c.evDropPct;
-    lines.push({
-      key: 'ev',
-      label: 'Battery',
-      value: drop > 0 ? `−${drop}%` : drop < 0 ? `+${-drop}%` : 'Same',
-      tone: drop > 0 ? 'danger' : 'success',
-    });
+    if (drop !== null) {
+      lines.push({
+        key: 'ev',
+        label: 'Battery',
+        value: drop > 0 ? `−${drop}%` : drop < 0 ? `+${-drop}%` : 'Same',
+        tone: drop > 0 ? 'danger' : 'success',
+        ...(notice ? { detail: notice } : {}),
+      });
+    } else if (notice && batteryPct !== null) {
+      lines.push({ key: 'ev', label: 'Battery', value: `${batteryPct}%`, tone: 'danger', detail: notice });
+    }
   }
   const { major, minor } = c.newMarks;
   lines.push({

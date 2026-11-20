@@ -118,11 +118,12 @@ describe('getJobStatement', () => {
     expect(captured.brk.query).toContain('<= @to');
   });
 
-  it('buckets detailing claims by the day the work was filed, not the planned job date', async () => {
+  it('buckets detailing claims by the latest original visit submission, not the stale planner date', async () => {
     const captured = mockPool([baseRow]);
     await getJobStatement({ from: '2026-08-10', to: '2026-08-10' });
-    // Same basis as the timesheet: the report's detail_date, else its submit day.
-    expect(captured.query).toContain('COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE))');
+    expect(captured.query).toContain('MAX(CAST(dr.submitted_at AS DATE)) AS completed_date');
+    expect(captured.query).toContain('dr.supersedes_report_id IS NULL');
+    expect(captured.query).not.toContain('COALESCE(dr.detail_date');
     expect(captured.query).toMatch(/wd\.work_date >= @from/);
     expect(captured.query).not.toMatch(/j\.job_date, s\.submitted_at\), 23\) >= @from/);
   });

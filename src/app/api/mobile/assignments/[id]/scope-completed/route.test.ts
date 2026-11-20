@@ -101,3 +101,22 @@ describe('POST /api/mobile/assignments/[id]/scope-completed — replacement stay
     expect(res.status).toBe(400);
   });
 });
+
+describe('POST /api/mobile/assignments/[id]/scope-completed — Action Taken is recovery work only', () => {
+  const OPEN = [{ workshop: 'GBS', scope: 'Servicing', seq: 1, ccrEmail: 'ravi@goldbellcorp.com' }];
+
+  it('a detailing visit completes without Action Taken', async () => {
+    const { pool } = makePool([[{ workshop_scopes: JSON.stringify(OPEN), time_slot: '0930', detail_id: 'CRSVC0000001' }]]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(req({}), { params });
+    expect(res.status).toBe(200);
+  });
+
+  it('a recovery visit is still refused without it', async () => {
+    const { pool } = makePool([[{ workshop_scopes: JSON.stringify(OPEN), time_slot: 'BREAKDOWN', detail_id: 'CRSR0000001' }]]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(req({}), { params });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/Action Taken is required/);
+  });
+});

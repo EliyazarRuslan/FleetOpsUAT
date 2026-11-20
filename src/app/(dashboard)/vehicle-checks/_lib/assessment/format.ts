@@ -41,7 +41,7 @@ export function billableSummary(r: AssessListRow): string {
   const parts = [
     r.newMarks > 0 ? `${r.newMarks} new mark${r.newMarks === 1 ? '' : 's'}` : '',
     r.fuelShortfallEighths != null && r.fuelShortfallEighths > 0 ? `−${r.fuelShortfallEighths}/8 fuel` : '',
-    r.evDropPct != null && r.evDropPct > 0 ? `−${r.evDropPct}% battery` : '',
+    r.evShortfallPct != null && r.evShortfallPct > 0 ? `−${r.evShortfallPct}% battery` : '',
     r.dirty ? 'Dirty' : '',
     r.missingItems ? 'Missing items' : '',
     r.warningLights ? 'Warning lights' : '',

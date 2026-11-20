@@ -28,6 +28,15 @@ vi.mock('@/server/preopen/schema', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/preopen/schema')>()),
   hasPreopenQcSchema: preopenSchema.hasPreopenQcSchema,
 }));
+const shared = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock('@/server/vehicleVoucherForms/sharedList', async (orig) => ({
+  ...(await orig<typeof import('@/server/vehicleVoucherForms/sharedList')>()),
+  listSharedVoucherForms: shared.list,
+}));
+const condition = vi.hoisted(() => ({ enabled: vi.fn(() => true), hasSchema: vi.fn(async () => true) }));
+vi.mock('@/lib/vehicleCondition/flag', () => ({ conditionEnabled: condition.enabled }));
+vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: condition.hasSchema }));
+vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   createVoucherForm: m.createVoucherForm,
   listVoucherForms: m.listVoucherForms,
@@ -49,16 +58,23 @@ vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({
   attachVoucherPdfToJob: m.attachVoucherPdfToJob,
 }));
+// The issue first checks whether its signature-derived file is already stored
+// (mapping table + disk); none is, so the real local-disk putUpload writes it.
+vi.mock('@/server/sharepoint/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/sharepoint/store')>()),
+  readUploadByAppUrl: vi.fn(async () => null),
+}));
 vi.mock('node:fs/promises', () => ({
   default: { mkdir: m.mkdir, writeFile: m.writeFile, unlink: m.unlink },
 }));
 
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { POST, GET } from './route';
 import { POST as SIGN } from './[id]/sign/route';
 import { POST as GENERATE } from './[id]/generate/route';
 
 const TEMPLATE = {
-  id: 'spare-key-undertaking',
+  id: 'rental-st-passenger',
   sections: [
     {
       key: 'main',
@@ -73,7 +89,7 @@ const TEMPLATE = {
 const DRAFT = {
   id: 42,
   voucherNo: 'VF-000042',
-  voucherType: 'spare-key-undertaking',
+  voucherType: 'rental-st-passenger',
   status: 'DRAFT',
   jobId: 'JOB-1',
   signatures: [{ slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png', signedAt: 'x' }],
@@ -100,8 +116,11 @@ beforeEach(() => {
     id: 'mu-1', email: 'ccr@gbcr.com.sg', fullName: 'CCR Tan',
   });
   m.findTemplate.mockReturnValue(TEMPLATE);
+  condition.enabled.mockReturnValue(true);
+  condition.hasSchema.mockResolvedValue(true);
   m.createVoucherForm.mockResolvedValue(DRAFT);
   m.listVoucherForms.mockResolvedValue([DRAFT]);
+  shared.list.mockResolvedValue([]);
   m.getVoucherFormWithOwner.mockResolvedValue({ form: DRAFT, createdByMobileUser: 'mu-1' });
   m.addSignature.mockResolvedValue(DRAFT);
   m.finalizeVoucher.mockResolvedValue({ ...DRAFT, status: 'SIGNED', pdfUrl: '/uploads/x.pdf' });
@@ -131,7 +150,7 @@ describe('POST /api/mobile/voucher-forms', () => {
 
   it('400 when formData is missing', async () => {
     const res = await POST(
-      jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking' }),
+      jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'rental-st-passenger' }),
     );
     expect(res.status).toBe(400);
   });
@@ -139,7 +158,7 @@ describe('POST /api/mobile/voucher-forms', () => {
   it('400 on a non-primitive form value', async () => {
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
-        voucherType: 'spare-key-undertaking',
+        voucherType: 'rental-st-passenger',
         formData: { 'main.a': { nested: true } },
       }),
     );
@@ -151,7 +170,7 @@ describe('POST /api/mobile/voucher-forms', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
-        voucherType: 'spare-key-undertaking', jobId: 'JOB-9', formData: {},
+        voucherType: 'rental-st-passenger', jobId: 'JOB-9', formData: {},
       }),
     );
     expect(res.status).toBe(201);
@@ -162,7 +181,7 @@ describe('POST /api/mobile/voucher-forms', () => {
   });
 
   it('a manual voucher (no jobId) skips the job check', async () => {
-    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking', formData: {} }));
+    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'rental-st-passenger', formData: {} }));
     expect(res.status).toBe(201);
     expect(access.callerJobAccess).not.toHaveBeenCalled();
   });
@@ -170,7 +189,7 @@ describe('POST /api/mobile/voucher-forms', () => {
   it('201 and stamps the caller as creator', async () => {
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
-        voucherType: 'spare-key-undertaking',
+        voucherType: 'rental-st-passenger',
         jobId: 'JOB-1',
         formData: { 'main.hirerName': 'Tan' },
       }),
@@ -187,12 +206,18 @@ describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
   // so the route is the only refusal while the feature is off.
   const PREOPEN = { id: 'pre-open-check', sections: [] };
   const create = () => POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'pre-open-check', formData: {} }));
-  beforeEach(() => m.findTemplate.mockReturnValue(PREOPEN));
-  afterEach(() => vi.unstubAllEnvs());
+  beforeEach(() => {
+    m.findTemplate.mockReturnValue(PREOPEN);
+    condition.enabled.mockReturnValue(true);
+    condition.hasSchema.mockResolvedValue(true);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    condition.enabled.mockReturnValue(true);
+  });
 
   it('flag off: 400 with today’s exact unknown-type body; nothing created', async () => {
     vi.stubEnv('PREOPEN_QC_ENABLED', '');
-    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
     const res = await create();
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ success: false, error: 'Unknown voucher type: pre-open-check' });
@@ -204,7 +229,6 @@ describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
 
   it('both flags on but the schema is absent: the same 400; nothing created', async () => {
     vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
-    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
     preopenSchema.hasPreopenQcSchema.mockResolvedValue(false);
     const res = await create();
     expect(res.status).toBe(400);
@@ -215,7 +239,7 @@ describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
 
   it('pre-open on but vehicle condition off: the same 400', async () => {
     vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
-    vi.stubEnv('VEHICLE_CONDITION_ENABLED', '');
+    condition.enabled.mockReturnValue(false);
     const res = await create();
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ success: false, error: 'Unknown voucher type: pre-open-check' });
@@ -224,7 +248,6 @@ describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
 
   it('both on: proceeds to create', async () => {
     vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
-    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
     const res = await create();
     expect(res.status).toBe(201);
     expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'pre-open-check' }));
@@ -232,11 +255,48 @@ describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
 
   it('other voucher types are not gated by the pre-open flags', async () => {
     vi.stubEnv('PREOPEN_QC_ENABLED', '');
-    vi.stubEnv('VEHICLE_CONDITION_ENABLED', '');
     m.findTemplate.mockReturnValue(TEMPLATE);
-    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking', formData: {} }));
+    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'exchange-passenger', formData: {} }));
     expect(res.status).toBe(201);
     expect(preopenSchema.hasPreopenQcSchema).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/mobile/voucher-forms — old forms and vehicle condition', () => {
+  const create = (voucherType: string) =>
+    POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType, formData: {} }));
+
+  beforeEach(() => m.findTemplate.mockImplementation((id: string) => findVoucherTemplate(id)));
+
+  it('400 unknown voucher type for a removed form, like any unknown id', async () => {
+    const res = await create('swop-passenger');
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Unknown voucher type: swop-passenger');
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('409 CONDITION_REQUIRED when vehicle condition is off — nothing inserted', async () => {
+    condition.enabled.mockReturnValue(false);
+    const res = await create('exchange-passenger');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      code: 'CONDITION_REQUIRED', error: 'Voucher forms need vehicle condition to be switched on.',
+    });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('409 CONDITION_REQUIRED when the vehicle-condition schema is missing — nothing inserted', async () => {
+    condition.hasSchema.mockResolvedValue(false);
+    const res = await create('rental-lt-commercial');
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('CONDITION_REQUIRED');
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('201 for a new form with vehicle condition on', async () => {
+    const res = await create('rental-lt-commercial');
+    expect(res.status).toBe(201);
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'rental-lt-commercial' }));
   });
 });
 
@@ -251,6 +311,16 @@ describe('GET /api/mobile/voucher-forms', () => {
       jobId: 'JOB-1',
       createdByMobileUserId: 'mu-1',
     });
+  });
+
+  it('adds the vouchers another CCR started on the caller’s jobs, newest first', async () => {
+    const mine = { ...DRAFT, id: 42, createdAt: '2026-11-10T00:00:00.000Z' };
+    const theirs = { ...DRAFT, id: 50, createdAt: '2026-11-12T00:00:00.000Z', createdByName: 'Bala' };
+    m.listVoucherForms.mockResolvedValueOnce([mine]);
+    shared.list.mockResolvedValueOnce([theirs]);
+    const res = await GET(new NextRequest('http://x/api/mobile/voucher-forms', { headers: { authorization: 'Bearer t' } }));
+    expect((await res.json()).data.map((f: { id: number }) => f.id)).toEqual([50, 42]);
+    expect(shared.list).toHaveBeenCalledWith(expect.objectContaining({ id: 'mu-1' }), null);
   });
 });
 
@@ -281,7 +351,19 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
     expect(res.status).toBe(400);
   });
 
-  it('404 when the voucher belongs to another CCR', async () => {
+  it('a second CCR on the job signs the voucher another CCR started', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: DRAFT, createdByMobileUser: 'mu-2' });
+    const res = await SIGN(
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
+      params('42'),
+    );
+    expect(res.status).toBe(200);
+    expect(access.callerJobAccess).toHaveBeenCalledWith(expect.anything(), 'JOB-1', expect.objectContaining({ id: 'mu-1' }));
+    expect(m.addSignature.mock.calls.at(-1)?.[2]).toMatchObject({ mobileUserId: 'mu-1' });
+  });
+
+  it('404 when the voucher belongs to another CCR and the caller is not on its job', async () => {
+    access.callerJobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: DRAFT, createdByMobileUser: 'mu-2' });
     const res = await SIGN(
       jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),

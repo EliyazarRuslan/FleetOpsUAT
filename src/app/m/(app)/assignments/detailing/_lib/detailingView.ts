@@ -138,6 +138,7 @@ export function deriveDetailingView(i: DetailingViewInput): DetailingView {
     form: e && earlyJobLock(e) ? effectiveClaims(i.form, e) : i.form,
     fieldErrors: i.fieldErrors,
     rules: i.rules,
+    actionTakenShown: i.job.isRecoveryVisit,
     fieldsLocked: i.job.fieldsLocked,
     photosLocked: i.job.photosLocked,
     readingNeeded,

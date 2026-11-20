@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPreopenTemplateId, lookupTemplate, offeredTemplates } from './catalog';
+import { isPreopenTemplateId, lookupTemplate } from './catalog';
 import { PREOPEN_TEMPLATE } from './preopenTemplate';
 import { VOUCHER_TEMPLATES } from './registry';
 
@@ -9,8 +9,8 @@ describe('gated voucher template catalog', () => {
   });
 
   it('lookupTemplate resolves registry templates and answers null for unknown ids', () => {
-    expect(lookupTemplate('ccr-st-rental-passenger')).toBe(
-      VOUCHER_TEMPLATES.find((t) => t.id === 'ccr-st-rental-passenger'),
+    expect(lookupTemplate('rental-st-passenger')).toBe(
+      VOUCHER_TEMPLATES.find((t) => t.id === 'rental-st-passenger'),
     );
     expect(lookupTemplate('nope')).toBeNull();
     expect(lookupTemplate('')).toBeNull();
@@ -19,16 +19,10 @@ describe('gated voucher template catalog', () => {
   it('isPreopenTemplateId matches only the pre-open id', () => {
     expect(isPreopenTemplateId('pre-open-check')).toBe(true);
     expect(isPreopenTemplateId('Pre-Open-Check')).toBe(false);
-    expect(isPreopenTemplateId('ccr-st-rental-passenger')).toBe(false);
+    expect(isPreopenTemplateId('rental-st-passenger')).toBe(false);
   });
 
-  it('offeredTemplates(false) is exactly today’s list; (true) appends the pre-open', () => {
-    expect(offeredTemplates(false)).toEqual(VOUCHER_TEMPLATES);
-    expect(offeredTemplates(false)).toBe(VOUCHER_TEMPLATES);
-    const on = offeredTemplates(true);
-    expect(on).toHaveLength(VOUCHER_TEMPLATES.length + 1);
-    expect(on.slice(0, -1)).toEqual(VOUCHER_TEMPLATES);
-    expect(on.at(-1)).toBe(PREOPEN_TEMPLATE);
+  it('the pre-open template is never part of the registry list', () => {
     expect(VOUCHER_TEMPLATES.some((t) => t.id === 'pre-open-check')).toBe(false);
   });
 });

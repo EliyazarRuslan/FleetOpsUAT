@@ -6,10 +6,10 @@ import { useFocusTrap } from '@/hooks/useFocusTrap';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import type { AssignmentCard, DetailingCard } from '@/lib/mobile/types';
-import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 
 interface JobPickerSheetProps {
-  template: VoucherTemplate;
+  /** The form being started, shown above the question (e.g. "Long-Term Rental"). */
+  formLabel: string;
   /** `null` = manual voucher, nothing to auto-populate from. */
   onPick: (card: DetailingCard | null) => void;
   onClose: () => void;
@@ -21,10 +21,11 @@ interface JobPickerSheetProps {
 /**
  * Job selector for a new voucher. Picking a detailing job is what makes the
  * voucher fill itself in — vehicle, company, hirer, address and job card all
- * come off the assignment card the CCR is already working.
+ * come off the assignment card the CCR is already working — and its vehicle
+ * decides Passenger or Commercial.
  */
 export default function JobPickerSheet({
-  template,
+  formLabel,
   onPick,
   onClose,
   busy = false,
@@ -69,7 +70,7 @@ export default function JobPickerSheet({
 
         <div className="px-5 pt-3 pb-2">
           <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
-            {template.shortTitle}
+            {formLabel}
           </p>
           <h2 className="mt-1 text-base font-semibold text-[var(--color-charcoal)]">
             Fill from which job?

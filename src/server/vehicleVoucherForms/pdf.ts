@@ -38,6 +38,8 @@ import {
   type VoucherSection,
   type VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
+import { detailVisible, fieldIsFlagged } from '@/lib/vehicleVouchers/stages';
+import { normalizeVoucherFormData } from '@/lib/vehicleVouchers/normalize';
 
 import {
   CHARCOAL, CONTENT_W, CREAM, FAINT, GOLD, GOLD_DEEP, GOLD_RULE_H, INK, MARGIN, MUTED, ON_DARK_MUTED,
@@ -49,6 +51,8 @@ import type { ConditionDetailDto, ConditionDto } from '@/server/vehicleCondition
 import { renderConditionBlock } from './conditionBlock';
 import { buildConditionModel, type ConditionBlockModel } from './conditionModel';
 import { loadPdfPhotos } from './pdfPhotoScale';
+import { drawWatermark } from './pdfWatermark';
+import { detailsStripText, fitToWidth } from './pdfDetailsStrip';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
 const COL_GAP = 16;
@@ -59,6 +63,9 @@ const HEADER_H = 92;
 const HEADER_CONT_H = 42;
 /** Cream identity band under the masthead (vehicle / company / job). */
 const IDENTITY_H = 22;
+/** Cream details strip under the continuation header (hirer / vehicle on every later page). */
+const DETAILS_STRIP_H = 18;
+const DETAILS_STRIP_SIZE = 7.5;
 
 /* ── Styled text runs ──────────────────────────────────────────────────── */
 
@@ -66,6 +73,8 @@ interface Run {
   text: string;
   bold?: boolean;
   color?: RGB;
+  /** Thin rule under the run (a chosen problem answer on a checklist row). */
+  underline?: boolean;
 }
 
 interface LineItem {
@@ -73,6 +82,7 @@ interface LineItem {
   font: PDFFont;
   color: RGB;
   width: number;
+  underline?: boolean;
 }
 
 function fontFor(run: Run, fonts: Fonts): PDFFont {
@@ -102,6 +112,7 @@ function layoutRuns(
   for (const run of runs) {
     const font = fontFor(run, fonts);
     const color = run.color ?? INK;
+    const underline = run.underline === true;
     // Split keeping the spaces so runs can abut without losing separation.
     const tokens = safeLine(run.text).split(/(\s+)/).filter((t) => t !== '');
 
@@ -111,13 +122,13 @@ function layoutRuns(
 
       if (isSpace) {
         if (line.length === 0) continue; // no leading spaces
-        line.push({ text: token, font, color, width });
+        line.push({ text: token, font, color, width, underline });
         lineWidth += width;
         continue;
       }
 
       if (lineWidth + width > maxWidth && line.length > 0) push();
-      line.push({ text: token, font, color, width });
+      line.push({ text: token, font, color, width, underline });
       lineWidth += width;
     }
   }
@@ -125,6 +136,9 @@ function layoutRuns(
 
   return lines;
 }
+
+const UNDERLINE_DROP = 1.5;
+const UNDERLINE_W = 0.6;
 
 function drawLines(
   page: PDFPage,
@@ -137,7 +151,17 @@ function drawLines(
   let y = topY;
   for (const line of lines) {
     let cursor = x;
-    for (const item of line) {
+    for (const [index, item] of line.entries()) {
+      // A space joins two underlined words; a trailing one is left bare.
+      const next = line[index + 1];
+      if (item.underline && (item.text.trim() !== '' || next?.underline)) {
+        page.drawLine({
+          start: { x: cursor, y: y - UNDERLINE_DROP },
+          end: { x: cursor + item.width, y: y - UNDERLINE_DROP },
+          thickness: UNDERLINE_W,
+          color: item.color,
+        });
+      }
       if (item.text.trim() !== '') {
         page.drawText(item.text, {
           x: cursor,
@@ -182,9 +206,16 @@ function isOptionField(field: VoucherField): boolean {
   );
 }
 
+/** Checklist rows: the kinds whose problem choices are listed in `flagged`. */
+function isChecklistRow(field: VoucherField): boolean {
+  return field.kind === 'select' || field.kind === 'selectDetail';
+}
+
 /**
- * Every printed option, chosen one bold black and the rest light gray — the
- * paper form prints the whole scale and the CCR circles one.
+ * Every printed option, the chosen one in black and the rest light gray — the
+ * paper form prints the whole scale and the CCR circles one. Every chosen
+ * answer is bold; on checklist rows a chosen flagged (problem) choice is also
+ * underlined, so it survives a grey-scale photocopy.
  */
 function optionRuns(field: VoucherField, chosen: string): Run[] {
   const options = optionsFor(field);
@@ -194,7 +225,8 @@ function optionRuns(field: VoucherField, chosen: string): Run[] {
   options.forEach((option, index) => {
     if (index > 0) runs.push({ text: ' / ', color: FAINT });
     const picked = chosen !== '' && option.toLowerCase() === chosen.toLowerCase();
-    runs.push({ text: option, bold: picked, color: picked ? INK : FAINT });
+    const underline = picked && isChecklistRow(field) && fieldIsFlagged(field, option);
+    runs.push({ text: option, bold: picked, color: picked ? INK : FAINT, ...(underline ? { underline } : {}) });
   });
   return runs;
 }
@@ -206,7 +238,9 @@ function fieldRuns(field: VoucherField, form: VehicleVoucherForm, sectionKey: st
     const runs = optionRuns(field, raw);
     if (field.kind === 'selectDetail') {
       const detail = valueText(form.formData[`${sectionKey}.${field.key}.detail`]);
-      if (detail.trim() !== '') {
+      // The detail belongs to the answer: it prints only while that answer asks
+      // for it (a stale detail from an earlier choice stays out) and only with text.
+      if (detailVisible(field, form.formData[`${sectionKey}.${field.key}`]) && detail.trim() !== '') {
         const label = field.detailLabel ? `${field.detailLabel}: ` : '';
         runs.push({ text: ` - ${label}${detail}`, color: INK });
       }
@@ -234,6 +268,8 @@ interface Ctx {
   conditionModels: ReadonlyMap<string, ConditionBlockModel>;
   /** Pre-embedded condition photos by url. */
   conditionImages: ReadonlyMap<string, PDFImage>;
+  /** Section keys printed as one "pending" line instead of their content. */
+  pendingSections: ReadonlySet<string>;
 }
 
 function drawBrandMark(
@@ -322,6 +358,23 @@ function drawIdentityBand(ctx: Ctx, top: number): number {
   return bottom;
 }
 
+/**
+ * The voucher's filled details under a continuation header, so every page
+ * names its hirer and vehicle. Returns the strip's bottom edge, or `top`
+ * when every detail is blank (nothing drawn).
+ */
+function drawDetailsStrip(ctx: Ctx, top: number): number {
+  const text = detailsStripText(ctx.template, ctx.form.formData);
+  if (text === '') return top;
+  const bottom = top - DETAILS_STRIP_H;
+  ctx.page.drawRectangle({ x: 0, y: bottom, width: PAGE_W, height: DETAILS_STRIP_H, color: CREAM });
+  ctx.page.drawLine({ start: { x: 0, y: bottom }, end: { x: PAGE_W, y: bottom }, thickness: 0.6, color: WARM_BORDER });
+  ctx.page.drawText(fitToWidth(text, ctx.fonts.regular, DETAILS_STRIP_SIZE, CONTENT_W), {
+    x: MARGIN, y: bottom + 6, size: DETAILS_STRIP_SIZE, font: ctx.fonts.regular, color: CHARCOAL,
+  });
+  return bottom;
+}
+
 function drawHeader(ctx: Ctx, continuation: boolean): void {
   const height = continuation ? HEADER_CONT_H : HEADER_H;
 
@@ -335,7 +388,8 @@ function drawHeader(ctx: Ctx, continuation: boolean): void {
 
   if (continuation) {
     drawContinuationHeader(ctx);
-    ctx.y = PAGE_H - height - 18;
+    // The cursor starts under the strip, so ensureSpace's bottom check stays exact for the taller header.
+    ctx.y = drawDetailsStrip(ctx, PAGE_H - height) - 18;
     return;
   }
 
@@ -625,12 +679,31 @@ async function renderSignatures(
 /** Cream header band with a gold left accent — the mobile section card's crown. */
 const SECTION_BAR_H = 21;
 
+/** Group heading ("Form 1 · Customer vehicle") printed above the first bar of a group. */
+const GROUP_HEADING_H = 20;
+const GROUP_HEADING_SIZE = 10;
+
+function renderGroupHeading(ctx: Ctx, group: string): void {
+  ctx.page.drawText(safeLine(group), {
+    x: MARGIN, y: ctx.y - GROUP_HEADING_SIZE, size: GROUP_HEADING_SIZE, font: ctx.fonts.bold, color: GOLD_DEEP,
+  });
+  ctx.y -= GROUP_HEADING_H;
+}
+
 /**
  * `index` is the block's 1-based position, printed in a gold chip the way
- * `VoucherSectionCard` numbers its blocks on the phone.
+ * `VoucherSectionCard` numbers its blocks on the phone. `group` draws a heading
+ * above the bar; `subtitle` follows the title in the bar's secondary style.
  */
-function renderSectionBar(ctx: Ctx, title: string, index: number): void {
-  ensureSpace(ctx, SECTION_BAR_H + 30);
+function renderSectionBar(
+  ctx: Ctx,
+  title: string,
+  index: number,
+  extras: { group?: string; subtitle?: string } = {},
+): void {
+  // The heading and the bar after it move together: never a heading alone at a page foot.
+  ensureSpace(ctx, SECTION_BAR_H + 30 + (extras.group ? GROUP_HEADING_H : 0));
+  if (extras.group) renderGroupHeading(ctx, extras.group);
   const barY = ctx.y - SECTION_BAR_H;
   ctx.page.drawRectangle({
     x: MARGIN, y: barY, width: CONTENT_W, height: SECTION_BAR_H,
@@ -650,6 +723,12 @@ function renderSectionBar(ctx: Ctx, title: string, index: number): void {
   ctx.page.drawText(safeLine(title.toUpperCase()), {
     x: chipCx + 12, y: barY + 6.5, size: 8.5, font: ctx.fonts.bold, color: CHARCOAL,
   });
+  if (extras.subtitle) {
+    const titleW = ctx.fonts.bold.widthOfTextAtSize(safeLine(title.toUpperCase()), 8.5);
+    ctx.page.drawText(safeLine(extras.subtitle), {
+      x: chipCx + 12 + titleW + 8, y: barY + 6.5, size: 8, font: ctx.fonts.regular, color: MUTED,
+    });
+  }
   ctx.y = barY - 14;
 }
 
@@ -668,13 +747,30 @@ function renderAcknowledgement(ctx: Ctx, text: string): void {
   ctx.y -= height + 8;
 }
 
+/** A stage with a signature slot that the caller has marked unsigned; `details` is never pending. */
+function isPendingSection(ctx: Ctx, section: VoucherSection): boolean {
+  return section.key !== 'details' && ctx.pendingSections.has(section.key) && section.signatures.length > 0;
+}
+
+function renderPendingLine(ctx: Ctx): void {
+  ensureSpace(ctx, 14);
+  ctx.page.drawText(safeLine(PENDING_STAGE_TEXT), {
+    x: MARGIN + 4, y: ctx.y - 8, size: 8.5, font: ctx.fonts.regular, color: MUTED,
+  });
+  ctx.y -= 22;
+}
+
 async function renderSection(
   ctx: Ctx,
   section: VoucherSection,
   index: number,
   loadImage: VoucherImageLoader,
 ): Promise<void> {
-  renderSectionBar(ctx, section.title, index);
+  renderSectionBar(ctx, section.title, index, { group: section.group, subtitle: section.subtitle });
+  if (isPendingSection(ctx, section)) {
+    renderPendingLine(ctx);
+    return;
+  }
 
   let pending: VoucherField | null = null;
   for (const field of section.fields) {
@@ -885,6 +981,18 @@ export async function defaultVoucherImageLoader(url: string): Promise<Buffer | n
 
 /* ── Brand mark ────────────────────────────────────────────────────────── */
 
+/** Printed under the bar of a stage that has not been signed yet. */
+export const PENDING_STAGE_TEXT = 'Pending — not yet completed';
+/** Stamped across every page of a preview shown before the customer signs. */
+export const DRAFT_WATERMARK = 'DRAFT — NOT SIGNED';
+
+export interface RenderVoucherOptions {
+  /** Stage keys to print as "Pending" (ignored for `details` and for stages without a signature slot). */
+  pendingSections?: ReadonlySet<string>;
+  /** Diagonal text drawn on every page. */
+  watermark?: string;
+}
+
 /* ── Entry point ───────────────────────────────────────────────────────── */
 
 /**
@@ -909,6 +1017,7 @@ export async function renderVoucherPdf(
   loadImage: VoucherImageLoader = defaultVoucherImageLoader,
   jobPhotoUrls: string[] = [],
   conditionOpts: VoucherPdfConditions = {},
+  options: RenderVoucherOptions = {},
 ): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
@@ -940,8 +1049,11 @@ export async function renderVoucherPdf(
     prefetched.has(url) ? (prefetched.get(url) ?? null) : loadImage(url);
 
   const first = doc.addPage([PAGE_W, PAGE_H]);
+  // Old stored answers (two remarks boxes, cashcard Y/N, sensor Yes/No) print in the current shape.
+  const printed: VehicleVoucherForm = { ...form, formData: normalizeVoucherFormData(form.formData) };
   const ctx: Ctx = {
-    doc, page: first, pages: [first], y: 0, fonts, template, form, logo, conditionModels, conditionImages,
+    doc, page: first, pages: [first], y: 0, fonts, template, form: printed, logo, conditionModels, conditionImages,
+    pendingSections: options.pendingSections ?? new Set<string>(),
   };
   drawHeader(ctx, false);
 
@@ -954,6 +1066,8 @@ export async function renderVoucherPdf(
   renderJobPhotos(ctx, photos, jobPhotoUrls.length, template.sections.length + 1);
   renderFootnotes(ctx, template.footnotes);
   renderPageNumbers(ctx.pages, fonts);
+  const { watermark } = options;
+  if (watermark) for (const page of ctx.pages) drawWatermark(page, fonts.bold, watermark);
 
   return Buffer.from(await doc.save());
 }

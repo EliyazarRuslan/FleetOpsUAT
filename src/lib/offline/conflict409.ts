@@ -6,6 +6,11 @@
  *                (SIGNATURE_PENDING: the signature PNG, or the signs a queued
  *                generate needs) — transient, back off and try again; never
  *                set aside, never dropped.
+ *  - `wait`      STAGE_INCOMPLETE on a queued voucher sign while a queued write
+ *                that can still supply the missing answers / readings (the
+ *                voucher's draft or a condition save on it) is pending and
+ *                not set aside — treated like a 5xx: kept, backed off, no
+ *                retry budget spent. Every other item is classified as before.
  *  - `adopt`     ID_CONFLICT with `existingId` on an `adoptExistingIdOnce`
  *                item: rewrite `body.id` to the server's id and retry.
  *  - `set-aside` an optimistic-concurrency conflict (`conflictOn409` items):
@@ -14,6 +19,8 @@
  *
  * Reads the body from a clone, so the caller can still read the original.
  */
+import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
+import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
 import type { QueuedItem } from './queue';
 
 /** 409 codes that mean "not yet" rather than "no". */
@@ -25,13 +32,22 @@ export const GENERIC_CONFLICT_MESSAGE = 'Conflict — changed elsewhere';
 /** A queued sign of a check-in leg the server refused for missing walk-around photos (damage billing). */
 export const WALKAROUND_INCOMPLETE_QUEUE_MESSAGE = 'Not signed — walk-around photos are missing. Open the voucher, take them and sign again';
 
+/** A queued sign the server refused because required answers in that stage are still blank. */
+export const STAGE_INCOMPLETE_QUEUE_MESSAGE = 'Some answers in this stage are still missing — open the voucher, complete it and sign again';
+
+/** A queued sign held back while the voucher's own draft / condition save is still syncing. */
+export const STAGE_WAITING_QUEUE_MESSAGE = "Waiting for this voucher's answers and readings to sync";
+
 const SET_ASIDE_MESSAGE: Readonly<Record<string, string>> = {
   SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
+  [STAGE_INCOMPLETE_CODE]: STAGE_INCOMPLETE_QUEUE_MESSAGE,
   WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
+  [FORM_RETIRED_CODE]: FORM_RETIRED_MESSAGE,
 };
 
 export type Conflict409 =
   | { action: 'retry' }
+  | { action: 'wait'; message: string }
   | { action: 'adopt'; existingId: string }
   | { action: 'set-aside'; message: string }
   | { action: 'drop' };
@@ -46,13 +62,41 @@ export async function read409Body(response: Response): Promise<Record<string, un
   }
 }
 
+/**
+ * Items whose 409 is a conflict to show, not a dedupe to drop. A queued voucher
+ * issue opts in by kind too, so one queued by a build that did not yet set
+ * `conflictOn409` on it is still set aside, never dropped as if sent.
+ */
 function optsIntoConflicts(item: QueuedItem): boolean {
-  return Boolean(item.conflictOn409) || item.url === '/api/mobile/detailing-reports';
+  return Boolean(item.conflictOn409) || item.url === '/api/mobile/detailing-reports' || item.kind === 'voucher-generate';
 }
 
-export function classify409(item: QueuedItem, body: Record<string, unknown>): Conflict409 {
+/** `…/voucher-forms/<id>/sign` → `…/voucher-forms/<id>`. */
+const VOUCHER_SIGN_URL = /^(.*\/api\/mobile\/voucher-forms\/[^/?#]+)\/sign$/;
+
+/**
+ * Whether a queued voucher sign's missing answers / readings may still arrive:
+ * another queued item, not set aside, that is this voucher's draft save
+ * (kind `voucher-draft`, PATCH on the voucher url) or a condition save on it
+ * (kind `vehicle-condition`, `…/conditions/<section>`). Kinds as queued by
+ * useVoucherDraft.ts / vehicleCondition.ts / voucherOfflineSign.ts.
+ */
+export function stageSupplierPending(item: QueuedItem, queued: readonly QueuedItem[]): boolean {
+  if (item.kind !== 'voucher-sign') return false;
+  const voucher = VOUCHER_SIGN_URL.exec(item.url)?.[1];
+  if (!voucher) return false;
+  return queued.some((other) =>
+    other.id !== item.id && !other.failed && (
+      (other.kind === 'voucher-draft' && other.url === voucher) ||
+      (other.kind === 'vehicle-condition' && other.url.startsWith(`${voucher}/conditions/`))
+    ));
+}
+
+/** `queued` = the queue as it is now; read only for STAGE_INCOMPLETE (see {@link stageSupplierPending}). */
+export function classify409(item: QueuedItem, body: Record<string, unknown>, queued: readonly QueuedItem[] = []): Conflict409 {
   const code = typeof body.code === 'string' ? body.code : '';
   if (RETRYABLE_409_CODES.has(code)) return { action: 'retry' };
+  if (code === STAGE_INCOMPLETE_CODE && stageSupplierPending(item, queued)) return { action: 'wait', message: STAGE_WAITING_QUEUE_MESSAGE };
   const existingId = typeof body.existingId === 'string' && body.existingId ? body.existingId : null;
   const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
   if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };

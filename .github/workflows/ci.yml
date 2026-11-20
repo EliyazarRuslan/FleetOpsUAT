@@ -54,7 +54,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx prisma generate
+      # The project no longer type-checks inside Node's default heap (~2 GB):
+      # tsc died with "JavaScript heap out of memory" before reporting anything.
       - run: npx tsc --noEmit
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
       - run: npm test
 
   build:
@@ -71,6 +75,8 @@ jobs:
       - run: npx prisma generate
       - run: npm run build
         env:
+          # `next build` type-checks too and hits the same default-heap limit.
+          NODE_OPTIONS: --max-old-space-size=5120
           DATABASE_URL: "sqlserver://localhost:1433;database=placeholder;encrypt=false"
           # Placeholders for route handlers that read these at module-load /
           # collect-page-data time. The build never makes real calls; runtime

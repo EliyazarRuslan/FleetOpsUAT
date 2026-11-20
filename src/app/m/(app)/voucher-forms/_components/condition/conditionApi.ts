@@ -55,6 +55,8 @@ export interface PrefillSection {
   vehicleModel: string | null;
   diagramType: DiagramType;
   readings: PrefillReading | null;
+  /** Check-out only: the vehicle's last odometer on record, whichever job or voucher took it. */
+  lastOdometer?: { odometerKm: number; capturedAt: string } | null;
   /** Job → agreement customer email; null when unknown. */
   customerEmail?: string | null;
 }
@@ -77,6 +79,24 @@ export function marksFromBaseline(baseline: ApiBaseline, newId: () => string): M
     .map((m) => ({ ...toMark(m, true), id: newId(), status: 'PRE_EXISTING' as const, baselineMarkId: m.id }));
 }
 
+/**
+ * A condition can be saved before any odometer is typed (the first save lands
+ * as the voucher opens). Its blank odometer then takes the reading known now —
+ * the job's, else the vehicle's last — while whatever the CCR did answer stays.
+ */
+function withKnownOdometer(saved: Readings, prefill: PrefillSection | null): Pick<StartState, 'readings' | 'source'> {
+  if (saved.odometerKm != null) return { readings: saved, source: { kind: 'saved' } };
+  const reading = prefill?.readings ?? null;
+  if (reading) {
+    const known = readingsFromPrefill(reading);
+    const readings = saved.energy ? { ...saved, odometerKm: known.odometerKm } : known;
+    return { readings, source: { kind: 'prefill', reading } };
+  }
+  const last = prefill?.lastOdometer ?? null;
+  if (last) return { readings: { ...saved, odometerKm: last.odometerKm }, source: { kind: 'last', capturedAt: last.capturedAt } };
+  return { readings: saved, source: { kind: 'saved' } };
+}
+
 export interface StartState {
   marks: MarkView[];
   photos: MarkPhoto[];
@@ -87,7 +107,8 @@ export interface StartState {
 /**
  * Where a section's editor starts: an unsynced phone draft beats the server
  * copy, the server copy beats a fresh start; a fresh CHECK_IN carries the
- * baseline's marks; readings fall back to the visit's prefill reading.
+ * baseline's marks; readings fall back to the visit's prefill reading, then to the vehicle's
+ * last recorded odometer.
  */
 export function startState(
   section: ConditionsSection | null,
@@ -110,12 +131,14 @@ export function startState(
       fuelEighths: saved.fuelEighths ?? null,
       batteryPct: saved.batteryPct ?? null,
     };
-    return { marks, photos, readings, source: { kind: 'saved' } };
+    return { marks, photos, ...withKnownOdometer(readings, prefill) };
   }
   const marks = section?.baseline ? marksFromBaseline(section.baseline, newId) : [];
   const reading = prefill?.readings ?? null;
-  return reading
-    ? { marks, photos, readings: readingsFromPrefill(reading), source: { kind: 'prefill', reading } }
+  if (reading) return { marks, photos, readings: readingsFromPrefill(reading), source: { kind: 'prefill', reading } };
+  const last = prefill?.lastOdometer ?? null;
+  return last
+    ? { marks, photos, readings: { ...EMPTY_READINGS, odometerKm: last.odometerKm }, source: { kind: 'last', capturedAt: last.capturedAt } }
     : { marks, photos, readings: EMPTY_READINGS, source: { kind: 'none' } };
 }
 

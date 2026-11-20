@@ -63,19 +63,23 @@ describe('walkaroundPhotoId', () => {
 });
 
 describe('walkaroundRequired / walkaroundOffered', () => {
-  it('is required only on the close-rental check-in, offered on check-in and check-out, never on a checklist', () => {
-    expect(walkaroundRequired({ role: 'CHECK_IN', baselineFrom: 'open' })).toBe(true);
-    expect(walkaroundRequired({ role: 'CHECK_IN' })).toBe(false); // SWOP hand-back: optional
-    expect(walkaroundRequired({ role: 'CHECK_OUT' })).toBe(false);
+  it.each([
+    [{ role: 'CHECK_IN', baselineFrom: 'open' }, 'close', true],
+    [{ role: 'CHECK_IN', baselineFrom: 'repl-out' }, 'repl-in', false],
+    [{ role: 'CHECK_IN' }, 'cust-in', false],
+    [{ role: 'CHECK_OUT' }, 'open', false],
+  ] as const)('walkaroundRequired(%j, %s) = %s', (spec, key, want) => expect(walkaroundRequired(spec, key)).toBe(want));
+
+  it('is offered on check-in and check-out, never on a bare checklist', () => {
     expect(walkaroundOffered({ role: 'CHECK_OUT' })).toBe(true);
     expect(walkaroundOffered({ role: 'CHECK_IN' })).toBe(true);
     expect(walkaroundOffered({ role: 'CHECKLIST' })).toBe(false);
   });
 
-  it('a CHECKLIST leg is held only when its template asks for the set (pre-open); the CCE checklist is unchanged', () => {
-    expect(walkaroundRequired({ role: 'CHECKLIST', walkaround: 'REQUIRED' })).toBe(true);
-    expect(walkaroundRequired({ role: 'CHECKLIST' })).toBe(false);
-    expect(walkaroundRequired({ role: 'CHECKLIST', walkaround: 'OFFERED' })).toBe(false);
+  it('a CHECKLIST leg is held only when its template asks for the set (pre-open)', () => {
+    expect(walkaroundRequired({ role: 'CHECKLIST', walkaround: 'REQUIRED' }, 'bodywork')).toBe(true);
+    expect(walkaroundRequired({ role: 'CHECKLIST' }, 'bodywork')).toBe(false);
+    expect(walkaroundRequired({ role: 'CHECKLIST', walkaround: 'OFFERED' }, 'bodywork')).toBe(false);
     expect(walkaroundOffered({ role: 'CHECKLIST', walkaround: 'REQUIRED' })).toBe(true);
     expect(walkaroundOffered({ role: 'CHECKLIST', walkaround: 'OFFERED' })).toBe(true);
   });

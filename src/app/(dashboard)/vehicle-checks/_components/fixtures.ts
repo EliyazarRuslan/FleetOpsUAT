@@ -5,7 +5,7 @@ export const CHECK_ID = '6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60';
 export const BASELINE_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
 export const ROW: VehicleCheckRow = {
-  conditionId: CHECK_ID, voucherId: 42, voucherType: 'ccr-st-rental-commercial', sectionKey: 'close', role: 'CHECK_IN',
+  conditionId: CHECK_ID, voucherId: 42, voucherType: 'rental-st-commercial', sectionKey: 'close', role: 'CHECK_IN',
   plate: 'SNB4821K', agreementNo: 'CBVL2512002', capturedAt: '2026-10-20T03:00:00.000Z', inspector: 'Ravi Kumar',
   locked: true, newMarks: { minor: 2, major: 1 }, preExisting: 3, resolved: 0, fuelShortfallEighths: 2, kmDriven: 412,
   sentAt: '2026-10-20T03:20:00.000Z',
@@ -41,7 +41,7 @@ export const DETAIL: VehicleCheckDetail = {
   baseline: { id: BASELINE_ID, role: 'CHECK_OUT', lockedAt: '2026-10-13T01:20:00.000Z', odometerKm: 51000, energy: 'FUEL', fuelEighths: 6, batteryPct: null },
   compare: { newMarks: { minor: 1, major: 1 }, preExisting: 1, resolved: 0, kmDriven: 412, odometerWentBackwards: false, fuelShortfallEighths: 2, evDropPct: null },
   voucher: {
-    id: 42, voucherNo: 'VF-000042', voucherType: 'ccr-st-rental-commercial', status: 'SIGNED',
+    id: 42, voucherNo: 'VF-000042', voucherType: 'rental-st-commercial', status: 'SIGNED',
     signatures: [
       { slotKey: 'close-hirer', name: 'Tan Ah Kow', signedAt: '2026-10-20T03:05:00.000Z' },
       { slotKey: 'close-ccr', name: 'Ravi Kumar', signedAt: '2026-10-20T03:06:00.000Z' },

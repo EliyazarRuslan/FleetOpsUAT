@@ -1,9 +1,9 @@
 /**
  * Vehicle Voucher Forms — type contract.
  *
- * Digitizes the 9 Goldbell paper vouchers (rental open/close, vehicle
- * exchange/SWOP, spare-key undertaking, CCE final checklists). Templates are
- * DATA (see registry.ts): sections of typed fields plus signature slots. The
+ * Six mobile voucher forms (short- and long-term rental open/close, vehicle
+ * exchange), each in a Passenger and a Commercial variant. Templates are DATA
+ * (see registry.ts): sections of typed fields plus signature slots. The
  * mobile form renderer, API validation, and the PDF generator all consume the
  * same template definition, so a voucher's single source of truth is its
  * registry entry.
@@ -16,20 +16,31 @@ import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 /* ── Template identity ─────────────────────────────────────────────────── */
 
 export type VoucherTypeId =
-  | 'ccr-st-rental-commercial'
-  | 'ccr-st-rental-passenger'
-  | 'ccr-lt-rental-commercial'
-  | 'ccr-lt-rental-passenger'
-  | 'swop-commercial'
-  | 'swop-passenger'
-  | 'spare-key-undertaking'
-  | 'cce-checklist-van'
-  | 'cce-checklist-passenger'
+  | 'rental-st-passenger'
+  | 'rental-st-commercial'
+  | 'rental-lt-passenger'
+  | 'rental-lt-commercial'
+  | 'exchange-passenger'
+  | 'exchange-commercial'
   /** Pre-open readiness check (Phase 2E). Deliberately NOT in VOUCHER_TYPE_IDS /
    *  VOUCHER_TEMPLATES — it is offered only through the gated catalog accessor. */
   | 'pre-open-check';
 
 export const VOUCHER_TYPE_IDS: readonly VoucherTypeId[] = [
+  'rental-st-passenger',
+  'rental-st-commercial',
+  'rental-lt-passenger',
+  'rental-lt-commercial',
+  'exchange-passenger',
+  'exchange-commercial',
+];
+
+/**
+ * Ids of the nine forms these six replaced (2026-11-16). Rows saved on them
+ * stay in `fc_vehicle_voucher_forms`: listed as "Old form", a signed one keeps
+ * its stored PDF, a draft can no longer be continued.
+ */
+export const RETIRED_VOUCHER_TYPES: readonly string[] = [
   'ccr-st-rental-commercial',
   'ccr-st-rental-passenger',
   'ccr-lt-rental-commercial',
@@ -41,7 +52,8 @@ export const VOUCHER_TYPE_IDS: readonly VoucherTypeId[] = [
   'cce-checklist-passenger',
 ];
 
-export type VoucherCategory = 'RENTAL' | 'EXCHANGE' | 'CHECKLIST' | 'UNDERTAKING';
+/** CHECKLIST = the pre-open readiness check (not in VOUCHER_TEMPLATES). */
+export type VoucherCategory = 'RENTAL' | 'EXCHANGE' | 'CHECKLIST';
 export type VehicleClass = 'COMMERCIAL' | 'PASSENGER';
 
 /* ── Shared option scales (printed on every Goldbell voucher) ──────────── */
@@ -101,6 +113,12 @@ export interface VoucherField {
   required?: boolean;
   /** Render hint: half-width on the mobile form (dates, times, numbers). */
   half?: boolean;
+  /** Choices that record a problem (e.g. "Missing", "Damaged"). */
+  flagged?: readonly string[];
+  /** selectDetail: show the detail blank only when a flagged choice is picked. */
+  detailOn?: 'flagged';
+  /** The answer "All OK" fills; null = the CCR must choose (e.g. key count). */
+  ok?: string | null;
 }
 
 /* ── Signatures ────────────────────────────────────────────────────────── */
@@ -120,12 +138,19 @@ export interface SignatureSlot {
 export interface VoucherSection {
   key: string;
   title: string;
+  /** Second line under the title, e.g. "Car handed to hirer". */
+  subtitle?: string;
+  /** Heading shown above this section to start a group of stages,
+   *  e.g. "Form 1 · Customer vehicle". */
+  group?: string;
   /** e.g. "OPEN RENTAL" page vs "CLOSE RENTAL" page — the PDF renders one
    *  block per section in order. */
   fields: VoucherField[];
   signatures: SignatureSlot[];
   /** Legal/acknowledgement copy printed above the signature block. */
   acknowledgement?: string;
+  /** Short on-screen wording of the acknowledgement (the PDF prints the full text). */
+  screenAcknowledgement?: { title: string; body: string };
   /** Vehicle condition capture for this leg (spec 2026-10-21 §4). Only
    *  surfaced when `conditionEnabled()` — see src/lib/vehicleCondition/flag.ts. */
   condition?: SectionConditionSpec;
@@ -135,12 +160,17 @@ export interface VoucherTemplate {
   id: VoucherTypeId;
   /** Full printed title, e.g. "Short Term Commercial Vehicle Open & Close Rental Voucher". */
   title: string;
-  /** Card label on the picker, e.g. "ST Rental — Commercial". */
+  /** Short label, e.g. "ST Rental · Commercial" (the phone picker shows the three forms of families.ts). */
   shortTitle: string;
   category: VoucherCategory;
   vehicleClass: VehicleClass | null;
-  /** Footer notes printed on the paper form (surcharge, parking liability). */
+  /** How stages are signed: one after another (rental open → close) or in
+   *  any order (exchange: each vehicle's check-in / check-out). */
+  legs: 'sequential' | 'independent';
+  /** Footer notes printed on the PDF (surcharge, parking liability). */
   footnotes: string[];
+  /** Short on-screen wording of the footnotes. */
+  screenFootnotes: string[];
   sections: VoucherSection[];
 }
 
@@ -171,7 +201,8 @@ export interface VehicleVoucherForm {
   id: number;
   /** Display number, e.g. "VF-000042". */
   voucherNo: string;
-  voucherType: VoucherTypeId;
+  /** A {@link VoucherTypeId}, or a retired id on a row saved on an old form. */
+  voucherType: string;
   status: VoucherStatus;
   jobId: string | null;
   vehicleNumber: string | null;
@@ -180,6 +211,14 @@ export interface VehicleVoucherForm {
   signatures: VoucherSignature[];
   /** Generated PDF (/api/uploads/…) — set once signed/generated. */
   pdfUrl: string | null;
+  /**
+   * Derived by the server, never stored: the PDF at `pdfUrl` shows every
+   * signature the voucher holds (SIGNED with a PDF, or a DRAFT whose interim
+   * PDF was issued for exactly its signatures). False when signatures exist and
+   * the PDF is missing or behind, or nothing is signed. Absent on a payload
+   * from an older server — the phone treats that as not current.
+   */
+  pdfCurrent?: boolean;
   createdByName: string | null;
   createdAt: string;
   updatedAt: string | null;

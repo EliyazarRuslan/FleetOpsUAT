@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`registry > legal paragraphs are unchanged 1`] = `
+{
+  "CLOSE_ACK": "A final inspection on the above said vehicle will be carried out at our Service Centre. We will inform you accordingly should we discover any additional damages on the vehicle. This voucher is used in conjunction with the rental agreement terms and conditions.",
+  "FOOTNOTE_FAIR_WEAR": "No charges for fair wear & tear condition.",
+  "OPEN_ACK": "I acknowledge & confirm that I have examined the above said vehicle and that the same is in good condition and to my satisfaction in every respect together with the accessories/items listed above. This voucher is used in conjunction with the rental agreement terms and conditions.",
+  "RENTAL_FOOTNOTES": [
+    "A service surcharge of $25 + GST (along with the top-up of the fuel charges) is applicable for failure to return with the same level of fuel / EV battery is less than 80% charged that was given during open rental. Please top up with premium grade fuel / EV charge > 80%.",
+    "Hirer will be liable for any parking charges incurred.",
+  ],
+  "SWOP_ACK": "I acknowledge & confirm that I have examined the above said vehicle and that the same is in the condition stated, together with the accessories/items listed. 1. Fuel/EV level incurred during maintenance process will be at the hirer's expenses. 2. I have been reminded to remove all personal belongings or other items from the vehicle and agree that Goldbell Car Rental will not be responsible for loss or damage to any of the Hirer's belongings or other items left in the vehicle.",
+}
+`;

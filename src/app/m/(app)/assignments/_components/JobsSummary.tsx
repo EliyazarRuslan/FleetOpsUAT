@@ -5,13 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { queueSummary, type StatusTone } from '@/lib/mobile/statusLanguage';
+import { completedRoute } from '@/lib/mobile/routes';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import type { AssignmentCard } from '@/lib/mobile/types';
 import { countActive, countDoneToday, summaryItems, type SummaryItem } from '../_lib/jobsSummary';
-import type { AssignmentTab } from '../useAssignmentsList';
 
 /** Same cache keys as the list — the active count is free; history is read
- *  from cache only (filled when the Completed tab opens), never fetched here. */
+ *  from cache only (filled when Completed jobs opens), never fetched here. */
 function useCards(queryKey: readonly unknown[], path: string, enabled: boolean): AssignmentCard[] | undefined {
   const { data } = useQuery<AssignmentCard[], Error>({
     queryKey,
@@ -31,8 +31,9 @@ const VALUE_TONE: Record<StatusTone, string> = {
   danger: 'text-[var(--color-danger)]',
 };
 
-const ITEM_CLASS =
-  'interactive flex min-h-12 w-full flex-col items-start justify-center px-3 py-2 text-left hover:bg-[var(--color-muted-bg)]';
+const ITEM_LAYOUT = 'flex min-h-12 w-full flex-col items-start justify-center px-3 py-2 text-left';
+
+const ITEM_LINK_CLASS = cn('interactive hover:bg-[var(--color-muted-bg)]', ITEM_LAYOUT);
 
 /** Full-width queue row under the two count cells (only shown when work waits). */
 const SYNC_ITEM_CLASS =
@@ -60,13 +61,31 @@ function SyncRow({ item }: { item: SummaryItem }) {
   );
 }
 
+function SummaryCell({ item }: { item: SummaryItem }) {
+  if (item.target === 'sync') return <SyncRow item={item} />;
+  if (item.target === 'completed') {
+    return (
+      <Link href={completedRoute('jobs')} className={ITEM_LINK_CLASS}>
+        <ItemBody item={item} />
+      </Link>
+    );
+  }
+  // The active count describes the list right below — nothing to open.
+  return (
+    <p className={cn('m-0', ITEM_LAYOUT)}>
+      <ItemBody item={item} />
+    </p>
+  );
+}
+
 /**
- * Compact, tappable summary under the Jobs header: active jobs and visits
- * done TODAY (never all-time, never a placeholder number) side by side; the
- * send queue joins as a full-width row only when something waits or failed
- * ("All sent" lives in the header pill).
+ * Compact summary under the Jobs header: active jobs (the list below) and
+ * visits done TODAY (never all-time, never a placeholder number) side by
+ * side — the latter opens Completed jobs; the send queue joins as a
+ * full-width row only when something waits or failed ("All sent" lives in
+ * the header pill).
  */
-export default function JobsSummary({ onShowTab }: { onShowTab: (tab: AssignmentTab) => void }) {
+export default function JobsSummary() {
   const active = useCards(['mobile-assignments'], '/api/mobile/assignments', true);
   const completed = useCards(['mobile-assignments', 'completed'], '/api/mobile/assignments?completed=1', false);
   const { online, pending, failed, storageError } = useOfflineQueue();
@@ -88,13 +107,7 @@ export default function JobsSummary({ onShowTab }: { onShowTab: (tab: Assignment
               item.target === 'sync' && 'col-span-2 border-t border-[var(--color-warm-border)]',
             )}
           >
-            {item.target === 'sync' ? (
-              <SyncRow item={item} />
-            ) : (
-              <button type="button" className={ITEM_CLASS} onClick={() => onShowTab(item.target === 'active' ? 'active' : 'completed')}>
-                <ItemBody item={item} />
-              </button>
-            )}
+            <SummaryCell item={item} />
           </li>
         ))}
       </ul>

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
 import SignatureSlotCard from './SignatureSlotCard';
 import type { visibleSignatureSlots } from './formHelpers';
@@ -15,6 +16,8 @@ interface VoucherSignaturesProps {
   disabled: boolean;
   /** Vehicle-condition gate per section key (absent = no condition to wait for). */
   gateFor: (sectionKey: string) => ConditionGate | undefined;
+  /** Shown above a stage still to sign (the draft PDF preview); omit on a voucher that is not a draft. */
+  preview?: (sectionKey: string) => ReactNode;
   onConfirm: (entry: SlotEntry, name: string, blob: Blob) => Promise<void>;
 }
 
@@ -46,9 +49,10 @@ function GateNote({ sectionKey, gate }: { sectionKey: string; gate: ConditionGat
 }
 
 /** The active leg's signature slots, or nothing when none are due. */
-export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots, staffName, disabled, gateFor, onConfirm }: VoucherSignaturesProps) {
+export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots, staffName, disabled, gateFor, preview, onConfirm }: VoucherSignaturesProps) {
   if (slots.length === 0) return null;
   const noted = new Set<string>();
+  const previewed = new Set<string>();
   return (
     <section className="animate-voucher-rise space-y-3 pt-2 csp-static-5448df3625c5">
       <div className="flex items-center gap-3">
@@ -67,12 +71,14 @@ export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots
         const blocked = !signed && gate !== undefined && !gate.ready;
         const showNote = blocked && !noted.has(entry.sectionKey);
         if (showNote) noted.add(entry.sectionKey);
+        const showPreview = Boolean(preview) && !signed && !previewed.has(entry.sectionKey);
+        if (showPreview) previewed.add(entry.sectionKey);
         return (
           <div key={entry.slot.key} className="space-y-2">
+            {showPreview && preview?.(entry.sectionKey)}
             {showNote && gate && <GateNote sectionKey={entry.sectionKey} gate={gate} />}
             <SignatureSlotCard
               slot={entry.slot}
-              acknowledgement={entry.acknowledgement}
               signature={signatureBySlot.get(entry.slot.key)}
               pending={pendingSlots.has(entry.slot.key)}
               defaultName={entry.slot.signer === 'STAFF' ? staffName : ''}

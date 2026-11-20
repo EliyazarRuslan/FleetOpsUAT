@@ -91,7 +91,7 @@ import * as settingsPreopen from '../settings/preopen-qc/route';
 import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import { preopenQcEnabled } from '@/lib/preopen/flag';
 import { walkaroundSetEnabled } from '@/lib/preopen/walkaroundFlag';
-import { offeredTemplates } from '@/lib/vehicleVouchers/catalog';
+import { PREOPEN_FAMILY, VOUCHER_FAMILIES } from '@/lib/vehicleVouchers/families';
 import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import { resetPreopenQcSchemaCache } from '@/server/preopen/schema';
 import { baselineFor } from '@/server/vehicleCondition/api';
@@ -308,8 +308,10 @@ describe('flag off: non-route surfaces', () => {
     expect(walkaroundSetEnabled()).toBe(on);
   });
 
-  it('offeredTemplates is exactly VOUCHER_TEMPLATES', () => {
+  it('the pre-open form is in neither the picker\'s standing list nor the template registry', () => {
     expect(preopenQcEnabled()).toBe(false);
-    expect(offeredTemplates(preopenQcEnabled())).toBe(VOUCHER_TEMPLATES);
+    expect(VOUCHER_FAMILIES).not.toContain(PREOPEN_FAMILY);
+    expect(VOUCHER_FAMILIES.map((f) => f.id)).toEqual(['rental-st', 'rental-lt', 'exchange']);
+    expect(VOUCHER_TEMPLATES.some((t) => t.id === 'pre-open-check')).toBe(false);
   });
 });

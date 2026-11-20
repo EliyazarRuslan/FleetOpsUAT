@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { getVoucherFormWithOwner, updateVoucherFormDataGuarded } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
+import { findTemplate, updateVoucherFormDataGuarded } from '@/server/vehicleVoucherForms/store';
+import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { SECTION_LOCKED_CODE, SECTION_LOCKED_MESSAGE } from '@/lib/vehicleVouchers/sectionLocks';
 import { ConditionError } from '@/server/vehicleCondition/errors';
 import { MAX_FORM_DATA_JSON, parseVoucherId, updateVoucherSchema } from '@/server/vehicleVoucherForms/schemas';
@@ -12,6 +14,7 @@ import { MAX_FORM_DATA_JSON, parseVoucherId, updateVoucherSchema } from '@/serve
  *   incl. old queued drafts without a mode) drops changes to it and answers
  *   200 with `droppedSections`; `mode: 'strict'` answers 409 SECTION_LOCKED.
  *   Omitted / unchanged locked keys are kept / accepted in both modes.
+ *   A voucher saved on a removed form is 409 FORM_RETIRED (GET still reads it).
  *
  * Ownership is enforced on every verb: a voucher created by another CCR reads
  * as 404 rather than 403, so ids can't be probed.
@@ -32,8 +35,8 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Invalid voucher id' }, { status: 400 });
     }
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
 
@@ -74,10 +77,11 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: 'Form data too large' }, { status: 400 });
     }
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
+    if (!findTemplate(found.form.voucherType)) return formRetiredResponse();
 
     let result;
     try {

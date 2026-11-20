@@ -19,7 +19,7 @@ describe('listToAssess', () => {
   it('locked close-rental check-ins with something billable, newest first, paged, every value bound', async () => {
     onSql(LIST, [{
       condition_id: 'c1', voucher_id: 42, vehicle_number: 'SGX1234A', agreement_no: 'AG-1', captured_at: new Date(0),
-      locked_at: new Date(0), new_marks: 2, fuel_short: 3, ev_drop: null, dirty: 1, missing_items: 0, warning_lights: 0,
+      locked_at: new Date(0), new_marks: 2, fuel_short: 3, ev_short: null, dirty: 1, missing_items: 0, warning_lights: 0,
       assessment_id: null, total_count: 61,
     }]);
     onSql(COUNTS, [{ to_assess: 61, needs_manager: 2, open: 5, open_count: 5 }]);
@@ -35,6 +35,30 @@ describe('listToAssess', () => {
     expect(call.inputs).toMatchObject({ offset: ASSESS_PAGE_SIZE, page_size: ASSESS_PAGE_SIZE, lights_on: 'ON', vt0: RENTAL_VOUCHER_TYPES[0] });
     expect(out).toMatchObject({ total: 61, page: 2, counts: { toAssess: 61, needsManager: 2, open: 5 } });
     expect(out.rows[0]).toMatchObject({ conditionId: 'c1', newMarks: 2, fuelShortfallEighths: 3, dirty: true, missingItems: false, assessment: null });
+  });
+
+  it('EV is billable only below the return target (80, or the hand-out % when lower), target bound', async () => {
+    onSql(LIST, [{ condition_id: 'c2', voucher_id: 7, ev_short: 20, total_count: 1 }]);
+    onSql(COUNTS, [{ to_assess: 1, needs_manager: 0, open: 0, open_count: 0 }]);
+    const out = await listToAssess(P, { filter: 'to-assess', page: 1 });
+    const call = callsMatching(LIST)[0];
+    // No check-out baseline row → ev_short is NULL, so the EV branch never lists it (nothing was shown on the phone).
+    expect(call.sql).toContain(
+      "CASE WHEN c.energy = 'EV' AND b.id IS NOT NULL THEN (CASE WHEN b.energy = 'EV' AND b.battery_pct < @ev_target THEN b.battery_pct ELSE @ev_target END) - c.battery_pct END AS ev_short",
+    );
+    expect(call.sql).toContain('OR f.ev_short > 0');
+    expect(call.sql).not.toContain('ev_drop');
+    expect(call.inputs).toMatchObject({ ev_target: 80 });
+    expect(out.rows[0]).toMatchObject({ conditionId: 'c2', evShortfallPct: 20 });
+  });
+
+  it('a key-count drop (Qty 2 at open, Qty 1 at close) is a billable-checklist predicate with bound values', async () => {
+    onSql(LIST, []);
+    onSql(COUNTS, [{ to_assess: 0, needs_manager: 0, open: 0, open_count: 0 }]);
+    await listToAssess(P, { filter: 'to-assess', page: 1 });
+    const call = callsMatching(LIST)[0];
+    expect(call.sql).toMatch(/JSON_VALUE\(j\.fd, '\$\."open\.remoteKeySet"'\) = @kd0_o AND JSON_VALUE\(j\.fd, '\$\."close\.remoteKeySet"'\) = @kd0_c/);
+    expect(call.inputs).toMatchObject({ kd0_o: 'Qty 2', kd0_c: 'Qty 1' });
   });
 
   it.each([

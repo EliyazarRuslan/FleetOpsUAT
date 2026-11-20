@@ -2,16 +2,19 @@
 // conditions with something billable and no assessment yet, plus existing
 // assessments by status. One paged query + one badge-count query, read pool.
 //
-// Billable = a NEW mark, a fuel shortfall, an EV battery drop, dirty
+// Billable = a NEW mark, a fuel shortfall, an EV returned below its target
+// (80%, or the hand-out % when lower — mirrors lib/damageBilling/evShortfall;
+// only with a check-out baseline row, as the engine's hasBaseline), dirty
 // (condition column or the Close voucher's cleanliness = NO), a missing key /
 // accessory, or warning lights ON. Mileage needs a typed allowance, so it
 // never puts a check-in on the list by itself.
 import { sql } from '@/lib/db';
 import type { AssessmentListFilter } from '@/lib/damageBilling/assessmentSchemas';
+import { EV_RETURN_TARGET_PCT } from '@/lib/damageBilling/evShortfall';
 import type { AssessmentStatus } from '@/lib/damageBilling/types';
 import { WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON } from '@/lib/vehicleVouchers/registry';
 import { intOrNull, iso, rows, strOrNull, type Row } from '@/server/vendorPortal/sqlRows';
-import { CLOSE_SECTION_KEY, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
+import { CLOSE_SECTION_KEY, KEY_COUNT_DROPS, KEY_COUNT_ITEM, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
 import { DamageBillingError } from './errors';
 import { hasDamageBillingSchema } from './schema';
 
@@ -28,7 +31,8 @@ export interface AssessListRow {
   lockedAt: string | null;
   newMarks: number;
   fuelShortfallEighths: number | null;
-  evDropPct: number | null;
+  /** Battery % owed below the return target (evShortfallPct rule); ≤ 0 or null when none. */
+  evShortfallPct: number | null;
   dirty: boolean;
   missingItems: boolean;
   warningLights: boolean;
@@ -83,7 +87,14 @@ function boundLists(): Bound {
       });
       return `(${jv(key)} IN (${missingParams.join(', ')}) AND ${jv(key, OPEN_SECTION_KEY)} IN (${presentParams.join(', ')}))`;
     });
+  // Key count: Qty 2 at open and Qty 1 at close is a missing key (values from the registry, bound).
+  const drops = KEY_COUNT_DROPS.map(([open, close], k) => {
+    binds.push((r) => r.input(`kd${k}_o`, sql.VarChar(20), open), (r) => r.input(`kd${k}_c`, sql.VarChar(20), close));
+    return `(${jv(KEY_COUNT_ITEM, OPEN_SECTION_KEY)} = @kd${k}_o AND ${jv(KEY_COUNT_ITEM)} = @kd${k}_c)`;
+  });
+  missing.push(...drops);
   binds.push((r) => r.input('lights_on', sql.VarChar(10), WARNING_LIGHTS_ON));
+  binds.push((r) => r.input('ev_target', sql.Int, EV_RETURN_TARGET_PCT));
   return {
     types: types.join(', '),
     missing: missing.length ? missing.join(' OR ') : '1 = 0',
@@ -102,13 +113,13 @@ function fromSql({ types, missing }: Bound): string {
                WHERE m.condition_id = c.id AND m.status = 'NEW') mk
   CROSS APPLY (SELECT
     CASE WHEN b.energy = 'FUEL' AND c.energy = 'FUEL' THEN b.fuel_eighths - c.fuel_eighths END AS fuel_short,
-    CASE WHEN b.energy = 'EV' AND c.energy = 'EV' THEN b.battery_pct - c.battery_pct END AS ev_drop,
-    CASE WHEN c.cleanliness = 'DIRTY' OR ${jv('cleanliness')} = 'NO' THEN 1 ELSE 0 END AS dirty,
+    CASE WHEN c.energy = 'EV' AND b.id IS NOT NULL THEN (CASE WHEN b.energy = 'EV' AND b.battery_pct < @ev_target THEN b.battery_pct ELSE @ev_target END) - c.battery_pct END AS ev_short,
+    CASE WHEN c.cleanliness = 'DIRTY' OR ${jv('cleanliness')} = 'No' THEN 1 ELSE 0 END AS dirty,
     CASE WHEN ${missing} THEN 1 ELSE 0 END AS missing_items,
     CASE WHEN ${jv(WARNING_LIGHTS_FIELD_KEY)} = @lights_on THEN 1 ELSE 0 END AS warning_lights) f
   WHERE c.role = 'CHECK_IN' AND c.section_key = '${CLOSE_SECTION_KEY}' AND c.locked_at IS NOT NULL
     AND v.voucher_type IN (${types})
-    AND (a.id IS NOT NULL OR mk.new_marks > 0 OR f.fuel_short > 0 OR f.ev_drop > 0
+    AND (a.id IS NOT NULL OR mk.new_marks > 0 OR f.fuel_short > 0 OR f.ev_short > 0
          OR f.dirty = 1 OR f.missing_items = 1 OR f.warning_lights = 1)`;
 }
 
@@ -129,7 +140,7 @@ function mapRow(r: Row): AssessListRow {
     lockedAt: iso(r.locked_at),
     newMarks: Number(r.new_marks) || 0,
     fuelShortfallEighths: intOrNull(r.fuel_short),
-    evDropPct: intOrNull(r.ev_drop),
+    evShortfallPct: intOrNull(r.ev_short),
     dirty: Number(r.dirty) === 1,
     missingItems: Number(r.missing_items) === 1,
     warningLights: Number(r.warning_lights) === 1,
@@ -159,7 +170,7 @@ export async function listToAssess(pool: Pool, q: { filter: AssessmentListFilter
   const [data, counts] = await Promise.all([
     listReq.query(`
       SELECT c.id AS condition_id, c.voucher_id, c.vehicle_number, c.agreement_no, c.captured_at, c.locked_at,
-             mk.new_marks, f.fuel_short, f.ev_drop, f.dirty, f.missing_items, f.warning_lights,
+             mk.new_marks, f.fuel_short, f.ev_short, f.dirty, f.missing_items, f.warning_lights,
              a.id AS assessment_id, a.ref, a.status, a.total, a.needs_manager, a.customer_name, a.created_at,
              COUNT(*) OVER () AS total_count
       ${from} ${FILTER_SQL[q.filter]}

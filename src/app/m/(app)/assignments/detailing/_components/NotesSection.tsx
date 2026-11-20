@@ -14,14 +14,16 @@ interface NotesSectionProps {
   fieldErrors?: FieldErrors;
   /** Open state / status / summary from the page (absent = standalone, open). */
   view?: SectionView;
+  /** Recovery work asks what was done on site; a detailing visit does not. */
+  showActionTaken?: boolean;
 }
 
-/** Action Taken (what was done on the job) + free Remarks. */
-export default function NotesSection({ form, set, locked, rules, fieldErrors = {}, view }: NotesSectionProps) {
+/** Free Remarks, plus Action Taken (what was done on site) on recovery work. */
+export default function NotesSection({ form, set, locked, rules, fieldErrors = {}, view, showActionTaken = true }: NotesSectionProps) {
   return (
     <DetailingFormSection id="notes" view={view}>
       <div className="flex flex-col gap-4">
-      <Textarea
+      {showActionTaken && <Textarea
         label="Action Taken"
         required={isRequired(rules, 'mobile-detailing-job', 'actionTaken', true)}
         rows={3}
@@ -30,7 +32,7 @@ export default function NotesSection({ form, set, locked, rules, fieldErrors = {
         onChange={(e) => set('actionTaken', e.target.value)}
         readOnly={locked}
         placeholder="What was done on this job…"
-      />
+      />}
       <Textarea
         label="Remarks"
         required={isRequired(rules, 'mobile-detailing-job', 'remarks', false)}

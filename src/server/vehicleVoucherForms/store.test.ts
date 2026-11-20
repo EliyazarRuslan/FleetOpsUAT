@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const m = vi.hoisted(() => ({
   getPool: vi.fn(),
-  getVoucherTemplate: vi.fn(),
+  findVoucherTemplate: vi.fn(),
   query: vi.fn(),
   schema: vi.fn(async () => false),
 }));
@@ -17,7 +17,7 @@ vi.mock('@/lib/db', () => ({
 // Pre-migration: no condition schema → the legacy (untransacted) paths.
 vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.schema }));
 vi.mock('@/lib/vehicleVouchers/registry', () => ({
-  getVoucherTemplate: m.getVoucherTemplate,
+  findVoucherTemplate: m.findVoucherTemplate,
   VOUCHER_TEMPLATES: [],
 }));
 
@@ -29,14 +29,15 @@ import {
   listVoucherForms,
   parseFormData,
   parseSignatures,
+  setInterimPdf,
   updateVoucherFormDataGuarded,
 } from './store';
 
 const TEMPLATE = {
-  id: 'spare-key-undertaking',
-  title: 'Spare Key Undertaking',
-  shortTitle: 'Spare Key',
-  category: 'UNDERTAKING',
+  id: 'rental-st-passenger',
+  title: 'Short-Term Rental Voucher — Passenger Vehicle',
+  shortTitle: 'ST Rental · Passenger',
+  category: 'RENTAL',
   vehicleClass: null,
   footnotes: [],
   sections: [
@@ -51,7 +52,7 @@ const TEMPLATE = {
 
 const ROW = {
   id: 42,
-  voucher_type: 'spare-key-undertaking',
+  voucher_type: 'rental-st-passenger',
   status: 'DRAFT',
   job_id: 'JOB-1',
   vehicle_number: 'SBA1234X',
@@ -68,7 +69,7 @@ const ROW = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.getVoucherTemplate.mockReturnValue(TEMPLATE);
+  m.findVoucherTemplate.mockReturnValue(TEMPLATE);
   m.schema.mockResolvedValue(false);
   m.query.mockResolvedValue({ recordset: [ROW] });
   m.getPool.mockResolvedValue({
@@ -106,7 +107,7 @@ describe('row mapping', () => {
     expect(form).toMatchObject({
       id: 42,
       voucherNo: 'VF-000042',
-      voucherType: 'spare-key-undertaking',
+      voucherType: 'rental-st-passenger',
       status: 'DRAFT',
       jobId: 'JOB-1',
       vehicleNumber: 'SBA1234X',
@@ -133,9 +134,7 @@ describe('row mapping', () => {
 
 describe('createVoucherForm', () => {
   it('rejects a voucher type the registry does not know', async () => {
-    m.getVoucherTemplate.mockImplementation(() => {
-      throw new Error('unknown');
-    });
+    m.findVoucherTemplate.mockReturnValue(null);
     await expect(
       createVoucherForm({
         voucherType: 'nope',
@@ -148,7 +147,7 @@ describe('createVoucherForm', () => {
 
   it('inserts and maps the OUTPUT row', async () => {
     const form = await createVoucherForm({
-      voucherType: 'spare-key-undertaking',
+      voucherType: 'rental-st-passenger',
       jobId: 'JOB-1',
       formData: { 'main.name': 'Tan' },
       createdBy: { id: 'mu-1', name: 'CCR Tan' },
@@ -175,6 +174,52 @@ describe('status-guarded mutations', () => {
     await finalizeVoucher(42, '/uploads/voucher-forms/42/a.pdf');
     expect(m.query.mock.calls[0][0]).toContain("status = 'DRAFT'");
     expect(m.query.mock.calls[0][0]).toContain('OUTPUT INSERTED.id INTO @out');
+  });
+});
+
+describe('setInterimPdf', () => {
+  it('rejects a URL outside /uploads/', async () => {
+    await expect(setInterimPdf(42, 'javascript:alert(1)', '[]')).rejects.toThrow(/uploads/);
+    expect(m.query).not.toHaveBeenCalled();
+  });
+
+  it('guards on the exact stored signatures text the PDF was issued for (parameterised)', async () => {
+    const inputs: Record<string, unknown> = {};
+    m.getPool.mockResolvedValue({
+      request: () => {
+        const r = { input: (n: string, _t: unknown, v: unknown) => { inputs[n] = v; return r; }, query: m.query };
+        return r;
+      },
+    });
+    await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', ROW.signatures);
+    const text = m.query.mock.calls[0][0] as string;
+    expect(text).toContain('signatures = @signatures');
+    expect(inputs).toMatchObject({ id: 42, pdf_url: '/uploads/voucher-forms/42/a.pdf', signatures: ROW.signatures });
+  });
+
+  it('a row whose signatures column is NULL matches only a NULL snapshot', async () => {
+    await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', null);
+    expect(m.query.mock.calls[0][0]).toMatch(/signatures IS NULL AND @signatures IS NULL/);
+  });
+
+  it('exposes the raw signatures text with the read (the snapshot a guarded write compares)', async () => {
+    const { getVoucherFormWithOwner } = await import('./store');
+    expect((await getVoucherFormWithOwner(42))?.signaturesText).toBe(ROW.signatures);
+  });
+
+  it('sets pdf_url on a DRAFT only, leaves status and signed_at alone, returns the row', async () => {
+    const form = await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', ROW.signatures);
+    const text = m.query.mock.calls[0][0] as string;
+    expect(text).toMatch(/SET pdf_url = @pdf_url, updated_at = GETDATE\(\)/);
+    expect(text).toContain("WHERE id = @id AND status = 'DRAFT'");
+    expect(text).not.toMatch(/status\s*=\s*'SIGNED'|signed_at/);
+    expect(text).toContain('OUTPUT INSERTED.id INTO @out');
+    expect(form?.status).toBe('DRAFT');
+  });
+
+  it('null when the voucher is no longer a draft', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [] });
+    expect(await setInterimPdf(42, '/uploads/voucher-forms/42/a.pdf', ROW.signatures)).toBeNull();
   });
 });
 

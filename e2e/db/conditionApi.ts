@@ -31,7 +31,7 @@ const idParams = (id: number) => ({ params: Promise.resolve({ id: String(id) }) 
 
 export async function createVoucher(token: string, plate: string, formData: Record<string, unknown> = {}): Promise<number> {
   const r = await json(list.POST(req(token, 'POST', `${BASE}/voucher-forms`, {
-    voucherType: 'ccr-st-rental-commercial', vehicleNumber: plate, formData,
+    voucherType: 'rental-st-commercial', vehicleNumber: plate, formData,
   })));
   if (r.status !== 201) throw new Error(`create voucher ${r.status} ${JSON.stringify(r.body)}`);
   return Number((r.body.data as { id: number }).id);

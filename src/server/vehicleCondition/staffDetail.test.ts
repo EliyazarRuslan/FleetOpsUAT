@@ -36,7 +36,7 @@ beforeEach(() => {
   m.calls.length = 0;
   m.hasSchema.mockResolvedValue(true);
   m.voucherRows = [{
-    id: 42, voucher_type: 'ccr-st-rental-commercial', status: 'SIGNED', pdf_url: PDF, sent_at: null,
+    id: 42, voucher_type: 'rental-st-commercial', status: 'SIGNED', pdf_url: PDF, sent_at: null,
     signatures: JSON.stringify([{ slotKey: 'close-hirer', name: 'Tan', url: '/api/uploads/sig.png', signedAt: '2026-10-20T03:05:00Z' }]),
   }];
   m.readConditionDetail.mockImplementation(async (_e: unknown, id: string) => (id === 'c-out'
@@ -68,7 +68,7 @@ describe('getVehicleCheckDetail', () => {
     expect(d.baseline?.marks.map((x) => x.id)).toEqual(['b1']);
     expect(d.compare).toMatchObject({ newMarks: { minor: 0, major: 1 }, preExisting: 1, kmDriven: 412, fuelShortfallEighths: 2 });
     expect(d.voucher).toEqual({
-      id: 42, voucherNo: 'VF-000042', voucherType: 'ccr-st-rental-commercial', status: 'SIGNED',
+      id: 42, voucherNo: 'VF-000042', voucherType: 'rental-st-commercial', status: 'SIGNED',
       signatures: [{ slotKey: 'close-hirer', name: 'Tan', signedAt: '2026-10-20T03:05:00.000Z' }], pdfUrl: PDF, sentAt: null, sentTo: null,
     });
     expect(JSON.stringify(d.voucher)).not.toContain('sig.png');

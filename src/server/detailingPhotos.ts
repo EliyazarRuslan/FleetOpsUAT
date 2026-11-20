@@ -85,6 +85,60 @@ export async function mergeDetailingJobPhotoUrls(
   return true;
 }
 
+/**
+ * `list` with every url `isReplaced` names dropped and `next` in the place of
+ * the first one (appended when none is in the list); `next` never appears
+ * twice. Every other url keeps its place.
+ */
+export function replacePhotoUrl(list: readonly string[], isReplaced: (url: string) => boolean, next: string): string[] {
+  const swapped = list.map((u) => (u !== next && isReplaced(u) ? next : u));
+  const withNext = swapped.includes(next) ? swapped : [...swapped, next];
+  return [...new Set(withNext)];
+}
+
+/**
+ * Put `next` into fc_detailing_jobs.photo_urls in place of every url
+ * `isReplaced` names — a voucher's newer PDF replacing all of its earlier
+ * ones (so replayed or interleaved issues leave one). Read and write run in
+ * one transaction holding UPDLOCK on the job row (the same row lock the
+ * detailing-report submit takes before it merges photos), so a concurrent
+ * locked writer waits and its photos are re-read rather than overwritten.
+ * Only urls `isReplaced` names are ever dropped. No write when nothing
+ * changes (a replay).
+ *
+ * Returns false when the job row doesn't exist, true otherwise.
+ */
+export async function replaceDetailingJobPhotoUrl(
+  jobId: string,
+  next: string,
+  isReplaced: (url: string) => boolean,
+): Promise<boolean> {
+  const tx = new sql.Transaction(await getPool());
+  await tx.begin();
+  try {
+    const current = await new sql.Request(tx)
+      .input('id', sql.NVarChar(100), jobId)
+      .query<{ photo_urls: string | null }>(
+        'SELECT photo_urls FROM fc_detailing_jobs WITH (UPDLOCK, HOLDLOCK) WHERE id = @id',
+      );
+    const found = current.recordset.length > 0;
+    const existing = found ? parsePhotoUrls(current.recordset[0].photo_urls) : [];
+    const replaced = replacePhotoUrl(existing, isReplaced, next);
+    const changed = replaced.length !== existing.length || replaced.some((u, i) => u !== existing[i]);
+    if (found && changed) {
+      await new sql.Request(tx)
+        .input('id', sql.NVarChar(100), jobId)
+        .input('photo_urls', sql.NVarChar(sql.MAX), JSON.stringify(replaced))
+        .query('UPDATE fc_detailing_jobs SET photo_urls = @photo_urls, updated_at = GETDATE() WHERE id = @id');
+    }
+    await tx.commit();
+    return found;
+  } catch (error) {
+    await tx.rollback().catch((e: unknown) => console.error('[detailing-photos] replace rollback failed:', e));
+    throw error;
+  }
+}
+
 /** Per-pair photo cap — keeps the workshop_scopes JSON bounded. */
 const MAX_VISIT_PHOTOS = 30;
 

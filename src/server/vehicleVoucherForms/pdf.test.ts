@@ -7,11 +7,13 @@ import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/
  * template shape, not just whatever the registry currently ships.
  */
 const template: VoucherTemplate = {
-  id: 'spare-key-undertaking',
+  id: 'rental-st-passenger',
   title: 'Spare Key Undertaking Voucher',
   shortTitle: 'Spare Key',
-  category: 'UNDERTAKING',
+  category: 'RENTAL',
   vehicleClass: null,
+  legs: 'sequential',
+  screenFootnotes: [],
   footnotes: [
     'Late return is charged at the prevailing surcharge rate.',
     'The Hirer remains liable for parking and traffic offences.',
@@ -50,7 +52,7 @@ const template: VoucherTemplate = {
 const form: VehicleVoucherForm = {
   id: 42,
   voucherNo: 'VF-000042',
-  voucherType: 'spare-key-undertaking',
+  voucherType: 'rental-st-passenger',
   status: 'DRAFT',
   jobId: 'JOB-1',
   vehicleNumber: 'SBA1234X',

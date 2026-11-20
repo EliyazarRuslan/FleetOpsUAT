@@ -4,7 +4,7 @@ import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouche
 import type { VoucherFormData } from '@/lib/vehicleVouchers/types';
 import { voucherFieldGate } from '../damageBillingGate';
 import { sectionAnchorId } from '../voucherLegs';
-import { PREOPEN_INCOMPLETE_ANSWERS_REASON, preopenFieldGate, preopenIssueHold } from './preopenGate';
+import { PREOPEN_INCOMPLETE_ANSWERS_REASON, preopenFieldGate } from './preopenGate';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -43,7 +43,7 @@ describe('preopenFieldGate — complete and out of scope', () => {
   });
 
   it('returns undefined for every non-pre-open template', () => {
-    const ccr = getVoucherTemplate('ccr-lt-rental-commercial');
+    const ccr = getVoucherTemplate('rental-lt-commercial');
     expect(preopenFieldGate(ccr, 'bodywork', {}, NOW)).toBeUndefined();
     expect(preopenFieldGate(ccr, 'close', {}, NOW)).toBeUndefined();
   });
@@ -134,17 +134,6 @@ describe('preopenFieldGate — blank selects last', () => {
   });
 });
 
-describe('preopenIssueHold (Issue is gated too)', () => {
-  it('holds Issue with the same reason until the answers are complete', () => {
-    expect(preopenIssueHold(PREOPEN_TEMPLATE, {}, NOW)).toBe('Front left tyre: enter DOT week/year (WWYY)');
-    expect(preopenIssueHold(PREOPEN_TEMPLATE, completeData(), NOW)).toBeNull();
-  });
-
-  it('never holds another template', () => {
-    expect(preopenIssueHold(getVoucherTemplate('ccr-lt-rental-commercial'), {}, NOW)).toBeNull();
-  });
-});
-
 describe('voucherFieldGate delegation', () => {
   it('delegates the pre-open template to preopenFieldGate, whatever the damage-billing flag', () => {
     expect(voucherFieldGate(PREOPEN_TEMPLATE, 'bodywork', {}, NOW)?.reason).toBe('Front left tyre: enter DOT week/year (WWYY)');
@@ -154,7 +143,7 @@ describe('voucherFieldGate delegation', () => {
   });
 
   it('leaves the damage-billing branch unchanged for other templates', () => {
-    const ccr = withDamageBillingFields(getVoucherTemplate('ccr-lt-rental-commercial'), true);
+    const ccr = withDamageBillingFields(getVoucherTemplate('rental-lt-commercial'), true);
     expect(voucherFieldGate(ccr, 'close', { 'close.warningLights': 'ON' })).toBeUndefined();
     vi.stubEnv('NEXT_PUBLIC_DAMAGE_BILLING_ENABLED', 'true');
     expect(voucherFieldGate(ccr, 'close', { 'close.warningLights': 'ON' })?.ready).toBe(false);

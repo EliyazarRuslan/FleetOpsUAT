@@ -2,15 +2,18 @@
 
 import { useState, type ReactNode } from 'react';
 import { voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
+import { earlierAnswer } from '@/lib/vehicleVouchers/stages';
+import { GroupHeading, NowButton, StageAcknowledgement } from './StageParts';
 import VoucherFieldInput from './VoucherFieldInput';
 import SectionHead from './VoucherSectionHead';
-import { detailKeyOf, sectionProgress, type SectionProgress } from './formHelpers';
+import { detailKeyOf, hasClockFields, sectionProgress, type SectionProgress } from './formHelpers';
 import { allOkPatch, sectionAnchorId, type SectionStage } from './voucherLegs';
-import type { VoucherFieldValue, VoucherFormData, VoucherSection } from '@/lib/vehicleVouchers/types';
+import type { VoucherFieldValue, VoucherFormData, VoucherSection, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { CspSection } from '@/components/security/Csp';
 
 
 interface VoucherSectionCardProps {
+  template: VoucherTemplate;
   section: VoucherSection;
   /** 1-based position — the printed vouchers number their blocks. */
   index: number;
@@ -31,6 +34,8 @@ interface VoucherSectionCardProps {
   fieldsSlot?: ReactNode;
   /** Condition items (readings, damage) counted into the progress ring. */
   extraProgress?: { filled: number; total: number };
+  /** One line above the rows, e.g. that Close started from Open's answers. */
+  note?: string;
 }
 
 /** Left spine colour: green when every field is in, grey for a later leg, gold while working. */
@@ -67,6 +72,7 @@ function AllOkBar({ patch, onApply }: { patch: Record<string, string>; onApply: 
 }
 
 interface SectionFieldsProps {
+  template: VoucherTemplate;
   section: VoucherSection;
   data: VoucherFormData;
   onChange: (key: string, value: VoucherFieldValue) => void;
@@ -75,7 +81,7 @@ interface SectionFieldsProps {
 }
 
 /** Two-column grid like the paper columns; half fields pair up, full ones span. */
-function SectionFields({ section, data, onChange, disabled, readOnly }: SectionFieldsProps) {
+function SectionFields({ template, section, data, onChange, disabled, readOnly }: SectionFieldsProps) {
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 pl-5">
       {section.fields.map((field) => {
@@ -88,6 +94,7 @@ function SectionFields({ section, data, onChange, disabled, readOnly }: SectionF
               field={field}
               value={data[key]}
               detail={typeof detail === 'string' ? detail : ''}
+              hint={earlierAnswer(template, section, field, data) ?? undefined}
               onChange={(value) => onChange(key, value)}
               onDetailChange={(value) => onChange(detailKey, value)}
               disabled={disabled}
@@ -106,6 +113,9 @@ interface SectionBodyProps extends SectionFieldsProps {
   onChangeMany?: (patch: Record<string, VoucherFieldValue>) => void;
   conditionSlot?: ReactNode;
   fieldsSlot?: ReactNode;
+  /** The stage is editable here — the "Now" stamp is offered. */
+  editable: boolean;
+  note?: string;
 }
 
 /** Below the title row: the "later visit" note, or the fields then the vehicle condition. */
@@ -120,7 +130,20 @@ function SectionBody({ conditionSlot, ...rest }: SectionBodyProps) {
 }
 
 /** The "later visit" note, or the All-OK strip and the fields. */
-function SectionFieldsBody({ upcoming, okPatch, onChangeMany, fieldsSlot, ...fields }: Omit<SectionBodyProps, 'conditionSlot'>) {
+/** A quiet, info-toned line — not an alert: nothing is wrong, the CCR just checks the rows. */
+function SectionNote({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <p className="m-0 flex items-start gap-2 bg-[var(--color-muted-bg)] px-5 py-2 text-mobile-support text-neutral-600">
+      <svg aria-hidden className="mt-0.5 size-3.5 shrink-0 text-[var(--color-primary-accessible)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75m8.25 10.5h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375h-6.75a1.125 1.125 0 01-1.125-1.125v-9.25" />
+      </svg>
+      <span>{text}</span>
+    </p>
+  );
+}
+
+function SectionFieldsBody({ upcoming, okPatch, onChangeMany, editable, note, fieldsSlot, ...fields }: Omit<SectionBodyProps, 'conditionSlot'>) {
   if (upcoming) {
     return (
       <p className="border-t border-dashed border-[var(--color-warm-border)] px-5 py-3 text-xs text-neutral-500">
@@ -131,8 +154,11 @@ function SectionFieldsBody({ upcoming, okPatch, onChangeMany, fieldsSlot, ...fie
   if (fields.section.fields.length === 0) return null;
   return (
     <div className="border-t border-[var(--color-warm-border)]">
+      {editable && onChangeMany && hasClockFields(fields.section) && <NowButton section={fields.section} onApply={onChangeMany} />}
       {okPatch && onChangeMany && <AllOkBar patch={okPatch} onApply={onChangeMany} />}
+      <SectionNote text={editable ? note : undefined} />
       {fieldsSlot ?? <SectionFields {...fields} />}
+      <StageAcknowledgement section={fields.section} />
     </div>
   );
 }
@@ -167,6 +193,7 @@ function LockedNote() {
  * A signed/void record shows every leg in full — staging is for filling in.
  */
 export default function VoucherSectionCard({
+  template,
   section,
   index,
   data,
@@ -180,6 +207,7 @@ export default function VoucherSectionCard({
   conditionSlot,
   fieldsSlot,
   extraProgress,
+  note,
 }: VoucherSectionCardProps) {
   const readOnly = readOnlyProp || locked;
   const effectiveStage: SectionStage = readOnlyProp && stage === 'upcoming' ? 'plain' : stage;
@@ -192,30 +220,36 @@ export default function VoucherSectionCard({
   const okPatch = !readOnly && !disabled && !upcoming && onChangeMany ? allOkPatch(section, data) : null;
 
   return (
-    <CspSection
-      id={sectionAnchorId(section.key)}
-      aria-labelledby={`${sectionAnchorId(section.key)}-title`}
-      style={{ animationDelay: `${delayMs}ms` }}
-      className={`animate-voucher-rise card relative scroll-mt-28 overflow-hidden ${upcoming ? 'border-dashed bg-[var(--color-muted-bg)]' : ''}`}
-    >
-      <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${spineClass(progress, effectiveStage)}`} />
-      <SectionHead section={section} index={index} progress={progress} stage={effectiveStage} open={open} onToggle={() => setManualOpen(!open)} />
-      {locked && !readOnlyProp && <LockedNote />}
-      {open && (
-        <SectionBody
-          upcoming={upcoming}
-          okPatch={okPatch}
-          onChangeMany={onChangeMany}
-          conditionSlot={conditionSlot}
-          fieldsSlot={fieldsSlot}
-          section={section}
-          data={data}
-          onChange={onChange}
-          disabled={disabled}
-          readOnly={readOnly}
-        />
-      )}
-      <FoldedCondition show={!open && !upcoming} slot={conditionSlot} />
-    </CspSection>
+    <>
+      <GroupHeading group={section.group} />
+      <CspSection
+        id={sectionAnchorId(section.key)}
+        aria-labelledby={`${sectionAnchorId(section.key)}-title`}
+        style={{ animationDelay: `${delayMs}ms` }}
+        className={`animate-voucher-rise card relative scroll-mt-28 overflow-hidden ${upcoming ? 'border-dashed bg-[var(--color-muted-bg)]' : ''}`}
+      >
+        <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${spineClass(progress, effectiveStage)}`} />
+        <SectionHead section={section} index={index} progress={progress} stage={effectiveStage} open={open} onToggle={() => setManualOpen(!open)} />
+        {locked && !readOnlyProp && <LockedNote />}
+        {open && (
+          <SectionBody
+            upcoming={upcoming}
+            okPatch={okPatch}
+            onChangeMany={onChangeMany}
+            conditionSlot={conditionSlot}
+            editable={!readOnly && !disabled}
+            note={note}
+            fieldsSlot={fieldsSlot}
+            template={template}
+            section={section}
+            data={data}
+            onChange={onChange}
+            disabled={disabled}
+            readOnly={readOnly}
+          />
+        )}
+        <FoldedCondition show={!open && !upcoming} slot={conditionSlot} />
+      </CspSection>
+    </>
   );
 }

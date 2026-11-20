@@ -138,7 +138,7 @@ describe('POST /api/mobile/photos — vehicle-condition', () => {
     expect(m.putUpload.mock.calls[1][0].buffer.equals(jpeg)).toBe(true);
     expect(m.putUpload.mock.calls[0][0].buffer.equals(jpeg)).toBe(false);
     const [userId, input] = m.link.mock.calls[0];
-    expect(userId).toBe('mu-1');
+    expect(userId).toMatchObject({ mobileUserId: 'mu-1' });
     expect(input).toMatchObject({
       photoId: PHOTO_ID, conditionId: COND_ID, markId: MARK_ID, kind: 'MARK', angle: 'front left',
       url: `/uploads/${keys[0]}`, originalUrl: `/uploads/${keys[1]}`, gpsLat: 1.35, gpsLng: 103.81,

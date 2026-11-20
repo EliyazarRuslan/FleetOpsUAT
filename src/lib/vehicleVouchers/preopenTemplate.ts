@@ -111,7 +111,9 @@ export const PREOPEN_TEMPLATE: VoucherTemplate = {
   shortTitle: 'Pre-Open Check',
   category: 'CHECKLIST',
   vehicleClass: null,
+  legs: 'sequential',
   footnotes: [],
+  screenFootnotes: [],
   sections: [
     bodyworkSection(),
     interiorSection(),

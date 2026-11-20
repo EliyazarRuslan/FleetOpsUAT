@@ -289,7 +289,15 @@ function withoutClaim(item) {
 const RETRYABLE_409_CODES = ['SIGNATURE_PENDING'];
 const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
 const WALKAROUND_INCOMPLETE_QUEUE_MESSAGE = 'Not signed — walk-around photos are missing. Open the voucher, take them and sign again';
-const SET_ASIDE_MESSAGE = { SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE, WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE };
+const STAGE_INCOMPLETE_QUEUE_MESSAGE = 'Some answers in this stage are still missing — open the voucher, complete it and sign again';
+const STAGE_WAITING_QUEUE_MESSAGE = "Waiting for this voucher's answers and readings to sync";
+const FORM_RETIRED_MESSAGE = "This voucher was started on an old form and can't be continued. Start a new one.";
+const SET_ASIDE_MESSAGE = {
+  SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
+  WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
+  STAGE_INCOMPLETE: STAGE_INCOMPLETE_QUEUE_MESSAGE,
+  FORM_RETIRED: FORM_RETIRED_MESSAGE,
+};
 
 async function read409Body(res) {
   try {
@@ -311,14 +319,29 @@ function stalledPendingMessage(item, predecessor, now) {
     : "The signature photo didn't upload — open the voucher and sign again";
 }
 
-/** 'retry' (not yet — transient), 'adopt' (take the server's id once), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
-function classify409(item, body) {
+/** Mirrors conflict409.ts's stageSupplierPending: the voucher's draft or a condition save on it, still queued and not set aside. */
+const VOUCHER_SIGN_URL = /^(.*\/api\/mobile\/voucher-forms\/[^/?#]+)\/sign$/;
+function stageSupplierPending(item, queued) {
+  if (item.kind !== 'voucher-sign') return false;
+  const match = VOUCHER_SIGN_URL.exec(item.url);
+  if (!match) return false;
+  const voucher = match[1];
+  return queued.some((other) =>
+    other.id !== item.id && !other.failed && (
+      (other.kind === 'voucher-draft' && other.url === voucher) ||
+      (other.kind === 'vehicle-condition' && other.url.indexOf(voucher + '/conditions/') === 0)
+    ));
+}
+
+/** 'retry' (not yet — transient), 'wait' (a voucher sign's data still queued — transient), 'adopt' (take the server's id once), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
+function classify409(item, body, queued) {
   const code = typeof body.code === 'string' ? body.code : '';
   if (RETRYABLE_409_CODES.indexOf(code) !== -1) return { action: 'retry' };
+  if (code === 'STAGE_INCOMPLETE' && stageSupplierPending(item, queued || [])) return { action: 'wait', message: STAGE_WAITING_QUEUE_MESSAGE };
   const existingId = typeof body.existingId === 'string' && body.existingId ? body.existingId : null;
   const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
   if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };
-  if (!(item.conflictOn409 || item.url === '/api/mobile/detailing-reports')) return { action: 'drop' };
+  if (!(item.conflictOn409 || item.url === '/api/mobile/detailing-reports' || item.kind === 'voucher-generate')) return { action: 'drop' };
   return { action: 'set-aside', message: Object.prototype.hasOwnProperty.call(SET_ASIDE_MESSAGE, code) ? SET_ASIDE_MESSAGE[code] : 'Conflict — changed elsewhere' };
 }
 
@@ -485,7 +508,12 @@ async function replay() {
         break;
       }
 
-      const verdict = res.status === 409 ? classify409(claimed, await read409Body(res)) : null;
+      // Mirrors queue.ts's queueFor409: only a STAGE_INCOMPLETE needs the queue as it is now.
+      const body409 = res.status === 409 ? await read409Body(res) : null;
+      const queuedNow = body409 && body409.code === 'STAGE_INCOMPLETE'
+        ? await listItems(queueDb).then((all) => all.filter((item) => item.ownerId === ownerId)).catch(() => items)
+        : [];
+      const verdict = body409 ? classify409(claimed, body409, queuedNow) : null;
       if (verdict && verdict.action === 'adopt') {
         // Mirrors queue.ts: take the server's id once, retry on a later pass.
         await updateItem(
@@ -543,7 +571,7 @@ async function replay() {
             return withoutClaim(recordAttempt(tried, 409, 'Waiting for the signature to sync'));
           }),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
-      } else if (isPermanentRejection(res.status)) {
+      } else if (!(verdict && verdict.action === 'wait') && isPermanentRejection(res.status)) {
         const retries = (claimed.retries || 0) + 1;
         const text = await res.text().catch(() => '');
         const attention = res.status === 400 ? mileageRejectionFromText(text) : null;
@@ -564,7 +592,8 @@ async function replay() {
           }),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
       } else {
-        const text = await res.text().catch(() => '');
+        // 5xx / 429 / a voucher sign's `wait` — transient, kept for a later pass.
+        const text = verdict && verdict.action === 'wait' ? verdict.message : await res.text().catch(() => '');
         await updateItem(
           queueDb,
           claimed.id,

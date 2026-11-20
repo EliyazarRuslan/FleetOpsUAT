@@ -5,8 +5,6 @@ interface VoucherGuideProps {
   workflow: Workflow;
   /** Required signatures still missing — these block Issue. */
   missing: readonly string[];
-  /** Required fields still blank — a reminder, not a blocker. */
-  blank: readonly string[];
 }
 
 /**
@@ -14,7 +12,7 @@ interface VoucherGuideProps {
  * template's legs — and, prominently, what is still missing before it can be
  * issued. Shown while the voucher is a draft.
  */
-export default function VoucherGuide({ workflow, missing, blank }: VoucherGuideProps) {
+export default function VoucherGuide({ workflow, missing }: VoucherGuideProps) {
   return (
     <section aria-label="Voucher progress" className="card flex flex-col gap-3 px-4 py-3">
       <VisitProgress workflow={workflow} />
@@ -27,11 +25,6 @@ export default function VoucherGuide({ workflow, missing, blank }: VoucherGuideP
             ))}
           </ul>
         </div>
-      )}
-      {blank.length > 0 && (
-        <p className="text-mobile-support text-neutral-700">
-          <span className="font-semibold">Required on the paper form, still blank:</span> {blank.join(', ')}
-        </p>
       )}
     </section>
   );

@@ -4,7 +4,7 @@ import { voucherFieldGate, WARNING_LIGHTS_GATE_REASON } from './damageBillingGat
 import { sectionAnchorId } from './voucherLegs';
 
 afterEach(() => vi.unstubAllEnvs());
-const template = withDamageBillingFields(getVoucherTemplate('ccr-lt-rental-commercial'), true);
+const template = withDamageBillingFields(getVoucherTemplate('rental-lt-commercial'), true);
 
 describe('voucherFieldGate', () => {
   it('holds the close leg while warning lights are ON without a note, pointing at the section', () => {

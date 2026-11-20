@@ -2,8 +2,8 @@
 // clock reads — callers pass `now` for the future-DOT check.
 //
 // The bodywork section carries the pre-open's only signature, so its gate holds
-// the sign until the rest of Stage 1 is answered. Issue runs the same gate
-// (`preopenIssueHold`), because signing locks only the bodywork section.
+// the sign until the rest of Stage 1 is answered. The signature issues the PDF
+// and locks every section, so there is no later point to check again.
 import { PREOPEN_BODYWORK_SECTION, PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 import { parseDot, ROAD_WHEELS, WHEEL_LABEL } from '@/lib/preopen/tyres';
 import { voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
@@ -107,9 +107,4 @@ export function preopenFieldGate(
     targetId: sectionAnchorId(first.section),
     progress: { filled: checks.filter((c) => c.ok).length, total: checks.length },
   };
-}
-
-/** Why the pre-open's Issue (generate) waits, or null — the same reason the sign gate shows. */
-export function preopenIssueHold(template: VoucherTemplate, data: VoucherFormData, now?: Date): string | null {
-  return preopenFieldGate(template, PREOPEN_BODYWORK_SECTION, data, now)?.reason ?? null;
 }

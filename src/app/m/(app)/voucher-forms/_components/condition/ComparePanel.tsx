@@ -20,8 +20,8 @@ const RAIL: Readonly<Record<CompareTone, string>> = {
 };
 
 /** "Since check-out": km driven, fuel / battery change, new damage — colour + words, never colour alone. */
-export default function ComparePanel({ compare, energy }: { compare: CompareResult; energy: EnergyKind | null }) {
-  const lines = compareLines(compare, energy);
+export default function ComparePanel({ compare, energy, batteryPct = null }: { compare: CompareResult; energy: EnergyKind | null; batteryPct?: number | null }) {
+  const lines = compareLines(compare, energy, batteryPct);
   return (
     <section aria-label="Since check-out" className="overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
       <h5 className="border-b border-[var(--color-warm-border)] px-3 py-2 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
@@ -33,7 +33,7 @@ export default function ComparePanel({ compare, energy }: { compare: CompareResu
             <span aria-hidden className={cn('absolute inset-y-2 left-0 w-1 rounded-r-full', RAIL[l.tone])} />
             <dt className="min-w-0 flex-1 text-mobile-support text-neutral-600">
               {l.label}
-              {l.detail && <span className="block text-mobile-label text-neutral-500">{l.detail}</span>}
+              {l.detail && <span role="status" className="block text-mobile-label text-neutral-500">{l.detail}</span>}
             </dt>
             <dd className={cn('max-w-[55%] text-right font-mono text-mobile-support font-semibold tabular-nums min-[360px]:text-mobile-body', TONE[l.tone])}>{l.value}</dd>
           </div>

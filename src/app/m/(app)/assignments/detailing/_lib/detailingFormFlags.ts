@@ -233,6 +233,33 @@ export function deriveJobFlags(i: JobFlagsInput): JobFlags {
 
 // ── Small gates ──────────────────────────────────────────────────────────────
 
+/** This form is served on two routes: /m/assignments/detailing (Jobs tab) and
+ *  its /m/recoveries/job alias (Recovery tab). Leaving the page must return
+ *  to the tab it was opened from. */
+export function detailingHomePath(pathname: string): '/m/recoveries' | '/m/assignments' {
+  return pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
+}
+
+export interface MileageModes {
+  /** Every visit Start needs an odometer reading except on the recovery
+   *  lane, where the SRT moves before reaching the vehicle. */
+  mileageRequired: boolean;
+  /** …so on that lane the SRT types Current Mileage into the Vehicle section. */
+  mileageTyped: boolean;
+}
+
+export function deriveMileageModes(i: {
+  notStarted: boolean;
+  isRecoveryLane: boolean;
+  fieldsLocked: boolean;
+  reviewMode: boolean;
+}): MileageModes {
+  return {
+    mileageRequired: i.notStarted && !i.isRecoveryLane,
+    mileageTyped: i.isRecoveryLane && !i.fieldsLocked && !i.reviewMode,
+  };
+}
+
 /** Another job-type row may be added once every row is filled and there are
  *  still unchosen options. */
 export function canAddJobTypeRow(purposeOfDetail: string[]): boolean {

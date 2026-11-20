@@ -5,19 +5,27 @@ import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucher
 import { getReadPool } from '@/lib/db';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { preopenQcEnabled } from '@/lib/preopen/flag';
-import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { isPreopenTemplateId } from '@/lib/vehicleVouchers/catalog';
 import { hasPreopenQcSchema } from '@/server/preopen/schema';
+import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
+import { listSharedVoucherForms, mergeVoucherLists } from '@/server/vehicleVoucherForms/sharedList';
+import { conditionEnabled } from '@/lib/vehicleCondition/flag';
+import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
+import { conditionRequiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
- * GET  /api/mobile/voucher-forms?jobId= — the caller's own vouchers.
+ * GET  /api/mobile/voucher-forms?jobId= — the caller's vouchers: the ones they
+ *   started, plus the ones another CCR started on a job they are on (§11).
  *
- * Auth: mobile bearer JWT. A CCR only ever sees vouchers they created; the web
- * Command Center reads the job-wide list through /api/voucher-forms.
+ * Auth: mobile bearer JWT. A CCR sees a voucher they created or one on a job
+ * they are on (vehicleVoucherForms/access.ts); the web Command Center reads
+ * the job-wide list through /api/voucher-forms.
  * A voucher is only tied to a job the caller is on (the jobs the picker
  * offers come from their own Jobs feed); any other jobId is dropped (logged)
  * and the voucher is created as a manual one.
+ * The forms take readings and damage from vehicle condition, so creating one
+ * while it is off (or not migrated) is 409 CONDITION_REQUIRED.
  */
 
 /**
@@ -60,6 +68,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: 'Form data too large' }, { status: 400 });
     }
 
+    if (!conditionEnabled() || !(await hasVehicleConditionSchema(await getReadPool()))) {
+      return conditionRequiredResponse();
+    }
+
     // Live-flow safety: a reassigned / closed job must not block the CCR at
     // the vehicle. The voucher is still created, just without the job link,
     // so prefill and conditions treat it as a manual voucher.
@@ -71,13 +83,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         jobId = null;
       }
     }
+    const template = findTemplate(parsed.data.voucherType);
+    const formData = jobId && template
+      ? await withJobFacts(await getReadPool(), template, jobId, parsed.data.formData)
+      : parsed.data.formData;
 
     const form = await createVoucherForm({
       voucherType: parsed.data.voucherType,
       jobId,
       vehicleNumber: parsed.data.vehicleNumber ?? null,
       company: parsed.data.company ?? null,
-      formData: parsed.data.formData,
+      formData,
       createdBy: { id: mobileUser.id, name: mobileUser.fullName ?? mobileUser.email },
     });
 
@@ -98,13 +114,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const jobId = new URL(request.url).searchParams.get('jobId');
-    const forms = await listVoucherForms({
-      jobId: jobId && jobId.trim() !== '' ? jobId.trim() : null,
-      createdByMobileUserId: mobileUser.id,
-    });
+    const raw = new URL(request.url).searchParams.get('jobId');
+    const jobId = raw && raw.trim() !== '' ? raw.trim() : null;
+    const [own, shared] = await Promise.all([
+      listVoucherForms({ jobId, createdByMobileUserId: mobileUser.id }),
+      listSharedVoucherForms(mobileUser, jobId),
+    ]);
 
-    return NextResponse.json({ success: true, data: forms });
+    return NextResponse.json({ success: true, data: mergeVoucherLists(own, shared) });
   } catch (error) {
     console.error('[voucher-forms GET] failed:', error);
     return NextResponse.json(

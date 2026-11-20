@@ -24,61 +24,46 @@ import VoucherMasthead from '../_components/VoucherMasthead';
 import { sectionStage } from '../_components/voucherLegs';
 import VoucherEditorHeader from '../_components/VoucherEditorHeader';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
-import { useVoucherDraft } from '../_components/useVoucherDraft';
-import {
-  findVoucherTemplate,
-  templateSignatureSlots,
-  visibleSignatureSlots,
-} from '../_components/formHelpers';
-import { openVoucherPdf } from '../_components/openPdf';
+import { findVoucherTemplate, visibleSignatureSlots } from '../_components/formHelpers';
 import VoucherGuide from '../_components/VoucherGuide';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
-import GeneratedScreen from '../_components/GeneratedScreen';
+import OldFormNotice from '../_components/OldFormNotice';
+import PreviewPdfButton from '../_components/PreviewPdfButton';
+import { PREVIEW_OFFLINE_MESSAGE } from '../_components/previewPdf';
+import StageIssuedSheet from '../_components/StageIssuedSheet';
+import { useStageIssue } from '../_components/useStageIssue';
+import { useVoucherDraft } from '../_components/useVoucherDraft';
+import { COPIED_FROM_OPEN_NOTE } from '../_components/stageAutofill';
 import { useVoucherSync } from '../_components/useVoucherSync';
-import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
-import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
+import { lockedSectionsFor } from '@/lib/vehicleVouchers/sectionLocks';
+import { missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
 import { voucherFieldGate } from '../_components/damageBillingGate';
+import { stageFieldGate } from '../_components/stageGate';
 import TyreGrid from '../_components/preopen/TyreGrid';
-import { preopenIssueHold } from '../_components/preopen/preopenGate';
 import ActionItemPhotos from '../_components/preopen/ActionItemPhotos';
 import { bodyworkConditionIds } from '../_components/preopen/bodyworkConditionIds';
 import { itemUploadGateKey, withItemUploadHold } from '../_components/preopen/itemUploadGate';
 import type { VoucherConditions } from '../_components/condition/useVoucherConditions';
 import { PREOPEN_BODYWORK_SECTION, PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 
-/** Why the editor can't render — API failure, unknown template, or nothing. */
-function loadErrorMessage(
-  error: unknown,
-  form: VehicleVoucherForm | undefined,
-  template: VoucherTemplate | null,
-): string {
+/** Why the editor can't render — API failure or nothing. */
+function loadErrorMessage(error: unknown): string {
   if (error instanceof MobileApiError) return error.message;
-  if (!template && form) return `Unknown voucher template "${form.voucherType}".`;
   return 'Could not load this voucher.';
 }
 
-/**
- * Signature gating for Generate. Only the active leg's pair renders (rental
- * vouchers stage open → close), but Generate still checks EVERY required slot
- * on the template, so a rental PDF keeps waiting for both legs. Templates that
- * mark nothing required still need someone to have signed before a PDF is
- * worth issuing.
- */
-function signatureGate(template: VoucherTemplate, signatures: VoucherSignature[]) {
-  const slots = visibleSignatureSlots(template, signatures);
-  const signatureBySlot = new Map(signatures.map((s) => [s.slotKey, s]));
-  const requiredSlots = templateSignatureSlots(template).filter((entry) => entry.slot.required);
-  const missingRequired = requiredSlots.some((entry) => !signatureBySlot.has(entry.slot.key));
-  const canGenerate = requiredSlots.length > 0 ? !missingRequired : signatures.length > 0;
-  return { slots, signatureBySlot, canGenerate };
+/** The signature slots on screen (rental stages open → close), and who has signed. */
+function signatureView(template: VoucherTemplate, signatures: VoucherSignature[]) {
+  return { slots: visibleSignatureSlots(template, signatures), signatureBySlot: new Map(signatures.map((s) => [s.slotKey, s])) };
 }
 
 /**
  * Voucher editor — the field surface that replaces the paper pad.
  *
  * A DRAFT autosaves as the CCR taps through the checklist, then collects the
- * signatures on-screen; Generate turns it into the official PDF and the form
- * becomes a read-only record.
+ * signatures stage by stage; each signature issues the PDF of the stages
+ * signed so far (the voucher stays a draft) and the last one finalises it as
+ * a read-only record.
  */
 export default function VoucherFormEditorPage() {
   // Record id lives in the query string (?id=) — static, precached route.
@@ -92,41 +77,21 @@ export default function VoucherFormEditorPage() {
     queryFn: () => mobileApi.get<VehicleVoucherForm>(`/api/mobile/voucher-forms/${voucherId}`),
   });
 
-  const draft = useVoucherDraft(form, voucherId);
   const sync = useVoucherSync(form, voucherId, refetch);
-  const [generating, setGenerating] = useState(false);
-  const [generateError, setGenerateError] = useState('');
-  const [issued, setIssued] = useState<'generated' | 'queued' | null>(null);
-  // One clock for the pre-open's future-DOT check, shared by the tyre grid and its gates.
-  const [openedAt] = useState(() => new Date());
-
   const template = form ? findVoucherTemplate(form.voucherType) : null;
+  // Signatures still syncing count as signed for staging, gating and locks.
+  const signatures = sync.signatures;
+  const signedLegs = signedLegsOf(template, form, signatures);
+  const draft = useVoucherDraft(form, voucherId, {
+    template, signatures, signedLegs,
+    staff: { me: user?.fullName ?? '', startedBy: form?.createdByName ?? null },
+  });
+  const issue = useStageIssue({ form, template, sync });
   const readOnly = !draft.isDraft;
   const conditions = useVoucherConditions(voucherId, template);
   const gates = useConditionGates();
-
-  async function generate() {
-    setGenerating(true);
-    setGenerateError('');
-    try {
-      setIssued((await sync.generate()).status);
-    } catch (err) {
-      setGenerateError(
-        err instanceof MobileApiError ? err.message : 'Could not generate the voucher PDF.',
-      );
-    } finally {
-      setGenerating(false);
-    }
-  }
-
-  function viewPdf(id: number) {
-    setGenerateError('');
-    openVoucherPdf(id).catch((err: unknown) => {
-      setGenerateError(
-        err instanceof MobileApiError ? err.message : 'Could not open the PDF.',
-      );
-    });
-  }
+  // One clock for the pre-open's future-DOT check, shared by the tyre grid and its gates.
+  const [openedAt] = useState(() => new Date());
 
   if (isLoading) {
     return (
@@ -139,37 +104,32 @@ export default function VoucherFormEditorPage() {
     );
   }
 
-  if (error || !form || !template) {
+  if (error || !form) {
     return (
       <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
         <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.back()} />} />
         <p role="alert" className="p-6 text-center text-mobile-support text-[var(--color-danger)]">
-          {loadErrorMessage(error, form, template)}
+          {loadErrorMessage(error)}
         </p>
       </div>
     );
   }
 
-  if (issued || sync.generateQueued) {
+  // Saved on a removed form: no editor, only the notice (and its stored PDF).
+  if (!template) {
     return (
-      <GeneratedScreen
-        voucherNo={form.voucherNo}
-        voucherId={form.id}
-        queued={issued !== 'generated' && !form.pdfUrl}
-        onDone={() => router.push('/m/voucher-forms')}
-      />
+      <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+        <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.push('/m/voucher-forms')} />} />
+        <div className="p-4">
+          <OldFormNotice form={form} />
+        </div>
+      </div>
     );
   }
 
-  // Signatures still syncing count as signed for staging, gating and locks.
-  const signatures = sync.signatures;
   const view = { ...form, signatures };
-  const gate = signatureGate(template, signatures);
+  const gate = signatureView(template, signatures);
   const missing = missingSignatures(template, signatures);
-  const signedLegs = new Set([...Object.keys(form.sectionLocks ?? {}), ...completedSignatureSections(template, signatures)]);
-  // Signing locks only the pre-open's bodywork section, so Issue re-runs its completeness gate
-  // (the read-only footer offers View PDF and ignores it).
-  const issueHold = preopenIssueHold(template, draft.formData, openedAt);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
@@ -192,7 +152,6 @@ export default function VoucherFormEditorPage() {
           <VoucherGuide
             workflow={voucherWorkflow(template, signatures, draft.formData, Boolean(form.pdfUrl))}
             missing={missing}
-            blank={blankRequiredFields(template, draft.formData)}
           />
         )}
 
@@ -205,11 +164,13 @@ export default function VoucherFormEditorPage() {
         {template.sections.map((section, i) => (
           <VoucherSectionCard
             key={section.key}
+            template={template}
             section={section}
             index={i + 1}
             data={draft.formData}
             onChange={draft.handleChange}
             onChangeMany={draft.handleChanges}
+            note={draft.copyNoteFor === section.key ? COPIED_FROM_OPEN_NOTE : undefined}
             stage={sectionStage(section, template, signatures)}
             delayMs={80 + i * 60}
             readOnly={readOnly}
@@ -243,49 +204,75 @@ export default function VoucherFormEditorPage() {
           staffName={user?.fullName ?? ''}
           disabled={readOnly}
           gateFor={signGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly, data: draft.formData, editing: !readOnly, now: openedAt })}
+          preview={readOnly ? undefined : () => (
+            <PreviewPdfButton
+              voucherId={form.id}
+              voucherNo={form.voucherNo}
+              beforeFetch={draft.flushNow}
+              // The server's answers are older than the screen's until the save lands — no preview of them.
+              disabled={draft.savedOffline || Boolean(draft.saveError)}
+              disabledReason={draft.savedOffline ? PREVIEW_OFFLINE_MESSAGE : undefined}
+            />
+          )}
           onConfirm={async (entry, name, blob) => {
+            // Save first, so the server's stage check sees every answer on screen.
+            await draft.flushNow();
             await runBeforeSign(gateKey(voucherId, entry.sectionKey));
             const scope = template.id === PREOPEN_VOUCHER_TYPE ? bodyworkConditionIds(conditions, voucherId) : undefined;
-            await sync.confirmSignature(entry.slot.key, name, blob, scope);
+            await issue.sign(entry, name, blob, scope);
           }}
         />
 
-        <SignedCopy form={form} />
+        <IssuedCopy form={form} signatures={signatures} hold={issue.copyHold} />
 
-        <Footnotes notes={template.footnotes} />
+        <Footnotes notes={template.screenFootnotes} />
       </div>
 
       <VoucherEditorFooter
         readOnly={readOnly}
         hasPdf={Boolean(form.pdfUrl)}
-        canGenerate={gate.canGenerate}
-        missing={missing}
-        holdReason={issueHold}
-        generating={generating}
+        needsIssue={issue.needsIssue}
+        issuing={issue.issuing}
         saving={draft.saving}
         savedOffline={draft.savedOffline}
         locked={draft.locked}
-        generateError={generateError}
-        onViewPdf={() => viewPdf(form.id)}
-        onGenerate={generate}
+        error={issue.error}
+        onViewPdf={() => issue.viewPdf(form.id)}
+        onIssue={issue.issueNow}
       />
       <SaveNoticeToast message={draft.saveNotice} onDismiss={draft.dismissNotice} />
+      {issue.issued && (
+        <StageIssuedSheet
+          voucherId={form.id}
+          voucherNo={form.voucherNo}
+          {...issue.issued}
+          onContinue={issue.dismiss}
+          onDone={() => router.push('/m/voucher-forms')}
+        />
+      )}
     </div>
   );
 }
 
+/** Legs that can no longer change: the server's locks plus every stage whose signatures are complete (syncing included). */
+function signedLegsOf(template: VoucherTemplate | null, form: VehicleVoucherForm | undefined, signatures: VoucherSignature[]): ReadonlySet<string> {
+  return new Set([...Object.keys(form?.sectionLocks ?? {}), ...(template ? lockedSectionsFor(template, signatures) : [])]);
+}
+
 /**
- * Signature gate per section: a voucher-field rule first (damage billing, pre-open), then the
- * condition gate; the pre-open bodywork also waits for an action-item photo still uploading.
+ * Signature gate per section: the stage's required answers, then a voucher-field rule (damage
+ * billing, pre-open), then the condition gate; the pre-open bodywork also waits for an
+ * action-item photo still uploading.
  */
 function signGateFor(args: Parameters<typeof conditionGateFor>[0] & { data: VoucherFormData; editing: boolean; now: Date }) {
   const conditionGate = conditionGateFor(args);
   return (sectionKey: string): ConditionGate | undefined => {
     const open = args.editing && !args.signedLegs.has(sectionKey);
+    const stage = open ? stageFieldGate(args.template, sectionKey, args.data, args.signedLegs) : undefined;
     const field = open ? voucherFieldGate(args.template, sectionKey, args.data, args.now) : undefined;
     const preopenBodywork = open && args.template.id === PREOPEN_VOUCHER_TYPE && sectionKey === PREOPEN_BODYWORK_SECTION;
     const hold = preopenBodywork ? args.gates.get(itemUploadGateKey(args.voucherId)) : undefined;
-    return field ?? withItemUploadHold(conditionGate(sectionKey), hold);
+    return stage ?? field ?? withItemUploadHold(conditionGate(sectionKey), hold);
   };
 }
 
@@ -317,10 +304,18 @@ function bodyworkPhotos(conditions: VoucherConditions, signedLegs: ReadonlySet<s
   };
 }
 
-/** Customer copy on a signed, issued voucher (reopened later). */
-function SignedCopy({ form }: { form: VehicleVoucherForm }) {
-  if (form.status !== 'SIGNED' || !form.pdfUrl) return null;
-  return <CustomerCopyStep voucherId={form.id} voucherNo={form.voucherNo} initialSent={{ sentTo: form.sentTo ?? [], sentAt: form.sentAt ?? null }} />;
+/** Customer copy once a PDF is issued — after the first signed stage of a draft, or the signed voucher. */
+function IssuedCopy({ form, signatures, hold }: { form: VehicleVoucherForm; signatures: VoucherSignature[]; hold: string | null }) {
+  if (form.status === 'VOID' || !form.pdfUrl) return null;
+  return (
+    <CustomerCopyStep
+      voucherId={form.id}
+      voucherNo={form.voucherNo}
+      hold={hold}
+      signatures={signatures}
+      initialSent={{ sentTo: form.sentTo ?? [], sentAt: form.sentAt ?? null }}
+    />
+  );
 }
 
 function Footnotes({ notes }: { notes: string[] }) {

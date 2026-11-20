@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
-import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
-import { buildInitialFormData, findVoucherTemplate } from './formHelpers';
+import { buildInitialFormData, findVoucherTemplate, sectionProgress, visibleSignatureSlots } from './formHelpers';
 
 describe('findVoucherTemplate', () => {
   it('resolves the pre-open template whatever the flags say (existing records keep rendering)', () => {
@@ -11,8 +10,8 @@ describe('findVoucherTemplate', () => {
   });
 
   it('still resolves registry templates and reports an unknown id as null', () => {
-    expect(findVoucherTemplate('swop-commercial')?.id).toBe('swop-commercial');
-    expect(findVoucherTemplate('nope' as VoucherTypeId)).toBeNull();
+    expect(findVoucherTemplate('exchange-commercial')?.id).toBe('exchange-commercial');
+    expect(findVoucherTemplate('nope')).toBeNull();
   });
 });
 
@@ -26,34 +25,85 @@ const card = {
 } as unknown as DetailingCard;
 
 describe('buildInitialFormData', () => {
-  it('SWOP: the replacement section prefills the replacement vehicle, not the customer one', () => {
-    const data = buildInitialFormData(getVoucherTemplate('swop-commercial'), card, 'Ahmad');
-    expect(data['customer-vehicle.regNo']).toBe('SNB4821K');
-    expect(data['customer-vehicle.model']).toBe('Toyota Hiace');
-    expect(data['replacement-vehicle.regNo']).toBe('GBL1234A');
-    expect(data['replacement-vehicle.model']).toBe('Nissan NV200');
+  it('rental: the hirer is the customer renting the vehicle; the named user only when the job has no customer', () => {
+    const rental = getVoucherTemplate('rental-st-passenger');
+    const withUser = { ...card, userName: 'Tan Ah Kow' } as DetailingCard;
+    expect(buildInitialFormData(rental, withUser, 'Ahmad')['details.hirer']).toBe('Acme Pte Ltd');
+    expect(buildInitialFormData(rental, { ...withUser, company: null } as DetailingCard, 'Ahmad')['details.hirer']).toBe('Tan Ah Kow');
+    expect(buildInitialFormData(rental, withUser, 'Ahmad')).not.toHaveProperty('details.agreementNo');
   });
 
-  it('SWOP: no replacement on the card leaves the replacement plate blank', () => {
+  it('exchange: the replacement section prefills the replacement vehicle, not the customer one', () => {
+    const data = buildInitialFormData(getVoucherTemplate('exchange-commercial'), card, 'Ahmad');
+    expect(data['cust-in.regNo']).toBe('SNB4821K');
+    expect(data['cust-in.model']).toBe('Toyota Hiace');
+    expect(data['repl-out.regNo']).toBe('GBL1234A');
+    expect(data['repl-out.model']).toBe('Nissan NV200');
+  });
+
+  it('exchange: no replacement on the card leaves the replacement plate blank', () => {
     const data = buildInitialFormData(
-      getVoucherTemplate('swop-passenger'),
+      getVoucherTemplate('exchange-passenger'),
       { ...card, replacementVehicle: null, replacementVehicleModel: null },
       'Ahmad',
     );
-    expect(data['replacement-vehicle.regNo']).toBeUndefined();
-    expect(data['replacement-vehicle.model']).toBeUndefined();
+    expect(data['repl-out.regNo']).toBeUndefined();
+    expect(data['repl-out.model']).toBeUndefined();
   });
 
   it('rental sections prefill the job vehicle', () => {
-    const data = buildInitialFormData(getVoucherTemplate('ccr-st-rental-commercial'), card, 'Ahmad');
+    const data = buildInitialFormData(getVoucherTemplate('rental-st-commercial'), card, 'Ahmad');
     const plates = Object.entries(data).filter(([, v]) => v === 'SNB4821K').map(([k]) => k);
     expect(plates.length).toBeGreaterThan(0);
     expect(Object.values(data)).not.toContain('GBL1234A');
   });
 
+  // 2026-11-17 01:30 UTC = 09:30 Singapore.
+  const NOW = new Date('2026-11-17T01:30:00Z');
+
+  it('a new rental has the Open date and time filled from the Singapore clock; Close stays blank', () => {
+    const data = buildInitialFormData(getVoucherTemplate('rental-lt-passenger'), card, 'Ahmad', NOW);
+    expect(data['open.date']).toBe('2026-11-17');
+    expect(data['open.time']).toBe('09:30');
+    expect(data['close.date']).toBeUndefined();
+    expect(data['close.time']).toBeUndefined();
+  });
+
+  it('a new exchange stamps no stage yet (each is stamped when the CCR first works on it)', () => {
+    const data = buildInitialFormData(getVoucherTemplate('exchange-passenger'), null, 'Ahmad', NOW);
+    expect(Object.keys(data).filter((k) => /\.(date|time)$/.test(k))).toEqual([]);
+  });
+
   it('manual voucher (no card) still fills CCR name', () => {
-    const data = buildInitialFormData(getVoucherTemplate('swop-commercial'), null, 'Ahmad');
-    expect(data['customer-vehicle.checkInBy']).toBe('Ahmad');
-    expect(data['replacement-vehicle.regNo']).toBeUndefined();
+    const data = buildInitialFormData(getVoucherTemplate('exchange-commercial'), null, 'Ahmad');
+    expect(data['cust-in.staff']).toBe('Ahmad');
+    expect(data['repl-out.regNo']).toBeUndefined();
+  });
+});
+
+describe('visibleSignatureSlots', () => {
+  const sig = (slotKey: string) => ({ slotKey, name: 'x', url: '/uploads/x.png', signedAt: '2026-11-16T09:00:00' });
+
+  it('exchange shows the slot of every stage', () => {
+    const t = getVoucherTemplate('exchange-passenger');
+    expect(visibleSignatureSlots(t, [sig('cust-in-customer')]).map((e) => e.slot.key))
+      .toEqual(['cust-in-customer', 'cust-out-customer', 'repl-out-customer', 'repl-in-customer']);
+  });
+
+  it('rental shows only the active stage slot until it is signed', () => {
+    const t = getVoucherTemplate('rental-st-passenger');
+    expect(visibleSignatureSlots(t, []).map((e) => e.slot.key)).toEqual(['open-hirer']);
+    expect(visibleSignatureSlots(t, [sig('open-hirer')]).map((e) => e.slot.key)).toEqual(['open-hirer', 'close-hirer']);
+  });
+});
+
+describe('sectionProgress', () => {
+  it('counts required fields only', () => {
+    const open = getVoucherTemplate('rental-lt-passenger').sections[1];
+    expect(sectionProgress(open, { 'open.date': '2026-11-16', 'open.remarks': 'x' })).toEqual({ filled: 1, total: 35, complete: false });
+  });
+  it('does not count a whitespace-only answer as filled', () => {
+    const open = getVoucherTemplate('rental-lt-passenger').sections[1];
+    expect(sectionProgress(open, { 'open.staff': '   ' }).filled).toBe(0);
   });
 });

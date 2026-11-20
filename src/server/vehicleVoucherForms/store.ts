@@ -2,8 +2,9 @@
  * fc_vehicle_voucher_forms persistence — digital Goldbell vouchers.
  *
  * All statements run on the write pool (getPool) and parameterise every value.
- * Lifecycle: DRAFT (fields editable, signatures collectable) → SIGNED (PDF
- * generated, immutable) | VOID. Every mutation that requires DRAFT scopes the
+ * Lifecycle: DRAFT (fields editable, signatures collectable; after a signed
+ * stage it carries that stage's interim PDF) → SIGNED (final PDF, immutable)
+ * | VOID. Every mutation that requires DRAFT scopes the
  * status into its WHERE clause and returns null when nothing matched, so
  * callers can answer 409 without a separate read-then-write race.
  */
@@ -66,6 +67,12 @@ export async function createVoucherForm(
 export interface VoucherFormWithOwner {
   form: VehicleVoucherForm;
   createdByMobileUser: string | null;
+  /**
+   * The `signatures` column exactly as stored — the snapshot a guarded write
+   * ({@link setInterimPdf}) compares, since re-serialising the parsed list
+   * need not reproduce older rows byte-for-byte.
+   */
+  signaturesText: string | null;
 }
 
 export async function getVoucherFormWithOwner(
@@ -81,7 +88,7 @@ export async function getVoucherFormWithOwner(
 
   const row = result.recordset[0];
   if (!row) return null;
-  return { form: mapRow(row), createdByMobileUser: row.created_by_mobile_user };
+  return { form: mapRow(row), createdByMobileUser: row.created_by_mobile_user, signaturesText: row.signatures };
 }
 
 export async function getVoucherForm(id: number): Promise<VehicleVoucherForm | null> {
@@ -146,6 +153,42 @@ export async function finalizeVoucher(
           signed_at = GETDATE(), updated_at = GETDATE()
       ${RETURNING.output}
       WHERE id = @id AND status = 'DRAFT';
+      ${RETURNING.select}
+    `);
+
+  const row = result.recordset[0];
+  return row ? mapRow(row) : null;
+}
+
+/**
+ * Point a DRAFT at the PDF issued for its signed stages so far; the voucher
+ * stays DRAFT (only {@link finalizeVoucher} signs it). Guarded on the exact
+ * stored `signatures` text the PDF was rendered from, so an issue for an older
+ * set can never land after one for a newer set. Null when the voucher is
+ * missing, no longer a draft, or its signatures changed meanwhile (re-read).
+ */
+export async function setInterimPdf(
+  id: number,
+  pdfUrl: string,
+  signaturesText: string | null,
+): Promise<VehicleVoucherForm | null> {
+  if (!UPLOAD_PATH.test(pdfUrl)) {
+    throw new Error('PDF URL must be an /uploads/ path');
+  }
+
+  const pool = await getPool();
+  const result = await pool
+    .request()
+    .input('id', sql.Int, id)
+    .input('pdf_url', sql.NVarChar(500), pdfUrl)
+    .input('signatures', sql.NVarChar(sql.MAX), signaturesText)
+    .query<VoucherRow>(`
+      ${RETURNING.declare}
+      UPDATE fc_vehicle_voucher_forms
+      SET pdf_url = @pdf_url, updated_at = GETDATE()
+      ${RETURNING.output}
+      WHERE id = @id AND status = 'DRAFT'
+        AND (signatures = @signatures OR (signatures IS NULL AND @signatures IS NULL));
       ${RETURNING.select}
     `);
 

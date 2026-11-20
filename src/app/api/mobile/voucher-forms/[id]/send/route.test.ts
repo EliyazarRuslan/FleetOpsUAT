@@ -11,7 +11,10 @@ const m = vi.hoisted(() => {
   };
 });
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
-vi.mock('@/server/vehicleVoucherForms/store', () => ({ getVoucherFormWithOwner: m.getVoucherFormWithOwner }));
+vi.mock('@/server/vehicleVoucherForms/store', () => ({
+  getVoucherFormWithOwner: m.getVoucherFormWithOwner,
+  findTemplate: (id: string) => findVoucherTemplate(id),
+}));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.checkRateLimit }));
 vi.mock('@/lib/mailer', () => ({
   getMailerStatus: m.getMailerStatus, sendMail: m.sendMail, MAX_ATTACHMENT_BYTES: 10 * 1024 * 1024,
@@ -34,11 +37,13 @@ vi.mock('@/lib/db', () => {
   return { getPool: async () => pool, getReadPool: async () => pool, sql: { Int: 'Int', NVarChar: () => 'NVarChar' } };
 });
 
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { issueFileName } from '@/server/vehicleVoucherForms/issue';
 import { POST } from './route';
 
 const PDF_URL = '/uploads/voucher-forms/42/0f8fad5b-d9cb-469f-a165-70867728950e.pdf';
 const FORM = {
-  id: 42, voucherNo: 'VF-000042', voucherType: 'swop-commercial', status: 'SIGNED', jobId: 'job-1',
+  id: 42, voucherNo: 'VF-000042', voucherType: 'exchange-commercial', status: 'SIGNED', jobId: 'job-1',
   vehicleNumber: 'SNB4821K', company: 'Acme', formData: {}, signatures: [], pdfUrl: PDF_URL,
 };
 const params = (id = '42') => ({ params: Promise.resolve({ id }) });
@@ -104,16 +109,49 @@ describe('POST voucher send', () => {
   });
 
   it.each([
-    ['draft', { status: 'DRAFT' }],
+    ['a draft with no signed stage (no pdf)', { status: 'DRAFT', pdfUrl: null }],
     ['no pdf', { pdfUrl: null }],
+    ['void', { status: 'VOID' }],
     ['foreign pdf path', { pdfUrl: '/uploads/voucher-forms/43/0f8fad5b-d9cb-469f-a165-70867728950e.pdf' }],
     ['tampered path', { pdfUrl: '/uploads/../etc/passwd' }],
-  ])('409 when %s', async (_l, over) => {
+  ])('409 NOT_SIGNED when %s', async (_l, over) => {
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...FORM, ...over }, createdByMobileUser: 'mu-1' });
     const res = await POST(req(OK_BODY), params());
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe('Finish and sign the voucher first');
+    expect(await res.json()).toMatchObject({ code: 'NOT_SIGNED', error: 'Sign a stage first' });
     expect(m.resolveServedBytes).not.toHaveBeenCalled();
+    expect(m.sendMail).not.toHaveBeenCalled();
+  });
+
+  const OPEN = { slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig/a.png', signedAt: '2026-11-17T09:00:00.000Z' };
+  const CLOSE = { slotKey: 'close-hirer', name: 'Tan', url: '/uploads/sig/b.png', signedAt: '2026-11-18T09:00:00.000Z' };
+  const OPEN_PDF = `/uploads/voucher-forms/42/${issueFileName(42, [OPEN])}`;
+
+  it('a DRAFT with one signed stage sends its interim PDF, worded as in progress', async () => {
+    const draft = { ...FORM, voucherType: 'rental-st-passenger', status: 'DRAFT', signatures: [OPEN], pdfUrl: OPEN_PDF };
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: draft, createdByMobileUser: 'mu-1' });
+    const res = await POST(req(OK_BODY), params());
+    expect(res.status).toBe(200);
+    expect(m.resolveServedBytes).toHaveBeenCalledWith({ appUrl: OPEN_PDF });
+    const mail = m.sendMail.mock.calls[0][0];
+    expect(mail.subject).toBe('Goldbell vehicle handover record — SNB4821K — Open rental signed (voucher in progress)');
+    expect(mail.text).toContain('not complete yet');
+    expect(mail.text).not.toMatch(/\bcomplete record\b|fully signed/i);
+    expect(m.logAudit.mock.calls[0][0]).toMatchObject({ fieldName: 'VOUCHER_SENT', newValue: JSON.stringify({ to: ['ops@acme.com'] }) });
+  });
+
+  it('a DRAFT whose PDF predates a newer signature: 409 PDF_OUT_OF_DATE, nothing sent', async () => {
+    const draft = { ...FORM, voucherType: 'rental-st-passenger', status: 'DRAFT', signatures: [OPEN, CLOSE], pdfUrl: OPEN_PDF };
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: draft, createdByMobileUser: 'mu-1' });
+    const res = await POST(req(OK_BODY), params());
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false, code: 'PDF_OUT_OF_DATE',
+      error: 'This voucher has a newer signature. Open it again to refresh the PDF, then send.',
+    });
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
+    expect(m.sendMail).not.toHaveBeenCalled();
   });
 
   it('429 over the hourly limit', async () => {
@@ -157,5 +195,16 @@ describe('POST voucher send', () => {
     expect((await POST(req(OK_BODY), params())).status).toBe(500);
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe('POST voucher send — a voucher signed on an old form', () => {
+  it('409 FORM_RETIRED, nothing sent or stamped', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...FORM, voucherType: 'swop-commercial' }, createdByMobileUser: 'mu-1' });
+    const res = await POST(req(OK_BODY), params());
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('FORM_RETIRED');
+    expect(m.sendMail).not.toHaveBeenCalled();
+    expect(m.queries).toHaveLength(0);
   });
 });

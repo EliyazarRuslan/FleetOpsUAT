@@ -120,7 +120,7 @@ describe('PREOPEN_TEMPLATE — pre-open specifics', () => {
 
   it('is kept out of VOUCHER_TEMPLATES and VOUCHER_TYPE_IDS', () => {
     expect(VOUCHER_TEMPLATES.some((t) => t.id === PREOPEN_TEMPLATE.id)).toBe(false);
-    expect(VOUCHER_TEMPLATES).toHaveLength(9);
+    expect(VOUCHER_TEMPLATES).toHaveLength(6);
     expect((VOUCHER_TYPE_IDS as readonly string[]).includes('pre-open-check')).toBe(false);
   });
 });

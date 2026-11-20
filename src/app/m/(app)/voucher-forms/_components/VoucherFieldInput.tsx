@@ -1,6 +1,7 @@
 'use client';
 
 import type { ComponentType } from 'react';
+import { detailVisible } from '@/lib/vehicleVouchers/stages';
 import type { FieldKind, VoucherField, VoucherFieldValue } from '@/lib/vehicleVouchers/types';
 import {
   CheckboxField,
@@ -37,6 +38,8 @@ interface VoucherFieldInputProps {
   onChange: (value: VoucherFieldValue) => void;
   onDetailChange: (value: string) => void;
   disabled?: boolean;
+  /** What an earlier stage recorded, shown under the label. */
+  hint?: { text: string; flagged: boolean };
   /** Signed voucher — render the captured answer as text, not a control. */
   readOnly?: boolean;
 }
@@ -45,7 +48,7 @@ interface VoucherFieldInputProps {
 function readOnlyText(field: VoucherField, value: VoucherFieldValue | undefined, detail: string): string {
   if (field.kind === 'checkbox') return value ? 'Yes' : 'No';
   const base = value === null || value === undefined || value === '' ? '—' : String(value);
-  return detail ? `${base} — ${detail}` : base;
+  return detailVisible(field, value) && detail.trim() !== '' ? `${base} — ${detail}` : base;
 }
 
 /** The string a text-style control binds to for any captured value. */
@@ -68,6 +71,7 @@ export default function VoucherFieldInput({
   onDetailChange,
   disabled = false,
   readOnly = false,
+  hint,
 }: VoucherFieldInputProps) {
   if (readOnly) {
     return (
@@ -87,6 +91,7 @@ export default function VoucherFieldInput({
       value={value}
       text={valueText(value)}
       detail={detail}
+      hint={hint}
       onChange={onChange}
       onDetailChange={onDetailChange}
       disabled={disabled}

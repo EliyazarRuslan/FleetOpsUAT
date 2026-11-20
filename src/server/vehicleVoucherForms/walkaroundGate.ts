@@ -1,7 +1,7 @@
 /**
  * Damage billing (spec 2026-10-26 §4): the close-rental check-in leg may not
  * be signed until every walk-around angle has a WALKAROUND photo on that
- * leg's condition (a SWOP hand-back is offered the set, never held by it).
+ * leg's condition (every other leg is offered the set, never held by it).
  * Pre-open QC (spec 2026-11-02 §3) holds its bodywork CHECKLIST the same way
  * (`walkaround: 'REQUIRED'` on the template section). Runs inside the sign
  * transaction after the voucher row lock (the photo link path takes the same
@@ -39,7 +39,7 @@ export class WalkaroundIncompleteError extends Error {
 export function walkaroundGateApplies(template: VoucherTemplate, sectionKey: string): boolean {
   if (!conditionEnabled()) return false;
   const spec = template.sections.find((s) => s.key === sectionKey)?.condition;
-  return spec !== undefined && walkaroundSetOnLeg(spec) && walkaroundRequired(spec);
+  return spec !== undefined && walkaroundSetOnLeg(spec) && walkaroundRequired(spec, sectionKey);
 }
 
 /** Throws {@link WalkaroundIncompleteError} when the leg's condition lacks any angle (no condition = all missing). */

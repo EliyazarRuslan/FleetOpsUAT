@@ -1,5 +1,6 @@
-// Customer copy of a signed voucher (spec 2026-10-21 §6.9): compose + send the
-// stored PDF, record who it went to, audit. Header fields come only from
+// Customer copy of a voucher (spec 2026-10-21 §6.9): compose + send the latest
+// issued PDF — final once SIGNED, or the interim PDF of the stages signed so
+// far, worded as in progress — record who it went to, audit. Header fields come only from
 // zod-validated emails and a CR/LF-stripped subject; the CCR's note is plain
 // text in the text part and HTML-escaped in the HTML part. No prices and no
 // customer data beyond the plate and voucher number. Audit logs recipients,
@@ -9,12 +10,18 @@ import { sendMail, type SendMailResult } from '@/lib/mailer';
 import { logAudit } from '@/server/audit';
 import { escapeHtml } from '@/server/vendorPortal/notify';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
+import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
+import { stageLabel } from '@/lib/vehicleVouchers/stages';
 import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 
 export type RecordKind = 'handover' | 'return' | 'exchange' | 'check';
 
-/** Server-issued PDF url shape (see the generate route) — anything else is never read. */
-export const VOUCHER_PDF_URL = /^\/uploads\/voucher-forms\/(\d{1,10})\/([0-9a-f-]{36})\.pdf$/;
+/** Server-issued PDF url shape — one definition, in pdfUrl.ts. */
+export { VOUCHER_PDF_URL } from './pdfUrl';
+
+const SUBJECT_MAX = 200;
+/** An interim copy's second line — it never reads as the complete record. */
+const IN_PROGRESS = 'This voucher is still in progress and is not complete yet.';
 
 const EMAIL = /^[^\s@<>()",;:\\[\]]+@[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$/;
 
@@ -37,20 +44,71 @@ export function recordKindFor(template: VoucherTemplate, form: Pick<VehicleVouch
   return template.category === 'EXCHANGE' ? 'exchange' : 'check';
 }
 
+/** "A", "A and B", "A, B and C". */
+function joinLabels(labels: readonly string[]): string {
+  if (labels.length <= 1) return labels.join('');
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}
+
+type EmailForm = Pick<VehicleVoucherForm, 'voucherNo' | 'vehicleNumber' | 'signatures' | 'status'>;
+
+/**
+ * Labels of the signed stages of an interim copy — any voucher not SIGNED (its
+ * attached PDF is not the final one). Null for a SIGNED voucher: the final
+ * copy, today's wording unchanged.
+ */
+function signedSoFar(template: VoucherTemplate, form: EmailForm): string[] | null {
+  if (form.status === 'SIGNED') return null;
+  const signed = new Set(completedSignatureSections(template, form.signatures));
+  return template.sections.filter((s) => signed.has(s.key)).map((s) => oneLine(stageLabel(template, s)));
+}
+
+/** ", as signed so far: A and B" — empty when no stage is signed. */
+const soFar = (signed: readonly string[]): string =>
+  signed.length > 0 ? `, as signed so far: ${joinLabels(signed)}` : '';
+
+/** "<base> — <stages> signed (voucher in progress)", counting the stages when naming them would not fit. */
+function interimSubject(base: string, signed: readonly string[]): string {
+  if (signed.length === 0) return `${base.slice(0, SUBJECT_MAX - 24)} (voucher in progress)`;
+  const suffix = 'signed (voucher in progress)';
+  const named = `${base} — ${joinLabels(signed)} ${suffix}`;
+  if (named.length <= SUBJECT_MAX) return named;
+  const noun = signed.length === 1 ? 'stage' : 'stages';
+  return `${base.slice(0, SUBJECT_MAX - suffix.length - 16)} — ${signed.length} ${noun} ${suffix}`;
+}
+
 export function composeVoucherEmail(
-  form: Pick<VehicleVoucherForm, 'voucherNo' | 'vehicleNumber' | 'signatures'>,
+  form: EmailForm,
   template: VoucherTemplate,
   note?: string,
 ): { subject: string; text: string; html: string } {
   const kind = recordKindFor(template, form);
   const plate = oneLine(form.vehicleNumber ?? '') || oneLine(form.voucherNo);
-  const subject = oneLine(`Goldbell vehicle ${kind} record — ${plate}`).slice(0, 200);
+  const base = oneLine(`Goldbell vehicle ${kind} record — ${plate}`);
+  const signed = signedSoFar(template, form);
+  const subject = signed ? interimSubject(base, signed) : base.slice(0, SUBJECT_MAX);
   const ref = oneLine(form.voucherNo);
   const body = cleanNote(note ?? '');
+  // An interim copy says what is signed so far and that the voucher is not complete.
+  const intro = signed
+    ? {
+        text: [
+          `Please find attached the vehicle ${kind} record ${ref} for ${plate}${soFar(signed)}.`,
+          IN_PROGRESS,
+        ],
+        html: [
+          `<p>Please find attached the vehicle ${kind} record <strong>${escapeHtml(ref)}</strong> for ${escapeHtml(plate)}${escapeHtml(soFar(signed))}.</p>`,
+          `<p>${IN_PROGRESS}</p>`,
+        ],
+      }
+    : {
+        text: [`Please find attached the vehicle ${kind} record ${ref} for ${plate}.`],
+        html: [`<p>Please find attached the vehicle ${kind} record <strong>${escapeHtml(ref)}</strong> for ${escapeHtml(plate)}.</p>`],
+      };
   const text = [
     'Dear Customer,',
     '',
-    `Please find attached the vehicle ${kind} record ${ref} for ${plate}.`,
+    ...intro.text,
     ...(body ? ['', body] : []),
     '',
     'Regards,',
@@ -58,7 +116,7 @@ export function composeVoucherEmail(
   ].join('\n');
   const html = [
     '<p>Dear Customer,</p>',
-    `<p>Please find attached the vehicle ${kind} record <strong>${escapeHtml(ref)}</strong> for ${escapeHtml(plate)}.</p>`,
+    ...intro.html,
     ...(body ? [`<p style="white-space:pre-line">${escapeHtml(body)}</p>`] : []),
     '<p>Regards,<br>Goldbell Car Rental</p>',
   ].join('\n');

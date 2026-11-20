@@ -11,6 +11,7 @@
 //   so they count as "price needed" until the CCE enters the quote.
 import type { DamageType, DiagramType, DiagramView, EnergyKind, MarkStatus, Severity } from '@/lib/vehicleCondition/types';
 import { MISSING_ITEM_RATE_CODES, RATE_CODES, type LineKind, type PriceTable, type RateRow } from './engineTypes';
+import { evShortfallPct } from './evShortfall';
 import { isBodyPanel, panelForLabel, panelLabel, type PanelLookup } from './panels';
 
 export const DEFAULT_GST_RATE = 0.09;
@@ -31,7 +32,15 @@ export interface EngineMark {
 
 export interface EngineCompare {
   fuelShortfallEighths: number | null;
-  evDropPct: number | null;
+  /**
+   * A check-out baseline condition exists. Without one the phone shows no comparison,
+   * so no EV charge is billed (controller ruling 2026-11-17: never bill what the customer was not shown).
+   */
+  hasBaseline: boolean;
+  /** Battery % at check-out (EV readings only); null when unknown. */
+  evGivenPct: number | null;
+  /** Battery % at check-in (EV readings only); null when unknown. */
+  evReturnedPct: number | null;
   kmDriven: number | null;
   energy: EnergyKind | null;
 }
@@ -229,9 +238,11 @@ function energyLines(c: EngineCompare, rate: RateLookup): Priced[] {
     out.push(priced('FUEL', `Fuel top-up (${fuel}/8 tank)`, fuel, rate(RATE_CODES.fuelEighth).cents));
     out.push(priced('FUEL_SURCHARGE', 'Refuelling surcharge', 1, rate(RATE_CODES.fuelSurcharge).cents));
   }
-  const ev = c.evDropPct;
-  if (c.energy !== 'FUEL' && ev !== null && Number.isFinite(ev) && ev > 0) {
+  const ev = c.energy === 'EV' && c.hasBaseline ? evShortfallPct(c.evGivenPct, c.evReturnedPct) : 0;
+  if (ev > 0) {
     out.push(priced('EV_CHARGE', `EV recharge (${ev}% battery)`, ev, rate(RATE_CODES.evPct).cents));
+    // Same flat surcharge rate as refuelling; the kind stays FUEL_SURCHARGE (one energy kind per vehicle).
+    out.push(priced('FUEL_SURCHARGE', 'Recharging surcharge', 1, rate(RATE_CODES.fuelSurcharge).cents));
   }
   return out;
 }

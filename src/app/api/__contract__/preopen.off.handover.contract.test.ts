@@ -103,12 +103,16 @@ vi.mock('@/server/detailingPhotos', async (importOriginal) => ({
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.voucher,
   finalizeVoucher: m.finalize,
+  setInterimPdf: vi.fn(async () => null),
   findTemplate: () => ({ id: 'pre-open-check', title: 'T', sections: [{ key: 's', signatures: [] }], footnotes: [] }),
 }));
 vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: m.render }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: vi.fn() }));
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: vi.fn(async () => {}) }));
-vi.mock('@/server/sharepoint/store', () => ({ putUpload: vi.fn(async () => ({ appUrl: '/uploads/voucher-forms/7/v.pdf' })) }));
+vi.mock('@/server/sharepoint/store', () => ({
+  putUpload: vi.fn(async () => ({ appUrl: '/uploads/voucher-forms/7/v.pdf' })),
+  readUploadByAppUrl: vi.fn(async () => null),
+}));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: vi.fn(async () => ({})) }));
 
 import { todaySg } from '@/lib/sgTime';
@@ -191,12 +195,12 @@ const CASES: readonly HandoverCase[] = [
   })),
   {
     name: 'generate (fresh pre-open voucher)', call: () => generate(jsonPost('/api/mobile/voucher-forms/7/generate', {}), params('7')),
-    body: {}, fixture: { status: 200, body: { success: true, data: { pdfUrl: SIGNED.pdfUrl, voucher: SIGNED } } },
+    body: {}, fixture: { status: 200, body: { success: true, data: { pdfUrl: SIGNED.pdfUrl, voucher: SIGNED, final: true } } },
     poolFree: true, strictBody: true,
   },
   {
     name: 'generate (signed replay)', call: () => generate(jsonPost('/api/mobile/voucher-forms/7/generate', {}), params('7')),
-    body: {}, fixture: { status: 200, body: { success: true, data: { pdfUrl: SIGNED.pdfUrl, voucher: SIGNED } } },
+    body: {}, fixture: { status: 200, body: { success: true, data: { pdfUrl: SIGNED.pdfUrl, voucher: SIGNED, final: true } } },
     poolFree: true, strictBody: true,
     setup: () => { m.voucher.mockResolvedValue({ form: SIGNED, createdByMobileUser: CCR.id }); },
   },

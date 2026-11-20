@@ -14,7 +14,7 @@ const at = (view: DiagramView, zoneLabel: string, damageType: DamageType = 'SCRA
 const base = (o: Partial<EngineInput> = {}): EngineInput => ({
   marks: [],
   diagramType: 'CAR',
-  compare: { fuelShortfallEighths: null, evDropPct: null, kmDriven: null, energy: 'FUEL' },
+  compare: { fuelShortfallEighths: null, hasBaseline: true, evGivenPct: null, evReturnedPct: null, kmDriven: null, energy: 'FUEL' },
   checklist: { cleanliness: 'CLEAN', missingItems: [], warningLights: false },
   rates: DEFAULT_RATES,
   priceTable: 'ASIAN',
@@ -277,9 +277,85 @@ describe('priceAssessment — fuel, EV, mileage, checklist', () => {
     expect(priceAssessment(base({ compare: cmp({ fuelShortfallEighths: s }) })).lines).toEqual([]);
   });
 
-  it('EV drop × EV rate', () => {
-    const r = priceAssessment(base({ rates: withRates({ EV_PCT: 0.5 }), compare: cmp({ energy: 'EV', evDropPct: 25 }) }));
-    expect(r.lines).toEqual([expect.objectContaining({ kind: 'EV_CHARGE', quantity: 25, unitRate: 0.5, amount: 12.5 })]);
+  describe('EV low battery (target 80%, or the hand-out % when below 80)', () => {
+    // Priced card: EV_PCT $0.50 per %, flat surcharge $25 (FUEL_SURCHARGE on the default card).
+    // A check-out baseline exists in every case below unless the test says otherwise;
+    // given null = that baseline's battery is unknown (or it was recorded as fuel).
+    const rates = withRates({ EV_PCT: 0.5 });
+    const ev = (given: number | null, returned: number | null) =>
+      priceAssessment(base({ rates, compare: cmp({ energy: 'EV', hasBaseline: true, evGivenPct: given, evReturnedPct: returned }) }));
+    const surchargeLines = (n: number) => [
+      { kind: 'EV_CHARGE', label: `EV recharge (${n}% battery)`, markIds: [], panelIds: [], quantity: n, unitRate: 0.5, amount: n * 0.5 },
+      { kind: 'FUEL_SURCHARGE', label: 'Recharging surcharge', markIds: [], panelIds: [], quantity: 1, unitRate: 25, amount: 25 },
+    ];
+
+    it('no check-out baseline at all → no EV lines, even when returned below 80 (never shown on the phone)', () => {
+      const r = priceAssessment(base({ rates, compare: cmp({ energy: 'EV', hasBaseline: false, evGivenPct: null, evReturnedPct: 60 }) }));
+      expect(r.lines).toEqual([]);
+      expect(r.total).toBe(0);
+    });
+
+    it('baseline present, battery unknown / returned 60 → EV recharge × 20 + recharging surcharge', () => {
+      expect(ev(null, 60).lines).toEqual(surchargeLines(20));
+    });
+
+    it('baseline recorded as FUEL (inputs map its battery to null) / EV returned 60 → EV recharge × 20 + surcharge', () => {
+      expect(ev(null, 60).lines).toEqual(surchargeLines(20));
+    });
+
+    it.each([
+      [95, 60, 20],
+      [95, 79, 1],
+      [70, 65, 5],
+    ] as const)('given %s / returned %s → EV recharge × %s + recharging surcharge', (given, returned, n) => {
+      const r = ev(given, returned);
+      expect(r.lines).toEqual([
+        { kind: 'EV_CHARGE', label: `EV recharge (${n}% battery)`, markIds: [], panelIds: [], quantity: n, unitRate: 0.5, amount: n * 0.5 },
+        { kind: 'FUEL_SURCHARGE', label: 'Recharging surcharge', markIds: [], panelIds: [], quantity: 1, unitRate: 25, amount: 25 },
+      ]);
+      expect(r.subtotal).toBe(n * 0.5 + 25);
+      expect(r.priceNeeded).toBe(false);
+    });
+
+    it('given 95 / returned 60 on the priced card: $10 + $25 = $35, GST $3.15, total $38.15', () => {
+      expect(ev(95, 60)).toMatchObject({ subtotal: 35, gst: 3.15, total: 38.15 });
+    });
+
+    it.each([
+      [95, 85],
+      [95, 80],
+      [70, 70],
+      [null, 80],
+      [95, null],
+      [null, null],
+    ] as const)('given %s / returned %s → no EV lines', (given, returned) => {
+      expect(ev(given, returned).lines).toEqual([]);
+    });
+
+    it('EV rate missing → recharge needs a price, surcharge still priced', () => {
+      const r = priceAssessment(base({ compare: cmp({ energy: 'EV', evGivenPct: 95, evReturnedPct: 60 }) }));
+      expect(r.lines).toEqual([
+        expect.objectContaining({ kind: 'EV_CHARGE', quantity: 20, unitRate: null, amount: null }),
+        expect.objectContaining({ kind: 'FUEL_SURCHARGE', label: 'Recharging surcharge', amount: 25 }),
+      ]);
+      expect(r).toMatchObject({ subtotal: 25, priceNeeded: true });
+    });
+
+    it('fuel vehicle with a battery reading → no EV lines', () => {
+      expect(priceAssessment(base({ rates, compare: cmp({ energy: 'FUEL', evGivenPct: 95, evReturnedPct: 10 }) })).lines).toEqual([]);
+    });
+
+    it.each([[Number.NaN], [-10], [120]])('returned reading %s → no EV lines, never a negative quantity', (returned) => {
+      expect(ev(95, returned).lines).toEqual([]);
+    });
+
+    it('fuel shortfall is unchanged: refuelling surcharge label on fuel vehicles', () => {
+      const r = priceAssessment(base({ rates: withRates({ FUEL_EIGHTH: 12.5 }), compare: cmp({ fuelShortfallEighths: 2 }) }));
+      expect(r.lines).toEqual([
+        { kind: 'FUEL', label: 'Fuel top-up (2/8 tank)', markIds: [], panelIds: [], quantity: 2, unitRate: 12.5, amount: 25 },
+        { kind: 'FUEL_SURCHARGE', label: 'Refuelling surcharge', markIds: [], panelIds: [], quantity: 1, unitRate: 25, amount: 25 },
+      ]);
+    });
   });
 
   it('EV energy ignores a stray fuel shortfall', () => {
@@ -365,7 +441,7 @@ describe('priceAssessment — rates, money and GST', () => {
       marks: [mk('Bonnet', 'DENT'), mk('Front wheel (L)'), at('FRONT', 'Grille', 'CRACK')],
       panelBeatingPanelIds: ['bonnet'],
       stickerPanels: 1,
-      compare: { fuelShortfallEighths: 1, evDropPct: null, kmDriven: 500, energy: 'FUEL' },
+      compare: { fuelShortfallEighths: 1, hasBaseline: true, evGivenPct: null, evReturnedPct: null, kmDriven: 500, energy: 'FUEL' },
       mileageAllowanceKm: 100,
       checklist: { cleanliness: 'DIRTY', missingItems: ['spareTyre'], warningLights: true },
     }));

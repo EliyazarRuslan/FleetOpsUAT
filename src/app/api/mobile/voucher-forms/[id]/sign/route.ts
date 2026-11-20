@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { addSignature, getVoucherFormWithOwner, SectionLockedError } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
+import { addSignature, findTemplate, SectionLockedError } from '@/server/vehicleVoucherForms/store';
+import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { SECTION_LOCKED_CODE } from '@/lib/vehicleVouchers/sectionLocks';
+import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 import { ConditionError } from '@/server/vehicleCondition/errors';
 import { parseVoucherId, signVoucherSchema } from '@/server/vehicleVoucherForms/schemas';
 import { isOwnSignatureUrl, signatureUrlFor, storedSignatureBytes } from '@/server/vehicleVoucherForms/signatureFile';
 import { sha256Hex } from '@/server/vehicleVoucherForms/signatureIntegrity';
 import { WALKAROUND_INCOMPLETE_CODE, WalkaroundIncompleteError } from '@/server/vehicleVoucherForms/walkaroundGate';
+import { StageIncompleteError } from '@/server/vehicleVoucherForms/stageSignGate';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/sign — attach one signature.
@@ -23,7 +27,11 @@ import { WALKAROUND_INCOMPLETE_CODE, WalkaroundIncompleteError } from '@/server/
  * Re-signing a slot replaces it until the slot's leg locks, after which it is
  * 409 SECTION_LOCKED. With damage billing on, a check-in leg whose
  * walk-around set is incomplete is 409 WALKAROUND_INCOMPLETE (`missing`
- * angle codes) — a queued sign is set aside for the sync screen.
+ * angle codes) — a queued sign is set aside for the sync screen. A voucher
+ * saved on a removed form is 409 FORM_RETIRED. A stage that is not complete is 409
+ * STAGE_INCOMPLETE with `sectionKey` — decided inside the sign transaction on the
+ * locked voucher row (stageSignGate.ts): a required answer blank in `details` or
+ * in the stage, or a condition stage with no odometer + fuel / EV reading saved.
  */
 
 const fail = (error: string, status: number, extra: Record<string, unknown> = {}) =>
@@ -65,8 +73,10 @@ export async function POST(
     const parsed = signVoucherSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail(parsed.error.issues[0].message, 400);
 
-    const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    const found = await getVoucherFormForCaller(id, mobileUser);
+    if (!found) return fail('Voucher not found', 404);
+    const template = findTemplate(found.form.voucherType);
+    if (!template) return formRetiredResponse();
 
     const resolved = await resolveSignature(mobileUser.id, parsed.data);
     if ('error' in resolved) return resolved.error;
@@ -82,6 +92,9 @@ export async function POST(
     } catch (error) {
       if (error instanceof SectionLockedError) {
         return fail(error.message, 409, { code: SECTION_LOCKED_CODE, sections: error.sections });
+      }
+      if (error instanceof StageIncompleteError) {
+        return fail(error.message, 409, { code: STAGE_INCOMPLETE_CODE, sectionKey: error.sectionKey });
       }
       if (error instanceof WalkaroundIncompleteError) {
         return fail(error.message, 409, { code: WALKAROUND_INCOMPLETE_CODE, sectionKey: error.sectionKey, missing: error.missing });

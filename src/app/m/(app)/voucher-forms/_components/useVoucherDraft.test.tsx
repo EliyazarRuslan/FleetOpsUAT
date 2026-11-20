@@ -52,7 +52,7 @@ function makeForm(overrides: Partial<VehicleVoucherForm> = {}): VehicleVoucherFo
   return {
     id: 7,
     voucherNo: 'VF-000007',
-    voucherType: 'swop-commercial',
+    voucherType: 'exchange-commercial',
     status: 'DRAFT',
     jobId: null,
     vehicleNumber: 'SKA1234A',
@@ -148,6 +148,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
       body: { formData: { mileage: '1000' }, mode: 'autosave' },
       kind: 'voucher-draft',
       conflictOn409: true,
+      keepPosition: true,
     });
     expect(result.current.savedFlash).toBe(true);
     expect(result.current.savedOffline).toBe(false);
@@ -796,5 +797,68 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
 
     expect(submitOrQueueMock).not.toHaveBeenCalled();
     expect(result.current.isDraft).toBe(false);
+  });
+});
+
+describe('useVoucherDraft — flushNow (save before sign)', () => {
+  it('saves a pending edit immediately, without waiting for the debounce, and resolves', async () => {
+    const { result } = renderVoucherDraft(makeForm(), '7');
+    act(() => {
+      result.current.handleChange('mileage', '1000');
+    });
+    expect(submitOrQueueMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.flushNow();
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+    expect(submitOrQueueMock).toHaveBeenCalledWith(expect.objectContaining({ body: { formData: { mileage: '1000' }, mode: 'autosave' } }));
+
+    // The cancelled debounce does not send it a second time.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves at once when nothing is waiting to be saved', async () => {
+    const { result } = renderVoucherDraft(makeForm(), '7');
+    await act(async () => {
+      await result.current.flushNow();
+    });
+    expect(submitOrQueueMock).not.toHaveBeenCalled();
+  });
+
+  it('never throws into the sign flow: a failing save resolves and surfaces as saveError', async () => {
+    submitOrQueueMock.mockRejectedValue(new Error('boom'));
+    const { result } = renderVoucherDraft(makeForm(), '7');
+    act(() => {
+      result.current.handleChange('mileage', '1000');
+    });
+    await act(async () => {
+      await expect(result.current.flushNow()).resolves.toBeUndefined();
+    });
+    expect(result.current.saveError).toBe('Could not save your changes.');
+  });
+
+  it('waits for a save already in flight', async () => {
+    let release: (v: { status: 'sent'; data: VehicleVoucherForm }) => void = () => undefined;
+    submitOrQueueMock.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    const { result } = renderVoucherDraft(makeForm(), '7');
+    act(() => {
+      result.current.handleChange('mileage', '1000');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    let done = false;
+    const flushed = result.current.flushNow().then(() => { done = true; });
+    await flushMicrotasks();
+    expect(done).toBe(false);
+    await act(async () => {
+      release({ status: 'sent', data: makeForm() });
+      await flushed;
+    });
+    expect(done).toBe(true);
   });
 });

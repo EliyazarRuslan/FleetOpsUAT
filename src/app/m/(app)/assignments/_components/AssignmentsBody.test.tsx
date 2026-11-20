@@ -49,14 +49,9 @@ const props = (over: Partial<Props> = {}): Props => ({
   isError: false,
   errorMessage: '',
   assignments: [],
-  completedGroups: [],
-  shownCount: 0,
-  filtersActive: false,
   checkedAt: Date.now(),
   online: true,
   onRefresh: vi.fn(),
-  onClearFilters: vi.fn(),
-  onShowTab: vi.fn(),
   ...over,
 });
 
@@ -73,7 +68,7 @@ describe('AssignmentsBody — honest states', () => {
     render(<AssignmentsBody {...props()} />);
     expect(screen.getByText("You're up to date — no jobs assigned right now")).toBeInTheDocument();
     expect(screen.getByText(/^Last checked /)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'See finished visits' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See finished visits' })).toHaveAttribute('href', '/m/completed?tab=jobs');
   });
 
   it('a failed request is never "up to date"', () => {

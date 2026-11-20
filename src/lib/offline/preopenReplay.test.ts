@@ -130,7 +130,7 @@ describe('pre-open offline chain', () => {
     const pred = await conditionPhotoPredecessor(PREOPEN_VOUCHER_TYPE);
     expect(pred).toBe(walkaroundPhotoId(CID, ANGLES[ANGLES.length - 1]));
     await enqueue(sign(pred!));
-    await generateOrQueue(String(VID), SIGN_ID, PREOPEN_VOUCHER_TYPE);
+    await generateOrQueue(String(VID), SIGN_ID, [], PREOPEN_VOUCHER_TYPE);
 
     let calls = 0;
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
@@ -207,7 +207,8 @@ describe('pre-open replayed generate is idempotent', () => {
     expect(db.calls.some((c) => /INSERT|UPDATE|MERGE|DELETE/.test(c.sql))).toBe(false);
     expect(db.begins).toBe(0);
     const bodies = fetchMock.mock.calls.map((c) => (c[1] as RequestInit).body);
-    expect(bodies).toEqual([JSON.stringify({ awaitSignatures: true }), JSON.stringify({ awaitSignatures: true })]);
+    const sent = JSON.stringify({ awaitSignatures: true, expectSlots: [] });
+    expect(bodies).toEqual([sent, sent]);
   });
 });
 
@@ -216,18 +217,18 @@ describe('pre-open queue labels', () => {
 
   it('a queued pre-open issue reads "Issue Pre-Open Check"', async () => {
     vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
-    await generateOrQueue(String(VID), SIGN_ID, PREOPEN_VOUCHER_TYPE);
+    await generateOrQueue(String(VID), SIGN_ID, [], PREOPEN_VOUCHER_TYPE);
     expect(describeQueuedItem(await queuedGenerate())).toEqual({ label: 'Issue Pre-Open Check', target: `voucher ${VID}` });
   });
 
   it('flag off, or another template: the queued item and its label are unchanged', async () => {
-    await generateOrQueue(String(VID), SIGN_ID, PREOPEN_VOUCHER_TYPE);
+    await generateOrQueue(String(VID), SIGN_ID, [], PREOPEN_VOUCHER_TYPE);
     const off = await queuedGenerate();
     expect(off).not.toHaveProperty('voucherType');
     expect(describeQueuedItem(off)).toEqual({ label: 'Issue voucher', target: `voucher ${VID}` });
 
     vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
-    await generateOrQueue(String(VID), SIGN_ID, 'ccr-st-rental-passenger');
+    await generateOrQueue(String(VID), SIGN_ID, [], 'rental-st-passenger');
     const other = await queuedGenerate();
     expect(other).not.toHaveProperty('voucherType');
     expect(describeQueuedItem(other).label).toBe('Issue voucher');

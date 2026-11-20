@@ -141,7 +141,7 @@ export default function DetailingFormBody(p: DetailingFormBodyProps) {
         vendors={p.outcome.vendors}
         view={p.sections.outcome}
       />
-      <NotesSection form={form} set={set} locked={fieldsLocked} rules={p.rules} fieldErrors={fieldErrors} view={p.sections.notes} />
+      <NotesSection form={form} set={set} locked={fieldsLocked} rules={p.rules} fieldErrors={fieldErrors} view={p.sections.notes} showActionTaken={p.state.isRecoveryVisit} />
       <PhotosSection
         {...p.photos}
         locked={p.state.photosLocked}

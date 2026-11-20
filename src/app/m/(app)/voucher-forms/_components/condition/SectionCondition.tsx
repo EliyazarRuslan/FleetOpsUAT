@@ -8,7 +8,13 @@ import VehicleConditionCard, { type VehicleConditionCardProps } from './VehicleC
 import { startState } from './conditionApi';
 import { conditionClientIdScope } from './conditionScope';
 import { confirmMatches } from './readingsConfirm';
+import { odometerOf } from './drivenLine';
+import StageDriven from './StageDriven';
 import type { VoucherConditions } from './useVoucherConditions';
+
+/** Exchange: km the customer's car did while it was in service (cust-in → cust-out). */
+const DRIVEN_SECTION = 'cust-out';
+const DRIVEN_FROM = 'cust-in';
 
 interface SectionConditionProps {
   voucherId: string;
@@ -38,7 +44,7 @@ function cardProps(p: SectionConditionProps, mintedId: string): VehicleCondition
     sectionKey,
     role: spec.role,
     ...(spec.walkaround ? { walkaround: spec.walkaround } : {}),
-    walkaroundRequired: walkaroundRequired(spec),
+    walkaroundRequired: walkaroundRequired(spec, sectionKey),
     conditionId,
     diagramType: server?.diagramType ?? prefill?.diagramType ?? 'GENERIC',
     vehicleNumber: server?.vehicleNumber ?? prefill?.vehicleNumber ?? null,
@@ -47,10 +53,14 @@ function cardProps(p: SectionConditionProps, mintedId: string): VehicleCondition
     start,
     startConfirmed: confirmMatches(data.confirms.get(sectionKey) ?? null, start.readings),
     readOnly: readOnly || Boolean(section?.locked),
+    onServerSaved: data.refresh,
     serverMarks: server?.marks,
     baselineUnavailable: spec.role === 'CHECK_IN' && data.error && !section,
     serverPhotos: server?.photos,
     queuedWalkaround: data.walkaroundQueued?.get(conditionId),
+    ...(sectionKey === DRIVEN_SECTION
+      ? { readingsNote: (laterKm: number | null) => <StageDriven earlierKm={odometerOf(data, DRIVEN_FROM)} laterKm={laterKm} /> }
+      : {}),
   };
 }
 

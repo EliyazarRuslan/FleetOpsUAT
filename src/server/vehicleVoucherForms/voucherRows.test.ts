@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { findTemplate, mapRow, parseSentTo, parseSignatures, type VoucherRow } from './voucherRows';
+import { issuedPdfUrlFor } from './pdfUrl';
 
 const row: VoucherRow = {
-  id: 42, voucher_type: 'ccr-st-rental-passenger', status: 'SIGNED', job_id: null, vehicle_number: 'SNB4821K', company: null,
+  id: 42, voucher_type: 'rental-st-passenger', status: 'SIGNED', job_id: null, vehicle_number: 'SNB4821K', company: null,
   form_data: '{}', signatures: '[]', pdf_url: null, created_by_mobile_user: 'u1', created_by_name: 'Ahmad',
   created_at: '2026-10-21T01:00:00Z', updated_at: null, signed_at: null,
 };
@@ -41,13 +42,47 @@ describe('findTemplate — damage billing fields', () => {
   const closeKeys = (t: ReturnType<typeof findTemplate>) => t!.sections.find((s) => s.key === 'close')!.fields.map((f) => f.key);
 
   it('flag off: the registry template itself (no warning-lights question)', () => {
-    expect(findTemplate('ccr-st-rental-passenger')).toBe(getVoucherTemplate('ccr-st-rental-passenger'));
+    expect(findTemplate('rental-st-passenger')).toBe(getVoucherTemplate('rental-st-passenger'));
   });
 
   it('flag on: the rental Close leg carries the warning-lights question; unknown ids are still null', () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
-    expect(closeKeys(findTemplate('ccr-st-rental-passenger')).at(-1)).toBe('warningLights');
+    expect(closeKeys(findTemplate('rental-st-passenger')).at(-1)).toBe('warningLights');
     expect(findTemplate('nope')).toBeNull();
+  });
+
+  it('a voucher saved on a removed form has no template (null, never a throw)', () => {
+    expect(findTemplate('ccr-st-rental-passenger')).toBeNull();
+    expect(findTemplate('swop-commercial')).toBeNull();
+  });
+});
+
+describe('pdfCurrent — whether the stored PDF shows every signature (the send route\'s PDF_OUT_OF_DATE rule)', () => {
+  const open = { slotKey: 'open-hirer', name: 'Lim', url: '/uploads/open.png', signedAt: '2026-11-17T02:00:00Z' };
+  const close = { slotKey: 'close-hirer', name: 'Lim', url: '/uploads/close.png', signedAt: '2026-11-17T05:00:00Z' };
+  const draftWith = (signatures: object[], pdfUrl: string | null) =>
+    mapRow({ ...row, status: 'DRAFT', signatures: JSON.stringify(signatures), pdf_url: pdfUrl });
+  const openPdf = issuedPdfUrlFor(42, [open]);
+
+  it('SIGNED with a PDF: current', () => {
+    expect(mapRow({ ...row, signatures: JSON.stringify([open, close]), pdf_url: '/uploads/voucher-forms/42/x.pdf' }).pdfCurrent).toBe(true);
+  });
+
+  it('DRAFT whose PDF was issued for exactly its signatures: current', () => {
+    expect(draftWith([open], openPdf).pdfCurrent).toBe(true);
+  });
+
+  it('DRAFT signed again after its PDF was issued: behind', () => {
+    expect(draftWith([open, close], openPdf).pdfCurrent).toBe(false);
+  });
+
+  it('DRAFT with signatures but no PDF: not current', () => {
+    expect(draftWith([open], null).pdfCurrent).toBe(false);
+  });
+
+  it('nothing signed: not current', () => {
+    expect(draftWith([], null).pdfCurrent).toBe(false);
+    expect(mapRow({ ...row, status: 'VOID', signatures: JSON.stringify([open]), pdf_url: openPdf }).pdfCurrent).toBe(false);
   });
 });
 
@@ -64,7 +99,7 @@ describe('findTemplate — pre-open template (gated accessor)', () => {
   it('damage billing on: the pre-open (CHECKLIST) is untouched; rentals still get warning lights', () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
     expect(findTemplate('pre-open-check')).toBe(PREOPEN_TEMPLATE);
-    const close = findTemplate('ccr-st-rental-passenger')!.sections.find((s) => s.key === 'close')!;
+    const close = findTemplate('rental-st-passenger')!.sections.find((s) => s.key === 'close')!;
     expect(close.fields.map((f) => f.key)).toContain('warningLights');
   });
 });

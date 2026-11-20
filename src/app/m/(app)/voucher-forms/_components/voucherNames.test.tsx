@@ -4,12 +4,15 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { VOUCHER_FAMILIES } from '@/lib/vehicleVouchers/families';
 import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 import TemplatePicker from './TemplatePicker';
 import VoucherFormRow from './VoucherFormRow';
 import { splitVoucherForms, VOUCHER_FORM_STATUS } from './voucherList';
 
+// The picker offers forms only with vehicle condition on.
+vi.mock('@/lib/vehicleCondition/flag', () => ({ conditionEnabled: () => true }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -36,18 +39,26 @@ const form = (over: Partial<VehicleVoucherForm>): VehicleVoucherForm =>
   }) as VehicleVoucherForm;
 
 describe('voucher names render in full', () => {
-  it('shows every template title in the picker without truncation', () => {
+  it('shows the three form names in the picker without truncation', () => {
     // The picker reads the pre-open config query (disabled with the flag off).
     const client = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
     const { container } = render(<TemplatePicker onPick={vi.fn()} />, { wrapper });
-    for (const t of VOUCHER_TEMPLATES) {
-      expect(screen.getAllByText(t.title).length).toBeGreaterThan(0);
+    for (const family of VOUCHER_FAMILIES) {
+      expect(screen.getByText(family.label)).toHaveClass('break-words');
     }
     expect(container.querySelector('.truncate')).toBeNull();
     expect(container.querySelector('[class*="line-clamp"]')).toBeNull();
+  });
+
+  it('existing vouchers of all six forms still list with their own full title', () => {
+    for (const t of VOUCHER_TEMPLATES) {
+      render(<VoucherFormRow form={form({ id: VOUCHER_TEMPLATES.indexOf(t) + 1, voucherType: t.id })} />);
+      expect(screen.getByText(t.title)).toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it('shows the full template name on a voucher row, wrapped not cut off', () => {

@@ -18,6 +18,7 @@ vi.mock('@/server/sharepoint/serve', () => ({
 }));
 
 import { GET } from './route';
+import { issuedPdfUrlFor, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
 
 const PDF_URL = '/uploads/voucher-forms/7/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf';
 
@@ -54,6 +55,29 @@ describe('GET /api/mobile/voucher-forms/[id]/pdf', () => {
     });
     const res = await GET(req(), params);
     expect(res.status).toBe(404);
+  });
+
+  it('serves the interim PDF of a DRAFT that has one (a signed stage)', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(signedForm({ status: 'DRAFT' }));
+    m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 interim') });
+    const res = await GET(req(), params);
+    expect(res.status).toBe(200);
+    expect(m.resolveServedBytes).toHaveBeenCalledWith({ appUrl: PDF_URL });
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.7 interim');
+  });
+
+  it("404s another CCR's DRAFT with an interim PDF", async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue({ ...signedForm({ status: 'DRAFT' }), createdByMobileUser: 'someone-else' });
+    const res = await GET(req(), params);
+    expect(res.status).toBe(404);
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
+  });
+
+  it('404s a VOID voucher even with a stored PDF', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(signedForm({ status: 'VOID' }));
+    const res = await GET(req(), params);
+    expect(res.status).toBe(404);
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
   });
 
   it('404s a DRAFT with no PDF', async () => {
@@ -95,5 +119,70 @@ describe('GET /api/mobile/voucher-forms/[id]/pdf', () => {
     expect(res.headers.get('Content-Type')).toBe('application/pdf');
     expect(res.headers.get('Content-Disposition')).toBe('inline; filename="VF-000007.pdf"');
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.7 fake');
+  });
+});
+
+describe('GET pdf — a voucher signed on an old form', () => {
+  it('serves its stored file as before', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(signedForm({ voucherType: 'ccr-st-rental-commercial' }));
+    m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.4 old') });
+    const res = await GET(req(), params);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('application/pdf');
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.4 old');
+  });
+});
+
+describe('GET pdf?current=1 — the share path refuses a PDF behind its signatures', () => {
+  const sigs = [
+    { slotKey: 'open-hirer', name: 'Lim', url: '/uploads/a.png', signedAt: '2026-11-17T02:00:00Z' },
+    { slotKey: 'close-hirer', name: 'Lim', url: '/uploads/b.png', signedAt: '2026-11-20T06:00:00Z' },
+  ];
+  const openOnlyUrl = issuedPdfUrlFor(7, sigs.slice(0, 1));
+  const currentUrl = issuedPdfUrlFor(7, sigs);
+  const at = (query: string) => new NextRequest(`http://x/api/mobile/voucher-forms/7/pdf${query}`);
+  const draft = (pdfUrl: string) => signedForm({ status: 'DRAFT', signatures: sigs, pdfUrl });
+
+  it('serves a DRAFT whose PDF was issued for exactly its signatures, never from a cache', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(draft(currentUrl));
+    m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 both') });
+    const res = await GET(at('?current=1'), params);
+    expect(res.status).toBe(200);
+    expect(m.resolveServedBytes).toHaveBeenCalledWith({ appUrl: currentUrl });
+    expect(res.headers.get('Cache-Control')).toMatch(/\bno-store\b/);
+  });
+
+  it('409 PDF_OUT_OF_DATE (the send route’s words) for a DRAFT whose PDF is behind — nothing read from storage', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(draft(openOnlyUrl));
+    const res = await GET(at('?current=1'), params);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ success: false, code: 'PDF_OUT_OF_DATE', error: PDF_OUT_OF_DATE.message });
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
+  });
+
+  it('a SIGNED voucher’s final PDF is always current', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(signedForm({ signatures: sigs }));
+    m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 final') });
+    expect((await GET(at('?current=1'), params)).status).toBe(200);
+  });
+
+  it('without the param the route behaves as before (the CCR’s own View PDF)', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(draft(openOnlyUrl));
+    m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 open') });
+    const res = await GET(at(''), params);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, max-age=3600');
+  });
+
+  it('another CCR’s voucher is still 404 first — no status leaks', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue({ ...draft(openOnlyUrl), createdByMobileUser: 'someone-else' });
+    const res = await GET(at('?current=1'), params);
+    expect(res.status).toBe(404);
+  });
+
+  it('400s a current value other than 1', async () => {
+    const res = await GET(at('?current=yes'), params);
+    expect(res.status).toBe(400);
+    expect(m.getVoucherFormWithOwner).not.toHaveBeenCalled();
   });
 });

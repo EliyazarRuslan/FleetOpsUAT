@@ -9,6 +9,7 @@ import Button from '@/components/ui/Button';
 import { dayLabel, type CompletedDayGroup } from '@/lib/mobile/completedFilter';
 import { showsOnAssignmentsTab } from '@/lib/mobile/assignmentVisibility';
 import { formatCheckedAt } from '@/lib/mobile/format';
+import { completedRoute } from '@/lib/mobile/routes';
 import { groupQueueByJob, type QueueByJob } from '@/lib/mobile/jobQueueState';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
@@ -19,20 +20,21 @@ import { JOBS_COPY } from '../_lib/jobsView';
 import ActiveJobs from './ActiveJobs';
 
 interface AssignmentsBodyProps {
+  /** Which feed this is: Jobs shows 'active', Completed jobs shows 'completed'. */
   tab: AssignmentTab;
   isLoading: boolean;
   isError: boolean;
   errorMessage: string;
   assignments: AssignmentCardType[] | undefined;
-  completedGroups: CompletedDayGroup[];
-  shownCount: number;
-  filtersActive: boolean;
-  /** When the server last answered for this tab (ms; 0 = never). */
+  /** When the server last answered for this feed (ms; 0 = never). */
   checkedAt: number;
   online: boolean;
   onRefresh: () => void;
-  onClearFilters: () => void;
-  onShowTab: (tab: AssignmentTab) => void;
+  /** Completed feed only — per-day groups after the search/date filter. */
+  completedGroups?: CompletedDayGroup[];
+  shownCount?: number;
+  filtersActive?: boolean;
+  onClearFilters?: () => void;
 }
 
 function visibleCount(tab: AssignmentTab, cards: AssignmentCardType[] | undefined): number {
@@ -40,7 +42,7 @@ function visibleCount(tab: AssignmentTab, cards: AssignmentCardType[] | undefine
   return tab === 'active' ? cards.filter(showsOnAssignmentsTab).length : cards.length;
 }
 
-/** Scrollable body of the Jobs screen: loading / error / offline / empty / list. */
+/** Scrollable body of a jobs list (active or completed): loading / error / offline / empty / list. */
 export default function AssignmentsBody(props: AssignmentsBodyProps) {
   const { tab, isLoading, isError, online, assignments } = props;
   const { items } = useOfflineQueue();
@@ -82,11 +84,11 @@ function noListCopy(state: NoListKind, tab: AssignmentTab) {
   return tab === 'completed' ? JOBS_COPY.completedEmpty : JOBS_COPY.activeEmpty;
 }
 
-function noListSecondary(state: NoListKind, tab: AssignmentTab, onShowTab: (t: AssignmentTab) => void): EmptySecondary {
+function noListSecondary(state: NoListKind, tab: AssignmentTab): EmptySecondary {
   if (state !== 'empty') return { label: 'Open Sync', href: '/m/sync' };
   return tab === 'completed'
-    ? { label: 'Back to active jobs', onClick: () => onShowTab('active') }
-    : { label: 'See finished visits', onClick: () => onShowTab('completed') };
+    ? { label: 'Back to active jobs', href: '/m/assignments' }
+    : { label: 'See finished visits', href: completedRoute('jobs') };
 }
 
 function NoListState({
@@ -95,7 +97,6 @@ function NoListState({
   errorMessage,
   checkedAt,
   onRefresh,
-  onShowTab,
 }: AssignmentsBodyProps & { state: NoListKind }) {
   const copy = noListCopy(state, tab);
   return (
@@ -104,7 +105,7 @@ function NoListState({
       title={copy.title}
       description={state === 'error' && errorMessage ? `${errorMessage}. ${copy.description}` : copy.description}
       checkedAt={checkedAt || null}
-      secondary={noListSecondary(state, tab, onShowTab)}
+      secondary={noListSecondary(state, tab)}
       action={
         <Button variant="command" size="lg" className="text-mobile-body" onClick={onRefresh}>
           {state === 'error' ? 'Try again' : 'Refresh'}
@@ -115,9 +116,9 @@ function NoListState({
 }
 
 function CompletedList({
-  completedGroups,
-  shownCount,
-  filtersActive,
+  completedGroups = [],
+  shownCount = 0,
+  filtersActive = false,
   onClearFilters,
   byJob,
 }: AssignmentsBodyProps & { byJob: QueueByJob }) {

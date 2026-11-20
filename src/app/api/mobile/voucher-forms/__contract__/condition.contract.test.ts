@@ -12,9 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { lockedSectionChanges, sectionOfSlot } from '@/lib/vehicleVouchers/sectionLocks';
-import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { findBaseline } from '@/server/vehicleCondition/store.read';
 import { W, C_OPEN, C_CLOSE, C_FOREIGN, FOREIGN_SECRETS, conditionDto, foreignBaseline } from './world';
 
@@ -40,7 +39,7 @@ vi.mock('@/server/vehicleVoucherForms/store', () => {
     sections: string[];
     constructor(sections: string[]) { super('This part of the form was signed and is locked'); this.sections = sections; }
   }
-  const tpl = (t: string) => getVoucherTemplate(t as VoucherTypeId) ?? null;
+  const tpl = (t: string) => findVoucherTemplate(t);
   const owned = (id: number) => W.vouchers.get(id) ?? null;
   return {
     SectionLockedError,
@@ -96,9 +95,9 @@ vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: 
 vi.mock('@/server/vehicleCondition/store.photos', async () => {
   const { ConditionError } = await vi.importActual<typeof import('@/server/vehicleCondition/errors')>('@/server/vehicleCondition/errors');
   return {
-    getConditionPhotoContext: vi.fn(async (userId: string, conditionId: string) => {
+    getConditionPhotoContext: vi.fn(async (caller: { mobileUserId: string }, conditionId: string) => {
       const c = W.conditions.get(conditionId);
-      if (!c || W.vouchers.get(c.voucherId)?.owner !== userId) throw new ConditionError('NOT_FOUND', 'Voucher or condition not found');
+      if (!c || W.vouchers.get(c.voucherId)?.owner !== caller.mobileUserId) throw new ConditionError('NOT_FOUND', 'Voucher or condition not found');
       return {
         vehicleNumber: c.vehicleNumber, inspectorName: 'Ahmad', locked: c.locked, voucherStatus: 'DRAFT',
         gps: { status: 'DENIED', lat: null, lng: null, accuracyM: null }, existing: null,
@@ -126,7 +125,7 @@ vi.mock('@/server/mobile/jobAssignment', () => ({
 }));
 vi.mock('@/server/vehicleReadings/latest', () => ({ listLatestReadings: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: vi.fn(async () => ({})) }));
-vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: vi.fn(async () => new Uint8Array([37, 80, 68, 70])) }));
+vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ DRAFT_WATERMARK: 'DRAFT', renderVoucherPdf: vi.fn(async () => new Uint8Array([37, 80, 68, 70])) }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: vi.fn(async () => Buffer.from([1])) }));
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: vi.fn(async () => {}) }));
 vi.mock('@/server/vehicleVoucherForms/sendCopy', () => ({
@@ -153,6 +152,7 @@ import * as sign from '../[id]/sign/route';
 import * as generate from '../[id]/generate/route';
 import * as send from '../[id]/send/route';
 import * as pdf from '../[id]/pdf/route';
+import * as preview from '../[id]/preview/route';
 import * as photos from '../../photos/route';
 import { createVoucherForm, listVoucherForms } from '@/server/vehicleVoucherForms/store';
 
@@ -164,8 +164,10 @@ interface Route {
   handler: Handler;
   url: (id: string) => string;
   params?: Record<string, string>;
-  /** VEHICLE_CONDITION_ENABLED off → 404 (else: answers as with the flag on). */
+  /** VEHICLE_CONDITION_ENABLED off → 404 (else: answers as with the flag on, or `flagOffStatus`). */
   gated: boolean;
+  /** Ungated route that still answers differently with the flag off (create: 409 CONDITION_REQUIRED). */
+  flagOffStatus?: number;
   ok: Input & { status: number };
   foreign?: Input;
   locked?: Input & { code?: string };
@@ -184,15 +186,15 @@ const SIGN = (slotKey: string) => ({ slotKey, name: 'Ahmad', signatureClientPhot
 const V = '/api/mobile/voucher-forms';
 const ROUTES: Route[] = [
   { file: 'voucher-forms/route.ts', method: 'POST', handler: list.POST as Handler, url: () => V, gated: false,
-    ok: { body: { voucherType: 'ccr-st-rental-commercial', vehicleNumber: 'SNB4821K', formData: {} }, status: 201 },
-    bad: { body: { formData: {} } } },
+    ok: { body: { voucherType: 'rental-st-commercial', vehicleNumber: 'SNB4821K', formData: {} }, status: 201 },
+    flagOffStatus: 409, bad: { body: { formData: {} } } },
   { file: 'voucher-forms/route.ts', method: 'GET', handler: list.GET as Handler, url: () => V, gated: false, ok: { status: 200 } },
   { file: 'voucher-forms/[id]/route.ts', method: 'GET', handler: one.GET as Handler, url: (id) => `${V}/${id}`, gated: false,
     ok: { id: '42', status: 200 }, foreign: { id: '77' }, bad: { id: 'abc' } },
   { file: 'voucher-forms/[id]/route.ts', method: 'PATCH', handler: one.PATCH as Handler, url: (id) => `${V}/${id}`, gated: false,
-    ok: { id: '42', body: { formData: { 'close.mileageIn': 1500 } }, status: 200 },
+    ok: { id: '42', body: { formData: { 'close.remoteKeySet': 'Qty 1' } }, status: 200 },
     foreign: { id: '77', body: { formData: {} } },
-    locked: { id: '42', body: { formData: { 'open.hirer': 'Changed' }, mode: 'strict' }, code: 'SECTION_LOCKED' },
+    locked: { id: '42', body: { formData: { 'open.staff': 'Changed' }, mode: 'strict' }, code: 'SECTION_LOCKED' },
     bad: { id: '42', body: { formData: 'nope' } } },
   { file: 'voucher-forms/[id]/conditions/route.ts', method: 'GET', handler: conditions.GET as Handler, url: (id) => `${V}/${id}/conditions`,
     gated: true, ok: { id: '42', status: 200 }, foreign: { id: '77' }, bad: { id: 'abc' } },
@@ -211,6 +213,8 @@ const ROUTES: Route[] = [
   { file: 'voucher-forms/[id]/send/route.ts', method: 'POST', handler: send.POST as Handler, url: (id) => `${V}/${id}/send`, gated: false,
     ok: { id: '43', body: { to: ['c@cust.test'] }, status: 200 }, foreign: { id: '77', body: { to: ['c@cust.test'] } },
     locked: { id: '42', body: { to: ['c@cust.test'] }, code: 'NOT_SIGNED' }, bad: { id: '43', body: { to: ['not-an-email'] } } },
+  { file: 'voucher-forms/[id]/preview/route.ts', method: 'GET', handler: preview.GET as Handler, url: (id) => `${V}/${id}/preview`, gated: false,
+    ok: { id: '42', status: 200 }, foreign: { id: '77' }, locked: { id: '43', code: 'VOUCHER_LOCKED' }, bad: { id: 'abc' } },
   { file: 'voucher-forms/[id]/pdf/route.ts', method: 'GET', handler: pdf.GET as Handler, url: (id) => `${V}/${id}/pdf`, gated: false,
     ok: { id: '43', status: 200 }, foreign: { id: '77' }, bad: { id: 'abc' } },
   { file: 'photos/route.ts', method: 'POST', handler: photos.POST as unknown as Handler, url: () => '/api/mobile/photos',
@@ -274,7 +278,7 @@ describe('mobile voucher-form + condition photo routes — contract matrix', () 
   it.each(ROUTES.map((r) => [label(r), r] as const))('%s · flag off → 404 when gated, else unchanged', async (_l, r) => {
     W.flag = false;
     const res = await call(r, r.ok);
-    expect(res.status).toBe(r.gated ? 404 : r.ok.status);
+    expect(res.status).toBe(r.gated ? 404 : r.flagOffStatus ?? r.ok.status);
   });
 
   it('flag off: prefill answers enabled:false with no sections', async () => {
@@ -286,7 +290,7 @@ describe('mobile voucher-form + condition photo routes — contract matrix', () 
   it('list is scoped to the caller; create drops a job the caller is not on', async () => {
     await call(ROUTES[1], {});
     expect(listVoucherForms).toHaveBeenCalledWith(expect.objectContaining({ createdByMobileUserId: 'mu-a' }));
-    await call(ROUTES[0], { body: { voucherType: 'ccr-st-rental-commercial', jobId: 'job-b', formData: {} } });
+    await call(ROUTES[0], { body: { voucherType: 'rental-st-commercial', jobId: 'job-b', formData: {} } });
     expect(createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ jobId: null }));
   });
 
