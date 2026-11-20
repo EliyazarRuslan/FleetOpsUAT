@@ -35,14 +35,14 @@ async function markStale(counts: { marked: number }): Promise<void> {
     pilotVendorIds: maximoPilotVendorIds(),
     limit: SWEEP_LIMIT,
   });
-  for (const job of stale) {
-    try {
-      await markDesired(job.workshopJobId, job.sig);
+  const results = await Promise.allSettled(stale.map((job) => markDesired(job.workshopJobId, job.sig)));
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') {
       counts.marked += 1;
-    } catch (e) {
-      console.error('[maximo] markDesired failed for job', job.workshopJobId, e);
+    } else {
+      console.error('[maximo] markDesired failed for job', stale[i].workshopJobId, result.reason);
     }
-  }
+  });
 }
 
 async function raiseAlert(alert: AlertFn, row: LinkRow, outcome: SyncOutcome): Promise<void> {
