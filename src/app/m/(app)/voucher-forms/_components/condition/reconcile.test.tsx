@@ -125,7 +125,7 @@ describe('check-in card and server-carried marks', () => {
     expect(screen.getByText(/Check-out damage couldn’t load/)).toBeInTheDocument();
     await editOdometer('41510');
     expect(save).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Add mark on Left view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add mark on Top view' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save mark' }));
     await act(async () => {
       vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);

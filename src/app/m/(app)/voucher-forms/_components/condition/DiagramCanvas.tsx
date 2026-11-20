@@ -1,15 +1,16 @@
 'use client';
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import SegmentedTabs from '@/components/mobile/kit/SegmentedTabs';
 import { getDiagram } from '@/lib/vehicleCondition/diagrams';
-import { DIAGRAM_VIEWS, type DiagramType, type DiagramView } from '@/lib/vehicleCondition/types';
+import { exteriorSheet, sheetToView, sheetToViewIn, singleSheet, viewToSheet, type SheetLayout } from '@/lib/vehicleCondition/diagrams/sheet';
+import type { DiagramType, DiagramView } from '@/lib/vehicleCondition/types';
 import DiagramSvg from './DiagramSvg';
 import MarkList from './MarkList';
 import MarkPin from './MarkPin';
-import ViewSwitcher from './ViewSwitcher';
 import { AddMarkButton, PinLegend, ZoomControls } from './CanvasChrome';
 import { useCanvasGestures } from './useCanvasGestures';
-import { clampUnit, markNumbers, markSummary, pinTone, viewCounts, VIEW_LABEL, zoneId, zoneLabel, type MarkView } from './markModel';
+import { clampUnit, markNumbers, markSummary, pinTone, VIEW_LABEL, zoneId, zoneLabel, type MarkView } from './markModel';
 import { clientToDiagram, projectToWindow, visibleBox } from './viewport';
 import { CspDiv } from '@/components/security/Csp';
 
@@ -29,84 +30,111 @@ export interface DiagramCanvasProps {
   initialView?: DiagramView;
 }
 
+/** The two drawings: the unfolded outside of the vehicle, and the cabin. */
+type Sheet = 'EXTERIOR' | 'INTERIOR';
+
 const NO_IDS: ReadonlySet<string> = new Set();
+/** A tap this close to a drawing (sheet units) still lands on it. */
+const TAP_REACH = 10;
+
+const sheetOf = (view: DiagramView): Sheet => (view === 'INTERIOR' ? 'INTERIOR' : 'EXTERIOR');
 
 /**
- * The CCR's damage drawing: pick a view, tap where the damage is, drag a pin
- * to correct it, pinch to zoom for precision. The list under the drawing is
- * the same marks for keyboard and screen-reader users.
+ * The CCR's damage drawing: the whole outside of the vehicle on one sheet —
+ * tap where the damage is, drag a pin to correct it, pinch to close in and
+ * drag to move around. The list under the drawing is the same marks for
+ * keyboard and screen-reader users.
  */
 export default function DiagramCanvas({
   diagramType, marks, selectedId, onAddAt, onSelect, onMove,
   readOnly = false, needsPhotoIds = NO_IDS, announcement = '', initialView = 'LEFT',
 }: DiagramCanvasProps) {
-  const panelId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
-  const [view, setView] = useState<DiagramView>(initialView);
-  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [sheet, setSheet] = useState<Sheet>(sheetOf(initialView));
+  /** A pin being dragged, in the sheet's 0–1 space. */
+  const [drag, setDrag] = useState<{ id: string; sx: number; sy: number } | null>(null);
   const [message, setMessage] = useState('');
 
-  const def = getDiagram(diagramType).views[view];
+  const diagram = getDiagram(diagramType);
+  const layout: SheetLayout = useMemo(
+    () => (sheet === 'INTERIOR' ? singleSheet(diagram.views.INTERIOR) : exteriorSheet(diagram)),
+    [diagram, sheet],
+  );
   const numbers = useMemo(() => markNumbers(marks), [marks]);
-  const counts = useMemo(() => viewCounts(marks), [marks]);
+  const interiorCount = marks.filter((m) => m.view === 'INTERIOR').length;
   const selected = marks.find((m) => m.id === selectedId) ?? null;
 
-  const addAt = (x: number, y: number) => {
-    const pt = { view, x: clampUnit(x), y: clampUnit(y) };
-    onAddAt(view, pt.x, pt.y);
+  const addAt = (point: { view: DiagramView; x: number; y: number }) => {
+    const pt = { view: point.view, x: clampUnit(point.x), y: clampUnit(point.y) };
+    onAddAt(pt.view, pt.x, pt.y);
     setMessage(`Mark ${marks.length + 1} added on ${zoneLabel(diagramType, pt)}. Choose the damage.`);
   };
-  const toDiagram = (clientX: number, clientY: number) => {
+  /** Client point → the sheet's 0–1 space. */
+  const toSheet = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
-    return svg ? clientToDiagram(svg, clientX, clientY, def.viewBox, gestures.viewport) : { x: 0.5, y: 0.5 };
+    return svg ? clientToDiagram(svg, clientX, clientY, layout, gestures.viewport) : { x: 0.5, y: 0.5 };
   };
-  const switchView = (next: DiagramView) => {
-    setView(next);
+  const switchSheet = (next: Sheet) => {
+    setSheet(next);
     gestures.resetZoom();
   };
   const gestures = useCanvasGestures({
     svgRef,
     enabled: !readOnly,
     onTap: (cx, cy) => {
-      const p = toDiagram(cx, cy);
-      if (p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) addAt(p.x, p.y);
+      const p = toSheet(cx, cy);
+      const hit = sheetToView(layout, p.x, p.y, TAP_REACH);
+      if (hit) addAt(hit);
     },
-    onSwipe: (dir) => {
-      const i = DIAGRAM_VIEWS.indexOf(view) + (dir === 'next' ? 1 : -1);
-      switchView(DIAGRAM_VIEWS[(i + DIAGRAM_VIEWS.length) % DIAGRAM_VIEWS.length]);
-    },
+    // Every view is on the sheet — a sideways drag at 1× changes nothing.
+    onSwipe: () => {},
   });
 
-  const moveTo = (id: string, x: number, y: number) => {
+  /** A sheet point as a position on the mark's own view (a pin never leaves its view). */
+  const onOwnView = (m: MarkView, sx: number, sy: number) => {
+    const p = sheetToViewIn(layout, m.view, sx, sy);
+    return p ? { view: m.view, x: clampUnit(p.x), y: clampUnit(p.y) } : null;
+  };
+  const moveTo = (id: string, sx: number, sy: number) => {
     const m = marks.find((k) => k.id === id);
-    if (!m) return;
-    const pt = { view: m.view, x: clampUnit(x), y: clampUnit(y) };
+    const pt = m ? onOwnView(m, sx, sy) : null;
+    if (!pt) return;
     onMove(id, pt.x, pt.y);
     setMessage(`Mark ${numbers.get(id)} moved to ${zoneLabel(diagramType, pt)}.`);
   };
   const nudge = (id: string, dx: number, dy: number) => {
     const m = marks.find((k) => k.id === id);
-    if (m) moveTo(id, m.x + dx, m.y + dy);
+    const at = m ? viewToSheet(layout, m) : null;
+    if (at) moveTo(id, at.x + dx, at.y + dy);
   };
+  /** The view nearest the middle of the window — where a no-tap mark lands. */
+  const centre = sheetToView(layout, gestures.viewport.cx, gestures.viewport.cy, Infinity);
   const onBoardKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (readOnly || e.target !== e.currentTarget || e.key !== 'Enter') return;
+    if (readOnly || e.target !== e.currentTarget || e.key !== 'Enter' || !centre) return;
     e.preventDefault();
-    const c = { x: gestures.viewport.cx, y: gestures.viewport.cy };
-    addAt(c.x, c.y);
+    addAt(centre);
   };
 
-  const box = visibleBox(def.viewBox, gestures.viewport);
-  const ratio = def.viewBox.w / def.viewBox.h;
-  const onView = marks.filter((m) => m.view === view);
-  const highlight = selected && selected.view === view ? zoneId(diagramType, selected) : null;
+  const box = visibleBox(layout, gestures.viewport);
+  const ratio = layout.w / layout.h;
+  const onSheet = marks.filter((m) => sheetOf(m.view) === sheet);
+  const highlight = selected && sheetOf(selected.view) === sheet ? { view: selected.view, zoneId: zoneId(diagramType, selected) } : null;
+  const sheetName = sheet === 'INTERIOR' ? 'Interior' : 'Exterior';
 
   return (
     <div className="flex flex-col gap-3">
-      <ViewSwitcher value={view} counts={counts} onChange={switchView} panelId={panelId} />
+      <SegmentedTabs<Sheet>
+        label="Drawing"
+        value={sheet}
+        onChange={switchSheet}
+        options={[
+          { value: 'EXTERIOR', label: countLabel('Exterior', marks.length - interiorCount) },
+          { value: 'INTERIOR', label: countLabel('Interior', interiorCount) },
+        ]}
+      />
       <div
-        id={panelId}
-        role="tabpanel"
-        aria-labelledby={`${panelId}-tab-${view}`}
+        role="group"
+        aria-label={`${sheetName} drawing`}
         // Focusable so keyboard users can add (Enter) — pins take arrows themselves.
         tabIndex={readOnly ? -1 : 0}
         aria-description={readOnly ? undefined : 'Press Enter to add a mark at the centre. Arrow keys move a focused pin.'}
@@ -114,27 +142,43 @@ export default function DiagramCanvas({
         className="interactive relative flex items-center justify-center overflow-hidden py-12 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] bg-[radial-gradient(var(--color-neutral-300)_0.75px,transparent_0.75px)] bg-size-[14px_14px]"
       >
         <span aria-hidden className="pointer-events-none absolute left-3 top-3 font-mono text-3xs font-semibold uppercase tracking-eyebrow text-neutral-500">
-          {VIEW_LABEL[view]}
+          {sheetName}
           {gestures.viewport.scale > 1 ? ` · ${gestures.viewport.scale.toFixed(1)}×` : ''}
         </span>
         <CspDiv
-          key={view}
+          key={sheet}
           className="relative motion-safe:animate-[fade-in_0.24s_ease-out]"
-          style={{ width: `min(100% - 0.5rem, (${boardHeight(ratio)} - 6rem) * ${ratio})`, aspectRatio: `${ratio}` }}
+          style={{ width: `min(100% - 0.5rem, (${boardHeight(sheet)} - 6rem) * ${ratio})`, aspectRatio: `${ratio}` }}
         >
           <DiagramSvg
             ref={svgRef}
-            def={def}
+            layout={layout}
             box={box}
-            highlightZoneId={highlight}
-            label={`${getDiagram(diagramType).label}, ${VIEW_LABEL[view]} view, ${onView.length} ${onView.length === 1 ? 'mark' : 'marks'}`}
+            highlight={highlight}
+            label={`${diagram.label}, ${sheetName.toLowerCase()}, ${onSheet.length} ${onSheet.length === 1 ? 'mark' : 'marks'}`}
             interactive={!readOnly}
             touchAction={gestures.viewport.scale > 1 ? 'none' : 'pan-y'}
             {...gestures.handlers}
           />
           <div className="pointer-events-none absolute inset-0 overflow-hidden [&>*]:pointer-events-auto">
-            {onView.map((m) => {
-              const at = drag?.id === m.id ? drag : m;
+            {layout.labels.map((label) => {
+              const { fx, fy } = projectToWindow(gestures.viewport, label.x, label.y);
+              if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
+              return (
+                <CspDiv
+                  key={label.view}
+                  aria-hidden
+                  className={`!pointer-events-none absolute -translate-y-1/2 whitespace-nowrap font-mono text-3xs font-semibold uppercase tracking-eyebrow text-neutral-500 ${LABEL_ALIGN[label.align]}`}
+                  style={{ left: `${fx * 100}%`, top: `${fy * 100}%` }}
+                >
+                  {VIEW_LABEL[label.view]}
+                </CspDiv>
+              );
+            })}
+            {onSheet.map((m) => {
+              const held = drag?.id === m.id ? onOwnView(m, drag.sx, drag.sy) : null;
+              const at = viewToSheet(layout, held ?? m);
+              if (!at) return null;
               const { fx, fy } = projectToWindow(gestures.viewport, at.x, at.y);
               if (fx < -0.02 || fx > 1.02 || fy < -0.02 || fy > 1.02) return null;
               const n = numbers.get(m.id) ?? 0;
@@ -151,12 +195,12 @@ export default function DiagramCanvas({
                   needsPhoto={needsPhotoIds.has(m.id)}
                   movable={!readOnly && !m.fromBaseline}
                   readOnly={readOnly}
-                  toDiagram={toDiagram}
+                  toDiagram={toSheet}
                   onSelect={onSelect}
-                  onDrag={(id, x, y) => setDrag({ id, x: clampUnit(x), y: clampUnit(y) })}
-                  onDrop={(id, x, y) => {
+                  onDrag={(id, sx, sy) => setDrag({ id, sx, sy })}
+                  onDrop={(id, sx, sy) => {
                     setDrag(null);
-                    moveTo(id, x, y);
+                    moveTo(id, sx, sy);
                   }}
                   onNudge={nudge}
                 />
@@ -167,12 +211,7 @@ export default function DiagramCanvas({
         {!readOnly && <ZoomControls scale={gestures.viewport.scale} onZoom={gestures.zoomBy} onReset={gestures.resetZoom} />}
       </div>
       <PinLegend showBaseline={marks.some((m) => m.fromBaseline)} />
-      {!readOnly && (
-        <AddMarkButton
-          view={VIEW_LABEL[view]}
-          onAdd={() => addAt(gestures.viewport.cx, gestures.viewport.cy)}
-        />
-      )}
+      {!readOnly && centre && <AddMarkButton view={VIEW_LABEL[centre.view]} onAdd={() => addAt(centre)} />}
       <MarkList
         diagramType={diagramType}
         marks={marks}
@@ -182,7 +221,7 @@ export default function DiagramCanvas({
         readOnly={readOnly}
         onSelect={(id) => {
           const m = marks.find((k) => k.id === id);
-          if (m && m.view !== view) switchView(m.view);
+          if (m && sheetOf(m.view) !== sheet) switchSheet(sheetOf(m.view));
           onSelect(id);
         }}
       />
@@ -196,7 +235,11 @@ export default function DiagramCanvas({
   );
 }
 
-/** Drawing-board height cap: plan views (tall) get more room than side / end views. */
-function boardHeight(ratio: number): string {
-  return ratio < 1 ? 'min(32rem, 62dvh)' : 'min(24rem, 56dvh)';
+const LABEL_ALIGN = { start: '', center: '-translate-x-1/2', end: '-translate-x-full pr-2' } as const;
+
+const countLabel = (name: string, count: number): string => (count > 0 ? `${name} · ${count}` : name);
+
+/** Drawing-board height cap: the unfolded sheet needs more room than the cabin plan. */
+function boardHeight(sheet: Sheet): string {
+  return sheet === 'EXTERIOR' ? 'min(38rem, 72dvh)' : 'min(32rem, 62dvh)';
 }

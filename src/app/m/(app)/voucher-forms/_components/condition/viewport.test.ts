@@ -6,8 +6,8 @@ describe('viewport', () => {
     expect(visibleBox({ w: 400, h: 200 }, IDENTITY)).toEqual({ x: 0, y: 0, w: 400, h: 200 });
   });
 
-  it('clamps scale to 1–3 and keeps the window on the drawing', () => {
-    expect(clampViewport({ scale: 9, cx: 0, cy: 1 })).toEqual({ scale: 3, cx: 1 / 6, cy: 5 / 6 });
+  it('clamps scale to 1–6 and keeps the window on the drawing', () => {
+    expect(clampViewport({ scale: 9, cx: 0, cy: 1 })).toEqual({ scale: 6, cx: 1 / 12, cy: 11 / 12 });
     expect(clampViewport({ scale: 0.2, cx: 0.9, cy: 0.1 })).toEqual(IDENTITY);
   });
 
