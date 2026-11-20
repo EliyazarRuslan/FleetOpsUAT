@@ -63,7 +63,7 @@ export async function loadConditionDraft(voucherId: string | number, sectionKey:
   }
 }
 
-async function put<T>(voucherId: string | number, sectionKey: string, payload: ConditionPayload, adoptExistingId: boolean) {
+async function put<T>(voucherId: string | number, sectionKey: string, payload: ConditionPayload) {
   return submitOrQueue<ConditionSaveResponse<T>>({
     id: conditionQueueId(voucherId, sectionKey),
     url: `/api/mobile/voucher-forms/${voucherId}/conditions/${encodeURIComponent(sectionKey)}`,
@@ -71,35 +71,23 @@ async function put<T>(voucherId: string | number, sectionKey: string, payload: C
     body: payload,
     kind: VEHICLE_CONDITION_KIND,
     conflictOn409: true,
-    ...(adoptExistingId ? { adoptExistingIdOnce: true } : {}),
+    adoptExistingIdOnce: true,
   });
-}
-
-export interface SaveConditionOptions {
-  /**
-   * On 409 ID_CONFLICT, adopt the server's existing condition id and save over
-   * it (live here, and once on queued replay). Default true. Pass false for a
-   * save that must never take over another device's record — the conflict is
-   * then returned (live) or set aside for /m/sync (queued).
-   */
-  adoptExistingId?: boolean;
 }
 
 export async function saveConditionOrQueue<T = unknown>(
   voucherId: string | number,
   sectionKey: string,
   payload: ConditionPayload,
-  options: SaveConditionOptions = {},
 ): Promise<ConditionSaveResult<T>> {
-  const adoptExistingId = options.adoptExistingId ?? true;
   await idbStorage.setItem(mirrorKey(voucherId, sectionKey), JSON.stringify({ payload, savedAt: Date.now() }));
   let body = payload;
-  let outcome = await put<T>(voucherId, sectionKey, body, adoptExistingId);
+  let outcome = await put<T>(voucherId, sectionKey, body);
   // The section already has a condition under another id (second device) — adopt it once.
-  if (adoptExistingId && outcome.status === 'conflict' && outcome.code === 'ID_CONFLICT' && outcome.existingId) {
+  if (outcome.status === 'conflict' && outcome.code === 'ID_CONFLICT' && outcome.existingId) {
     body = { ...payload, id: outcome.existingId };
     await idbStorage.setItem(mirrorKey(voucherId, sectionKey), JSON.stringify({ payload: body, savedAt: Date.now() }));
-    outcome = await put<T>(voucherId, sectionKey, body, adoptExistingId);
+    outcome = await put<T>(voucherId, sectionKey, body);
   }
   if (outcome.status === 'sent') {
     await idbStorage.removeItem(mirrorKey(voucherId, sectionKey));

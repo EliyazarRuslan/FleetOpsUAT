@@ -7,6 +7,7 @@ import {
   MobileNetworkError,
   genId,
   isOfflineError,
+  mobileApi,
   mobileRequest,
 } from './client';
 
@@ -229,6 +230,18 @@ describe('mobileRequest timeouts', () => {
  * last-resort branch (no `crypto` at all) must therefore still be hard to
  * guess — a colliding id is a cross-user collision, not just a retry oddity.
  */
+describe('mobileApi.put', () => {
+  it('sends a JSON PUT and unwraps the envelope', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { ok: 1 } }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+    await expect(mobileApi.put('/api/mobile/x', { a: 1 })).resolves.toEqual({ ok: 1 });
+    const [path, init] = fetchSpy.mock.calls[0];
+    expect(path).toBe('/api/mobile/x');
+    expect(init).toMatchObject({ method: 'PUT', body: '{"a":1}', headers: { 'Content-Type': 'application/json' } });
+  });
+});
+
 describe('genId', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
