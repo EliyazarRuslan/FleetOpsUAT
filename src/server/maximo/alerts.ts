@@ -11,6 +11,9 @@ import type { SyncOutcome } from './syncJob';
 export const ALERT_SUBJECT_PREFIX = '[FleetOps] Maximo sync:';
 const RETRY_HINT = 'After fixing it, press Settings → Maximo Sync → Retry.';
 
+const MAX_TEXT = 300;
+const clip = (v: string): string => (v.length > MAX_TEXT ? `${v.slice(0, MAX_TEXT)}…` : v);
+
 export interface AlertJob { plate: string | null; workshopName: string | null }
 
 export async function sendMaximoAlert(subject: string, lines: readonly string[]): Promise<boolean> {
@@ -55,7 +58,7 @@ export function alertForOutcome(
       subject: `${ALERT_SUBJECT_PREFIX} a work order failed`,
       lines: [
         `${describeJob(row, job)}${wo} could not be sent to Maximo and has stopped trying.`,
-        `Reason: ${outcome.message}`,
+        `Reason: ${clip(outcome.message)}`,
         RETRY_HINT,
       ],
     };

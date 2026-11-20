@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   mode: vi.fn(), getReadPool: vi.fn(), getPool: vi.fn(), hasSchema: vi.fn(),
-  readState: vi.fn(), writeState: vi.fn(), emails: vi.fn(), status: vi.fn(), sendMail: vi.fn(),
+  loadState: vi.fn(), writeState: vi.fn(), emails: vi.fn(), status: vi.fn(), sendMail: vi.fn(),
   query: vi.fn(),
 }));
 
@@ -13,7 +13,7 @@ vi.mock('./config', () => ({ maximoSyncMode: m.mode, maximoAlertEmails: m.emails
 vi.mock('./schema', () => ({ hasMaximoSyncSchema: m.hasSchema }));
 vi.mock('./syncState', () => ({
   SYNC_SOURCE: { sync: 'maximo-wo-sync', status: 'maximo-wo-status', reconcile: 'maximo-reconcile' },
-  readMaximoSyncState: m.readState, writeMaximoSyncState: m.writeState,
+  loadMaximoSyncState: m.loadState, writeMaximoSyncState: m.writeState,
 }));
 vi.mock('@/lib/mailer', () => ({ getMailerStatus: m.status, sendMail: m.sendMail }));
 
@@ -39,7 +39,7 @@ beforeEach(() => {
   m.status.mockReturnValue({ enabled: true });
   m.sendMail.mockResolvedValue({ messageId: 'x' });
   m.writeState.mockResolvedValue(undefined);
-  m.readState.mockResolvedValue(null);
+  m.loadState.mockResolvedValue(null);
   m.getReadPool.mockResolvedValue({
     request: () => {
       const inputs: Record<string, unknown> = {};
@@ -72,6 +72,7 @@ describe('collectFindings', () => {
     await collectFindings();
     const q = sqls.find((s) => s.text.includes('mx_seen_at IS NULL'))!;
     expect(q.text).toContain("origin <> 'MOCK'");
+    expect(q.text).toContain('mw.origin IS NULL OR');
     expect(Object.values(q.inputs)).toContain(24);
     expect(q.text).toContain('COLLATE DATABASE_DEFAULT');
   });
@@ -109,7 +110,7 @@ describe('runMaximoReconcile', () => {
   it('off: no pool, state or mail call', async () => {
     m.mode.mockReturnValue('off');
     expect(await runMaximoReconcile()).toEqual({ skipped: 'off', findings: 0, emailed: false });
-    for (const x of [m.getReadPool, m.getPool, m.hasSchema, m.readState, m.writeState, m.sendMail]) expect(x).not.toHaveBeenCalled();
+    for (const x of [m.getReadPool, m.getPool, m.hasSchema, m.loadState, m.writeState, m.sendMail]) expect(x).not.toHaveBeenCalled();
   });
   it('no schema: skipped, no mail', async () => {
     m.hasSchema.mockResolvedValue(false);
@@ -126,7 +127,7 @@ describe('runMaximoReconcile', () => {
     results = (t) => (t.includes('fc_sync_state') ? freshState
       : t.includes("sync_status IN ('HELD', 'FAILED')") ? [{ workshop_job_id: 'J1', sync_status: 'HELD', hold_code: 'PLATE_MISSING', vehicle_number: 'P' }] : []);
     const digest = findingsDigest([f('HELD', 'J1')]);
-    m.readState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: digest });
+    m.loadState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: digest });
     expect(await runMaximoReconcile()).toEqual({ skipped: null, findings: 1, emailed: false });
     expect(m.sendMail).not.toHaveBeenCalled();
   });
@@ -148,7 +149,7 @@ describe('runMaximoReconcile', () => {
   });
   it('findings gone: one all-clear and digest cleared', async () => {
     results = (t) => (t.includes('fc_sync_state') ? freshState : []);
-    m.readState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: 'abc' });
+    m.loadState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: 'abc' });
     expect(await runMaximoReconcile()).toEqual({ skipped: null, findings: 0, emailed: true });
     expect(m.sendMail).toHaveBeenCalledTimes(1);
     expect(m.sendMail.mock.calls[0][0].text.toLowerCase()).toContain('all clear');
@@ -169,7 +170,7 @@ describe('runMaximoReconcile', () => {
     m.status.mockReturnValue({ enabled: false });
     results = (t) => (t.includes('fc_sync_state') ? freshState
       : t.includes("sync_status IN ('HELD', 'FAILED')") ? [{ workshop_job_id: 'J1', sync_status: 'HELD', hold_code: 'PLATE_MISSING', vehicle_number: 'P' }] : []);
-    m.readState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: 'old' });
+    m.loadState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: 'old' });
     expect(await runMaximoReconcile()).toEqual({ skipped: null, findings: 1, emailed: false });
     expect(m.writeState).toHaveBeenCalledWith('maximo-reconcile', expect.objectContaining({ marker: 'old' }));
   });
@@ -177,15 +178,41 @@ describe('runMaximoReconcile', () => {
     m.sendMail.mockRejectedValue(new Error('smtp'));
     results = (t) => (t.includes('fc_sync_state') ? freshState
       : t.includes("sync_status IN ('HELD', 'FAILED')") ? [{ workshop_job_id: 'J1', sync_status: 'HELD', hold_code: 'PLATE_MISSING', vehicle_number: 'P' }] : []);
-    m.readState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: 'old' });
+    m.loadState.mockResolvedValue({ lastStatus: 'OK', lastSyncedAt: new Date(), lastMarker: 'old' });
     expect(await runMaximoReconcile()).toEqual({ skipped: null, findings: 1, emailed: false });
     expect(m.writeState).toHaveBeenCalledWith('maximo-reconcile', expect.objectContaining({ marker: 'old' }));
   });
-  it('query failure: never throws, ERROR state', async () => {
+  it('pool getter rejecting: ERROR state keeps the stored marker, no mail', async () => {
     m.getReadPool.mockRejectedValue(new Error('db down'));
-    m.hasSchema.mockResolvedValue(true);
     const r = await runMaximoReconcile();
-    expect(r.skipped).toBeNull();
-    expect(m.writeState).toHaveBeenCalledWith('maximo-reconcile', expect.objectContaining({ status: 'ERROR' }));
+    expect(r).toEqual({ skipped: null, findings: 0, emailed: false });
+    const state = m.writeState.mock.calls[0][1];
+    expect(state.status).toBe('ERROR');
+    expect(state.marker).toBeUndefined();
+    expect(m.sendMail).not.toHaveBeenCalled();
+  });
+  it('schema probe rejecting: marker left alone, no mail', async () => {
+    m.hasSchema.mockRejectedValue(new Error('probe'));
+    await runMaximoReconcile();
+    expect(m.writeState.mock.calls[0][1].status).toBe('ERROR');
+    expect(m.writeState.mock.calls[0][1].marker).toBeUndefined();
+    expect(m.sendMail).not.toHaveBeenCalled();
+  });
+  it('state read rejecting: no mail, marker left alone', async () => {
+    m.loadState.mockRejectedValue(new Error('read failed'));
+    results = (t) => (t.includes('fc_sync_state') ? freshState
+      : t.includes("sync_status IN ('HELD', 'FAILED')") ? [{ workshop_job_id: 'J1', sync_status: 'HELD', hold_code: 'PLATE_MISSING', vehicle_number: 'P' }] : []);
+    expect(await runMaximoReconcile()).toEqual({ skipped: null, findings: 0, emailed: false });
+    expect(m.sendMail).not.toHaveBeenCalled();
+    expect(m.writeState.mock.calls[0][1].status).toBe('ERROR');
+    expect(m.writeState.mock.calls[0][1].marker).toBeUndefined();
+  });
+  it('cuts long outside text in an e-mail line', async () => {
+    results = (t) => (t.includes('fc_sync_state') ? freshState
+      : t.includes("sync_status IN ('HELD', 'FAILED')") ? [{ workshop_job_id: 'J2', sync_status: 'FAILED', last_error: 'e'.repeat(500), vehicle_number: 'P' }] : []);
+    await runMaximoReconcile();
+    const body = m.sendMail.mock.calls[0][0].text as string;
+    expect(body).toContain(`${'e'.repeat(300)}…`);
+    expect(body).not.toContain('e'.repeat(301));
   });
 });

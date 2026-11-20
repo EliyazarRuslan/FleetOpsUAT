@@ -6,7 +6,7 @@ import { HOLD_REASON, type HoldCode } from '@/lib/maximo/types';
 import { ALERT_SUBJECT_PREFIX, sendMaximoAlert } from './alerts';
 import { maximoAlertEmails, maximoSyncMode } from './config';
 import { hasMaximoSyncSchema } from './schema';
-import { readMaximoSyncState, SYNC_SOURCE, writeMaximoSyncState } from './syncState';
+import { loadMaximoSyncState, SYNC_SOURCE, writeMaximoSyncState } from './syncState';
 
 export const PENDING_TRIES = 5;
 export const SYNC_STALE_MIN = 15;
@@ -27,6 +27,9 @@ const JOB_FROM = `
   LEFT JOIN workshop_jobs wj ON wj.id = mw.workshop_job_id COLLATE DATABASE_DEFAULT
   LEFT JOIN vehicles v ON v.id = wj.vehicle_id`;
 const JOB_COLS = 'mw.workshop_job_id, mw.sync_status, mw.hold_code, mw.last_error, mw.attempts, mw.wonum, v.vehicle_number';
+const MAX_TEXT = 300;
+/** Text that came from outside FleetOps is cut before it goes into an e-mail. */
+const clip = (v: string): string => (v.length > MAX_TEXT ? `${v.slice(0, MAX_TEXT)}…` : v);
 const text = (v: unknown): string | null => (v == null ? null : String(v));
 
 async function run(pool: Pool, query: string, params: Record<string, number> = {}): Promise<Row[]> {
@@ -47,7 +50,7 @@ async function linkFindings(pool: Pool): Promise<Finding[]> {
       const reason = HOLD_REASON[r.hold_code as HoldCode] ?? 'The job is on hold.';
       out.push(jobFinding('HELD', r, reason));
     } else {
-      out.push(jobFinding('FAILED', r, text(r.last_error) ?? 'The send failed.'));
+      out.push(jobFinding('FAILED', r, clip(text(r.last_error) ?? 'The send failed.')));
     }
   }
   const pending = await run(pool,
@@ -55,7 +58,7 @@ async function linkFindings(pool: Pool): Promise<Finding[]> {
     { tries: PENDING_TRIES });
   for (const r of pending) out.push(jobFinding('PENDING_TOO_LONG', r, `Still waiting after ${Number(r.attempts)} tries.`));
   const unseen = await run(pool, `SELECT ${JOB_COLS} ${JOB_FROM}
-    WHERE mw.wonum IS NOT NULL AND mw.origin <> 'MOCK' AND mw.mx_seen_at IS NULL
+    WHERE mw.wonum IS NOT NULL AND (mw.origin IS NULL OR mw.origin <> 'MOCK') AND mw.mx_seen_at IS NULL
       AND mw.pushed_at < DATEADD(HOUR, -@hours, GETDATE())`, { hours: NOT_IN_MAXIMO_HOURS });
   for (const r of unseen) {
     out.push(jobFinding('NOT_IN_MAXIMO', r, `Work order ${text(r.wonum)} was sent over ${NOT_IN_MAXIMO_HOURS} hours ago but Maximo has not shown it yet.`));
@@ -151,15 +154,16 @@ export async function runMaximoReconcile(): Promise<{ skipped: 'off' | 'no-schem
   if (maximoSyncMode() === 'off') return { skipped: 'off', findings: 0, emailed: false };
   let count = 0;
   let emailed = false;
-  let marker = '';
+  let marker: string | undefined;
   let failure: unknown = null;
   try {
     if (!(await hasMaximoSyncSchema(await getReadPool()))) return { skipped: 'no-schema', findings: 0, emailed: false };
-    marker = (await readMaximoSyncState(SYNC_SOURCE.reconcile))?.lastMarker ?? '';
+    const stored = (await loadMaximoSyncState(SYNC_SOURCE.reconcile))?.lastMarker ?? '';
     const findings = await collectFindings();
     count = findings.length;
     const digest = findingsDigest(findings);
-    if (digest !== marker) {
+    marker = stored;
+    if (digest !== stored) {
       const recipients = maximoAlertEmails().length > 0;
       const delivered = await deliver(findings);
       emailed = delivered && recipients;
@@ -167,12 +171,14 @@ export async function runMaximoReconcile(): Promise<{ skipped: 'off' | 'no-schem
     }
   } catch (e) {
     failure = e;
+    marker = undefined;
+    emailed = false;
     console.error('[maximo] hourly check failed:', e);
   }
   await writeMaximoSyncState(SYNC_SOURCE.reconcile, {
     status: failure ? 'ERROR' : 'OK',
     count,
-    marker,
+    ...(marker === undefined ? {} : { marker }),
     message: failure ? (failure instanceof Error ? failure.message : String(failure)) : `${count} item(s) need attention`,
   });
   return { skipped: null, findings: count, emailed };
