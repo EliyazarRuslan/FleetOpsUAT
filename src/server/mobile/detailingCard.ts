@@ -2,6 +2,7 @@ import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos, type ChecklistPhotos } from '@/lib/detailingChecklist';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { parseMileage } from '@/lib/mileage';
+import { sgDateString } from '@/lib/sgTime';
 import {
   normalizeWorkshopScopes,
   withPairSeqs,
@@ -282,8 +283,10 @@ export function mapDetailingRow(
   ccrEmail: string | null,
   view: 'active' | 'completed' = 'active',
 ): DetailingCard {
+  // A SQL `date` arrives as local midnight (useUTC: false) — read its Singapore
+  // calendar day; through UTC it would land on the day before.
   const jobDate = j.job_date instanceof Date
-    ? j.job_date.toISOString().slice(0, 10)
+    ? sgDateString(j.job_date)
     : (j.job_date as string | null) ?? null;
   const detailDate = ((j.date_of_actual_detail as string) ?? jobDate) ?? null;
 
