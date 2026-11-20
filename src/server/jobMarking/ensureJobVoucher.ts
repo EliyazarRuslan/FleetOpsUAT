@@ -5,7 +5,7 @@
  * transaction (it only carries the lock; the read and the insert run on the
  * pool), so two phones tapping at once end up with one voucher.
  */
-import { getPool, getReadPool, sql } from '@/lib/db';
+import { getLockPool, getPool, getReadPool, sql } from '@/lib/db';
 import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import { voucherNoFromId, type VehicleVoucherForm, type VoucherFormData, type VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { isBusy } from '@/server/vehicleCondition/txn';
@@ -88,12 +88,23 @@ async function createWithFacts(input: EnsureJobVoucherInput): Promise<VehicleVou
   });
 }
 
+/** Guard transaction on the lock pool (its own small pool); a full pool or failed begin is "busy". */
+async function beginGuard(): Promise<sql.Transaction> {
+  try {
+    const tx = new sql.Transaction(await getLockPool());
+    await tx.begin();
+    return tx;
+  } catch (error) {
+    if (isBusy(error)) throw new JobVoucherBusyError();
+    throw error;
+  }
+}
+
 /** Returns the job's DRAFT voucher of this form, creating it if there is none. */
 export async function ensureJobVoucher(
   input: EnsureJobVoucherInput,
 ): Promise<{ voucher: VehicleVoucherForm; created: boolean }> {
-  const tx = new sql.Transaction(await getPool());
-  await tx.begin();
+  const tx = await beginGuard();
   try {
     await takeJobLock(tx, input.jobId);
     const existing = await findDraft(input.jobId, input.voucherType);

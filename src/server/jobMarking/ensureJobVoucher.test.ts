@@ -3,9 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const m = vi.hoisted(() => ({
   calls: [] as string[],
   sqlText: '',
+  tx: null as unknown,
   lockResult: 0 as number | Error,
   draftRows: [] as unknown[],
   begin: vi.fn(),
+  txPools: [] as unknown[],
+  requestTx: [] as unknown[],
+  lockPool: { name: 'lock' },
+  writePool: { name: 'write' },
   commit: vi.fn(),
   rollback: vi.fn(),
   createVoucherForm: vi.fn(),
@@ -15,6 +20,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock('@/lib/db', () => {
   class Request {
+    constructor(tx?: unknown) { if (tx) m.requestTx.push(tx); }
     input() { return this; }
     async query(text: string) {
       m.sqlText = text;
@@ -28,13 +34,15 @@ vi.mock('@/lib/db', () => {
     }
   }
   class Transaction {
+    constructor(pool: unknown) { m.txPools.push(pool); m.tx = this; }
     begin = m.begin;
     commit = m.commit;
     rollback = m.rollback;
   }
-  const pool = { request: () => new Request() };
+  const pool = Object.assign(m.writePool, { request: () => new Request() });
   return {
     getPool: async () => pool,
+    getLockPool: async () => m.lockPool,
     getReadPool: async () => ({ request: () => ({ input() { return this; }, query: m.readQuery }) }),
     sql: {
       Request, Transaction,
@@ -66,6 +74,9 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   m.calls.length = 0;
+  m.txPools.length = 0;
+  m.requestTx.length = 0;
+  m.begin.mockResolvedValue(undefined);
   m.lockResult = 0;
   m.draftRows = [];
   vi.clearAllMocks();
@@ -119,6 +130,19 @@ describe('ensureJobVoucher', () => {
     expect(m.rollback).toHaveBeenCalled();
     m.lockResult = Object.assign(new Error('Lock request time out'), { number: 1222 });
     await expect(ensureJobVoucher(INPUT)).rejects.toBeInstanceOf(JobVoucherBusyError);
+  });
+
+  it('opens the guard transaction on the lock pool and binds the lock request to it', async () => {
+    await ensureJobVoucher(INPUT);
+    expect(m.txPools).toEqual([m.lockPool]);
+    expect(m.requestTx).toEqual([m.tx]);
+  });
+
+  it('a begin or pool-acquire timeout surfaces as busy, nothing inserted', async () => {
+    m.begin.mockRejectedValueOnce(Object.assign(new Error('acquire'), { name: 'TimeoutError' }));
+    await expect(ensureJobVoucher(INPUT)).rejects.toBeInstanceOf(JobVoucherBusyError);
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+    expect(m.calls).toEqual([]);
   });
 
   it('rolls back and rethrows when creating fails', async () => {
