@@ -80,6 +80,8 @@ and `quotations.wo_num` (only when blank — owner approved 2026-11-20, §8).
 1. Load the job, its plate and its approved quotations in one read.
 2. No approved quotation → **held** (`NO_APPROVED_QUOTATION`); a person looks.
 3. No work order yet:
+   - the job is cancelled → **held** (`JOB_CANCELLED`); a job that already has a work order is still updated,
+     and a completed job is still created (owner to confirm);
    - the job already carries a work-order number FleetOps did not put there → **held** (`EXISTING_WO_NUMBER`);
    - resolve the Maximo asset for the plate: exactly one asset at the configured site(s), else **held**
      (`ASSET_NOT_FOUND`, `ASSET_AMBIGUOUS`, `PLATE_MISSING`);
@@ -145,7 +147,8 @@ resolve to exactly one / none / several Maximo assets. Answers the brief's "wron
 5. Money is `DECIMAL(12,2)` SGD and travels as decimal text.
 6. Reads on the read pool, writes on the write pool; every SQL value is a parameter.
 7. Mock work orders are marked (`origin = 'MOCK'`, numbers start `MOCK-`). In `live` mode a job with a mock
-   link is **held** (`MOCK_LINK`), never updated.
+   link is **held** (`MOCK_LINK`), never updated. Mirror: in `mock` mode a job with a real link is **held**
+   (`LIVE_LINK`), and each mode's status reader reads only its own kind of link.
 8. No inbound endpoint is opened.
 
 ## 6. Not in M1

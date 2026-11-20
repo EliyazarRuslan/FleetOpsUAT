@@ -23,8 +23,10 @@ Branch `feat/maximo-two-way` · design `docs/superpowers/specs/2026-11-20-maximo
   is lost.
 - **Settings → Maximo Sync** (super_admin): the mode, counts, the problem list with plain reasons and a
   **Retry** button, and recent activity.
-- Three scheduled jobs (§4) and two rows on **Settings → Data Sync** (`maximo-wo-sync`,
-  `maximo-wo-status`, plus `maximo-reconcile`).
+- Three scheduled jobs (§4), and three rows on **Settings → Data Sync**, shown under their raw names:
+  `maximo-wo-sync` and `maximo-wo-status` are linked to their scheduled jobs (a disabled job is flagged
+  on the row); `maximo-reconcile` is not linked to a job, and reads **Stale** on Monday mornings until
+  08:00 because the hourly check does not run on Sundays.
 - **This milestone sends nothing to Maximo.** Mock mode keeps everything inside FleetOps. Live mode reads
   the real Maximo (through Fabric) but cannot write until M2 (§9): every job is held.
 
@@ -54,6 +56,11 @@ status driving the FleetOps job.
 dev and UAT may share one database. If they do, the migration and every mock link made on one is
 seen by the other; only the env variables and the build are separate. Check before you start.
 
+**Only one scheduler in mock mode per database.** If dev and UAT share one, run mock mode on **UAT**
+(where the rehearsal happens) and keep `MAXIMO_SYNC_MODE=off` on dev. Two mock schedulers each keep their
+own in-memory Maximo, so one cannot find a work order the other made, and the rehearsal can no longer
+show that a retried job adopts its work order instead of creating a second one.
+
 ### Migration (dev / UAT)
 
 ```bash
@@ -79,7 +86,9 @@ npx tsx scripts/add-maximo-sync.ts --print-tsql > maximo-sync.sql
 ```
 
 `--print-tsql` opens no connection. Run the file in SSMS with **SQLCMD mode ON** (Query → SQLCMD Mode):
-it starts with `:on error exit`, so a missing prerequisite stops the run at its guard.
+it starts with `:on error exit`, so a missing prerequisite stops the run at its guard. If the DBA runs it
+with `sqlcmd.exe` instead, add **`-I`** (QUOTED_IDENTIFIER ON): the filtered unique index cannot be created
+without it. SSMS sets it by default.
 
 ### Variables
 
@@ -88,8 +97,8 @@ not `.env.local`.
 
 | Variable | Values | Meaning |
 |---|---|---|
-| `MAXIMO_SYNC_MODE` | `off` (default), `mock`, `live` | `off`: nothing reads, writes or emails. `mock`: the whole loop runs, nothing leaves FleetOps. `live`: real reads; until M2 every job is held (`GATEWAY_NOT_CONFIGURED`). Anything else counts as `off`. |
-| `MAXIMO_SYNC_START_AT` | `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm` (Singapore time) | Only jobs with a quotation approved **at or after** this time are picked up. **Unset means nothing is picked up.** It stops old approvals from creating work orders on the day you switch on. |
+| `MAXIMO_SYNC_MODE` | `off` (default), `mock`, `live` | `off`: nothing reads, writes or emails. `mock`: the whole loop runs, nothing leaves FleetOps. `live`: real reads; until M2 every job is held (`GATEWAY_NOT_CONFIGURED`). Anything else counts as `off`. **Never set `mock` on PROD**: it stamps `MOCK-` numbers on real jobs and quotations that vendors see. |
+| `MAXIMO_SYNC_START_AT` | `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` or `YYYY-MM-DDTHH:mm:ss` (Singapore time) | Only jobs with a quotation approved **at or after** this time are picked up. **Unset, or not a real date or time (for example `2027-02-30` or `25:00`), means nothing is picked up.** It stops old approvals from creating work orders on the day you switch on. The Settings screen shows it in full, e.g. `2027-01-04T00:00:00`. |
 | `MAXIMO_SYNC_PILOT_VENDOR_IDS` | comma list of vendor ids | Empty: all workshops. Set: only these workshops. |
 | `MAXIMO_SITE_IDS` | comma list, default `GBCR` | The Maximo site(s) a vehicle may belong to. M0 may say `GBE`. |
 | `MAXIMO_ALERT_EMAILS` | comma list | Who gets alert and hourly-check emails. Empty: alerts are only written to the log. |
@@ -120,6 +129,21 @@ off** (they return on their first line).
   During the first rehearsal, open it at **phone width** as well as on a desktop and report anything that
   is cut off or unreadable.
 
+**First-run watch list.** These statements have only ever been read, never run. If one fails, the
+scheduler log shows a `[maximo] sync run failed:` line **every minute** (a statement that runs per job,
+such as the log write, shows as `[maximo] sync of job … failed` or `[maximo] could not record the outcome`
+instead; the status reader shows `[maximo] status poll failed:` every 5 minutes), and the
+`maximo-wo-sync` (or `maximo-wo-status`) row on Settings → Data Sync turns to **Error**. Copy the full
+line to the developer.
+
+- the start-date cast in the sweep (`CAST(@startAt AS DATETIME2)`, now always sent as
+  `YYYY-MM-DDTHH:mm:ss`);
+- `READPAST` in the claim, if the database has `READ_COMMITTED_SNAPSHOT` (snapshot isolation) switched on;
+- the two `OPENJSON` statements: the pilot-workshop filter in the sweep and the status save (`OPENJSON`
+  needs database compatibility level 130 or higher — an "Invalid object name 'OPENJSON'" error means it
+  is lower);
+- the log table's column named `at` (legal T-SQL, but also an ODBC keyword).
+
 Steps:
 
 1. Owner signs off the UAT migration. Run it (§3). Dry run first, then `--apply`.
@@ -132,83 +156,118 @@ Steps:
    work-order number is filled if it was blank. Settings → Maximo Sync shows the job as synced.
 7. Approve a **supplementary** quotation on the same job. The same `MOCK-` number stays; recent activity
    shows an update.
-8. Try a job with no plate or a hand-typed work-order number: it should be **held** with the reason shown
-   (§7), and one alert email arrives. Press **Retry** after fixing the cause.
-9. When done: set `MAXIMO_SYNC_MODE=off`, restart (§10), and remove the mock links if the database will
+8. **Hold → alert → Retry.** Every job has a plate, and nothing in the app writes or clears
+   `workshop_jobs.work_order_number`, so plant a test number by SQL on **one chosen UAT job** before
+   approving its quotation. Find the job id (a job with a quotation awaiting final approval and no
+   work-order number):
+
+   ```sql
+   SELECT wj.id, v.vehicle_number, wj.status, wj.work_order_number
+   FROM workshop_jobs wj JOIN vehicles v ON v.id = wj.vehicle_id
+   WHERE v.vehicle_number = '<plate>';
+   ```
+
+   Plant the test number:
+
+   ```sql
+   UPDATE workshop_jobs SET work_order_number = 'TEST-HOLD-1'
+   WHERE id = '<job id>' AND (work_order_number IS NULL OR work_order_number = '');
+   ```
+
+   Approve the quotation (final approval). Within about a minute the job is **held** with the reason
+   "The job already carries a work order number that was typed in by hand, so it needs a person to confirm
+   the link.", and **one** alert email arrives. Then clear the test number:
+
+   ```sql
+   UPDATE workshop_jobs SET work_order_number = NULL
+   WHERE id = '<job id>' AND work_order_number = 'TEST-HOLD-1';
+   ```
+
+   Press **Retry** on Settings → Maximo Sync. Within about a minute the job is synced with a `MOCK-` number.
+   **Known limit:** this hold can only be cleared by SQL today (§8).
+9. When done: set `MAXIMO_SYNC_MODE=off`, restart (§10), and remove the mock data if the database will
    ever go live (§6).
 
 Mock work orders live in the scheduler process memory. A restart forgets them, but the links in the
 database stay, so a later change to a linked job simply updates the same `MOCK-` number.
 
-## 6. Removing mock links before going live
+## 6. Removing mock data before going live
 
-Mock links carry `origin = 'MOCK'`, and their numbers start `MOCK-`. Live mode never touches Maximo for
-a mock link: it **holds** the job (`MOCK_LINK`, reason shown on the screen). To clear them, run these
-four statements **in this order**, each on its own:
+**Only for a database that has only ever run in mock mode.** It is irreversible and needs the owner's
+sign-off like any other change to live data.
 
-```sql
-DELETE FROM fc_maximo_sync_log WHERE workshop_job_id IN (SELECT workshop_job_id FROM fc_maximo_work_orders WHERE origin = 'MOCK');
-```
+1. **Switch the scheduler off first.** Set `MAXIMO_SYNC_MODE=off` in the web and socket environments and
+   restart **both** processes (§10). A running mock scheduler would keep writing while you delete — it can
+   re-stamp a `MOCK-` number or re-create a link row between two statements.
+2. **Pre-check.** Run:
 
-Removes the history rows of the jobs whose link is a mock one (do this first, while the links still say which jobs they are).
+   ```sql
+   SELECT origin, sync_status, COUNT(*) AS n FROM fc_maximo_work_orders GROUP BY origin, sync_status;
+   ```
 
-```sql
-UPDATE workshop_jobs SET work_order_number = NULL WHERE work_order_number LIKE 'MOCK-%';
-```
+   **Stop if any row has `origin` `CREATED` or `ADOPTED`**: that database has made real links, and this
+   section is not for it. Ask the developer.
+3. **Clear everything, in one transaction:**
 
-Clears the fake work-order number from the workshop jobs.
+   ```sql
+   SET XACT_ABORT ON;
+   BEGIN TRAN;
+   UPDATE workshop_jobs SET work_order_number = NULL WHERE work_order_number LIKE 'MOCK-%';
+   UPDATE quotations SET wo_num = NULL WHERE wo_num LIKE 'MOCK-%';
+   DELETE FROM fc_maximo_sync_log;
+   DELETE FROM fc_maximo_work_orders;
+   COMMIT;
+   ```
 
-```sql
-UPDATE quotations SET wo_num = NULL WHERE wo_num LIKE 'MOCK-%';
-```
+   If any statement fails, `XACT_ABORT` rolls the whole transaction back and nothing has changed.
 
-Clears the fake work-order number from the quotations.
+Why **both** tables are emptied, not only the mock links:
 
-```sql
-DELETE FROM fc_maximo_work_orders WHERE origin = 'MOCK';
-```
+- `fc_maximo_work_orders`: a mock-era row that never got a link (held, failed or pending) is already
+  tracked, and a tracked row is picked up on the first live run **regardless of the start date and the
+  pilot list** — it would get a real work order.
+- `fc_maximo_sync_log`: its mock-era history would show on the Settings screen as recent activity, and
+  its updates would count towards the hourly check's "re-synced more than 5 times in a day".
 
-Removes the mock links themselves, so live mode starts those jobs fresh.
-
-**Warnings**
-
-- These are **only for a database that has only ever run in mock mode.** Never run them on a database
-  that has made live links: live links have `origin` `CREATED` or `ADOPTED`, and they are not touched,
-  but check the first line of the result (`SELECT COUNT(*) ... WHERE origin = 'MOCK'`) before you delete.
-- They **need the owner's sign-off** like any other change to live data.
-- If you skip them, nothing is damaged: live mode holds each mock link it finds (reason **"This link was
-  made in test mode and does not exist in Maximo."**) and does not touch Maximo for it.
+If a mock link is ever left behind, nothing is damaged: live mode holds each mock link it finds (reason
+**"This link was made in test mode and does not exist in Maximo."**) and does not touch Maximo for it.
 
 ## 7. Hold reasons and what to do
 
-A held job is re-checked every 30 minutes and on **Retry**. One alert email is sent when it becomes held.
+A held job is re-checked every 30 minutes and on **Retry**. One alert email is sent when it becomes held
+(except "not switched on yet", below).
 
 | Reason shown | What to do |
 |---|---|
 | The job has no vehicle plate, so there is no vehicle to raise the work order against. | Add the plate to the workshop job, then press Retry. |
 | No vehicle with this plate was found in Maximo. | Check the plate spelling in FleetOps. If it is right, ask the Maximo team whether the vehicle exists as an asset at the site. Retry afterwards. |
 | More than one vehicle in Maximo matches this plate, so it cannot be chosen automatically. | Ask the Maximo team to remove or retire the duplicate asset. Retry afterwards. FleetOps never guesses. |
-| The job already carries a work order number that was typed in by hand, so it needs a person to confirm the link. | Check that the number really belongs to this job in Maximo. If not, clear it on the job. Then Retry. |
+| The job already carries a work order number that was typed in by hand, so it needs a person to confirm the link. | Check that the number really belongs to this job in Maximo. No screen can change that number today: clearing it needs SQL on the job (as in §5 step 8) and the owner's sign-off. Then Retry. |
 | The job has no approved quotation yet. | Nothing to do until a quotation is finally approved. A new approval queues the job again by itself. |
 | The workshop job could not be found. | The job was deleted or its id changed. Check it in FleetOps. Usually no action: ignore it, or tell the developer. |
-| The connection to Maximo is not switched on yet, so nothing can be sent. | Expected in `live` mode until M2. Do not retry. Switch to `mock` for rehearsal, or wait for M2. |
-| This link was made in test mode and does not exist in Maximo. | Remove the mock links (§6), then Retry. |
+| The connection to Maximo is not switched on yet, so nothing can be sent. | Expected in `live` mode until M2. Do not retry. Switch to `mock` for rehearsal, or wait for M2. **No alert email** is sent for this one (every job would send one); the hourly check lists these jobs. |
+| This link was made in test mode and does not exist in Maximo. | Remove the mock data (§6), then Retry. |
+| This job already has a real Maximo work order and this server is in mock mode, so nothing was sent. | A mock-mode server found a real link (another environment on the same database runs live). Nothing to do on this server and do not Retry here: the live one keeps the work order in step. Check that only one environment per database runs the scheduler (§3). |
+| The workshop job was cancelled, so no work order was created. | Expected: a cancelled job with no work order gets none. A job that already had a work order is still updated. If the job was cancelled by mistake, tell the developer. |
 
 **Alert emails**
 
-| Subject says | Meaning | What to do |
+| Subject | Meaning | What to do |
 |---|---|---|
-| a work order is on hold | a data or setup reason from the table above | follow the reason, then Retry |
-| a work order failed | Maximo refused it, or a temporary fault went on for 12 tries (waits of 1, 2, 5, 15, 30 then 60 minutes) | read the reason; fix it; press Retry. A rejected order is not retried automatically |
-| the hourly check (one email when the list changes) | held or failed jobs, jobs pending too long, work orders Fabric has not shown within 24 hours, work orders cancelled in Maximo while the job is active, a status reader that has not succeeded for 2 hours, a job re-synced more than 5 times in a day | open Settings → Maximo Sync and work down the list |
+| `[FleetOps] Maximo sync: a work order is on hold` | a data or setup reason from the table above | follow the reason, then Retry |
+| `[FleetOps] Maximo sync: a work order failed` | Maximo refused it, or a temporary fault went on for 12 tries (waits of 1, 2, 5, 15, 30 then 60 minutes) | read the reason; fix it; press Retry. A rejected order is not retried automatically |
+| `[FleetOps] Maximo sync: 3 items need attention` (with one item: `1 item need attention`) | the hourly check, sent only when its list changes: held or failed jobs, jobs pending after 5 or more tries, a sync that has not run cleanly for 15 minutes, a job re-synced more than 5 times in a day; **live mode only**: work orders Fabric has not shown within 24 hours, work orders cancelled in Maximo while the job is active, a status reader that has not succeeded for 2 hours | open Settings → Maximo Sync and work down the list |
+| `[FleetOps] Maximo sync: all clear` | the hourly check's list has emptied since its last e-mail | nothing |
 
 A new approval on a held or failed job queues it again from zero.
 
 ## 8. Known limits
 
 - Up to **one minute** passes between an approval and the push.
-- If a job **fails for good** while a new approval arrives during the same push, it waits for a **manual
-  Retry**. An alert email is sent.
+- A **cancelled** job gets no work order; a **completed** one still does — to be confirmed by the owner.
+- A job held because it **already carries a work-order number** can only be released by SQL today: no
+  screen writes or clears `workshop_jobs.work_order_number`. On PROD, jobs with a legacy number will stay
+  held until someone does. A product question for the owner before the pilot.
 - A super_admin can re-send an already-in-step job with a hand-made request. It is harmless: an
   unchanged update.
 - The Data Sync page only shows a sync as **stale after 24 hours**. The hourly check emails within
@@ -221,8 +280,12 @@ M2 is the real connection. It needs the M0 checks first.
 
 - The real gateway **replaces `src/server/maximo/gateway.live.ts`** (find, create, update). The status
   reader and the asset lookup already use Fabric.
-- Its **request timeout must be well under the 120-second claim lease.** If a create is slower than the
-  lease, a second run can claim the same job and **send the create twice**.
+- The claim lease is **600 seconds**. It must outlast the **slowest single attempt as a whole** —
+  connect, the Fabric asset read, the gateway call and the FleetOps writes — not only the gateway call.
+  If an attempt outlives the lease, a second run can claim the same job and **send the create twice**.
+  M2 should also re-assert the lease immediately before `createWorkOrder`.
+- The M2 **`findWorkOrder` must read Maximo itself, not Fabric.** Fabric lags, and a work order created
+  seconds ago (the crash-after-create case) must be found, or it is created a second time.
 - On update FleetOps sends **no agreement and no customer** (it does not re-read the asset). The M2
   adapter **must not blank those fields** on the work order.
 - M0 must confirm:
