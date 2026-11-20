@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   initial: { kind: 'none' } as { kind: string; voucher?: unknown },
   startImpl: vi.fn(),
   conditions: new Map<string, unknown>(),
+  conditionsError: false,
   push: vi.fn(),
   prefill: new Map<string, unknown>(),
   drafts: new Map<string, unknown>(),
@@ -97,7 +98,7 @@ vi.mock('@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions'
   useVoucherConditions: (voucherId: string) => ({
     enabled: voucherId !== '',
     loading: false,
-    error: false,
+    error: m.conditionsError,
     conditions: voucherId === '' ? new Map() : m.conditions,
     prefill: voucherId === '' ? new Map() : m.prefill,
     drafts: voucherId === '' ? new Map() : m.drafts,
@@ -153,6 +154,7 @@ beforeEach(() => {
   m.enabled = true;
   m.initial = { kind: 'none' } satisfies JobVoucherState;
   m.conditions = new Map();
+  m.conditionsError = false;
   m.prefill = new Map();
   m.drafts = new Map();
   m.startImpl.mockResolvedValue(EXCHANGE);
@@ -349,6 +351,30 @@ describe('JobConditionBlock', () => {
     block();
     fireEvent.click(screen.getByRole('button', { name: 'View marks' }));
     expect((await sheetCondition()).dataset.readonly).toBe('true');
+  });
+
+  it('stages that could not be loaded say Could not check, and No new damage is not offered', () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    m.conditionsError = true;
+    block();
+    expect(chips().map((b) => b.textContent)).toEqual(['Customer car · InCould not check', 'Customer car · OutCould not check']);
+    expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
+    // Marking itself is still offered.
+    expect(screen.getByRole('button', { name: 'Mark damage' })).toBeTruthy();
+  });
+
+  it('the selected chip is marked by more than colour, and its label is not shared with the check mark', () => {
+    block();
+    const selected = pressed() as HTMLElement;
+    expect(selected.getAttribute('aria-pressed')).toBe('true');
+    const check = selected.querySelector('svg') as SVGElement;
+    expect(check).toBeTruthy();
+    // The label is its own full-width line; the check sits outside the text flow.
+    const label = within(selected).getByText('Customer car · In');
+    expect(label.contains(check)).toBe(false);
+    expect(label.className).toContain('w-full');
+    expect(check.closest('[aria-hidden]')?.className).toContain('absolute');
+    expect(chips()[1].querySelector('svg')).toBeNull();
   });
 
   it('unreachable says so and Try again refetches the voucher', async () => {

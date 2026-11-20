@@ -7,7 +7,7 @@ import type { MarkStatus } from '@/lib/vehicleCondition/types';
 /** Server marks and draft marks alike: only the status is counted. */
 type CountedMark = { status: MarkStatus };
 
-export type StageState = 'none' | 'recorded' | 'signed';
+export type StageState = 'none' | 'recorded' | 'signed' | 'unknown';
 
 export interface StageSummary {
   state: StageState;
@@ -16,6 +16,7 @@ export interface StageSummary {
 
 const NOT_RECORDED = 'Not recorded';
 const NO_NEW_DAMAGE = 'No new damage';
+const COULD_NOT_CHECK = 'Could not check';
 
 /** "3 marks" — every mark still on the vehicle (resolved ones are gone). */
 function markCount(marks: readonly CountedMark[]): string {
@@ -33,13 +34,16 @@ function recordedLine(marks: readonly CountedMark[]): string {
 /**
  * "Not recorded" · "No new damage" · "3 marks · 1 new" · "Signed · 3 marks";
  * a phone draft with no server condition yet: "No new damage · on this phone".
+ * `unreadable` = the voucher's conditions could not be loaded: a stage with
+ * nothing known about it is "Could not check", never "Not recorded".
  */
-export function stageSummary(section: ConditionsSection | null, draft: LocalDraft | null = null): StageSummary {
+export function stageSummary(section: ConditionsSection | null, draft: LocalDraft | null = null, unreadable = false): StageSummary {
   const condition = section?.condition ?? null;
   if (section?.locked) {
     return { state: 'signed', line: condition ? `Signed · ${markCount(condition.marks)}` : 'Signed' };
   }
   if (condition) return { state: 'recorded', line: recordedLine(condition.marks) };
   if (draft) return { state: 'recorded', line: `${recordedLine(draft.payload.marks)} · on this phone` };
+  if (unreadable && !section) return { state: 'unknown', line: COULD_NOT_CHECK };
   return { state: 'none', line: NOT_RECORDED };
 }

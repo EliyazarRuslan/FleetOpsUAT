@@ -77,3 +77,16 @@ describe('stageSummary', () => {
     });
   });
 });
+
+describe('stageSummary when the conditions could not be loaded', () => {
+  it('says Could not check for a stage nothing is known about — never Not recorded', () => {
+    expect(stageSummary(null, null, true)).toEqual({ state: 'unknown', line: 'Could not check' });
+  });
+
+  it('still shows what is known: a phone draft, or the stage as last read', () => {
+    const draft = { savedAt: 1, payload: { id: 'd1', marks: [] } } as unknown as LocalDraft;
+    expect(stageSummary(null, draft, true).line).toBe('No new damage · on this phone');
+    expect(stageSummary(section(null), null, true)).toEqual({ state: 'none', line: 'Not recorded' });
+    expect(stageSummary(section([mark('a', 'NEW')]), null, true).line).toBe('1 mark · 1 new');
+  });
+});
