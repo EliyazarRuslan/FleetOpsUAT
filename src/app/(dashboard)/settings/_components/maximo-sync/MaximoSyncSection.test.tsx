@@ -26,7 +26,9 @@ const summary = (over: Partial<MaximoSyncSummary> = {}): MaximoSyncSummary => ({
     },
   ],
   recent: [
-    { at: ago(HOUR), workshopJobId: 'job-1', action: 'REQUEUE', detail: null, wonum: 'WO-77' },
+    { id: 3, at: ago(HOUR), workshopJobId: 'job-1', plate: 'SBA1234A', action: 'REQUEUE', detail: null, wonum: 'WO-77' },
+    { id: 2, at: ago(HOUR), workshopJobId: 'job-2', plate: null, action: 'HOLD', detail: 'The vehicle is not in Maximo yet', wonum: null },
+    { id: 1, at: ago(HOUR), workshopJobId: 'job-3', plate: 'SBB1B', action: 'CREATE', detail: 'internal note', wonum: 'WO-5' },
   ],
   ...over,
 });
@@ -73,9 +75,16 @@ describe('MaximoSyncSection', () => {
     expect(screen.getByText(/GBE/)).toBeInTheDocument();
     expect(screen.getByText(/2026-11-01/)).toBeInTheDocument();
     for (const [label, n] of [['In step', '12'], ['Waiting', '3'], ['Held', '1'], ['Failed', '2']]) {
-      const item = screen.getByText(`${label}: ${n}`);
-      expect(item).toBeInTheDocument();
+      expect(screen.getByText(`${label}: ${n}`)).toBeInTheDocument();
     }
+    const order = screen.getAllByText(/^(In step|Waiting|Held|Failed): \d+$/).map((e) => e.textContent?.split(':')[0]);
+    expect(order).toEqual(['In step', 'Waiting', 'Held', 'Failed']);
+  });
+
+  it.each([[1, 'Pilot: 1 workshop'], [3, 'Pilot: 3 workshops']])('pilot count %i reads %s', async (n, text) => {
+    mockFetch(() => ok(summary({ pilotVendorCount: n })));
+    renderSection();
+    expect(await screen.findByText(new RegExp(`${text}(?!s)`))).toBeInTheDocument();
   });
 
   it('says "All workshops" when there is no pilot list', async () => {
@@ -96,6 +105,19 @@ describe('MaximoSyncSection', () => {
     expect(screen.queryByText('REQUEUE')).toBeNull();
     expect(screen.getByText('Queued again by a person')).toBeInTheDocument();
     expect(screen.getByText('WO-77')).toBeInTheDocument();
+  });
+
+  it('recent activity names the vehicle, shows the reason for holds only, and no raw ids', async () => {
+    mockFetch(() => ok(summary()));
+    renderSection();
+    const recent = await screen.findByRole('table', { name: 'Recent Maximo sync activity' });
+    expect(within(recent).getByRole('columnheader', { name: 'Vehicle' })).toBeInTheDocument();
+    expect(within(recent).getByText('SBA1234A')).toBeInTheDocument();
+    expect(within(recent).getByText('No plate')).toBeInTheDocument();
+    expect(within(recent).getByText('Put on hold')).toBeInTheDocument();
+    expect(within(recent).getByText('The vehicle is not in Maximo yet')).toBeInTheDocument();
+    expect(within(recent).queryByText('internal note')).toBeNull();
+    expect(recent.textContent).not.toMatch(/job-\d/);
   });
 
   it('shows "No plate" and a dash when the vehicle or workshop is missing', async () => {
@@ -152,6 +174,23 @@ describe('MaximoSyncSection', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Retry SBA1234A' })).toBeEnabled());
   });
 
+  it('while one retry runs, every Retry button is disabled', async () => {
+    let release: (r: Reply) => void = () => {};
+    const two = summary({
+      problems: [
+        ...summary().problems,
+        { workshopJobId: 'job-2', plate: 'SBB2B', workshopName: null, syncStatus: 'FAILED', reason: 'x', attempts: 1, since: ago(HOUR), wonum: null },
+      ],
+    });
+    mockFetch(() => ok(two), () => new Promise<Reply>((r) => { release = r; }));
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry SBA1234A' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry SBB2B' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Retry SBA1234A' })).toBeDisabled();
+    release({ status: 200, body: { success: true } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry SBB2B' })).toBeEnabled());
+  });
+
   it('toasts the server words when a retry fails', async () => {
     mockFetch(() => ok(summary()), () => ({ status: 404, body: { success: false, error: 'No such workshop job' } }));
     renderSection();
@@ -179,9 +218,16 @@ describe('MaximoSyncSection', () => {
     expect(m).toHaveBeenCalledTimes(2);
   });
 
+  it('a network failure reads as unavailable, not the browser message', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    renderSection();
+    expect(await screen.findByText('Maximo sync status is unavailable.')).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+
   it('shows a loading state before the data arrives', () => {
     mockFetch(() => new Promise<Reply>(() => {}));
     renderSection();
-    expect(screen.getByLabelText('Loading Maximo sync')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Maximo sync status');
   });
 });

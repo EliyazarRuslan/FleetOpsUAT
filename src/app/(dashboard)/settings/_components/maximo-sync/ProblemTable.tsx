@@ -31,6 +31,7 @@ export default function ProblemTable({ problems, retryingJobId, onRetry }: Probl
         <tbody>
           {problems.map((p) => {
             const busy = retryingJobId === p.workshopJobId;
+            const anyBusy = retryingJobId != null;
             return (
               <tr key={p.workshopJobId} className="border-b border-neutral-100 last:border-0 align-top">
                 <td className="px-3 py-2.5 font-medium text-[var(--color-charcoal)]">{p.plate ?? NO_PLATE}</td>
@@ -46,7 +47,7 @@ export default function ProblemTable({ problems, retryingJobId, onRetry }: Probl
                     type="button"
                     variant="command"
                     size="compact"
-                    disabled={busy}
+                    disabled={anyBusy}
                     loading={busy}
                     aria-label={`Retry ${p.plate ?? 'job without a plate'}`}
                     onClick={() => onRetry(p.workshopJobId)}

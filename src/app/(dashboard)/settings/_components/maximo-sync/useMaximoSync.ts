@@ -6,7 +6,8 @@ import type { MaximoSyncSummary } from '@/server/maximo/summary';
 
 const ENDPOINT = '/api/settings/maximo-sync';
 const QUERY_KEY = ['settings', 'maximo-sync'] as const;
-const UNAVAILABLE = 'Maximo sync status is unavailable';
+const UNAVAILABLE = 'Maximo sync status is unavailable.';
+const RETRY_FAILED = 'The retry could not be requested.';
 
 /** A 404 means the sync is switched off (or not set up) here — an expected state, not an error. */
 export type MaximoSyncResult = { kind: 'off' } | { kind: 'ready'; summary: MaximoSyncSummary };
@@ -18,7 +19,8 @@ async function readBody(res: Response): Promise<Body> {
 }
 
 async function loadSummary(): Promise<MaximoSyncResult> {
-  const res = await fetch(ENDPOINT);
+  const res = await fetch(ENDPOINT).catch(() => null);
+  if (!res) throw new Error(UNAVAILABLE);
   if (res.status === 404) return { kind: 'off' };
   const body = await readBody(res);
   if (!res.ok || !body.success || !body.data) throw new Error(body.error ?? UNAVAILABLE);
@@ -30,9 +32,10 @@ async function requeue(workshopJobId: string): Promise<void> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ workshopJobId }),
-  });
+  }).catch(() => null);
+  if (!res) throw new Error(RETRY_FAILED);
   const body = await readBody(res);
-  if (!res.ok || !body.success) throw new Error(body.error ?? 'The retry could not be requested');
+  if (!res.ok || !body.success) throw new Error(body.error ?? RETRY_FAILED);
 }
 
 export function useMaximoSync() {
@@ -44,7 +47,7 @@ export function useMaximoSync() {
       toast.success('Queued again');
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : 'The retry could not be requested'),
+    onError: (error) => toast.error(error instanceof Error ? error.message : RETRY_FAILED),
   });
   return {
     query,

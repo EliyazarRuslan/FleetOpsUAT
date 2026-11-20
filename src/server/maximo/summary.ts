@@ -16,7 +16,7 @@ export interface MaximoSyncSummary {
     workshopJobId: string; plate: string | null; workshopName: string | null; syncStatus: SyncStatus;
     reason: string; attempts: number; since: string; wonum: string | null;
   }[];
-  recent: { at: string; workshopJobId: string; action: LogAction; detail: string | null; wonum: string | null }[];
+  recent: { id: number; at: string; workshopJobId: string; plate: string | null; action: LogAction; detail: string | null; wonum: string | null }[];
 }
 
 type Row = Record<string, unknown>;
@@ -47,9 +47,19 @@ const PROBLEMS_SQL = `
   ORDER BY mw.updated_at DESC`;
 
 const RECENT_SQL = `
-  SELECT TOP (${RECENT_LIMIT}) at, workshop_job_id, action, detail, wonum
-  FROM fc_maximo_sync_log
-  ORDER BY at DESC, id DESC`;
+  SELECT TOP (${RECENT_LIMIT}) l.id, l.at, l.workshop_job_id, v.vehicle_number AS plate, l.action, l.detail, l.wonum
+  FROM fc_maximo_sync_log l
+  LEFT JOIN workshop_jobs wj ON wj.id = l.workshop_job_id COLLATE DATABASE_DEFAULT
+  LEFT JOIN vehicles v ON v.id = wj.vehicle_id
+  ORDER BY l.at DESC, l.id DESC`;
+
+/** Holds are logged as `<HOLD_CODE>: <message>`; the code is an identifier, never shown. */
+function plainDetail(v: unknown): string | null {
+  const d = text(v);
+  if (d == null) return null;
+  const sep = d.indexOf(': ');
+  return sep > 0 && isHoldCode(d.slice(0, sep)) ? d.slice(sep + 2) : d;
+}
 
 function reasonFor(r: Row): string {
   if (r.sync_status === 'HELD' && isHoldCode(r.hold_code)) return HOLD_REASON[r.hold_code];
@@ -98,10 +108,12 @@ export async function loadMaximoSyncSummary(): Promise<MaximoSyncSummary> {
       wonum: text(r.wonum),
     })),
     recent: recentRows.recordset.filter((r) => isLogAction(r.action)).map((r) => ({
+      id: Number(r.id),
       at: iso(r.at),
       workshopJobId: String(r.workshop_job_id),
+      plate: text(r.plate),
       action: r.action as LogAction,
-      detail: text(r.detail),
+      detail: plainDetail(r.detail),
       wonum: text(r.wonum),
     })),
   };

@@ -109,17 +109,27 @@ describe('loadMaximoSyncSummary', () => {
     expect(s.problems[2].wonum).toBe('1234');
   });
 
-  it('recent: drops unknown actions and serialises timestamps', async () => {
+  it('recent: drops unknown actions, serialises timestamps, carries id and plate', async () => {
     recent = [
-      { at: T, workshop_job_id: 'J1', action: 'CREATE', detail: 'ok', wonum: '9' },
-      { at: T, workshop_job_id: 'J2', action: 'BOGUS', detail: null, wonum: null },
-      { at: T, workshop_job_id: 'J3', action: 'REQUEUE', detail: null, wonum: null },
+      { id: 7, at: T, workshop_job_id: 'J1', plate: 'SGX1A', action: 'CREATE', detail: 'ok', wonum: '9' },
+      { id: 6, at: T, workshop_job_id: 'J2', plate: null, action: 'BOGUS', detail: null, wonum: null },
+      { id: 5, at: T, workshop_job_id: 'J3', plate: null, action: 'REQUEUE', detail: null, wonum: null },
     ];
     const s = await loadMaximoSyncSummary();
     expect(s.recent).toEqual([
-      { at: T.toISOString(), workshopJobId: 'J1', action: 'CREATE', detail: 'ok', wonum: '9' },
-      { at: T.toISOString(), workshopJobId: 'J3', action: 'REQUEUE', detail: null, wonum: null },
+      { id: 7, at: T.toISOString(), workshopJobId: 'J1', plate: 'SGX1A', action: 'CREATE', detail: 'ok', wonum: '9' },
+      { id: 5, at: T.toISOString(), workshopJobId: 'J3', plate: null, action: 'REQUEUE', detail: null, wonum: null },
     ]);
+  });
+
+  it('recent: strips a leading hold code from the detail, keeps other text as is', async () => {
+    recent = [
+      { id: 3, at: T, workshop_job_id: 'J1', plate: 'A', action: 'HOLD', detail: `${HOLD_CODES[0]}: ${HOLD_REASON[HOLD_CODES[0]]}`, wonum: null },
+      { id: 2, at: T, workshop_job_id: 'J1', plate: 'A', action: 'HOLD', detail: 'No asset: check the plate', wonum: null },
+      { id: 1, at: T, workshop_job_id: 'J1', plate: 'A', action: 'FAIL', detail: 'Gateway 500', wonum: null },
+    ];
+    const s = await loadMaximoSyncSummary();
+    expect(s.recent.map((r) => r.detail)).toEqual([HOLD_REASON[HOLD_CODES[0]], 'No asset: check the plate', 'Gateway 500']);
   });
 
   it('SQL: bounded, ordered, collation-safe, and inlines no value', async () => {
@@ -132,7 +142,9 @@ describe('loadMaximoSyncSummary', () => {
     expect(p).toContain('v.vehicle_number');
     const r = texts.find((t) => t.includes('fc_maximo_sync_log'))!;
     expect(r).toContain('TOP (50)');
-    expect(r).toContain('ORDER BY at DESC, id DESC');
+    expect(r).toContain('ORDER BY l.at DESC, l.id DESC');
+    expect(r).toContain('wj.id = l.workshop_job_id COLLATE DATABASE_DEFAULT');
+    expect(r).toContain('v.vehicle_number');
     expect(texts.join('\n')).not.toMatch(/'(HELD|FAILED|PENDING)'/);
   });
 });

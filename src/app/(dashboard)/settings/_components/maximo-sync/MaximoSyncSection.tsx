@@ -4,11 +4,10 @@ import SettingsSection from '@/components/settings/SettingsSection';
 import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { SYNC_STATUSES } from '@/lib/maximo/types';
 import type { MaximoSyncSummary } from '@/server/maximo/summary';
 import { formatRelative, isOlderThan } from '../../_lib/formatRelative';
 import { TableRowSkeleton } from '../skeletons';
-import { STATE_LABEL, STATE_TONE } from './labels';
+import { COUNT_ORDER, STATE_LABEL, STATE_TONE } from './labels';
 import ProblemTable from './ProblemTable';
 import RecentActivity from './RecentActivity';
 import { useMaximoSync } from './useMaximoSync';
@@ -28,12 +27,13 @@ export default function MaximoSyncSection() {
     >
       {query.isError && (
         <ErrorInlineAlert
-          message={query.error instanceof Error ? query.error.message : 'Maximo sync status is unavailable'}
+          message={query.error instanceof Error ? query.error.message : 'Maximo sync status is unavailable.'}
           action={<Button type="button" size="compact" variant="command" onClick={() => void query.refetch()}>Try again</Button>}
         />
       )}
       {query.isLoading && (
-        <div className="card" aria-busy="true" aria-label="Loading Maximo sync">
+        <div className="card" role="status" aria-busy="true">
+          <span className="sr-only">Loading Maximo sync status</span>
           {Array.from({ length: 4 }).map((_, i) => <TableRowSkeleton key={i} cols={4} />)}
         </div>
       )}
@@ -57,7 +57,7 @@ function SyncOverview({ summary, retryingJobId, onRetry }: OverviewProps) {
       {summary.mode === 'mock' && <ErrorInlineAlert tone="warning" message={MOCK_NOTICE} className="w-full" />}
       <ModeLine summary={summary} />
       <div className="flex flex-wrap gap-2">
-        {SYNC_STATUSES.map((s) => (
+        {COUNT_ORDER.map((s) => (
           <StatusBadge key={s} tone={STATE_TONE[s]}>{`${STATE_LABEL[s]}: ${summary.counts[s]}`}</StatusBadge>
         ))}
       </div>
@@ -75,7 +75,9 @@ function SyncOverview({ summary, retryingJobId, onRetry }: OverviewProps) {
 }
 
 function ModeLine({ summary }: { summary: MaximoSyncSummary }) {
-  const scope = summary.pilotVendorCount > 0 ? `Pilot: ${summary.pilotVendorCount} workshops` : 'All workshops';
+  const scope = summary.pilotVendorCount > 0
+    ? `Pilot: ${summary.pilotVendorCount} ${summary.pilotVendorCount === 1 ? 'workshop' : 'workshops'}`
+    : 'All workshops';
   const sites = summary.siteIds.length > 0 ? `Site ${summary.siteIds.join(', ')}` : 'No site set';
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-neutral-600">

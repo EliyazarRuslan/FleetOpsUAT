@@ -9,6 +9,9 @@ export const STATE_LABEL: Record<SyncStatus, string> = {
   FAILED: 'Failed',
 };
 
+/** Display order of the count badges (not the order of SYNC_STATUSES). */
+export const COUNT_ORDER: readonly SyncStatus[] = ['SYNCED', 'PENDING', 'HELD', 'FAILED'];
+
 export const STATE_TONE: Record<SyncStatus, SemanticTone> = {
   SYNCED: 'success',
   PENDING: 'neutral',
@@ -25,6 +28,9 @@ export const ACTION_LABEL: Record<LogAction, string> = {
   FAIL: 'Failed',
   REQUEUE: 'Queued again by a person',
 };
+
+/** Actions whose log detail says why, and so is shown on screen. */
+export const ACTIONS_WITH_REASON: readonly LogAction[] = ['HOLD', 'FAIL'];
 
 export const NO_PLATE = 'No plate';
 export const MISSING = '—';
