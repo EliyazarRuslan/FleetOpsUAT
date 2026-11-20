@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import { cn } from '@/lib/utils';
 import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
 import { currentStageKey, formKindOf, jobFormKind, jobStages, type JobFacts, type JobStage, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
@@ -16,6 +17,7 @@ import { stageSummary } from './jobConditionSummary';
 import { OpenVoucherLink, RentalTermQuestion, StageChips } from './JobConditionParts';
 import JobConditionSheet from './JobConditionSheet';
 import { useMarkingStart, type MarkingStart } from './useMarkingStart';
+import { useNoNewDamage, type NoNewDamageNote } from './useNoNewDamage';
 
 interface JobConditionBlockProps {
   card: DetailingCard;
@@ -40,6 +42,14 @@ function plateOf(stage: JobStage, card: DetailingCard, data: VoucherConditions):
   const known = data.prefill.get(stage.sectionKey)?.vehicleNumber ?? data.conditions.get(stage.sectionKey)?.condition?.vehicleNumber;
   const fromJob = REPLACEMENT_STAGES.has(stage.sectionKey) ? card.replacementVehicle : card.vehicleNumber;
   return known || fromJob || '';
+}
+
+/** No new damage is offered for an editable stage with nothing on it yet: no condition, no phone draft, no signature. */
+function offersNoNewDamage(stage: JobStage | null, voucher: JobVoucherRef | null, data: VoucherConditions, readOnly: boolean): boolean {
+  if (!stage || readOnly) return false;
+  if (!voucher) return true;
+  const section = data.conditions.get(stage.sectionKey);
+  return !data.loading && section != null && section.condition == null && !data.drafts.has(stage.sectionKey);
 }
 
 function Heading({ id }: { id: string }) {
@@ -88,7 +98,15 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
     opener.current?.focus();
     setSheetOpen(true);
   };
-  const flow = useMarkingStart(facts, start, openSheet);
+  const noNew = useNoNewDamage(openSheet);
+  const flow = useMarkingStart(facts, start, (started) => {
+    if (!noNew.afterStart(started)) openSheet();
+  });
+  const markDamage = () => {
+    noNew.forget();
+    if (voucher) openSheet();
+    else flow.begin();
+  };
 
   if (!jobMarkingEnabled() || state.kind === 'off') return null;
   if (state.kind === 'loading') {
@@ -106,6 +124,11 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
   const closeSheet = () => {
     setSheetOpen(false);
     data.refresh?.();
+  };
+  const recordNothingNew = () => {
+    if (!stage) return;
+    setChosenKey(stage.sectionKey);
+    noNew.press(stage.sectionKey, voucher, flow.begin);
   };
 
   return (
@@ -125,7 +148,8 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
         showButton={Boolean(stage) && (voucher != null || !viewerOnly)}
         readOnly={readOnly}
         starting={starting}
-        onPress={voucher ? openSheet : flow.begin}
+        onPress={markDamage}
+        nothingNew={{ show: offersNoNewDamage(stage, voucher, data, readOnly), busy: noNew.busy, note: noNew.note, onPress: recordNothingNew }}
         voucherId={voucher?.id ?? null}
         startError={startError}
         flow={flow}
@@ -146,20 +170,52 @@ export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeL
   );
 }
 
+interface NothingNewProps {
+  show: boolean;
+  busy: boolean;
+  note: NoNewDamageNote | null;
+  onPress: () => void;
+}
+
 interface MarkingActionsProps {
   opener: RefObject<HTMLButtonElement | null>;
   showButton: boolean;
   readOnly: boolean;
   starting: boolean;
   onPress: () => void;
+  nothingNew: NothingNewProps;
   voucherId: number | null;
   startError: string;
   flow: MarkingStart;
   onBeforeLeave?: () => Promise<boolean>;
 }
 
-/** Mark damage / View marks, the Open voucher link, a failed start's reason and the start questions. */
-function MarkingActions({ opener, showButton, readOnly, starting, onPress, voucherId, startError, flow, onBeforeLeave }: MarkingActionsProps) {
+const NOTE_TEXT: Readonly<Record<NoNewDamageNote['tone'], string>> = {
+  success: 'text-[var(--status-success-fg)]',
+  warning: 'text-[var(--status-warning-fg)]',
+  neutral: 'text-[var(--color-charcoal)]',
+};
+
+/** No new damage beside Mark damage — one press at a time, never while a voucher is starting. */
+function NothingNewButton({ busy, starting, onPress }: { busy: boolean; starting: boolean; onPress: () => void }) {
+  const blocked = busy || starting;
+  return (
+    <Button
+      type="button"
+      variant="command"
+      aria-disabled={blocked || undefined}
+      onClick={() => {
+        if (!blocked) onPress();
+      }}
+    >
+      {busy ? 'Saving…' : 'No new damage'}
+    </Button>
+  );
+}
+
+/** Mark damage / View marks, No new damage, the Open voucher link, a failed start's reason and the start questions. */
+function MarkingActions({ opener, showButton, readOnly, starting, onPress, nothingNew, voucherId, startError, flow, onBeforeLeave }: MarkingActionsProps) {
+  const { note } = nothingNew;
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -176,8 +232,17 @@ function MarkingActions({ opener, showButton, readOnly, starting, onPress, vouch
             {starting ? 'Starting…' : readOnly ? 'View marks' : 'Mark damage'}
           </Button>
         )}
+        {nothingNew.show && <NothingNewButton busy={nothingNew.busy} starting={starting} onPress={nothingNew.onPress} />}
         {voucherId != null && <OpenVoucherLink voucherId={voucherId} onBeforeLeave={onBeforeLeave} />}
       </div>
+      <p role="status" className={cn('m-0 text-mobile-support font-semibold empty:hidden', NOTE_TEXT[note?.tone ?? 'neutral'])}>
+        {note?.role === 'status' ? note.text : ''}
+      </p>
+      {note?.role === 'alert' && (
+        <p role="alert" className="m-0 rounded-md bg-[var(--status-neutral-bg)] px-3 py-2 text-mobile-support text-[var(--color-charcoal)]">
+          {note.text}
+        </p>
+      )}
       {startError && (
         <div className="flex flex-col gap-2">
           <p role="alert" className="m-0 rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">

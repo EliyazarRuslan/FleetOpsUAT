@@ -21,12 +21,12 @@ export interface MarkingStart {
 /**
  * The first-tap flow: a rental job is asked Short- or Long-term, then — only
  * when the vehicle type cannot tell — Passenger or Commercial; then the
- * voucher is found or created and `onStarted` runs.
+ * voucher is found or created and `onStarted` runs with it.
  */
 export function useMarkingStart(
   facts: JobFacts,
   start: (voucherType: VoucherTypeId) => Promise<JobVoucherRef>,
-  onStarted: () => void,
+  onStarted: (voucher: JobVoucherRef) => void,
 ): MarkingStart {
   const [question, setQuestion] = useState<MarkingQuestion>(null);
   const [family, setFamily] = useState<RentalFamilyId>('exchange');
