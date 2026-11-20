@@ -11,6 +11,8 @@ import type { SignatureSlot, VoucherSignature } from '@/lib/vehicleVouchers/type
 import { TENANT } from '@/lib/tenant';
 interface SignatureSlotCardProps {
   slot: SignatureSlot;
+  /** Which hand-over this signature confirms ("Check-in · Customer’s car arrives for service"). */
+  stage?: string;
   /** Already captured — the card collapses to the signed state. */
   signature?: VoucherSignature;
   /** Captured on this phone, still in the offline queue — "Signed — will sync". */
@@ -29,6 +31,7 @@ interface SignatureSlotCardProps {
  */
 export default function SignatureSlotCard({
   slot,
+  stage,
   signature,
   pending = false,
   defaultName = '',
@@ -59,6 +62,7 @@ export default function SignatureSlotCard({
     <div data-slot={slot.key} className="card space-y-3 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
+          {stage && <p className="break-words text-mobile-support font-bold text-[var(--color-charcoal)]">{stage}</p>}
           <p className="text-sm font-semibold text-[var(--color-charcoal)]">{slot.label}</p>
           <p className="text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
             {isCustomer ? 'Customer' : `${TENANT.name} staff`}

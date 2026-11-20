@@ -3,9 +3,10 @@
 // conversion stays exact through getScreenCTM. Pure — no DOM.
 
 export const MIN_SCALE = 1;
-export const MAX_SCALE = 3;
+/** Five views share the sheet, so a close-up needs more than a single view did. */
+export const MAX_SCALE = 6;
 
-/** Zoom state: scale 1–3 and the visible window's centre in normalised (0–1) diagram space. */
+/** Zoom state: scale 1–6 and the visible window's centre in normalised (0–1) diagram space. */
 export interface Viewport {
   scale: number;
   cx: number;

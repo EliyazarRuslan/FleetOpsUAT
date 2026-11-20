@@ -170,3 +170,16 @@ describe('vehicle condition prefill fields', () => {
     expect(DETAILING_COLUMNS).toContain('j.user_email');
   });
 });
+
+describe('detailingCard job date', () => {
+  // A SQL `date` column arrives as local midnight (driver useUTC: false, SGT
+  // server). Reading it through UTC would land on the day before.
+  it('keeps the Singapore calendar day of a job not started yet', () => {
+    const card = mapDetailingRow(
+      { ...baseRow, job_date: new Date('2026-11-20T00:00:00+08:00'), date_of_actual_detail: null },
+      null,
+      null,
+    );
+    expect(card.detailDate).toBe('2026-11-20');
+  });
+});

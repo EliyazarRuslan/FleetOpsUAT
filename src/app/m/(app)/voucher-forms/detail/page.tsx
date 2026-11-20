@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
@@ -23,6 +23,8 @@ import VoucherSectionCard from '../_components/VoucherSectionCard';
 import VoucherMasthead from '../_components/VoucherMasthead';
 import { sectionStage } from '../_components/voucherLegs';
 import VoucherEditorHeader from '../_components/VoucherEditorHeader';
+import VehicleTabBar from '../_components/VehicleTabBar';
+import { tabProgress, useVoucherTabs } from '../_components/voucherTabs';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
 import { findVoucherTemplate, visibleSignatureSlots } from '../_components/formHelpers';
 import VoucherGuide from '../_components/VoucherGuide';
@@ -92,6 +94,7 @@ export default function VoucherFormEditorPage() {
   const gates = useConditionGates();
   // One clock for the pre-open's future-DOT check, shared by the tyre grid and its gates.
   const [openedAt] = useState(() => new Date());
+  const tabs = useVoucherTabs(template, signatures);
 
   if (isLoading) {
     return (
@@ -143,6 +146,7 @@ export default function VoucherFormEditorPage() {
         savedFlash={draft.savedFlash}
         savedOffline={draft.savedOffline}
         onBack={() => router.push('/m/voucher-forms')}
+        onJump={tabs.reveal}
       />
 
       <div className="flex-1 space-y-3 p-4 pb-8">
@@ -162,43 +166,57 @@ export default function VoucherFormEditorPage() {
         )}
 
         {template.sections.map((section, i) => (
-          <VoucherSectionCard
-            key={section.key}
-            template={template}
-            section={section}
-            index={i + 1}
-            data={draft.formData}
-            onChange={draft.handleChange}
-            onChangeMany={draft.handleChanges}
-            note={draft.copyNoteFor === section.key ? COPIED_FROM_OPEN_NOTE : undefined}
-            stage={sectionStage(section, template, signatures)}
-            delayMs={80 + i * 60}
-            readOnly={readOnly}
-            locked={signedLegs.has(section.key)}
-            extraProgress={conditions.enabled ? gates.get(gateKey(voucherId, section.key))?.progress : undefined}
-            fieldsSlot={
-              template.id === PREOPEN_VOUCHER_TYPE && section.key === 'tyres' ? (
-                <TyreGrid data={draft.formData} onChange={draft.handleChange} readOnly={readOnly || signedLegs.has(section.key)} now={openedAt} />
-              ) : undefined
-            }
-            conditionSlot={
-              template.id === PREOPEN_VOUCHER_TYPE && section.key === 'action-items' && conditions.enabled ? (
-                <ActionItemPhotos voucherId={voucherId} {...bodyworkPhotos(conditions, signedLegs)} data={draft.formData} readOnly={readOnly} />
-              ) : conditions.enabled && section.condition ? (
-                <SectionCondition
-                  voucherId={voucherId}
-                  sectionKey={section.key}
-                  spec={section.condition}
-                  data={conditions}
-                  readOnly={readOnly || signedLegs.has(section.key)}
-                />
-              ) : undefined
-            }
-          />
+          <Fragment key={section.key}>
+            {tabs.active && tabs.tabs[0].key === section.key && (
+              <VehicleTabBar
+                tabs={tabs.tabs}
+                value={tabs.active}
+                onChange={tabs.select}
+                progressFor={(tab) => tabProgress(template, tab, signatures)}
+              />
+            )}
+            {/* A section on the other tab stays mounted — its unsaved marks and signing gate live in it. */}
+            <div className={tabs.isHidden(section.key) ? 'hidden' : 'contents'}>
+              <VoucherSectionCard
+                hideGroup={tabs.active !== null}
+                template={template}
+                section={section}
+                index={i + 1}
+                data={draft.formData}
+                onChange={draft.handleChange}
+                onChangeMany={draft.handleChanges}
+                note={draft.copyNoteFor === section.key ? COPIED_FROM_OPEN_NOTE : undefined}
+                stage={sectionStage(section, template, signatures)}
+                delayMs={80 + i * 60}
+                readOnly={readOnly}
+                locked={signedLegs.has(section.key)}
+                extraProgress={conditions.enabled ? gates.get(gateKey(voucherId, section.key))?.progress : undefined}
+                fieldsSlot={
+                  template.id === PREOPEN_VOUCHER_TYPE && section.key === 'tyres' ? (
+                    <TyreGrid data={draft.formData} onChange={draft.handleChange} readOnly={readOnly || signedLegs.has(section.key)} now={openedAt} />
+                  ) : undefined
+                }
+                conditionSlot={
+                  template.id === PREOPEN_VOUCHER_TYPE && section.key === 'action-items' && conditions.enabled ? (
+                    <ActionItemPhotos voucherId={voucherId} {...bodyworkPhotos(conditions, signedLegs)} data={draft.formData} readOnly={readOnly} />
+                  ) : conditions.enabled && section.condition ? (
+                    <SectionCondition
+                      voucherId={voucherId}
+                      sectionKey={section.key}
+                      spec={section.condition}
+                      data={conditions}
+                      readOnly={readOnly || signedLegs.has(section.key)}
+                    />
+                  ) : undefined
+                }
+              />
+            </div>
+          </Fragment>
         ))}
 
         <VoucherSignatures
-          slots={gate.slots}
+          slots={gate.slots.filter((entry) => !tabs.isHidden(entry.sectionKey))}
+          stageFor={(sectionKey) => signatureStage(template, sectionKey)}
           signatureBySlot={gate.signatureBySlot}
           pendingSlots={sync.pendingSlots}
           staffName={user?.fullName ?? ''}
@@ -252,6 +270,13 @@ export default function VoucherFormEditorPage() {
       )}
     </div>
   );
+}
+
+/** "Check-in · Customer’s car arrives for service" — the hand-over a signature confirms. */
+function signatureStage(template: VoucherTemplate, sectionKey: string): string | undefined {
+  const section = template.sections.find((s) => s.key === sectionKey);
+  if (!section) return undefined;
+  return section.subtitle ? `${section.title} · ${section.subtitle}` : section.title;
 }
 
 /** Legs that can no longer change: the server's locks plus every stage whose signatures are complete (syncing included). */

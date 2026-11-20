@@ -221,3 +221,39 @@ describe('D / G — old stored values read in the new shape', () => {
     expect(chip(custIn, 'Cashcard', 'Yes')).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('exchange — one tab per vehicle', () => {
+  const exchange = (over: Partial<VehicleVoucherForm> = {}) =>
+    voucher({ voucherType: 'exchange-passenger', formData: { 'details.companyName': 'Acme' }, ...over });
+  const shown = (container: HTMLElement, key: string) => !section(container, key).closest('.hidden');
+
+  it('opens on the customer vehicle; the replacement stages wait behind their tab, Details stays', async () => {
+    const { container } = renderPage(exchange());
+    await findSection(container, 'cust-in');
+    expect(screen.getByRole('tab', { name: /Customer vehicle/ })).toHaveAttribute('aria-selected', 'true');
+    expect(['details', 'cust-in', 'cust-out', 'repl-out', 'repl-in'].map((k) => shown(container, k))).toEqual([true, true, true, false, false]);
+
+    fireEvent.click(screen.getByRole('tab', { name: /Replacement vehicle/ }));
+    expect(['details', 'cust-in', 'cust-out', 'repl-out', 'repl-in'].map((k) => shown(container, k))).toEqual([true, false, false, true, true]);
+  });
+
+  it('shows only the tab’s two signatures, each named by its hand-over', async () => {
+    const { container } = renderPage(exchange({ signatures: [sig('cust-in-customer')] }));
+    await findSection(container, 'cust-in');
+    expect(screen.getByText('1/2 signed')).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-slot]')).toHaveLength(2);
+    expect(within(container.querySelector('[data-slot="cust-in-customer"]') as HTMLElement).getByText('Check-in · Customer’s car arrives for service')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Customer vehicle/ })).toHaveTextContent('1 of 2 signed');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Replacement vehicle/ }));
+    expect(screen.getByText('0/2 signed')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="repl-out-customer"]')).not.toBeNull();
+    expect(container.querySelector('[data-slot="cust-in-customer"]')).toBeNull();
+  });
+
+  it('a rental has no tabs', async () => {
+    const { container } = renderPage(voucher());
+    await findSection(container, 'open');
+    expect(screen.queryByRole('tablist', { name: 'Vehicle' })).toBeNull();
+  });
+});

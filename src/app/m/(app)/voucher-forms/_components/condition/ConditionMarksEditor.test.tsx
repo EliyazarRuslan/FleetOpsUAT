@@ -54,7 +54,7 @@ describe('ConditionMarksEditor', () => {
   it('keyboard path: Add mark → Save puts focus on the new pin; Close returns it to the opener', async () => {
     vi.useFakeTimers();
     render(<Harness initial={[]} />);
-    const add = screen.getByRole('button', { name: 'Add mark on Left view' });
+    const add = screen.getByRole('button', { name: 'Add mark on Top view' });
     add.focus();
     fireEvent.click(add);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));

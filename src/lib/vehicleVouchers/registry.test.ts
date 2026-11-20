@@ -127,7 +127,7 @@ describe('registry', () => {
       ['repl-out', 'Form 2 · Replacement vehicle', { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' }],
       ['repl-in', null, { role: 'CHECK_IN', vehicle: 'REPLACEMENT', baselineFrom: 'repl-out' }],
     ]);
-    expect(keys('exchange-commercial', 'details')).toEqual(['companyName', 'agreementNo', 'jobCard', 'driverContact', 'address']);
+    expect(keys('exchange-commercial', 'details')).toEqual(['companyName', 'userName', 'agreementNo', 'jobCard', 'driverContact', 'address']);
     expect(keys('exchange-commercial', 'cust-in')).toEqual(['model', 'regNo', 'date', 'time', 'cashcard', 'items', 'remarks', 'ack', 'staff']);
     expect(keys('exchange-commercial', 'cust-out')).toEqual(['date', 'time', 'items', 'remarks', 'ack', 'staff']);
     expect(keys('exchange-commercial', 'repl-out')).toEqual(keys('exchange-commercial', 'cust-in'));

@@ -22,7 +22,7 @@ export const TENANT = {
   productName: 'FleetOps',
   /** Secondary eyebrow line under the brand in the shells. */
   tagline: 'Est. 1980',
-  address: '10 Raeburn Park #02-01 Singapore 088702',
+  address: '743 Lorong 6 Toa Payoh #08-02 Singapore 319457',
   phone: '+65 6838 6300',
   website: 'www.gbcr.com.sg',
   logo: { svg: '/goldbell-group-logo.svg', png: '/goldbell-group-logo.png' },
