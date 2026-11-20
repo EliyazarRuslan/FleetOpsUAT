@@ -11,6 +11,8 @@ export const HOLD_CODES = [
   'JOB_MISSING',
   'GATEWAY_NOT_CONFIGURED',
   'MOCK_LINK',
+  'LIVE_LINK',
+  'JOB_CANCELLED',
 ] as const;
 export const LOG_ACTIONS = ['CREATE', 'ADOPT', 'UPDATE', 'HOLD', 'RETRY', 'FAIL', 'REQUEUE'] as const;
 export const TERMINAL_WO_STATUSES = ['CLOSE', 'CAN'] as const;
@@ -19,6 +21,10 @@ export type SyncStatus = (typeof SYNC_STATUSES)[number];
 export type LinkOrigin = (typeof LINK_ORIGINS)[number];
 export type HoldCode = (typeof HOLD_CODES)[number];
 export type LogAction = (typeof LOG_ACTIONS)[number];
+
+/** A link made in mock mode carries this origin and a work-order number with this prefix. */
+export const MOCK_ORIGIN: LinkOrigin = 'MOCK';
+export const MOCK_WONUM_PREFIX = 'MOCK-';
 
 /** One plain sentence per hold, shown to staff. */
 export const HOLD_REASON: Record<HoldCode, string> = {
@@ -30,6 +36,8 @@ export const HOLD_REASON: Record<HoldCode, string> = {
   JOB_MISSING: 'The workshop job could not be found.',
   GATEWAY_NOT_CONFIGURED: 'The connection to Maximo is not switched on yet, so nothing can be sent.',
   MOCK_LINK: 'This link was made in test mode and does not exist in Maximo.',
+  LIVE_LINK: 'This job already has a real Maximo work order and this server is in mock mode, so nothing was sent.',
+  JOB_CANCELLED: 'The workshop job was cancelled, so no work order was created.',
 };
 
 export interface WorkOrderRef {

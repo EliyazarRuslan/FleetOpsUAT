@@ -6,7 +6,7 @@ import type { sql as SqlNs } from '@/lib/db';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { HELD_RECHECK_MIN, retryDelayMinutes } from '@/lib/maximo/backoff';
 import {
-  HOLD_CODES, TERMINAL_WO_STATUSES,
+  HOLD_CODES, MOCK_ORIGIN, MOCK_WONUM_PREFIX, TERMINAL_WO_STATUSES,
   type HoldCode, type LinkOrigin, type LogAction, type SyncStatus, type WorkOrderRef, type WorkOrderStatus,
 } from '@/lib/maximo/types';
 import { inWriteTransaction } from '../vendorPortal/txn';
@@ -250,14 +250,22 @@ export async function requestRetry(workshopJobId: string, actorUserId: number): 
   }, 'maximo requestRetry');
 }
 
-export async function listOpenWorkOrders(limit: number): Promise<WorkOrderRef[]> {
+/** Mock mode reads only mock links and live mode only real ones, so neither mode overwrites the other's status. */
+const MOCK_LINK_ONLY = 'AND origin = @mockOrigin AND wonum LIKE @mockPattern';
+const REAL_LINK_ONLY = 'AND (origin IS NULL OR origin <> @mockOrigin) AND wonum NOT LIKE @mockPattern';
+
+export async function listOpenWorkOrders(limit: number, mode: 'mock' | 'live'): Promise<WorkOrderRef[]> {
   const pool = await getReadPool();
-  const req = pool.request().input('limit', sql.Int, limit);
+  const req = pool.request()
+    .input('limit', sql.Int, limit)
+    .input('mockOrigin', sql.VarChar(10), MOCK_ORIGIN)
+    .input('mockPattern', sql.NVarChar(30), `${MOCK_WONUM_PREFIX}%`);
   TERMINAL_WO_STATUSES.forEach((status, i) => req.input(`t${i}`, sql.NVarChar(20), status));
   const placeholders = TERMINAL_WO_STATUSES.map((_, i) => `@t${i}`).join(', ');
   const r = await req.query<Row>(`
     SELECT TOP (@limit) wonum, siteid FROM fc_maximo_work_orders
     WHERE wonum IS NOT NULL AND siteid IS NOT NULL AND (mx_status IS NULL OR mx_status NOT IN (${placeholders}))
+      ${mode === 'mock' ? MOCK_LINK_ONLY : REAL_LINK_ONLY}
     ORDER BY mx_seen_at, workshop_job_id`);
   return r.recordset.map((row) => ({ wonum: String(row.wonum), siteid: String(row.siteid) }));
 }

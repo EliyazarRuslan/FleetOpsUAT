@@ -2,7 +2,9 @@
 import { HeldError, RejectedError } from '@/lib/maximo/errors';
 import { isExhausted, MAX_ATTEMPTS } from '@/lib/maximo/backoff';
 import { buildIntent } from '@/lib/maximo/intent';
-import type { HoldCode, JobSnapshot, MaximoAsset, WorkOrderRef } from '@/lib/maximo/types';
+import {
+  MOCK_ORIGIN, MOCK_WONUM_PREFIX, type HoldCode, type JobSnapshot, type MaximoAsset, type WorkOrderRef,
+} from '@/lib/maximo/types';
 import type { MaximoPorts } from './gateway';
 import type { LinkRow, markFailed, markHeld, markRetry, markSynced, saveLink } from './store';
 
@@ -30,10 +32,25 @@ export interface SyncDeps {
 
 type Synced = Extract<SyncOutcome, { kind: 'SYNCED' }>;
 
-const isMockLink = (row: LinkRow): boolean => row.origin === 'MOCK' || (row.wonum?.startsWith('MOCK-') ?? false);
+/** A job whose approved quotations are all known: signature and money are present. */
+type PricedJob = JobSnapshot & { sig: string; subtotal: string; total: string };
 
-async function createOrAdopt(row: LinkRow, job: JobSnapshot, deps: SyncDeps): Promise<Synced> {
+const isPriced = (job: JobSnapshot): job is PricedJob =>
+  job.approved.length > 0 && job.sig !== null && job.subtotal !== null && job.total !== null;
+
+const hasMockOrigin = (row: LinkRow): boolean => row.origin === MOCK_ORIGIN;
+const hasMockNumber = (row: LinkRow): boolean => row.wonum?.startsWith(MOCK_WONUM_PREFIX) ?? false;
+
+/** Live mode holds a link with either mock mark; mock mode touches only a link with both (spec §5.7). */
+function linkHold(row: LinkRow, mode: 'mock' | 'live'): HoldCode | null {
+  if (mode === 'live') return hasMockOrigin(row) || hasMockNumber(row) ? 'MOCK_LINK' : null;
+  if (row.wonum === null) return null;
+  return hasMockOrigin(row) && hasMockNumber(row) ? null : 'LIVE_LINK';
+}
+
+async function createOrAdopt(row: LinkRow, job: PricedJob, deps: SyncDeps): Promise<Synced> {
   const { ports, store, siteIds } = deps;
+  if (job.jobStatus.trim().toUpperCase() === 'CANCELLED') throw new HeldError('JOB_CANCELLED');
   if (job.existingWoNumber?.trim()) throw new HeldError('EXISTING_WO_NUMBER');
   if (!job.plate?.trim()) throw new HeldError('PLATE_MISSING');
   const asset: MaximoAsset = await ports.resolveAsset(job.plate);
@@ -41,7 +58,7 @@ async function createOrAdopt(row: LinkRow, job: JobSnapshot, deps: SyncDeps): Pr
   const mock = ports.gateway.mode === 'mock';
   const link = (ref: WorkOrderRef, origin: 'CREATED' | 'ADOPTED') => store.saveLink(row.workshopJobId, {
     wonum: ref.wonum, siteid: ref.siteid, assetnum: asset.assetnum,
-    origin: mock ? 'MOCK' : origin, backfillQuotations: deps.backfillQuotations,
+    origin: mock ? MOCK_ORIGIN : origin, backfillQuotations: deps.backfillQuotations,
   });
 
   const found = await ports.gateway.findWorkOrder(job.workshopJobId, siteIds);
@@ -75,8 +92,9 @@ async function mapError(error: unknown, row: LinkRow, store: SyncStore): Promise
 async function run(row: LinkRow, deps: SyncDeps): Promise<SyncOutcome> {
   const job = await deps.loadJob(row.workshopJobId);
   if (!job) throw new HeldError('JOB_MISSING');
-  if (job.approved.length === 0 || job.sig === null) throw new HeldError('NO_APPROVED_QUOTATION');
-  if (isMockLink(row) && deps.ports.gateway.mode === 'live') throw new HeldError('MOCK_LINK');
+  if (!isPriced(job)) throw new HeldError('NO_APPROVED_QUOTATION');
+  const hold = linkHold(row, deps.ports.gateway.mode);
+  if (hold) throw new HeldError(hold);
 
   let result: Synced;
   if (row.wonum === null) {
@@ -91,7 +109,7 @@ async function run(row: LinkRow, deps: SyncDeps): Promise<SyncOutcome> {
     result = { kind: 'SYNCED', action: 'UPDATE', wonum: row.wonum };
   }
   await deps.store.markSynced(row.workshopJobId, {
-    sig: job.sig, subtotal: job.subtotal ?? '', total: job.total ?? '', action: result.action, wonum: result.wonum,
+    sig: job.sig, subtotal: job.subtotal, total: job.total, action: result.action, wonum: result.wonum,
   });
   return result;
 }

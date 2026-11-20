@@ -1,7 +1,7 @@
 // In-memory Maximo for MAXIMO_SYNC_MODE=mock and tests. Nothing here leaves the process.
 import { randomBytes } from 'node:crypto';
-import { HeldError } from '@/lib/maximo/errors';
-import type { MaximoAsset, WorkOrderIntent, WorkOrderRef, WorkOrderStatus } from '@/lib/maximo/types';
+import { HeldError, RejectedError } from '@/lib/maximo/errors';
+import { MOCK_WONUM_PREFIX, type MaximoAsset, type WorkOrderIntent, type WorkOrderRef, type WorkOrderStatus } from '@/lib/maximo/types';
 import { normalizeVehiclePlate } from '@/lib/vehiclePlate';
 import type { AssetResolver, MaximoGateway } from './gateway';
 
@@ -48,8 +48,9 @@ export function createMockGateway(): MockGateway {
     },
     async createWorkOrder(intent) {
       checkFailure('create');
+      if (store.has(intent.externalRefId)) throw new RejectedError('Mock: a work order already exists for this job');
       const ref: WorkOrderRef = {
-        wonum: `MOCK-${randomBytes(4).toString('hex').toUpperCase()}`,
+        wonum: `${MOCK_WONUM_PREFIX}${randomBytes(4).toString('hex').toUpperCase()}`,
         siteid: intent.siteid,
       };
       store.set(intent.externalRefId, { ref, intent, status: INITIAL_STATUS });

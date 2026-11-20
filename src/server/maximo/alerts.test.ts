@@ -72,8 +72,11 @@ describe('alertForOutcome', () => {
     expect(text).toContain('Maximo said no');
     expect(text).toContain('WJ-1');
   });
+  it('no per-job alert for the gateway being switched off (system-wide; the hourly check lists it)', () => {
+    expect(alertForOutcome(row, { kind: 'HELD', code: 'GATEWAY_NOT_CONFIGURED', message: 'm', firstAlert: true }, job)).toBeNull();
+  });
   it('never exposes a hold-code identifier', () => {
-    for (const code of HOLD_CODES) {
+    for (const code of HOLD_CODES.filter((c) => c !== 'GATEWAY_NOT_CONFIGURED')) {
       const a = alertForOutcome(row, { kind: 'HELD', code, message: code, firstAlert: true }, job)!;
       const all = [a.subject, ...a.lines].join('\n');
       for (const c of HOLD_CODES) expect(all).not.toContain(c);
@@ -99,6 +102,11 @@ describe('alertOutcome', () => {
     m.loadJob.mockResolvedValue(null);
     await alertOutcome(row, failed);
     expect(m.sendMail).toHaveBeenCalledTimes(1);
+  });
+  it('gateway not configured: no job load, no mail', async () => {
+    await alertOutcome(row, { kind: 'HELD', code: 'GATEWAY_NOT_CONFIGURED', message: 'm', firstAlert: true });
+    expect(m.loadJob).not.toHaveBeenCalled();
+    expect(m.sendMail).not.toHaveBeenCalled();
   });
   it('nothing to send for SYNCED', async () => {
     await alertOutcome(row, { kind: 'SYNCED', action: 'CREATE', wonum: 'W' });

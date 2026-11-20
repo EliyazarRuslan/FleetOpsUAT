@@ -43,6 +43,8 @@ export function alertForOutcome(
   row: LinkRow, outcome: SyncOutcome, job?: AlertJob | null,
 ): { subject: string; lines: string[] } | null {
   const wo = row.wonum ? ` (work order ${row.wonum})` : '';
+  // System-wide, not about this job: in live mode before M2 every job holds with it. The hourly check lists them.
+  if (outcome.kind === 'HELD' && outcome.code === 'GATEWAY_NOT_CONFIGURED') return null;
   if (outcome.kind === 'HELD') {
     return {
       subject: `${ALERT_SUBJECT_PREFIX} a work order is on hold`,
@@ -67,6 +69,7 @@ export function alertForOutcome(
 }
 
 export async function alertOutcome(row: LinkRow, outcome: SyncOutcome): Promise<void> {
+  if (!alertForOutcome(row, outcome)) return;
   try {
     let job: AlertJob | null = null;
     try {

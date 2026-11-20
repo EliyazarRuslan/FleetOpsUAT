@@ -23,7 +23,7 @@ export async function runMaximoStatusPoll(): Promise<StatusPollResult> {
   let failure: unknown = null;
   try {
     if (!(await hasMaximoSyncSchema(await getReadPool()))) return { skipped: 'no-schema', read: 0, changed: 0 };
-    const refs = await listOpenWorkOrders(OPEN_LIMIT);
+    const refs = await listOpenWorkOrders(OPEN_LIMIT, mode);
     if (refs.length > 0) {
       const statuses = await maximoPorts(mode).gateway.readStatuses(refs);
       read = statuses.length;

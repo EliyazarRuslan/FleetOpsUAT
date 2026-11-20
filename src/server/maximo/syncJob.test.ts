@@ -116,17 +116,35 @@ describe('syncJob', () => {
 
   it('updates the same work order when the signature changed', async () => {
     const s = setup();
-    const out = await syncJob(row({ wonum: 'WO-9', siteid: 'GBE', assetnum: 'A-1', origin: 'CREATED' }), s.deps);
-    expect(out).toEqual({ kind: 'SYNCED', action: 'UPDATE', wonum: 'WO-9' });
-    expect(s.spies.update).toHaveBeenCalledWith({ wonum: 'WO-9', siteid: 'GBE' }, expect.objectContaining({ assetnum: 'A-1' }));
+    const out = await syncJob(row({ wonum: 'MOCK-0000ABCD', siteid: 'GBE', assetnum: 'A-1', origin: 'MOCK' }), s.deps);
+    expect(out).toEqual({ kind: 'SYNCED', action: 'UPDATE', wonum: 'MOCK-0000ABCD' });
+    expect(s.spies.update).toHaveBeenCalledWith({ wonum: 'MOCK-0000ABCD', siteid: 'GBE' }, expect.objectContaining({ assetnum: 'A-1' }));
     expect(s.resolveAsset).not.toHaveBeenCalled();
     expect(s.spies.find).not.toHaveBeenCalled();
     expect(s.store.saveLink).not.toHaveBeenCalled();
   });
 
+  it('updates a real link in live mode', async () => {
+    const s = setup({ mode: 'live' });
+    const out = await syncJob(row({ wonum: 'WO-9', siteid: 'GBE', assetnum: 'A-1', origin: 'CREATED' }), s.deps);
+    expect(out).toEqual({ kind: 'SYNCED', action: 'UPDATE', wonum: 'WO-9' });
+    expect(s.spies.update).toHaveBeenCalledWith({ wonum: 'WO-9', siteid: 'GBE' }, expect.objectContaining({ assetnum: 'A-1' }));
+  });
+
+  it('a job that already has a work order is updated whatever its status', async () => {
+    const s = setup({ job: job({ jobStatus: 'CANCELLED' }) });
+    const out = await syncJob(row({ wonum: 'MOCK-0000ABCD', siteid: 'GBE', assetnum: 'A-1', origin: 'MOCK' }), s.deps);
+    expect(out).toMatchObject({ kind: 'SYNCED', action: 'UPDATE' });
+  });
+
+  it('a completed job with no work order is still created', async () => {
+    const s = setup({ job: job({ jobStatus: 'COMPLETED' }) });
+    expect(await syncJob(row(), s.deps)).toMatchObject({ kind: 'SYNCED', action: 'CREATE' });
+  });
+
   it('fails an incomplete link without calling Maximo', async () => {
     const s = setup();
-    const out = await syncJob(row({ wonum: 'WO-9', siteid: null, assetnum: null }), s.deps);
+    const out = await syncJob(row({ wonum: 'MOCK-0000ABCD', origin: 'MOCK', siteid: null, assetnum: null }), s.deps);
     expect(out).toMatchObject({ kind: 'FAILED', firstAlert: true });
     expect(s.store.markFailed).toHaveBeenCalledWith('job-1', 'Link is incomplete: work order number without site or asset', 'sig-1');
     noGatewayCall(s);
@@ -172,6 +190,26 @@ describe('syncJob', () => {
       noGatewayCall(s);
     });
 
+    it('a cancelled job with no work order yet: no asset lookup, no gateway call', async () => {
+      const s = setup({ job: job({ jobStatus: 'CANCELLED' }) });
+      const out = await syncJob(row(), s.deps);
+      expect(out).toMatchObject({ kind: 'HELD', code: 'JOB_CANCELLED' });
+      expect(s.store.markHeld).toHaveBeenCalledWith('job-1', 'JOB_CANCELLED', expect.any(String));
+      noGatewayCall(s);
+      expect(s.resolveAsset).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['subtotal', { subtotal: null }],
+      ['total', { total: null }],
+    ])('approved rows with a null %s are treated as no approved quotation', async (_n, over) => {
+      const s = setup({ job: job(over) });
+      const out = await syncJob(row(), s.deps);
+      expect(out).toMatchObject({ kind: 'HELD', code: 'NO_APPROVED_QUOTATION' });
+      noGatewayCall(s);
+      expect(s.store.markSynced).not.toHaveBeenCalled();
+    });
+
     it('null plate', async () => {
       const s = setup({ job: job({ plate: null }) });
       const out = await syncJob(row(), s.deps);
@@ -181,10 +219,27 @@ describe('syncJob', () => {
     });
   });
 
+  describe('mock mode', () => {
+    it.each([
+      ['origin CREATED', row({ origin: 'CREATED', wonum: 'WO-1', siteid: 'GBE', assetnum: 'A' })],
+      ['origin ADOPTED', row({ origin: 'ADOPTED', wonum: 'WO-1', siteid: 'GBE', assetnum: 'A' })],
+      ['origin MOCK but a real-looking number', row({ origin: 'MOCK', wonum: 'WO-1', siteid: 'GBE', assetnum: 'A' })],
+      ['a MOCK- number without origin MOCK', row({ origin: null, wonum: 'MOCK-1A2B3C4D', siteid: 'GBE', assetnum: 'A' })],
+    ])('never touches a real link (%s)', async (_n, link) => {
+      const s = setup();
+      const out = await syncJob(link, s.deps);
+      expect(out).toMatchObject({ kind: 'HELD', code: 'LIVE_LINK' });
+      expect(s.store.markHeld).toHaveBeenCalledWith('job-1', 'LIVE_LINK', expect.any(String));
+      noGatewayCall(s);
+      expect(s.store.markSynced).not.toHaveBeenCalled();
+    });
+  });
+
   describe('live mode', () => {
     it.each([
       ['origin MOCK', row({ origin: 'MOCK', wonum: 'WO-1', siteid: 'GBE', assetnum: 'A' })],
       ['MOCK- wonum', row({ origin: 'ADOPTED', wonum: 'MOCK-1A2B3C4D', siteid: 'GBE', assetnum: 'A' })],
+      ['origin MOCK with no number', row({ origin: 'MOCK' })],
     ])('holds a mock link (%s)', async (_n, link) => {
       const s = setup({ mode: 'live' });
       const out = await syncJob(link, s.deps);

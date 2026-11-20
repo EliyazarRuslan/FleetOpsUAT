@@ -320,12 +320,27 @@ describe('requestRetry', () => {
 describe('listOpenWorkOrders', () => {
   it('reads never-seen first with the terminal statuses bound', async () => {
     on(/FROM fc_maximo_work_orders/, [{ wonum: 'W1', siteid: 'GBE' }]);
-    expect(await listOpenWorkOrders(25)).toEqual([{ wonum: 'W1', siteid: 'GBE' }]);
+    expect(await listOpenWorkOrders(25, 'live')).toEqual([{ wonum: 'W1', siteid: 'GBE' }]);
     const c = m.calls[0];
     expect(c.via).toBe('read');
     expect(c.sql).toContain('ORDER BY mx_seen_at, workshop_job_id');
     expect(c.sql).toContain('NOT IN (@t0, @t1)');
     expect(c.inputs).toMatchObject({ limit: 25, t0: 'CLOSE', t1: 'CAN' });
+  });
+
+  it('mock mode reads only mock links', async () => {
+    await listOpenWorkOrders(25, 'mock');
+    const c = m.calls[0];
+    expect(c.sql).toContain('AND origin = @mockOrigin AND wonum LIKE @mockPattern');
+    expect(c.sql).not.toContain('NOT LIKE');
+    expect(c.inputs).toMatchObject({ mockOrigin: 'MOCK', mockPattern: 'MOCK-%' });
+  });
+
+  it('live mode never reads a mock link', async () => {
+    await listOpenWorkOrders(25, 'live');
+    const c = m.calls[0];
+    expect(c.sql).toContain('AND (origin IS NULL OR origin <> @mockOrigin) AND wonum NOT LIKE @mockPattern');
+    expect(c.inputs).toMatchObject({ mockOrigin: 'MOCK', mockPattern: 'MOCK-%' });
   });
 });
 

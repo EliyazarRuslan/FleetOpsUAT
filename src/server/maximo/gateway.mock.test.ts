@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HeldError } from '@/lib/maximo/errors';
+import { HeldError, RejectedError } from '@/lib/maximo/errors';
 import type { WorkOrderIntent } from '@/lib/maximo/types';
 import { createMockGateway, mockResolveAsset } from './gateway.mock';
 
@@ -34,6 +34,16 @@ describe('mock gateway', () => {
     const a = await gw.createWorkOrder(intent('J1'));
     const b = await gw.createWorkOrder(intent('J2'));
     expect(a.wonum).not.toBe(b.wonum);
+  });
+
+  it('a second create for the same job is rejected loudly and keeps the first work order', async () => {
+    const gw = createMockGateway();
+    const first = await gw.createWorkOrder(intent('J1'));
+    const err = await gw.createWorkOrder(intent('J1')).catch((e) => e);
+    expect(err).toBeInstanceOf(RejectedError);
+    expect(err.message).toBe('Mock: a work order already exists for this job');
+    expect(gw.workOrders().size).toBe(1);
+    expect(await gw.findWorkOrder('J1', ['GBE'])).toEqual(first);
   });
 
   it('failNext rejects once then works', async () => {

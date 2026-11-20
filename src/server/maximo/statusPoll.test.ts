@@ -60,7 +60,7 @@ describe('runMaximoStatusPoll', () => {
     m.saveStatuses.mockResolvedValue(1);
     const r = await runMaximoStatusPoll();
     expect(m.ports).toHaveBeenCalledWith('live');
-    expect(m.listOpen).toHaveBeenCalledWith(1000);
+    expect(m.listOpen).toHaveBeenCalledWith(1000, 'live');
     expect(m.readStatuses).toHaveBeenCalledWith(refs);
     expect(m.saveStatuses).toHaveBeenCalledWith(list);
     expect(r).toEqual({ skipped: null, read: 1, changed: 1 });
@@ -71,6 +71,7 @@ describe('runMaximoStatusPoll', () => {
     m.mode.mockReturnValue('mock');
     await runMaximoStatusPoll();
     expect(m.ports).toHaveBeenCalledWith('mock');
+    expect(m.listOpen).toHaveBeenCalledWith(1000, 'mock');
   });
 
   it('no open work orders: no gateway call, OK with count 0', async () => {
