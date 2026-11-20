@@ -82,11 +82,11 @@ export async function findStaleJobs(opts: {
               GROUP BY q.workshop_job_id) a
         FULL OUTER JOIN fc_maximo_work_orders mw ON mw.workshop_job_id COLLATE DATABASE_DEFAULT = a.workshop_job_id
       ) j
-      LEFT JOIN workshop_jobs wj ON wj.id = j.workshop_job_id
+      LEFT JOIN workshop_jobs wj ON wj.id = j.workshop_job_id COLLATE DATABASE_DEFAULT
       WHERE ISNULL(j.desired_sig, '') <> ISNULL(j.sig, '')
         AND (j.tracked = 1
              OR (@startAt IS NOT NULL AND j.last_approved >= CAST(@startAt AS DATETIME2)
-                 AND (@pilotAll = 1 OR wj.vendor_id IN (SELECT value FROM OPENJSON(@pilotIds)))))
+                 AND (@pilotAll = 1 OR wj.vendor_id COLLATE DATABASE_DEFAULT IN (SELECT value FROM OPENJSON(@pilotIds)))))
       ORDER BY j.workshop_job_id`);
   return r.recordset.map((row) => ({ workshopJobId: String(row.workshop_job_id), sig: str(row.sig) }));
 }
@@ -194,7 +194,7 @@ export async function markRetry(workshopJobId: string, attempts: number, message
       .input('id', sql.NVarChar(100), workshopJobId)
       .input('delay', sql.Int, retryDelayMinutes(attempts))
       .input('msg', sql.NVarChar(MSG_MAX), msg)
-      .query(`UPDATE fc_maximo_work_orders SET sync_status = 'PENDING', last_error = @msg,
+      .query(`UPDATE fc_maximo_work_orders SET sync_status = 'PENDING', hold_code = NULL, last_error = @msg,
                 next_attempt_at = DATEADD(MINUTE, @delay, GETDATE()), locked_until = NULL, updated_at = GETDATE()
               WHERE workshop_job_id = @id`);
     await writeLog(tx, workshopJobId, 'RETRY', { detail: msg });

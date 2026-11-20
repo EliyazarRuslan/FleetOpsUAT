@@ -90,6 +90,8 @@ describe('findStaleJobs', () => {
     expect(q).toContain(approvedSignatureSql('group'));
     expect(q).toContain("ISNULL(j.desired_sig, '') <> ISNULL(j.sig, '')");
     expect(q).toContain('COLLATE DATABASE_DEFAULT');
+    expect(q).toContain('ON wj.id = j.workshop_job_id COLLATE DATABASE_DEFAULT');
+    expect(q).toContain('wj.vendor_id COLLATE DATABASE_DEFAULT IN (SELECT');
   });
 
   it('returns the signature exactly as the database gave it', async () => {
@@ -216,6 +218,8 @@ describe('markRetry', () => {
     const upd = by('tx')[0];
     expect(upd.inputs.delay).toBe(15);
     expect(upd.sql).toContain("sync_status = 'PENDING'");
+    expect(upd.sql).toContain('hold_code = NULL');
+    expect(upd.sql).not.toContain('alerted_at');
     expect(by('tx')[1].inputs.action).toBe('RETRY');
   });
 });
