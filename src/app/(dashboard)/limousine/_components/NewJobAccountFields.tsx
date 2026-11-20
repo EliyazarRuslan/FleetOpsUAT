@@ -150,6 +150,8 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
     return {
       driver: f?.driver ?? '',
       car: f?.car ?? '',
+      startMileage: f?.startMileage ?? '',
+      endMileage: f?.endMileage ?? '',
       model: farmOut ? '' : f?.vehicleType ?? '',
       carType: farmOut ? f?.vehicleType ?? '' : '',
     };
@@ -280,6 +282,8 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
       assignmentType,
       driver: assignmentDetails.driver,
       car: assignmentDetails.car,
+      startMileage: assignmentDetails.startMileage,
+      endMileage: assignmentDetails.endMileage,
       subcon: linkedSubcon ? { id: linkedSubcon.id, name: linkedSubcon.name } : null,
       vehicleType: assignmentType === 'IN_HOUSE' ? assignmentDetails.model : assignmentDetails.carType,
     });
@@ -825,6 +829,18 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
               <OptionPickerField kind="DRIVER" label="Driver" required={false} value={assignmentDetails.driver} onChange={(driver) => setAssignmentDetails((current) => ({ ...current, driver }))} />
               <OptionPickerField kind="VEHICLE" label="Car" required={false} value={assignmentDetails.car} onChange={(car) => setAssignmentDetails((current) => ({ ...current, car, model: vehicleTypeOfCar(car) ?? current.model }))} />
               <OptionPickerField kind="VEHICLE_TYPE" label="Vehicle Type" required={false} value={assignmentDetails.model} onChange={(model) => setAssignmentDetails((current) => ({ ...current, model }))} />
+            </div>
+            {/* Odometer readings — whole numbers only (non-digits are dropped as typed); half the width each. */}
+            <div className="grid grid-cols-2 gap-3">
+              {([['startMileage', 'Starting Mileage'], ['endMileage', 'End Mileage']] as const).map(([key, label]) => (
+                <div key={key} className="flex flex-col gap-1.5">
+                  <label htmlFor={`lj-${key}`} className="label-th !text-2xs">{label}</label>
+                  <input id={`lj-${key}`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={7}
+                    value={assignmentDetails[key]}
+                    onChange={(event) => { const value = event.target.value.replace(/\D/g, '').slice(0, 7); setAssignmentDetails((current) => ({ ...current, [key]: value })); }}
+                    className="dashboard-control h-8 w-full rounded-lg border border-neutral-200 bg-white px-2 !text-xs text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1" />
+                </div>
+              ))}
             </div>
           </div>
         ) : (

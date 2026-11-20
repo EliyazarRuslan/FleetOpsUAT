@@ -10,7 +10,7 @@ import {
   composeBookingNotes, formatJobCodeLine, GUEST_NAME_MAX, GUEST_PHONE_RE, JOB_TYPES, jobCodeOf, MAX_STOPS_PER_LEG,
   minutesBetween, OPTION_NAME_MAX, PICKUP_TIME_RE, SERVICE_TYPES, VEHICLE_NAME_MAX, transferDropoffDate,
 } from '@/lib/limousineTrip';
-import { additionalItemsShape, limousineHeaderLines, loadEditableLimousineJob, malaysiaDestinationSchema, malaysiaRuleError, optionName, tripStopSchema } from '@/server/limousineJobs';
+import { additionalItemsShape, limousineHeaderLines, loadEditableLimousineJob, malaysiaDestinationSchema, malaysiaRuleError, mileageRuleError, mileageShape, optionName, tripStopSchema } from '@/server/limousineJobs';
 
 const TRANSITIONS: Record<string, string[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
@@ -184,6 +184,8 @@ const editSchema = z.object({
   malaysiaDestination: malaysiaDestinationSchema.optional(),
   // Additional items — booster / baby seats, outside-city-area pickup/dropoff.
   ...additionalItemsShape,
+  // In-House start / end mileage (whole numbers).
+  ...mileageShape,
   pickups: z.array(tripStopSchema).min(1).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} pickups`),
   // Empty for a Disposal (no dropoff location); a Transfer needs at least one.
   dropoffs: z.array(tripStopSchema).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} dropoffs`),
@@ -200,7 +202,7 @@ const editSchema = z.object({
   (b) => !b.dropoffTime || b.serviceType !== 'TRANSFER' || Boolean(b.pickupDate && b.pickupTime),
   { message: 'Transfer dropoff time needs a pickup date and time' },
 ).superRefine((b, ctx) => {
-  const error = malaysiaRuleError(b);
+  const error = malaysiaRuleError(b) ?? mileageRuleError(b);
   if (error) ctx.addIssue({ code: 'custom', message: error });
 });
 

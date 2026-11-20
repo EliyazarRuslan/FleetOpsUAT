@@ -392,4 +392,19 @@ describe('NewJobAccountFields', () => {
     expect(container.querySelector('section[aria-labelledby="lj-account-details-heading"]')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Route Information' })).toBeNull();
   });
+  it('shows Starting / End Mileage under In-House Details only, accepting whole numbers', async () => {
+    const onChange = vi.fn();
+    render(<NewJobAccountFields onChange={onChange} />);
+    const start = screen.getByLabelText('Starting Mileage') as HTMLInputElement;
+    fireEvent.change(start, { target: { value: '12a3.45' } });
+    expect(start.value).toBe('12345');
+    fireEvent.change(screen.getByLabelText('End Mileage'), { target: { value: '12410' } });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ startMileage: '12345', endMileage: '12410' })));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Farm-Out' }));
+    expect(screen.queryByLabelText('Starting Mileage')).toBeNull();
+    expect(screen.queryByLabelText('End Mileage')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'In-House' }));
+    expect((screen.getByLabelText('Starting Mileage') as HTMLInputElement).value).toBe('12345');
+  });
 });

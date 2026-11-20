@@ -153,3 +153,43 @@ describe('newJobFromSaved (Edit Details)', () => {
     });
   });
 });
+
+describe('In-House mileage', () => {
+  const transfer = { serviceType: 'Transfer' as const, steps: [step({ description: 'MBS' }), step({ type: 'Drop-off', description: 'Changi', dropoffTime: '1000' })] };
+  const build = (over: Partial<NewJobAccount>) => buildNewJob(account(over), transfer, noAdditionalItems);
+
+  it('sends whole-number start / end mileage for an In-House job, and stores them in the notes header', () => {
+    const result = build({ assignmentType: 'IN_HOUSE', driver: 'Ali', car: 'SNZ1071K', startMileage: '12345', endMileage: '12410' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.body).toMatchObject({ jobType: 'IN_HOUSE', startMileage: 12345, endMileage: 12410 });
+    const notes = composeBookingNotes(limousineHeaderLines(result.body as Parameters<typeof limousineHeaderLines>[0]), 'Free text');
+    expect(notes).toContain('Start mileage: 12345\nEnd mileage: 12410');
+    const parsed = parseLimousineNotes(notes);
+    expect([parsed.startMileage, parsed.endMileage, parsed.notes]).toEqual([12345, 12410, 'Free text']);
+  });
+
+  it('leaves blank readings out, and ignores mileage on a Farm-Out job', () => {
+    const blank = build({ startMileage: '', endMileage: '' });
+    expect(blank.ok && ('startMileage' in blank.body || 'endMileage' in blank.body)).toBe(false);
+    const farmOut = build({ assignmentType: 'FARM_OUT', subcon: { id: 's', name: 'Top Limo' }, startMileage: '100', endMileage: '50' });
+    expect(farmOut.ok).toBe(true);
+    if (farmOut.ok) expect(farmOut.body).not.toHaveProperty('startMileage');
+  });
+
+  it('rejects non-integers and an end below the start', () => {
+    const decimal = build({ startMileage: '12.5' });
+    expect(decimal.ok ? [] : decimal.errors).toContain('Starting mileage must be a whole number.');
+    const backwards = build({ startMileage: '500', endMileage: '499' });
+    expect(backwards.ok ? [] : backwards.errors).toContain('End mileage cannot be less than the starting mileage.');
+  });
+
+  it('reads saved mileage back into Edit Details', () => {
+    const notes = composeBookingNotes(limousineHeaderLines({
+      serviceType: 'TRANSFER', pickupTime: '09:00', pickups: [{ locationType: 'NON_AIRPORT', detail: 'MBS' }], dropoffs: [{ locationType: 'NON_AIRPORT', detail: 'Changi' }],
+      jobType: 'IN_HOUSE', driverName: 'Ali', vehicleName: 'SNZ1071K', vehicleType: 'AVF/D9', startMileage: 0, endMileage: 88,
+    }), undefined);
+    const saved = newJobFromSaved(parseLimousineNotes(notes), '2026-11-20', null);
+    expect([saved.account.startMileage, saved.account.endMileage]).toEqual(['0', '88']);
+  });
+});

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
 import {
   FLIGHT_NO_RE, PEAK_EVENT_LINE, formatAdditionalItemLines, MAX_CHILD_SEATS, formatDropoffTimeLine, formatMalaysiaLine, type MalaysiaDestination, formatGuestLines, formatJobTypeLines, formatPickupTimeLine, formatServiceTypeLine, formatStopLines,
-  TERMINAL_MAX, TRIP_DETAIL_MAX, LOCATION_TYPES, MALAYSIA_DESTINATIONS, MALAYSIA_VEHICLE_TYPES, isMalaysiaVehicleType, isAutoCompleteDue, tripLinesOf, type JobType, type ServiceType, type TripStop,
+  MAX_MILEAGE, TERMINAL_MAX, TRIP_DETAIL_MAX, LOCATION_TYPES, MALAYSIA_DESTINATIONS, MALAYSIA_VEHICLE_TYPES, isMalaysiaVehicleType, isAutoCompleteDue, tripLinesOf, type JobType, type ServiceType, type TripStop,
 } from '@/lib/limousineTrip';
 
 const FLIGHT_NO_PATTERN = FLIGHT_NO_RE.source.replace(/^\^|\$$/g, '');
@@ -31,6 +31,18 @@ export const additionalItemsShape = {
   // Peak Event Period (any service type).
   peakEvent: z.boolean().optional(),
 };
+
+/** In-House start / end mileage (create + edit): whole numbers; the end isn't
+ *  below the start. Ignored unless the job type is In house. */
+export const mileageShape = {
+  startMileage: z.number().int('Mileage must be a whole number').min(0).max(MAX_MILEAGE, `Mileage is at most ${MAX_MILEAGE}`).optional(),
+  endMileage: z.number().int('Mileage must be a whole number').min(0).max(MAX_MILEAGE, `Mileage is at most ${MAX_MILEAGE}`).optional(),
+};
+export function mileageRuleError(b: { startMileage?: number; endMileage?: number }): string | null {
+  return b.startMileage != null && b.endMileage != null && b.endMileage < b.startMileage
+    ? 'End mileage cannot be less than the starting mileage'
+    : null;
+}
 
 /** Malaysia Disposal rules (create + edit): Disposal only, and a V-Class /
  *  13-Seater vehicle type when one is set. */
@@ -66,6 +78,9 @@ export interface LimousineHeaderFields {
   vehicleName?: string;
   sourceName?: string;
   vehicleType?: string;
+  /** In-House odometer readings. */
+  startMileage?: number;
+  endMileage?: number;
   /** Written for Disposal jobs that have a job type. */
   chauffeurOnly?: boolean;
   /** Disposal only — a Malaysia Disposal's destination. */

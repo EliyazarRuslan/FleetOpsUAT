@@ -168,7 +168,7 @@ describe('parseLimousineNotes', () => {
       pickups: [{ locationType: 'AIRPORT', detail: 'SIN · T3 · SQ321' }],
       dropoffs: [{ locationType: 'NON_AIRPORT', detail: 'A' }, { locationType: 'NON_AIRPORT', detail: 'B' }],
       guestName: 'Jane Tan', guestPhone: '+6591234567',
-      jobType: 'IN_HOUSE', driverName: 'Ali', vehicleName: 'SBA1234A', sourceName: '', vehicleType: 'Alphard', chauffeurOnly: null, malaysiaDestination: null, items: { boosterSeats: 0, babySeats: 0, outsideCity: false }, peakEvent: false,
+      jobType: 'IN_HOUSE', driverName: 'Ali', vehicleName: 'SBA1234A', sourceName: '', vehicleType: 'Alphard', startMileage: null, endMileage: null, chauffeurOnly: null, malaysiaDestination: null, items: { boosterSeats: 0, babySeats: 0, outsideCity: false }, peakEvent: false,
       notes: 'VIP guest\nsecond line',
     });
   });

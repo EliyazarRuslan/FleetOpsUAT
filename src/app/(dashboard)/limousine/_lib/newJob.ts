@@ -2,7 +2,7 @@
  *  and the facts the fare / subcon cost are priced from. Pure, so it is tested
  *  on its own and the form, estimate and create all read the same mapping. */
 import {
-  GUEST_PHONE_RE, hhmmToTime, isJobTypeComplete, MAX_STOPS_PER_LEG, minutesBetween, normalizeFlightNo, TRIP_DETAIL_MAX,
+  GUEST_PHONE_RE, hhmmToTime, isJobTypeComplete, MAX_MILEAGE, MAX_STOPS_PER_LEG, minutesBetween, normalizeFlightNo, TRIP_DETAIL_MAX,
   transferDropoffDate, VEHICLE_NAME_MAX, type AdditionalItems, type JobType, type MalaysiaDestination, type ParsedLimousineJob,
   type ServiceType, type TripStop,
 } from '@/lib/limousineTrip';
@@ -62,6 +62,9 @@ export interface NewJobAccount {
   assignmentType: 'IN_HOUSE' | 'FARM_OUT';
   driver: string;
   car: string;
+  /** In-House odometer readings, as typed (digits; '' = not recorded). */
+  startMileage: string;
+  endMileage: string;
   subcon: { id: string; name: string } | null;
   vehicleType: string;
 }
@@ -75,6 +78,8 @@ export const emptyNewJobAccount = (): NewJobAccount => ({
   assignmentType: 'IN_HOUSE',
   driver: '',
   car: '',
+  startMileage: '',
+  endMileage: '',
   subcon: null,
   vehicleType: '',
 });
@@ -94,6 +99,23 @@ export function jobTypeOf(a: NewJobAccount): { jobType: JobType; driverName: str
   return a.assignmentType === 'IN_HOUSE'
     ? { jobType: 'IN_HOUSE', driverName: a.driver.trim(), vehicleName: a.car.trim(), sourceName: '', vehicleType: a.vehicleType.trim() }
     : { jobType: 'OUTSOURCE', driverName: '', vehicleName: '', sourceName: a.subcon?.name ?? '', vehicleType: a.vehicleType.trim() };
+}
+
+/** In-House start / end mileage as whole numbers (blank = not recorded), or why they're invalid. */
+export function mileageOf(a: Pick<NewJobAccount, 'startMileage' | 'endMileage'>): { startMileage?: number; endMileage?: number } | { error: string } {
+  const out: { startMileage?: number; endMileage?: number } = {};
+  for (const [key, label] of [['startMileage', 'Starting mileage'], ['endMileage', 'End mileage']] as const) {
+    const raw = a[key].trim();
+    if (!raw) continue;
+    if (!/^\d+$/.test(raw)) return { error: `${label} must be a whole number.` };
+    const n = Number(raw);
+    if (n > MAX_MILEAGE) return { error: `${label} is at most ${MAX_MILEAGE.toLocaleString('en-SG')}.` };
+    out[key] = n;
+  }
+  if (out.startMileage != null && out.endMileage != null && out.endMileage < out.startMileage) {
+    return { error: 'End mileage cannot be less than the starting mileage.' };
+  }
+  return out;
 }
 
 /** Status follows the Assignment panel: Assigned once every field of the chosen type is set. */
@@ -171,6 +193,8 @@ export function buildNewJob(a: NewJobAccount, route: NewJobRoute, items: Additio
   const guestPhone = a.passenger.phone.replace(/[\s-]/g, '');
   if (guestPhone && !GUEST_PHONE_RE.test(guestPhone)) errors.push('Passenger phone must contain 7 to 20 digits.');
   if (a.assignmentType === 'IN_HOUSE' && a.car.trim().length > VEHICLE_NAME_MAX) errors.push(`Car must be at most ${VEHICLE_NAME_MAX} characters.`);
+  const mileage = a.assignmentType === 'IN_HOUSE' ? mileageOf(a) : {};
+  if ('error' in mileage) errors.push(mileage.error);
   const notes = [notesOf(a, route.steps), extras.otherNotes?.trim() ?? ''].filter(Boolean).join('\n');
   if (notes.length > 2000) errors.push('Notes are too long — shorten the step notes.');
   if (errors.length || !a.account || !first || !pickupTime) return { ok: false, errors: errors.length ? errors : ['Check the route step times.'] };
@@ -196,6 +220,7 @@ export function buildNewJob(a: NewJobAccount, route: NewJobRoute, items: Additio
     dropoffs,
     jobType: jobType.jobType,
     ...filled,
+    ...('error' in mileage ? {} : mileage),
   };
   const fare: NewJobFare = {
     serviceType,
@@ -308,6 +333,7 @@ export function newJobFromSaved(p: ParsedLimousineJob, pickupDate: string, dropo
       bookedBy, passenger, poClientRef,
       assignmentType: p.jobType === 'OUTSOURCE' ? 'FARM_OUT' : 'IN_HOUSE',
       driver: p.driverName, car: p.vehicleName, subconName: p.sourceName, vehicleType: p.vehicleType,
+      startMileage: p.startMileage?.toString() ?? '', endMileage: p.endMileage?.toString() ?? '',
     },
     route: { serviceType: p.serviceType === 'DISPOSAL' ? 'Disposal' : 'Transfer', steps },
     extras: { peakEvent: p.peakEvent, malaysiaDestination: p.malaysiaDestination, otherNotes: other.join('\n') },

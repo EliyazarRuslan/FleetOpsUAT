@@ -12,11 +12,12 @@ import {
   lineCents, MAX_CHARGE_LINES, totalCents, type ChargeLine, type ChargeType,
 } from '@/lib/limousineCharges';
 import {
-  applyDiscount, CALCULATED_CHARGE_TYPES, calculateFare, centsToAmount,
+  CALCULATED_CHARGE_TYPES, centsToAmount,
   type FareInput, type FareLine, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
-  type AdditionalCharge, withAdditionalItems, calculateChauffeurFare, type ChauffeurRates, ADDITIONAL_CHARGE_CODES,
+  type AdditionalCharge, calculateChauffeurFare, type ChauffeurRates, ADDITIONAL_CHARGE_CODES,
 } from '@/lib/limousineRates';
-import { mergeAccountMasterAdditionalCharges, mergeAccountMasterChauffeurRates, mergeAccountMasterMalaysiaRates, mergeAccountMasterVehicleRates, type AccountMasterRatePeriod } from '@/lib/limousineAccountRates';
+import { mergeAccountMasterAdditionalCharges, mergeAccountMasterChauffeurRates, type AccountMasterRatePeriod } from '@/lib/limousineAccountRates';
+import { priceLimousineFare } from '@/lib/limousinePricing';
 import { noAdditionalItems } from '@/lib/limousineTrip';
 import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
 import { GENERAL_RATES_QUERY_KEY } from './GeneralRatesPanel';
@@ -161,8 +162,8 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
   const peakTag = fare?.peakEvent ? ' Peak Event' : '';
   const rateSource = chauffeur ? 'chauffeur rates' : malaysia ? `${fare?.vehicleType ?? ''}${peakTag} and Malaysia Disposal rates` : `${fare?.vehicleType ?? ''}${peakTag} rates`;
 
-  // The job priced against its Vehicle Type's matrix row (or why it can't be).
-  const baseCalc: FareResult | null = (() => {
+  // The job priced from its rates (or why it can't be).
+  const calc: FareResult | null = (() => {
     // A Chauffeur job: hourly bands from Rates → Chauffeur (+ Entering Malaysia).
     if (chauffeur) {
       if (masterRates.isError) return { ok: false, error: masterRates.error.message };
@@ -178,34 +179,17 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
         enteringMalaysia: chauffeur.enteringMalaysia, enteringMalaysiaCents: entering ? amountToCents(entering.charge) : null,
       });
     }
+    // A Limousine job: base fare, additional items, discount — see priceLimousineFare.
     if (!fare) return null;
     if (!fare.vehicleType.trim()) return { ok: false, error: 'No vehicle type on this job — set it in Edit Details → Job type.' };
-    if (masterRates.isError) return { ok: false, error: masterRates.error.message };
-    if (rates.isError) return { ok: false, error: rates.error.message };
-    if (!rates.data || (hasMasterRateLookup && !masterRates.data)) return null;
-    const master = masterRates.data?.data ?? null;
-    const row = mergeAccountMasterVehicleRates(fare.vehicleType, rates.data.data, master?.[rateSet]);
-    if (!row) return { ok: false, error: `No row for “${fare.vehicleType}” in the ${fare.peakEvent ? 'Peak Event rates' : 'Rates'} matrix.` };
-    if (malaysia) {
-      if (generalRates.isError) return { ok: false, error: generalRates.error.message };
-      if (!generalRates.data) return null;
-      return calculateFare(fare, row.values, { malaysiaRates: mergeAccountMasterMalaysiaRates(generalRates.data.data.malaysia, master?.malaysia) });
-    }
-    return calculateFare(fare, row.values);
+    const failed = [masterRates, rates, ...(malaysia ? [generalRates] : []), ...(hasItems ? [additional] : [])].find((q) => q.isError);
+    if (failed?.error) return { ok: false, error: failed.error.message };
+    if (!rates.data || (hasMasterRateLookup && !masterRates.data) || (malaysia && !generalRates.data) || (hasItems && !additional.data)) return null;
+    return priceLimousineFare(fare, {
+      rates: rates.data.data, master: masterRates.data?.data ?? null,
+      malaysia: generalRates.data?.data.malaysia, additional: additional.data?.data,
+    });
   })();
-
-  // …then the additional items (booster / baby seats, outside city area).
-  const withItems: FareResult | null = (() => {
-    if (!baseCalc || !baseCalc.ok || !hasItems || !fare) return baseCalc;
-    if (additional.isError) return { ok: false, error: additional.error.message };
-    if (!additional.data) return null;
-    if (hasMasterRateLookup && !masterRates.data) return null;
-    return withAdditionalItems(baseCalc, items, fare.vehicleType, mergeAccountMasterAdditionalCharges(additional.data.data, masterRates.data?.data?.additionalCharges));
-  })();
-  // …then the job's discount % — unless a Master contract prices it (its rates are final).
-  const calc: FareResult | null = withItems && fare && !masterRates.data?.data
-    ? applyDiscount(withItems, items.discountPercent)
-    : withItems;
 
   const charges = useQuery<ChargesResponse>({
     queryKey: ['limousine-job-charges', jobId],

@@ -34,6 +34,7 @@ import { centsToAmount, type FareResult } from '@/lib/limousineRates';
 import { companyOfCustomerName, filterJobRows, type JobRow } from './_lib/jobList';
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './_components/JobListControls';
 import AnalyticsTab from './_components/AnalyticsTab';
+import RepeatJobsTab from './_components/RepeatJobsTab';
 
 const STATUS_TONE: Record<LimousineJobStatus, 'warning' | 'info' | 'success'> = { UNASSIGNED: 'warning', ASSIGNED: 'info', COMPLETED: 'success' };
 
@@ -53,12 +54,12 @@ interface LimousineAccount extends CustomerAccount {
   persons_in_charge: AccountPersonInCharge[];
 }
 interface AccountListResponse { success: boolean; data: LimousineAccount[]; }
-type LimousineTab = 'accounts' | 'new-job' | 'edit-job' | 'existing' | 'completed'
+type LimousineTab = 'accounts' | 'new-job' | 'edit-job' | 'existing' | 'completed' | 'repeat-jobs'
   | 'chauffeur-new' | 'chauffeur-edit' | 'chauffeur-existing' | 'chauffeur-completed' | 'rates' | 'subcon-rates' | 'account-master-rates' | 'analytics';
 type TabGroup = 'accounts' | 'jobs' | 'chauffeur' | 'rates' | 'analytics';
 const TAB_GROUP: Record<LimousineTab, TabGroup> = {
   accounts: 'accounts', 'account-master-rates': 'accounts',
-  'new-job': 'jobs', 'edit-job': 'jobs', existing: 'jobs', completed: 'jobs',
+  'new-job': 'jobs', 'edit-job': 'jobs', existing: 'jobs', completed: 'jobs', 'repeat-jobs': 'jobs',
   'chauffeur-new': 'chauffeur', 'chauffeur-edit': 'chauffeur', 'chauffeur-existing': 'chauffeur', 'chauffeur-completed': 'chauffeur',
   rates: 'rates', 'subcon-rates': 'rates',
   analytics: 'analytics',
@@ -97,6 +98,13 @@ function dropoffDateOf(item: { notes: string | null; end_date: string }): string
   return (serviceType === 'Disposal' || (serviceType === 'Transfer' && dropoffTimeOf(item.notes)))
     ? String(item.end_date).slice(0, 10)
     : null;
+}
+
+/** "Start 12,345 · End 12,410 (65)" — whichever readings were recorded. */
+function mileageSummary(start: number | null, end: number | null): string {
+  const n = (v: number) => v.toLocaleString('en-SG');
+  return [start != null && `Start ${n(start)}`, end != null && `End ${n(end)}`].filter(Boolean).join(' · ')
+    + (start != null && end != null ? ` (${n(end - start)})` : '');
 }
 
 /** Ticks every `ms` so time-derived statuses flip on screen in real time. */
@@ -333,7 +341,7 @@ export default function LimousinePage() {
           account: prev.account.account,
           fields: {
             bookedBy: newJobAccount.bookedBy, passenger: newJobAccount.passenger, poClientRef: newJobAccount.poClientRef,
-            assignmentType: newJobAccount.assignmentType, driver: '', car: '', subconName: '', vehicleType: '',
+            assignmentType: newJobAccount.assignmentType, driver: '', car: '', startMileage: '', endMileage: '', subconName: '', vehicleType: '',
           },
         },
         route: newJobRoute,
@@ -462,6 +470,7 @@ export default function LimousinePage() {
       ...(editingJob ? [{ id: 'edit-job' as const, label: editingJob.jobCode ? `Edit job #${editingJob.jobCode}` : 'Edit job' }] : []),
       { id: 'existing', label: 'Existing jobs' },
       { id: 'completed', label: 'Completed jobs' },
+      { id: 'repeat-jobs', label: 'Repeat Jobs' },
     ] },
     // Chauffeur jobs — same layout as Limousine; the job fields are still to be built.
     { id: 'chauffeur', label: 'Chauffeur', add: { id: 'chauffeur-new', label: 'Add Chauffeur Job' }, tabs: [
@@ -549,7 +558,7 @@ export default function LimousinePage() {
   }
 
   /** The ▾ panel under an existing-job row — the job's stored details. */
-  function renderJobDetails(item: Booking, id: string) {
+  function renderJobDetails(item: Pick<Booking, 'notes' | 'start_date' | 'end_date'>, id: string) {
     const p = parseLimousineNotes(item.notes);
     const stopText = (s: { locationType: LocationType; detail: string }) => (s.locationType === 'AIRPORT' ? s.detail.split(' · ').join(' ') : s.detail);
     const stops = (list: { locationType: LocationType; detail: string }[]) => list.length ? list.map((s, i) => <span key={i} className="block">{list.length > 1 ? `${i + 1}. ` : ''}{stopText(s)}</span>) : '—';
@@ -564,6 +573,7 @@ export default function LimousinePage() {
       ['Additional items', additionalItemsSummary(p.items) || '—'],
       ['Discount', p.items.discountPercent ? `${p.items.discountPercent}%` : '—'],
       ['Job type', jobTypeSummaryOf(item.notes) ?? '—'],
+      ...(p.jobType === 'IN_HOUSE' && (p.startMileage != null || p.endMileage != null) ? [['Mileage', mileageSummary(p.startMileage, p.endMileage)] as [string, ReactNode]] : []),
       ['Job notes', p.notes ? <span className="whitespace-pre-wrap">{p.notes}</span> : '—'],
     ];
     return (
@@ -752,6 +762,9 @@ export default function LimousinePage() {
         {activeTab === 'subcon-rates' && <div role="tabpanel" className="p-4"><SubconRatesTab /></div>}
         {activeTab === 'account-master-rates' && <div role="tabpanel" className="p-4"><AccountMasterRatesTab /></div>}
         {activeTab === 'completed' &&<section role="tabpanel" className="p-4" aria-labelledby="completed-jobs-heading"><div className="card overflow-hidden p-0"><div className="border-b border-[var(--color-warm-border)] px-5 py-4"><p className="label-th">Limousine</p><h2 id="completed-jobs-heading" className="mt-1 text-lg font-semibold text-charcoal">Completed jobs</h2><JobListControls idPrefix="lj-completed" value={completedFilters} onChange={setCompletedFilters} /></div>{renderExistingJobs(completedJobs, completedFilters, true)}</div></section>}
+        {activeTab === 'repeat-jobs' && <div role="tabpanel" className="p-4"><RepeatJobsTab jobs={jobs} loading={bookingsQuery.isLoading} error={bookingsQuery.isError}
+          statusOf={(item) => limousineJobStatus(item.status, item.notes, String(item.start_date).slice(0, 10), now, dropoffDateOf(item))} dropoffDateOf={dropoffDateOf} renderDetails={renderJobDetails} fareOf={fareFactsOf}
+          companyOf={(item) => accountsQuery.data?.data.find((a) => a.id === item.customer_code)?.account_code || companyOfCustomerName(item.customer_name)} /></div>}
         {activeTab === 'analytics' && <AnalyticsTab />}
       </div>
     </div>

@@ -171,16 +171,21 @@ export const OPTION_KIND_META: Record<OptionKind, { field: string; noun: string;
   VEHICLE_TYPE: { field: 'Vehicle type', noun: 'vehicle type', list: 'Existing Vehicle Types Available', max: OPTION_NAME_MAX },
 };
 
-/** "Job type: In house" + "Driver: …" / "Vehicle: …", or "Job type: Outsource" +
- *  "Source: …"; both then carry "Vehicle type: …". */
+/** In-House odometer readings — whole numbers, up to seven digits. */
+export const MAX_MILEAGE = 9_999_999;
+
+/** "Job type: In house" + "Driver: …" / "Vehicle: …" (+ "Start mileage: …" /
+ *  "End mileage: …"), or "Job type: Outsource" + "Source: …"; both then carry "Vehicle type: …". */
 export function formatJobTypeLines(
   jobType: JobType,
-  v: { driverName?: string; vehicleName?: string; sourceName?: string; vehicleType?: string },
+  v: { driverName?: string; vehicleName?: string; sourceName?: string; vehicleType?: string; startMileage?: number | null; endMileage?: number | null },
 ): string[] {
   const lines = [`Job type: ${JOB_TYPE_LABEL[jobType]}`];
   if (jobType === 'IN_HOUSE') {
     if (v.driverName?.trim()) lines.push(`Driver: ${v.driverName.trim()}`);
     if (v.vehicleName?.trim()) lines.push(`Vehicle: ${v.vehicleName.trim()}`);
+    if (v.startMileage != null) lines.push(`Start mileage: ${v.startMileage}`);
+    if (v.endMileage != null) lines.push(`End mileage: ${v.endMileage}`);
   } else if (v.sourceName?.trim()) {
     lines.push(`Source: ${v.sourceName.trim()}`);
   }
@@ -411,6 +416,7 @@ export function sameOptionName(a: string, b: string): boolean {
 const TRIP_LINE_RE = /^(Pickup|Dropoff)( \d+)?: (Airport|Non-airport) — .+$/;
 const JOB_TYPE_LINE_RE = /^Job type: (In house|Outsource)$/;
 const ASSIGNEE_LINE_RE = /^(Driver|Vehicle|Source|Vehicle type): (.+)$/;
+const MILEAGE_LINE_RE = /^(Start|End) mileage: (\d{1,7})$/;
 const PICKUP_TIME_LINE_RE = /^Pickup time: (([01]\d|2[0-3]):[0-5]\d)$/;
 const DROPOFF_TIME_LINE_RE = /^Dropoff time: (([01]\d|2[0-3]):[0-5]\d)$/;
 const GUEST_NAME_LINE_RE = /^Guest name: (.+)$/;
@@ -424,7 +430,7 @@ const BABY_LINE_RE = /^Baby seats: (\d{1,2})$/;
 const OUTSIDE_CITY_LINE_RE = /^Outside city area: Yes$/;
 const DISCOUNT_LINE_RE = /^Discount: (100(?:\.0{1,2})?|\d{1,2}(?:\.\d{1,2})?)%$/;
 const PEAK_EVENT_LINE_RE = /^Peak event period: Yes$/;
-const HEADER_RES = [JOB_CODE_LINE_RE, SERVICE_TYPE_LINE_RE, TRIP_LINE_RE, PICKUP_TIME_LINE_RE, DROPOFF_TIME_LINE_RE, GUEST_NAME_LINE_RE, GUEST_PHONE_LINE_RE, JOB_TYPE_LINE_RE, ASSIGNEE_LINE_RE, CHAUFFEUR_ONLY_LINE_RE, MALAYSIA_LINE_RE, BOOSTER_LINE_RE, BABY_LINE_RE, OUTSIDE_CITY_LINE_RE, DISCOUNT_LINE_RE, PEAK_EVENT_LINE_RE];
+const HEADER_RES = [JOB_CODE_LINE_RE, SERVICE_TYPE_LINE_RE, TRIP_LINE_RE, PICKUP_TIME_LINE_RE, DROPOFF_TIME_LINE_RE, GUEST_NAME_LINE_RE, GUEST_PHONE_LINE_RE, JOB_TYPE_LINE_RE, ASSIGNEE_LINE_RE, MILEAGE_LINE_RE, CHAUFFEUR_ONLY_LINE_RE, MALAYSIA_LINE_RE, BOOSTER_LINE_RE, BABY_LINE_RE, OUTSIDE_CITY_LINE_RE, DISCOUNT_LINE_RE, PEAK_EVENT_LINE_RE];
 
 /** "In house · Driver: Ali · Vehicle: SBA1234A" / "Outsource · Source: ABC Limo", or null. */
 export function jobTypeSummaryOf(notes: string | null | undefined): string | null {
@@ -443,6 +449,13 @@ function headerLines(notes: string | null | undefined): string[] {
     out.push(t);
   }
   return out;
+}
+
+/** The notes without their header's Start / End mileage lines — a repeated job
+ *  starts with no odometer readings. */
+export function withoutMileageLines(notes: string | null | undefined): string {
+  const headerLength = headerLines(notes).length;
+  return (notes ?? '').split('\n').filter((l, i) => i >= headerLength || !MILEAGE_LINE_RE.test(l.trim())).join('\n');
 }
 
 /** Guest name and phone from a booking's notes header (null when absent). */
@@ -484,6 +497,9 @@ export interface ParsedLimousineJob {
   vehicleName: string;
   sourceName: string;
   vehicleType: string;
+  /** In-House odometer readings; null when not recorded. */
+  startMileage: number | null;
+  endMileage: number | null;
   /** Disposal — Chauffeur-Only Service; null when not recorded. */
   chauffeurOnly: boolean | null;
   /** Disposal — Malaysia Disposal destination; null = not a Malaysia Disposal. */
@@ -501,7 +517,7 @@ export function parseLimousineNotes(raw: string | null | undefined): ParsedLimou
   const header = headerLines(raw);
   const out: ParsedLimousineJob = {
     jobCode: null, serviceType: null, pickupTime: null, dropoffTime: null, pickups: [], dropoffs: [], guestName: '', guestPhone: '',
-    jobType: null, driverName: '', vehicleName: '', sourceName: '', vehicleType: '', chauffeurOnly: null, malaysiaDestination: null, items: { ...noAdditionalItems }, peakEvent: false,
+    jobType: null, driverName: '', vehicleName: '', sourceName: '', vehicleType: '', startMileage: null, endMileage: null, chauffeurOnly: null, malaysiaDestination: null, items: { ...noAdditionalItems }, peakEvent: false,
     notes: (raw ?? '').split('\n').slice(header.length).join('\n').trim(),
   };
   const byLabel = <T extends string>(labels: Record<T, string>, label: string) =>
@@ -525,6 +541,7 @@ export function parseLimousineNotes(raw: string | null | undefined): ParsedLimou
     else if (OUTSIDE_CITY_LINE_RE.test(l)) out.items.outsideCity = true;
     else if ((m = DISCOUNT_LINE_RE.exec(l))) out.items.discountPercent = Number(m[1]);
     else if (PEAK_EVENT_LINE_RE.test(l)) out.peakEvent = true;
+    else if ((m = MILEAGE_LINE_RE.exec(l))) out[m[1] === 'Start' ? 'startMileage' : 'endMileage'] = Number(m[2]);
     else if ((m = ASSIGNEE_LINE_RE.exec(l))) {
       const field = ({ Driver: 'driverName', Vehicle: 'vehicleName', Source: 'sourceName', 'Vehicle type': 'vehicleType' } as const)[m[1] as 'Driver' | 'Vehicle' | 'Source' | 'Vehicle type'];
       out[field] = m[2];
