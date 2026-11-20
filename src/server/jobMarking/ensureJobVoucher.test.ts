@@ -1,0 +1,147 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const m = vi.hoisted(() => ({
+  calls: [] as string[],
+  sqlText: '',
+  lockResult: 0 as number | Error,
+  draftRows: [] as unknown[],
+  begin: vi.fn(),
+  commit: vi.fn(),
+  rollback: vi.fn(),
+  createVoucherForm: vi.fn(),
+  withJobFacts: vi.fn(),
+  readQuery: vi.fn(),
+}));
+
+vi.mock('@/lib/db', () => {
+  class Request {
+    input() { return this; }
+    async query(text: string) {
+      m.sqlText = text;
+      if (text.includes('sp_getapplock')) {
+        m.calls.push('applock');
+        if (m.lockResult instanceof Error) throw m.lockResult;
+        return { recordset: [{ result: m.lockResult }] };
+      }
+      m.calls.push('select');
+      return { recordset: m.draftRows };
+    }
+  }
+  class Transaction {
+    begin = m.begin;
+    commit = m.commit;
+    rollback = m.rollback;
+  }
+  const pool = { request: () => new Request() };
+  return {
+    getPool: async () => pool,
+    getReadPool: async () => ({ request: () => ({ input() { return this; }, query: m.readQuery }) }),
+    sql: {
+      Request, Transaction,
+      NVarChar: Object.assign((n?: number) => `NVarChar(${n})`, { MAX: 'MAX' }),
+    },
+  };
+});
+vi.mock('@/server/vehicleVoucherForms/store', () => ({
+  createVoucherForm: m.createVoucherForm,
+  findTemplate: (id: string) => ({ id }),
+}));
+vi.mock('@/server/vehicleVoucherForms/jobFill', () => ({ withJobFacts: m.withJobFacts }));
+
+import { ensureJobVoucher, findJobVoucher, JobVoucherBusyError } from './ensureJobVoucher';
+
+const INPUT = {
+  jobId: 'JOB-1',
+  voucherType: 'rental-st-passenger' as const,
+  vehicleNumber: 'SBA1234X',
+  company: 'Acme',
+  formData: { a: 1 },
+  createdBy: { id: 'u1', name: 'Tan' },
+};
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 5, voucher_type: 'rental-st-passenger', status: 'DRAFT', job_id: 'JOB-1',
+  vehicle_number: 'SBA1234X', company: 'Acme', form_data: '{}', signatures: '[]',
+  created_at: '2026-11-20T00:00:00.000Z', ...over,
+});
+
+beforeEach(() => {
+  m.calls.length = 0;
+  m.lockResult = 0;
+  m.draftRows = [];
+  vi.clearAllMocks();
+  m.createVoucherForm.mockImplementation(async () => { m.calls.push('insert'); return { id: 9, voucherNo: 'VF-000009' }; });
+  m.withJobFacts.mockImplementation(async (_p, _t, _j, fd) => ({ ...fd, filled: true }));
+});
+
+describe('ensureJobVoucher', () => {
+  it('returns the existing DRAFT of the same form and inserts nothing', async () => {
+    m.draftRows = [row()];
+    const out = await ensureJobVoucher(INPUT);
+    expect(out.created).toBe(false);
+    expect(out.voucher.id).toBe(5);
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+    expect(m.commit).toHaveBeenCalled();
+  });
+
+  it("creates when the job has none, with the job's facts filled in", async () => {
+    const out = await ensureJobVoucher(INPUT);
+    expect(out.created).toBe(true);
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({
+      voucherType: 'rental-st-passenger', jobId: 'JOB-1', vehicleNumber: 'SBA1234X',
+      company: 'Acme', formData: { a: 1, filled: true }, createdBy: INPUT.createdBy,
+    }));
+    expect(m.commit).toHaveBeenCalled();
+  });
+
+  it('a DRAFT of a different form on the job is left alone and a new one is created', async () => {
+    // The lookup is scoped to this form, so the other form's draft never comes back.
+    const out = await ensureJobVoucher(INPUT);
+    expect(out.created).toBe(true);
+    expect(m.calls).toContain('insert');
+  });
+
+  it('a VOID or SIGNED voucher of the same form is not reused', async () => {
+    await ensureJobVoucher(INPUT);
+    expect(m.sqlText).toMatch(/status = 'DRAFT'/);
+    expect(m.sqlText).toMatch(/voucher_type = @type/);
+    expect(m.createVoucherForm).toHaveBeenCalled();
+  });
+
+  it('takes the application lock before reading', async () => {
+    await ensureJobVoucher(INPUT);
+    expect(m.calls).toEqual(['applock', 'select', 'insert']);
+  });
+
+  it('lock timeout surfaces as busy, nothing inserted', async () => {
+    m.lockResult = -1;
+    await expect(ensureJobVoucher(INPUT)).rejects.toBeInstanceOf(JobVoucherBusyError);
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+    expect(m.rollback).toHaveBeenCalled();
+    m.lockResult = Object.assign(new Error('Lock request time out'), { number: 1222 });
+    await expect(ensureJobVoucher(INPUT)).rejects.toBeInstanceOf(JobVoucherBusyError);
+  });
+
+  it('rolls back and rethrows when creating fails', async () => {
+    m.createVoucherForm.mockRejectedValueOnce(new Error('boom'));
+    await expect(ensureJobVoucher(INPUT)).rejects.toThrow('boom');
+    expect(m.rollback).toHaveBeenCalled();
+    expect(m.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe('findJobVoucher', () => {
+  it('prefers DRAFT over a newer SIGNED and never returns VOID', async () => {
+    m.readQuery.mockResolvedValueOnce({ recordset: [row({ id: 3 }), row({ id: 8, status: 'SIGNED' })] });
+    const out = await findJobVoucher('JOB-1');
+    expect(out).toEqual({ id: 3, voucherNo: 'VF-000003', voucherType: 'rental-st-passenger', status: 'DRAFT' });
+    const text = m.readQuery.mock.calls[0][0] as string;
+    expect(text).toMatch(/status IN \('DRAFT', 'SIGNED'\)/);
+    expect(text).not.toMatch(/VOID/);
+    expect(text).toMatch(/ORDER BY CASE WHEN status = 'DRAFT' THEN 0 ELSE 1 END, id DESC/);
+  });
+
+  it('returns null when the job has no usable voucher', async () => {
+    m.readQuery.mockResolvedValueOnce({ recordset: [] });
+    expect(await findJobVoucher('JOB-1')).toBeNull();
+  });
+});

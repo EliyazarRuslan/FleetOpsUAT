@@ -1,0 +1,113 @@
+/**
+ * Job marking — find a detailing job's voucher, or create its DRAFT once.
+ *
+ * Creating is serialised per job with an application lock held by a
+ * transaction (it only carries the lock; the read and the insert run on the
+ * pool), so two phones tapping at once end up with one voucher.
+ */
+import { getPool, getReadPool, sql } from '@/lib/db';
+import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import { voucherNoFromId, type VehicleVoucherForm, type VoucherFormData, type VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { isBusy } from '@/server/vehicleCondition/txn';
+import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
+import { createVoucherForm, findTemplate } from '@/server/vehicleVoucherForms/store';
+import { mapRow, SELECT_COLUMNS, type VoucherRow } from '@/server/vehicleVoucherForms/voucherRows';
+
+const LOCK_TIMEOUT_MS = 5000;
+
+export interface EnsureJobVoucherInput {
+  jobId: string;
+  voucherType: VoucherTypeId;
+  vehicleNumber: string | null;
+  company: string | null;
+  /** Used only when a voucher is created. */
+  formData: VoucherFormData;
+  createdBy: { id: string; name: string | null };
+}
+
+/** The per-job lock could not be taken in time. */
+export class JobVoucherBusyError extends Error {
+  constructor() {
+    super('Another phone is opening this job’s voucher; retry');
+    this.name = 'JobVoucherBusyError';
+  }
+}
+
+/** The job's newest usable voucher of any form: DRAFT first, else the newest SIGNED. VOID is never returned. */
+export async function findJobVoucher(jobId: string): Promise<JobVoucherRef | null> {
+  const pool = await getReadPool();
+  const result = await pool.request()
+    .input('jobId', sql.NVarChar(100), jobId)
+    .query<VoucherRow>(`SELECT TOP 1 id, voucher_type, status FROM fc_vehicle_voucher_forms
+      WHERE job_id = @jobId AND status IN ('DRAFT', 'SIGNED')
+      ORDER BY CASE WHEN status = 'DRAFT' THEN 0 ELSE 1 END, id DESC`);
+  const row = result.recordset[0];
+  if (!row) return null;
+  return { id: row.id, voucherNo: voucherNoFromId(row.id), voucherType: row.voucher_type, status: row.status };
+}
+
+async function takeJobLock(tx: sql.Transaction, jobId: string): Promise<void> {
+  let result: number | undefined;
+  try {
+    const lock = await new sql.Request(tx)
+      .input('resource', sql.NVarChar(255), `job-voucher:${jobId}`)
+      .query<{ result: number }>(`DECLARE @result int;
+        EXEC @result=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=${LOCK_TIMEOUT_MS};
+        SELECT @result result;`);
+    result = lock.recordset[0]?.result;
+  } catch (error) {
+    if (isBusy(error)) throw new JobVoucherBusyError();
+    throw error;
+  }
+  if (result === undefined || result < 0) throw new JobVoucherBusyError();
+}
+
+async function findDraft(jobId: string, voucherType: string): Promise<VehicleVoucherForm | null> {
+  const pool = await getPool();
+  const result = await pool.request()
+    .input('jobId', sql.NVarChar(100), jobId)
+    .input('type', sql.NVarChar(40), voucherType)
+    .query<VoucherRow>(`SELECT TOP 1 ${SELECT_COLUMNS} FROM fc_vehicle_voucher_forms
+      WHERE job_id = @jobId AND voucher_type = @type AND status = 'DRAFT'
+      ORDER BY id DESC`);
+  const row = result.recordset[0];
+  return row ? mapRow(row) : null;
+}
+
+async function createWithFacts(input: EnsureJobVoucherInput): Promise<VehicleVoucherForm> {
+  const template = findTemplate(input.voucherType);
+  if (!template) throw new Error(`Unknown voucher type: ${input.voucherType}`);
+  const formData = await withJobFacts(await getReadPool(), template, input.jobId, input.formData);
+  return createVoucherForm({
+    voucherType: input.voucherType,
+    jobId: input.jobId,
+    vehicleNumber: input.vehicleNumber,
+    company: input.company,
+    formData,
+    createdBy: input.createdBy,
+  });
+}
+
+/** Returns the job's DRAFT voucher of this form, creating it if there is none. */
+export async function ensureJobVoucher(
+  input: EnsureJobVoucherInput,
+): Promise<{ voucher: VehicleVoucherForm; created: boolean }> {
+  const tx = new sql.Transaction(await getPool());
+  await tx.begin();
+  try {
+    await takeJobLock(tx, input.jobId);
+    const existing = await findDraft(input.jobId, input.voucherType);
+    const outcome = existing
+      ? { voucher: existing, created: false }
+      : { voucher: await createWithFacts(input), created: true };
+    await tx.commit();
+    return outcome;
+  } catch (error) {
+    try {
+      await tx.rollback();
+    } catch (rollbackError) {
+      console.error('[job-voucher] rollback failed', rollbackError);
+    }
+    throw error;
+  }
+}
