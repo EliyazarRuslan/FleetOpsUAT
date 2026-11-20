@@ -117,7 +117,9 @@ describe('signQc (PASS)', () => {
     expect(update.sql).toMatch(/status = 'QC_PASSED'/);
     expect(update.sql).toMatch(/suggested_status = 'Available'/);
     expect(update.inputs).toMatchObject({ id: CHECK_ID, user_id: QC_LEAD.userId, pdf_url: PDF_URL });
-    expect((update.inputs.signed_at as Date).toISOString()).toBe(input.signer.signedAt);
+    // The stored sign time is the database clock, never an app-side parameter.
+    expect(update.sql).toMatch(/qc_signed_at = GETDATE\(\)/);
+    expect(update.inputs).not.toHaveProperty('signed_at');
 
     expect(kinds()).toEqual(['QC_PASS']);
     const event = callsMatching(EVENT)[0];

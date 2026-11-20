@@ -61,17 +61,23 @@ function assertSeparateVerifiers(actions: readonly Pick<PreopenActionRow, 'doneB
   }
 }
 
-interface Signature { userId: number; name: string; signedAt: Date; pdfUrl: string }
+interface Signature { userId: number; name: string; pdfUrl: string }
 
+/**
+ * qc_signed_at is the database clock (GETDATE()), like rental_events.created_at
+ * and consumed_at that the hand-over guard compares it with — an app server on
+ * another time zone or a drifting clock cannot make a pass read used, or a used
+ * one read valid. The time printed on the QC Log PDF is the app's, taken just
+ * before the render; the two differ by the render time only.
+ */
 async function writePass(exec: Exec, header: PreopenCheckHeader, sig: Signature): Promise<void> {
   await exec()
     .input('id', sql.NVarChar(100), header.id)
     .input('user_id', sql.Int, sig.userId)
-    .input('signed_at', sql.DateTime2, sig.signedAt)
     .input('pdf_url', sql.NVarChar(500), sig.pdfUrl)
     .query(`
       UPDATE fc_preopen_checks
-      SET status = 'QC_PASSED', qc_signed_by_user_id = @user_id, qc_signed_at = @signed_at, qc_pdf_url = @pdf_url,
+      SET status = 'QC_PASSED', qc_signed_by_user_id = @user_id, qc_signed_at = GETDATE(), qc_pdf_url = @pdf_url,
           suggested_status = 'Available', updated_at = GETDATE()
       WHERE id = @id`);
   await recordPreopenEvent(exec, {
@@ -97,7 +103,7 @@ export async function signQc(pool: Pool, id: string, input: QcPassInput, actor: 
     const actions = await readActions(exec, id);
     assertSignable(header, actions, detail.rowVersion);
     assertSeparateVerifiers(actions);
-    await writePass(exec, header, { userId: actor.userId, name, signedAt, pdfUrl });
+    await writePass(exec, header, { userId: actor.userId, name, pdfUrl });
   }, 'qc-pass');
   return getCheckDetail(pool, id);
 }
