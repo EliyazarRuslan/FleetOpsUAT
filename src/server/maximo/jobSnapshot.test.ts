@@ -87,7 +87,7 @@ describe('loadJobSnapshot', () => {
     expect(m.getReadPool).toHaveBeenCalled();
     expect(m.getPool).not.toHaveBeenCalled();
     const q = m.calls[1].sql;
-    expect(q).toContain("q.status = 'approved'");
+    expect(q).toContain("q.status = 'APPROVED'");
     expect(q).toContain('ORDER BY q.approved_at, q.id');
     expect(q).toContain('CONVERT(VARCHAR(24), CAST(q.subtotal AS DECIMAL(12,2)))');
     expect(m.calls[1].inputs.id).toBe('job-1');

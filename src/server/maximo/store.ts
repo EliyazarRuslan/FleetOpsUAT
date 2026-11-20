@@ -78,7 +78,7 @@ export async function findStaleJobs(opts: {
                a.sig, a.last_approved, mw.desired_sig,
                CASE WHEN mw.workshop_job_id IS NULL THEN 0 ELSE 1 END AS tracked
         FROM (SELECT q.workshop_job_id, ${approvedSignatureSql('group')} AS sig, MAX(q.approved_at) AS last_approved
-              FROM quotations q WHERE q.status = 'approved' AND q.workshop_job_id IS NOT NULL
+              FROM quotations q WHERE q.status = 'APPROVED' AND q.workshop_job_id IS NOT NULL
               GROUP BY q.workshop_job_id) a
         FULL OUTER JOIN fc_maximo_work_orders mw ON mw.workshop_job_id COLLATE DATABASE_DEFAULT = a.workshop_job_id
       ) j

@@ -24,7 +24,7 @@ const QUOTATIONS_SQL = `
          CONVERT(VARCHAR(24), CAST(SUM(q.subtotal) OVER () AS DECIMAL(14,2))) AS sum_subtotal,
          CONVERT(VARCHAR(24), CAST(SUM(q.total_amount) OVER () AS DECIMAL(14,2))) AS sum_total
   FROM quotations q
-  WHERE q.workshop_job_id = @id AND q.status = 'approved'
+  WHERE q.workshop_job_id = @id AND q.status = 'APPROVED'
   ORDER BY q.approved_at, q.id`;
 
 type Row = Record<string, unknown>;
