@@ -25,7 +25,10 @@ async function orEmpty<T>(load: () => Promise<T>, empty: T): Promise<T> {
   }
 }
 
+export const conditionsQueryKey = (voucherId: string) => ['mobile-voucher-conditions', voucherId] as const;
 export const prefillQueryKey = (voucherId: string) => ['mobile-voucher-prefill', voucherId] as const;
+/** Every phone-drafts read of a voucher starts with this (the full key adds the section keys). */
+export const draftsQueryPrefix = (voucherId: string) => ['mobile-voucher-condition-drafts', voucherId] as const;
 
 /** GET /prefill sections. Never fatal: a failure reads as no prefill (the CCR types it in). */
 export async function fetchPrefillSections(voucherId: string): Promise<PrefillSection[]> {
@@ -78,7 +81,7 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
   const enabled = conditionEnabled() && keys.length > 0 && voucherId !== '';
 
   const conditions = useQuery({
-    queryKey: ['mobile-voucher-conditions', voucherId],
+    queryKey: conditionsQueryKey(voucherId),
     enabled,
     queryFn: () =>
       orEmpty(
@@ -93,7 +96,7 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
     queryFn: () => fetchPrefillSections(voucherId),
   });
   const drafts = useQuery({
-    queryKey: ['mobile-voucher-condition-drafts', voucherId, keys.join(',')],
+    queryKey: [...draftsQueryPrefix(voucherId), keys.join(',')],
     enabled,
     staleTime: Infinity,
     queryFn: async () => {
