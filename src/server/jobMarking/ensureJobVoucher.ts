@@ -88,15 +88,19 @@ async function createWithFacts(input: EnsureJobVoucherInput): Promise<VehicleVou
   });
 }
 
-/** Guard transaction on the lock pool (its own small pool); a full pool or failed begin is "busy". */
-async function beginGuard(): Promise<sql.Transaction> {
+/**
+ * Guard transaction on the lock pool (its own small pool). Any failure to get
+ * or begin it is "busy" (as withLockGuard does): a full pool rejects with tarn's
+ * TimeoutError, which isBusy cannot recognise. The cause is logged.
+ */
+async function beginGuard(jobId: string): Promise<sql.Transaction> {
   try {
     const tx = new sql.Transaction(await getLockPool());
     await tx.begin();
     return tx;
   } catch (error) {
-    if (isBusy(error)) throw new JobVoucherBusyError();
-    throw error;
+    console.error('[job-marking] lock pool unavailable', { jobId }, error);
+    throw new JobVoucherBusyError();
   }
 }
 
@@ -104,7 +108,7 @@ async function beginGuard(): Promise<sql.Transaction> {
 export async function ensureJobVoucher(
   input: EnsureJobVoucherInput,
 ): Promise<{ voucher: VehicleVoucherForm; created: boolean }> {
-  const tx = await beginGuard();
+  const tx = await beginGuard(input.jobId);
   try {
     await takeJobLock(tx, input.jobId);
     const existing = await findDraft(input.jobId, input.voucherType);

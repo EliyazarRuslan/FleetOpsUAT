@@ -84,6 +84,9 @@ beforeEach(() => {
   m.withJobFacts.mockImplementation(async (_p, _t, _j, fd) => ({ ...fd, filled: true }));
 });
 
+/** tarn's own error: no `name` override, so name is 'Error' and there is no `code`. */
+class TarnTimeoutError extends Error {}
+
 describe('ensureJobVoucher', () => {
   it('returns the existing DRAFT of the same form and inserts nothing', async () => {
     m.draftRows = [row()];
@@ -138,11 +141,17 @@ describe('ensureJobVoucher', () => {
     expect(m.requestTx).toEqual([m.tx]);
   });
 
-  it('a begin or pool-acquire timeout surfaces as busy, nothing inserted', async () => {
-    m.begin.mockRejectedValueOnce(Object.assign(new Error('acquire'), { name: 'TimeoutError' }));
+  it.each([
+    ['tarn pool-acquire timeout', new TarnTimeoutError('aborted')],
+    ['plain begin failure', new Error('connection refused')],
+  ])('%s surfaces as busy, is logged, nothing inserted', async (_label, failure) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.begin.mockRejectedValueOnce(failure);
     await expect(ensureJobVoucher(INPUT)).rejects.toBeInstanceOf(JobVoucherBusyError);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('[job-marking]'), { jobId: 'JOB-1' }, failure);
     expect(m.createVoucherForm).not.toHaveBeenCalled();
     expect(m.calls).toEqual([]);
+    log.mockRestore();
   });
 
   it('rolls back and rethrows when creating fails', async () => {
