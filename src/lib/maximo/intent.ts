@@ -17,17 +17,20 @@ export function formatMoney(value: string): string {
   return `${sign}$${grouped}.${fraction.padEnd(2, '0')}`;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+// Numeric parts only: month names come from MONTHS so ICU locale data (e.g. "Sept") can never leak in.
 const dateFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Singapore',
   day: 'numeric',
-  month: 'short',
+  month: 'numeric',
   year: 'numeric',
 });
 
 function formatApprovedDate(at: Date | null): string {
   if (!at) return '—';
   const parts = Object.fromEntries(dateFormatter.formatToParts(at).map((p) => [p.type, p.value]));
-  return `${parts.day} ${parts.month} ${parts.year}`;
+  return `${Number(parts.day)} ${MONTHS[Number(parts.month) - 1]} ${parts.year}`;
 }
 
 function cut(text: string): string {

@@ -71,6 +71,14 @@ describe('buildIntent', () => {
     expect(early.longDescription).toContain('approved 5 Dec 2026');
   });
 
+  it('prints September as Sep', () => {
+    const intent = buildIntent(
+      job({ approved: [{ ...original, approvedAt: new Date('2026-09-10T00:00:00Z') }] }),
+      asset,
+    );
+    expect(intent.longDescription).toContain('approved 10 Sep 2026');
+  });
+
   it('builds the description from type, plate and vendor', () => {
     expect(buildIntent(job({ repairType: 'BODY_WORK' }), asset).description).toBe(
       'FleetOps BODY WORK · SGX1234A · Ace Motors',
