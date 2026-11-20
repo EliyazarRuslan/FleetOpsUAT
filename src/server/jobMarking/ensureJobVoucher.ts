@@ -6,7 +6,7 @@
  * pool), so two phones tapping at once end up with one voucher.
  */
 import { getLockPool, getPool, getReadPool, sql } from '@/lib/db';
-import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import { voucherTypesOf, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import { voucherNoFromId, type VehicleVoucherForm, type VoucherFormData, type VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { isBusy } from '@/server/vehicleCondition/txn';
 import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
@@ -33,13 +33,23 @@ export class JobVoucherBusyError extends Error {
   }
 }
 
-/** The job's newest usable voucher of any form: DRAFT first, else the newest SIGNED. VOID is never returned. */
-export async function findJobVoucher(jobId: string): Promise<JobVoucherRef | null> {
+/**
+ * The job's newest usable voucher of one kind of form (exchange or rental):
+ * DRAFT first, else the newest SIGNED. VOID is never returned, nor a voucher
+ * on any other form — a pre-open check, the other kind, a retired form.
+ */
+export async function findJobVoucher(jobId: string, kind: JobFormKind): Promise<JobVoucherRef | null> {
   const pool = await getReadPool();
-  const result = await pool.request()
-    .input('jobId', sql.NVarChar(100), jobId)
+  // The kind's template ids are registry constants, each bound as its own parameter.
+  const types = voucherTypesOf(kind);
+  const request = types.reduce(
+    (req, type, i) => req.input(`type${i}`, sql.NVarChar(40), type),
+    pool.request().input('jobId', sql.NVarChar(100), jobId),
+  );
+  const result = await request
     .query<VoucherRow>(`SELECT TOP 1 id, voucher_type, status FROM fc_vehicle_voucher_forms
       WHERE job_id = @jobId AND status IN ('DRAFT', 'SIGNED')
+        AND voucher_type IN (${types.map((_, i) => `@type${i}`).join(', ')})
       ORDER BY CASE WHEN status = 'DRAFT' THEN 0 ELSE 1 END, id DESC`);
   const row = result.recordset[0];
   if (!row) return null;

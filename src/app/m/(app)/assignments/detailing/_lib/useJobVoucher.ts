@@ -4,10 +4,11 @@ import { useCallback, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isOfflineError, mobileApi, MobileApiError } from '@/lib/mobile/client';
 import type { DetailingCard } from '@/lib/mobile/types';
-import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
-import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import { jobMarkingEnabledInBrowserBundle } from '@/lib/jobMarking/flag';
+import { jobFormKind, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import type { VehicleVoucherForm, VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { buildInitialFormData, findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
+import { jobFactsOf } from '../_components/condition/jobFacts';
 
 export type JobVoucherState =
   | { kind: 'off' }
@@ -30,7 +31,8 @@ const BUSY_MESSAGE = 'Someone else is starting this just now. Try again.';
 const UNKNOWN_FORM_MESSAGE = 'This form is not available. Ask the office.';
 const GENERIC_MESSAGE = 'Could not start marking. Try again.';
 
-export const jobVoucherQueryKey = (jobId: string): readonly unknown[] => ['mobile-job-voucher', jobId];
+/** One entry per job and kind of form: a voucher of one kind never answers for the other. */
+export const jobVoucherQueryKey = (jobId: string, kind: JobFormKind): readonly unknown[] => ['mobile-job-voucher', jobId, kind];
 
 /**
  * GET 404: marking is off on the server, or the caller is not on this job.
@@ -53,28 +55,33 @@ function startFailure(err: unknown): string {
   return GENERIC_MESSAGE;
 }
 
-function stateOf(enabled: boolean, query: { data?: VoucherLookup; isError: boolean }): JobVoucherState {
+function stateOf(enabled: boolean, query: { data?: VoucherLookup; isError: boolean; isPaused: boolean }): JobVoucherState {
   if (!enabled || query.data === NOT_FOR_CALLER) return { kind: 'off' };
   if (query.data) return { kind: 'ready', voucher: query.data };
   if (query.data === null) return { kind: 'none' };
-  return query.isError ? { kind: 'unreachable' } : { kind: 'loading' };
+  // Paused = the read failed with no connection and waits for one: nothing to show until then.
+  return query.isError || query.isPaused ? { kind: 'unreachable' } : { kind: 'loading' };
 }
+
+/** The kind of form the job is marked on (asked of the server, and part of the cache key). */
+const kindOf = (card: DetailingCard | null): JobFormKind => (card ? jobFormKind(jobFactsOf(card)) : 'exchange');
 
 /** The job's voucher (marking is drawn on it), and the first-tap find-or-create. */
 export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJobVoucher {
   const queryClient = useQueryClient();
-  const enabled = jobMarkingEnabled();
+  const enabled = jobMarkingEnabledInBrowserBundle();
   const jobId = card?.id ?? '';
+  const kind = kindOf(card);
   const inFlight = useRef<Promise<JobVoucherRef> | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
 
   const query = useQuery({
-    queryKey: jobVoucherQueryKey(jobId),
+    queryKey: jobVoucherQueryKey(jobId, kind),
     enabled: enabled && !!card,
     queryFn: async (): Promise<VoucherLookup> => {
       try {
-        const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(voucherUrl(jobId));
+        const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=${kind}`);
         return res.voucher;
       } catch (err) {
         if (err instanceof MobileApiError && err.status === 404) return NOT_FOR_CALLER;
@@ -94,7 +101,10 @@ export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJ
         formData: buildInitialFormData(template, card, ccrName),
       });
       const ref = toRef(res.voucher);
-      queryClient.setQueryData(jobVoucherQueryKey(card.id), ref);
+      const startedKey = jobVoucherQueryKey(card.id, kindOf(card));
+      // A read asked before the voucher existed must not answer "none" over it.
+      await queryClient.cancelQueries({ queryKey: startedKey });
+      queryClient.setQueryData(startedKey, ref);
       return ref;
     },
     [card, ccrName, queryClient],

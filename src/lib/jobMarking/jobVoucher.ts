@@ -3,7 +3,7 @@
  * "now". Pure rules, client-safe: no DB or server imports.
  */
 import { templateIdFor, vehicleClassOf, type RentalFamilyId } from '@/lib/vehicleVouchers/families';
-import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { findVoucherTemplate, VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import type { VehicleClass, VoucherTypeId } from '@/lib/vehicleVouchers/types';
 
 const CUST_IN = 'cust-in';
@@ -33,7 +33,8 @@ export interface JobVoucherRef {
 }
 
 /** Which kind of form a job takes. A rental job must still be asked short- or long-term. */
-export type JobFormKind = 'exchange' | 'rental';
+export const JOB_FORM_KINDS = ['exchange', 'rental'] as const;
+export type JobFormKind = (typeof JOB_FORM_KINDS)[number];
 
 export function jobFormKind(job: JobFacts): JobFormKind {
   return job.isOpenRental ? 'rental' : 'exchange';
@@ -45,6 +46,11 @@ export function formKindOf(voucherType: string): JobFormKind | null {
   if (category === 'EXCHANGE') return 'exchange';
   if (category === 'RENTAL') return 'rental';
   return null;
+}
+
+/** The template ids of one kind of form, from the registry — the only vouchers a job of that kind is marked on. */
+export function voucherTypesOf(kind: JobFormKind): readonly VoucherTypeId[] {
+  return VOUCHER_TEMPLATES.filter((template) => formKindOf(template.id) === kind).map((template) => template.id);
 }
 
 export function jobHasReplacement(job: JobFacts): boolean {

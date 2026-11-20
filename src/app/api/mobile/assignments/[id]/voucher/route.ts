@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getReadPool } from '@/lib/db';
 import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
+import { JOB_FORM_KINDS } from '@/lib/jobMarking/jobVoucher';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
@@ -14,7 +15,7 @@ import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucher
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
 
 /**
- * GET  /api/mobile/assignments/[id]/voucher — the job's voucher, or null.
+ * GET  /api/mobile/assignments/[id]/voucher?kind=exchange|rental — the job's voucher of that kind of form, or null.
  * POST /api/mobile/assignments/[id]/voucher — find or create it (201 / 200).
  *
  * Job marking opens the job's own voucher from the job card. The job id is
@@ -22,6 +23,7 @@ import { findTemplate } from '@/server/vehicleVoucherForms/store';
  * job (anything else is 404). Flag off → 404. Pre-open is never started here.
  */
 const jobIdSchema = z.string().min(1).max(100);
+const kindSchema = z.enum(JOB_FORM_KINDS);
 const bodySchema = createVoucherSchema.omit({ jobId: true });
 const POST_LIMIT = { max: 30, windowMs: 15 * 60 * 1000 } as const;
 
@@ -61,7 +63,9 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Nex
   try {
     const g = await gate(request, params, false);
     if (!g.ok) return g.response;
-    const voucher = await findJobVoucher(g.jobId);
+    const kind = kindSchema.safeParse(request.nextUrl.searchParams.get('kind'));
+    if (!kind.success) return fail('kind must be exchange or rental', 400);
+    const voucher = await findJobVoucher(g.jobId, kind.data);
     return NextResponse.json({ success: true, data: { voucher } });
   } catch (error) {
     console.error('[job-voucher GET] failed:', error);

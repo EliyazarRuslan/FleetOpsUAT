@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ vi.mock('@/lib/mobile/client', async (orig) => ({
   ...(await orig<object>()),
   mobileApi: { get: (...a: unknown[]) => m.get(...a), post: (...a: unknown[]) => m.post(...a) },
 }));
-vi.mock('@/lib/jobMarking/flag', () => ({ jobMarkingEnabled: () => m.enabled }));
+vi.mock('@/lib/jobMarking/flag', () => ({ jobMarkingEnabledInBrowserBundle: () => m.enabled }));
 
 import { MobileApiError, MobileNetworkError } from '@/lib/mobile/client';
 import { jobVoucherQueryKey, useJobVoucher } from './useJobVoucher';
@@ -20,9 +20,11 @@ const CARD = { id: '77', vehicleNumber: 'SNB1234A', company: 'Acme', vehicleType
 const REF = { id: 5, voucherNo: 'VF-000005', voucherType: 'rental-st-passenger', status: 'DRAFT' };
 const FORM = { ...REF, jobId: 77, formData: {}, signatures: [] };
 
+const KEY = ['mobile-job-voucher', '77', 'exchange'];
+
 let qc: QueryClient;
-function setup(card: DetailingCard | null = CARD) {
-  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function setup(card: DetailingCard | null = CARD, queries: object = { retry: false }) {
+  qc = new QueryClient({ defaultOptions: { queries } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
   return renderHook(() => useJobVoucher(card, 'Tan Ah Kow'), { wrapper });
 }
@@ -54,7 +56,15 @@ describe('useJobVoucher state', () => {
     const { result } = setup();
     expect(result.current.state).toEqual({ kind: 'loading' });
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
-    expect(m.get).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher');
+    expect(m.get).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher?kind=exchange');
+  });
+
+  it("asks for the job's kind", async () => {
+    setup({ ...CARD, isOpenRental: true } as DetailingCard);
+    await waitFor(() => expect(m.get).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher?kind=rental'));
+    // A voucher of one kind is never cached as the answer for the other.
+    expect(qc.getQueryState(['mobile-job-voucher', '77', 'rental'])).toBeDefined();
+    expect(qc.getQueryState(KEY)).toBeUndefined();
   });
 
   it('is ready with the voucher the job already has', async () => {
@@ -68,7 +78,7 @@ describe('useJobVoucher state', () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'off' }));
     // Settled, not an error: no retry and no refetch loop.
-    expect(qc.getQueryState(jobVoucherQueryKey('77'))?.status).toBe('success');
+    expect(qc.getQueryState(KEY)?.status).toBe('success');
     expect(m.get).toHaveBeenCalledTimes(1);
   });
 
@@ -84,13 +94,28 @@ describe('useJobVoucher state', () => {
     await waitFor(() => expect(result.current.state.kind).toBe('ready'));
     m.get.mockRejectedValue(new MobileApiError('boom', 500));
     await act(async () => {
-      await qc.refetchQueries({ queryKey: jobVoucherQueryKey('77') });
+      await qc.refetchQueries({ queryKey: KEY });
     });
     expect(result.current.state).toEqual({ kind: 'ready', voucher: REF });
   });
 
-  it('uses the pinned query key', () => {
-    expect(jobVoucherQueryKey('77')).toEqual(['mobile-job-voucher', '77']);
+  it('paused with no data reads as unreachable', async () => {
+    // The phone knows it is offline and nothing is cached: the first read fails and waits for a connection.
+    onlineManager.setOnline(false);
+    m.get.mockRejectedValue(new MobileNetworkError('offline'));
+    try {
+      const { result } = setup(CARD, { retry: 1, networkMode: 'offlineFirst' });
+      await waitFor(() => expect(qc.getQueryState(KEY)?.fetchStatus).toBe('paused'), { timeout: 3000 });
+      expect(qc.getQueryState(KEY)?.status).toBe('pending');
+      expect(result.current.state).toEqual({ kind: 'unreachable' });
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('uses the pinned query key, one per kind of form', () => {
+    expect(jobVoucherQueryKey('77', 'exchange')).toEqual(KEY);
+    expect(jobVoucherQueryKey('77', 'rental')).toEqual(['mobile-job-voucher', '77', 'rental']);
   });
 });
 
@@ -111,6 +136,23 @@ describe('useJobVoucher start', () => {
     expect(result.current.state).toEqual({ kind: 'ready', voucher: REF });
     expect(m.get).toHaveBeenCalledTimes(1);
     expect(result.current.startError).toBe('');
+  });
+
+  it('a read still on the wire when the start lands does not put "no voucher" back', async () => {
+    m.post.mockResolvedValue({ voucher: FORM, created: true });
+    const { result } = setup();
+    await waitFor(() => expect(result.current.state.kind).toBe('none'));
+    // A refetch (e.g. the app coming back to the front) asked before the voucher existed…
+    let answer: (v: unknown) => void = () => {};
+    m.get.mockReturnValue(new Promise((r) => (answer = r)));
+    void qc.refetchQueries({ queryKey: KEY });
+    await waitFor(() => expect(m.get).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await result.current.start('rental-st-passenger');
+    });
+    // …and answers after the start has stored it.
+    await act(async () => answer({ voucher: null }));
+    expect(result.current.state).toEqual({ kind: 'ready', voucher: REF });
   });
 
   it('shows the connect message and rejects when offline, without retrying', async () => {
