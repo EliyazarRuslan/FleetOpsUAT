@@ -4,7 +4,7 @@ import type { DetailingCard } from '@/lib/mobile/types';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { ConditionsSection, LocalDraft } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import type { VoucherConditions } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
-import { chipSummary, jobConditionView, type JobConditionInput } from './jobConditionView';
+import { chipSummary, jobConditionView, stageDrawing, type JobConditionInput } from './jobConditionView';
 import { jobFactsOf } from './jobFacts';
 
 const VOUCHER: JobVoucherRef = { id: 5, voucherNo: 'VF-000005', voucherType: 'exchange-passenger', status: 'DRAFT' };
@@ -78,5 +78,34 @@ describe('chipSummary', () => {
   it('reads the stage from the block’s data, and says Could not check when it could not be loaded', () => {
     expect(chipSummary(data(), 'cust-in').line).toBe('Not recorded');
     expect(chipSummary(data({ error: true }), 'cust-in')).toEqual({ state: 'unknown', line: 'Could not check' });
+  });
+});
+
+describe('stageDrawing', () => {
+  const apiMark = (id: string, status = 'NEW') => ({ id, view: 'LEFT', x: 0.4, y: 0.6, damageType: 'DENT', severity: 'MINOR', note: '', status });
+  const prefill = new Map([['cust-in', { sectionKey: 'cust-in', diagramType: 'VAN' }]]) as never;
+
+  it('draws the server condition’s marks on its own diagram', () => {
+    const recorded = section('cust-in', { condition: { id: 'c1', diagramType: 'CAR', marks: [apiMark('a'), apiMark('b')] } as never });
+    const drawing = stageDrawing(data({ conditions: new Map([['cust-in', recorded]]), prefill }), 'cust-in');
+    expect(drawing.diagramType).toBe('CAR');
+    expect(drawing.marks.map((m) => m.id)).toEqual(['a', 'b']);
+  });
+
+  it('else the phone draft’s marks, on the diagram the prefill names', () => {
+    const draft = { savedAt: 1, payload: { id: 'd1', marks: [apiMark('x')] } } as unknown as LocalDraft;
+    const drawing = stageDrawing(data({ conditions: new Map([['cust-in', section('cust-in')]]), drafts: new Map([['cust-in', draft]]), prefill }), 'cust-in');
+    expect(drawing.diagramType).toBe('VAN');
+    expect(drawing.marks.map((m) => m.id)).toEqual(['x']);
+  });
+
+  it('else the marks carried from the vehicle’s last record, as already there — repaired ones left out', () => {
+    const baseline = { id: 'b1', diagramType: 'CAR', marks: [apiMark('old'), apiMark('fixed', 'RESOLVED')] } as never;
+    const drawing = stageDrawing(data({ conditions: new Map([['cust-in', section('cust-in', { baseline })]]), prefill }), 'cust-in');
+    expect(drawing.marks).toEqual([expect.objectContaining({ id: 'old', status: 'PRE_EXISTING' })]);
+  });
+
+  it('has no diagram (nothing is drawn) before anything names the vehicle’s body', () => {
+    expect(stageDrawing(data(), 'cust-in')).toEqual({ diagramType: null, marks: [] });
   });
 });
