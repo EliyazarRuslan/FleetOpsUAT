@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import {
+  currentStageKey,
+  formKindOf,
+  jobFormKind,
+  jobHasReplacement,
+  jobStages,
+  jobVoucherType,
+  type JobFacts,
+} from './jobVoucher';
+
+const job = (over: Partial<JobFacts> = {}): JobFacts => ({
+  isOpenRental: false,
+  vehicleType: null,
+  replacementVehicle: null,
+  replacementDecision: null,
+  status: null,
+  visit: null,
+  ...over,
+});
+
+describe('jobFormKind', () => {
+  it('is rental for an open rental, else exchange', () => {
+    expect(jobFormKind(job({ isOpenRental: true }))).toBe('rental');
+    expect(jobFormKind(job())).toBe('exchange');
+  });
+});
+
+describe('formKindOf', () => {
+  it('maps registry categories', () => {
+    expect(formKindOf('exchange-passenger')).toBe('exchange');
+    expect(formKindOf('rental-lt-commercial')).toBe('rental');
+  });
+  it('is null for pre-open and unknown ids', () => {
+    expect(formKindOf('pre-open-check')).toBeNull();
+    expect(formKindOf('nonsense')).toBeNull();
+  });
+});
+
+describe('jobHasReplacement', () => {
+  it('needs a non-blank vehicle and a decision other than NONE', () => {
+    expect(jobHasReplacement(job({ replacementVehicle: 'SGX1234A' }))).toBe(true);
+    expect(jobHasReplacement(job({ replacementVehicle: 'SGX1234A', replacementDecision: 'YES' }))).toBe(true);
+    expect(jobHasReplacement(job({ replacementVehicle: '  ' }))).toBe(false);
+    expect(jobHasReplacement(job({ replacementVehicle: null }))).toBe(false);
+    expect(jobHasReplacement(job({ replacementVehicle: 'SGX1234A', replacementDecision: 'NONE' }))).toBe(false);
+  });
+});
+
+describe('jobVoucherType', () => {
+  it('uses the vehicle class when it is known', () => {
+    expect(jobVoucherType('exchange', job({ vehicleType: 'Sedan' }))).toBe('exchange-passenger');
+    expect(jobVoucherType('rental-lt', job({ vehicleType: 'Van' }))).toBe('rental-lt-commercial');
+  });
+  it('is null when the class cannot be told', () => {
+    expect(jobVoucherType('rental-st', job({ vehicleType: null }))).toBeNull();
+  });
+  it('lets the asked class win', () => {
+    expect(jobVoucherType('rental-st', job({ vehicleType: 'Sedan' }), 'COMMERCIAL')).toBe('rental-st-commercial');
+    expect(jobVoucherType('rental-st', job(), 'PASSENGER')).toBe('rental-st-passenger');
+  });
+});
+
+describe('jobStages', () => {
+  it('lists all four exchange stages with a replacement', () => {
+    const stages = jobStages('exchange', job({ replacementVehicle: 'SGX1234A' }));
+    expect(stages).toEqual([
+      { sectionKey: 'cust-in', label: 'Customer car · In', moment: 'collection' },
+      { sectionKey: 'repl-out', label: 'Replacement · Out', moment: 'collection' },
+      { sectionKey: 'cust-out', label: 'Customer car · Out', moment: 'return' },
+      { sectionKey: 'repl-in', label: 'Replacement · In', moment: 'return' },
+    ]);
+  });
+  it('drops the replacement stages without one', () => {
+    expect(jobStages('exchange', job()).map((s) => s.sectionKey)).toEqual(['cust-in', 'cust-out']);
+  });
+  it('lists open and close for a rental', () => {
+    expect(jobStages('rental', job({ isOpenRental: true }))).toEqual([
+      { sectionKey: 'open', label: 'Open rental', moment: 'collection' },
+      { sectionKey: 'close', label: 'Close rental', moment: 'return' },
+    ]);
+  });
+  it('uses section keys that exist in the registry templates', () => {
+    const exchange = getVoucherTemplate('exchange-passenger').sections.map((s) => s.key);
+    const rental = getVoucherTemplate('rental-st-passenger').sections.map((s) => s.key);
+    const withRepl = job({ replacementVehicle: 'SGX1234A' });
+    for (const s of jobStages('exchange', withRepl)) expect(exchange).toContain(s.sectionKey);
+    for (const s of jobStages('rental', job())) expect(rental).toContain(s.sectionKey);
+  });
+});
+
+describe('currentStageKey', () => {
+  const withRepl = job({ replacementVehicle: 'SGX1234A' });
+  const stages = jobStages('exchange', withRepl);
+
+  it('is null for an empty list', () => {
+    expect(currentStageKey([], job())).toBeNull();
+  });
+  it('is the first collection stage before return', () => {
+    const visit = { collected: false, delivered: false, returned: false };
+    expect(currentStageKey(stages, job({ visit }))).toBe('cust-in');
+  });
+  it('is the first return stage once returned', () => {
+    const visit = { collected: true, delivered: true, returned: true };
+    expect(currentStageKey(stages, job({ visit }))).toBe('cust-out');
+  });
+  it('is the return stage when the job is READY_RETURN', () => {
+    expect(currentStageKey(stages, job({ status: 'READY_RETURN' }))).toBe('cust-out');
+  });
+  it('treats a missing visit as collection otherwise', () => {
+    expect(currentStageKey(stages, job({ visit: null }))).toBe('cust-in');
+  });
+});
