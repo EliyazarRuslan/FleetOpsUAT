@@ -29,6 +29,16 @@ describe('buildInitialFormData', () => {
     expect(data['repl-out.model']).toBe('Nissan NV200');
   });
 
+  it('exchange: Details name the job’s user beside the company and contact number', () => {
+    const exchange = getVoucherTemplate('exchange-passenger');
+    const withUser = { ...card, userName: 'Tan Ah Kow', contactNumber: '91234567' } as DetailingCard;
+    const data = buildInitialFormData(exchange, withUser, 'Ahmad');
+    expect(data['details.companyName']).toBe('Acme Pte Ltd');
+    expect(data['details.userName']).toBe('Tan Ah Kow');
+    expect(data['details.driverContact']).toBe('91234567');
+    expect(buildInitialFormData(exchange, card, 'Ahmad')['details.userName']).toBeUndefined();
+  });
+
   it('exchange: no replacement on the card leaves the replacement plate blank', () => {
     const data = buildInitialFormData(
       getVoucherTemplate('exchange-passenger'),

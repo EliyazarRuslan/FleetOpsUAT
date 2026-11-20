@@ -87,6 +87,7 @@ export type PrefillKey =
   | 'vehicleNumber'
   | 'vehicleModel'
   | 'hirerName'
+  | 'userName'
   | 'contactNumber'
   | 'address'
   | 'agreementNo'

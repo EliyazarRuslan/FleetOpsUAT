@@ -10,7 +10,7 @@ import { renderVoucherPdf } from './pdf';
  * computed on the parent commit of that change with the clock frozen (pdf-lib
  * stamps CreationDate/ModDate from `new Date()`).
  */
-const GOLDEN_SHA256 = 'e39cef65ae8bb639a4b69f1ab354dbe22baa79421132addac73098b77a5fe953';
+const GOLDEN_SHA256 = 'fc1f9aab41941d66632cfc4053637d9627735c671553dce0a2ca1add68a1604b';
 
 const template: VoucherTemplate = {
   id: 'rental-st-passenger', title: 'Rental Open Voucher', shortTitle: 'Open', category: 'RENTAL', vehicleClass: null,
@@ -78,9 +78,9 @@ describe('voucher PDF golden (no conditions)', () => {
  * Regenerated 2026-11-17 for the rental Details without Agreement no., checked
  * by eye (8673d881… → 499485dd…, d18c5e6c… → d76fa928…).
  */
-const GOLDEN_RENTAL_LT_COMMERCIAL = '499485dd7fda139871c9c024f992919267a3529cdb2539a33c1fbf216c89bb3e';
-const GOLDEN_RENTAL_PENDING_CLOSE = 'd76fa92893676a92887f762b1d9fba7706653dc502eb752755120732b1f9e320';
-const GOLDEN_EXCHANGE_PASSENGER = '161f83c7f4d774f86db63dc417cc5c444e8019401b33b081ede65a242e086c36';
+const GOLDEN_RENTAL_LT_COMMERCIAL = '78a68fd4cd716ec5bba2c28b8517b72340a60ece893dcdbd538ccf084ba52165';
+const GOLDEN_RENTAL_PENDING_CLOSE = '11bad4e11d10f2b069a337e06e71f1d191f058eaad8e7e5c9e9056454b4455f5';
+const GOLDEN_EXCHANGE_PASSENGER = 'feb8ec256e32ae8fc3b509536182f83589a5a451abaabc13ec7bb226637047aa';
 
 function v2Form(voucherType: VehicleVoucherForm['voucherType'], slots: string[], formData: VehicleVoucherForm['formData']): VehicleVoucherForm {
   return {
