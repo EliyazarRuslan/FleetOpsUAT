@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -45,6 +45,23 @@ export function ConditionUnreachable({ card, headingId }: { card: DetailingCard;
   );
 }
 
+/**
+ * A chip's status line, set so it can wrap inside its badge: it breaks between
+ * the " · " parts (each part stays whole where it fits) and is never cut short.
+ */
+function StatusLine({ line }: { line: string }) {
+  return (
+    <span className="min-w-0">
+      {line.split(' · ').map((part, i) => (
+        <Fragment key={part}>
+          {i > 0 && ' '}
+          <span className="inline-block">{i > 0 ? `· ${part}` : part}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 interface StageChipsProps {
   stages: readonly JobStage[];
   selectedKey: string | null;
@@ -55,7 +72,8 @@ interface StageChipsProps {
 /**
  * One chip per stage, single-select. The selected one carries a check mark and
  * a heavier border, not colour alone. The check sits on the chip's corner, so
- * the label keeps the chip's full width and every chip keeps one height.
+ * the label keeps the chip's full width. A long status line wraps inside its
+ * badge and the chip grows taller — nothing spills out of the chip.
  */
 export function StageChips({ stages, selectedKey, summaryOf, onSelect }: StageChipsProps) {
   return (
@@ -70,7 +88,7 @@ export function StageChips({ stages, selectedKey, summaryOf, onSelect }: StageCh
             aria-pressed={selected}
             onClick={() => onSelect(stage.sectionKey)}
             className={cn(
-              'interactive relative flex min-h-16 flex-col items-start justify-center gap-1 rounded-md border bg-white px-3 py-2 text-left',
+              'interactive relative flex min-h-16 min-w-0 flex-col items-start justify-center gap-1 rounded-md border bg-white px-3 py-2 text-left',
               selected
                 ? 'border-2 border-[var(--color-charcoal)] bg-[var(--color-muted-bg)]'
                 : 'border-[var(--color-warm-border)] hover:border-[var(--color-primary)]',
@@ -84,7 +102,9 @@ export function StageChips({ stages, selectedKey, summaryOf, onSelect }: StageCh
                 </svg>
               </span>
             )}
-            <StatusBadge tone={STATE_TONE[summary.state]} size="sm">{summary.line}</StatusBadge>
+            <StatusBadge tone={STATE_TONE[summary.state]} size="sm" className="max-w-full shrink whitespace-normal [&>span:first-child]:shrink-0">
+              <StatusLine line={summary.line} />
+            </StatusBadge>
           </button>
         );
       })}

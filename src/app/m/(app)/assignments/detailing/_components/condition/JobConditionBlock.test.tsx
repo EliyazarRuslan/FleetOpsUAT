@@ -377,6 +377,25 @@ describe('JobConditionBlock', () => {
     expect(chips()[1].querySelector('svg')).toBeNull();
   });
 
+  it('a long status line wraps inside its chip instead of spilling out of it', () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    const twelve = Array.from({ length: 12 }, (_, i) => mark(`m${i}`, 'NEW'));
+    m.drafts = new Map([['cust-in', { savedAt: 1, payload: { id: 'd1', marks: twelve } }]]);
+    block();
+    const selected = pressed() as HTMLElement;
+    expect(selected.textContent).toBe('Customer car · In12 marks · 12 new · on this phone');
+    // The chip may shrink to its column, and the badge to the chip.
+    expect(selected.className.split(' ')).toContain('min-w-0');
+    const badge = selected.lastElementChild as HTMLElement;
+    const classes = badge.className.split(' ');
+    expect(classes).toContain('max-w-full');
+    expect(classes).toContain('whitespace-normal');
+    expect(classes).not.toContain('whitespace-nowrap');
+    expect(classes).not.toContain('shrink-0');
+    // It breaks between the parts of the line, each part kept whole where it fits.
+    expect([...badge.querySelectorAll('.inline-block')].map((part) => part.textContent)).toEqual(['12 marks', '· 12 new', '· on this phone']);
+  });
+
   it('unreachable says so and Try again refetches the voucher', async () => {
     m.initial = { kind: 'unreachable' };
     block();
