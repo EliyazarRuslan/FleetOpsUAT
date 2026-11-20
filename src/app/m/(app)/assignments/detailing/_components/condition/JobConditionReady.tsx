@@ -93,7 +93,7 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
         readOnly={view.readOnly}
         starting={starting}
         opening={sheet.opening}
-        unread={sheet.unread && sheet.sectionKey === stage?.sectionKey}
+        refusal={sheet.sectionKey === stage?.sectionKey ? sheet.refusal : null}
         onPress={markDamage}
         nothingNew={{ show: view.offersNoNewDamage, busy: noNew.busy, note: noNew.note, onPress: recordNothingNew }}
         voucherId={voucher?.id ?? null}

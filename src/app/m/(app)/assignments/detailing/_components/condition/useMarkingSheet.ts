@@ -7,17 +7,21 @@ import type { LocalDraft } from '@/app/m/(app)/voucher-forms/_components/conditi
 import { refreshStages, rereadDrafts, stageSaved } from './conditionQueries';
 import { settleStage } from './stageSettle';
 
-export const SHEET_UNREAD_MESSAGE = 'Could not load the marks saved for this stage. Check your connection and try again.';
+/** Why a press did not open the sheet, in the driver's words (see `StageStart`). */
+const REFUSALS = {
+  connect: 'Connect once to load this stage. After that, marking works offline.',
+  latest: 'Could not load the latest saved marks. Connect and try again.',
+} as const;
 
-type Phase = 'closed' | 'opening' | 'open' | 'unread';
+type Phase = 'closed' | 'opening' | 'open' | 'refused';
 
 export interface MarkingSheet {
   /** The sheet is mounted. */
   open: boolean;
   /** A press is bringing the stage up to date before the sheet mounts. */
   opening: boolean;
-  /** The last press could not make sure of the stage's saved marks — nothing opened. */
-  unread: boolean;
+  /** The last press opened nothing: the reason to show, else null. */
+  refusal: string | null;
   /** The stage the sheet is (being) opened on. */
   sectionKey: string | null;
   /** The stage's latest state when that is a queued save with no phone draft left (see `settleStage`). */
@@ -32,9 +36,10 @@ interface SheetState {
   phase: Phase;
   sectionKey: string | null;
   queuedCopy: LocalDraft | null;
+  refusal: string | null;
 }
 
-const CLOSED: SheetState = { phase: 'closed', sectionKey: null, queuedCopy: null };
+const CLOSED: SheetState = { phase: 'closed', sectionKey: null, queuedCopy: null, refusal: null };
 
 /**
  * The marking sheet's open state. The card inside keeps its marks in its own
@@ -62,14 +67,18 @@ export function useMarkingSheet(voucherId: string, beforeMount: () => void): Mar
   const show = async (voucher: JobVoucherRef, sectionKey: string) => {
     if (settling.current) return;
     settling.current = true;
-    setState({ phase: 'opening', sectionKey, queuedCopy: null });
+    setState({ ...CLOSED, phase: 'opening', sectionKey });
     try {
       const start = await settleStage(qc, String(voucher.id), sectionKey);
       if (start.ready) beforeMount();
-      setState(start.ready ? { phase: 'open', sectionKey, queuedCopy: start.queuedCopy } : { phase: 'unread', sectionKey, queuedCopy: null });
+      setState(
+        start.ready
+          ? { ...CLOSED, phase: 'open', sectionKey, queuedCopy: start.queuedCopy }
+          : { ...CLOSED, phase: 'refused', sectionKey, refusal: REFUSALS[start.reason] },
+      );
     } catch (err) {
       console.error('[job-marking] could not open the marking sheet', err);
-      setState({ phase: 'unread', sectionKey, queuedCopy: null });
+      setState({ ...CLOSED, phase: 'refused', sectionKey, refusal: REFUSALS.latest });
     } finally {
       settling.current = false;
     }
@@ -78,7 +87,7 @@ export function useMarkingSheet(voucherId: string, beforeMount: () => void): Mar
   return {
     open: state.phase === 'open',
     opening: state.phase === 'opening',
-    unread: state.phase === 'unread',
+    refusal: state.refusal,
     sectionKey: state.sectionKey,
     queuedCopy: state.queuedCopy,
     show: (voucher, sectionKey) => void show(voucher, sectionKey),
