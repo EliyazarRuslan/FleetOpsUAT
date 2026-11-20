@@ -270,18 +270,10 @@ export async function listOpenWorkOrders(limit: number, mode: 'mock' | 'live'): 
   return r.recordset.map((row) => ({ wonum: String(row.wonum), siteid: String(row.siteid) }));
 }
 
-const pad = (n: number): string => String(n).padStart(2, '0');
-
-/** Singapore wall-clock text. With useUTC:false a Date read from the database carries wall time in its local fields. */
-function wallClock(d: Date | null): string | null {
-  if (!d || Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
 export async function saveStatuses(statuses: readonly WorkOrderStatus[]): Promise<number> {
   if (statuses.length === 0) return 0;
   const rows = JSON.stringify(statuses.map((s) => ({
-    wonum: s.wonum, siteid: s.siteid, status: s.status, statusAt: wallClock(s.statusAt),
+    wonum: s.wonum, siteid: s.siteid, status: s.status, statusAt: s.statusAt,
   })));
   const pool = await getPool();
   const r = await pool.request().input('rows', sql.NVarChar(sql.MAX), rows).query<Row>(`

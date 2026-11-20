@@ -8,6 +8,10 @@ import { normalizeVehiclePlate } from '@/lib/vehiclePlate';
 import { maximoSiteIds } from './config';
 
 const MAX_WONUMS_PER_QUERY = 200;
+const WALL_CLOCK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
+
+/** statusdate is read as text (style 126) so it is never shifted through a Date; anything else is dropped. */
+const wallClockText = (v: unknown): string | null => (typeof v === 'string' && WALL_CLOCK.test(v) ? v : null);
 
 function transient(what: string, error: unknown): TransientError {
   console.error(`[maximo] ${what} failed`, error);
@@ -71,14 +75,15 @@ export async function readFabricStatuses(refs: readonly WorkOrderRef[]): Promise
         request.input('site', sql.NVarChar, siteid);
         chunk.forEach((wonum, i) => request.input(`w${i}`, sql.NVarChar, wonum));
         const result = await request.query(
-          `SELECT w.wonum, w.siteid, w.status, w.statusdate FROM workorder w WHERE w.siteid = @site AND w.wonum IN (${params})`,
+          `SELECT w.wonum, w.siteid, w.status, CONVERT(VARCHAR(19), w.statusdate, 126) AS statusdate
+FROM workorder w WHERE w.siteid = @site AND w.wonum IN (${params})`,
         );
-        for (const row of result.recordset as Array<{ wonum: string; siteid: string; status: string; statusdate: Date | null }>) {
+        for (const row of result.recordset as Array<{ wonum: string; siteid: string; status: string; statusdate: unknown }>) {
           out.push({
             wonum: row.wonum,
             siteid: row.siteid,
             status: row.status,
-            statusAt: row.statusdate instanceof Date ? row.statusdate : null,
+            statusAt: wallClockText(row.statusdate),
           });
         }
       }

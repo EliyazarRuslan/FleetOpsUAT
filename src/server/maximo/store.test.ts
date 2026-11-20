@@ -110,6 +110,16 @@ describe('markDesired', () => {
     expect(m.calls[0].sql).toContain("ISNULL(t.desired_sig, '') <> ISNULL(@sig, '')");
     expect(m.calls[0].inputs).toMatchObject({ id: 'j1', sig: 'sig' });
   });
+
+  it('a changed signature queues the row again from zero', async () => {
+    await markDesired('j1', 'sig');
+    const q = m.calls[0].sql;
+    for (const part of [
+      "sync_status = 'PENDING'", 'attempts = 0', 'next_attempt_at = GETDATE()',
+      'hold_code = NULL', 'last_error = NULL', 'alerted_at = NULL',
+    ]) expect(q).toContain(part);
+    expect(q).not.toContain('locked_until');
+  });
 });
 
 describe('claimNext', () => {
@@ -124,6 +134,14 @@ describe('claimNext', () => {
     for (const part of ['READPAST', 'UPDLOCK', 'attempts = attempts + 1']) expect(q).toContain(part);
     expect(m.calls[0].inputs.lease).toBe(120);
     expect(row).toMatchObject({ workshopJobId: 'j1', syncStatus: 'PENDING', holdCode: null, attempts: 1, desiredSig: 's' });
+  });
+
+  it('skips a leased row and returns the claimed row', async () => {
+    await claimNext(60);
+    const q = m.calls[0].sql;
+    expect(q).toContain('(locked_until IS NULL OR locked_until < GETDATE())');
+    expect(q).toContain('OUTPUT INSERTED.*');
+    expect(q).toContain('locked_until = DATEADD(SECOND, @lease, GETDATE())');
   });
 
   it('serves pending rows before held re-checks, then by due time', async () => {
@@ -350,14 +368,14 @@ describe('saveStatuses', () => {
     expect(m.getPool).not.toHaveBeenCalled();
   });
 
-  it('sends one OPENJSON statement with wall-clock text and counts changed statuses', async () => {
+  it('sends one OPENJSON statement, passes the wall-clock text straight through, counts changed statuses', async () => {
     on(/OPENJSON/, [
       { old_status: 'APPR', new_status: 'INPRG' },
       { old_status: null, new_status: 'APPR' },
       { old_status: 'CLOSE', new_status: 'CLOSE' },
     ]);
     const n = await saveStatuses([
-      { wonum: 'W1', siteid: 'GBE', status: 'INPRG', statusAt: new Date(2026, 10, 20, 9, 5, 7) },
+      { wonum: 'W1', siteid: 'GBE', status: 'INPRG', statusAt: '2026-11-20T09:05:07' },
       { wonum: 'W2', siteid: 'GBE', status: 'APPR', statusAt: null },
     ]);
     expect(n).toBe(2);

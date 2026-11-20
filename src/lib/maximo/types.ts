@@ -47,7 +47,8 @@ export interface WorkOrderRef {
 
 export interface WorkOrderStatus extends WorkOrderRef {
   status: string;
-  statusAt: Date | null;
+  /** Maximo's statusdate as wall-clock text, `YYYY-MM-DDTHH:mm:ss`; never a Date (no time-zone shift). */
+  statusAt: string | null;
 }
 
 export interface MaximoAsset {

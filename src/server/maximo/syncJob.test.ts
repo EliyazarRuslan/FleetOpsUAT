@@ -106,12 +106,21 @@ describe('syncJob', () => {
     expect(order(s.spies.update)).toBeLessThan(order(s.store.markSynced));
   });
 
-  it('marks an adopted link ADOPTED in live mode', async () => {
+  it('marks an adopted link ADOPTED in live mode and never creates', async () => {
     const s = setup({ mode: 'live' });
-    await s.mock.createWorkOrder({ externalRefId: 'job-1', siteid: 'GBE' } as never);
+    const existing = await s.mock.createWorkOrder({ externalRefId: 'job-1', siteid: 'GBE' } as never);
     s.spies.create.mockClear();
-    await syncJob(row(), s.deps);
+    const out = await syncJob(row(), s.deps);
+    expect(out).toEqual({ kind: 'SYNCED', action: 'ADOPT', wonum: existing.wonum });
+    expect(s.spies.create).not.toHaveBeenCalled();
     expect(s.store.saveLink).toHaveBeenCalledWith('job-1', expect.objectContaining({ origin: 'ADOPTED' }));
+  });
+
+  it('marks a created link CREATED in live mode', async () => {
+    const s = setup({ mode: 'live' });
+    const out = await syncJob(row(), s.deps);
+    expect(out).toMatchObject({ kind: 'SYNCED', action: 'CREATE' });
+    expect(s.store.saveLink).toHaveBeenCalledWith('job-1', expect.objectContaining({ origin: 'CREATED' }));
   });
 
   it('updates the same work order when the signature changed', async () => {

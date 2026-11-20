@@ -35,16 +35,18 @@ const isSyncStatus = (v: unknown): v is SyncStatus => (SYNC_STATUSES as readonly
 
 const COUNTS_SQL = `SELECT sync_status, COUNT(*) AS n FROM fc_maximo_work_orders GROUP BY sync_status`;
 
+/** "Since" is when the problem was first alerted: updated_at moves on every claim, re-hold and status read. */
 const PROBLEMS_SQL = `
   SELECT TOP (${PROBLEM_LIMIT}) mw.workshop_job_id, v.vehicle_number AS plate, fv.name AS vendor_name,
-         wj.workshop_name, mw.sync_status, mw.hold_code, mw.last_error, mw.attempts, mw.updated_at, mw.wonum
+         wj.workshop_name, mw.sync_status, mw.hold_code, mw.last_error, mw.attempts, mw.wonum,
+         COALESCE(mw.alerted_at, mw.updated_at) AS since_at
   FROM fc_maximo_work_orders mw
   LEFT JOIN workshop_jobs wj ON wj.id = mw.workshop_job_id COLLATE DATABASE_DEFAULT
   LEFT JOIN vehicles v ON v.id = wj.vehicle_id
   LEFT JOIN fc_vendors fv ON fv.id = wj.vendor_id
   WHERE mw.sync_status IN (@held, @failed)
      OR (mw.sync_status = @pending AND mw.attempts >= @minAttempts)
-  ORDER BY mw.updated_at DESC`;
+  ORDER BY since_at DESC`;
 
 const RECENT_SQL = `
   SELECT TOP (${RECENT_LIMIT}) l.id, l.at, l.workshop_job_id, v.vehicle_number AS plate, l.action, l.detail, l.wonum
@@ -104,7 +106,7 @@ export async function loadMaximoSyncSummary(): Promise<MaximoSyncSummary> {
       syncStatus: r.sync_status as SyncStatus,
       reason: reasonFor(r),
       attempts: Number(r.attempts) || 0,
-      since: iso(r.updated_at),
+      since: iso(r.since_at),
       wonum: text(r.wonum),
     })),
     recent: recentRows.recordset.filter((r) => isLogAction(r.action)).map((r) => ({

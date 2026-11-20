@@ -95,10 +95,9 @@ describe('readFabricStatuses', () => {
     expect(await readFabricStatuses([])).toEqual([]);
   });
 
-  it('maps rows and statusdate', async () => {
-    const at = new Date('2026-11-01T10:00:00Z');
+  it('reads statusdate as wall-clock text, never through a Date', async () => {
     responder = () => [
-      { wonum: 'W1', siteid: 'GBE', status: 'APPR', statusdate: at },
+      { wonum: 'W1', siteid: 'GBE', status: 'APPR', statusdate: '2026-11-01T10:00:00' },
       { wonum: 'W2', siteid: 'GBE', status: 'WAPPR', statusdate: null },
     ];
     const out = await readFabricStatuses([
@@ -106,10 +105,20 @@ describe('readFabricStatuses', () => {
       { wonum: 'W2', siteid: 'GBE' },
     ]);
     expect(out).toEqual([
-      { wonum: 'W1', siteid: 'GBE', status: 'APPR', statusAt: at },
+      { wonum: 'W1', siteid: 'GBE', status: 'APPR', statusAt: '2026-11-01T10:00:00' },
       { wonum: 'W2', siteid: 'GBE', status: 'WAPPR', statusAt: null },
     ]);
+    expect(calls[0].text).toContain('CONVERT(VARCHAR(19), w.statusdate, 126) AS statusdate');
     expect(calls[0].params).toEqual({ site: 'GBE', w0: 'W1', w1: 'W2' });
+  });
+
+  it('drops a statusdate that is not full wall-clock text', async () => {
+    responder = () => [
+      { wonum: 'W1', siteid: 'GBE', status: 'APPR', statusdate: new Date('2026-11-01T10:00:00Z') },
+      { wonum: 'W2', siteid: 'GBE', status: 'APPR', statusdate: '01/11/2026' },
+    ];
+    const out = await readFabricStatuses([{ wonum: 'W1', siteid: 'GBE' }, { wonum: 'W2', siteid: 'GBE' }]);
+    expect(out.map((o) => o.statusAt)).toEqual([null, null]);
   });
 
   it('chunks 450 refs over two sites into three queries of at most 200', async () => {

@@ -61,7 +61,7 @@ function SyncOverview({ summary, retryingJobId, onRetry }: OverviewProps) {
           <StatusBadge key={s} tone={STATE_TONE[s]}>{`${STATE_LABEL[s]}: ${summary.counts[s]}`}</StatusBadge>
         ))}
       </div>
-      <StatusRead at={summary.lastStatusRead.at} />
+      <StatusRead at={summary.lastStatusRead.at} status={summary.lastStatusRead.status} />
       <section aria-labelledby="maximo-problems" className="space-y-2">
         <h3 id="maximo-problems" className="text-sm font-semibold text-ink">Needs attention</h3>
         <ProblemTable problems={summary.problems} retryingJobId={retryingJobId} onRetry={onRetry} />
@@ -89,14 +89,16 @@ function ModeLine({ summary }: { summary: MaximoSyncSummary }) {
   );
 }
 
-function StatusRead({ at }: { at: string | null }) {
-  const stale = isOlderThan(at, STALE_AFTER_MS);
+function StatusRead({ at, status }: { at: string | null; status: string | null }) {
+  const failed = status !== null && status !== 'OK';
+  const stale = failed || isOlderThan(at, STALE_AFTER_MS);
   return (
     <p
       data-stale={stale}
       className={stale ? 'text-sm font-medium text-[var(--status-warning-fg)]' : 'text-sm text-neutral-600'}
     >
       Status last read from Maximo: {at ? formatRelative(at) : 'never'}
+      {failed && ' — last attempt failed'}
     </p>
   );
 }

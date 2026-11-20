@@ -152,6 +152,18 @@ describe('MaximoSyncSection', () => {
     expect(await screen.findByText(/Status last read from Maximo:/)).toHaveAttribute('data-stale', 'false');
   });
 
+  it('a failed last status read is a warning whatever its time, and says so', async () => {
+    mockFetch(() => ok(summary({ lastStatusRead: { at: ago(60_000), status: 'ERROR' } })));
+    renderSection();
+    const line = await screen.findByText(/Status last read from Maximo:/);
+    expect(line).toHaveAttribute('data-stale', 'true');
+    expect(line).toHaveTextContent('last attempt failed');
+    cleanup();
+    mockFetch(() => ok(summary()));
+    renderSection();
+    expect(await screen.findByText(/Status last read from Maximo:/)).not.toHaveTextContent('last attempt failed');
+  });
+
   it('Retry posts the job id, toasts, and refetches', async () => {
     const m = mockFetch(() => ok(summary()));
     renderSection();

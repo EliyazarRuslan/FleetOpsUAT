@@ -47,14 +47,14 @@ afterEach(() => vi.unstubAllEnvs());
 
 const prob = (over: Record<string, unknown> = {}) => ({
   workshop_job_id: 'J1', plate: 'SGX1A', vendor_name: 'Acme', workshop_name: 'Own', sync_status: 'HELD',
-  hold_code: 'ASSET_NOT_FOUND', last_error: 'boom', attempts: 0, updated_at: T, wonum: null, ...over,
+  hold_code: 'ASSET_NOT_FOUND', last_error: 'boom', attempts: 0, since_at: T, wonum: null, ...over,
 });
 
 describe('loadMaximoSyncSummary', () => {
   it('reports config, zero-filled counts and the status heartbeat', async () => {
     const s = await loadMaximoSyncSummary();
     expect(s.mode).toBe('mock');
-    expect(s.startAt).toBe('2026-11-20');
+    expect(s.startAt).toBe('2026-11-20T00:00:00');
     expect(s.siteIds).toEqual(['GBE', 'SG2']);
     expect(s.pilotVendorCount).toBe(3);
     expect(s.counts).toEqual({ PENDING: 0, SYNCED: 5, HELD: 2, FAILED: 0 });
@@ -109,6 +109,12 @@ describe('loadMaximoSyncSummary', () => {
     expect(s.problems[2].wonum).toBe('1234');
   });
 
+  it('problems: "since" is when the problem was first alerted, not the last touch', async () => {
+    const first = new Date('2026-11-13T08:00:00.000Z');
+    problems = [prob({ since_at: first, updated_at: T })];
+    expect((await loadMaximoSyncSummary()).problems[0].since).toBe(first.toISOString());
+  });
+
   it('recent: drops unknown actions, serialises timestamps, carries id and plate', async () => {
     recent = [
       { id: 7, at: T, workshop_job_id: 'J1', plate: 'SGX1A', action: 'CREATE', detail: 'ok', wonum: '9' },
@@ -137,7 +143,9 @@ describe('loadMaximoSyncSummary', () => {
     const texts: string[] = m.query.mock.calls.map((c) => c[0] as string);
     const p = texts.find((t) => t.includes('workshop_jobs'))!;
     expect(p).toContain('TOP (100)');
-    expect(p).toContain('ORDER BY mw.updated_at DESC');
+    expect(p).toContain('COALESCE(mw.alerted_at, mw.updated_at) AS since_at');
+    expect(p).toContain('ORDER BY since_at DESC');
+    expect(p).not.toContain('ORDER BY mw.updated_at');
     expect(p).toContain('COLLATE DATABASE_DEFAULT');
     expect(p).toContain('v.vehicle_number');
     const r = texts.find((t) => t.includes('fc_maximo_sync_log'))!;

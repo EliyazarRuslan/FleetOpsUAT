@@ -30,15 +30,33 @@ describe('maximoSyncMode', () => {
 
 describe('maximoSyncStartAt', () => {
   it.each([
-    ['2027-01-04', '2027-01-04'],
-    ['2027-01-04T08:30', '2027-01-04T08:30'],
+    ['2027-01-04', '2027-01-04T00:00:00'],
+    ['2027-01-04T08:30', '2027-01-04T08:30:00'],
     ['2027-01-04T08:30:15', '2027-01-04T08:30:15'],
+    [' 2027-12-31T23:59:59 ', '2027-12-31T23:59:59'],
+    ['2028-02-29', '2028-02-29T00:00:00'],
     ['04/01/2027', null],
     ['2027-1-4', null],
     ['', null],
   ])('reads %j as %j', (raw, expected) => {
     vi.stubEnv('MAXIMO_SYNC_START_AT', raw);
     expect(maximoSyncStartAt()).toBe(expected);
+  });
+
+  it.each([
+    ['a day the month does not have', '2027-02-30'],
+    ['29 February outside a leap year', '2027-02-29'],
+    ['31 April', '2027-04-31'],
+    ['month 13', '2027-13-01'],
+    ['month 0', '2027-00-10'],
+    ['day 0', '2027-01-00'],
+    ['hour 25', '2027-01-04T25:00'],
+    ['hour 24', '2027-01-04T24:00'],
+    ['minute 60', '2027-01-04T08:60'],
+    ['second 60', '2027-01-04T08:30:60'],
+  ])('rejects %s (%j): nothing is picked up', (_n, raw) => {
+    vi.stubEnv('MAXIMO_SYNC_START_AT', raw);
+    expect(maximoSyncStartAt()).toBeNull();
   });
 });
 
