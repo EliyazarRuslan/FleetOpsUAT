@@ -569,6 +569,19 @@ describe('JobConditionBlock', () => {
       expect(screen.queryByText('Saved')).toBeNull();
     });
 
+    it('after a conflict the stage is read again before the sheet opens', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      const { mobileApi } = await import('@/lib/mobile/client');
+      m.put.mockRejectedValue(conflict('ID_CONFLICT'));
+      block();
+      const conditionReads = () => vi.mocked(mobileApi.get).mock.calls.filter(([url]) => String(url).endsWith('/conditions')).length;
+      fireEvent.click(noNewDamage());
+      await sheetCondition();
+      // Once to decide, once more after the refusal: the sheet opens on what the server holds now.
+      expect(conditionReads()).toBe(2);
+      expect(qc.getQueryData(['mobile-voucher-conditions', '5'])).toEqual([...m.conditions.values()]);
+    });
+
     it('a signed stage answers already signed', async () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
       m.put.mockRejectedValue(conflict('SECTION_LOCKED'));
