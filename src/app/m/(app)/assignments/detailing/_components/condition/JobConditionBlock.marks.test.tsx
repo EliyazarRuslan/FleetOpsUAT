@@ -353,3 +353,22 @@ describe('the sheet never opens on a copy older than what this phone saved', () 
     expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
   });
 });
+
+describe('No new damage needs the server', () => {
+  it('offline, with a refresh of the stages paused: the press settles with the no-connection note and nothing is sent, queued or opened', async () => {
+    await mountBlock();
+    goOffline();
+    // Closing a sheet offline leaves the stages' refetch paused — the state the press used to hang on.
+    await openSheet();
+    await done();
+    await waitFor(() => expect(qc.getQueryState(['mobile-voucher-conditions', voucherId()])?.fetchStatus).toBe('paused'), { timeout: 3000 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'No new damage' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('No connection. Use Mark damage — it works offline.');
+    sheetIsClosed();
+    expect(screen.getByRole('button', { name: 'No new damage' }).getAttribute('aria-disabled')).toBeNull();
+    expect(server.puts).toHaveLength(0);
+    expect(await queuedMarks()).toBeNull();
+    expect(await loadConditionDraft(voucherId(), 'cust-in')).toBeNull();
+  });
+});

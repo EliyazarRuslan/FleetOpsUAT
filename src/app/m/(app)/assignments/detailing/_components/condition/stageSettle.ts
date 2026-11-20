@@ -18,7 +18,7 @@ import { isInFlight, listQueued } from '@/lib/offline/queue';
 import { conditionQueueId, type ConditionPayload } from '@/lib/offline/vehicleCondition';
 import type { LocalDraft } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import { conditionsQueryKey, draftsQueryPrefix } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
-import { isLoose, readConditionsFresh, rereadDrafts, savedToServer, serverCopyCurrent, setLoose } from './conditionQueries';
+import { isLoose, readConditionsFresh, rereadDrafts, serverMovedOn, serverCopyCurrent, setLoose } from './conditionQueries';
 
 /** Longest a press waits on a save or a read still on the wire before it gives up (the driver can press again). */
 const WAIT_MS = 15_000;
@@ -103,7 +103,7 @@ export async function settleStage(qc: QueryClient, voucherId: string, sectionKey
   if (queuedCopy) return { ready: true, queuedCopy };
   if (isLoose(qc, voucherId, sectionKey)) {
     // Its save is off the wire and out of the queue: it is on the server, in no read made so far.
-    savedToServer(qc, voucherId);
+    serverMovedOn(qc, voucherId);
     setLoose(qc, voucherId, sectionKey, false);
   }
   return (await serverCopyReady(qc, voucherId)) ? OPEN : { ready: false };
