@@ -536,9 +536,12 @@ Operators will be asked, so plainly:
   stale data.
 - With no connection and nothing remembered for the job, the block says "Could not load vehicle condition.
   Check your connection." with **Try again**. A stage whose state could not be read shows "Could not check".
-- Rarely, on a poor connection, **Mark damage** answers "Could not load the marks saved for this stage. Check
-  your connection and try again." That means a save reached the server but could not be read back; the sheet
-  stays shut rather than open without those marks. Pressing again once there is signal opens it.
+- **After the app reloads with no connection, a stage must be loaded once with a connection before marking
+  from the job works again.** Until then **Mark damage** answers "Connect once to load this stage. After
+  that, marking works offline." and opens nothing. Marks already saved on the phone are kept and still sync.
+- Rarely, on a poor connection, **Mark damage** answers "Could not load the latest saved marks. Connect and
+  try again." That means a save reached the server (or is still being sent) and could not be read back; the
+  sheet stays shut rather than open without those marks. Pressing again once there is signal opens it.
 
 ### Known limit (Phase 2)
 
