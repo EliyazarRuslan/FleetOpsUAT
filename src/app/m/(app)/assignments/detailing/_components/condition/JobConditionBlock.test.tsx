@@ -7,6 +7,8 @@ import type { ApiMark, ConditionsSection } from '@/app/m/(app)/voucher-forms/_co
 import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { JobVoucherState } from '../../_lib/useJobVoucher';
+import { MobileApiError, MobileNetworkError } from '@/lib/mobile/client';
+import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 
 const m = vi.hoisted(() => ({
   enabled: true,
@@ -17,28 +19,42 @@ const m = vi.hoisted(() => ({
   push: vi.fn(),
   prefill: new Map<string, unknown>(),
   drafts: new Map<string, unknown>(),
+  put: vi.fn(),
   save: vi.fn(),
-  loadDraft: vi.fn(),
+  submit: vi.fn(),
+  idb: new Map<string, string>(),
+  idbSet: vi.fn(),
   saveConfirm: vi.fn(),
 }));
 
-// "No new damage" reads the stage fresh from the server, then saves through the offline queue.
+// "No new damage" reads the stage fresh from the server, then PUTs it live.
 vi.mock('@/lib/mobile/client', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/mobile/client')>()),
   mobileApi: {
     get: vi.fn(async (url: string) => ({
       sections: [...(url.endsWith('/prefill') ? m.prefill : m.conditions).values()],
     })),
+    put: m.put,
   },
 }));
+// The real offline module over a stand-in store and queue: the phone draft is read
+// from it, and nothing may be queued or mirrored into it by this button.
+vi.mock('@/lib/offline/idbStorage', () => ({
+  idbStorage: {
+    getItem: vi.fn(async (k: string) => m.idb.get(k) ?? null),
+    setItem: m.idbSet,
+    removeItem: vi.fn(async (k: string) => void m.idb.delete(k)),
+  },
+}));
+vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: m.submit }));
 // The id SectionCondition mints once per voucher section (localStorage-backed in the app).
 vi.mock('@/lib/offline/clientId', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/offline/clientId')>()),
   getStableClientId: (scope: string) => `minted:${scope}`,
 }));
-vi.mock('@/lib/offline/vehicleCondition', () => ({
+vi.mock('@/lib/offline/vehicleCondition', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/offline/vehicleCondition')>()),
   saveConditionOrQueue: m.save,
-  loadConditionDraft: m.loadDraft,
 }));
 vi.mock('@/app/m/(app)/voucher-forms/_components/condition/readingsConfirm', () => ({
   saveReadingsConfirm: m.saveConfirm,
@@ -138,7 +154,7 @@ beforeEach(() => {
   m.prefill = new Map();
   m.drafts = new Map();
   m.startImpl.mockResolvedValue(EXCHANGE);
-  m.loadDraft.mockResolvedValue(null);
+  m.idb = new Map();
   m.saveConfirm.mockResolvedValue(undefined);
 });
 afterEach(() => {
@@ -384,6 +400,8 @@ describe('JobConditionBlock', () => {
   });
   describe('No new damage', () => {
     const COLLECTED = { checkpoint: 'COLLECTED', odometer: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null, capturedAt: '2026-11-20T01:12:00.000Z' };
+    const READINGS = { odometerKm: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null };
+    const PUT_URL = '/api/mobile/voucher-forms/5/conditions/cust-in';
     const open = (sectionKey = 'cust-in'): ConditionsSection => ({ sectionKey, role: 'CHECK_IN', locked: false, condition: null, baseline: null });
     const prefillFor = (sectionKey: string, readings: unknown) => ({
       sectionKey, role: 'CHECK_IN', vehicle: 'PRIMARY', vehicleNumber: 'SNB1234A', vehicleModel: null, diagramType: 'CAR', readings,
@@ -393,14 +411,16 @@ describe('JobConditionBlock', () => {
       condition: { ...signedSection(sectionKey, marks).condition!, lockedAt: null },
     });
     const noNewDamage = () => screen.getByRole('button', { name: 'No new damage' });
+    const conflict = (code: string) => new MobileApiError('Conflict', 409, code);
 
     beforeEach(() => {
       m.conditions = new Map([['cust-in', open()], ['cust-out', open('cust-out')]]);
       m.prefill = new Map([['cust-in', prefillFor('cust-in', COLLECTED)]]);
-      // The server has it once the save lands.
-      m.save.mockImplementation(async (_voucherId: string, sectionKey: string) => {
+      // The server has it once the PUT lands.
+      m.put.mockImplementation(async (url: string) => {
+        const sectionKey = url.split('/').at(-1) as string;
         m.conditions = new Map([...m.conditions, [sectionKey, recorded(sectionKey, [])]]);
-        return { status: 'saved', data: { condition: {}, compare: {} } };
+        return { condition: {}, compare: {} };
       });
     });
 
@@ -409,25 +429,100 @@ describe('JobConditionBlock', () => {
       block();
       expect(pressed()?.textContent).toBe('Customer car · InNot recorded');
       fireEvent.click(noNewDamage());
-      expect((await screen.findByText('Saved — no new damage.')).closest('[role="status"]')).toBeTruthy();
-      expect(m.save).toHaveBeenCalledTimes(1);
-      const [voucherId, sectionKey, payload] = m.save.mock.calls[0];
-      expect([voucherId, sectionKey]).toEqual(['5', 'cust-in']);
-      expect(payload).toMatchObject({ odometerKm: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null, marks: [] });
-      expect(m.saveConfirm).toHaveBeenCalledWith('5', 'cust-in', { odometerKm: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null });
+      expect((await screen.findByText('Saved')).closest('[role="status"]')).toBeTruthy();
+      expect(m.put).toHaveBeenCalledTimes(1);
+      const [url, payload] = m.put.mock.calls[0];
+      expect(url).toBe(PUT_URL);
+      expect(payload).toMatchObject({ ...READINGS, marks: [] });
+      expect(m.saveConfirm).toHaveBeenCalledWith('5', 'cust-in', READINGS);
       expect(pressed()?.textContent).toBe('Customer car · InNo new damage');
       // Recorded now: the button is gone and nothing opened.
       expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('No new damage is sent live and never queued', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      block();
+      fireEvent.click(noNewDamage());
+      await screen.findByText('Saved');
+      expect(m.put).toHaveBeenCalledWith(PUT_URL, expect.objectContaining({ id: 'minted:condition:5:cust-in' }));
+      expect(m.save).not.toHaveBeenCalled();
+      expect(m.submit).not.toHaveBeenCalled();
+      // No draft mirror (or anything else) written to the phone's store.
+      expect(m.idbSet).not.toHaveBeenCalled();
+    });
+
     it('saves under the id the marking sheet will adopt', async () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
       block();
       fireEvent.click(noNewDamage());
-      await waitFor(() => expect(m.save).toHaveBeenCalled());
+      await waitFor(() => expect(m.put).toHaveBeenCalled());
       // The same scope SectionCondition mints under (conditionClientIdScope), so the sheet opens on this record.
-      expect(m.save.mock.calls[0][2].id).toBe('minted:condition:5:cust-in');
+      expect(m.put.mock.calls[0][1].id).toBe('minted:condition:5:cust-in');
+    });
+
+    it('a failed fresh read saves nothing and opens the sheet', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      const { mobileApi } = await import('@/lib/mobile/client');
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      block();
+      // The phone's cache says the stage has nothing; the server cannot be read.
+      qc.setQueryData(['mobile-voucher-conditions', '5'], [open(), open('cust-out')]);
+      qc.setQueryData(['mobile-voucher-prefill', '5'], [prefillFor('cust-in', COLLECTED)]);
+      const down = async () => {
+        throw new MobileNetworkError('Failed to fetch');
+      };
+      vi.mocked(mobileApi.get).mockImplementationOnce(down).mockImplementationOnce(down);
+      fireEvent.click(noNewDamage());
+      expect((await sheetCondition()).dataset.section).toBe('cust-in');
+      // No fallback to that cache: nothing sent, nothing queued.
+      expect(m.put).not.toHaveBeenCalled();
+      expect(m.save).not.toHaveBeenCalled();
+      expect(m.saveConfirm).not.toHaveBeenCalled();
+    });
+
+    it('with no connection it saves nothing and says to use Mark damage', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      m.put.mockRejectedValue(new MobileNetworkError('Failed to fetch'));
+      block();
+      fireEvent.click(noNewDamage());
+      expect((await screen.findByRole('alert')).textContent).toBe('No connection. Use Mark damage — it works offline.');
+      expect(m.saveConfirm).not.toHaveBeenCalled();
+      expect(m.idbSet).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('a conflict saves nothing more and opens the sheet', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      m.put.mockRejectedValue(conflict('ID_CONFLICT'));
+      block();
+      fireEvent.click(noNewDamage());
+      expect((await sheetCondition()).dataset.section).toBe('cust-in');
+      expect(m.put).toHaveBeenCalledTimes(1);
+      expect(m.saveConfirm).not.toHaveBeenCalled();
+      expect(screen.queryByText('Saved')).toBeNull();
+    });
+
+    it('a signed stage answers already signed', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      m.put.mockRejectedValue(conflict('SECTION_LOCKED'));
+      block();
+      fireEvent.click(noNewDamage());
+      expect((await screen.findByRole('alert')).textContent).toBe('This stage is already signed.');
+      expect(m.saveConfirm).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('any other failure says so plainly and saves nothing', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      m.put.mockRejectedValue(new MobileApiError('Server error', 500));
+      block();
+      fireEvent.click(noNewDamage());
+      expect((await screen.findByRole('alert')).textContent).toBe('Could not save. Try again.');
+      expect(logged).toHaveBeenCalled();
+      expect(m.saveConfirm).not.toHaveBeenCalled();
     });
 
     it('with no reading the sheet opens and nothing is saved', async () => {
@@ -438,8 +533,32 @@ describe('JobConditionBlock', () => {
       const sheet = await sheetCondition();
       expect(sheet.dataset.section).toBe('cust-in');
       expect(sheet.dataset.readonly).toBe('false');
-      expect(m.save).not.toHaveBeenCalled();
+      expect(m.put).not.toHaveBeenCalled();
       expect(m.saveConfirm).not.toHaveBeenCalled();
+    });
+
+    it('a stage recorded on another phone meanwhile is left alone', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      block();
+      // The chips have not caught up yet; the server already has a condition for the stage.
+      const server = new Map(m.conditions);
+      server.set('cust-in', recorded('cust-in', [mark('a', 'NEW')]));
+      const { mobileApi } = await import('@/lib/mobile/client');
+      const fromServer = async (url: string) => ({ sections: [...(url.endsWith('/prefill') ? m.prefill : server).values()] }) as never;
+      vi.mocked(mobileApi.get).mockImplementationOnce(fromServer).mockImplementationOnce(fromServer);
+      fireEvent.click(noNewDamage());
+      expect((await sheetCondition()).dataset.section).toBe('cust-in');
+      expect(m.put).not.toHaveBeenCalled();
+    });
+
+    it('a stage with an unsynced draft on this phone is left alone', async () => {
+      m.initial = { kind: 'ready', voucher: EXCHANGE };
+      block();
+      // The chips have not caught up; the phone's store already holds a draft for the stage.
+      m.idb.set(ownerScopedKey('condition-draft:5:cust-in'), JSON.stringify({ savedAt: 1, payload: { id: 'd1', marks: [] } }));
+      fireEvent.click(noNewDamage());
+      expect((await sheetCondition()).dataset.section).toBe('cust-in');
+      expect(m.put).not.toHaveBeenCalled();
     });
 
     it('the button is absent once the stage has marks', () => {
@@ -460,10 +579,11 @@ describe('JobConditionBlock', () => {
       expect(noNewDamage()).toBeTruthy();
     });
 
-    it('a stage with an unsynced phone draft has no button', () => {
+    it('a stage with an unsynced phone draft has no button, and its chip says so', () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
-      m.drafts = new Map([['cust-in', { savedAt: 1, payload: { id: 'd1', marks: [] } }]]);
+      m.drafts = new Map([['cust-in', { savedAt: 1, payload: { id: 'd1', marks: [mark('a', 'NEW')] } }]]);
       block();
+      expect(pressed()?.textContent).toBe('Customer car · In1 mark · 1 new · on this phone');
       expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
     });
 
@@ -480,10 +600,10 @@ describe('JobConditionBlock', () => {
     it('with no voucher yet it starts one, then saves', async () => {
       block();
       fireEvent.click(noNewDamage());
-      await screen.findByText('Saved — no new damage.');
+      await screen.findByText('Saved');
       expect(m.startImpl).toHaveBeenCalledWith('exchange-passenger');
-      expect(m.save).toHaveBeenCalledTimes(1);
-      expect(m.save.mock.calls[0].slice(0, 2)).toEqual(['5', 'cust-in']);
+      expect(m.put).toHaveBeenCalledTimes(1);
+      expect(m.put.mock.calls[0][0]).toBe(PUT_URL);
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
@@ -492,77 +612,18 @@ describe('JobConditionBlock', () => {
       block();
       fireEvent.click(noNewDamage());
       expect((await screen.findByRole('alert')).textContent).toBe('Connect to start marking for this job. After that it works offline.');
-      expect(m.save).not.toHaveBeenCalled();
+      expect(m.put).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).toBeNull();
       // Try again carries on with what was asked: record "nothing new".
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-      await screen.findByText('Saved — no new damage.');
-      expect(m.save).toHaveBeenCalledTimes(1);
-    });
-
-    it('a queued save reads as saved on this phone', async () => {
-      m.initial = { kind: 'ready', voucher: EXCHANGE };
-      // Queued: the server has nothing yet; the phone keeps the payload as a draft.
-      m.save.mockImplementation(async (_voucherId: string, sectionKey: string, payload: unknown) => {
-        m.drafts = new Map([[sectionKey, { savedAt: 1, payload }]]);
-        return { status: 'queued' };
-      });
-      block();
-      fireEvent.click(noNewDamage());
-      const note = await screen.findByText('Saved on this phone — it sends when you are back online.');
-      expect(note.closest('[role="status"]')).toBeTruthy();
-      expect(pressed()?.textContent).toBe('Customer car · InNo new damage · on this phone');
-      expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
-      expect(m.saveConfirm).toHaveBeenCalledWith('5', 'cust-in', { odometerKm: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null });
-    });
-
-    it('a stage signed meanwhile says so and saves no confirm', async () => {
-      m.initial = { kind: 'ready', voucher: EXCHANGE };
-      m.save.mockResolvedValue({ status: 'locked' });
-      block();
-      fireEvent.click(noNewDamage());
-      expect((await screen.findByRole('alert')).textContent).toBe('This stage is already signed.');
-      expect(m.saveConfirm).not.toHaveBeenCalled();
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-
-    it('No new damage never adopts another phone\'s record', async () => {
-      m.initial = { kind: 'ready', voucher: EXCHANGE };
-      block();
-      fireEvent.click(noNewDamage());
-      await waitFor(() => expect(m.save).toHaveBeenCalled());
-      expect(m.save.mock.calls[0][3]).toEqual({ adoptExistingId: false });
-    });
-
-    it('a conflict saves nothing more and opens the sheet', async () => {
-      m.initial = { kind: 'ready', voucher: EXCHANGE };
-      m.save.mockResolvedValue({ status: 'conflict', code: 'ID_CONFLICT' });
-      block();
-      fireEvent.click(noNewDamage());
-      expect((await sheetCondition()).dataset.section).toBe('cust-in');
-      expect(m.save).toHaveBeenCalledTimes(1);
-      expect(m.saveConfirm).not.toHaveBeenCalled();
-      expect(screen.queryByText(/^Saved/)).toBeNull();
-    });
-
-    it('a stage recorded on another phone meanwhile is left alone', async () => {
-      m.initial = { kind: 'ready', voucher: EXCHANGE };
-      block();
-      // The chips have not caught up yet; the server already has a condition for the stage.
-      const server = new Map(m.conditions);
-      server.set('cust-in', recorded('cust-in', [mark('a', 'NEW')]));
-      const { mobileApi } = await import('@/lib/mobile/client');
-      const fromServer = async (url: string) => ({ sections: [...(url.endsWith('/prefill') ? m.prefill : server).values()] }) as never;
-      vi.mocked(mobileApi.get).mockImplementationOnce(fromServer).mockImplementationOnce(fromServer);
-      fireEvent.click(noNewDamage());
-      expect((await sheetCondition()).dataset.section).toBe('cust-in');
-      expect(m.save).not.toHaveBeenCalled();
+      await screen.findByText('Saved');
+      expect(m.put).toHaveBeenCalledTimes(1);
     });
 
     it('Mark damage waits while No new damage saves', async () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
       let finish: (v: unknown) => void = () => {};
-      m.save.mockImplementation(() => new Promise((r) => { finish = r; }));
+      m.put.mockImplementation(() => new Promise((r) => { finish = r; }));
       block();
       fireEvent.click(noNewDamage());
       await screen.findByRole('button', { name: 'Saving…' });
@@ -570,7 +631,7 @@ describe('JobConditionBlock', () => {
       expect(markDamage.getAttribute('aria-disabled')).toBe('true');
       fireEvent.click(markDamage);
       expect(screen.queryByRole('dialog')).toBeNull();
-      await act(async () => finish({ status: 'queued' }));
+      await act(async () => finish({ condition: {}, compare: {} }));
       expect(markDamage.getAttribute('aria-disabled')).toBeNull();
       fireEvent.click(markDamage);
       await sheetCondition();
@@ -579,14 +640,14 @@ describe('JobConditionBlock', () => {
     it('one press at a time', async () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
       let finish: (v: unknown) => void = () => {};
-      m.save.mockImplementation(() => new Promise((r) => { finish = r; }));
+      m.put.mockImplementation(() => new Promise((r) => { finish = r; }));
       block();
       fireEvent.click(noNewDamage());
       const busy = await screen.findByRole('button', { name: 'Saving…' });
       expect(busy.getAttribute('aria-disabled')).toBe('true');
       fireEvent.click(busy);
-      await act(async () => finish({ status: 'queued' }));
-      expect(m.save).toHaveBeenCalledTimes(1);
+      await act(async () => finish({ condition: {}, compare: {} }));
+      expect(m.put).toHaveBeenCalledTimes(1);
     });
   });
 });

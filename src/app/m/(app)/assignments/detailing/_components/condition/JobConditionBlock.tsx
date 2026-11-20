@@ -192,8 +192,15 @@ interface MarkingActionsProps {
 
 const NOTE_TEXT: Readonly<Record<NoNewDamageNote['tone'], string>> = {
   success: 'text-[var(--status-success-fg)]',
-  warning: 'text-[var(--status-warning-fg)]',
   neutral: 'text-[var(--color-charcoal)]',
+  danger: 'text-[var(--color-danger)]',
+};
+
+/** An alert note: the block's error style for a failure, a quieter panel for "already signed". */
+const ALERT_STYLE: Readonly<Record<NoNewDamageNote['tone'], string>> = {
+  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  neutral: 'bg-[var(--status-neutral-bg)] text-[var(--color-charcoal)]',
+  danger: 'border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] text-[var(--color-danger)]',
 };
 
 /** No new damage beside Mark damage — one press at a time, never while a voucher is starting. */
@@ -239,7 +246,7 @@ function MarkingActions({ opener, showButton, readOnly, starting, onPress, nothi
         {note?.role === 'status' ? note.text : ''}
       </p>
       {note?.role === 'alert' && (
-        <p role="alert" className="m-0 rounded-md bg-[var(--status-neutral-bg)] px-3 py-2 text-mobile-support text-[var(--color-charcoal)]">
+        <p role="alert" className={cn('m-0 rounded-md px-3 py-2 text-mobile-support', ALERT_STYLE[note.tone])}>
           {note.text}
         </p>
       )}

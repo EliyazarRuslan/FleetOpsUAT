@@ -274,6 +274,7 @@ export function genId(): string {
 export const mobileApi = {
   get: <T>(path: string, signal?: AbortSignal) => mobileRequest<T>(path, { signal }),
   post: <T>(path: string, body?: unknown) => mobileRequest<T>(path, { method: 'POST', body }),
+  put: <T>(path: string, body?: unknown) => mobileRequest<T>(path, { method: 'PUT', body }),
   upload: <T>(path: string, formData: FormData) =>
     mobileRequest<T>(path, { method: 'POST', formData }),
   del: <T>(path: string, body?: unknown) => mobileRequest<T>(path, { method: 'DELETE', body }),
