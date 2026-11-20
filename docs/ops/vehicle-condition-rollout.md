@@ -483,11 +483,12 @@ table and no permission seeding.
 
 | Variable | Where | Default | Effect |
 |---|---|---|---|
-| `JOB_MARKING_ENABLED` | server env | off | `1` / `true` / `yes` / `on`. Turns on the job voucher route (`/api/mobile/assignments/[id]/voucher`). Off answers 404. |
+| `JOB_MARKING_ENABLED` | server env | off | `1` / `true` / `yes` / `on`. Turns on the job voucher route: `GET /api/mobile/assignments/[id]/voucher?kind=exchange\|rental` (the job's voucher of that kind of form; `kind` is required, anything else answers 400) and `POST /api/mobile/assignments/[id]/voucher` (find or create it). Off answers 404. |
 | `NEXT_PUBLIC_JOB_MARKING_ENABLED` | client, **build time** | off | Shows the Vehicle condition block in the job form. Inlined at **build**, so set it **before `npm run build`**; a restart is not enough. Same value as the server flag. |
 
 Both vehicle-condition flags (section 1) must be on too. Job marking is off whenever either of them is off.
-All four are in `.env.example`.
+Only the two job-marking flags are in `.env.example`; the two vehicle-condition flags are not listed there —
+add them by hand as section 1 describes.
 
 ### What a driver sees (flags on)
 
@@ -513,15 +514,31 @@ Which form (`src/lib/jobMarking/jobVoucher.ts`):
 - any other detailing job gets the Exchange form
 - Passenger / Commercial comes from the vehicle type, and is asked only when it is unknown
 
+The block only ever uses a voucher of the job's own kind of form (the phone asks with `?kind=`). A pre-open
+check, or a voucher of the other kind linked to the same job, is ignored.
+
+Which stage is selected when the block opens: the collection stage, or the return stage once the job is ready
+to return or the visit's vehicle is returned. On a rental job a Close Rental visit opens on **Close rental**.
+
 ### Connection limits
 
 Operators will be asked, so plainly:
 
 - **The first tap on a job needs a connection**, because it creates the voucher. After that, **Mark damage**
-  works offline exactly as the voucher form does.
+  works offline exactly as the voucher form does. The phone remembers which voucher the job has (for a day),
+  so the block still opens after the app is closed and reopened with no signal.
+- **Marks made offline stay on the phone until they sync.** After **Done** the chip reads e.g.
+  "1 mark · 1 new · on this phone", and opening **Mark damage** again shows the same marks. The words
+  "on this phone" go once the mark is on the server and the stage has been read again.
 - **No new damage needs a connection every time.** It reads the server fresh and saves directly; it is never
-  queued. With no connection it saves nothing and tells the driver to use Mark damage. A one-tap save carries
-  no marks, so it is never sent on stale data.
+  queued. With no connection it saves nothing, does not open the sheet, and says
+  "No connection. Use Mark damage — it works offline." A one-tap save carries no marks, so it is never sent on
+  stale data.
+- With no connection and nothing remembered for the job, the block says "Could not load vehicle condition.
+  Check your connection." with **Try again**. A stage whose state could not be read shows "Could not check".
+- Rarely, on a poor connection, **Mark damage** answers "Could not load the marks saved for this stage. Check
+  your connection and try again." That means a save reached the server but could not be read back; the sheet
+  stays shut rather than open without those marks. Pressing again once there is signal opens it.
 
 ### Known limit (Phase 2)
 
@@ -539,12 +556,14 @@ A voucher started by hand does the same today.
 | # | Check | Expected |
 |---|---|---|
 | 1 | Open a detailing job, tap **Mark damage** | The voucher is created; the mark sheet opens with the stage's drawing |
-| 2 | Add a mark, close the sheet | The stage chip shows the mark |
+| 2 | Add a mark, tap **Done**, then **Mark damage** again | The chip reads "1 mark · 1 new"; the reopened sheet shows the same mark |
 | 3 | Tap **Open voucher** | The job saves, the voucher opens, the same mark is on it |
-| 4 | On a second stage, tap **No new damage** | "Saved"; the chip shows no new damage |
-| 5 | Airplane mode, **Mark damage** on a job already started | A mark saves, shown "on this phone", and syncs when back online |
-| 6 | Airplane mode, **No new damage** | Nothing saved; "No connection. Use Mark damage — it works offline." |
-| 7 | Flags off | No block in the job form |
+| 4 | Select another stage (the stage from row 2 now has a mark, and **No new damage** is only offered for a stage with nothing recorded), tap **No new damage** | "Saved"; that chip reads "No new damage" and the button is gone for it |
+| 5 | Airplane mode, on a job already started: **Mark damage**, add a mark, **Done** | The chip reads "… · on this phone"; **Mark damage** again shows the mark; a second mark keeps the first |
+| 6 | Still in airplane mode, on a stage with nothing recorded tap **No new damage** | Nothing saved, no sheet; "No connection. Use Mark damage — it works offline." appears at once and the button is usable again |
+| 7 | Back online | The marks from row 5 sync (the Sync screen empties); reopening the job, the chip no longer says "on this phone" and the voucher shows both marks |
+| 8 | A Close Rental job, open the Vehicle section | **Close rental** is the selected stage |
+| 9 | Flags off | No block in the job form |
 
 ### Rollback
 
