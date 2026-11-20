@@ -73,7 +73,7 @@ Prerequisite: the vendor-portal schema (`quotations.revision`, `workshop_jobs.ve
 refuses to run without it.
 
 Existing columns written: `workshop_jobs.work_order_number` (only when blank — no app code writes it today)
-and, **subject to owner OK (§8)**, `quotations.wo_num` (only when blank).
+and `quotations.wo_num` (only when blank — owner approved 2026-11-20, §8).
 
 ### 4.3 The sync, per job
 
@@ -170,11 +170,11 @@ resolve to exactly one / none / several Maximo assets. Answers the brief's "wron
 | `proxy.ts` exemption, run inbound-messages migration | Dropped | No inbound path before 1 Mar. Leaving it closed is the safe default. |
 | `assetnum` + `siteid` on vehicles | Live lookup in Fabric | Fresher (agreement must be current), no schema change on the vehicle masters. |
 | `mx_company` on `fc_vendors` | Deferred | Nothing consumes it. |
-| Backfill `quotations.wo_num` | Kept, blank-only | Needs owner OK (§8). |
+| Backfill `quotations.wo_num` | Kept, blank-only | Owner approved 2026-11-20 (§8). |
 
 ## 8. Needs the owner's OK
 
-1. **Writing `quotations.wo_num`** when blank, once the work-order number is known. It is a reference
+1. **Writing `quotations.wo_num`** when blank, once the work-order number is known — **approved by the owner 2026-11-20, blank-only.** It is a reference
    column, not approval state, and two existing routes already edit it — but the quotations table belongs to
    an approval-bearing entity, so it is asked rather than assumed. If not approved, the number still shows on
    the workshop job; quotation lists would need a small read change instead.

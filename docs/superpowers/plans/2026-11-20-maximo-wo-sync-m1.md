@@ -77,7 +77,7 @@ export function maximoSyncStartAt(): string | null;           // /^\d{4}-\d{2}-\
 export function maximoSiteIds(): readonly string[];           // CSV, each /^[A-Z0-9_-]{1,12}$/ (upper-cased); none valid → [TENANT.code]
 export function maximoPilotVendorIds(): readonly string[];    // CSV, trimmed, max 100 chars each; [] = all jobs
 export function maximoAlertEmails(): readonly string[];       // CSV, each must contain one '@'
-export const BACKFILL_QUOTATION_WO_NUM: boolean;              // false until the owner answers spec §8.1
+export const BACKFILL_QUOTATION_WO_NUM: boolean;              // true — owner approved the blank-only backfill 2026-11-20 (spec §8.1)
 
 // types.ts
 export const SYNC_STATUSES = ['PENDING', 'SYNCED', 'HELD', 'FAILED'] as const;
@@ -246,7 +246,7 @@ one query per site, at most 200 numbers per query.
 - [ ] **Step 1: Failing tests:**
   - mock: create then find returns the same ref and `wonum` matches `/^MOCK-[0-9A-F]{8}$/`; two creates give different numbers; `failNext('create', e)` rejects once then works; update of an unknown ref then `readStatuses` returns `WAPPR`.
   - live: find / create / update each reject with `HeldError` code `GATEWAY_NOT_CONFIGURED`; `readStatuses` delegates to `readFabricStatuses` (mock `./fabric`).
-  - fabric (mock `@/lib/maxdb` with a recording pool): plate `'sba 1234-a'` binds `@plate = 'SBA1234A'` and one `@s…` per site, SQL contains no site literal; 0 rows → `ASSET_NOT_FOUND`; 2 rows → `ASSET_AMBIGUOUS` whose message contains both asset numbers; pool rejects → `TransientError`; blank plate → `PLATE_MISSING` with zero pool calls; 450 refs over two sites → three queries, none with more than 200 `@w` parameters.
+  - fabric (mock `@/lib/maxdb` with a recording pool): plate `'sba 1234-a'` binds `@plate = 'SBA1234A'` and one `@s…` per site, SQL contains no site literal; 0 rows → `ASSET_NOT_FOUND`; 2 rows → `ASSET_AMBIGUOUS` whose message contains both asset numbers; pool rejects → `TransientError`; blank plate → `PLATE_MISSING` with zero pool calls; 450 refs over two sites (250 + 200) → three queries, none with more than 200 `@w` parameters.
 - [ ] **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** run → PASS; `npx tsc --noEmit -p .`.
 - [ ] **Step 5: Commit** `feat(maximo): gateway port with mock, Fabric asset and status readers`.
 
@@ -309,13 +309,13 @@ ORDER BY j.workshop_job_id
 ```
 
 Other rules:
-- Every comparison between `fc_maximo_work_orders.workshop_job_id` and `quotations.workshop_job_id` / `workshop_jobs.id` carries `COLLATE DATABASE_DEFAULT` on the new table's side (older tables in this database do not all share one collation).
+- Every comparison between `fc_maximo_work_orders.workshop_job_id` and `quotations.workshop_job_id` / `workshop_jobs.id` carries `COLLATE DATABASE_DEFAULT` on the new table's side (older tables in this database do not all share one collation). The `findStaleJobs` sample above leaves it out for readability — add it on `mw.workshop_job_id` in the join and inside the `COALESCE`.
 - `markDesired`: insert `PENDING` with `desired_sig`; when the row exists and `ISNULL(desired_sig,'') <> ISNULL(@sig,'')` set `desired_sig`, `sync_status='PENDING'`, `attempts=0`, `next_attempt_at=GETDATE()`, `hold_code=NULL`, `last_error=NULL`, `alerted_at=NULL`. One statement (`MERGE … WITH (HOLDLOCK)`), write pool.
 - `claimNext`: one statement — CTE `SELECT TOP (1) … WITH (UPDLOCK, READPAST, ROWLOCK) WHERE sync_status IN ('PENDING','HELD') AND next_attempt_at <= GETDATE() AND (locked_until IS NULL OR locked_until < GETDATE()) ORDER BY next_attempt_at, workshop_job_id`, then `UPDATE … SET locked_until = DATEADD(SECOND, @lease, GETDATE()), attempts = attempts + 1 OUTPUT INSERTED.*`.
 - `saveLink`: one transaction — link row (`wonum`, `siteid`, `assetnum`, `origin`); `UPDATE workshop_jobs SET work_order_number = @wonum WHERE id = @id AND (work_order_number IS NULL OR LTRIM(RTRIM(work_order_number)) = '')`; only when `backfillQuotations` **and** `wonum.length <= 30`: `UPDATE quotations SET wo_num = @wonum WHERE workshop_job_id = @id AND (wo_num IS NULL OR LTRIM(RTRIM(wo_num)) = '')`.
 - `markSynced`: `sync_status='SYNCED'`, **`desired_sig = pushed_sig = @sig`**, `pushed_subtotal`, `pushed_total` (bound as text, `CAST(@x AS DECIMAL(12,2))`), `pushed_at=GETDATE()`, `attempts=0`, hold / error / lock / `alerted_at` cleared; plus a log row with the action. Same transaction.
 - `markHeld`: `HELD`, code, message (cut to 1000), `attempts=0`, `next_attempt_at = DATEADD(MINUTE, 30, GETDATE())`, lock cleared, `alerted_at = COALESCE(alerted_at, GETDATE())`; `firstAlert` = the row's previous `alerted_at` was null (`OUTPUT DELETED.alerted_at`); log `HOLD` only when the code or message changed.
-- `markRetry`: stays `PENDING`, `next_attempt_at = DATEADD(MINUTE, @delay, GETDATE())` with `@delay = retryDelayMinutes(attempts)`, lock cleared, log `RETRY`.
+- `markRetry`: `sync_status = 'PENDING'` (a held row that hits a temporary failure goes back to pending; `alerted_at` is kept), `next_attempt_at = DATEADD(MINUTE, @delay, GETDATE())` with `@delay = retryDelayMinutes(attempts)`, lock cleared, log `RETRY`.
 - `markFailed`: `FAILED`, lock cleared, `alerted_at` / `firstAlert` as in `markHeld`, log `FAIL`.
 - `requestRetry`: `PENDING`, `attempts=0`, `next_attempt_at=GETDATE()`, hold / error / lock / `alerted_at` cleared, log `REQUEUE` with `actor_user_id`.
 - `loadJobSnapshot`: one statement for the job (`workshop_jobs` ⟕ `vehicles` on `vehicle_id` ⟕ `fc_vendors` on `vendor_id`) and **one** statement for the approved quotations that returns each row plus `<signature:window> AS sig`, `CONVERT(VARCHAR(24), CAST(SUM(q.subtotal) OVER () AS DECIMAL(14,2))) AS sum_subtotal`, likewise `sum_total`; money columns of each row read as `CONVERT(VARCHAR(24), …)`. `kind` other than `SUPPLEMENTARY` maps to `ORIGINAL`. No rows → `approved: []`, `sig: null`.
@@ -356,23 +356,23 @@ export function syncJob(row: LinkRow, deps: SyncDeps): Promise<SyncOutcome>;   /
 Order of decisions (spec §4.3):
 
 1. `loadJob` null → held `JOB_MISSING`. `job.approved` empty → held `NO_APPROVED_QUOTATION`.
-2. `row.origin === 'MOCK'` and `ports.gateway.mode === 'live'` → held `MOCK_LINK`.
+2. (`row.origin === 'MOCK'` or `row.wonum` starts with `MOCK-`) and `ports.gateway.mode === 'live'` → held `MOCK_LINK`.
 3. `row.wonum` null:
    - `job.existingWoNumber` not blank → held `EXISTING_WO_NUMBER`;
    - `asset = await ports.resolveAsset(job.plate)` (null plate → held `PLATE_MISSING`);
    - `intent = buildIntent(job, asset)`;
-   - `found = await gateway.findWorkOrder(job.workshopJobId, siteIds)`; found → `saveLink(origin 'ADOPTED')` then `updateWorkOrder(found, intent)` → action `ADOPT`; not found → `createWorkOrder(intent)` then `saveLink(origin: mode === 'mock' ? 'MOCK' : 'CREATED')` → action `CREATE`.
-4. `row.wonum` set: `intent = buildIntent(job, { assetnum: row.assetnum, siteid: row.siteid, agreement: null, customer: null })`, `updateWorkOrder` → action `UPDATE`.
-5. `markSynced({ sig: job.sig, subtotal: job.subtotal, total: job.total, action, wonum })`.
+   - `found = await gateway.findWorkOrder(job.workshopJobId, siteIds)`; found → `saveLink(origin: mode === 'mock' ? 'MOCK' : 'ADOPTED')` then `updateWorkOrder(found, intent)` → action `ADOPT` (a link made in mock mode is always marked `MOCK`, spec §5.7); not found → `createWorkOrder(intent)` then `saveLink(origin: mode === 'mock' ? 'MOCK' : 'CREATED')` → action `CREATE`.
+4. `row.wonum` set: `intent = buildIntent(job, { assetnum: row.assetnum, siteid: row.siteid, agreement: null, customer: null })`, `updateWorkOrder` → action `UPDATE`. A row with `wonum` but no `assetnum` or `siteid` (cannot happen through `saveLink`) → `markFailed('Link is incomplete: work order number without site or asset')`, no gateway call.
+5. `markSynced({ sig: job.sig, subtotal: job.subtotal, total: job.total, action, wonum })`. `job.sig` null while `job.approved` has rows cannot happen; treat it as held `NO_APPROVED_QUOTATION`.
 
 Error mapping, around the whole body: `HeldError` → `markHeld(code, message)`; `RejectedError` → `markFailed`; anything else (including `TransientError`) → `isExhausted(row.attempts)` ? `markFailed('Gave up after 12 tries: ' + message)` : `markRetry(row.attempts, message)`. A failure inside a `mark*` call is logged with `[maximo]` and returned as `{ kind: 'RETRY', … }` — the lease expires and the job is claimed again.
 
 - [ ] **Step 1: Failing tests** (real `createMockGateway()`, `vi.fn()` store, a `job()` fixture):
   - `creates the work order, saves the link, stores the signature it pushed`: outcome `SYNCED / CREATE`; `saveLink` called with `origin: 'MOCK'`; `markSynced` called with the fixture's `sig`, `subtotal`, `total`; call order `createWorkOrder` → `saveLink` → `markSynced`.
-  - `adopts instead of creating twice`: first run with `saveLink` rejecting once (crash after create) → outcome `RETRY`; second run with the same row (`wonum` still null) → `SYNCED / ADOPT`, and the mock holds **one** work order.
+  - `adopts instead of creating twice`: first run with `saveLink` rejecting once (crash after create) → outcome `RETRY`; second run with the same row (`wonum` still null) → `SYNCED / ADOPT`, the mock holds **one** work order, and the second `saveLink` call has `origin: 'MOCK'`.
   - `updates the same work order when the signature changed`: row with `wonum`, `assetnum`, `siteid` → `updateWorkOrder` called with that ref, `resolveAsset` and `findWorkOrder` not called.
   - holds: missing job; no approved quotation; `existingWoNumber: 'WO-123'` (no gateway call at all); resolver throwing `ASSET_AMBIGUOUS`; null plate.
-  - `live mode holds a mock link`: gateway `{ mode: 'live', … }`, row `origin: 'MOCK'` → held `MOCK_LINK`, no gateway method called.
+  - `live mode holds a mock link`: gateway `{ mode: 'live', … }`, row `origin: 'MOCK'` → held `MOCK_LINK`, no gateway method called; the same for a row with `origin: 'ADOPTED'` and `wonum: 'MOCK-1A2B3C4D'`.
   - `a temporary failure retries with the attempt count`: `failNext('create', new TransientError('timeout'))`, `row.attempts = 4` → `markRetry` called with `4`.
   - `gives up after 12 tries`: `row.attempts = 12` + transient → `markFailed`, message starts `Gave up after 12 tries`.
   - `a rejection fails at once`: `RejectedError` with `row.attempts = 1` → `markFailed`.
@@ -476,7 +476,7 @@ export function loadMaximoSyncSummary(): Promise<MaximoSyncSummary>;   // read p
 
 `reason` = `HOLD_REASON[holdCode]` when held, else `lastError`, else `'Waiting to be sent'`. `since` = the row's `updated_at`. `lastStatusRead` = `readMaximoSyncState(SYNC_SOURCE.status)`.
 
-- `GET /api/settings/maximo-sync`: `requireRole(request, ['super_admin'])`; mode `off` or probe false → 404 `Not found` (flag checked first, no pool call when off); 200 `{ success: true, data }`, `cache-control: no-store`.
+- `GET /api/settings/maximo-sync`: `requireRole(request, ['super_admin'])`; mode `off` → 404 `Not found` before auth and before any pool call (as the pattern route does); after auth, probe false → 404; 200 `{ success: true, data }`, `cache-control: no-store`.
 - `POST /api/settings/maximo-sync/retry`: same role; `assertSameOrigin`; body `z.strictObject({ workshopJobId: z.string().trim().min(1).max(100) })`; `requestRetry` false → 404; true → `logActionAudit`, 200 `{ success: true }`.
 
 - [ ] **Step 1: Failing tests:** 401 without a session; 403 for `cce`; 404 when off with `getReadPool` not called; 404 when the probe is false; 200 shape and `no-store`; retry — 400 for a blank or 101-character id, cross-origin refused, 404 unknown job, 200 calls `requestRetry(id, user.userId)` and audits; a thrown store error → 503 without the error text.
