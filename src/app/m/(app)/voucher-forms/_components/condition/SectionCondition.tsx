@@ -6,6 +6,7 @@ import { walkaroundRequired } from '@/lib/damageBilling/walkaround';
 import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import VehicleConditionCard, { type VehicleConditionCardProps } from './VehicleConditionCard';
 import { startState } from './conditionApi';
+import { conditionClientIdScope } from './conditionScope';
 import { confirmMatches } from './readingsConfirm';
 import { odometerOf } from './drivenLine';
 import StageDriven from './StageDriven';
@@ -63,7 +64,7 @@ function cardProps(p: SectionConditionProps, mintedId: string): VehicleCondition
 }
 
 export default function SectionCondition(props: SectionConditionProps) {
-  const mintedId = useStableClientId(`condition:${props.voucherId}:${props.sectionKey}`);
+  const mintedId = useStableClientId(conditionClientIdScope(props.voucherId, props.sectionKey));
   if (props.data.loading) {
     return (
       <div role="status" className="border-t border-[var(--color-warm-border)] px-5 py-4 text-mobile-support text-neutral-600">

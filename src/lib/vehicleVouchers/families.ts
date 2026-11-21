@@ -15,7 +15,9 @@ import { diagramTypeFor } from '@/lib/vehicleCondition/diagrams';
 import type { DiagramType } from '@/lib/vehicleCondition/types';
 import type { VehicleClass, VoucherTypeId } from './types';
 
-export type VoucherFamilyId = 'rental-st' | 'rental-lt' | 'exchange';
+/** The three forms every CCR is offered. */
+export type RentalFamilyId = 'rental-st' | 'rental-lt' | 'exchange';
+export type VoucherFamilyId = RentalFamilyId;
 
 export interface VoucherFamily {
   id: VoucherFamilyId;
@@ -32,7 +34,7 @@ export const VOUCHER_FAMILIES: readonly VoucherFamily[] = [
   { id: 'exchange', label: 'Vehicle Exchange', summary: 'Customer car and replacement · 4 stages' },
 ];
 
-const TYPE_IDS: Record<VoucherFamilyId, Record<VehicleClass, VoucherTypeId>> = {
+const TYPE_IDS: Record<RentalFamilyId, Record<VehicleClass, VoucherTypeId>> = {
   'rental-st': { PASSENGER: 'rental-st-passenger', COMMERCIAL: 'rental-st-commercial' },
   'rental-lt': { PASSENGER: 'rental-lt-passenger', COMMERCIAL: 'rental-lt-commercial' },
   exchange: { PASSENGER: 'exchange-passenger', COMMERCIAL: 'exchange-commercial' },
@@ -41,6 +43,14 @@ const TYPE_IDS: Record<VoucherFamilyId, Record<VehicleClass, VoucherTypeId>> = {
 /** The template id a new voucher of `family` gets for a vehicle of `vehicleClass`. */
 export function voucherTypeFor(family: VoucherFamilyId, vehicleClass: VehicleClass): VoucherTypeId {
   return TYPE_IDS[family][vehicleClass];
+}
+
+/**
+ * The template id when the vehicle class is known; null means the phone must
+ * ask Passenger or Commercial.
+ */
+export function templateIdFor(family: VoucherFamilyId, vehicleClass: VehicleClass | null): VoucherTypeId | null {
+  return vehicleClass ? TYPE_IDS[family][vehicleClass] : null;
 }
 
 /** Body outline → vehicle class. The generic outline (bus, motorcycle, unknown) has none. */
