@@ -6,13 +6,15 @@ import { JOB_FORM_KINDS } from '@/lib/jobMarking/jobVoucher';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
-import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 import { ensureJobVoucher, findJobVoucher, JobVoucherBusyError } from '@/server/jobMarking/ensureJobVoucher';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { conditionRequiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucherForms/schemas';
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
+
+/** The pre-open check's form id. Never started from a job, even where that form exists. */
+const PREOPEN_VOUCHER_TYPE = 'pre-open-check';
 
 /**
  * GET  /api/mobile/assignments/[id]/voucher?kind=exchange|rental — the job's voucher of that kind of form, or null.
