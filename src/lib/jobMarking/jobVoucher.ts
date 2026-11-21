@@ -1,0 +1,113 @@
+/**
+ * Job marking — which voucher form a detailing job takes and which stage is
+ * "now". Pure rules, client-safe: no DB or server imports.
+ */
+import { templateIdFor, vehicleClassOf, type RentalFamilyId } from '@/lib/vehicleVouchers/families';
+import { findVoucherTemplate, VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
+import type { VehicleClass, VoucherTypeId } from '@/lib/vehicleVouchers/types';
+
+const CUST_IN = 'cust-in';
+const REPL_OUT = 'repl-out';
+const CUST_OUT = 'cust-out';
+const REPL_IN = 'repl-in';
+const RENTAL_OPEN = 'open';
+const RENTAL_CLOSE = 'close';
+
+/** The fields of a DetailingCard these rules read. */
+export interface JobFacts {
+  isOpenRental: boolean;
+  vehicleType?: string | null;
+  replacementVehicle: string | null;
+  replacementDecision: string | null;
+  status: string | null;
+  /** The caller's current visit, from workshopPairs (mine && !completed && !unsuccessful), or null. */
+  visit: JobVisit | null;
+}
+
+export interface JobVisit {
+  collected: boolean;
+  delivered: boolean;
+  returned: boolean;
+  /** The visit's rental leg: an Open Rental delivery, a Close Rental collection, or neither. */
+  rentalLeg: 'open' | 'close' | null;
+}
+
+/** The job's voucher as the phone needs it. Shared by the server route and the client hook. */
+export interface JobVoucherRef {
+  id: number;
+  voucherNo: string;
+  voucherType: string;
+  status: string;
+}
+
+/** Which kind of form a job takes. A rental job must still be asked short- or long-term. */
+export const JOB_FORM_KINDS = ['exchange', 'rental'] as const;
+export type JobFormKind = (typeof JOB_FORM_KINDS)[number];
+
+export function jobFormKind(job: JobFacts): JobFormKind {
+  return job.isOpenRental ? 'rental' : 'exchange';
+}
+
+/** The form kind of a stored `voucher_type`; null for anything else (pre-open, retired, unknown). */
+export function formKindOf(voucherType: string): JobFormKind | null {
+  const category = findVoucherTemplate(voucherType)?.category;
+  if (category === 'EXCHANGE') return 'exchange';
+  if (category === 'RENTAL') return 'rental';
+  return null;
+}
+
+/** The template ids of one kind of form, from the registry — the only vouchers a job of that kind is marked on. */
+export function voucherTypesOf(kind: JobFormKind): readonly VoucherTypeId[] {
+  return VOUCHER_TEMPLATES.filter((template) => formKindOf(template.id) === kind).map((template) => template.id);
+}
+
+export function jobHasReplacement(job: JobFacts): boolean {
+  return (job.replacementVehicle ?? '').trim() !== '' && job.replacementDecision !== 'NONE';
+}
+
+/** The template id for the job; null means ask Passenger or Commercial. */
+export function jobVoucherType(
+  family: RentalFamilyId,
+  job: JobFacts,
+  asked?: VehicleClass,
+): VoucherTypeId | null {
+  return templateIdFor(family, asked ?? vehicleClassOf(job.vehicleType));
+}
+
+export interface JobStage {
+  sectionKey: string;
+  label: string;
+  moment: 'collection' | 'return';
+}
+
+const EXCHANGE_STAGES: readonly JobStage[] = [
+  { sectionKey: CUST_IN, label: 'Customer car · In', moment: 'collection' },
+  { sectionKey: REPL_OUT, label: 'Replacement · Out', moment: 'collection' },
+  { sectionKey: CUST_OUT, label: 'Customer car · Out', moment: 'return' },
+  { sectionKey: REPL_IN, label: 'Replacement · In', moment: 'return' },
+];
+
+const RENTAL_STAGES: readonly JobStage[] = [
+  { sectionKey: RENTAL_OPEN, label: 'Open rental', moment: 'collection' },
+  { sectionKey: RENTAL_CLOSE, label: 'Close rental', moment: 'return' },
+];
+
+/** The exchange form's replacement-vehicle stages. */
+export const REPLACEMENT_STAGE_KEYS: ReadonlySet<string> = new Set([REPL_OUT, REPL_IN]);
+
+export function jobStages(kind: JobFormKind, job: JobFacts): JobStage[] {
+  if (kind === 'rental') return [...RENTAL_STAGES];
+  return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_STAGE_KEYS.has(s.sectionKey));
+}
+
+/**
+ * The first stage of the moment the job is at: return once ready/returned,
+ * else collection. A rental job's Close Rental visit takes the vehicle back,
+ * so it is at the return moment (the close stage) from its start.
+ */
+export function currentStageKey(stages: readonly JobStage[], job: JobFacts): string | null {
+  const closingRental = jobFormKind(job) === 'rental' && job.visit?.rentalLeg === 'close';
+  const atReturn = closingRental || job.status === 'READY_RETURN' || job.visit?.returned === true;
+  const moment = atReturn ? 'return' : 'collection';
+  return stages.find((s) => s.moment === moment)?.sectionKey ?? null;
+}

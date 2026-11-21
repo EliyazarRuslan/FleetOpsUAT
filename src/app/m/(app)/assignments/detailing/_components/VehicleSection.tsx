@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Input from '@/components/ui/Input';
 import DetailingFormSection from './DetailingFormSection';
 import type { SectionView } from '../_lib/sectionStatus';
@@ -51,6 +52,10 @@ interface VehicleSectionProps {
   mileage: MileageInfo & { required: boolean; onEnter: () => void; editable?: EditableMileage };
   /** Open state / status / summary from the page (absent = standalone, open). */
   view?: SectionView;
+  /** Vehicle condition block (job marking), shown last. Not part of the section's status. */
+  condition?: ReactNode;
+  /** One line under the closed header saying where vehicle condition stands. Not part of the status or the summary. */
+  conditionPeek?: string | null;
 }
 
 export default function VehicleSection({
@@ -62,10 +67,16 @@ export default function VehicleSection({
   rentalLabels,
   mileage,
   view,
+  condition,
+  conditionPeek,
 }: VehicleSectionProps) {
   const labels = rentalLabels ? LABELS.rental : LABELS.standard;
   return (
-    <DetailingFormSection id="vehicle" view={view}>
+    <DetailingFormSection
+      id="vehicle"
+      view={view}
+      peek={conditionPeek ? <p className="m-0 text-mobile-support text-neutral-600">{conditionPeek}</p> : undefined}
+    >
       {/* Every plate and model flows read-only from the planner — the CCR
           never retypes what was dispatched to them. */}
       <div className="flex flex-col gap-4">
@@ -164,6 +175,8 @@ export default function VehicleSection({
             />
           </div>
         )}
+
+        {condition}
       </div>
     </DetailingFormSection>
   );

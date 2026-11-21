@@ -58,6 +58,8 @@ import { deriveDetailingView } from './_lib/detailingView';
 import VisitActionArea from './_components/DetailingActionBar';
 import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
+import JobConditionBlock from './_components/condition/JobConditionBlock';
+import { useConditionPeekLine } from './_components/condition/useConditionPeekLine';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
 import ReplacementArrivalCheck from './_components/mileage/ReplacementArrivalCheck';
 import { useVisitDepart } from './_lib/useEarlyJobDepart';
@@ -134,6 +136,8 @@ export default function DetailingFormPage() {
   const [replacementDecision, setReplacementDecision] = useState<string | null>(null);
   // Early Job $25 view from the cached card — the claim query refreshes it.
   const [cardEarlyJob, setCardEarlyJob] = useState<EarlyJobView | null>(null);
+  // The loaded card — the Vehicle condition block reads the job off it.
+  const [jobCard, setJobCard] = useState<DetailingCard | null>(null);
   // Per-visit Start state — null when the caller has no outstanding pair
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
@@ -177,6 +181,8 @@ export default function DetailingFormPage() {
   // render read-only; Open/Close Rental legs change the action set. See
   // deriveVisitFlags for the rules.
   const visitFlags = deriveVisitFlags(workshopPairs, savedPhotoUrls);
+  // Under the closed Vehicle header: where vehicle condition stands (job marking; null when off or not on the job).
+  const conditionPeek = useConditionPeekLine(jobCard && { ...jobCard, workshopPairs });
   const { currentVisitPair, currentVisitSaved, previousVisitGroups, openCloseVisit, openRentalVisit, closeRentalVisit } = visitFlags;
   // Which vehicle the Start reads + what each visit already had read — see useStartVehicle.
   const startVehicle = useStartVehicle(currentVisitPair?.seq);
@@ -244,6 +250,7 @@ export default function DetailingFormPage() {
   const { setSavedChecklist } = checklist;
   /** Card → local state, in the one prefill batch (see replacementCard). */
   const applyCard = useCallback((card: DetailingCard) => {
+    setJobCard(card);
     setIsCompleted(card.status === 'COMPLETED');
     setIsReadyReturn(card.status === 'READY_RETURN');
     setJobStatus(card.status ?? null);
@@ -661,10 +668,12 @@ export default function DetailingFormPage() {
 
   // Mid-job save: jobs that can't be completed today — persist the remarks
   // back to fc_detailing_jobs so the Command Center planner reflects them.
-  async function handleSave() {
-    if (jobLockedForMe || saving || submitting) return;
+  // Resolves whether the job is saved (a queued save counts) — Open voucher waits on it.
+  async function handleSave(): Promise<boolean> {
+    if (jobLockedForMe) return true;
+    if (saving || submitting) return false;
     const typedKm = checkTypedMileage();
-    if (!typedKm.ok) return;
+    if (!typedKm.ok) return false;
     setSubmitError('');
     setSaving(true);
     try {
@@ -691,16 +700,18 @@ export default function DetailingFormPage() {
       checklist.commitChecklistUploads(checklistUploaded);
       if (saveOutcome.status === 'queued') {
         flashOffline();
-        return;
+        return true;
       }
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
+      return true;
     } catch (err) {
       // 409 = the job (or our part of it) finished while the form was open.
       // Lock rather than invite a retry that can never succeed.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
       mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Save failed. Please try again.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -909,7 +920,20 @@ export default function DetailingFormPage() {
           amendPrompt={<AmendClaimPrompt amend={amend} />}
           state={{ form, set, fieldErrors, fieldsLocked, photosLocked, replacementDecision, workshopPairs, openCloseVisit, isRecoveryVisit, reviewMode }}
           jobTypes={jobTypes}
-          vehicle={{ mileage: { ...mileage.info(notStarted, mileageTyped), required: view.readingNeeded, onEnter: mileage.openSheet, editable: mileageTyped ? mileage.editable() : undefined } }}
+          vehicle={{
+            mileage: { ...mileage.info(notStarted, mileageTyped), required: view.readingNeeded, onEnter: mileage.openSheet, editable: mileageTyped ? mileage.editable() : undefined },
+            // Live pairs, so "the stage for now" follows Collected / Return this session.
+            // Open voucher saves the job first; read-only fields have nothing to save.
+            condition: jobCard && (
+              <JobConditionBlock
+                card={{ ...jobCard, workshopPairs }}
+                ccrName={mobileUser?.fullName ?? ''}
+                viewerOnly={jobFlags.viewerOnly}
+                onBeforeLeave={async () => fieldsLocked || handleSave()}
+              />
+            ),
+            conditionPeek,
+          }}
           claim={{ eligibility: claimEligibility }}
           expenses={expenses}
           busy={{ submitting, saving }}

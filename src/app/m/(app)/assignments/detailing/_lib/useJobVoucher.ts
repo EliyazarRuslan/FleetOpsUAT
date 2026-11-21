@@ -1,0 +1,135 @@
+'use client';
+
+import { useCallback, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isOfflineError, mobileApi, MobileApiError } from '@/lib/mobile/client';
+import type { DetailingCard } from '@/lib/mobile/types';
+import { jobMarkingEnabledInBrowserBundle } from '@/lib/jobMarking/flag';
+import { jobFormKind, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import type { VehicleVoucherForm, VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { buildInitialFormData, findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
+import { jobFactsOf } from '../_components/condition/jobFacts';
+
+export type JobVoucherState =
+  | { kind: 'off' }
+  | { kind: 'loading' }
+  | { kind: 'none' }
+  | { kind: 'ready'; voucher: JobVoucherRef }
+  | { kind: 'unreachable' };
+
+export interface UseJobVoucher {
+  state: JobVoucherState;
+  /** Find or create. Resolves with the voucher, or rejects with a message fit to show. */
+  start: (voucherType: VoucherTypeId) => Promise<JobVoucherRef>;
+  starting: boolean;
+  /** Plain-words reason the last start failed, or ''. */
+  startError: string;
+}
+
+const OFFLINE_MESSAGE = 'Connect to start marking for this job. After that it works offline.';
+const BUSY_MESSAGE = 'Someone else is starting this just now. Try again.';
+const UNKNOWN_FORM_MESSAGE = 'This form is not available. Ask the office.';
+const GENERIC_MESSAGE = 'Could not start marking. Try again.';
+
+/** One entry per job and kind of form: a voucher of one kind never answers for the other. */
+export const jobVoucherQueryKey = (jobId: string, kind: JobFormKind): readonly unknown[] => ['mobile-job-voucher', jobId, kind];
+
+/**
+ * GET 404: marking is off on the server, or the caller is not on this job.
+ * Kept as a settled value (not an error) so it never retries or refetch-loops.
+ */
+const NOT_FOR_CALLER = 'not-for-caller' as const;
+type VoucherLookup = JobVoucherRef | null | typeof NOT_FOR_CALLER;
+
+const voucherUrl = (jobId: string) => `/api/mobile/assignments/${encodeURIComponent(jobId)}/voucher`;
+
+function toRef(form: VehicleVoucherForm): JobVoucherRef {
+  return { id: form.id, voucherNo: form.voucherNo, voucherType: form.voucherType, status: form.status };
+}
+
+/** Plain-words reason a start failed. Logs anything that is not an expected failure. */
+function startFailure(err: unknown): string {
+  if (isOfflineError(err)) return OFFLINE_MESSAGE;
+  if (err instanceof MobileApiError) return err.code === 'BUSY' ? BUSY_MESSAGE : err.message;
+  console.error('[job-voucher] start failed', err);
+  return GENERIC_MESSAGE;
+}
+
+function stateOf(enabled: boolean, query: { data?: VoucherLookup; isError: boolean; isPaused: boolean }): JobVoucherState {
+  if (!enabled || query.data === NOT_FOR_CALLER) return { kind: 'off' };
+  if (query.data) return { kind: 'ready', voucher: query.data };
+  if (query.data === null) return { kind: 'none' };
+  // Paused = the read failed with no connection and waits for one: nothing to show until then.
+  return query.isError || query.isPaused ? { kind: 'unreachable' } : { kind: 'loading' };
+}
+
+/** The kind of form the job is marked on (asked of the server, and part of the cache key). */
+const kindOf = (card: DetailingCard | null): JobFormKind => (card ? jobFormKind(jobFactsOf(card)) : 'exchange');
+
+/** The job's voucher (marking is drawn on it), and the first-tap find-or-create. */
+export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJobVoucher {
+  const queryClient = useQueryClient();
+  const enabled = jobMarkingEnabledInBrowserBundle();
+  const jobId = card?.id ?? '';
+  const kind = kindOf(card);
+  const inFlight = useRef<Promise<JobVoucherRef> | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
+
+  const query = useQuery({
+    queryKey: jobVoucherQueryKey(jobId, kind),
+    enabled: enabled && !!card,
+    queryFn: async (): Promise<VoucherLookup> => {
+      try {
+        const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=${kind}`);
+        return res.voucher;
+      } catch (err) {
+        if (err instanceof MobileApiError && err.status === 404) return NOT_FOR_CALLER;
+        throw err;
+      }
+    },
+  });
+
+  const run = useCallback(
+    async (voucherType: VoucherTypeId): Promise<JobVoucherRef> => {
+      const template = findVoucherTemplate(voucherType);
+      if (!card || !template) throw new Error(UNKNOWN_FORM_MESSAGE);
+      const res = await mobileApi.post<{ voucher: VehicleVoucherForm; created: boolean }>(voucherUrl(card.id), {
+        voucherType: template.id,
+        ...(card.vehicleNumber ? { vehicleNumber: card.vehicleNumber } : {}),
+        ...(card.company ? { company: card.company } : {}),
+        formData: buildInitialFormData(template, card, ccrName),
+      });
+      const ref = toRef(res.voucher);
+      const startedKey = jobVoucherQueryKey(card.id, kindOf(card));
+      // A read asked before the voucher existed must not answer "none" over it.
+      await queryClient.cancelQueries({ queryKey: startedKey });
+      queryClient.setQueryData(startedKey, ref);
+      return ref;
+    },
+    [card, ccrName, queryClient],
+  );
+
+  const start = useCallback(
+    (voucherType: VoucherTypeId): Promise<JobVoucherRef> => {
+      if (inFlight.current) return inFlight.current;
+      setStartError('');
+      setStarting(true);
+      const attempt = run(voucherType)
+        .catch((err: unknown) => {
+          const message = err instanceof Error && err.message === UNKNOWN_FORM_MESSAGE ? UNKNOWN_FORM_MESSAGE : startFailure(err);
+          setStartError(message);
+          throw new Error(message, { cause: err });
+        })
+        .finally(() => {
+          inFlight.current = null;
+          setStarting(false);
+        });
+      inFlight.current = attempt;
+      return attempt;
+    },
+    [run],
+  );
+
+  return { state: stateOf(enabled, query), start, starting, startError };
+}
