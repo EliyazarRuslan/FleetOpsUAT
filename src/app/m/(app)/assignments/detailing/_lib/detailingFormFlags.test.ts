@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import {
   canAddJobTypeRow,
+  customerReadingPoint,
   deriveJobFlags,
   deriveMileageModes,
   deriveVisitFlags,
@@ -180,9 +181,10 @@ describe('detailingHomePath', () => {
 });
 
 describe('deriveMileageModes', () => {
-  const base = { notStarted: true, isRecoveryLane: false, fieldsLocked: false, reviewMode: false };
+  const base = { notStarted: true, isRecoveryLane: false, fieldsLocked: false, reviewMode: false, customerReading: 'collection' as const };
   it.each([
     ['unstarted, normal lane', base, { mileageRequired: true, mileageTyped: false }],
+    ['unstarted movement in between', { ...base, customerReading: 'none' as const }, { mileageRequired: false, mileageTyped: false }],
     ['started, normal lane', { ...base, notStarted: false }, { mileageRequired: false, mileageTyped: false }],
     ['unstarted, recovery lane', { ...base, isRecoveryLane: true }, { mileageRequired: false, mileageTyped: true }],
     ['recovery lane, fields locked', { ...base, isRecoveryLane: true, fieldsLocked: true }, { mileageRequired: false, mileageTyped: false }],
@@ -190,6 +192,77 @@ describe('deriveMileageModes', () => {
     ['started recovery lane, unlocked', { ...base, notStarted: false, isRecoveryLane: true }, { mileageRequired: false, mileageTyped: true }],
   ])('%s', (_label, input, expected) => {
     expect(deriveMileageModes(input)).toEqual(expected);
+  });
+});
+
+describe('customerReadingPoint', () => {
+  const servicing = pair({ seq: 1, workshop: 'BORNEO (PANDAN)', scope: '1st Servicing' });
+  const point = (currentVisitPair: MobileWorkshopPair | null, workshopPairs: MobileWorkshopPair[], isReadyReturn = false) =>
+    customerReadingPoint({ isReadyReturn, currentVisitPair, workshopPairs });
+
+  it('the visit that takes the vehicle from the customer is the collection', () => {
+    expect(point(servicing, [servicing])).toBe('collection');
+    expect(point(null, [])).toBe('collection'); // legacy job without pairs
+    const collectedByMe = { ...servicing, collected: true };
+    expect(point(collectedByMe, [collectedByMe])).toBe('collection');
+  });
+
+  it('a later visit is a movement in between once the vehicle is in our hands', () => {
+    const first = { ...servicing, collected: true, completed: true };
+    const toSecondWorkshop = pair({ seq: 2, workshop: 'CITY TYRE', scope: 'Change Of Tyre' });
+    const toHq = pair({ seq: 3, workshop: 'HQ', scope: 'Bring back to HQ', mine: false });
+    expect(point(toSecondWorkshop, [first, toSecondWorkshop, toHq])).toBe('none');
+    expect(point(toHq, [first, toSecondWorkshop, toHq])).toBe('none');
+  });
+
+  it('an earlier visit that did not take the vehicle leaves the next one a collection', () => {
+    const missed = { ...servicing, unsuccessful: true, collected: true };
+    const notCollected = { ...servicing, completed: true };
+    const again = pair({ seq: 2 });
+    expect(point(again, [missed, again])).toBe('collection');
+    expect(point(again, [notCollected, again])).toBe('collection');
+  });
+
+  it('after a hand-back, the next visit collects again', () => {
+    const first = { ...servicing, collected: true, completed: true };
+    const back = pair({ seq: 2, scope: 'Returning of Vehicle', collected: true, returned: true, completed: true });
+    const again = pair({ seq: 3 });
+    expect(point(again, [first, back, again])).toBe('collection');
+  });
+
+  it('on a Ready To Return job only the "Returning of Vehicle" visit is the return', () => {
+    const first = { ...servicing, collected: true, completed: true };
+    const back = pair({ seq: 2, workshop: 'BORNEO (PANDAN)', scope: ' returning of vehicle ' });
+    const toHq = pair({ seq: 2, workshop: 'HQ', scope: 'Bring back to HQ' });
+    expect(point(back, [first, back], true)).toBe('return');
+    expect(point(toHq, [first, toHq], true)).toBe('none');
+    expect(point(null, [first], true)).toBe('none');
+    // A return visit added by hand, before the job is flagged, is still the return.
+    expect(point(back, [first, back])).toBe('return');
+  });
+
+  it('rental legs keep their Start reading', () => {
+    const closed = pair({ seq: 1, scope: 'Close Rental', collected: true, completed: true });
+    const open = pair({ seq: 2, scope: 'Open Rental' });
+    const close = pair({ seq: 2, scope: 'Close Rental' });
+    const openClose = pair({ seq: 2, scope: 'Open-Close Rental' });
+    expect(point(open, [closed, open])).toBe('collection');
+    expect(point(close, [closed, close], true)).toBe('collection');
+    expect(point(openClose, [closed, openClose])).toBe('collection');
+  });
+
+  it('deriveJobFlags carries it for the page, and keeps the Start of a movement in between a tap', () => {
+    const first = { ...servicing, collected: true, completed: true, mine: false };
+    const next = pair({ seq: 2 });
+    const between = { ...jobBase, replacementDecision: 'NONE', visitStarted: false, workshopPairs: [first, next], currentVisitPair: next };
+    expect(deriveJobFlags(between)).toMatchObject({ customerReading: 'none', notStarted: true, suppressAutoStart: true, manualStart: true });
+    // Review mode still shows no Start at all.
+    expect(deriveJobFlags({ ...between, reviewMode: true }).manualStart).toBe(false);
+    // The collecting visit is unchanged: its Start sheet is what holds the start.
+    expect(deriveJobFlags({ ...jobBase, visitStarted: false })).toMatchObject({ customerReading: 'collection', suppressAutoStart: false, manualStart: false });
+    // The recovery lane keeps its own start rules (the assigned SRT auto-starts).
+    const recovery = { ...between, form: { ...jobBase.form, timeSlot: 'BREAKDOWN' } };
+    expect(deriveJobFlags(recovery)).toMatchObject({ suppressAutoStart: false, manualStart: false });
   });
 });
 

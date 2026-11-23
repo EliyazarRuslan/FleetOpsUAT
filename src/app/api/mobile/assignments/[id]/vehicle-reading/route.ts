@@ -18,10 +18,12 @@ import { bindJobAccessCaller, isCallerAssignedToJob, JOB_ACCESS_COLUMNS, type Jo
  *   REPLACEMENT / RETURN    when the CCR collects it back
  *   USER / COLLECTED        the customer vehicle, when the CCR takes it after
  *                           a Start that read the replacement instead
+ *   USER / RETURN           the customer vehicle, when the CCR hands it back
+ *                           (the Return press on the Ready To Return leg)
  * A Start-time check (either vehicle) rides on POST …/start instead.
  * Incomplete checks are rejected. Odometer floors: the vehicle's own last
  * servicing mileage, and for RETURN the replacement's HANDOVER reading.
- * A customer COLLECTED reading also becomes the job's current mileage.
+ * A customer reading (COLLECTED or RETURN) also becomes the job's current mileage.
  * Only a caller on the job (jobAccessRule) may write; anyone else gets 404.
  * Specs: docs/superpowers/specs/2026-09-30-dashboard-readings-design.md,
  *        docs/superpowers/specs/2026-10-01-collected-delivered-readings-design.md
@@ -30,7 +32,7 @@ const bodySchema = z.discriminatedUnion('role', [
   z.object({ role: z.literal('REPLACEMENT'), checkpoint: z.enum(['HANDOVER', 'RETURN']), reading: readingInputSchema }),
   z.object({
     role: z.literal('USER'),
-    checkpoint: z.literal('COLLECTED'),
+    checkpoint: z.enum(['COLLECTED', 'RETURN']),
     reading: readingInputSchema,
     /** The visit the reading was taken for (device-captured; a queued item may replay after the pair closed). */
     visitSeq: z.number().int().min(1).nullish(),
@@ -88,12 +90,14 @@ function resolveVisitSeq(scopes: string | null, who: Who, requested: number | nu
   return mine.find((p) => p.completed !== true && p.unsuccessful !== true)?.seq ?? null;
 }
 
-async function saveCustomerCollected(pool: Pool, id: string, job: JobRow, reading: ReadingInput, visitSeq: number | null | undefined, who: Who) {
+async function saveCustomer(
+  pool: Pool, id: string, job: JobRow, checkpoint: 'COLLECTED' | 'RETURN', reading: ReadingInput, visitSeq: number | null | undefined, who: Who,
+) {
   const lastServiceKm = parseMileage(job.veh_last_servicing_mileage);
   if (lastServiceKm != null && reading.odometer < lastServiceKm) return belowService(lastServiceKm);
   const capturedBy = who.fullName || who.email;
   const outcome = await saveReading(pool, {
-    jobId: id, visitSeq: resolveVisitSeq(job.workshop_scopes, who, visitSeq), role: 'USER', checkpoint: 'COLLECTED',
+    jobId: id, visitSeq: resolveVisitSeq(job.workshop_scopes, who, visitSeq), role: 'USER', checkpoint,
     vehicleNo: job.vehicle_number, input: reading, mobileUserId: who.id, capturedBy,
   });
   if (outcome === 'SAVED') {
@@ -147,7 +151,7 @@ export async function POST(
 
     const body = parsed.data;
     return body.role === 'USER'
-      ? saveCustomerCollected(pool, id, job, body.reading, body.visitSeq, mobileUser)
+      ? saveCustomer(pool, id, job, body.checkpoint, body.reading, body.visitSeq, mobileUser)
       : saveReplacement(pool, id, job, body.checkpoint, body.reading, mobileUser);
   } catch (error) {
     console.error('[mobile vehicle-reading] failed:', error);

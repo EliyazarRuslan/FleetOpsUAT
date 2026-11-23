@@ -137,6 +137,22 @@ describe('POST vehicle-reading (customer vehicle, COLLECTED)', () => {
     expect(res.status).toBe(200);
   });
 
+  it('stores the customer RETURN check (the hand-back) on the visit and sets the job mileage', async () => {
+    const res = await POST(req({ role: 'USER', checkpoint: 'RETURN', reading: CUSTOMER, visitSeq: 2 }), { params });
+    expect(res.status).toBe(200);
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      role: 'USER', checkpoint: 'RETURN', vehicleNo: 'GBN2441A', visitSeq: 2, capturedBy: 'Ravi Kumar',
+    }));
+    expect(mileageUpdate()?.inputs).toMatchObject({ km: 81204, by: 'Ravi Kumar', id: 'job-1' });
+  });
+
+  it("floors the RETURN check at the customer vehicle's last servicing mileage too", async () => {
+    const res = await POST(req({ role: 'USER', checkpoint: 'RETURN', reading: { ...CUSTOMER, odometer: 70000 } }), { params });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('MILEAGE_BELOW_SERVICE');
+    expect(m.saveReading).not.toHaveBeenCalled();
+  });
+
   it('400 on USER with a replacement checkpoint', async () => {
     const res = await POST(req({ role: 'USER', checkpoint: 'HANDOVER', reading: CUSTOMER }), { params });
     expect(res.status).toBe(400);

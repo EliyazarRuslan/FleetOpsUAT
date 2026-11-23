@@ -30,10 +30,20 @@ describe('submitReplacementReadingOrQueue', () => {
 describe('submitCustomerReadingOrQueue', () => {
   it('posts the customer COLLECTED check under its own queue id', async () => {
     submitOrQueueMock.mockResolvedValue({ status: 'sent', data: {} });
-    expect(await submitCustomerReadingOrQueue('J9', READING, 2)).toBe('sent');
+    expect(await submitCustomerReadingOrQueue('J9', 'COLLECTED', READING, 2)).toBe('sent');
     expect(submitOrQueueMock.mock.calls[0][0]).toMatchObject({
       id: 'unowned:J9:reading:USER:COLLECTED:2',
       body: { role: 'USER', checkpoint: 'COLLECTED', visitSeq: 2, reading: READING },
+      kind: 'vehicle-reading',
+    });
+  });
+
+  it('posts the customer RETURN check under a queue id of its own, so it never replaces a queued COLLECTED', async () => {
+    submitOrQueueMock.mockResolvedValue({ status: 'queued' });
+    expect(await submitCustomerReadingOrQueue('J9', 'RETURN', READING, 3)).toBe('queued');
+    expect(submitOrQueueMock.mock.calls[0][0]).toMatchObject({
+      id: 'unowned:J9:reading:USER:RETURN:3',
+      body: { role: 'USER', checkpoint: 'RETURN', visitSeq: 3, reading: READING },
       kind: 'vehicle-reading',
     });
   });
