@@ -95,6 +95,13 @@ const RENTAL_STAGES: readonly JobStage[] = [
 /** The exchange form's replacement-vehicle stages. */
 export const REPLACEMENT_STAGE_KEYS: ReadonlySet<string> = new Set([REPL_OUT, REPL_IN]);
 
+/** The exchange form's stage that records one vehicle at one moment (customer car at collection = `cust-in`). */
+export function exchangeStageKey(vehicle: 'customer' | 'replacement', moment: JobStage['moment']): string {
+  const wanted = vehicle === 'replacement';
+  // Every vehicle has a stage at both moments, so the fallback is never taken.
+  return EXCHANGE_STAGES.find((s) => s.moment === moment && REPLACEMENT_STAGE_KEYS.has(s.sectionKey) === wanted)?.sectionKey ?? CUST_IN;
+}
+
 export function jobStages(kind: JobFormKind, job: JobFacts): JobStage[] {
   if (kind === 'rental') return [...RENTAL_STAGES];
   return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_STAGE_KEYS.has(s.sectionKey));

@@ -59,6 +59,7 @@ import VisitActionArea from './_components/DetailingActionBar';
 import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
 import JobConditionBlock from './_components/condition/JobConditionBlock';
+import { useMarkedReadings } from './_components/condition/useMarkedReadings';
 import { useConditionPeekLine } from './_components/condition/useConditionPeekLine';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
 import ReplacementArrivalCheck from './_components/mileage/ReplacementArrivalCheck';
@@ -344,6 +345,9 @@ export default function DetailingFormPage() {
     }
   }
 
+  // What this visit's vehicle-condition marking already holds: a marked vehicle is not asked for a dashboard check again.
+  const marked = useMarkedReadings(jobCard && { ...jobCard, workshopPairs }, { atReturn: isReadyReturn, visitStartedAt: currentVisitPair?.startedAt });
+
   // Replacement dashboard checks (handover / return) — see useReplacementChecks.
   const {
     guard: guardReplacement,
@@ -361,6 +365,7 @@ export default function DetailingFormPage() {
     isReadyReturn,
     replacementStaysOut: Boolean(replacementCard.replacementKeptThisVisit),
     card: { ...replacementCard, replacementReadAtStartThisVisit: startVehicle.replacementReadAtStart },
+    marked: marked.replacement,
   });
 
   // Customer-vehicle check at Collected (and the Completed Job / Submit
@@ -377,6 +382,7 @@ export default function DetailingFormPage() {
     isRecoveryLane,
     rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
     onFiled: mileage.record,
+    marked: marked.customer,
   });
   // Completed Job / Submit: whichever vehicle is still unread gets asked, customer first.
   const guardAllReadings = (action: GuardedAction) => guardCustomer(guardReplacement(action));
