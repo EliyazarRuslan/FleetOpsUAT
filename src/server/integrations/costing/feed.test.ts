@@ -2,20 +2,34 @@ import type { ConnectionPool } from 'mssql';
 import { describe, expect, it, vi } from 'vitest';
 import { loadCostingFeed, mapCustomerRow, mapVehicleRow, toRegYear } from './feed';
 
+const NOW = new Date('2026-11-23T04:00:00Z');
+
 describe('toRegYear (year of the registration date)', () => {
   it.each([
     ['2023-05-23', 2023], ['2023-05-23T00:00:00.000Z', 2023], ['23/05/2023', 2023],
-    ['08.09.2021', 2021], ['03/04/2023', 2023], ['  2021-01-02 ', 2021], ['1980-01-01', 1980], ['2100-12-31', 2100],
+    ['08.09.2021', 2021], ['03/04/2023', 2023], ['  2021-01-02 ', 2021], ['1980-01-01', 1980],
+    ['23 May 2023', 2023], ['13 Mar 2024', 2024], ['2026-12-31', 2026],
     ['31/02/2023', null], ['2023', null], ['45069', null], ['2019/2020', null], ['1979-12-31', null],
     ['2101-01-01', null], ['', null], ['   ', null], [null, null], [undefined, null],
     ['TBC', null], ['23/05/2023 and 24/05/2023', null], [2023, null],
-  ])('%j -> %j', (raw, expected) => expect(toRegYear(raw)).toBe(expected));
+    // two-digit years are never given a century
+    ['15-Jan-85', null], ['23-May-99', null], ['23-May-23', null], ['15 Jan 80', null], ['1-Jan-79', null],
+    // a car cannot be registered in a future year
+    ['2085-01-15', null], ['2027-01-01', null],
+  ])('%j -> %j', (raw, expected) => expect(toRegYear(raw, NOW)).toBe(expected));
 
-  it('reads a Date object by its UTC calendar year', () => {
-    expect(toRegYear(new Date(Date.UTC(2023, 4, 23)))).toBe(2023);
-    expect(toRegYear(new Date('invalid'))).toBeNull();
+  it('uses the Singapore calendar year for "future"', () => {
+    const sgNewYear = new Date('2026-12-31T17:00:00Z'); // already 1 Jan 2027 in Singapore
+    expect(toRegYear('2027-01-01', sgNewYear)).toBe(2027);
+  });
+
+  it('never reads a Date object (its year is ambiguous at a year boundary)', () => {
+    expect(toRegYear(new Date('2023-05-23'), NOW)).toBeNull();
+    expect(toRegYear(new Date('invalid'), NOW)).toBeNull();
   });
 });
+
+const map = (row: Parameters<typeof mapVehicleRow>[0]) => mapVehicleRow(row, NOW);
 
 const vehicleBase = {
   vehicle_no: ' snl451c ', source_tab: 'AVAILABLE', category: 'Conti', status: 'Available',
@@ -25,46 +39,46 @@ const vehicleBase = {
 
 describe('mapVehicleRow', () => {
   it('prefers the fleet listing model and tidies the plate', () => {
-    expect(mapVehicleRow(vehicleBase)).toMatchObject({
+    expect(map(vehicleBase)).toMatchObject({
       plate: 'SNL451C', sourceTab: 'AVAILABLE', makeModel: 'B.M.W. / 318I LCI ALED', regYear: 2023,
       dateReadyToReturn: null, parking: 'TPY',
     });
   });
   it('falls back to the availability model and null year when the fleet listing has no row', () => {
-    expect(mapVehicleRow({ ...vehicleBase, fl_model: null, reg_date: null }))
+    expect(map({ ...vehicleBase, fl_model: null, reg_date: null }))
       .toMatchObject({ makeModel: 'BMW 318i', regYear: null, regDate: null });
   });
   it('drops rows with no usable plate or an unknown tab', () => {
-    expect(mapVehicleRow({ ...vehicleBase, vehicle_no: '  ' })).toBeNull();
-    expect(mapVehicleRow({ ...vehicleBase, source_tab: 'ARCHIVE' })).toBeNull();
+    expect(map({ ...vehicleBase, vehicle_no: '  ' })).toBeNull();
+    expect(map({ ...vehicleBase, source_tab: 'ARCHIVE' })).toBeNull();
   });
   it('keeps inner spaces in the plate (only trims and upper-cases)', () => {
-    expect(mapVehicleRow({ ...vehicleBase, vehicle_no: ' snb 7018 c ' })?.plate).toBe('SNB 7018 C');
+    expect(map({ ...vehicleBase, vehicle_no: ' snb 7018 c ' })?.plate).toBe('SNB 7018 C');
   });
   it('derives regYear from reg_date only', () => {
-    expect(mapVehicleRow({ ...vehicleBase, reg_date: '2023-01-10' })?.regYear).toBe(2023);
+    expect(map({ ...vehicleBase, reg_date: '2023-01-10' })?.regYear).toBe(2023);
   });
   it('keeps regDate text but nulls regYear when the date is unreadable', () => {
-    expect(mapVehicleRow({ ...vehicleBase, reg_date: ' 2019/2020 ' })).toMatchObject({ regDate: '2019/2020', regYear: null });
+    expect(map({ ...vehicleBase, reg_date: ' 2019/2020 ' })).toMatchObject({ regDate: '2019/2020', regYear: null });
   });
   it.each([
     ['Unknown', 'BMW 318i'], [' UNKNOWN ', 'BMW 318i'], ['unknown', 'BMW 318i'],
     ['', 'BMW 318i'], [null, 'BMW 318i'],
   ])('fleet model %j falls back to the register model', (fl, expected) => {
-    expect(mapVehicleRow({ ...vehicleBase, fl_model: fl })?.makeModel).toBe(expected);
+    expect(map({ ...vehicleBase, fl_model: fl })?.makeModel).toBe(expected);
   });
   it.each([[null], [''], [' unknown ']])('makeModel is null when the register model is %j and fleet model is Unknown', (va) => {
-    expect(mapVehicleRow({ ...vehicleBase, fl_model: 'Unknown', va_make_model: va })?.makeModel).toBeNull();
+    expect(map({ ...vehicleBase, fl_model: 'Unknown', va_make_model: va })?.makeModel).toBeNull();
   });
   it('keeps a real fleet model over the register model', () => {
-    expect(mapVehicleRow({ ...vehicleBase, fl_model: 'Unknown Soldier 3', va_make_model: 'X' })?.makeModel).toBe('Unknown Soldier 3');
+    expect(map({ ...vehicleBase, fl_model: 'Unknown Soldier 3', va_make_model: 'X' })?.makeModel).toBe('Unknown Soldier 3');
   });
   it('emits regDate as stored, trimmed', () => {
-    expect(mapVehicleRow({ ...vehicleBase, reg_date: ' 23/05/2023 ' })?.regDate).toBe('23/05/2023');
+    expect(map({ ...vehicleBase, reg_date: ' 23/05/2023 ' })?.regDate).toBe('23/05/2023');
   });
   it('turns whitespace-only strings into null for every nullable field', () => {
     const blank = '   ';
-    expect(mapVehicleRow({
+    expect(map({
       ...vehicleBase, category: blank, status: blank, va_make_model: blank, fl_model: blank,
       reg_date: blank, colour: blank, mileage: blank, contract_end_date: blank,
       date_ready_to_return: blank, parking: blank,
@@ -75,11 +89,11 @@ describe('mapVehicleRow', () => {
     });
   });
   it('falls back to the availability model when the fleet listing model is blank', () => {
-    expect(mapVehicleRow({ ...vehicleBase, fl_model: '  ' })?.makeModel).toBe('BMW 318i');
+    expect(map({ ...vehicleBase, fl_model: '  ' })?.makeModel).toBe('BMW 318i');
   });
   it('does not truncate long values', () => {
     const long = 'x'.repeat(300);
-    expect(mapVehicleRow({ ...vehicleBase, fl_model: long })?.makeModel).toBe(long);
+    expect(map({ ...vehicleBase, fl_model: long })?.makeModel).toBe(long);
   });
 });
 

@@ -102,15 +102,23 @@ function inRange(year: number): number | null {
   return Number.isInteger(year) && year >= MIN_REG_YEAR && year <= MAX_REG_YEAR ? year : null;
 }
 
+const sgYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Singapore', year: 'numeric' });
+
 /**
- * Calendar year (1980..2100) of a readable registration date, else null.
- * Uses FleetOps' strict day-first sheet parser: "03/04/2023" is 3 April 2023
- * (Singapore writes day first); impossible dates (31/02), bare years, serials,
- * free text and two dates in one cell give null. Never guesses.
+ * Calendar year (1980 .. current Singapore year) of a readable registration
+ * date, else null. Uses FleetOps' strict day-first sheet parser: "03/04/2023"
+ * is 3 April 2023 (Singapore writes day first); impossible dates (31/02),
+ * bare years, serials, free text and two dates in one cell give null.
+ * Never guesses: text without a 4-digit year gets no century inferred, a
+ * Date object is not read (its year is ambiguous at a year boundary), and a
+ * future year is rejected (a car cannot be registered in the future).
  */
-export function toRegYear(raw: unknown): number | null {
+export function toRegYear(raw: unknown, now: Date): number | null {
+  if (typeof raw !== 'string' || !/\d{4}/.test(raw)) return null;
   const parts = parseSheetDate(raw);
-  return parts ? inRange(parts.y) : null;
+  if (!parts) return null;
+  const year = inRange(parts.y);
+  return year !== null && year <= Number(sgYearFormat.format(now)) ? year : null;
 }
 
 const UNKNOWN_MODEL = 'unknown';
@@ -125,7 +133,7 @@ function isSourceTab(value: string | null): value is CostingSourceTab {
   return value !== null && (SOURCE_TABS as readonly string[]).includes(value);
 }
 
-export function mapVehicleRow(row: VehicleRow): CostingFeedVehicle | null {
+export function mapVehicleRow(row: VehicleRow, now: Date): CostingFeedVehicle | null {
   const plate = text(row.vehicle_no)?.toUpperCase();
   const sourceTab = text(row.source_tab);
   if (!plate || !isSourceTab(sourceTab)) return null;
@@ -135,7 +143,7 @@ export function mapVehicleRow(row: VehicleRow): CostingFeedVehicle | null {
     category: text(row.category),
     status: text(row.status),
     makeModel: modelText(row.fl_model) ?? modelText(row.va_make_model),
-    regYear: toRegYear(row.reg_date),
+    regYear: toRegYear(row.reg_date, now),
     regDate: text(row.reg_date),
     colour: text(row.colour),
     mileage: text(row.mileage),
@@ -170,7 +178,7 @@ export async function loadCostingFeed(pool: ConnectionPool, now: Date): Promise<
   ]);
   return {
     generatedAt: now.toISOString(),
-    vehicles: compact(vehicleResult.recordset.map(mapVehicleRow)),
+    vehicles: compact(vehicleResult.recordset.map((row) => mapVehicleRow(row, now))),
     customers: compact(customerResult.recordset.map(mapCustomerRow)),
   };
 }
