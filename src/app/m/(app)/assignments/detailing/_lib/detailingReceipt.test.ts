@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import { captureContext, countPhotos, detailingReceiptBase, uploadEvidence, visitPosition } from './detailingReceipt';
-import { captureCategories } from './captureCategories';
+import { captureCategories, filledConditionSlots } from './captureCategories';
 import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
 import { EMPTY_PICKED_CHECKLIST } from './pickedChecklist';
 
@@ -64,16 +64,35 @@ describe('detailingReceiptBase', () => {
 });
 
 describe('captureCategories', () => {
-  it('lists the existing categories in on-screen order; none is required today', () => {
-    const cats = captureCategories({
-      savedPhotoUrls: ['u1'],
-      photos: [{}],
-      savedChecklist: { ...EMPTY_CHECKLIST, front: ['f1'] },
-      checklist: EMPTY_PICKED_CHECKLIST,
-      showReplacement: false,
-    });
-    expect(cats.map((c) => c.label)).toEqual(["Customer's Vehicle", 'Front', 'Back', 'Dashboard']);
+  const base = {
+    savedPhotoUrls: ['u1'],
+    photos: [{}],
+    savedChecklist: EMPTY_CHECKLIST,
+    checklist: EMPTY_PICKED_CHECKLIST,
+    showReplacement: false,
+  };
+
+  it('no longer offers the Front / Back / Dashboard slots', () => {
+    const cats = captureCategories(base);
+    expect(cats.map((c) => c.label)).toEqual(["Customer's Vehicle"]);
     expect(cats.every((c) => !c.required)).toBe(true);
     expect(cats[0]).toMatchObject({ received: 1, onPhone: 1 });
+  });
+
+  it('keeps a slot that already holds photos from before, in on-screen order', () => {
+    const cats = captureCategories({
+      ...base,
+      savedChecklist: { ...EMPTY_CHECKLIST, obu: ['o1'], front: ['f1', 'f2'], replacement: ['r1'] },
+      showReplacement: true,
+    });
+    expect(cats.map((c) => c.label)).toEqual(["Customer's Vehicle", 'Replacement Vehicle', 'Front', 'Dashboard']);
+    expect(cats[2]).toMatchObject({ received: 2, onPhone: 0 });
+  });
+});
+
+describe('filledConditionSlots', () => {
+  it('returns only the condition slots with saved photos, never the replacement group', () => {
+    expect(filledConditionSlots(EMPTY_CHECKLIST)).toEqual([]);
+    expect(filledConditionSlots({ ...EMPTY_CHECKLIST, back: ['b1'], replacement: ['r1'] })).toEqual(['back']);
   });
 });

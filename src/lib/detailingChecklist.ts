@@ -13,7 +13,11 @@
 export const CHECKLIST_CATEGORIES = ['front', 'back', 'obu', 'replacement'] as const;
 export type ChecklistCategory = (typeof CHECKLIST_CATEGORIES)[number];
 
-/** The condition-slot subset rendered under the "Vehicle Checklist" heading. */
+/**
+ * The condition-slot subset ("Vehicle Checklist"). Retired from the mobile
+ * form 2026-11-23 — no new photos are taken into these slots, but rows that
+ * already hold them are still read, shown and captioned.
+ */
 export const CONDITION_SLOTS = ['front', 'back', 'obu'] as const satisfies readonly ChecklistCategory[];
 
 export type ChecklistPhotos = Record<ChecklistCategory, string[]>;
