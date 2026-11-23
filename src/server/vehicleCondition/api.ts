@@ -94,7 +94,8 @@ export interface BaselineSection {
  * plate's latest locked CHECK_OUT. With pre-open QC on (plan Task 4.14), the
  * rental open leg (CHECK_OUT, PRIMARY, RENTAL template) gets the plate's
  * QC-passed pre-open instead ({@link findPreopenBaseline}); every other
- * CHECK_OUT / CHECKLIST — and the open leg with the flag off — gets none.
+ * CHECK_OUT / CHECKLIST — and the open leg with the flag off — gets none,
+ * except a leg whose template names a section to carry ({@link carriedSection}).
  * A baseline from ANOTHER voucher is shown in full only when the caller is on
  * this voucher's job (`callerOnJob` — callerJobAccess OK); a manual /
  * foreign-job voucher gets {@link limitedBaseline} — typing a plate must not
@@ -112,12 +113,23 @@ export async function baselineFor(
     const preopen = await findPreopenBaseline({ voucherId, sectionKey: section.sectionKey, plate: vehicleNumber });
     return visibleBaseline(preopen, voucherId, access);
   }
-  if (spec.role !== 'CHECK_IN') return null;
+  if (spec.role !== 'CHECK_IN') return carriedSection(spec, voucherId, vehicleNumber);
   const baseline = await findBaseline({
     vehicleNumber,
     ...(spec.baselineFrom ? { sameVoucher: { voucherId, sectionKey: spec.baselineFrom } } : {}),
   });
   return visibleBaseline(baseline, voucherId, access);
+}
+
+/**
+ * A leg that is not a check-in has a baseline only when its template names an
+ * earlier section of the SAME voucher to carry (`carryFrom` — exchange: the
+ * customer's car going back out, after its check-in). Same voucher, so it is
+ * shown in full; with that section unsigned or absent there is none.
+ */
+function carriedSection(spec: SectionConditionSpec, voucherId: number, vehicleNumber: string): Promise<ConditionDto | null> {
+  if (!spec.carryFrom) return Promise.resolve(null);
+  return findBaseline({ vehicleNumber, sameVoucher: { voucherId, sectionKey: spec.carryFrom }, sameVoucherOnly: true });
 }
 
 /** Rental open leg with pre-open QC on. Pure (env read only): the flag-off path makes no DB read. SWOP replacement never (E6). */

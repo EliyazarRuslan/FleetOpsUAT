@@ -75,6 +75,35 @@ describe('baselineFor — cross-voucher access (spec §7, review M2)', () => {
   });
 });
 
+describe('baselineFor — a check-out that carries an earlier section of its own voucher (exchange: customer car out)', () => {
+  const CAR_OUT = { role: 'CHECK_OUT', vehicle: 'PRIMARY', carryFrom: 'cust-in' } as never;
+
+  it('is that section of the same voucher only — never the plate’s last check-out from another voucher', async () => {
+    m.findBaseline.mockResolvedValue(dto({ voucherId: 42, sectionKey: 'cust-in', role: 'CHECK_IN' }));
+    const b = await baselineFor(CAR_OUT, 42, 'SNB1', { callerOnJob: false });
+    expect(m.findBaseline).toHaveBeenCalledWith({ vehicleNumber: 'SNB1', sameVoucher: { voucherId: 42, sectionKey: 'cust-in' }, sameVoucherOnly: true });
+    expect(b?.marks[0].note).toBe('customer said kid did it');
+    expect(m.findPreopenBaseline).not.toHaveBeenCalled();
+  });
+
+  it('is nothing while that section is not signed, and nothing without a plate', async () => {
+    m.findBaseline.mockResolvedValue(null);
+    expect(await baselineFor(CAR_OUT, 42, 'SNB1', { callerOnJob: true })).toBeNull();
+    m.findBaseline.mockClear();
+    expect(await baselineFor(CAR_OUT, 42, null, { callerOnJob: true })).toBeNull();
+    expect(m.findBaseline).not.toHaveBeenCalled();
+  });
+
+  it('with pre-open QC on too: an exchange check-out still carries its own check-in, not a pre-open', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    m.findBaseline.mockResolvedValue(dto({ voucherId: 42, sectionKey: 'cust-in', role: 'CHECK_IN' }));
+    const b = await baselineFor(CAR_OUT, 42, 'SNB1', { callerOnJob: true }, { sectionKey: 'cust-out', category: 'EXCHANGE' });
+    expect(b?.sectionKey).toBe('cust-in');
+    expect(m.findPreopenBaseline).not.toHaveBeenCalled();
+  });
+});
+
 describe('baselineFor — rental open leg: the QC-passed pre-open (plan Task 4.14)', () => {
   const OPEN = { role: 'CHECK_OUT', vehicle: 'PRIMARY' } as never;
   const RENTAL_OPEN = { sectionKey: 'open', category: 'RENTAL' } as const;

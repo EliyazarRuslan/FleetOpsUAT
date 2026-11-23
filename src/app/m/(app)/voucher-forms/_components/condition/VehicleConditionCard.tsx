@@ -166,7 +166,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
           onCapture={walkaround.capture}
         />
       )}
-      <ConditionMarksEditor diagramType={diagramType} editor={editor} readOnly={readOnly} role={role} />
+      <ConditionMarksEditor diagramType={diagramType} editor={editor} readOnly={readOnly} role={role} carriedRole={baseline?.role} />
     </section>
   );
 }

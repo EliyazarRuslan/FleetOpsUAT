@@ -93,6 +93,19 @@ describe('MarkSheet', () => {
     expect(props.onSave).toHaveBeenCalledWith(uuid(1), { status: 'RESOLVED' });
   });
 
+  it('a check-out carrying its own check-in (customer car out) says the mark was recorded at check-in', () => {
+    setup({ role: 'CHECK_OUT', carriedRole: 'CHECK_IN', mark: mark(1, { status: 'PRE_EXISTING', fromBaseline: true }) });
+    expect(screen.getByText('Recorded at check-in')).toBeInTheDocument();
+    expect(screen.getByText('Same as at check-in')).toBeInTheDocument();
+    expect(screen.getByText('Gone since check-in')).toBeInTheDocument();
+    expect(screen.queryByText(/pre-open/)).not.toBeInTheDocument();
+  });
+
+  it('the pre-open wording stays for a rental open leg (its marks come from a checklist record)', () => {
+    setup({ role: 'CHECK_OUT', carriedRole: 'CHECKLIST', mark: mark(1, { status: 'PRE_EXISTING', fromBaseline: true }) });
+    expect(screen.getByText('Recorded at pre-open check')).toBeInTheDocument();
+  });
+
   it('a new mark on a CHECK_OUT card keeps the plain mark heading', () => {
     setup({ role: 'CHECK_OUT' });
     expect(screen.getByText(/^Mark 3 ·/)).toBeInTheDocument();

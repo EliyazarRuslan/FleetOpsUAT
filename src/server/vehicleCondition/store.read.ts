@@ -43,6 +43,8 @@ export interface FindBaselineInput {
   vehicleNumber: string;
   /** Prefer this voucher section's locked condition (rental close ← open). */
   sameVoucher?: { voucherId: number; sectionKey: string };
+  /** Only that section: when it is not there (or not signed yet) there is no baseline — no fall back to the plate's last check-out. */
+  sameVoucherOnly?: boolean;
 }
 
 /**
@@ -57,7 +59,7 @@ export async function findBaseline(input: FindBaselineInput, execArg?: Exec): Pr
   const plate = normalizePlate(input.vehicleNumber);
   if (!plate) return null;
   const row = (input.sameVoucher ? await sameVoucherRow(exec, input.sameVoucher, plate) : undefined)
-    ?? (await plateRow(exec, plate));
+    ?? (input.sameVoucherOnly ? undefined : await plateRow(exec, plate));
   if (!row) return null;
   const marks = await readMarks(exec, String(row.id), { excludeResolved: true });
   return mapCondition(row, marks);

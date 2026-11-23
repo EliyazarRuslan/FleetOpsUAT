@@ -427,6 +427,18 @@ describe('reads', () => {
     expect(top.inputs).toMatchObject({ vehicle_number: 'SNB4821K', max_age_days: 400 });
     expect(top.sql).toMatch(/c\.vehicle_number = @vehicle_number AND c\.role = 'CHECK_OUT'[\s\S]*ORDER BY c\.locked_at DESC/);
   });
+
+  it('findBaseline, same voucher only: that section when signed, else nothing — the plate’s last check-out is not looked up', async () => {
+    m.conds.set('in-1', { id: 'in-1', voucher_id: 7, section_key: 'cust-in', role: 'CHECK_IN', vehicle_number: 'SNB4821K', locked_at: '2026-10-01T00:00:00Z', gps_status: 'OK' });
+    m.conds.set('other', { id: 'other', voucher_id: 5, section_key: 'cust-out', role: 'CHECK_OUT', vehicle_number: 'SNB4821K', locked_at: '2026-10-15T00:00:00Z', gps_status: 'OK' });
+    const ask = { vehicleNumber: 'SNB4821K', sameVoucher: { voucherId: 7, sectionKey: 'cust-in' }, sameVoucherOnly: true };
+    expect((await findBaseline(ask))?.id).toBe('in-1');
+
+    m.conds.get('in-1')!.locked_at = null;
+    m.calls = [];
+    expect(await findBaseline(ask)).toBeNull();
+    expect(m.calls.some((c) => c.sql.includes('TOP 1'))).toBe(false);
+  });
 });
 
 describe('linkConditionPhoto', () => {
@@ -783,6 +795,28 @@ describe('upsertCondition — pre-open baseline carry (rental open leg, Task 4.1
       const ctxIn = { ...CTX, sectionCondition: { role: 'CHECK_IN', vehicle: 'PRIMARY' } as const };
       expect(await err(upsert(payload(carried()), 'open', ctxIn))).toMatchObject({ code: 'INVALID' });
     });
+  });
+
+  it.each([
+    ['pre-open flag off', ''],
+    ['pre-open flag on', 'true'],
+  ])('a check-out that names a section to carry (customer car out) adds its check-in’s marks as PRE_EXISTING, %s; no pre-open read', async (_label, flag) => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', flag);
+    const IN = '66666666-6666-4666-8666-666666666666';
+    m.conds.set(IN, { id: IN, voucher_id: 7, section_key: 'cust-in', role: 'CHECK_IN', vehicle_number: 'SNB4821K', locked_at: '2026-11-02T00:00:00Z' });
+    bm(P1, IN);
+    bm(P2, IN, { severity: 'MINOR' });
+    bm(P3, IN, { status: 'RESOLVED' });
+    m.repaired = [P2];
+    const ctxOut = { ...CTX, sectionCondition: { role: 'CHECK_OUT', vehicle: 'PRIMARY', carryFrom: 'cust-in' } as const, baselineConditionId: IN };
+    await upsert(payload(), 'cust-out', ctxOut);
+    expect(stored()).toEqual([
+      { id: MA, status: 'NEW', baseline_mark_id: null },
+      { id: carriedMarkId(CID, P1), status: 'PRE_EXISTING', baseline_mark_id: P1 },
+      { id: carriedMarkId(CID, P2), status: 'PRE_EXISTING', baseline_mark_id: P2 },
+    ]);
+    expect(count('fc_preopen_')).toBe(0);
+    expect(m.preopenSchema).not.toHaveBeenCalled();
   });
 
   it('the close leg (baselineFrom open) carries the open leg\'s PRE_EXISTING marks as PRE_EXISTING; no pre-open read', async () => {

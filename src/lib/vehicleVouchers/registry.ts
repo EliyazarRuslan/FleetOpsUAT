@@ -256,7 +256,7 @@ const exchangeTemplate = (
         key: 'cust-out',
         title: 'Check-out',
         subtitle: 'Car returned to customer',
-        condition: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
+        condition: { role: 'CHECK_OUT', vehicle: 'PRIMARY', carryFrom: 'cust-in' },
       },
       secondStageFields(OUT),
     ),

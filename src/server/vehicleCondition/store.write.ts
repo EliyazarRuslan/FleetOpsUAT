@@ -155,9 +155,11 @@ const NONE: ReadonlySet<string> = new Set();
  * Which legs carry their baseline's marks: every CHECK_IN (spec §6.2), and —
  * pre-open on — a CHECK_OUT, whose only baseline is the rental open leg's
  * QC-passed pre-open (api.ts baselineFor, Task 4.14). Flag off: CHECK_IN only.
+ * A leg whose template names a section to carry (`carryFrom` — exchange: the
+ * customer's car going back out) always carries, whatever the flag.
  */
 const carriesBaseline = (spec: SectionConditionSpec): boolean =>
-  spec.role === 'CHECK_IN' || (spec.role === 'CHECK_OUT' && preopenQcEnabled());
+  spec.role === 'CHECK_IN' || spec.carryFrom != null || (spec.role === 'CHECK_OUT' && preopenQcEnabled());
 
 /**
  * Pre-open baseline marks repaired in prep (owner decision Q11), read before
@@ -166,7 +168,8 @@ const carriesBaseline = (spec: SectionConditionSpec): boolean =>
  */
 async function repairedBaselineMarkIds(spec: SectionConditionSpec, ctx: UpsertConditionContext): Promise<ReadonlySet<string>> {
   const baselineId = ctx.baselineConditionId ?? null;
-  if (spec.role !== 'CHECK_OUT' || !baselineId || !carriesBaseline(spec)) return NONE;
+  // A `carryFrom` baseline is an ordinary section of this voucher, never a pre-open check.
+  if (spec.role !== 'CHECK_OUT' || spec.carryFrom != null || !baselineId || !carriesBaseline(spec)) return NONE;
   return repairedPreopenMarkIdsForCarry(baselineId);
 }
 

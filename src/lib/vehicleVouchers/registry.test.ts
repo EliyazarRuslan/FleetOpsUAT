@@ -123,7 +123,7 @@ describe('registry', () => {
     expect(t.sections.map((s) => [s.key, s.group ?? null, s.condition ?? null])).toEqual([
       ['details', null, null],
       ['cust-in', 'Form 1 · Customer vehicle', { role: 'CHECK_IN', vehicle: 'PRIMARY' }],
-      ['cust-out', null, { role: 'CHECK_OUT', vehicle: 'PRIMARY' }],
+      ['cust-out', null, { role: 'CHECK_OUT', vehicle: 'PRIMARY', carryFrom: 'cust-in' }],
       ['repl-out', 'Form 2 · Replacement vehicle', { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' }],
       ['repl-in', null, { role: 'CHECK_IN', vehicle: 'REPLACEMENT', baselineFrom: 'repl-out' }],
     ]);

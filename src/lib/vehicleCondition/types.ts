@@ -37,6 +37,14 @@ export interface SectionConditionSpec {
   vehicle: ConditionVehicle;
   /** Section key in the same voucher whose condition is this one's baseline. */
   baselineFrom?: string;
+  /**
+   * A check-out that follows a check-in of the SAME vehicle on the same voucher
+   * (exchange: the customer's car goes back out): the key of that earlier
+   * section. Its marks are carried in as "already there", so the vehicle's
+   * known damage is not drawn twice. Only that section, once signed — never
+   * another voucher's record. No check-in comparison, notice or billing follows.
+   */
+  carryFrom?: string;
   /** Walk-around photo set on this leg: REQUIRED gates the sign, OFFERED shows it
    *  as optional. Absent → the role-based default (src/lib/damageBilling/walkaround.ts). */
   walkaround?: 'REQUIRED' | 'OFFERED';

@@ -28,13 +28,24 @@ export interface MarkSheetProps {
   onClose: () => void;
   /** The leg's role: a CHECK_OUT carries marks from the pre-open check, a CHECK_IN from check-out. */
   role?: ConditionRole;
+  /** The role of the record the carried marks came from, when known — it names them better than the leg's own role. */
+  carriedRole?: ConditionRole;
 }
 
-/** Where a carried ("already there") mark was recorded, by the leg's role (preopen Task 4.15). */
-const carriedFrom = (role: ConditionRole | undefined) =>
-  (role === 'CHECK_OUT'
-    ? { heading: 'Recorded at pre-open check', since: 'the pre-open check' }
-    : { heading: 'Recorded at check-out', since: 'check-out' });
+const AT_CHECK_OUT = { heading: 'Recorded at check-out', since: 'check-out' };
+const AT_PRE_OPEN = { heading: 'Recorded at pre-open check', since: 'the pre-open check' };
+const AT_CHECK_IN = { heading: 'Recorded at check-in', since: 'check-in' };
+
+/**
+ * Where a carried ("already there") mark was recorded. By the record it came
+ * from when that is known (a check-in: the customer's car going back out on an
+ * exchange); else by the leg's role (preopen Task 4.15).
+ */
+function carriedFrom(role: ConditionRole | undefined, carriedRole: ConditionRole | undefined) {
+  if (carriedRole === 'CHECK_IN') return AT_CHECK_IN;
+  if (carriedRole === 'CHECK_OUT') return AT_CHECK_OUT;
+  return role === 'CHECK_OUT' ? AT_PRE_OPEN : AT_CHECK_OUT;
+}
 
 /**
  * Bottom sheet for one mark: what the damage is, how bad, a note and photos.
@@ -48,7 +59,7 @@ export default function MarkSheet(props: MarkSheetProps) {
   const titleId = useId();
   if (!mark) return null;
   const zone = zoneLabel(diagramType, mark);
-  const origin = carriedFrom(props.role);
+  const origin = carriedFrom(props.role, props.carriedRole);
   return (
     <Dialog isOpen onClose={onClose} variant="sheet-bottom" size="sm" ariaLabelledBy={titleId} className="max-h-[92dvh] overflow-hidden">
       <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-xs bg-[var(--color-neutral-300)] sm:hidden" aria-hidden />

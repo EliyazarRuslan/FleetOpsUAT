@@ -33,6 +33,8 @@ interface ConditionMarksEditorProps {
   readOnly?: boolean;
   /** The leg's role, for the carried-mark wording in the sheet. */
   role?: ConditionRole;
+  /** The role of the record the carried marks came from (the baseline's), when there is one. */
+  carriedRole?: ConditionRole;
 }
 
 /**
@@ -40,7 +42,7 @@ interface ConditionMarksEditorProps {
  * closed without Save (and without photos) is dropped — a stray tap never
  * leaves a pin behind.
  */
-export default function ConditionMarksEditor({ diagramType, editor, readOnly = false, role }: ConditionMarksEditorProps) {
+export default function ConditionMarksEditor({ diagramType, editor, readOnly = false, role, carriedRole }: ConditionMarksEditorProps) {
   const { marks, photos, missingPhotoIds } = editor;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The just-tapped mark until its first Save — read only in handlers.
@@ -104,6 +106,7 @@ export default function ConditionMarksEditor({ diagramType, editor, readOnly = f
           number={selected ? (marks.numbers.get(selected.id) ?? marks.marks.length + 1) : 0}
           diagramType={diagramType}
           role={role}
+          carriedRole={carriedRole}
           photos={selected ? photos.forMark(selected.id) : []}
           onAddPhotos={(id, picked) => void photos.add(id, picked)}
           onRemovePhoto={photos.remove}
