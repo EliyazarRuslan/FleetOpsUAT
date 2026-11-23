@@ -1,0 +1,121 @@
+import type { ConnectionPool } from 'mssql';
+import { describe, expect, it, vi } from 'vitest';
+import { loadCostingFeed, mapCustomerRow, mapVehicleRow, toRegYear } from './feed';
+
+describe('toRegYear', () => {
+  it.each([
+    ['2023', 2023], [2023, 2023], ['2019.0', 2019], [' 2021 ', 2021],
+    ['#N/A', null], ['', null], [null, null], ['ttt', null], ['1899', null], ['20234', null],
+    [2023.0, 2023], ['2019/2020', null], ['   ', null], [undefined, null], [2023.5, null],
+    ['1980', 1980], ['2100', 2100], ['2101', null], ['1979', null],
+  ])('%j -> %j', (raw, expected) => expect(toRegYear(raw)).toBe(expected));
+});
+
+const vehicleBase = {
+  vehicle_no: ' snl451c ', source_tab: 'AVAILABLE', category: 'Conti', status: 'Available',
+  va_make_model: 'BMW 318i', fl_model: 'B.M.W. / 318I LCI ALED', reg_year: '2023', reg_date: '2023-05-23',
+  colour: 'Blue', mileage: '31,200', contract_end_date: null, date_ready_to_return: '', parking: 'TPY',
+};
+
+describe('mapVehicleRow', () => {
+  it('prefers the fleet listing model and tidies the plate', () => {
+    expect(mapVehicleRow(vehicleBase)).toMatchObject({
+      plate: 'SNL451C', sourceTab: 'AVAILABLE', makeModel: 'B.M.W. / 318I LCI ALED', regYear: 2023,
+      dateReadyToReturn: null, parking: 'TPY',
+    });
+  });
+  it('falls back to the availability model and null year when the fleet listing has no row', () => {
+    expect(mapVehicleRow({ ...vehicleBase, fl_model: null, reg_year: null, reg_date: null }))
+      .toMatchObject({ makeModel: 'BMW 318i', regYear: null, regDate: null });
+  });
+  it('drops rows with no usable plate or an unknown tab', () => {
+    expect(mapVehicleRow({ ...vehicleBase, vehicle_no: '  ' })).toBeNull();
+    expect(mapVehicleRow({ ...vehicleBase, source_tab: 'ARCHIVE' })).toBeNull();
+  });
+  it('keeps inner spaces in the plate (only trims and upper-cases)', () => {
+    expect(mapVehicleRow({ ...vehicleBase, vehicle_no: ' snb 7018 c ' })?.plate).toBe('SNB 7018 C');
+  });
+  it('accepts a numeric reg_year', () => {
+    expect(mapVehicleRow({ ...vehicleBase, reg_year: 2023.0 })?.regYear).toBe(2023);
+  });
+  it('nulls an unparseable reg_year such as 2019/2020', () => {
+    expect(mapVehicleRow({ ...vehicleBase, reg_year: '2019/2020' })?.regYear).toBeNull();
+  });
+  it('emits regDate as stored, trimmed', () => {
+    expect(mapVehicleRow({ ...vehicleBase, reg_date: ' 23/05/2023 ' })?.regDate).toBe('23/05/2023');
+  });
+  it('turns whitespace-only strings into null for every nullable field', () => {
+    const blank = '   ';
+    expect(mapVehicleRow({
+      ...vehicleBase, category: blank, status: blank, va_make_model: blank, fl_model: blank,
+      reg_year: blank, reg_date: blank, colour: blank, mileage: blank, contract_end_date: blank,
+      date_ready_to_return: blank, parking: blank,
+    })).toEqual({
+      plate: 'SNL451C', sourceTab: 'AVAILABLE', category: null, status: null, makeModel: null,
+      regYear: null, regDate: null, colour: null, mileage: null, contractEndDate: null,
+      dateReadyToReturn: null, parking: null,
+    });
+  });
+  it('falls back to the availability model when the fleet listing model is blank', () => {
+    expect(mapVehicleRow({ ...vehicleBase, fl_model: '  ' })?.makeModel).toBe('BMW 318i');
+  });
+  it('does not truncate long values', () => {
+    const long = 'x'.repeat(300);
+    expect(mapVehicleRow({ ...vehicleBase, fl_model: long })?.makeModel).toBe(long);
+  });
+});
+
+const customerBase = { customer_code: ' C001 ', customer_name: 'Customer A', address: '', phone: '6123', email: null, salesman: 'TAN' };
+
+describe('mapCustomerRow', () => {
+  it('maps and trims', () => {
+    expect(mapCustomerRow(customerBase))
+      .toEqual({ code: 'C001', name: 'Customer A', address: null, phone: '6123', email: null, salesman: 'TAN' });
+  });
+  it('drops rows without a code or name', () => {
+    expect(mapCustomerRow({ ...customerBase, customer_code: '' })).toBeNull();
+    expect(mapCustomerRow({ ...customerBase, customer_name: '  ' })).toBeNull();
+    expect(mapCustomerRow({ ...customerBase, customer_name: null })).toBeNull();
+  });
+  it('turns whitespace-only optional fields into null', () => {
+    expect(mapCustomerRow({ ...customerBase, address: ' ', phone: ' ', email: ' ', salesman: ' ' }))
+      .toEqual({ code: 'C001', name: 'Customer A', address: null, phone: null, email: null, salesman: null });
+  });
+});
+
+describe('loadCostingFeed', () => {
+  const makePool = (vehicles: unknown[], customers: unknown[]) => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ recordset: vehicles })
+      .mockResolvedValueOnce({ recordset: customers });
+    const request = vi.fn(() => ({ query }));
+    return { pool: { request } as unknown as ConnectionPool, query, request };
+  };
+
+  it('runs the two read-only selects and maps the rows, dropping unusable ones', async () => {
+    const { pool, query } = makePool(
+      [vehicleBase, { ...vehicleBase, vehicle_no: '' }],
+      [customerBase, { ...customerBase, customer_code: null }],
+    );
+    const feed = await loadCostingFeed(pool, new Date('2026-11-23T10:00:00+08:00'));
+    expect(feed.generatedAt).toBe('2026-11-23T02:00:00.000Z');
+    expect(feed.vehicles).toHaveLength(1);
+    expect(feed.vehicles[0].plate).toBe('SNL451C');
+    expect(feed.customers).toEqual([
+      { code: 'C001', name: 'Customer A', address: null, phone: '6123', email: null, salesman: 'TAN' },
+    ]);
+    expect(query).toHaveBeenCalledTimes(2);
+    for (const [text] of query.mock.calls) {
+      expect(text).toMatch(/^\s*SELECT/i);
+      expect(text).not.toMatch(/\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER)\b/i);
+    }
+    expect(query.mock.calls[0][0]).toContain('fc_vehicle_availability');
+    expect(query.mock.calls[1][0]).toContain('fc_customers');
+  });
+
+  it('returns empty lists when there are no rows', async () => {
+    const { pool } = makePool([], []);
+    const feed = await loadCostingFeed(pool, new Date(0));
+    expect(feed).toEqual({ generatedAt: '1970-01-01T00:00:00.000Z', vehicles: [], customers: [] });
+  });
+});
