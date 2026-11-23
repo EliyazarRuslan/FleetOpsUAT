@@ -40,6 +40,7 @@ describe('GET /api/integrations/costing-feed', () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ success: false, error: 'Costing feed is not enabled' });
     expect(m.loadCostingFeed).not.toHaveBeenCalled();
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
   });
 
   it('503 when the secret is shorter than 32 characters, even if presented', async () => {
@@ -47,6 +48,7 @@ describe('GET /api/integrations/costing-feed', () => {
     const res = await GET(req({ 'x-integration-key': 'short-secret' }));
     expect(res.status).toBe(503);
     expect(m.loadCostingFeed).not.toHaveBeenCalled();
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
   });
 
   it('401 when the key header is missing or wrong', async () => {
@@ -57,12 +59,14 @@ describe('GET /api/integrations/costing-feed', () => {
       expect(await res.json()).toEqual({ success: false, error: 'Invalid integration key' });
     }
     expect(m.loadCostingFeed).not.toHaveBeenCalled();
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
   });
 
   it('401 for a staff session cookie with no key', async () => {
     const res = await GET(req({ cookie: 'fleetops_token=valid-staff-session' }));
     expect(res.status).toBe(401);
     expect(m.loadCostingFeed).not.toHaveBeenCalled();
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
   });
 
   it('200 with the feed and no-store when the key matches', async () => {
