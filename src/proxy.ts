@@ -34,6 +34,13 @@ const ROLE_PROTECTED_PATHS: Record<string, Role[]> = {
   '/data-load': ['super_admin'],
 };
 
+// Machine-to-machine feed for the Costing Portal: no session cookie exists on
+// the caller. The exact path, GET only — the handler enforces its own
+// integration key (verifyCostingFeedKey) and rejects staff cookies.
+function isCostingFeedRequest(pathname: string, method: string): boolean {
+  return method === 'GET' && pathname === '/api/integrations/costing-feed';
+}
+
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
   if (pathname.startsWith('/_next/')) return true;
@@ -202,7 +209,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (isPublicPath(pathname)) {
+  if (isPublicPath(pathname) || isCostingFeedRequest(pathname, request.method)) {
     const response = next();
     addSecurityHeaders(response, nonce);
     addVendorSurfaceHeaders(response, pathname);

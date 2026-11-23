@@ -198,3 +198,18 @@ describe('proxy — vendor portal and quotation link admission', () => {
     expect((await proxy(get('/api/vendors', headers))).status).toBe(401);
   });
 });
+
+describe('proxy — costing feed machine route', () => {
+  it('lets GET /api/integrations/costing-feed reach its handler with no session cookie', async () => {
+    const res = await proxy(get('/api/integrations/costing-feed'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('gives no exemption to sub-paths, siblings or other methods', async () => {
+    expect((await proxy(get('/api/integrations/costing-feed/anything-else'))).status).toBe(401);
+    expect((await proxy(get('/api/integrations/other'))).status).toBe(401);
+    const post = new NextRequest('http://10.88.0.69:4010/api/integrations/costing-feed', { method: 'POST' });
+    expect((await proxy(post)).status).toBe(401);
+  });
+});
