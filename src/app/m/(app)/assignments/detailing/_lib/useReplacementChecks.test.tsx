@@ -10,6 +10,7 @@ vi.mock('@/lib/mobile/client', () => ({
   MobileApiError: class MobileApiError extends Error {},
 }));
 
+import { MobileApiError } from '@/lib/mobile/client';
 import { useReplacementChecks } from './useReplacementChecks';
 
 const BASE = {
@@ -175,5 +176,64 @@ describe('useReplacementChecks', () => {
     await act(async () => result.current.sheet.onSubmit(CHECK));
     await waitFor(() => expect(result.current.sheet.serverError).toMatch(/Could not save/));
     expect(action).not.toHaveBeenCalled();
+  });
+
+  describe('when the marking already holds the replacement\u2019s mileage and fuel', () => {
+    const MARKED = { odometer: 5012, energy: 'EV' as const, fuelEighths: null, batteryPct: 90 };
+
+    it('files that as the HANDOVER check at Completed Job \u2014 no sheet, no photo', async () => {
+      const action = vi.fn();
+      const { result } = renderHook(() => useReplacementChecks({ ...BASE, marked: MARKED }));
+      await act(async () => result.current.guard(action)());
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(action).toHaveBeenCalledWith({ replacementStaysOut: false });
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'HANDOVER', { ...MARKED, clientReadingId: expect.stringMatching(/^rd_/) });
+      expect(m.upload).not.toHaveBeenCalled();
+      expect(result.current.sheet.isOpen).toBe(false);
+      const again = vi.fn();
+      act(() => result.current.guard(again)());
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(m.submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('does the same at Delivered, and no longer offers the arrival check', async () => {
+      const delivered = vi.fn();
+      const { result } = renderHook(() => useReplacementChecks({ ...BASE, marked: MARKED }));
+      expect(result.current.arrival.due).toBe(false);
+      await act(async () => result.current.guardDelivery(delivered)());
+      await waitFor(() => expect(delivered).toHaveBeenCalledTimes(1));
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'HANDOVER', expect.objectContaining({ odometer: 5012 }));
+    });
+
+    it('files the RETURN check from the return-stage marking', async () => {
+      const action = vi.fn();
+      const args = { ...BASE, isReadyReturn: true, card: { ...BASE.card, replacementHandoverKm: 5000 }, marked: { ...MARKED, odometer: 5400 } };
+      const { result } = renderHook(() => useReplacementChecks(args));
+      await act(async () => result.current.guard(action)());
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'RETURN', expect.objectContaining({ odometer: 5400 }));
+    });
+
+    it('sends it once however many times the button is pressed while it is going', async () => {
+      let land: (v: string) => void = () => {};
+      m.submit.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+      const action = vi.fn();
+      const { result } = renderHook(() => useReplacementChecks({ ...BASE, marked: MARKED }));
+      act(() => result.current.guard(action)());
+      act(() => result.current.guard(action)());
+      await act(async () => land('sent'));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(m.submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for the reading after all, with the reason, when the server refuses the marking\u2019s mileage', async () => {
+      m.submit.mockRejectedValue(new MobileApiError('Mileage cannot be less than the last servicing mileage (4,000 km)', 400));
+      const action = vi.fn();
+      const { result } = renderHook(() => useReplacementChecks({ ...BASE, marked: { ...MARKED, odometer: 501 } }));
+      await act(async () => result.current.guard(action)());
+      await waitFor(() => expect(result.current.sheet.isOpen).toBe(true));
+      expect(result.current.sheet.serverError).toMatch(/last servicing mileage/);
+      expect(action).not.toHaveBeenCalled();
+    });
   });
 });

@@ -190,6 +190,9 @@ export interface MobileWorkshopPair {
   mine: boolean;
   /** Start Job pressed for this visit. */
   started: boolean;
+  /** When it was pressed (ISO, server clock). Absent on a card cached before
+   *  this field, and on a start not yet sent from this phone. */
+  startedAt?: string | null;
   /** Vehicle collected on this visit. */
   collected: boolean;
   /** Vehicle handed back (returned) on this visit. */

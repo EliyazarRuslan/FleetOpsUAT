@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { parseMileage, validateCurrentMileage } from '@/lib/mileage';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { photoTakenAtFrom, type Energy, type ReadingInput } from '@/lib/vehicleReadings';
-
-const newReadingId = () => `rd_${crypto.randomUUID()}`;
+import { newReadingId } from '../../_lib/markedReading';
 
 interface FormArgs {
   energy: Energy;

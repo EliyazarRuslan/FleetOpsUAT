@@ -10,6 +10,7 @@ vi.mock('@/lib/mobile/client', () => ({
   MobileApiError: class MobileApiError extends Error {},
 }));
 
+import { MobileApiError } from '@/lib/mobile/client';
 import { useCustomerCheck } from './useCustomerCheck';
 
 const BASE = {
@@ -91,5 +92,56 @@ describe('useCustomerCheck', () => {
     await act(async () => result.current.sheet.onSubmit(CHECK));
     await waitFor(() => expect(result.current.sheet.serverError).toMatch(/Could not save/));
     expect(action).not.toHaveBeenCalled();
+  });
+
+  describe('when the marking already holds this vehicle\u2019s mileage and fuel', () => {
+    const MARKED = { odometer: 147300, energy: 'FUEL' as const, fuelEighths: 5, batteryPct: null };
+
+    it('files that as the check and runs the action \u2014 no sheet, no photo', async () => {
+      const action = vi.fn();
+      const onFiled = vi.fn();
+      const { result } = renderHook(() => useCustomerCheck({ ...BASE, onFiled, marked: MARKED }));
+      expect(result.current.due).toBe(true);
+      await act(async () => result.current.guard(action)());
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(m.submit).toHaveBeenCalledWith('job-1', { ...MARKED, clientReadingId: expect.stringMatching(/^rd_/) }, 2);
+      expect(m.upload).not.toHaveBeenCalled();
+      expect(onFiled).toHaveBeenCalledWith(147300);
+      expect(result.current.sheet.isOpen).toBe(false);
+      expect(result.current.due).toBe(false);
+    });
+
+    it('sends it once however many times the button is pressed while it is going', async () => {
+      let land: (v: string) => void = () => {};
+      m.submit.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+      const action = vi.fn();
+      const { result } = renderHook(() => useCustomerCheck({ ...BASE, marked: MARKED }));
+      act(() => result.current.guard(action)());
+      act(() => result.current.guard(action)());
+      await act(async () => land('sent'));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(m.submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for the reading after all, with the reason, when the server refuses the marking\u2019s mileage', async () => {
+      m.submit.mockRejectedValue(new MobileApiError('Mileage cannot be less than the last servicing mileage (147,143 km)', 400));
+      const action = vi.fn();
+      const { result } = renderHook(() => useCustomerCheck({ ...BASE, marked: { ...MARKED, odometer: 14730 } }));
+      await act(async () => result.current.guard(action)());
+      await waitFor(() => expect(result.current.sheet.isOpen).toBe(true));
+      expect(result.current.sheet.serverError).toMatch(/last servicing mileage/);
+      expect(action).not.toHaveBeenCalled();
+      m.submit.mockResolvedValue('sent');
+      await act(async () => result.current.sheet.onSubmit(CHECK));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    });
+
+    it('sends nothing when no check is due', () => {
+      const action = vi.fn();
+      const { result } = renderHook(() => useCustomerCheck({ ...BASE, readThisVisit: true, marked: MARKED }));
+      act(() => result.current.guard(action)());
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(m.submit).not.toHaveBeenCalled();
+    });
   });
 });

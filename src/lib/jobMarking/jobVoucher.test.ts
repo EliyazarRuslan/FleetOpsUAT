@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import {
   currentStageKey,
+  exchangeStageKey,
   formKindOf,
   jobFormKind,
   jobHasReplacement,
@@ -137,5 +138,14 @@ describe('currentStageKey', () => {
       const visit = { collected: false, delivered: false, returned: false, rentalLeg: 'close' as const };
       expect(currentStageKey(stages, job({ replacementVehicle: 'SGX1234A', visit }))).toBe('cust-in');
     });
+  });
+});
+
+describe('exchangeStageKey', () => {
+  it('names the stage that records a vehicle at a moment', () => {
+    expect(exchangeStageKey('customer', 'collection')).toBe('cust-in');
+    expect(exchangeStageKey('replacement', 'collection')).toBe('repl-out');
+    expect(exchangeStageKey('customer', 'return')).toBe('cust-out');
+    expect(exchangeStageKey('replacement', 'return')).toBe('repl-in');
   });
 });
