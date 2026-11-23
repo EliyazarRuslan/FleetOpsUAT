@@ -131,6 +131,26 @@ interface DriveItem {
 }
 
 /**
+ * Create one folder and return its id. Several uploads for the same vehicle
+ * arrive together (a burst of photos), all find the folder missing and all try
+ * to create it: one wins and the rest are told the name is taken (409). That is
+ * not a failure — the folder is there now, so it is read back and used.
+ */
+async function createFolder(createUrl: string, name: string, folderUrl: string, label: string): Promise<string> {
+  const res = await graphFetch(createUrl, {
+    method: 'POST',
+    body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
+  });
+  if (res.ok) return ((await res.json()) as DriveItem).id;
+  const body = await res.text().catch(() => '');
+  const failure = new Error(`Graph POST folder ${label} → ${res.status}: ${body.slice(0, 300)}`);
+  if (res.status !== 409) throw failure;
+  const existing = await graphFetch(folderUrl);
+  if (!existing.ok) throw failure;
+  return ((await existing.json()) as DriveItem).id;
+}
+
+/**
  * Ensure each folder segment exists under the drive root (create if missing).
  * Returns the leaf folder's driveItem id.
  */
@@ -163,15 +183,7 @@ export async function ensureFolder(pathSegments: string[]): Promise<string> {
     const createUrl: string = parentId
       ? `/drives/${driveId}/items/${parentId}/children`
       : `/drives/${driveId}/root/children`;
-    const created: DriveItem = await graphJson<DriveItem>(createUrl, {
-      method: 'POST',
-      body: JSON.stringify({
-        name: segment,
-        folder: {},
-        '@microsoft.graph.conflictBehavior': 'fail',
-      }),
-    });
-    parentId = created.id;
+    parentId = await createFolder(createUrl, segment, `/drives/${driveId}/root:/${pathKey}`, built.join('/'));
   }
 
   if (!parentId) throw new Error('ensureFolder failed to resolve leaf');

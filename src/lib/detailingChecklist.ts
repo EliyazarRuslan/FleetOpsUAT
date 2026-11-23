@@ -22,6 +22,15 @@ export const CONDITION_SLOTS = ['front', 'back', 'obu'] as const satisfies reado
 
 export type ChecklistPhotos = Record<ChecklistCategory, string[]>;
 
+/**
+ * Where a job photo belongs in the form: `visit` = the untagged photos of the
+ * caller's visit ("Customer's Vehicle"), else one of the tagged groups. Sent
+ * with each upload as `photoGroup`, so the server can attach a photo that
+ * uploads late from the phone's queue (src/app/api/mobile/photos/jobAttach.ts).
+ */
+export const JOB_PHOTO_GROUPS = ['visit', ...CHECKLIST_CATEGORIES] as const;
+export type JobPhotoGroup = (typeof JOB_PHOTO_GROUPS)[number];
+
 export const CHECKLIST_LABELS: Record<ChecklistCategory, string> = {
   front: 'Front',
   back: 'Back',

@@ -133,6 +133,29 @@ export function rejectedPhotoMessage(rejected: RejectedPhoto[]): string {
 type Outcome = { url: string } | { queued: true } | { rejected: number };
 
 /**
+ * Photos sent at the same time. The in-app camera hands over up to 20 shots in
+ * one go; sent all together they share one mobile uplink, each crawls towards
+ * its timeout, and the server takes the whole burst at once. Three keeps a
+ * multi-photo save quick without that.
+ */
+export const UPLOAD_CONCURRENCY = 3;
+
+/** `fn` over `items`, at most `limit` running at a time; results in input order. `fn` must not throw. */
+async function mapLimited<T, R>(items: readonly T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    const i = next;
+    next += 1;
+    if (i >= items.length) return;
+    results[i] = await fn(items[i], i);
+    return lane();
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
+}
+
+/**
  * Upload picked photos to the generic mobile photo endpoint.
  *
  * Three outcomes per photo:
@@ -190,75 +213,73 @@ export async function uploadOrQueuePhotosDetailed(
     return { urls: [], queued, rejected };
   }
 
-  // Concurrent uploads — serial round-trips made multi-photo submits slow on
-  // mobile connections.
-  const outcomes = await Promise.all(
-    photos.map(async (p, i): Promise<Outcome> => {
-      // Minted BEFORE the live attempt, not at queue time: an upload the
-      // server actually applied but this phone recorded as failed (aborted
-      // mid-response, tab killed, timeout) replays under this SAME id, so
-      // the server recognises the repeat and dedupes it. See the endpoint's
-      // `clientPhotoId` handling in `src/app/api/mobile/photos/route.ts`.
-      const clientPhotoId = opts.clientPhotoIds?.[i] ?? genId();
-      const sentFields = withPhotoId(fields, clientPhotoId);
-      try {
-        // FormData construction lives inside this try too: an unexpected
-        // throw here (there's no reason to expect one, but "never throws" is
-        // this function's whole contract) must land in the same catch as a
-        // network failure rather than rejecting the outer `Promise.all` and
-        // failing the entire submit.
-        const form = new FormData();
-        form.append('photo', p.file);
-        for (const [key, value] of Object.entries(sentFields)) {
-          form.append(key, value);
-        }
-        // AbortSignal.timeout is Safari/iOS 16+ only — on an older WebView the
-        // reference throws a TypeError, which lands in the catch below and
-        // shouldQueue treats it as a network failure, so every photo would
-        // silently queue forever instead of ever reaching the network. Fall
-        // back to no timeout there rather than lose the upload path.
-        const res = await postPhotoWithPendingRetry(form, token);
-        if (!res.ok) {
-          if (isRefused(res.status)) {
-            console.error(
-              `[photo upload] rejected HTTP ${res.status} for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
-            );
-            // Parking itself never throws — if it still can't be parked
-            // (e.g. IndexedDB quota), that's already logged inside; either
-            // way this photo is reported as rejected with its true status.
-            await queuePhotoRefused(p, res.status, sentFields, clientPhotoId, ownerId);
-            return { rejected: res.status };
-          }
-          console.warn(`[photo upload] transient HTTP ${res.status} — queued for replay`);
-          const parked = await queuePhoto(p, sentFields, clientPhotoId, ownerId);
-          // If parking a "just retry later" photo itself failed, it is NOT
-          // actually queued — report it as rejected (with the HTTP status
-          // that triggered the queue attempt) so it isn't silently lost.
-          return parked ? { queued: true } : { rejected: res.status };
-        }
-        const json = await res.json().catch(() => null);
-        if (json?.success) return { url: json.data as string };
-        console.error(
-          `[photo upload] malformed response (HTTP ${res.status}) for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
-        );
-        await queuePhotoRefused(p, res.status, sentFields, clientPhotoId, ownerId);
-        return { rejected: res.status };
-      } catch (err) {
-        // Connection dropped mid-upload, or our timeout fired — stash it
-        // rather than lose the photo.
-        if (shouldQueue(err)) {
-          const parked = await queuePhoto(p, sentFields, clientPhotoId, ownerId);
-          return parked ? { queued: true } : { rejected: 0 };
-        }
-        console.error(
-          `[photo upload] unexpected error for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
-          err,
-        );
-        await queuePhotoRefused(p, 0, sentFields, clientPhotoId, ownerId);
-        return { rejected: 0 };
+  // A few at a time: serial round-trips made multi-photo submits slow on
+  // mobile connections, and a whole burst at once starved every upload.
+  const outcomes = await mapLimited(photos, UPLOAD_CONCURRENCY, async (p, i): Promise<Outcome> => {
+    // Minted BEFORE the live attempt, not at queue time: an upload the
+    // server actually applied but this phone recorded as failed (aborted
+    // mid-response, tab killed, timeout) replays under this SAME id, so
+    // the server recognises the repeat and dedupes it. See the endpoint's
+    // `clientPhotoId` handling in `src/app/api/mobile/photos/route.ts`.
+    const clientPhotoId = opts.clientPhotoIds?.[i] ?? genId();
+    const sentFields = withPhotoId(fields, clientPhotoId);
+    try {
+      // FormData construction lives inside this try too: an unexpected
+      // throw here (there's no reason to expect one, but "never throws" is
+      // this function's whole contract) must land in the same catch as a
+      // network failure rather than rejecting the outer `Promise.all` and
+      // failing the entire submit.
+      const form = new FormData();
+      form.append('photo', p.file);
+      for (const [key, value] of Object.entries(sentFields)) {
+        form.append(key, value);
       }
-    }),
-  );
+      // AbortSignal.timeout is Safari/iOS 16+ only — on an older WebView the
+      // reference throws a TypeError, which lands in the catch below and
+      // shouldQueue treats it as a network failure, so every photo would
+      // silently queue forever instead of ever reaching the network. Fall
+      // back to no timeout there rather than lose the upload path.
+      const res = await postPhotoWithPendingRetry(form, token);
+      if (!res.ok) {
+        if (isRefused(res.status)) {
+          console.error(
+            `[photo upload] rejected HTTP ${res.status} for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
+          );
+          // Parking itself never throws — if it still can't be parked
+          // (e.g. IndexedDB quota), that's already logged inside; either
+          // way this photo is reported as rejected with its true status.
+          await queuePhotoRefused(p, res.status, sentFields, clientPhotoId, ownerId);
+          return { rejected: res.status };
+        }
+        console.warn(`[photo upload] transient HTTP ${res.status} — queued for replay`);
+        const parked = await queuePhoto(p, sentFields, clientPhotoId, ownerId);
+        // If parking a "just retry later" photo itself failed, it is NOT
+        // actually queued — report it as rejected (with the HTTP status
+        // that triggered the queue attempt) so it isn't silently lost.
+        return parked ? { queued: true } : { rejected: res.status };
+      }
+      const json = await res.json().catch(() => null);
+      if (json?.success) return { url: json.data as string };
+      console.error(
+        `[photo upload] malformed response (HTTP ${res.status}) for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
+      );
+      await queuePhotoRefused(p, res.status, sentFields, clientPhotoId, ownerId);
+      return { rejected: res.status };
+    } catch (err) {
+      // Connection dropped mid-upload, or our timeout fired — stash it
+      // rather than lose the photo.
+      if (shouldQueue(err)) {
+        const parked = await queuePhoto(p, sentFields, clientPhotoId, ownerId);
+        return parked ? { queued: true } : { rejected: 0 };
+      }
+      console.error(
+        `[photo upload] unexpected error for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
+        err,
+      );
+      await queuePhotoRefused(p, 0, sentFields, clientPhotoId, ownerId);
+      return { rejected: 0 };
+    }
+  });
 
   const result: PhotoUploadResult = { urls: [], queued: 0, rejected: [] };
   outcomes.forEach((outcome, i) => {

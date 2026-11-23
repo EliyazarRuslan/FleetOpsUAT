@@ -12,6 +12,7 @@ vi.mock('@/lib/offline/queue', () => ({
 import { enqueue } from '@/lib/offline/queue';
 import {
   rejectedPhotoMessage,
+  UPLOAD_CONCURRENCY,
   uploadOrQueuePhotos,
   uploadOrQueuePhotosDetailed,
   type PickedPhoto,
@@ -286,6 +287,44 @@ describe('uploadOrQueuePhotos', () => {
     );
 
     expect(await uploadOrQueuePhotos([makePhoto('x.jpg')], 'tok')).toEqual(['/uploads/x.jpg']);
+  });
+});
+
+describe('a burst of photos', () => {
+  it('goes up a few at a time, and the urls come back in the order the photos were taken', async () => {
+    let inFlight = 0;
+    let most = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      const name = uploadedFileName(init);
+      // Later shots answer sooner, so order must come from the input, not from who lands first.
+      await new Promise((r) => setTimeout(r, 12 - Number(name.replace(/\D/g, ''))));
+      inFlight -= 1;
+      return new Response(JSON.stringify({ success: true, data: `/uploads/${name}` }), { status: 201 });
+    });
+    const photos = Array.from({ length: 8 }, (_, i) => makePhoto(`shot${i}.jpg`));
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'token-1');
+
+    expect(most).toBe(UPLOAD_CONCURRENCY);
+    expect(result.urls).toEqual(photos.map((p) => `/uploads/${p.file.name}`));
+    expect(result.queued).toBe(0);
+  });
+
+  it('one failed shot does not hold up or drop the rest', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const name = uploadedFileName(init);
+      if (name === 'shot2.jpg') return new Response('{}', { status: 503 });
+      return new Response(JSON.stringify({ success: true, data: `/uploads/${name}` }), { status: 201 });
+    });
+    const photos = Array.from({ length: 5 }, (_, i) => makePhoto(`shot${i}.jpg`));
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'token-1');
+
+    expect(result.urls).toEqual(['/uploads/shot0.jpg', '/uploads/shot1.jpg', '/uploads/shot3.jpg', '/uploads/shot4.jpg']);
+    expect(result.queued).toBe(1);
   });
 });
 

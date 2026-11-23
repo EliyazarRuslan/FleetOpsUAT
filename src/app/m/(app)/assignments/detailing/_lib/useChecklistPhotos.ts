@@ -28,7 +28,7 @@ export function useChecklistPhotos(target: { vehicleNumber: string; assignmentId
     const uploaded = await Promise.all(
       CHECKLIST_CATEGORIES.map(async (cat) => {
         if (checklist[cat].length === 0) return [cat, [] as string[]] as const;
-        return [cat, await uploadDetailingPhotos(checklist[cat], token, target.vehicleNumber, target.assignmentId)] as const;
+        return [cat, await uploadDetailingPhotos(checklist[cat], token, target.vehicleNumber, target.assignmentId, cat)] as const;
       }),
     );
     for (const [cat, urls] of uploaded) {
