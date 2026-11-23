@@ -61,3 +61,27 @@ completed; foreign seq falls back; legacy null) and sets the job mileage, floors
 works without a replacement plate, rejects USER + HANDOVER. Card flags per
 visit. Offline wrapper id/body. `useCustomerCheck` guard/exemptions/error.
 `guardDelivery` asks unless the replacement was read at Start. Panel label.
+
+## Amendment 2026-11-23 — read with the customer only
+
+Field feedback: the readings that matter are the two taken with the customer.
+
+| Visit | Customer vehicle is read |
+| --- | --- |
+| Collection (takes the vehicle from the customer) | at Start, or at Collected when Start read the replacement — unchanged |
+| Movement in between (workshop to workshop, workshop to HQ) | never — Start no longer asks |
+| Return ("Returning of Vehicle" on a Ready To Return job) | at the **Return** press; Collected there is the pick-up from the workshop and asks nothing |
+
+- `customerReadingPoint` (`_lib/detailingFormFlags.ts`) decides: a visit is in
+  between when another visit on the job has Collected the vehicle and none has
+  Returned it since; on a Ready To Return job, every visit other than
+  "Returning of Vehicle" is in between. Rental legs and the recovery lane keep
+  their own rules.
+- The Return reading is stored as `USER / RETURN` on the visit (no schema
+  change: `stage` is free text) and becomes the job's current mileage. Queue id
+  `…:reading:USER:RETURN:<visitSeq>`. A marked Customer car · Out files it with
+  no sheet, as for the other checks.
+- Completed Job / Submit still fall back to the check on the collection and
+  return visits. Replacement checks (handover / return) are unchanged.
+- The voucher's Customer car · Out prefill takes the `USER / RETURN` reading
+  first.

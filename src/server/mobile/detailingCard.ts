@@ -95,7 +95,7 @@ export interface DetailingCard {
    *  HANDOVER odometer (null = not handed over yet) and whether RETURN exists. */
   replacementHandoverKm: number | null;
   replacementReturnDone: boolean;
-  /** Visit seqs with a customer-vehicle reading (START or COLLECTED); 0 = a legacy row with no visit. */
+  /** Visit seqs with a customer-vehicle reading (START, COLLECTED or RETURN); 0 = a legacy row with no visit. */
   customerReadVisitSeqs: number[];
   /** Visit seqs whose Start read the REPLACEMENT — Delivered need not ask for its handover there. */
   replacementStartVisitSeqs: number[];
