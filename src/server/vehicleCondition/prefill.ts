@@ -79,14 +79,15 @@ export const plateKey = (p: string | null | undefined): string => (p ?? '').trim
 /**
  * Reading preference per (role, vehicle), first hit wins:
  *   CHECK_OUT / CHECKLIST · REPLACEMENT → REPLACEMENT HANDOVER, then START
- *   CHECK_OUT / CHECKLIST · PRIMARY     → USER START, then COLLECTED
+ *   CHECK_OUT · PRIMARY                 → USER RETURN (the hand-back), then START, then COLLECTED
+ *   CHECKLIST · PRIMARY                 → USER START, then COLLECTED
  *   CHECK_IN  · REPLACEMENT             → REPLACEMENT RETURN
  *   CHECK_IN  · PRIMARY                 → newest USER reading of any checkpoint
  */
 const PREFERENCE: Record<string, readonly ReadingCheckpoint[] | 'LATEST'> = {
   'CHECK_OUT:REPLACEMENT': ['HANDOVER', 'START'],
   'CHECKLIST:REPLACEMENT': ['HANDOVER', 'START'],
-  'CHECK_OUT:PRIMARY': ['START', 'COLLECTED'],
+  'CHECK_OUT:PRIMARY': ['RETURN', 'START', 'COLLECTED'],
   'CHECKLIST:PRIMARY': ['START', 'COLLECTED'],
   'CHECK_IN:REPLACEMENT': ['RETURN'],
   'CHECK_IN:PRIMARY': 'LATEST',

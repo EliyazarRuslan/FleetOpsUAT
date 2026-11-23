@@ -41,7 +41,7 @@ describe('useCustomerCheck', () => {
     expect(result.current.sheet).toMatchObject({ isOpen: true, eyebrow: 'Collected · Customer vehicle', vehicleNumber: 'GBN2441A', energy: 'FUEL', floorKm: 79858, previousKm: 81000 });
     await act(async () => result.current.sheet.onSubmit(CHECK));
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    expect(m.submit).toHaveBeenCalledWith('job-1', CHECK.reading, 2);
+    expect(m.submit).toHaveBeenCalledWith('job-1', 'COLLECTED', CHECK.reading, 2);
     expect(m.upload).toHaveBeenCalledWith(CHECK.photo, 'tok', 'GBN2441A', 'job-1', 'rd_c');
     expect(onFiled).toHaveBeenCalledWith(81204);
     expect(result.current.sheet.isOpen).toBe(false);
@@ -56,12 +56,63 @@ describe('useCustomerCheck', () => {
     ['recovery lane', { isRecoveryLane: true }],
     ['rental leg', { rentalLegs: [true, false, false] }],
     ['no customer plate', { vehicleNumber: '' }],
+    ['a movement in between (workshop to workshop, workshop to HQ)', { point: 'none' as const }],
   ])('lets the action through when %s', (_l, over) => {
     const action = vi.fn();
     const { result } = renderHook(() => useCustomerCheck({ ...BASE, ...over }));
     act(() => result.current.guard(action)());
     expect(action).toHaveBeenCalledTimes(1);
     expect(result.current.due).toBe(false);
+  });
+
+  it('a collecting visit holds Collected the same way', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useCustomerCheck({ ...BASE, point: 'collection' }));
+    act(() => result.current.guardCollected(action)());
+    expect(action).not.toHaveBeenCalled();
+    expect(result.current.sheet.isOpen).toBe(true);
+  });
+
+  describe('on the visit that hands the vehicle back', () => {
+    const RETURN = { ...BASE, point: 'return' as const };
+
+    it('Collected (the pick-up from the workshop) asks nothing', () => {
+      const action = vi.fn();
+      const { result } = renderHook(() => useCustomerCheck(RETURN));
+      act(() => result.current.guardCollected(action)());
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(result.current.sheet.isOpen).toBe(false);
+      expect(result.current.due).toBe(true);
+      expect(m.submit).not.toHaveBeenCalled();
+    });
+
+    it('Return is held behind the check, filed as the RETURN reading of this visit', async () => {
+      const action = vi.fn();
+      const onFiled = vi.fn();
+      const { result } = renderHook(() => useCustomerCheck({ ...RETURN, onFiled }));
+      act(() => result.current.guard(action)());
+      expect(action).not.toHaveBeenCalled();
+      expect(result.current.sheet).toMatchObject({ isOpen: true, eyebrow: 'Return · Customer vehicle', confirmLabel: 'Confirm return', previousKm: 81000 });
+      await act(async () => result.current.sheet.onSubmit(CHECK));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'RETURN', CHECK.reading, 2);
+      expect(onFiled).toHaveBeenCalledWith(81204);
+      // Submit Job after it finds the vehicle read.
+      const submit = vi.fn();
+      act(() => result.current.guard(submit)());
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(m.submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('a Customer car · Out marking is filed as the RETURN reading with no sheet', async () => {
+      const action = vi.fn();
+      const marked = { odometer: 81950, energy: 'FUEL' as const, fuelEighths: 6, batteryPct: null };
+      const { result } = renderHook(() => useCustomerCheck({ ...RETURN, marked }));
+      await act(async () => result.current.guard(action)());
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'RETURN', { ...marked, clientReadingId: expect.stringMatching(/^rd_/) }, 2);
+      expect(result.current.sheet.isOpen).toBe(false);
+    });
   });
 
   it('Not now cancels the gated action', () => {
@@ -104,7 +155,7 @@ describe('useCustomerCheck', () => {
       expect(result.current.due).toBe(true);
       await act(async () => result.current.guard(action)());
       await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-      expect(m.submit).toHaveBeenCalledWith('job-1', { ...MARKED, clientReadingId: expect.stringMatching(/^rd_/) }, 2);
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'COLLECTED', { ...MARKED, clientReadingId: expect.stringMatching(/^rd_/) }, 2);
       expect(m.upload).not.toHaveBeenCalled();
       expect(onFiled).toHaveBeenCalledWith(147300);
       expect(result.current.sheet.isOpen).toBe(false);

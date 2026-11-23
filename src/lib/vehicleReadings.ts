@@ -7,7 +7,8 @@ import { MILEAGE_MAX } from './mileage';
 
 export type ReadingRole = 'USER' | 'REPLACEMENT';
 /** START = read at visit Start (either vehicle); COLLECTED = customer vehicle read when the CCR
- *  took it mid-visit (Start was spent on the replacement); HANDOVER / RETURN = replacement. */
+ *  took it mid-visit (Start was spent on the replacement); HANDOVER = replacement given to the
+ *  customer; RETURN = replacement collected back, or the customer vehicle handed back. */
 export type ReadingCheckpoint = 'START' | 'COLLECTED' | 'HANDOVER' | 'RETURN';
 export type Energy = 'FUEL' | 'EV';
 

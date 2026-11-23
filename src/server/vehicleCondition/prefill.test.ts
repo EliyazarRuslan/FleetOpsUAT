@@ -55,6 +55,14 @@ describe('selectReading', () => {
     expect(km({ role: 'CHECK_OUT', vehicle: 'PRIMARY' }, all.filter((x) => x.checkpoint !== 'START'))).toBe(2);
   });
 
+  it('CHECK_OUT primary takes the hand-back (USER RETURN) reading first once there is one', () => {
+    const withReturn = [...all, r('USER', 'RETURN', '2026-10-22T03:00:00Z', 6)];
+    expect(km({ role: 'CHECK_OUT', vehicle: 'PRIMARY' }, withReturn)).toBe(6);
+    // The checklist is not a hand-back, and a replacement's RETURN is never the customer's.
+    expect(km({ role: 'CHECKLIST', vehicle: 'PRIMARY' }, withReturn)).toBe(1);
+    expect(km({ role: 'CHECK_OUT', vehicle: 'PRIMARY' })).toBe(1);
+  });
+
   it('CHECK_IN replacement takes RETURN only', () => {
     expect(km({ role: 'CHECK_IN', vehicle: 'REPLACEMENT' })).toBe(5);
     expect(km({ role: 'CHECK_IN', vehicle: 'REPLACEMENT' }, all.filter((x) => x.checkpoint !== 'RETURN'))).toBeNull();

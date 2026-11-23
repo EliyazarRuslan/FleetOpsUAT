@@ -210,7 +210,8 @@ export async function POST(
       );
     }
     if (!mileageSent && !replacementReading && !isRecoveryLane) {
-      console.warn(`[mobile start] job ${id} started without a mileage reading (pre-mileage client)`);
+      // Expected on a movement in between (the phone asks only on the collecting visit); else a pre-mileage client.
+      console.warn(`[mobile start] job ${id} started without a mileage reading`);
     }
 
     const userResult = await readPool

@@ -3,6 +3,7 @@ import { getMobileToken } from '@/lib/mobile/client';
 import { submitCustomerReadingOrQueue } from '@/lib/offline/vehicleReading';
 import { energyFor } from '@/lib/vehicleReadings';
 import type { DashboardCheck } from '../_components/mileage/DashboardCheckSheet';
+import type { CustomerReadingPoint } from './detailingFormFlags';
 import type { MarkedReading } from './markedReading';
 import { saveErrorMessage, useMarkedFiling } from './useMarkedFiling';
 import { uploadReadingPhoto } from './uploadDetailingPhotos';
@@ -24,18 +25,32 @@ interface UseCustomerCheckArgs {
   started: boolean;
   isRecoveryLane: boolean;
   rentalLegs: readonly boolean[];
-  /** A COLLECTED reading was filed — the vehicle section shows it as the job mileage. */
+  /** A reading was filed here — the vehicle section shows it as the job mileage. */
   onFiled: (km: number) => void;
+  /** Where this visit reads the customer vehicle (customerReadingPoint). Absent = a collection visit. */
+  point?: CustomerReadingPoint;
   /** Mileage and fuel this visit's vehicle-condition marking already holds for the customer vehicle. */
   marked?: MarkedReading | null;
 }
 
+/** What the check is called and filed as, per reading point. */
+const POINT_TEXT = {
+  collection: { checkpoint: 'COLLECTED', eyebrow: 'Collected · Customer vehicle', confirmLabel: 'Confirm collected' },
+  return: { checkpoint: 'RETURN', eyebrow: 'Return · Customer vehicle', confirmLabel: 'Confirm return' },
+} as const;
+
 /**
- * Customer-vehicle check when the CCR takes the customer vehicle mid-visit
- * (Collected), for a visit whose Start read the replacement instead. Also
- * the Completed Job / Submit fallback, so no visit ends with the customer
- * vehicle unread. `guard(action)` runs the action at once when nothing is
- * due, else opens the sheet and runs it once the reading is filed.
+ * Customer-vehicle check, asked where the vehicle changes hands with the
+ * customer:
+ *  - on the visit that collects it: at Collected, when the visit's Start read
+ *    the replacement instead;
+ *  - on the visit that hands it back (Ready To Return): at Return — Collected
+ *    there is the pick-up from the workshop and asks nothing;
+ *  - on a movement in between: never.
+ * Completed Job / Submit fall back to it, so neither of those two visits ends
+ * with the customer vehicle unread. `guard(action)` runs the action at once
+ * when nothing is due, else opens the sheet and runs it once the reading is
+ * filed; `guardCollected` is the same for the Collected press.
  * Exempt: recovery lane and rental legs (no customer-vehicle reading there).
  * A vehicle already marked on this visit is not asked again: the marking's
  * mileage and fuel are filed as the reading (no photo) and the action runs.
@@ -48,10 +63,13 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileOnce = useMarkedFiling('customer-check');
+  const point = a.point ?? 'collection';
+  const text = POINT_TEXT[point === 'return' ? 'return' : 'collection'];
 
   // A reading filed here is for the visit it was filed on; a later visit starts clean.
   const read = filedFor === a.visitSeq && filedKm != null || a.readThisVisit;
-  const due = a.started && !read && a.vehicleNumber.trim() !== '' && !a.isRecoveryLane && !a.rentalLegs.some(Boolean);
+  const exempt = point === 'none' || a.isRecoveryLane || a.rentalLegs.some(Boolean);
+  const due = a.started && !read && a.vehicleNumber.trim() !== '' && !exempt;
 
   const guard = (action: () => void) => () => {
     if (!due) return action();
@@ -59,6 +77,8 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
     setError('');
     setPending(() => action);
   };
+  // On the return visit Collected is the pick-up from the workshop: the reading waits for Return.
+  const guardCollected = (action: () => void) => (point === 'return' ? action : guard(action));
 
   function filed(km: number) {
     setFiledKm(km);
@@ -68,7 +88,7 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
 
   /** The marking already holds the reading: file it and go on. If it is refused, ask after all, with the reason. */
   async function fileMarked(marked: MarkedReading, action: () => void) {
-    const outcome = await fileOnce(marked, (reading) => submitCustomerReadingOrQueue(a.assignmentId, reading, a.visitSeq));
+    const outcome = await fileOnce(marked, (reading) => submitCustomerReadingOrQueue(a.assignmentId, text.checkpoint, reading, a.visitSeq));
     if (outcome.status === 'busy') return;
     if (outcome.status === 'refused') {
       setError(outcome.message);
@@ -85,7 +105,7 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
     setError('');
     let saved = false;
     try {
-      await submitCustomerReadingOrQueue(a.assignmentId, check.reading, a.visitSeq);
+      await submitCustomerReadingOrQueue(a.assignmentId, text.checkpoint, check.reading, a.visitSeq);
       const token = getMobileToken();
       if (token) {
         await uploadReadingPhoto(check.photo, token, a.vehicleNumber, a.assignmentId, check.reading.clientReadingId);
@@ -108,7 +128,7 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
   const sheet = {
     isOpen: pending != null,
     onClose: () => setPending(null),
-    eyebrow: 'Collected · Customer vehicle',
+    eyebrow: text.eyebrow,
     vehicleNumber: a.vehicleNumber,
     energy: energyFor(a.fuelType),
     floorKm: a.service.last,
@@ -118,12 +138,12 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
     nextServiceKm: a.service.next,
     previousKm: a.jobKm,
     previousLabel: 'Previous visit',
-    confirmLabel: 'Confirm collected',
+    confirmLabel: text.confirmLabel,
     busyLabel: 'Saving…',
     busy,
     serverError: error,
     onSubmit: (check: DashboardCheck) => void submit(check),
   };
 
-  return { guard, sheet, due };
+  return { guard, guardCollected, sheet, due };
 }
