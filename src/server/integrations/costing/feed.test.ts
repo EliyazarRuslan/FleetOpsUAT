@@ -113,6 +113,13 @@ describe('loadCostingFeed', () => {
     expect(query.mock.calls[1][0]).toContain('fc_customers');
   });
 
+  it('asks for the company_phone fallback when phone is blank', async () => {
+    const { pool, query } = makePool([], []);
+    await loadCostingFeed(pool, new Date(0));
+    expect(query.mock.calls[1][0]).toContain('company_phone');
+    expect(query.mock.calls[1][0]).toContain('AS phone');
+  });
+
   it('returns empty lists when there are no rows', async () => {
     const { pool } = makePool([], []);
     const feed = await loadCostingFeed(pool, new Date(0));

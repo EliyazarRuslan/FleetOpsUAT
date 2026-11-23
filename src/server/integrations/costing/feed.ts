@@ -79,7 +79,9 @@ const VEHICLES_SQL = `
   ORDER BY va.vehicle_no, va.source_tab`;
 
 const CUSTOMERS_SQL = `
-  SELECT customer_code, customer_name, address, phone, email, salesman
+  SELECT customer_code, customer_name, address,
+         COALESCE(NULLIF(LTRIM(RTRIM(phone)), ''), company_phone) AS phone,
+         email, salesman
   FROM fc_customers
   ORDER BY customer_code`;
 
