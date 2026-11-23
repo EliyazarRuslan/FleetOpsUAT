@@ -24,6 +24,15 @@ interface CaptureInput {
 }
 
 /**
+ * The Front / Back / Dashboard slots that already hold photos. The form no
+ * longer offers these slots; one filled before they were retired stays in
+ * view so its photos can still be opened or removed.
+ */
+export function filledConditionSlots(saved: ChecklistPhotos): ChecklistCategory[] {
+  return CONDITION_SLOTS.filter((cat) => saved[cat].length > 0);
+}
+
+/**
  * The detailing photo categories in on-screen order. None is required by
  * the form today (submit never blocks on a photo), so none can read
  * "Required — missing" — the checklist only shows what is taken and where it is.
@@ -45,6 +54,6 @@ export function captureCategories(i: CaptureInput): CaptureCategory[] {
       onPhone: i.photos.length,
     },
     ...(i.showReplacement ? [tagged('replacement')] : []),
-    ...CONDITION_SLOTS.map(tagged),
+    ...filledConditionSlots(i.savedChecklist).map(tagged),
   ];
 }

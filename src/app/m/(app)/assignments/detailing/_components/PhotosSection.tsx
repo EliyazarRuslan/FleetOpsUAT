@@ -6,17 +6,12 @@ import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import JobEvidenceStatus from '@/components/mobile/kit/JobEvidenceStatus';
 import { EVIDENCE_STATUS } from '@/lib/mobile/statusLanguage';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
-import {
-  CHECKLIST_LABELS,
-  CONDITION_SLOTS,
-  type ChecklistCategory,
-  type ChecklistPhotos,
-} from '@/lib/detailingChecklist';
+import { CHECKLIST_LABELS, type ChecklistCategory, type ChecklistPhotos } from '@/lib/detailingChecklist';
 import DetailingFormSection from './DetailingFormSection';
 import type { SectionView } from '../_lib/sectionStatus';
 import type { PickedChecklist } from '../_lib/pickedChecklist';
 import { useRemoveConfirm } from '../_lib/useRemoveConfirm';
-import { captureCategories, captureAnchor, type CaptureContext } from '../_lib/captureCategories';
+import { captureCategories, captureAnchor, filledConditionSlots, type CaptureContext } from '../_lib/captureCategories';
 
 export type { PickedChecklist } from '../_lib/pickedChecklist';
 
@@ -81,6 +76,7 @@ export default function PhotosSection({
   const busy = submitting || saving;
   const showReplacement = hasReplacement || savedChecklist.replacement.length > 0;
   const categories = captureCategories({ savedPhotoUrls, photos, savedChecklist, checklist, showReplacement });
+  const earlierSlots = filledConditionSlots(savedChecklist);
 
   return (
     <DetailingFormSection id="photos" view={view}>
@@ -134,24 +130,21 @@ export default function PhotosSection({
         </div>
       )}
 
-      {/* Vehicle Checklist — condition shots per slot (Front / Back / Dashboard). */}
-      <div className="mt-4 border-t border-neutral-200 pt-3">
-        <span className="label-section text-neutral-600">Vehicle Checklist</span>
-        <div className="mt-2 space-y-3">
-          {CONDITION_SLOTS.map((cat) => (
-            <ChecklistSlot
-              key={cat}
-              cat={cat}
-              saved={savedChecklist[cat]}
-              picked={checklist[cat]}
-              locked={locked}
-              disabled={busy}
-              onChange={(next) => onChecklistChange(cat, next)}
-              onRemove={askRemove}
-            />
-          ))}
+      {/* Vehicle Checklist (Front / Back / Dashboard) is no longer captured.
+          Slots filled on an earlier save stay viewable; nothing new is added. */}
+      {earlierSlots.length > 0 && (
+        <div className="mt-4 border-t border-neutral-200 pt-3">
+          <span className="label-section text-neutral-600">Vehicle Checklist</span>
+          <div className="mt-2 space-y-3">
+            {earlierSlots.map((cat) => (
+              <div key={cat} id={captureAnchor(cat)} className="scroll-mt-16">
+                <ReceivedHeader label={CHECKLIST_LABELS[cat]} count={savedChecklist[cat].length} />
+                <PhotoGrid urls={savedChecklist[cat]} labelPrefix={CHECKLIST_LABELS[cat]} onRemove={askRemove} />
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {locked && savedPhotoUrls.length === 0 && previousVisits.length === 0 && (
         <p className="text-sm text-neutral-500">No photos attached.</p>
