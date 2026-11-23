@@ -246,6 +246,8 @@ The Personal Data Protection Act (PDPA) of Singapore governs how FleetOps handle
     Storage/:         Confidential (inspection photos, uploaded documents)
 ```
 
+**Costing Portal feed:** customer contact data (name, address, phone, email, salesman) and vehicle availability leave FleetOps for the GBCR Costing Portal over the internal network via `GET /api/integrations/costing-feed`. Read-only, protected by a shared integration key (`COSTING_FEED_SECRET`, 32+ characters; staff sessions do not open it), rate limited, never cached, and pulled hourly. The payload is never logged.
+
 ---
 
 ## 7. Access Control Matrix

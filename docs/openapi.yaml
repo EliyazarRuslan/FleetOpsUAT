@@ -42,6 +42,8 @@ tags:
     description: Vehicle servicing schedules and alert levels
   - name: Audit
     description: Change audit trail with field-level diffs
+  - name: Integrations
+    description: Machine-to-machine feeds protected by an integration key
 
 paths:
   /api/auth/login:
@@ -663,8 +665,88 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/integrations/costing-feed:
+    get:
+      tags: [Integrations]
+      summary: Costing Portal feed (vehicle availability and customers)
+      description: |
+        Read-only feed pulled hourly by the GBCR Costing Portal over the internal network.
+        Machine-to-machine: authenticated only by the `x-integration-key` header, which must match
+        `COSTING_FEED_SECRET` (32+ characters). A staff session cookie or bearer token does NOT open
+        this route. Rate limited to 30 requests per minute. Response is never cached.
+        Carries customer contact data; see docs/DATA_GOVERNANCE.md.
+      security:
+        - integrationKey: []
+      responses:
+        '200':
+          description: Current feed
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required: [generatedAt, vehicles, customers]
+                    properties:
+                      generatedAt:
+                        type: string
+                        format: date-time
+                      vehicles:
+                        type: array
+                        description: >-
+                          Availability register rows. regYear is the year of the registration date;
+                          null when FleetOps has no readable registration date.
+                        items:
+                          type: object
+                          additionalProperties: true
+                      customers:
+                        type: array
+                        description: Customers with contact details and salesman
+                        items:
+                          type: object
+                          additionalProperties: true
+        '401':
+          description: Missing or wrong integration key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded (error "Too many requests")
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Query failed (error "Feed unavailable")
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: COSTING_FEED_SECRET unset or shorter than 32 characters (error "Costing feed is not enabled")
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   securitySchemes:
+    integrationKey:
+      type: apiKey
+      in: header
+      name: x-integration-key
+      description: Shared secret for machine-to-machine integrations (COSTING_FEED_SECRET)
     bearerAuth:
       type: http
       scheme: bearer

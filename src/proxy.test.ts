@@ -43,6 +43,15 @@ describe('proxy — public mobile host gating', () => {
     expect((await proxy(get('/api/auth/login', viaProxy))).status).toBe(200);
   });
 
+  it('404s the costing feed on the public host, with or without a key', async () => {
+    const plain = await proxy(get('/api/integrations/costing-feed', viaProxy));
+    expect(plain.status).toBe(404);
+    const keyed = await proxy(
+      get('/api/integrations/costing-feed', { ...viaProxy, 'x-integration-key': 'k'.repeat(40) }),
+    );
+    expect(keyed.status).toBe(404);
+  });
+
   it('redirects / to https://<public-host>/m', async () => {
     const res = await proxy(get('/', viaProxy));
     expect(res.status).toBe(307);
@@ -196,5 +205,22 @@ describe('proxy — vendor portal and quotation link admission', () => {
     expect(page.status).toBe(307);
     expect(new URL(page.headers.get('location')!).pathname).toBe('/login');
     expect((await proxy(get('/api/vendors', headers))).status).toBe(401);
+  });
+});
+
+describe('proxy — costing feed machine route', () => {
+  it('lets GET /api/integrations/costing-feed reach its handler with no session cookie', async () => {
+    const res = await proxy(get('/api/integrations/costing-feed'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('gives no exemption to sub-paths, siblings or other methods', async () => {
+    expect((await proxy(get('/api/integrations/costing-feed/anything-else'))).status).toBe(401);
+    expect((await proxy(get('/api/integrations/other'))).status).toBe(401);
+    const post = new NextRequest('http://10.88.0.69:4010/api/integrations/costing-feed', { method: 'POST' });
+    expect((await proxy(post)).status).toBe(401);
+    const head = new NextRequest('http://10.88.0.69:4010/api/integrations/costing-feed', { method: 'HEAD' });
+    expect((await proxy(head)).status).toBe(401);
   });
 });
