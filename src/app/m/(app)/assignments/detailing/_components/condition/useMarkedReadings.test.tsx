@@ -26,7 +26,7 @@ const reading = (odometer: number) => ({ odometer, energy: 'FUEL', fuelEighths: 
 let qc: QueryClient;
 const read = (card: DetailingCard | null = CARD, atReturn = false, visitStartedAt: string | null = STARTED) => {
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-  return renderHook(() => useMarkedReadings(card, { atReturn, visitStartedAt }), { wrapper });
+  return renderHook(() => useMarkedReadings({ card, workshopPairs: [], visit: { startedAt: visitStartedAt }, atReturn }), { wrapper });
 };
 
 beforeEach(() => {

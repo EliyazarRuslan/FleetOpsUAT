@@ -346,7 +346,7 @@ export default function DetailingFormPage() {
   }
 
   // What this visit's vehicle-condition marking already holds: a marked vehicle is not asked for a dashboard check again.
-  const marked = useMarkedReadings(jobCard && { ...jobCard, workshopPairs }, { atReturn: isReadyReturn, visitStartedAt: currentVisitPair?.startedAt });
+  const marked = useMarkedReadings({ card: jobCard, workshopPairs, visit: currentVisitPair, atReturn: isReadyReturn });
 
   // Replacement dashboard checks (handover / return) — see useReplacementChecks.
   const {
