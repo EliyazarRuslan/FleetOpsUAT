@@ -604,7 +604,7 @@ export default function DetailingFormPage() {
   /** Upload the picked visit photos now (detailed — refused ones are parked under Sync). */
   async function uploadVisitPhotos(token: string | null): Promise<{ urls: string[]; rejected: RejectedPhoto[] }> {
     if (photos.length === 0 || !token) return { urls: [], rejected: [] };
-    return uploadDetailingPhotosDetailed(photos, token, form.vehicleNumber, assignmentId);
+    return uploadDetailingPhotosDetailed(photos, token, form.vehicleNumber, assignmentId, 'visit');
   }
 
   /** Mirror a Completed Job locally: the current visit pair closes; the next
@@ -644,7 +644,7 @@ export default function DetailingFormPage() {
       // Upload pending photos first — they attach to the visit being completed.
       const token = getMobileToken();
       const photoUrls = photos.length > 0 && token
-        ? await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId)
+        ? await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId, 'visit')
         : [];
       const checklistUploaded = token ? await checklist.uploadChecklistPhotos(token) : {};
       const hasChecklist = Object.keys(checklistUploaded).length > 0;

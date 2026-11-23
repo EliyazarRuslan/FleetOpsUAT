@@ -15,6 +15,7 @@ import {
   mimeForExtension,
 } from '@/lib/mediaKind';
 import { handleConditionPhoto, isConditionCategory } from './conditionUpload';
+import { attachJobPhoto, parseJobPhotoGroup } from './jobAttach';
 import { isSafeId, storageKeyFor } from './storageKey';
 import { SIGNATURE_IMMUTABLE_CODE, signatureOverwriteVerdict } from '@/server/vehicleVoucherForms/signatureIntegrity';
 
@@ -42,6 +43,10 @@ import { SIGNATURE_IMMUTABLE_CODE, signatureOverwriteVerdict } from '@/server/ve
  *     creating a second file) and every DB insert below is guarded on the
  *     resulting url, so a replay adds no second row. Without it the endpoint
  *     behaves as before — a random filename, and nothing to dedupe on.
+ *   - `photoGroup`     (optional, with `jobId`) the part of the detailing job
+ *     form the photo belongs to: `visit` or a tagged group (`replacement`,
+ *     `front`, …). The photo is then attached to that job as it is stored, so
+ *     one that uploads late from the phone's queue still reaches its job.
  *   - `category`       (optional) `vehicle-condition` routes the upload to the
  *     stamped condition-photo path (see `conditionUpload.ts`).
  *
@@ -143,6 +148,11 @@ export async function POST(request: NextRequest) {
       typeof jobIdRaw === 'string' && jobIdRaw.trim() && isSafeId(jobIdRaw.trim())
         ? jobIdRaw.trim()
         : null;
+
+    // Which part of the job form the photo belongs to — with `jobId`, it is
+    // attached to the job here (see jobAttach.ts). An unknown value attaches
+    // nothing; the photo itself is never refused over its tag.
+    const photoGroup = parseJobPhotoGroup(form.get('photoGroup'));
 
     const claimIdRaw = form.get('claimId');
     const claimId =
@@ -307,6 +317,13 @@ export async function POST(request: NextRequest) {
 
     if (readingKey) {
       await attachReadingPhoto(await getPool(), { clientReadingId: readingKey, mobileUserId: user.id, url: publicUrl });
+    }
+
+    if (jobId && photoGroup) {
+      const attached = await attachJobPhoto(jobId, user, photoGroup, publicUrl);
+      if (attached === 'not-on-job') {
+        console.warn('[mobile-photos] photo stored but not attached: caller is not on the job', { jobId, userId: user.id });
+      }
     }
 
     if (linkedReportId || clientReportId) {

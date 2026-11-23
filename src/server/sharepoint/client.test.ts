@@ -72,3 +72,84 @@ describe('sharepoint client credential', () => {
     expect(m.ctor).not.toHaveBeenCalled();
   });
 });
+
+describe('sharepoint ensureFolder', () => {
+  const fetchMock = vi.fn();
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  /** Graph as a small script: each "METHOD path-suffix" answers in turn (the last answer repeats). */
+  function graph(script: Record<string, Response[]>) {
+    const calls: string[] = [];
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const key = Object.keys(script).find((k) => k.startsWith(`${method} `) && url.endsWith(k.slice(method.length + 1)));
+      calls.push(`${method} ${url.replace('https://graph.microsoft.com/v1.0', '')}`);
+      if (!key) throw new Error(`unexpected Graph call: ${method} ${url}`);
+      const answers = script[key];
+      return (answers.length > 1 ? answers.shift()! : answers[0]).clone();
+    });
+    return calls;
+  }
+  const BASE = {
+    'GET /sites/example.sharepoint.com:/sites/Test': [json({ id: 'site-1' })],
+    'GET /sites/site-1/drives': [json({ value: [{ id: 'drive-1', name: 'Documents' }] })],
+    'GET /root:/FleetOps': [json({ id: 'root-folder' })],
+  };
+
+  beforeEach(() => {
+    vi.stubEnv('AZURE_AD_TENANT_ID', 'tenant-1');
+    vi.stubEnv('AZURE_AD_CLIENT_ID', 'client-1');
+    vi.stubEnv('AZURE_AD_CLIENT_SECRET', 'secret-1');
+    vi.stubEnv('SHAREPOINT_SITE_HOST', 'example.sharepoint.com');
+    vi.stubEnv('SHAREPOINT_SITE_PATH', '/sites/Test');
+    m.getToken.mockReset();
+    m.getToken.mockResolvedValue({ token: 'graph-token', expiresOnTimestamp: Date.now() + 3_600_000 });
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('creates a missing folder and returns its id', async () => {
+    const calls = graph({
+      ...BASE,
+      'GET /root:/FleetOps/SMD6240J': [json({ error: { code: 'itemNotFound' } }, 404)],
+      'POST /items/root-folder/children': [json({ id: 'plate-folder' }, 201)],
+    });
+    const { ensureFolder } = await loadModule();
+    await expect(ensureFolder(['FleetOps', 'SMD6240J'])).resolves.toBe('plate-folder');
+    expect(calls.filter((c) => c.startsWith('POST'))).toHaveLength(1);
+  });
+
+  it('uses the folder another upload created at the same moment, instead of failing', async () => {
+    graph({
+      ...BASE,
+      'GET /root:/FleetOps/SMD6240J': [json({ error: { code: 'itemNotFound' } }, 404), json({ id: 'plate-folder' })],
+      'POST /items/root-folder/children': [json({ error: { code: 'nameAlreadyExists' } }, 409)],
+    });
+    const { ensureFolder } = await loadModule();
+    await expect(ensureFolder(['FleetOps', 'SMD6240J'])).resolves.toBe('plate-folder');
+  });
+
+  it('still fails when the folder cannot be created for any other reason', async () => {
+    graph({
+      ...BASE,
+      'GET /root:/FleetOps/SMD6240J': [json({ error: { code: 'itemNotFound' } }, 404)],
+      'POST /items/root-folder/children': [json({ error: { code: 'accessDenied' } }, 403)],
+    });
+    const { ensureFolder } = await loadModule();
+    await expect(ensureFolder(['FleetOps', 'SMD6240J'])).rejects.toThrow(/403/);
+  });
+
+  it('fails when a name clash is reported but no folder is there', async () => {
+    graph({
+      ...BASE,
+      'GET /root:/FleetOps/SMD6240J': [json({ error: { code: 'itemNotFound' } }, 404)],
+      'POST /items/root-folder/children': [json({ error: { code: 'nameAlreadyExists' } }, 409)],
+    });
+    const { ensureFolder } = await loadModule();
+    await expect(ensureFolder(['FleetOps', 'SMD6240J'])).rejects.toThrow(/409/);
+  });
+});

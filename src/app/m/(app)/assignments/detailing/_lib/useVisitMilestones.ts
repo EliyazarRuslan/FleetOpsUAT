@@ -68,7 +68,7 @@ export function useVisitMilestones(d: MilestoneDeps) {
     try {
       const token = getMobileToken();
       const photoUrls = d.photos.length > 0 && token
-        ? await uploadDetailingPhotos(d.photos, token, d.form.vehicleNumber, d.assignmentId)
+        ? await uploadDetailingPhotos(d.photos, token, d.form.vehicleNumber, d.assignmentId, 'visit')
         : [];
       const res = await mobileApi.post<{ delivered: boolean; visitCompleted?: boolean; preOpenWarning?: unknown }>(
         `/api/mobile/assignments/${d.assignmentId}/delivered`,

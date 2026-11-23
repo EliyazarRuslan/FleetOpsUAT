@@ -4,6 +4,22 @@ import {
   type PhotoUploadResult,
   type PickedPhoto,
 } from '@/lib/mobile/photoUpload';
+import type { JobPhotoGroup } from '@/lib/detailingChecklist';
+
+/**
+ * The fields sent with a job photo: the plate (SharePoint folder), the job,
+ * and — for a photo of the job form itself — its group, which lets the server
+ * attach it to the job whenever it arrives, also late from the phone's queue.
+ * A receipt or a signature passes no group and is attached by its own form.
+ */
+function jobPhotoFields(vehicleNumber: string, jobId: string, group?: JobPhotoGroup): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const plate = vehicleNumber.trim().toUpperCase();
+  if (plate) fields.vehicleNumber = plate;
+  if (jobId.trim()) fields.jobId = jobId.trim();
+  if (group && fields.jobId) fields.photoGroup = group;
+  return fields;
+}
 
 /**
  * Upload detailing/recovery photos. Sends the job plate so SharePoint stores
@@ -14,12 +30,9 @@ export async function uploadDetailingPhotos(
   token: string,
   vehicleNumber: string,
   jobId: string,
+  group?: JobPhotoGroup,
 ): Promise<string[]> {
-  const fields: Record<string, string> = {};
-  const plate = vehicleNumber.trim().toUpperCase();
-  if (plate) fields.vehicleNumber = plate;
-  if (jobId.trim()) fields.jobId = jobId.trim();
-  return uploadOrQueuePhotos(photos, token, fields);
+  return uploadOrQueuePhotos(photos, token, jobPhotoFields(vehicleNumber, jobId, group));
 }
 
 /**
@@ -31,12 +44,9 @@ export async function uploadDetailingPhotosDetailed(
   token: string,
   vehicleNumber: string,
   jobId: string,
+  group?: JobPhotoGroup,
 ): Promise<PhotoUploadResult> {
-  const fields: Record<string, string> = {};
-  const plate = vehicleNumber.trim().toUpperCase();
-  if (plate) fields.vehicleNumber = plate;
-  if (jobId.trim()) fields.jobId = jobId.trim();
-  return uploadOrQueuePhotosDetailed(photos, token, fields);
+  return uploadOrQueuePhotosDetailed(photos, token, jobPhotoFields(vehicleNumber, jobId, group));
 }
 
 /**

@@ -18,9 +18,11 @@ const m = vi.hoisted(() => ({
   query: vi.fn(),
   queries: [] as RecordedQuery[],
   attachReadingPhoto: vi.fn(),
+  attachJobPhoto: vi.fn(),
 }));
 
 vi.mock('@/server/vehicleReadings/store', () => ({ attachReadingPhoto: m.attachReadingPhoto }));
+vi.mock('./jobAttach', async (orig) => ({ ...(await orig<typeof import('./jobAttach')>()), attachJobPhoto: m.attachJobPhoto }));
 
 vi.mock('@/lib/mobile-auth', () => ({
   getMobileUserFromRequest: m.getMobileUserFromRequest,
@@ -333,5 +335,48 @@ describe('VAPT upload content validation', () => {
     const res = await POST(upload({}, new File([new Uint8Array([255,216,255,224,0,16,74,70,73,70])], 'fake.jpg', { type: 'image/jpeg' })));
     expect(res.status).toBe(415);
     expect(m.putUpload).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/mobile/photos — a job photo is attached as it is stored', () => {
+  beforeEach(() => {
+    m.attachJobPhoto.mockResolvedValue('attached');
+  });
+
+  it('attaches to the job and the named group, by the stored url', async () => {
+    const res = await POST(upload({ jobId: 'job-7', photoGroup: 'replacement', clientPhotoId: 'ph_1', vehicleNumber: 'SMD6240J' }));
+    expect(res.status).toBe(201);
+    const url = (await res.json()).data as string;
+    expect(m.attachJobPhoto).toHaveBeenCalledWith('job-7', expect.objectContaining({ id: 'mu-1' }), 'replacement', url);
+  });
+
+  it('attaches a visit photo the same way', async () => {
+    await POST(upload({ jobId: 'job-7', photoGroup: 'visit' }));
+    expect(m.attachJobPhoto).toHaveBeenCalledWith('job-7', expect.anything(), 'visit', expect.stringMatching(/^\/uploads\//));
+  });
+
+  it.each([
+    ['no group (an older app, a receipt, a signature)', { jobId: 'job-7' }],
+    ['no job', { photoGroup: 'replacement' }],
+    ['a group the form does not have', { jobId: 'job-7', photoGroup: 'boot' }],
+  ])('stores the photo and attaches nothing with %s', async (_label, fields) => {
+    const res = await POST(upload(fields));
+    expect(res.status).toBe(201);
+    expect(m.attachJobPhoto).not.toHaveBeenCalled();
+  });
+
+  it('still answers 201 for a caller who is not on the job (stored, not attached)', async () => {
+    m.attachJobPhoto.mockResolvedValue('not-on-job');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const res = await POST(upload({ jobId: 'job-7', photoGroup: 'visit' }));
+    expect(res.status).toBe(201);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('answers 500 when the attach fails, so the phone keeps the photo and sends it again', async () => {
+    m.attachJobPhoto.mockRejectedValue(new Error('deadlock'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await POST(upload({ jobId: 'job-7', photoGroup: 'visit', clientPhotoId: 'ph_2' }));
+    expect(res.status).toBe(500);
   });
 });
