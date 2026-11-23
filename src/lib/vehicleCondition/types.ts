@@ -37,6 +37,14 @@ export interface SectionConditionSpec {
   vehicle: ConditionVehicle;
   /** Section key in the same voucher whose condition is this one's baseline. */
   baselineFrom?: string;
+  /**
+   * A check-out that follows a check-in of the SAME vehicle on the same voucher
+   * (exchange: the customer's car goes back out): the key of that earlier
+   * section. Its marks are carried in as "already there", so the vehicle's
+   * known damage is not drawn twice. Only that section, once signed — never
+   * another voucher's record. No check-in comparison, notice or billing follows.
+   */
+  carryFrom?: string;
 }
 
 /** A point on a diagram view, normalised to 0–1 (4 dp). */

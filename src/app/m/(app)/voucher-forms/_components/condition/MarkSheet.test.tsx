@@ -77,6 +77,19 @@ describe('MarkSheet', () => {
     expect(props.onSave).toHaveBeenCalledWith(uuid(1), { status: 'RESOLVED' });
   });
 
+  it('a check-out carrying its own check-in (customer car out) says the mark was recorded at check-in', () => {
+    setup({ carriedRole: 'CHECK_IN', mark: mark(1, { status: 'PRE_EXISTING', fromBaseline: true }) });
+    expect(screen.getByText('Recorded at check-in')).toBeInTheDocument();
+    expect(screen.getByText('Same as at check-in')).toBeInTheDocument();
+    expect(screen.getByText('Gone since check-in')).toBeInTheDocument();
+  });
+
+  it('keeps the check-out wording for every other carried mark', () => {
+    setup({ carriedRole: 'CHECK_OUT', mark: mark(1, { status: 'PRE_EXISTING', fromBaseline: true }) });
+    expect(screen.getByText('Recorded at check-out')).toBeInTheDocument();
+    expect(screen.getByText('Same as at check-out')).toBeInTheDocument();
+  });
+
   it('renders nothing without a mark', () => {
     setup({ mark: null });
     expect(screen.queryByRole('dialog')).toBeNull();

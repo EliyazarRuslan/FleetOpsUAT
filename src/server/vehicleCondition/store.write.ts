@@ -125,13 +125,20 @@ async function assertBaselineRefs(exec: Exec, payload: ConditionInput, ctx: Upse
 }
 
 /**
- * CHECK_IN with a baseline: the payload's marks plus every baseline mark it
- * does not cite, as PRE_EXISTING (store.carry.ts — a stale editor card that
- * started before the baseline existed must not drop the check-out's damage).
+ * Which legs carry their baseline's marks: every CHECK_IN (spec §6.2), and a
+ * leg whose template names a section to carry (`carryFrom` — exchange: the
+ * customer's car going back out).
+ */
+const carriesBaseline = (spec: SectionConditionSpec): boolean => spec.role === 'CHECK_IN' || spec.carryFrom != null;
+
+/**
+ * A carrying leg with a baseline: the payload's marks plus every baseline mark
+ * it does not cite, as PRE_EXISTING (store.carry.ts — a stale editor card that
+ * started before the baseline existed must not drop the earlier damage).
  */
 async function withCarriedBaseline(exec: Exec, w: RowWrite): Promise<MarkInput[]> {
   const baselineId = w.ctx.baselineConditionId ?? null;
-  if (w.spec.role !== 'CHECK_IN' || !baselineId) return w.payload.marks;
+  if (!carriesBaseline(w.spec) || !baselineId) return w.payload.marks;
   return [...w.payload.marks, ...missingBaselineMarks(w.payload.id, w.payload.marks, await baselineMarksOf(exec, baselineId))];
 }
 

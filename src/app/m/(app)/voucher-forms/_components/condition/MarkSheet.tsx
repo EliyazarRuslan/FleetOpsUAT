@@ -6,7 +6,7 @@ import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import { normalizeConditionPhoto } from '@/lib/mobile/image';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { LIMITS } from '@/lib/vehicleCondition/schemas';
-import type { DiagramType } from '@/lib/vehicleCondition/types';
+import type { ConditionRole, DiagramType } from '@/lib/vehicleCondition/types';
 import { cn } from '@/lib/utils';
 import { DamageTypeChips, NoteField, SeverityToggle } from './MarkFields';
 import MarkPhotoTiles from './MarkPhotoTiles';
@@ -26,7 +26,15 @@ export interface MarkSheetProps {
   onSave: (id: string, patch: MarkPatch) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
+  /** The role of the record the carried marks came from, when known. */
+  carriedRole?: ConditionRole;
 }
+
+const AT_CHECK_OUT = { heading: 'Recorded at check-out', since: 'check-out' };
+const AT_CHECK_IN = { heading: 'Recorded at check-in', since: 'check-in' };
+
+/** Where a carried ("already there") mark was recorded: check-out, or check-in for the customer's car going back out on an exchange. */
+const carriedFrom = (carriedRole: ConditionRole | undefined) => (carriedRole === 'CHECK_IN' ? AT_CHECK_IN : AT_CHECK_OUT);
 
 /**
  * Bottom sheet for one mark: what the damage is, how bad, a note and photos.
@@ -39,6 +47,7 @@ export default function MarkSheet(props: MarkSheetProps) {
   const titleId = useId();
   if (!mark) return null;
   const zone = zoneLabel(diagramType, mark);
+  const origin = carriedFrom(props.carriedRole);
   return (
     <Dialog isOpen onClose={onClose} variant="sheet-bottom" size="sm" ariaLabelledBy={titleId} className="max-h-[92dvh] overflow-hidden">
       <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-xs bg-[var(--color-neutral-300)] sm:hidden" aria-hidden />
@@ -48,7 +57,7 @@ export default function MarkSheet(props: MarkSheetProps) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
-            {mark.fromBaseline ? 'Recorded at check-out' : `Mark ${number} · ${VIEW_LABEL[mark.view]} view`}
+            {mark.fromBaseline ? origin.heading : `Mark ${number} · ${VIEW_LABEL[mark.view]} view`}
           </p>
           <h2 id={titleId} className="truncate text-mobile-body font-semibold text-charcoal">
             {zone}
@@ -61,7 +70,7 @@ export default function MarkSheet(props: MarkSheetProps) {
         </button>
       </header>
       {mark.fromBaseline ? (
-        <PreExistingChoice mark={mark} onChoose={(status) => props.onSave(mark.id, { status })} />
+        <PreExistingChoice mark={mark} since={origin.since} onChoose={(status) => props.onSave(mark.id, { status })} />
       ) : (
         <MarkForm key={mark.id} {...props} mark={mark} />
       )}

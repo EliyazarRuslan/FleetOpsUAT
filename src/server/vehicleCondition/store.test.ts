@@ -178,6 +178,7 @@ import {
   ConditionError, conditionSpecFor, findBaseline, getConditionsForVoucher, getConditionsForVoucherStaff,
   PLATE_NORM_SQL, linkConditionPhoto, linkConditionPhotoAsStaff, lockSection, parseSectionLocks, upsertCondition, type LinkPhotoInput,
 } from './store';
+import { carriedMarkId } from './store.carry';
 
 const CID = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -419,6 +420,18 @@ describe('reads', () => {
     expect(top.inputs).toMatchObject({ vehicle_number: 'SNB4821K', max_age_days: 400 });
     expect(top.sql).toMatch(/c\.vehicle_number = @vehicle_number AND c\.role = 'CHECK_OUT'[\s\S]*ORDER BY c\.locked_at DESC/);
   });
+
+  it('findBaseline, same voucher only: that section when signed, else nothing — the plate’s last check-out is not looked up', async () => {
+    m.conds.set('in-1', { id: 'in-1', voucher_id: 7, section_key: 'cust-in', role: 'CHECK_IN', vehicle_number: 'SNB4821K', locked_at: '2026-10-01T00:00:00Z', gps_status: 'OK' });
+    m.conds.set('other', { id: 'other', voucher_id: 5, section_key: 'cust-out', role: 'CHECK_OUT', vehicle_number: 'SNB4821K', locked_at: '2026-10-15T00:00:00Z', gps_status: 'OK' });
+    const ask = { vehicleNumber: 'SNB4821K', sameVoucher: { voucherId: 7, sectionKey: 'cust-in' }, sameVoucherOnly: true };
+    expect((await findBaseline(ask))?.id).toBe('in-1');
+
+    m.conds.get('in-1')!.locked_at = null;
+    m.calls = [];
+    expect(await findBaseline(ask)).toBeNull();
+    expect(m.calls.some((c) => c.sql.includes('TOP 1'))).toBe(false);
+  });
 });
 
 describe('linkConditionPhoto', () => {
@@ -609,5 +622,37 @@ describe('review hardening', () => {
   it('PLATE_NORM_SQL wraps a column identifier and rejects anything else', () => {
     expect(PLATE_NORM_SQL('v.vehicle_number')).toBe(`UPPER(REPLACE(v.vehicle_number, ' ', ''))`);
     expect(() => PLATE_NORM_SQL("x'); DROP TABLE t;--")).toThrow();
+  });
+});
+
+describe('upsertCondition — a check-out that names a section to carry (exchange: customer car out)', () => {
+  const IN = '66666666-6666-4666-8666-666666666666';
+  const [B1, B2, B3] = ['d1', 'd2', 'd3'].map((x) => `${x}d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1`);
+  const bm = (id: string, extra: R = {}) => m.marks.set(id, {
+    id, condition_id: IN, view: 'FRONT', x: 0.3, y: 0.4, zone: 'Bonnet', damage_type: 'DENT', severity: 'MAJOR', note: 'at check-in', status: 'NEW', baseline_mark_id: null, ...extra,
+  });
+  const stored = () => marksOf(CID).map((x) => ({ id: x.id, status: x.status, baseline_mark_id: x.baseline_mark_id }));
+  const seedCheckIn = () => {
+    m.conds.set(IN, { id: IN, voucher_id: 7, section_key: 'cust-in', role: 'CHECK_IN', vehicle_number: 'SNB4821K', locked_at: '2026-11-02T00:00:00Z' });
+    bm(B1);
+    bm(B2, { severity: 'MINOR' });
+    bm(B3, { status: 'RESOLVED' });
+  };
+
+  it('adds its check-in’s marks as PRE_EXISTING beside the new ones; a repaired one is not carried', async () => {
+    seedCheckIn();
+    const ctxOut = { ...CTX, sectionCondition: { role: 'CHECK_OUT', vehicle: 'PRIMARY', carryFrom: 'cust-in' } as const, baselineConditionId: IN };
+    await upsert(payload(), 'cust-out', ctxOut);
+    expect(stored()).toEqual([
+      { id: MA, status: 'NEW', baseline_mark_id: null },
+      { id: carriedMarkId(CID, B1), status: 'PRE_EXISTING', baseline_mark_id: B1 },
+      { id: carriedMarkId(CID, B2), status: 'PRE_EXISTING', baseline_mark_id: B2 },
+    ]);
+  });
+
+  it('a plain check-out (no section named) still carries nothing, even with a baseline id', async () => {
+    seedCheckIn();
+    await upsert(payload(), 'cust-out', { ...CTX, baselineConditionId: IN });
+    expect(stored()).toEqual([{ id: MA, status: 'NEW', baseline_mark_id: null }]);
   });
 });

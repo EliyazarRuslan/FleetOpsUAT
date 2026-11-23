@@ -70,3 +70,22 @@ describe('baselineFor — cross-voucher access (spec §7, review M2)', () => {
     expect(m.findBaseline).not.toHaveBeenCalled();
   });
 });
+
+describe('baselineFor — a check-out that carries an earlier section of its own voucher (exchange: customer car out)', () => {
+  const CAR_OUT = { role: 'CHECK_OUT', vehicle: 'PRIMARY', carryFrom: 'cust-in' } as never;
+
+  it('is that section of the same voucher only — never the plate’s last check-out from another voucher', async () => {
+    m.findBaseline.mockResolvedValue(dto({ voucherId: 42, sectionKey: 'cust-in', role: 'CHECK_IN' }));
+    const b = await baselineFor(CAR_OUT, 42, 'SNB1', { callerOnJob: false });
+    expect(m.findBaseline).toHaveBeenCalledWith({ vehicleNumber: 'SNB1', sameVoucher: { voucherId: 42, sectionKey: 'cust-in' }, sameVoucherOnly: true });
+    expect(b?.marks[0].note).toBe('customer said kid did it');
+  });
+
+  it('is nothing while that section is not signed, and nothing without a plate', async () => {
+    m.findBaseline.mockResolvedValue(null);
+    expect(await baselineFor(CAR_OUT, 42, 'SNB1', { callerOnJob: true })).toBeNull();
+    m.findBaseline.mockClear();
+    expect(await baselineFor(CAR_OUT, 42, null, { callerOnJob: true })).toBeNull();
+    expect(m.findBaseline).not.toHaveBeenCalled();
+  });
+});
