@@ -223,6 +223,7 @@ export default function DetailingFormPage() {
     leadCheckPending,
     suppressAutoStart,
     photosLocked,
+    customerReading,
   } = jobFlags;
   // Action Taken is recovery work only: a detailing visit is never held to it.
   const formRules = scopeActionTaken(loadedRules, isRecoveryVisit);
@@ -368,9 +369,10 @@ export default function DetailingFormPage() {
     marked: marked.replacement,
   });
 
-  // Customer-vehicle check at Collected (and the Completed Job / Submit
-  // fallback) for a visit whose Start read the replacement — see useCustomerCheck.
-  const { guard: guardCustomer, sheet: customerSheet } = useCustomerCheck({
+  // Customer-vehicle check where the vehicle changes hands with the customer: at
+  // Collected on the collecting visit, at Return on the returning one (and the
+  // Completed Job / Submit fallback); never in between — see useCustomerCheck.
+  const { guard: guardCustomer, guardCollected, sheet: customerSheet } = useCustomerCheck({
     assignmentId,
     vehicleNumber: form.vehicleNumber,
     fuelType: form.fuelType,
@@ -383,8 +385,9 @@ export default function DetailingFormPage() {
     rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
     onFiled: mileage.record,
     marked: marked.customer,
+    point: customerReading,
   });
-  // Completed Job / Submit: whichever vehicle is still unread gets asked, customer first.
+  // Return / Completed Job / Submit: whichever vehicle is still unread gets asked, customer first.
   const guardAllReadings = (action: GuardedAction) => guardCustomer(guardReplacement(action));
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
@@ -517,7 +520,7 @@ export default function DetailingFormPage() {
   }
 
   // Start-sheet reading required vs typed Current Mileage — see deriveMileageModes.
-  const { mileageRequired, mileageTyped } = deriveMileageModes({ notStarted, isRecoveryLane, fieldsLocked, reviewMode });
+  const { mileageRequired, mileageTyped } = deriveMileageModes({ notStarted, isRecoveryLane, fieldsLocked, reviewMode, customerReading });
   /** The typed recovery-lane reading; flags the form when it doesn't parse. */
   function checkTypedMileage(): { ok: boolean; km: number | null } {
     const typed = mileageTyped ? mileage.checkTyped() : { ok: true, km: null };
@@ -974,9 +977,9 @@ export default function DetailingFormPage() {
           onReopen: milestones.handleReopen,
           onDepart: early.depart,
           onStart: openStart,
-          onCollected: guardCustomer(() => void milestones.handleCollected()),
+          onCollected: guardCollected(() => void milestones.handleCollected()),
           onDelivered: guardReplacementDelivery(() => void milestones.handleDelivered()),
-          onReturn: guardReplacement((o) => void milestones.handleReturn(o)),
+          onReturn: guardAllReadings((o) => void milestones.handleReturn(o)),
           onScopeCompleted: guardAllReadings((o) => void handleScopeCompleted(o)),
           onSubmit: submitPress,
           onSave: handleSave,

@@ -74,6 +74,39 @@ export function deriveVisitFlags(
   };
 }
 
+// ── Where the customer vehicle is read ───────────────────────────────────────
+
+/**
+ * When a visit reads the customer vehicle's mileage and fuel:
+ *  - `collection` — the visit that takes the vehicle from the customer: read
+ *    at Start, or at Collected when Start read the replacement;
+ *  - `return` — the visit that hands it back (the "Returning of Vehicle"
+ *    visit the planner adds with Ready To Return): read at the Return press;
+ *  - `none` — a movement in between (workshop to workshop, workshop to HQ):
+ *    the vehicle is already in our hands, so nothing is asked. On a Ready To
+ *    Return job that is every visit other than the return.
+ * Field feedback 2026-11-23: the two readings that matter are the ones taken
+ * with the customer.
+ */
+export type CustomerReadingPoint = 'collection' | 'return' | 'none';
+
+type PairForReading = Pick<MobileWorkshopPair, 'seq' | 'scope' | 'workshop' | 'collected' | 'returned' | 'unsuccessful'>;
+
+export function customerReadingPoint(i: {
+  isReadyReturn: boolean;
+  currentVisitPair: PairForReading | null;
+  workshopPairs: readonly PairForReading[];
+}): CustomerReadingPoint {
+  const pair = i.currentVisitPair;
+  // Rental legs keep their own rules: the vehicle going out or coming back is read at Start.
+  if (pair && (isOpenCloseRentalScopePair(pair) || isOpenRentalScopePair(pair) || isCloseRentalScopePair(pair))) return 'collection';
+  if (pair && isReturnVehicleScope(pair.scope)) return 'return';
+  if (i.isReadyReturn) return 'none';
+  // In our hands = another visit collected it and none has handed it back since.
+  const others = i.workshopPairs.filter((p) => p.seq !== pair?.seq && !p.unsuccessful);
+  return others.some((p) => p.collected) && !others.some((p) => p.returned) ? 'none' : 'collection';
+}
+
 // ── Lock / start / recovery gates ────────────────────────────────────────────
 
 export interface JobFlagsInput {
@@ -115,7 +148,7 @@ export interface JobFlags {
   fieldsLocked: boolean;
   /** Recovery lane and the No. 1 SRT lookup has not resolved yet. */
   leadCheckPending: boolean;
-  /** Auto-start must not fire for this caller. */
+  /** Auto-start must not fire for this caller, or on this visit (a movement in between). */
   suppressAutoStart: boolean;
   /** Footer: scope done while the job stays open (no Reopen offered). */
   scopeLocked: boolean;
@@ -124,11 +157,13 @@ export interface JobFlags {
   showReturn: boolean;
   /** Footer: Start Job disabled with this reason. */
   startBlockedReason: string | null;
-  /** Footer: manual Start only for the holder who did not auto-start (No. 1
-   *  after Proceed). Viewers must not see Start. */
+  /** Footer: manual Start for the holder who did not auto-start (No. 1 after
+   *  Proceed) and for a movement in between. Viewers must not see Start. */
   manualStart: boolean;
   /** Photos section: picker goes away once finished or in review mode. */
   photosLocked: boolean;
+  /** Where this visit reads the customer vehicle — see customerReadingPoint. */
+  customerReading: CustomerReadingPoint;
 }
 
 export function deriveJobFlags(i: JobFlagsInput): JobFlags {
@@ -206,7 +241,12 @@ export function deriveJobFlags(i: JobFlagsInput): JobFlags {
   //  - Other SRTs who do not hold the job view only — never start.
   //  - The assigned SRT opening to work it auto-starts.
   const leadCheckPending = isRecoveryLane && i.srtLeadPending;
-  const suppressAutoStart = i.reviewMode || viewerOnly || (isRecoveryLane && i.isWeekLead);
+  // A movement in between asks for no reading, so nothing stands between
+  // opening the job and starting it: keep its Start a tap, as on every other
+  // detailing visit — opening a job to look at it must not stamp a start.
+  const customerReading = customerReadingPoint(i);
+  const tapToStart = !isRecoveryLane && customerReading === 'none';
+  const suppressAutoStart = i.reviewMode || viewerOnly || (isRecoveryLane && i.isWeekLead) || tapToStart;
 
   return {
     jobLockedForMe,
@@ -226,8 +266,9 @@ export function deriveJobFlags(i: JobFlagsInput): JobFlags {
     manualStart:
       !i.reviewMode &&
       !viewerOnly &&
-      (leadCheckPending || (isRecoveryLane && i.isWeekLead)),
+      (leadCheckPending || (isRecoveryLane && i.isWeekLead) || tapToStart),
     photosLocked: jobLockedForMe || i.reviewMode,
+    customerReading,
   };
 }
 
@@ -241,8 +282,9 @@ export function detailingHomePath(pathname: string): '/m/recoveries' | '/m/assig
 }
 
 export interface MileageModes {
-  /** Every visit Start needs an odometer reading except on the recovery
-   *  lane, where the SRT moves before reaching the vehicle. */
+  /** A visit Start needs an odometer reading on the visit that collects the
+   *  vehicle — not on a movement in between (customerReadingPoint), and not
+   *  on the recovery lane, where the SRT moves before reaching the vehicle. */
   mileageRequired: boolean;
   /** …so on that lane the SRT types Current Mileage into the Vehicle section. */
   mileageTyped: boolean;
@@ -253,9 +295,10 @@ export function deriveMileageModes(i: {
   isRecoveryLane: boolean;
   fieldsLocked: boolean;
   reviewMode: boolean;
+  customerReading: CustomerReadingPoint;
 }): MileageModes {
   return {
-    mileageRequired: i.notStarted && !i.isRecoveryLane,
+    mileageRequired: i.notStarted && !i.isRecoveryLane && i.customerReading !== 'none',
     mileageTyped: i.isRecoveryLane && !i.fieldsLocked && !i.reviewMode,
   };
 }
