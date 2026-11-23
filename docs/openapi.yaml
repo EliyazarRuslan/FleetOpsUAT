@@ -703,7 +703,9 @@ paths:
                         format: date-time
                       vehicles:
                         type: array
-                        description: Availability register rows with registration year (regYear may be null)
+                        description: >-
+                          Availability register rows. regYear is the year of the registration date;
+                          null when FleetOps has no readable registration date.
                         items:
                           type: object
                           additionalProperties: true

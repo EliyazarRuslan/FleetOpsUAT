@@ -1,8 +1,14 @@
 import type { ConnectionPool } from 'mssql';
+import { parseSheetDate } from '@/lib/format/sheetDate';
 
 /**
  * Read-only feed for the Costing Portal: vehicle availability (with the
- * registration year from the fleet listing) and the customer directory.
+ * registration year taken from the fleet listing's registration DATE) and the
+ * customer directory.
+ *
+ * `regYear` is the calendar year of `fc_fleet_listing.reg_date`, never the
+ * `reg_year` column: the Maximo importer and sheet uploads fill that column
+ * with the manufacture year. Unreadable dates give null.
  *
  * The mappers only trim, normalise empties to null and tidy the plate. They
  * never truncate: the portal rejects a feed with an out-of-bounds value, so
@@ -18,6 +24,7 @@ export interface CostingFeedVehicle {
   category: string | null;
   status: string | null;
   makeModel: string | null;
+  /** Year of the registration date; null when FleetOps has no readable registration date. */
   regYear: number | null;
   regDate: string | null;
   colour: string | null;
@@ -49,7 +56,6 @@ export interface VehicleRow {
   status: string | null;
   va_make_model: string | null;
   fl_model: string | null;
-  reg_year: unknown;
   reg_date: string | null;
   colour: string | null;
   mileage: string | null;
@@ -72,7 +78,7 @@ const MAX_REG_YEAR = 2100;
 
 const VEHICLES_SQL = `
   SELECT va.vehicle_no, va.source_tab, va.category, va.status,
-         va.make_model AS va_make_model, fl.model AS fl_model, fl.reg_year, fl.reg_date,
+         va.make_model AS va_make_model, fl.model AS fl_model, fl.reg_date,
          va.colour, va.mileage, va.contract_end_date, va.date_ready_to_return, va.parking
   FROM fc_vehicle_availability va
   LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = va.vehicle_no
@@ -96,13 +102,23 @@ function inRange(year: number): number | null {
   return Number.isInteger(year) && year >= MIN_REG_YEAR && year <= MAX_REG_YEAR ? year : null;
 }
 
-/** A 4-digit year (also `2019.0` or the number 2023) in 1980..2100, else null. */
+/**
+ * Calendar year (1980..2100) of a readable registration date, else null.
+ * Uses FleetOps' strict day-first sheet parser: "03/04/2023" is 3 April 2023
+ * (Singapore writes day first); impossible dates (31/02), bare years, serials,
+ * free text and two dates in one cell give null. Never guesses.
+ */
 export function toRegYear(raw: unknown): number | null {
-  if (typeof raw === 'number') return inRange(raw);
-  const value = text(raw);
-  if (value === null) return null;
-  const match = /^(\d{4})(?:\.0+)?$/.exec(value);
-  return match ? inRange(Number(match[1])) : null;
+  const parts = parseSheetDate(raw);
+  return parts ? inRange(parts.y) : null;
+}
+
+const UNKNOWN_MODEL = 'unknown';
+
+/** Text, with the importer's placeholder "Unknown" treated as absent. */
+function modelText(value: unknown): string | null {
+  const t = text(value);
+  return t === null || t.toLowerCase() === UNKNOWN_MODEL ? null : t;
 }
 
 function isSourceTab(value: string | null): value is CostingSourceTab {
@@ -118,8 +134,8 @@ export function mapVehicleRow(row: VehicleRow): CostingFeedVehicle | null {
     sourceTab,
     category: text(row.category),
     status: text(row.status),
-    makeModel: text(row.fl_model) ?? text(row.va_make_model),
-    regYear: toRegYear(row.reg_year),
+    makeModel: modelText(row.fl_model) ?? modelText(row.va_make_model),
+    regYear: toRegYear(row.reg_date),
     regDate: text(row.reg_date),
     colour: text(row.colour),
     mileage: text(row.mileage),
