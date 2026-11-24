@@ -13,6 +13,8 @@ interface ReasonDialogProps {
   requireReason?: boolean;
   placeholder?: string;
   submitting?: boolean;
+  /** Why the last confirm failed — shown under the reason; the sheet stays open. */
+  error?: string;
   onConfirm: (reason: string) => void;
   onClose: () => void;
 }
@@ -28,6 +30,7 @@ export default function ReasonDialog({
   requireReason = false,
   placeholder = 'Add a reason…',
   submitting = false,
+  error = '',
   onConfirm,
   onClose,
 }: ReasonDialogProps) {
@@ -69,6 +72,11 @@ export default function ReasonDialog({
           placeholder={placeholder}
           required={requireReason}
         />
+        {error && (
+          <p role="alert" className="mt-3 rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">
+            {error}
+          </p>
+        )}
       </div>
     </Dialog>
   );

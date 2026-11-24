@@ -336,3 +336,27 @@ describe('signatures sit under their own stage', () => {
     expect(idsInOrder(container)).toEqual(['details', 'open', 'sign:open-hirer', 'close']);
   });
 });
+
+describe('void a voucher started by mistake', () => {
+  const voidButton = () => screen.queryByRole('button', { name: 'Void this form' });
+
+  it('offered on a draft with nothing signed', async () => {
+    setForm(voucher());
+    renderPage();
+    await screen.findByRole('button', { name: 'Confirm signature' });
+    expect(voidButton()).toBeInTheDocument();
+  });
+
+  it('not offered once a stage is signed, a PDF is issued, or the voucher is no longer a draft', async () => {
+    setForm(voucher({ signatures: [sig('open-hirer')], pdfUrl: PDF }));
+    const first = renderPage();
+    await screen.findByRole('button', { name: 'Confirm signature' });
+    expect(voidButton()).toBeNull();
+    first.unmount();
+
+    setForm(voucher({ status: 'VOID' }));
+    renderPage();
+    await screen.findByText('Void');
+    expect(voidButton()).toBeNull();
+  });
+});
