@@ -68,4 +68,37 @@ describe('jobFactsOf', () => {
   it('has no visit when none of the pairs is the caller’s open one', () => {
     expect(jobFactsOf(card({ workshopPairs: [pair({ mine: false })] })).visit).toBeNull();
   });
+
+  describe('a rental job is told by its scope, whatever slot the office planned it in', () => {
+    const rental = (over: Partial<DetailingCard>) => jobFactsOf(card(over)).isOpenRental;
+
+    it('the caller’s current visit decides: an Open or Close Rental leg is a rental job', () => {
+      // As planned on PROD: scope "Open Rental" in the 13:30 slot, no job type — the card's flag is false.
+      expect(rental({ isOpenRental: false, jobScope: 'Open Rental', workshopPairs: [pair({ workshop: '', scope: 'Open Rental' })] })).toBe(true);
+      expect(rental({ workshopPairs: [pair({ scope: 'Close Rental, Sales - Charmaine' })] })).toBe(true);
+      expect(rental({ workshopPairs: [pair({ scope: 'Open rental (With RFID)' })] })).toBe(true);
+      expect(rental({ workshopPairs: [pair({ scope: 'Open & Close Rental - Collect back' })] })).toBe(true);
+      expect(rental({ workshopPairs: [pair({ scope: '1st Servicing' })] })).toBe(false);
+    });
+
+    it('a job mixing a service visit and a rental one follows the visit the caller is on', () => {
+      const mixed = [pair({ scope: 'Check tyre condition', seq: 1 }), pair({ scope: 'Open Rental', seq: 2, mine: false })];
+      expect(rental({ workshopPairs: mixed })).toBe(false);
+      const onRentalLeg = [pair({ scope: 'Check tyre condition', seq: 1, completed: true }), pair({ scope: 'Open Rental', seq: 2 })];
+      expect(rental({ workshopPairs: onRentalLeg })).toBe(true);
+    });
+
+    it('with no visit of the caller’s open: any visit that was not a failed trip, else the job’s own scope', () => {
+      expect(rental({ workshopPairs: [pair({ scope: 'Open Rental', completed: true })] })).toBe(true);
+      expect(rental({ workshopPairs: [pair({ scope: 'Close Rental', mine: false })] })).toBe(true);
+      expect(rental({ workshopPairs: [pair({ scope: 'Open Rental', unsuccessful: true }), pair({ scope: 'Servicing', completed: true })] })).toBe(false);
+      // A legacy job has no visits at all.
+      expect(rental({ jobScope: 'Close rental', workshopPairs: [] })).toBe(true);
+      expect(rental({ jobScope: 'Returning of Vehicle' })).toBe(false);
+    });
+
+    it('the card’s own rental flag still counts on its own', () => {
+      expect(rental({ isOpenRental: true, workshopPairs: [pair({ scope: 'Deliver vehicle' })] })).toBe(true);
+    });
+  });
 });
