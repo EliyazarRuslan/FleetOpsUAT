@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 
 const m = vi.hoisted(() => ({
-  access: vi.fn(), job: vi.fn(), fleet: vi.fn(), agreements: vi.fn(), readings: vi.fn(),
+  access: vi.fn(), job: vi.fn(), fleet: vi.fn(), agreements: vi.fn(), readings: vi.fn(), signed: vi.fn(),
 }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: m.access }));
 vi.mock('@/server/vehicleReadings/latest', () => ({ listLatestReadings: m.readings }));
-vi.mock('./prefillQueries', () => ({ loadPrefillJob: m.job, loadFleetInfo: m.fleet, loadAgreements: m.agreements }));
+vi.mock('./prefillQueries', () => ({ loadPrefillJob: m.job, loadFleetInfo: m.fleet, loadAgreements: m.agreements, loadSignedStagePlates: m.signed }));
 
 import { resolveSectionContext } from './sectionContext';
 
@@ -18,6 +18,7 @@ const VOUCHER = { jobId: 'job-1', vehicleNumber: 'SNB4821K' };
 beforeEach(() => {
   vi.clearAllMocks();
   m.access.mockResolvedValue('OK');
+  m.signed.mockResolvedValue(new Map());
   m.job.mockResolvedValue({ vehicleNumber: 'SNB4821K', vehicleModel: 'Hiace', replacementVehicle: 'SLR1111A', replacementVehicleModel: 'NV200', userEmail: null });
   m.fleet.mockResolvedValue(new Map([['SLR1111A', { vehicleType: 'VAN', model: 'NV200' }]]));
   m.agreements.mockResolvedValue(new Map([['SLR1111A', { agreementNo: 'AG-9', customerEmail: null }]]));
@@ -86,5 +87,24 @@ describe('resolveSectionContext', () => {
     const repl = await resolveSectionContext(POOL, exchange, { jobId: null, vehicleNumber: 'SNB4821K', formData: { 'repl-out.regNo': 'TYPED2B' } }, 'repl-out', USER);
     expect(repl).toMatchObject({ vehicleNumber: 'TYPED2B' });
   });
-});
 
+  it('the replacement coming back is the one this voucher handed over, after the job has released it', async () => {
+    // The office returned the replacement on the job: the job no longer names one.
+    m.job.mockResolvedValue({ vehicleNumber: 'SNB4821K', vehicleModel: 'Hiace', replacementVehicle: null, replacementVehicleModel: null, userEmail: null });
+    m.signed.mockResolvedValue(new Map([['repl-out', 'SLR1111A']]));
+    const ctx = await resolveSectionContext(POOL, exchange, { ...VOUCHER, id: 42 }, 'repl-in', USER);
+    expect(ctx).toMatchObject({ vehicleNumber: 'SLR1111A', diagramType: 'VAN', jobId: 'job-1' });
+    expect(m.signed).toHaveBeenCalledWith(POOL, 42);
+    expect(m.fleet.mock.calls[0][1]).toContain('SLR1111A');
+  });
+
+  it('with the hand-over unsigned and no replacement on the job, the stage has no vehicle', async () => {
+    m.job.mockResolvedValue({ vehicleNumber: 'SNB4821K', vehicleModel: 'Hiace', replacementVehicle: null, replacementVehicleModel: null, userEmail: null });
+    expect(await resolveSectionContext(POOL, exchange, { ...VOUCHER, id: 42 }, 'repl-in', USER)).toMatchObject({ vehicleNumber: null });
+  });
+
+  it('a voucher reference without an id never reads signed stages', async () => {
+    await resolveSectionContext(POOL, exchange, VOUCHER, 'repl-in', USER);
+    expect(m.signed).not.toHaveBeenCalled();
+  });
+});

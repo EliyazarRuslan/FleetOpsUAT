@@ -4,6 +4,7 @@
 // (kind `vehicle-condition`, latest wins per voucher + section). Nothing is
 // sent for the state the block opened with — only for changes.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MobileApiError } from '@/lib/mobile/client';
 import { saveConditionOrQueue, type ConditionPayload } from '@/lib/offline/vehicleCondition';
 
 export const AUTOSAVE_DEBOUNCE_MS = 1200;
@@ -11,6 +12,13 @@ export const AUTOSAVE_DEBOUNCE_MS = 1200;
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'queued' | 'locked' | 'error';
 
 type Saver = typeof saveConditionOrQueue;
+
+/** How a save ended: on the server or safely queued (`ok`), or refused with the reason to show. */
+export type SaveOutcome = { ok: true } | { ok: false; reason: string };
+
+const SAVED: SaveOutcome = { ok: true };
+const CHANGED_ELSEWHERE = 'it was changed on another phone. Reload the voucher and try again.';
+const refusal = (err: unknown): string => (err instanceof MobileApiError && err.message ? err.message : 'the server did not accept it. Try again.');
 
 interface Options {
   voucherId: string;
@@ -44,24 +52,27 @@ export function useConditionAutosave({ voucherId, sectionKey, payload, enabled, 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sig = signature(payload);
 
-  const send = useCallback(async (force = false) => {
+  const send = useCallback(async (force = false): Promise<SaveOutcome> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     pending.current = false;
     const body = latest.current;
     const key = signature(body);
-    if (!force && key === lastSent.current) return;
+    if (!force && key === lastSent.current) return SAVED;
     lastSent.current = key;
     setStatus('saving');
     try {
       const result = await save(voucherId, sectionKey, body);
       setStatus(result.status === 'conflict' ? 'error' : result.status);
       if (result.status === 'saved') onSavedRef.current?.(result.data.condition);
-      if (result.status === 'conflict') console.error('[vehicle-condition] save conflict', result.code);
+      if (result.status !== 'conflict') return SAVED;
+      console.error('[vehicle-condition] save conflict', result.code);
+      return { ok: false, reason: CHANGED_ELSEWHERE };
     } catch (err) {
       console.error('[vehicle-condition] save failed', err);
       lastSent.current = null;
       setStatus('error');
+      return { ok: false, reason: refusal(err) };
     }
   }, [save, sectionKey, voucherId]);
 
@@ -86,13 +97,15 @@ export function useConditionAutosave({ voucherId, sectionKey, payload, enabled, 
   }, [send]);
 
   /**
-   * Save now (before a signature) — resolves once the save is sent or queued.
+   * Save now (before a signature) — resolves once the save is sent or queued,
+   * with how it ended: a refused save must stop the signature (the server
+   * would only answer that the stage has no readings).
    * `next` replaces the payload first (e.g. with the signature-time GPS).
    */
-  const flush = useCallback(async (next?: ConditionPayload) => {
+  const flush = useCallback(async (next?: ConditionPayload): Promise<SaveOutcome> => {
     if (next) latest.current = next;
     // Forced: the signature-time GPS must reach the server even when nothing else changed.
-    if (enabled) await send(true);
+    return enabled ? send(true) : SAVED;
   }, [enabled, send]);
 
   return { status, flush };

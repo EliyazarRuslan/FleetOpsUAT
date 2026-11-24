@@ -64,6 +64,13 @@ export interface PrefillInput {
    * voucher row names the vehicle (a manual voucher started with no plate).
    */
   typedPlates?: ReadonlyMap<string, string>;
+  /**
+   * sectionKey → the plate this voucher's SIGNED stages were saved with. A
+   * stage that takes a vehicle back (`baselineFrom`) is about the vehicle its
+   * hand-over stage recorded, whatever the job says now: the office releases
+   * (or swaps) a replacement on the job once it is back.
+   */
+  signedPlates?: ReadonlyMap<string, string>;
 }
 
 const emailSchema = z.email().max(254);
@@ -143,12 +150,16 @@ function sectionVehicle(
   spec: SectionConditionSpec, typedPlate: string | null, input: PrefillInput,
 ): { plate: string | null; model: string | null } {
   const { job } = input;
+  // The vehicle coming back is the one this voucher handed over, once that stage is signed.
+  const handedOver = (spec.baselineFrom ? input.signedPlates?.get(spec.baselineFrom)?.trim() : '') || null;
   if (spec.vehicle === 'REPLACEMENT') {
-    const plate = job?.replacementVehicle?.trim() || typedPlate || null;
+    const plate = handedOver || job?.replacementVehicle?.trim() || typedPlate || null;
     const live = plate ? input.fleet.get(plateKey(plate))?.model : null;
-    return { plate, model: live?.trim() || job?.replacementVehicleModel?.trim() || null };
+    // The job's model snapshot only describes the replacement the job names now.
+    const snapshot = plateKey(plate) === plateKey(job?.replacementVehicle) ? job?.replacementVehicleModel?.trim() : null;
+    return { plate, model: live?.trim() || snapshot || null };
   }
-  const plate = job?.vehicleNumber?.trim() || input.voucherVehicleNumber?.trim() || typedPlate || null;
+  const plate = handedOver || job?.vehicleNumber?.trim() || input.voucherVehicleNumber?.trim() || typedPlate || null;
   const fleetModel = plate ? input.fleet.get(plateKey(plate))?.model : null;
   return { plate, model: job?.vehicleModel?.trim() || fleetModel?.trim() || null };
 }
@@ -157,11 +168,12 @@ function sectionVehicle(
 export function platesFor(
   template: VoucherTemplate, voucherVehicleNumber: string | null, job: PrefillJob | null,
   typedPlates?: ReadonlyMap<string, string>,
+  signedPlates?: ReadonlyMap<string, string>,
 ): string[] {
   const out = new Set<string>();
   const primary = plateKey(job?.vehicleNumber || voucherVehicleNumber);
   if (primary) out.add(primary);
-  for (const p of typedPlates?.values() ?? []) if (plateKey(p)) out.add(plateKey(p));
+  for (const p of [...(typedPlates?.values() ?? []), ...(signedPlates?.values() ?? [])]) if (plateKey(p)) out.add(plateKey(p));
   const wantsReplacement = template.sections.some((s) => s.condition?.vehicle === 'REPLACEMENT');
   const replacement = plateKey(job?.replacementVehicle);
   if (wantsReplacement && replacement) out.add(replacement);

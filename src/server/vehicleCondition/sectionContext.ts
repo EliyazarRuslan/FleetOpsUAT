@@ -12,10 +12,10 @@ import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { listLatestReadings } from '@/server/vehicleReadings/latest';
 import { buildPrefill, platesFor, typedPlatesFor, type SectionPrefill } from './prefill';
-import { loadAgreements, loadFleetInfo, loadPrefillJob } from './prefillQueries';
+import { loadAgreements, loadFleetInfo, loadPrefillJob, loadSignedStagePlates } from './prefillQueries';
 
 type Pool = Parameters<typeof loadPrefillJob>[0] & Parameters<typeof callerJobAccess>[0];
-type VoucherRef = Pick<VehicleVoucherForm, 'jobId' | 'vehicleNumber'> & Partial<Pick<VehicleVoucherForm, 'formData'>>;
+type VoucherRef = Pick<VehicleVoucherForm, 'jobId' | 'vehicleNumber'> & Partial<Pick<VehicleVoucherForm, 'id' | 'formData'>>;
 
 export interface VoucherPrefillOptions {
   /** Visit (pair seq) for the readings lookup; null = latest. */
@@ -40,19 +40,21 @@ export async function loadVoucherPrefill(
   const ownJob = voucher.jobId ? (await callerJobAccess(pool, voucher.jobId, mobileUser)) === 'OK' : false;
   const jobId = ownJob ? voucher.jobId : null;
   const wantReadings = opts.withReadings ?? true;
-  const [job, readings] = await Promise.all([
+  const [job, readings, signedPlates] = await Promise.all([
     jobId ? loadPrefillJob(pool, jobId) : Promise.resolve(null),
     jobId && wantReadings ? listLatestReadings(pool, jobId, opts.visitSeq ?? null) : Promise.resolve([]),
+    // The caller owns this voucher (the routes check), so its signed stages are theirs to read.
+    voucher.id != null ? loadSignedStagePlates(pool, voucher.id) : Promise.resolve(new Map<string, string>()),
   ]);
   // A manual voucher started without a plate: the plate the CCR typed into the form.
   const typedPlates = typedPlatesFor(template, voucher.formData);
-  const plates = platesFor(template, voucher.vehicleNumber, job, typedPlates);
+  const plates = platesFor(template, voucher.vehicleNumber, job, typedPlates, signedPlates);
   // Agreement + customer email only for the caller's own job, never a manual or foreign voucher.
   const [fleet, agreements] = await Promise.all([
     loadFleetInfo(pool, plates),
     ownJob ? loadAgreements(pool, plates) : Promise.resolve(new Map()),
   ]);
-  const sections = buildPrefill({ template, voucherVehicleNumber: voucher.vehicleNumber, job, fleet, agreements, readings, typedPlates });
+  const sections = buildPrefill({ template, voucherVehicleNumber: voucher.vehicleNumber, job, fleet, agreements, readings, typedPlates, signedPlates });
   return { jobId, sections };
 }
 

@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { loadAgreements, loadFleetInfo, loadPrefillJob } from './prefillQueries';
+import { describe, expect, it, vi } from 'vitest';
+
+const m = vi.hoisted(() => ({ schema: vi.fn(async () => true) }));
+vi.mock('./schema', () => ({ hasVehicleConditionSchema: m.schema }));
+
+import { loadAgreements, loadFleetInfo, loadPrefillJob, loadSignedStagePlates } from './prefillQueries';
 
 function fakePool(rows: Record<string, unknown>[]) {
   const calls: { sql: string; inputs: Record<string, unknown> }[] = [];
@@ -51,6 +55,24 @@ describe('prefill queries', () => {
     const { pool, calls } = fakePool([]);
     expect((await loadFleetInfo(pool, [])).size).toBe(0);
     expect((await loadAgreements(pool, [])).size).toBe(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('loadSignedStagePlates maps the signed stages of one voucher by section', async () => {
+    const { pool, calls } = fakePool([
+      { section_key: 'repl-out', vehicle_number: ' GBL1234A ' },
+      { section_key: 'cust-in', vehicle_number: 'SNB4821K' },
+      { section_key: 'cust-out', vehicle_number: null },
+    ]);
+    expect([...(await loadSignedStagePlates(pool, 42))]).toEqual([['repl-out', 'GBL1234A'], ['cust-in', 'SNB4821K']]);
+    expect(calls[0].inputs).toEqual({ voucher_id: 42 });
+    expect(calls[0].sql).toContain('locked_at IS NOT NULL');
+  });
+
+  it('loadSignedStagePlates reads nothing before the condition schema exists', async () => {
+    m.schema.mockResolvedValueOnce(false);
+    const { pool, calls } = fakePool([{ section_key: 'repl-out', vehicle_number: 'GBL1234A' }]);
+    expect((await loadSignedStagePlates(pool, 42)).size).toBe(0);
     expect(calls).toHaveLength(0);
   });
 });

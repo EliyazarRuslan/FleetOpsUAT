@@ -77,13 +77,26 @@ export function registerBeforeSign(key: string, step: () => Promise<void>): () =
   };
 }
 
-/** Runs the section's pre-signature step; never throws (signing must not be blocked by GPS). */
+/** The pre-signature step could not save the stage's condition — the signature must wait; `message` is shown to the CCR. */
+export class SignBlockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SignBlockedError';
+  }
+}
+
+/**
+ * Runs the section's pre-signature step. Throws only {@link SignBlockedError}
+ * (the condition was not saved); anything else is logged and signing goes on —
+ * it must never be blocked by GPS.
+ */
 export async function runBeforeSign(key: string): Promise<void> {
   const step = beforeSign.get(key);
   if (!step) return;
   try {
     await step();
   } catch (err) {
+    if (err instanceof SignBlockedError) throw err;
     console.error('[vehicle-condition] pre-signature step failed', err);
   }
 }

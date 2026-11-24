@@ -12,7 +12,7 @@ import ConditionMarksEditor, { useConditionEditor } from './ConditionMarksEditor
 import ReadingsCard from './ReadingsCard';
 import { baselineSide, buildPayload, type ApiBaseline, type ApiMark, type StartState } from './conditionApi';
 import { useCarriedMarks } from './useCarriedMarks';
-import { clearConditionGate, gateKey, registerBeforeSign, setConditionGate } from './conditionGate';
+import { clearConditionGate, gateKey, registerBeforeSign, setConditionGate, SignBlockedError } from './conditionGate';
 import { computeGate, gpsPayload, walkaroundGateOf } from './gateModel';
 import type { Readings } from './readingsModel';
 import { saveReadingsConfirm } from './readingsConfirm';
@@ -116,7 +116,8 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
     if (readOnly) return undefined;
     return registerBeforeSign(key, async () => {
       const pos = await capture();
-      await flush({ ...payload, gps: gpsPayload(pos) });
+      const saved = await flush({ ...payload, gps: gpsPayload(pos) });
+      if (!saved.ok) throw new SignBlockedError(`Not signed yet — the vehicle condition for this stage could not be saved: ${saved.reason}`);
     });
   }, [capture, flush, key, payload, readOnly]);
 

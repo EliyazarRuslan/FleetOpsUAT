@@ -2,6 +2,7 @@
 // agreements), all on the read pool. Readings come from listLatestReadings.
 import { sql } from '@/lib/db';
 import { plateKey, type AgreementInfo, type FleetInfo, type PrefillJob } from './prefill';
+import { hasVehicleConditionSchema } from './schema';
 
 type Pool = { request: () => sql.Request };
 
@@ -25,6 +26,29 @@ export async function loadPrefillJob(pool: Pool, jobId: string): Promise<Prefill
     replacementVehicleModel: str(r.replacement_vehicle_model),
     userEmail: str(r.user_email),
   };
+}
+
+/**
+ * sectionKey → the plate each SIGNED (locked) stage of a voucher was saved
+ * with. Empty before the condition schema exists, or when nothing is signed.
+ */
+export async function loadSignedStagePlates(pool: Pool, voucherId: number): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!(await hasVehicleConditionSchema(pool))) return out;
+  const res = await pool
+    .request()
+    .input('voucher_id', sql.Int, voucherId)
+    .query<Record<string, unknown>>(`
+      SELECT c.section_key, c.vehicle_number
+      FROM fc_vehicle_conditions c
+      WHERE c.voucher_id = @voucher_id AND c.locked_at IS NOT NULL
+    `);
+  for (const r of res.recordset) {
+    const section = str(r.section_key);
+    const plate = str(r.vehicle_number);
+    if (section && plate) out.set(section, plate);
+  }
+  return out;
 }
 
 /** Bind up to a handful of plates as @p0..@pN (values parameterised; names are ours). */

@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MobileApiError } from '@/lib/mobile/client';
 import { saveConditionOrQueue } from '@/lib/offline/vehicleCondition';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import SectionCondition from './SectionCondition';
@@ -101,6 +102,16 @@ describe('vehicle condition in a voucher section', () => {
       gps: { status: 'OK', lat: 1.3521, lng: 103.8198, accuracyM: 12 },
       marks: [expect.objectContaining({ status: 'PRE_EXISTING', baselineMarkId: uuid(71) })],
     }));
+  });
+
+  it('before a signature: a condition save the server refuses stops the signature, with the reason', async () => {
+    renderClose();
+    vi.mocked(saveConditionOrQueue).mockRejectedValueOnce(new MobileApiError('No vehicle is known for this section', 422, 'NO_VEHICLE'));
+    await expect(runBeforeSign(gateKey('7', 'close'))).rejects.toThrow(
+      'Not signed yet — the vehicle condition for this stage could not be saved: No vehicle is known for this section',
+    );
+    // Once the save goes through, the same press signs.
+    await act(() => runBeforeSign(gateKey('7', 'close')));
   });
 
   it('locked: read-only, no gate, no confirm toggle', () => {

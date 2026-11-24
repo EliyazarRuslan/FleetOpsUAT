@@ -147,7 +147,44 @@ describe('buildPrefill', () => {
   });
 });
 
+describe('buildPrefill — the vehicle a stage takes back', () => {
+  const released: PrefillJob = { ...JOB, replacementVehicle: null, replacementVehicleModel: null };
+  const stage = (over: Partial<PrefillInput>, key: string) => buildPrefill(input(over)).find((s) => s.sectionKey === key);
+
+  it('uses the plate of the signed hand-over once the job has released the replacement', () => {
+    const signedPlates = new Map([['repl-out', 'GBL1234A']]);
+    expect(stage({ job: released, signedPlates }, 'repl-in')).toMatchObject({ vehicleNumber: 'GBL1234A', vehicleModel: 'Corolla Altis', diagramType: 'CAR' });
+    // The hand-over stage itself still follows the job.
+    expect(stage({ job: released, signedPlates }, 'repl-out')).toMatchObject({ vehicleNumber: null });
+  });
+
+  it('keeps the handed-over vehicle when the job names a different replacement now', () => {
+    const swapped: PrefillJob = { ...JOB, replacementVehicle: 'SWP9999Z', replacementVehicleModel: 'Another car' };
+    const back = stage({ job: swapped, signedPlates: new Map([['repl-out', 'GBL1234A']]) }, 'repl-in');
+    expect(back).toMatchObject({ vehicleNumber: 'GBL1234A', vehicleModel: 'Corolla Altis' });
+    // No fleet row for the plate: the job's snapshot describes the other vehicle, so no model at all.
+    const unknown = stage({ job: swapped, fleet: new Map(), signedPlates: new Map([['repl-out', 'GBL1234A']]) }, 'repl-in');
+    expect(unknown).toMatchObject({ vehicleNumber: 'GBL1234A', vehicleModel: null });
+  });
+
+  it('without a signed hand-over nothing changes', () => {
+    expect(stage({ job: released }, 'repl-in')).toMatchObject({ vehicleNumber: null });
+    expect(stage({ signedPlates: new Map([['cust-in', 'OTHER1A']]) }, 'repl-in')).toMatchObject({ vehicleNumber: 'GBL1234A' });
+  });
+
+  it('rental: Close is about the vehicle Open was signed for', () => {
+    const rental = getVoucherTemplate('rental-st-commercial');
+    const close = buildPrefill(input({ template: rental, job: null, voucherVehicleNumber: null, signedPlates: new Map([['open', 'SNB4821K']]) })).find((s) => s.sectionKey === 'close');
+    expect(close).toMatchObject({ vehicleNumber: 'SNB4821K', diagramType: 'VAN' });
+  });
+});
+
 describe('platesFor', () => {
+  it('looks up the plates of signed stages too', () => {
+    expect(platesFor(getVoucherTemplate('exchange-commercial'), null, { ...JOB, replacementVehicle: null }, undefined, new Map([['repl-out', ' gbl1234a ']])))
+      .toEqual(['SNB4821K', 'GBL1234A']);
+  });
+
   it('primary plus replacement only when a section needs it', () => {
     expect(platesFor(getVoucherTemplate('exchange-commercial'), null, JOB)).toEqual(['SNB4821K', 'GBL1234A']);
     expect(platesFor(getVoucherTemplate('rental-st-commercial'), null, JOB)).toEqual(['SNB4821K']);
