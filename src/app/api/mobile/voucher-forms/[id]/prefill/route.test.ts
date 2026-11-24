@@ -17,6 +17,7 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({ getVoucherFormWithOwner: 
 vi.mock('@/server/vehicleReadings/latest', () => ({ listLatestReadings: m.listLatestReadings }));
 vi.mock('@/server/vehicleCondition/prefillQueries', () => ({
   loadPrefillJob: m.loadPrefillJob, loadFleetInfo: m.loadFleetInfo, loadAgreements: m.loadAgreements,
+  loadSignedStagePlates: vi.fn(async () => new Map()),
 }));
 
 import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';

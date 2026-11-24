@@ -117,6 +117,7 @@ vi.mock('@/server/vehicleCondition/stamp', () => ({
 vi.mock('@/server/vehicleCondition/prefillQueries', () => ({
   loadPrefillJob: vi.fn(async (_p: unknown, jobId: string) => W.jobs[jobId] ?? null),
   loadFleetInfo: vi.fn(async () => new Map()),
+  loadSignedStagePlates: vi.fn(async () => new Map()),
   loadAgreements: vi.fn(async () => new Map([['SNB4821K', { agreementNo: 'AG-OWN-1', customerEmail: 'own.customer@cust.test' }]])),
 }));
 vi.mock('@/server/mobile/jobAssignment', () => ({
