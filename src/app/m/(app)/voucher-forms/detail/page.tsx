@@ -28,6 +28,7 @@ import { tabProgress, useVoucherTabs } from '../_components/voucherTabs';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
 import { findVoucherTemplate, visibleSignatureSlots } from '../_components/formHelpers';
 import VoucherGuide from '../_components/VoucherGuide';
+import VoidVoucher from '../_components/VoidVoucher';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
 import OldFormNotice from '../_components/OldFormNotice';
 import PreviewPdfButton from '../_components/PreviewPdfButton';
@@ -229,6 +230,16 @@ export default function VoucherFormEditorPage() {
         <IssuedCopy form={form} signatures={signatures} hold={issue.copyHold} />
 
         <Footnotes notes={template.screenFootnotes} />
+
+        {canVoid({ isDraft: draft.isDraft, signatures, form }) && (
+          <VoidVoucher
+            voucherId={form.id}
+            voucherNo={form.voucherNo}
+            beforeVoid={draft.flushNow}
+            // Back to where the voucher was opened from: the job (to start the right form) or the list.
+            onVoided={() => (form.jobId ? router.back() : router.push('/m/voucher-forms'))}
+          />
+        )}
       </div>
 
       <VoucherEditorFooter
@@ -255,6 +266,11 @@ export default function VoucherFormEditorPage() {
       )}
     </div>
   );
+}
+
+/** A voucher started by mistake can be voided while nothing on it is signed (signatures still syncing count). */
+function canVoid({ isDraft, signatures, form }: { isDraft: boolean; signatures: VoucherSignature[]; form: VehicleVoucherForm }): boolean {
+  return isDraft && signatures.length === 0 && !form.pdfUrl;
 }
 
 /** "Check-in · Customer’s car arrives for service" — the hand-over a signature confirms. */

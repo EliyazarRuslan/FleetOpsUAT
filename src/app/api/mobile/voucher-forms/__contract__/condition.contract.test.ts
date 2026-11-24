@@ -53,6 +53,7 @@ vi.mock('@/server/vehicleVoucherForms/store', () => {
     createVoucherForm: vi.fn(async (input: { jobId: string | null; vehicleNumber: string | null }) =>
       ({ id: 99, status: 'DRAFT', jobId: input.jobId, vehicleNumber: input.vehicleNumber })),
     finalizeVoucher: vi.fn(async (id: number, pdfUrl: string) => ({ ...owned(id)!.form, status: 'SIGNED', pdfUrl })),
+    voidUnsignedDraft: vi.fn(async (id: number) => ({ ...owned(id)!.form, status: 'VOID' })),
     updateVoucherFormDataGuarded: vi.fn(async (id: number, formData: Record<string, unknown>, mode: string) => {
       const v = owned(id)!;
       if (v.form.status !== 'DRAFT') return { status: 'not-draft' };
@@ -152,6 +153,7 @@ import * as prefill from '../[id]/prefill/route';
 import * as sign from '../[id]/sign/route';
 import * as generate from '../[id]/generate/route';
 import * as send from '../[id]/send/route';
+import * as voidRoute from '../[id]/void/route';
 import * as pdf from '../[id]/pdf/route';
 import * as preview from '../[id]/preview/route';
 import * as photos from '../../photos/route';
@@ -214,6 +216,9 @@ const ROUTES: Route[] = [
   { file: 'voucher-forms/[id]/send/route.ts', method: 'POST', handler: send.POST as Handler, url: (id) => `${V}/${id}/send`, gated: false,
     ok: { id: '43', body: { to: ['c@cust.test'] }, status: 200 }, foreign: { id: '77', body: { to: ['c@cust.test'] } },
     locked: { id: '42', body: { to: ['c@cust.test'] }, code: 'NOT_SIGNED' }, bad: { id: '43', body: { to: ['not-an-email'] } } },
+  { file: 'voucher-forms/[id]/void/route.ts', method: 'POST', handler: voidRoute.POST as Handler, url: (id) => `${V}/${id}/void`, gated: false,
+    ok: { id: '44', body: { reason: 'Wrong form' }, status: 200 }, foreign: { id: '77', body: { reason: 'Wrong form' } },
+    locked: { id: '42', body: { reason: 'Wrong form' }, code: 'VOUCHER_SIGNED' }, bad: { id: '44', body: {} } },
   { file: 'voucher-forms/[id]/preview/route.ts', method: 'GET', handler: preview.GET as Handler, url: (id) => `${V}/${id}/preview`, gated: false,
     ok: { id: '42', status: 200 }, foreign: { id: '77' }, locked: { id: '43', code: 'VOUCHER_LOCKED' }, bad: { id: 'abc' } },
   { file: 'voucher-forms/[id]/pdf/route.ts', method: 'GET', handler: pdf.GET as Handler, url: (id) => `${V}/${id}/pdf`, gated: false,

@@ -196,18 +196,25 @@ export async function setInterimPdf(
   return row ? mapRow(row) : null;
 }
 
-/** Null when the voucher is missing or already VOID. */
-export async function voidVoucher(id: number): Promise<VehicleVoucherForm | null> {
+/**
+ * Void a DRAFT that nothing was signed on. Guarded by the stored `signatures`
+ * text the caller read (as {@link setInterimPdf} is): a signature landing
+ * meanwhile changes it and the void finds no row. Null when the voucher is
+ * missing, no longer a draft, already issued, or was signed in between.
+ */
+export async function voidUnsignedDraft(id: number, signaturesText: string | null): Promise<VehicleVoucherForm | null> {
   const pool = await getPool();
   const result = await pool
     .request()
     .input('id', sql.Int, id)
+    .input('signatures', sql.NVarChar(sql.MAX), signaturesText)
     .query<VoucherRow>(`
       ${RETURNING.declare}
       UPDATE fc_vehicle_voucher_forms
       SET status = 'VOID', updated_at = GETDATE()
       ${RETURNING.output}
-      WHERE id = @id AND status <> 'VOID';
+      WHERE id = @id AND status = 'DRAFT' AND pdf_url IS NULL
+        AND (signatures = @signatures OR (signatures IS NULL AND @signatures IS NULL));
       ${RETURNING.select}
     `);
 
