@@ -306,3 +306,33 @@ describe('never share a PDF missing a stage the customer signed', () => {
     expect(within(sheet).getByRole('button', { name: 'Email' })).toBeInTheDocument();
   });
 });
+
+describe('signatures sit under their own stage', () => {
+  const idsInOrder = (container: HTMLElement) =>
+    [...container.querySelectorAll('section[id^="voucher-section-"], [data-slot]')].map((el) => el.id.replace('voucher-section-', '') || `sign:${el.getAttribute('data-slot')}`);
+
+  it('exchange form: each signature follows its form, before the next form starts (the other vehicle tab keeps its own)', async () => {
+    setForm(voucher({ voucherType: 'exchange-passenger', formData: {}, signatures: [sig('cust-in-customer')] }));
+    const { container } = renderPage();
+    await screen.findAllByRole('button', { name: 'Confirm signature' });
+    expect(idsInOrder(container)).toEqual([
+      'details',
+      'cust-in', 'sign:cust-in-customer',
+      'cust-out', 'sign:cust-out-customer',
+      'repl-out', 'repl-in',
+    ]);
+    fireEvent.click(screen.getByRole('tab', { name: /Replacement vehicle/ }));
+    expect(idsInOrder(container)).toEqual([
+      'details', 'cust-in', 'cust-out',
+      'repl-out', 'sign:repl-out-customer',
+      'repl-in', 'sign:repl-in-customer',
+    ]);
+  });
+
+  it('rental: the Open signature sits between Open and Close while Open is being signed', async () => {
+    setForm(voucher());
+    const { container } = renderPage();
+    await screen.findByRole('button', { name: 'Confirm signature' });
+    expect(idsInOrder(container)).toEqual(['details', 'open', 'sign:open-hirer', 'close']);
+  });
+});

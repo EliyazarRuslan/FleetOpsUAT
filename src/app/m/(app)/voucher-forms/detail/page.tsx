@@ -21,7 +21,7 @@ import { useVoucherConditions } from '../_components/condition/useVoucherConditi
 import { gateKey, PENDING_GATE, runBeforeSign, useConditionGates, type ConditionGate } from '../_components/condition/conditionGate';
 import VoucherSectionCard from '../_components/VoucherSectionCard';
 import VoucherMasthead from '../_components/VoucherMasthead';
-import { sectionStage } from '../_components/voucherLegs';
+import { sectionStage, signatureAnchors } from '../_components/voucherLegs';
 import VoucherEditorHeader from '../_components/VoucherEditorHeader';
 import VehicleTabBar from '../_components/VehicleTabBar';
 import { tabProgress, useVoucherTabs } from '../_components/voucherTabs';
@@ -133,6 +133,7 @@ export default function VoucherFormEditorPage() {
   const view = { ...form, signatures };
   const gate = signatureView(template, signatures);
   const missing = missingSignatures(template, signatures);
+  const anchors = signatureAnchors(template);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
@@ -176,7 +177,7 @@ export default function VoucherFormEditorPage() {
               />
             )}
             {/* A section on the other tab stays mounted — its unsaved marks and signing gate live in it. */}
-            <div className={tabs.isHidden(section.key) ? 'hidden' : 'contents'}>
+            <div className={tabs.isHidden(section.key) ? 'hidden' : 'space-y-3'}>
               <VoucherSectionCard
                 hideGroup={tabs.active !== null}
                 template={template}
@@ -211,35 +212,35 @@ export default function VoucherFormEditorPage() {
                 }
               />
             </div>
+            {/* Each stage is signed right under its own form, before the next one starts. */}
+            <VoucherSignatures
+              slots={gate.slots.filter((entry) => anchors.get(entry.sectionKey) === section.key && !tabs.isHidden(entry.sectionKey))}
+              stageFor={(sectionKey) => signatureStage(template, sectionKey)}
+              signatureBySlot={gate.signatureBySlot}
+              pendingSlots={sync.pendingSlots}
+              staffName={user?.fullName ?? ''}
+              disabled={readOnly}
+              gateFor={signGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly, data: draft.formData, editing: !readOnly, now: openedAt })}
+              preview={readOnly ? undefined : () => (
+                <PreviewPdfButton
+                  voucherId={form.id}
+                  voucherNo={form.voucherNo}
+                  beforeFetch={draft.flushNow}
+                  // The server's answers are older than the screen's until the save lands — no preview of them.
+                  disabled={draft.savedOffline || Boolean(draft.saveError)}
+                  disabledReason={draft.savedOffline ? PREVIEW_OFFLINE_MESSAGE : undefined}
+                />
+              )}
+              onConfirm={async (entry, name, blob) => {
+                // Save first, so the server's stage check sees every answer on screen.
+                await draft.flushNow();
+                await runBeforeSign(gateKey(voucherId, entry.sectionKey));
+                const scope = template.id === PREOPEN_VOUCHER_TYPE ? bodyworkConditionIds(conditions, voucherId) : undefined;
+                await issue.sign(entry, name, blob, scope);
+              }}
+            />
           </Fragment>
         ))}
-
-        <VoucherSignatures
-          slots={gate.slots.filter((entry) => !tabs.isHidden(entry.sectionKey))}
-          stageFor={(sectionKey) => signatureStage(template, sectionKey)}
-          signatureBySlot={gate.signatureBySlot}
-          pendingSlots={sync.pendingSlots}
-          staffName={user?.fullName ?? ''}
-          disabled={readOnly}
-          gateFor={signGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly, data: draft.formData, editing: !readOnly, now: openedAt })}
-          preview={readOnly ? undefined : () => (
-            <PreviewPdfButton
-              voucherId={form.id}
-              voucherNo={form.voucherNo}
-              beforeFetch={draft.flushNow}
-              // The server's answers are older than the screen's until the save lands — no preview of them.
-              disabled={draft.savedOffline || Boolean(draft.saveError)}
-              disabledReason={draft.savedOffline ? PREVIEW_OFFLINE_MESSAGE : undefined}
-            />
-          )}
-          onConfirm={async (entry, name, blob) => {
-            // Save first, so the server's stage check sees every answer on screen.
-            await draft.flushNow();
-            await runBeforeSign(gateKey(voucherId, entry.sectionKey));
-            const scope = template.id === PREOPEN_VOUCHER_TYPE ? bodyworkConditionIds(conditions, voucherId) : undefined;
-            await issue.sign(entry, name, blob, scope);
-          }}
-        />
 
         <IssuedCopy form={form} signatures={signatures} hold={issue.copyHold} />
 
