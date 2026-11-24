@@ -50,7 +50,7 @@ function GateNote({ sectionKey, gate }: { sectionKey: string; gate: ConditionGat
   );
 }
 
-/** The active leg's signature slots, or nothing when none are due. */
+/** The signature slots that follow one section of the voucher, or nothing when none are due there. */
 export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots, staffName, disabled, gateFor, preview, stageFor, onConfirm }: VoucherSignaturesProps) {
   if (slots.length === 0) return null;
   const noted = new Set<string>();
@@ -59,12 +59,14 @@ export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots
     <section className="animate-voucher-rise space-y-3 pt-2 csp-static-5448df3625c5">
       <div className="flex items-center gap-3">
         <h2 className="m-0 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-accessible)]">
-          Signatures
+          {slots.length === 1 ? 'Signature' : 'Signatures'}
         </h2>
         <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
-        <span className="text-mobile-label tabular-nums text-neutral-600">
-          {[...signatureBySlot.keys()].filter((k) => slots.some((s) => s.slot.key === k)).length}/{slots.length} signed
-        </span>
+        {slots.length > 1 && (
+          <span className="text-mobile-label tabular-nums text-neutral-600">
+            {slots.filter((s) => signatureBySlot.has(s.slot.key)).length}/{slots.length} signed
+          </span>
+        )}
       </div>
 
       {slots.map((entry) => {

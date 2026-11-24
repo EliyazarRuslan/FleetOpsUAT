@@ -48,6 +48,21 @@ export function sectionStage(
 /** How a stage is named to the user — shared with the server's sign / issue messages. */
 export { stageLabel } from '@/lib/vehicleVouchers/stages';
 
+/**
+ * Where each stage's signatures sit on screen, as stage section key → the
+ * section they follow: the stage's own section, or the last unsigned section
+ * after it (the pre-open check signs once, under its whole checklist).
+ */
+export function signatureAnchors(template: VoucherTemplate): Map<string, string> {
+  const anchors = new Map<string, string>();
+  let stage: string | null = null;
+  for (const section of template.sections) {
+    if (section.signatures.length > 0) stage = section.key;
+    if (stage) anchors.set(stage, section.key);
+  }
+  return anchors;
+}
+
 /** DOM id of a section's card — the header rail scrolls to it. */
 export function sectionAnchorId(sectionKey: string): string {
   return `voucher-section-${sectionKey}`;

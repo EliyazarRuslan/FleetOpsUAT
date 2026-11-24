@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
-import { activeSectionKey, allOkPatch, headerFacts, okAnswer, plateOf, sectionStage, stageLabel, templateProgress } from './voucherLegs';
+import { activeSectionKey, allOkPatch, headerFacts, okAnswer, plateOf, sectionStage, signatureAnchors, stageLabel, templateProgress } from './voucherLegs';
 
 const rental: VoucherTemplate = {
   id: 'rental-st-commercial', title: 'ST Rental', shortTitle: 'ST Rental', category: 'RENTAL', vehicleClass: 'COMMERCIAL',
@@ -135,5 +135,23 @@ describe('plateOf / activeSectionKey', () => {
   });
   it('non-rental templates have no active leg', () => {
     expect(activeSectionKey({ ...rental, category: 'EXCHANGE', legs: 'independent' }, [])).toBeNull();
+  });
+});
+
+describe('signatureAnchors', () => {
+  it('puts each stage of the exchange form under its own section', () => {
+    expect([...signatureAnchors(getVoucherTemplate('exchange-passenger'))]).toEqual([
+      ['cust-in', 'cust-in'], ['cust-out', 'cust-out'], ['repl-out', 'repl-out'], ['repl-in', 'repl-in'],
+    ]);
+  });
+
+  it('puts Open and Close of a rental under their own sections', () => {
+    expect([...signatureAnchors(getVoucherTemplate('rental-lt-commercial'))]).toEqual([['open', 'open'], ['close', 'close']]);
+  });
+
+  it('keeps a sign-off after the unsigned sections that follow it (a checklist signed once, at the end)', () => {
+    const [details, open] = getVoucherTemplate('rental-st-passenger').sections;
+    const checklist: VoucherTemplate = { ...rental, sections: [open, { ...details, key: 'tyres' }, { ...details, key: 'kit' }] };
+    expect([...signatureAnchors(checklist)]).toEqual([['open', 'kit']]);
   });
 });
