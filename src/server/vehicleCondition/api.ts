@@ -107,6 +107,11 @@ export async function baselineFor(
   const baseline = await findBaseline({
     vehicleNumber,
     ...(spec.baselineFrom ? { sameVoucher: { voucherId, sectionKey: spec.baselineFrom } } : {}),
+    // A replacement is handed over and returned on this one form (exchange), so its return
+    // compares only with this voucher's hand-over — never, before that is signed, with the
+    // car's record on another voucher (VF-000035 carried VF-000025's marks). A rental close
+    // (the customer's own car) may be on another voucher than its open: it keeps the fall back.
+    ...(spec.baselineFrom && spec.vehicle === 'REPLACEMENT' ? { sameVoucherOnly: true } : {}),
   });
   if (!baseline) return null;
   return baseline.voucherId === voucherId || access.callerOnJob ? baseline : limitedBaseline(baseline);

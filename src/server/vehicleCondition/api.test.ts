@@ -71,6 +71,30 @@ describe('baselineFor — cross-voucher access (spec §7, review M2)', () => {
   });
 });
 
+describe('baselineFor — exchange replacement returned: its own voucher’s hand-over only', () => {
+  const REPL_IN = { role: 'CHECK_IN', vehicle: 'REPLACEMENT', baselineFrom: 'repl-out' } as never;
+
+  it('asks for this voucher’s hand-over only — never the replacement’s record on another voucher', async () => {
+    m.findBaseline.mockResolvedValue(null);
+    expect(await baselineFor(REPL_IN, 35, 'SMD6240J', { callerOnJob: true })).toBeNull();
+    expect(m.findBaseline).toHaveBeenCalledWith({
+      vehicleNumber: 'SMD6240J', sameVoucher: { voucherId: 35, sectionKey: 'repl-out' }, sameVoucherOnly: true,
+    });
+  });
+
+  it('a rental close keeps the fall back to the plate’s latest check-out (its open may be on another voucher)', async () => {
+    m.findBaseline.mockResolvedValue(null);
+    await baselineFor({ role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' } as never, 42, 'SNB1', { callerOnJob: true });
+    expect(m.findBaseline).toHaveBeenCalledWith({ vehicleNumber: 'SNB1', sameVoucher: { voucherId: 42, sectionKey: 'open' } });
+  });
+
+  it('the customer’s car coming in (no section named) still compares with its latest check-out anywhere', async () => {
+    m.findBaseline.mockResolvedValue(null);
+    await baselineFor({ role: 'CHECK_IN', vehicle: 'PRIMARY' } as never, 35, 'SPK8716T', { callerOnJob: true });
+    expect(m.findBaseline).toHaveBeenCalledWith({ vehicleNumber: 'SPK8716T' });
+  });
+});
+
 describe('baselineFor — a check-out that carries an earlier section of its own voucher (exchange: customer car out)', () => {
   const CAR_OUT = { role: 'CHECK_OUT', vehicle: 'PRIMARY', carryFrom: 'cust-in' } as never;
 
