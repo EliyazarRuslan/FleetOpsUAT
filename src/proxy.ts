@@ -89,13 +89,19 @@ function isPublicPath(pathname: string): boolean {
   return false;
 }
 
+/** Same-origin camera + location (mobile condition check); microphone and payment stay off. */
+export const PERMISSIONS_POLICY = 'camera=(self), microphone=(), geolocation=(self), payment=()';
+
 function addSecurityHeaders(response: NextResponse, nonce: string): void {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // Camera and location for our own pages only: the mobile condition check records
+  // GPS and the in-app camera takes photos. `()` switched them off for every page,
+  // so the browser refused before asking (every condition saved as GPS DENIED).
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), payment=()',
+    PERMISSIONS_POLICY,
   );
 
   const isDev = process.env.NODE_ENV !== 'production';

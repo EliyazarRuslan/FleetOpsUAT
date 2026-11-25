@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 // The proxy only needs verifyToken; keep mssql / db out of this test.
 vi.mock('@/lib/auth', () => ({ verifyToken: vi.fn(async () => null) }));
 
-import { proxy } from './proxy';
+import { PERMISSIONS_POLICY, proxy } from './proxy';
 
 const PUBLIC_HOST = 'fleetops-m.goldbell.com.sg';
 
@@ -61,6 +61,15 @@ describe('proxy — public mobile host gating', () => {
   it('still emits security headers on a public-host 404', async () => {
     const res = await proxy(get('/settings', viaProxy));
     expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+  });
+
+  it('lets our own pages use location and the camera (condition GPS, in-app camera); microphone and payment stay off', async () => {
+    const res = await proxy(get('/m', viaProxy));
+    expect(res.headers.get('Permissions-Policy')).toBe(PERMISSIONS_POLICY);
+    expect(PERMISSIONS_POLICY).toContain('geolocation=(self)');
+    expect(PERMISSIONS_POLICY).toContain('camera=(self)');
+    expect(PERMISSIONS_POLICY).toContain('microphone=()');
+    expect(PERMISSIONS_POLICY).toContain('payment=()');
   });
 
   it('leaves LAN hosts alone (dashboard still bounces to /login)', async () => {
