@@ -223,6 +223,12 @@ export interface VehicleVoucherForm {
   /** Signed legs (sectionKey → ISO lockedAt) — their fields are read-only.
    *  Empty until the vehicle-condition migration adds the column. */
   sectionLocks?: Record<string, string>;
+  /**
+   * Derived by the server, never stored: the voucher's job says no replacement
+   * vehicle (replacement decision None), so an exchange form leaves out its
+   * replacement stages (voucherTemplateOf). Absent = the form as it is.
+   */
+  noReplacement?: boolean;
   /** Customer copy last emailed (ISO) and to whom — owner/staff only. */
   sentAt?: string | null;
   sentTo?: string[];

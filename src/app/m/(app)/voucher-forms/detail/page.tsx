@@ -27,6 +27,7 @@ import VehicleTabBar from '../_components/VehicleTabBar';
 import { tabProgress, useVoucherTabs } from '../_components/voucherTabs';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
 import { findVoucherTemplate, visibleSignatureSlots } from '../_components/formHelpers';
+import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import VoucherGuide from '../_components/VoucherGuide';
 import VoidVoucher from '../_components/VoidVoucher';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
@@ -75,7 +76,8 @@ export default function VoucherFormEditorPage() {
   });
 
   const sync = useVoucherSync(form, voucherId, refetch);
-  const template = form ? findVoucherTemplate(form.voucherType) : null;
+  // A job with no replacement vehicle leaves the exchange form's replacement stages out.
+  const template = form ? voucherTemplateOf(findVoucherTemplate(form.voucherType), form) : null;
   // Signatures still syncing count as signed for staging, gating and locks.
   const signatures = sync.signatures;
   const signedLegs = signedLegsOf(template, form, signatures);

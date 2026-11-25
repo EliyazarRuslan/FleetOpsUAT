@@ -329,6 +329,14 @@ describe('signatures sit under their own stage', () => {
     ]);
   });
 
+  it('exchange, job with no replacement vehicle: only the customer car — no Form 2, no vehicle tabs, no replacement signatures', async () => {
+    setForm(voucher({ voucherType: 'exchange-commercial', formData: {}, signatures: [sig('cust-in-customer')], noReplacement: true }));
+    const { container } = renderPage();
+    await screen.findAllByRole('button', { name: 'Confirm signature' });
+    expect(idsInOrder(container)).toEqual(['details', 'cust-in', 'sign:cust-in-customer', 'cust-out', 'sign:cust-out-customer']);
+    expect(screen.queryByRole('tab', { name: /Replacement vehicle/ })).not.toBeInTheDocument();
+  });
+
   it('rental: the Open signature sits between Open and Close while Open is being signed', async () => {
     setForm(voucher());
     const { container } = renderPage();

@@ -7,6 +7,7 @@ import { safeLine } from '@/server/pdf/houseStyle';
 import {
   DRAFT_WATERMARK, PENDING_STAGE_TEXT, renderVoucherPdf, type RenderVoucherOptions, type VoucherPdfConditions,
 } from './pdf';
+import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import { IN_ID, OUT_ID, condition } from './__fixtures__/condition';
 import { extractPdfPages, extractPdfShapes, extractPdfText, type PdfStroke, type PdfTextRun } from './__fixtures__/pdfText';
 
@@ -368,5 +369,17 @@ describe('photo block captions', () => {
     });
     expect(text.toLowerCase()).toContain('job photos');
     expect(text).toContain('REPLACEMENT VEHICLE DASHBOARD');
+  });
+});
+
+describe('exchange whose job has no replacement vehicle', () => {
+  it('prints Form 1 and the photos, no Form 2 and nothing pending', async () => {
+    const form = formFor('exchange-commercial', {}, ['cust-in-customer', 'cust-out-customer']);
+    const template = voucherTemplateOf(getVoucherTemplate(form.voucherType), { noReplacement: true });
+    const text = (await extractPdfText(await renderVoucherPdf(form, template, async () => PNG_1PX))).replace(/\s+/g, ' ');
+    expect(text).toContain(norm('Form 1 · Customer vehicle'));
+    expect(text).not.toContain('Form 2');
+    expect(text.toLowerCase()).not.toContain('replacement returned');
+    expect(text).not.toContain(norm(PENDING_STAGE_TEXT));
   });
 });

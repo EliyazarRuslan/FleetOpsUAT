@@ -4,6 +4,7 @@ import { getVoucherFormForCaller, voucherCallerOf } from '@/server/vehicleVouche
 import { checkRateLimit } from '@/lib/rate-limit';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
+import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { jobDashboardPhotosFor, jobPhotosFor, SIGNATURE_MISMATCH_MESSAGE } from '@/server/vehicleVoucherForms/issue';
@@ -45,7 +46,7 @@ export async function GET(
     if (form.status !== 'DRAFT') {
       return fail('Voucher cannot be previewed', 409, { code: 'VOUCHER_LOCKED' });
     }
-    const template = findTemplate(form.voucherType);
+    const template = voucherTemplateOf(findTemplate(form.voucherType), form);
     if (!template) return formRetiredResponse();
 
     const limit = await checkRateLimit(`voucher-preview:${mobileUser.id}`, PREVIEW_LIMIT);

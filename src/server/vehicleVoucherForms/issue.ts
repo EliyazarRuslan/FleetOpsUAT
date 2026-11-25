@@ -254,7 +254,7 @@ async function issueOnce(args: IssueVoucherArgs, mayRetry: boolean): Promise<Iss
 
   const pending = pendingStageKeys(template, form.signatures);
   const final = pending.length === 0;
-  const relativeKey = `voucher-forms/${form.id}/${issueFileName(form.id, form.signatures)}`;
+  const relativeKey = `voucher-forms/${form.id}/${issueFileName(form.id, form.signatures, { final })}`;
   const appUrl = `/uploads/${relativeKey}`;
   if (!final && form.pdfUrl === appUrl) {
     // Replay of an issue that already landed; re-attaching is a no-op unless

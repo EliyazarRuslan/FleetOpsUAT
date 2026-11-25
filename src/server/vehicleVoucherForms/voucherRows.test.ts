@@ -23,6 +23,33 @@ describe('customer copy stamp on the voucher DTO', () => {
   });
 });
 
+describe('a job with no replacement vehicle (exchange)', () => {
+  const sig = (slotKey: string) => ({ slotKey, name: 'Tim', url: `/uploads/${slotKey}.png`, signedAt: '2026-11-25T02:00:00Z' });
+  const exchange = (signatures: object[], decision: string | null, status = 'DRAFT') => {
+    const sigs = signatures as ReturnType<typeof sig>[];
+    return mapRow({
+      ...row, voucher_type: 'exchange-commercial', status, job_id: 'job-1', signatures: JSON.stringify(sigs),
+      pdf_url: issuedPdfUrlFor(42, sigs), job_replacement_decision: decision,
+    });
+  };
+
+  it('carries the job’s None decision as noReplacement; nothing for any other decision', () => {
+    expect(exchange([], 'NONE').noReplacement).toBe(true);
+    expect(exchange([], 'NEEDED')).not.toHaveProperty('noReplacement');
+    expect(exchange([], null)).not.toHaveProperty('noReplacement');
+    expect(mapRow(row)).not.toHaveProperty('noReplacement');
+  });
+
+  it('both customer stages signed on the interim PDF: not current — the phone offers the final issue (VF-000037)', () => {
+    const both = [sig('cust-in-customer'), sig('cust-out-customer')];
+    expect(exchange(both, 'NONE').pdfCurrent).toBe(false);
+    // With a replacement the form still waits for its replacement stages: the interim PDF is current.
+    expect(exchange(both, null).pdfCurrent).toBe(true);
+    // One customer stage signed: still waiting, the interim PDF is current.
+    expect(exchange([sig('cust-in-customer')], 'NONE').pdfCurrent).toBe(true);
+  });
+});
+
 describe('parseSignatures — sign-time hash (M1)', () => {
   it('keeps a well-formed sha256 and drops a malformed one', () => {
     const good = 'b'.repeat(64);
