@@ -172,7 +172,8 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
   const CLOSE = sig('close-hirer', '2026-11-18T09:00:00.000Z');
   const rental = { ...form, voucherType: 'rental-st-passenger', jobId: 'job-1', signatures: [OPEN] };
   const openUrl = `/uploads/voucher-forms/7/${issueFileName(7, [OPEN])}`;
-  const bothUrl = `/uploads/voucher-forms/7/${issueFileName(7, [OPEN, CLOSE])}`;
+  // The final PDF is named apart from an interim one of the same signatures.
+  const bothUrl = `/uploads/voucher-forms/7/${issueFileName(7, [OPEN, CLOSE], { final: true })}`;
   const send = (body: unknown) => POST(
     new NextRequest('http://x/api/mobile/voucher-forms/7/generate', { method: 'POST', body: JSON.stringify(body) }),
     { params: Promise.resolve({ id: '7' }) },
@@ -377,6 +378,22 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(res.status).toBe(200);
     expect((await res.json()).data).toMatchObject({ pdfUrl: bothUrl, final: true });
     expect(m.attach).not.toHaveBeenCalled();
+  });
+
+  it('exchange, job with no replacement vehicle: both customer stages signed finalise it on a final PDF without Form 2 (VF-000037)', async () => {
+    const CIN = sig('cust-in-customer', '2026-11-25T02:00:00.000Z');
+    const COUT = sig('cust-out-customer', '2026-11-25T03:00:00.000Z');
+    const interimUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN, COUT])}`;
+    const finalUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN, COUT], { final: true })}`;
+    const noRepl = { ...form, voucherType: 'exchange-commercial', jobId: 'job-1', signatures: [CIN, COUT], pdfUrl: interimUrl, noReplacement: true };
+    as(noRepl);
+    m.finalize.mockImplementation(async (_id: number, pdfUrl: string) => ({ ...noRepl, status: 'SIGNED', pdfUrl }));
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({ pdfUrl: finalUrl, final: true });
+    expect(finalUrl).not.toBe(interimUrl);
+    expect(m.finalize).toHaveBeenCalledWith(7, finalUrl);
+    expect((m.render.mock.calls[0][1] as { sections: { key: string }[] }).sections.map((x) => x.key)).toEqual(['details', 'cust-in', 'cust-out']);
   });
 
   describe('two interim issues racing (guarded on the signatures the PDF was issued for)', () => {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getVoucherFormForCaller, voucherCallerOf } from '@/server/vehicleVoucherForms/access';
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
+import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import { generateVoucherSchema, parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { issueVoucher } from '@/server/vehicleVoucherForms/issue';
 import { preopenQcEnabled } from '@/lib/preopen/flag';
@@ -78,7 +79,7 @@ export async function POST(
 
     const outcome = await issueVoucher({
       form: found.form,
-      template: findTemplate(found.form.voucherType),
+      template: voucherTemplateOf(findTemplate(found.form.voucherType), found.form),
       mobileUserId: mobileUser.id,
       caller: voucherCallerOf(mobileUser),
       awaitSignatures: body.data.awaitSignatures === true,

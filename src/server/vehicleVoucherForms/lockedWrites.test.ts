@@ -373,7 +373,7 @@ describe('trigger safety', () => {
     const writes = m.calls.filter((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'));
     expect(writes).toHaveLength(4);
     for (const w of writes) {
-      expect(w.sql).toMatch(/DECLARE @out TABLE[\s\S]*OUTPUT INSERTED\.id INTO @out[\s\S]*SELECT v\.\* FROM fc_vehicle_voucher_forms v INNER JOIN @out/);
+      expect(w.sql).toMatch(/DECLARE @out TABLE[\s\S]*OUTPUT INSERTED\.id INTO @out[\s\S]*SELECT v\.\*, [^;]*job_replacement_decision FROM fc_vehicle_voucher_forms v INNER JOIN @out/);
       expect(w.sql).not.toMatch(/OUTPUT INSERTED\.\*|OUTPUT INSERTED\.[a-z_]+,/);
     }
   });

@@ -6,6 +6,7 @@ import { getMailerStatus, MAX_ATTACHMENT_BYTES, MailAttachmentTooLarge } from '@
 import { checkRateLimit } from '@/lib/rate-limit';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
+import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { sendVoucherCopy } from '@/server/vehicleVoucherForms/sendCopy';
@@ -58,7 +59,7 @@ export async function POST(
     // A draft's PDF must be the one issued for the signatures it holds now —
     // else the email would describe stages the attachment shows as pending.
     if (draftPdfIsBehind(form)) return fail(PDF_OUT_OF_DATE.message, 409, PDF_OUT_OF_DATE.code);
-    const template = findTemplate(form.voucherType);
+    const template = voucherTemplateOf(findTemplate(form.voucherType), form);
     if (!template) return formRetiredResponse();
 
     const limit = await checkRateLimit(`voucher-send:${mobileUser.id}`, SEND_LIMIT);

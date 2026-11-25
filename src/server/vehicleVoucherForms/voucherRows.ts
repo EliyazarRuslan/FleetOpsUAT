@@ -8,6 +8,8 @@
  */
 import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import { isPreopenTemplateId, lookupTemplate } from '@/lib/vehicleVouchers/catalog';
+import { isNoReplacementDecision, voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
+import { pendingSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { findVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import {
   voucherNoFromId,
@@ -32,10 +34,17 @@ export const SELECT_COLUMNS = '*';
  *   `${declare} UPDATE … ${output} WHERE …; ${select}`
  * The SELECT is the batch's only result set, so `recordset` is the row.
  */
+/**
+ * The voucher's job replacement decision, read with the row (alias `v`) so
+ * every returned voucher knows whether it leaves out the replacement stages.
+ */
+export const JOB_REPLACEMENT_COLUMN =
+  '(SELECT TOP 1 j.replacement_decision FROM fc_detailing_jobs j WHERE j.id = v.job_id) AS job_replacement_decision';
+
 export const RETURNING = {
   declare: 'DECLARE @out TABLE (id INT NOT NULL);',
   output: 'OUTPUT INSERTED.id INTO @out (id)',
-  select: 'SELECT v.* FROM fc_vehicle_voucher_forms v INNER JOIN @out o ON o.id = v.id;',
+  select: `SELECT v.*, ${JOB_REPLACEMENT_COLUMN} FROM fc_vehicle_voucher_forms v INNER JOIN @out o ON o.id = v.id;`,
 } as const;
 
 export interface VoucherRow {
@@ -58,6 +67,8 @@ export interface VoucherRow {
   /** Customer copy stamp (vehicle-condition migration). */
   sent_at?: Date | string | null;
   sent_to?: string | null;
+  /** The job's replacement decision (JOB_REPLACEMENT_COLUMN), when the statement reads it. */
+  job_replacement_decision?: string | null;
 }
 
 /** "a@x.sg, b@y.sg" → ["a@x.sg", "b@y.sg"]; anything else → []. */
@@ -158,7 +169,23 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
     sentAt: toIso(row.sent_at ?? null),
     sentTo: parseSentTo(row.sent_to),
   };
-  return { ...form, pdfCurrent: pdfIsCurrent(form) };
+  const noReplacement = isNoReplacementDecision(row.job_replacement_decision);
+  return {
+    ...form,
+    pdfCurrent: pdfIsCurrent(form) && !awaitsFinalPdf(form, noReplacement),
+    ...(noReplacement ? { noReplacement: true } : {}),
+  };
+}
+
+/**
+ * A DRAFT with every stage of its form signed is waiting for its final PDF,
+ * so its interim one is not current (the phone offers "Issue PDF"). Happens
+ * when an exchange form drops its replacement stages after they were pending.
+ */
+function awaitsFinalPdf(form: VehicleVoucherForm, noReplacement: boolean): boolean {
+  if (form.status !== 'DRAFT' || form.signatures.length === 0) return false;
+  const template = voucherTemplateOf(findTemplate(form.voucherType), { noReplacement });
+  return template !== null && pendingSignatureSections(template, form.signatures).length === 0;
 }
 
 /**

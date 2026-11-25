@@ -19,12 +19,20 @@ export function isIssuedPdfOf(voucherId: number, url: string | null | undefined)
  * `<uuid-shaped>.pdf` from SHA-256 of the voucher id and, per signature sorted
  * by slot, the slot, its signing time and its image hash (url when unhashed).
  * Same signatures → same name; any added or changed signature → a new one.
+ * The final PDF is named apart from an interim one of the same signatures: an
+ * exchange form that leaves out its replacement stages becomes final with no
+ * new signature, and must not reuse the interim file that printed them pending.
  */
-export function issueFileName(voucherId: number, signatures: readonly VoucherSignature[]): string {
+export function issueFileName(
+  voucherId: number,
+  signatures: readonly VoucherSignature[],
+  opts: { final?: boolean } = {},
+): string {
   const identity = [...signatures]
     .sort((a, b) => (a.slotKey < b.slotKey ? -1 : a.slotKey > b.slotKey ? 1 : 0))
     .map((s) => [s.slotKey, s.signedAt, s.sha256 ?? s.url]);
-  const hex = createHash('sha256').update(JSON.stringify([voucherId, identity])).digest('hex');
+  const parts = opts.final ? [voucherId, identity, 'final'] : [voucherId, identity];
+  const hex = createHash('sha256').update(JSON.stringify(parts)).digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}.pdf`;
 }
 
