@@ -6,7 +6,7 @@ import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfCondition
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
-import { jobPhotosFor, SIGNATURE_MISMATCH_MESSAGE } from '@/server/vehicleVoucherForms/issue';
+import { jobDashboardPhotosFor, jobPhotosFor, SIGNATURE_MISMATCH_MESSAGE } from '@/server/vehicleVoucherForms/issue';
 import { DRAFT_WATERMARK, renderVoucherPdf } from '@/server/vehicleVoucherForms/pdf';
 import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from '@/server/vehicleVoucherForms/signatureIntegrity';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
@@ -51,13 +51,15 @@ export async function GET(
     const limit = await checkRateLimit(`voucher-preview:${mobileUser.id}`, PREVIEW_LIMIT);
     if (!limit.allowed) return fail('Too many previews — try again later', 429);
 
-    const [jobPhotoUrls, conditions] = await Promise.all([
+    const [jobPhotoUrls, labelledPhotos, conditions] = await Promise.all([
       jobPhotosFor(form.jobId),
+      jobDashboardPhotosFor(form.jobId),
       loadVoucherPdfConditions(form.id, voucherCallerOf(mobileUser)),
     ]);
     const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);
     const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, conditions, {
       watermark: DRAFT_WATERMARK,
+      labelledPhotos,
     });
     const tampered = verified.mismatches();
     if (tampered.length > 0) {

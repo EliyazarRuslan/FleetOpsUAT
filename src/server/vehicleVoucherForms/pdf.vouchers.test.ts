@@ -334,3 +334,39 @@ describe('simplified forms (2026-11-17)', () => {
     }
   });
 });
+
+describe('photo block captions', () => {
+  const form = formFor('exchange-passenger', {}, []);
+  const photoText = async (jobUrls: string[], options: RenderVoucherOptions) =>
+    (await extractPdfText(await renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => PNG_1PX, jobUrls, {}, options)))
+      .replace(/\s+/g, ' ');
+
+  it('prints the replacement dashboard photo first under its own caption, then the job photos as PHOTO n', async () => {
+    const text = await photoText(['/uploads/a.jpg', '/uploads/b.jpg'], {
+      labelledPhotos: [{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }],
+    });
+    const dash = text.indexOf('REPLACEMENT VEHICLE DASHBOARD');
+    expect(dash).toBeGreaterThan(-1);
+    expect(dash).toBeLessThan(text.indexOf('PHOTO 1'));
+    expect(text.indexOf('PHOTO 1')).toBeLessThan(text.indexOf('PHOTO 2'));
+    expect(text).not.toContain('PHOTO 3');
+  });
+
+  it('a dashboard photo also in the job list prints once, under the dashboard caption', async () => {
+    const text = await photoText(['/uploads/dash.jpg', '/uploads/b.jpg'], {
+      labelledPhotos: [{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }],
+    });
+    expect(count(text, 'REPLACEMENT VEHICLE DASHBOARD')).toBe(1);
+    expect(text).toContain('PHOTO 1');
+    expect(text).not.toContain('PHOTO 2');
+    expect(text).not.toContain('more photo');
+  });
+
+  it('prints the photo block for a dashboard photo alone', async () => {
+    const text = await photoText([], {
+      labelledPhotos: [{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }],
+    });
+    expect(text.toLowerCase()).toContain('job photos');
+    expect(text).toContain('REPLACEMENT VEHICLE DASHBOARD');
+  });
+});

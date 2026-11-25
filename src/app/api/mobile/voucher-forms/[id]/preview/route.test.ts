@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   loadVoucherPdfConditions: vi.fn(),
   renderVoucherPdf: vi.fn(),
   jobPhotosFor: vi.fn(),
+  jobDashboardPhotosFor: vi.fn(),
   verifyingSignatureLoader: vi.fn(),
   mismatches: vi.fn(),
   putUpload: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/server/vehicleVoucherForms/pdf', () => ({
 }));
 vi.mock('@/server/vehicleVoucherForms/issue', () => ({
   jobPhotosFor: m.jobPhotosFor,
+  jobDashboardPhotosFor: m.jobDashboardPhotosFor,
   SIGNATURE_MISMATCH_MESSAGE: 'A signature image no longer matches what was signed. Ask the office to review this voucher.',
 }));
 vi.mock('@/server/vehicleVoucherForms/signatureIntegrity', () => ({
@@ -66,6 +68,7 @@ beforeEach(() => {
   m.checkRateLimit.mockResolvedValue({ allowed: true });
   m.loadVoucherPdfConditions.mockResolvedValue({ conditions: 'x' });
   m.jobPhotosFor.mockResolvedValue(['/uploads/a.jpg']);
+  m.jobDashboardPhotosFor.mockResolvedValue([{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }]);
   m.mismatches.mockReturnValue([]);
   m.verifyingSignatureLoader.mockReturnValue({ loader: vi.fn(), mismatches: m.mismatches });
   m.renderVoucherPdf.mockResolvedValue(Buffer.from('%PDF-1.7 draft'));
@@ -81,7 +84,10 @@ describe('GET /api/mobile/voucher-forms/[id]/preview', () => {
     expect(res.headers.get('Content-Disposition')).toBe('inline; filename="VF-000007-draft.pdf"');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.7 draft');
-    expect(optionsOfRender()).toEqual({ watermark: 'DRAFT — NOT SIGNED' });
+    expect(optionsOfRender()).toEqual({
+      watermark: 'DRAFT — NOT SIGNED',
+      labelledPhotos: [{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }],
+    });
     expect(optionsOfRender()).not.toHaveProperty('pendingSections');
   });
 

@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   put: vi.fn(),
   existing: vi.fn(),
   attach: vi.fn(),
+  readings: vi.fn(),
 }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
@@ -27,6 +28,8 @@ vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: m.attach }));
 vi.mock('@/server/sharepoint/store', () => ({ putUpload: m.put, readUploadByAppUrl: m.existing }));
 vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoUrls: vi.fn(async () => []) }));
+vi.mock('@/server/vehicleReadings/store', () => ({ listReadings: m.readings }));
+vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})) }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: m.conditions }));
 vi.mock('@/server/vehicleVoucherForms/stageSignGate', () => ({ stagesMissingReadings: m.missingReadings }));
 
@@ -47,6 +50,7 @@ beforeEach(() => {
   m.render.mockResolvedValue(Buffer.from('%PDF'));
   m.finalize.mockResolvedValue({ ...form, status: 'SIGNED' });
   m.missingReadings.mockResolvedValue([]);
+  m.readings.mockResolvedValue([]);
   m.put.mockImplementation(async (a: { relativeKey: string }) => ({ appUrl: `/uploads/${a.relativeKey}` }));
   m.existing.mockResolvedValue(null);
   m.setInterim.mockImplementation(async (_id: number, pdfUrl: string) => ({ ...form, pdfUrl }));
@@ -217,6 +221,18 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(m.put).not.toHaveBeenCalled();
   });
 
+  it('prints the replacement’s Start dashboard photo under its own caption', async () => {
+    m.readings.mockResolvedValueOnce([
+      { role: 'REPLACEMENT', checkpoint: 'START', photoUrl: '/uploads/dash.jpg' },
+      { role: 'USER', checkpoint: 'START', photoUrl: '/uploads/customer.jpg' },
+    ]);
+    expect((await call()).status).toBe(200);
+    expect(m.readings).toHaveBeenCalledWith({}, 'job-1');
+    expect(m.render.mock.calls[0][5].labelledPhotos).toEqual([
+      { url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' },
+    ]);
+  });
+
   it('rejects a malformed body', async () => {
     expect((await send({ expectSlots: Array.from({ length: 9 }, (_, i) => `s${i}`) })).status).toBe(400);
     expect((await send({ expectSlots: ['x'.repeat(61)] })).status).toBe(400);
@@ -230,7 +246,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     const json = await res.json();
     expect(json.data).toMatchObject({ pdfUrl: openUrl, final: false });
     expect(json.data.voucher.status).toBe('DRAFT');
-    expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set(['close']) });
+    expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set(['close']), labelledPhotos: [] });
     expect(m.put).toHaveBeenCalledTimes(1);
     expect(m.put.mock.calls[0][0]).toMatchObject({ relativeKey: `voucher-forms/7/${issueFileName(7, [OPEN])}`, category: 'voucher-forms' });
     expect(m.setInterim).toHaveBeenCalledWith(7, openUrl, JSON.stringify([OPEN]));
@@ -301,7 +317,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     const json = await res.json();
     expect(json.data).toMatchObject({ pdfUrl: bothUrl, final: true });
     expect(json.data.voucher.status).toBe('SIGNED');
-    expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set() });
+    expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set(), labelledPhotos: [] });
     expect(m.finalize).toHaveBeenCalledWith(7, bothUrl);
     expect(m.setInterim).not.toHaveBeenCalled();
   });
