@@ -16,13 +16,15 @@ import { completedSignatureSections, pendingSignatureSections } from '@/lib/vehi
 import { readingsMissingAtIssueMessage, STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
 import type { VehicleVoucherForm, VoucherSignature, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import { getReadPool } from '@/lib/db';
 import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { listReadings } from '@/server/vehicleReadings/store';
 import { putUpload, readUploadByAppUrl } from '@/server/sharepoint/store';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 import type { VoucherCaller } from '@/server/vehicleCondition/voucherAccess';
 import { attachVoucherPdfToJob } from './attach';
 import { issueFileName } from './pdfUrl';
-import { renderVoucherPdf } from './pdf';
+import { renderVoucherPdf, type LabelledPdfPhoto } from './pdf';
 import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from './signatureIntegrity';
 import { stagesMissingReadings } from './stageSignGate';
 import { finalizeVoucher, getVoucherFormWithOwner, setInterimPdf } from './store';
@@ -90,6 +92,27 @@ export async function jobPhotosFor(jobId: string | null): Promise<string[]> {
   }
 }
 
+export const REPLACEMENT_DASHBOARD_CAPTION = 'REPLACEMENT VEHICLE DASHBOARD';
+
+/**
+ * The dashboard photo the CCR took of the replacement vehicle at Start, after
+ * keying its mileage — printed first among the voucher's photos under its own
+ * caption. Never throws, like {@link jobPhotosFor}.
+ */
+export async function jobDashboardPhotosFor(jobId: string | null): Promise<LabelledPdfPhoto[]> {
+  if (!jobId) return [];
+  try {
+    const readings = await listReadings(await getReadPool(), jobId);
+    const urls = readings
+      .filter((r) => r.role === 'REPLACEMENT' && r.checkpoint === 'START' && r.photoUrl)
+      .map((r) => r.photoUrl as string);
+    return [...new Set(urls)].map((url) => ({ url, caption: REPLACEMENT_DASHBOARD_CAPTION }));
+  } catch (error) {
+    console.error(`[voucher-form issue] job ${jobId} dashboard photos unavailable:`, error);
+    return [];
+  }
+}
+
 /** Every required slot of the template. */
 function requiredSlotKeys(template: VoucherTemplate): string[] {
   return template.sections.flatMap((s) => s.signatures.filter((slot) => slot.required).map((slot) => slot.key));
@@ -124,14 +147,16 @@ async function render(args: IssueVoucherArgs, template: VoucherTemplate, pending
   const { form } = args;
   // Conditions are part of the signed record: a load failure fails the issue
   // (5xx → the offline queue retries) rather than printing without them.
-  const [jobPhotoUrls, conditions] = await Promise.all([
+  const [jobPhotoUrls, labelledPhotos, conditions] = await Promise.all([
     jobPhotosFor(form.jobId),
+    jobDashboardPhotosFor(form.jobId),
     loadVoucherPdfConditions(form.id, args.caller ?? args.mobileUserId),
   ]);
   // Signatures print only if their PNG still hashes to what was signed (M1).
   const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);
   const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, conditions, {
     pendingSections: new Set(pending),
+    labelledPhotos,
   });
   const tampered = verified.mismatches();
   if (tampered.length === 0) return { kind: 'pdf', pdf };

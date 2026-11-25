@@ -814,10 +814,25 @@ const PHOTO_CELL_W = (CONTENT_W - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS;
 const PHOTO_CELL_H = 120;
 const PHOTO_CAPTION_H = 11;
 
+/** A photo printed with its own caption instead of "PHOTO n" (e.g. a dashboard check). */
+export interface LabelledPdfPhoto {
+  url: string;
+  caption: string;
+}
+
 interface JobPhoto {
   image: PDFImage;
-  /** Position in the job's photo list, for the printed caption. */
-  index: number;
+  /** Printed under the picture. */
+  caption: string;
+}
+
+/** The job's own photos are captioned by their position in its photo list. */
+function photoQueue(labelled: readonly LabelledPdfPhoto[], jobUrls: readonly string[]): LabelledPdfPhoto[] {
+  const own = new Set(labelled.map((photo) => photo.url));
+  const job = jobUrls
+    .filter((url) => !isVideoUrl(url) && !own.has(url))
+    .map((url, index) => ({ url, caption: `PHOTO ${index + 1}` }));
+  return [...labelled.filter((photo) => !isVideoUrl(photo.url)), ...job].slice(0, MAX_JOB_PHOTOS);
 }
 
 /**
@@ -827,15 +842,15 @@ interface JobPhoto {
  */
 async function embedJobPhotos(
   doc: PDFDocument,
-  urls: string[],
+  photos: readonly LabelledPdfPhoto[],
   loadImage: VoucherImageLoader,
 ): Promise<JobPhoto[]> {
   const settled = await Promise.all(
-    urls.filter((url) => !isVideoUrl(url)).slice(0, MAX_JOB_PHOTOS).map(async (url, index) => {
+    photos.map(async ({ url, caption }) => {
       const bytes = await loadImage(url).catch(() => null);
       if (!bytes) return null;
-      const image = await embedImage(doc, bytes, `job photo ${index + 1}`);
-      return image === null ? null : { image, index };
+      const image = await embedImage(doc, bytes, caption.toLowerCase());
+      return image === null ? null : { image, caption };
     }),
   );
   return settled.filter((photo): photo is JobPhoto => photo !== null);
@@ -871,7 +886,7 @@ function renderJobPhotos(
         x + 4, top - PHOTO_CELL_H + 4,
         PHOTO_CELL_W - 8, PHOTO_CELL_H - 8,
       );
-      ctx.page.drawText(`PHOTO ${photo.index + 1}`, {
+      ctx.page.drawText(photo.caption, {
         x, y: top - PHOTO_CELL_H - 8.5, size: 6, font: ctx.fonts.bold, color: FAINT,
       });
     });
@@ -991,6 +1006,8 @@ export interface RenderVoucherOptions {
   pendingSections?: ReadonlySet<string>;
   /** Diagonal text drawn on every page. */
   watermark?: string;
+  /** Captioned photos printed first in the photo block (the replacement's dashboard check). */
+  labelledPhotos?: readonly LabelledPdfPhoto[];
 }
 
 /* ── Entry point ───────────────────────────────────────────────────────── */
@@ -1034,6 +1051,7 @@ export async function renderVoucherPdf(
   // these caches rather than serialising disk/network reads.
   const signatureUrls = [...new Set(form.signatures.map((s) => s.url))];
   const conditionModels = conditionModelsFor(conditionOpts);
+  const labelledPhotos = options.labelledPhotos ?? [];
   const [logo, signatureBytes, photos, conditionImages] = await Promise.all([
     embedBrandMark(doc, 'voucher-pdf'),
     Promise.all(
@@ -1041,7 +1059,7 @@ export async function renderVoucherPdf(
         async (url) => [url, await loadImage(url).catch(() => null)] as const,
       ),
     ),
-    embedJobPhotos(doc, jobPhotoUrls, loadImage),
+    embedJobPhotos(doc, photoQueue(labelledPhotos, jobPhotoUrls), loadImage),
     embedConditionPhotos(doc, conditionModels, loadImage),
   ]);
   const prefetched = new Map(signatureBytes);
@@ -1063,7 +1081,8 @@ export async function renderVoucherPdf(
   }
 
   // Photos are the block after the template's own — numbered as such.
-  renderJobPhotos(ctx, photos, jobPhotoUrls.length, template.sections.length + 1);
+  const photoUrls = new Set([...labelledPhotos.map((photo) => photo.url), ...jobPhotoUrls]);
+  renderJobPhotos(ctx, photos, photoUrls.size, template.sections.length + 1);
   renderFootnotes(ctx, template.footnotes);
   renderPageNumbers(ctx.pages, fonts);
   const { watermark } = options;
