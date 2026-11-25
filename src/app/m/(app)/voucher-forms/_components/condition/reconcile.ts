@@ -12,7 +12,12 @@
 //    server's id (status kept);
 //  - a carried server mark the phone doesn't have is added as it is;
 //  - a baseline mark nobody cites yet is added as "Already there";
-//  - local NEW marks are never touched (unsynced edits).
+//  - local NEW marks are never touched (unsynced edits);
+//  - with the baseline known (`pruneStale`), a carried mark citing a mark that
+//    is in neither the baseline nor the server's carry is dropped: it came
+//    from another record of the vehicle (e.g. an older voucher's check-out,
+//    shown before this voucher's own check-out was signed) and the server
+//    refuses a save that cites it.
 import type { MarkView } from './markModel';
 
 export interface CarriedSource {
@@ -57,18 +62,27 @@ function adoptServer(local: readonly MarkView[], carried: readonly CarriedSource
   return { marks: added.length ? [...marks, ...added] : marks, changed: changed || added.length > 0 };
 }
 
+/** Carried marks citing a mark the current baseline / server carry does not have. */
+function withoutStale(local: readonly MarkView[], carried: readonly CarriedSource[], baselineMarks: readonly CarriedSource[]) {
+  const valid = new Set([...baselineMarks.map((b) => b.id), ...carried.map((s) => s.baselineMarkId as string)]);
+  const kept = local.filter((l) => !(l.fromBaseline && l.baselineMarkId && !valid.has(l.baselineMarkId)));
+  return kept.length === local.length ? local : kept;
+}
+
 export function reconcileMarks(
   local: readonly MarkView[],
   serverMarks: readonly CarriedSource[],
   baselineMarks: readonly CarriedSource[],
   newId: () => string,
+  opts: { pruneStale?: boolean } = {},
 ): readonly MarkView[] {
   const carried = serverMarks.filter((s) => s.baselineMarkId);
-  const step = adoptServer(local, carried);
+  const current = opts.pruneStale ? withoutStale(local, carried, baselineMarks) : local;
+  const step = adoptServer(current, carried);
   const cited = new Set(step.marks.flatMap((m) => (m.baselineMarkId ? [m.baselineMarkId] : [])));
   const fresh = baselineMarks
     .filter((b) => b.status !== 'RESOLVED' && !cited.has(b.id))
     .map((b) => asCarried(b, newId(), b.id, 'PRE_EXISTING'));
-  if (!step.changed && fresh.length === 0) return local;
+  if (!step.changed && fresh.length === 0) return current;
   return [...step.marks, ...fresh];
 }

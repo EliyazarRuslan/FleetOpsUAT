@@ -57,6 +57,18 @@ describe('reconcileMarks', () => {
     expect(reconcileMarks(local, [C1], [], newId)).toBe(local);
   });
 
+  it('baseline known: drops a carried mark citing a mark of another record; keeps NEW marks and valid carries', () => {
+    const stale = mark(5, { status: 'PRE_EXISTING', baselineMarkId: uuid(40), fromBaseline: true });
+    const mine = mark(6, { x: 0.7 });
+    const local = [stale, mine, mark(11, { status: 'PRE_EXISTING', baselineMarkId: uuid(1), fromBaseline: true })];
+    const out = reconcileMarks(local, [C1], [B1], newId, { pruneStale: true });
+    expect(out.map((m) => m.id)).toEqual([uuid(6), uuid(11)]);
+    // Without the flag (a save's echo, or no GET yet) nothing is dropped.
+    expect(reconcileMarks(local, [C1], [B1], newId).map((m) => m.id)).toContain(uuid(5));
+    // No baseline at all and nothing carried: every carried mark is stale.
+    expect(reconcileMarks([stale, mine], [], [], newId, { pruneStale: true }).map((m) => m.id)).toEqual([uuid(6)]);
+  });
+
   it('seeds uncited baseline marks as Already there', () => {
     const out = reconcileMarks([], [], [B1, mark(4, { status: 'RESOLVED' })], newId);
     expect(out).toEqual([expect.objectContaining({ status: 'PRE_EXISTING', baselineMarkId: uuid(1), fromBaseline: true })]);
@@ -94,6 +106,24 @@ describe('check-in card and server-carried marks', () => {
     renderClose(data({ conditions: new Map([['close', section(server([C1]))]]), drafts: new Map([['close', staleDraft([])]]) }));
     await editOdometer('41510');
     expect(sentMarks()).toEqual([expect.objectContaining({ id: uuid(11), status: 'PRE_EXISTING', baselineMarkId: uuid(1) })]);
+  });
+
+  it('marks carried from an older voucher before this one’s check-out was signed are dropped, so the save is accepted (VF-000035)', async () => {
+    const older = { ...mark(41, { status: 'PRE_EXISTING' }), baselineMarkId: uuid(40) };
+    renderClose(data({ conditions: new Map([['close', section(null)]]), drafts: new Map([['close', staleDraft([older])]]) }));
+    await editOdometer('41510');
+    expect(sentMarks()).toEqual([expect.objectContaining({ status: 'PRE_EXISTING', baselineMarkId: uuid(1) })]);
+  });
+
+  it('offline (no GET): a draft’s carried marks are kept as they are', async () => {
+    const older = { ...mark(41, { status: 'PRE_EXISTING' }), baselineMarkId: uuid(40) };
+    renderClose(data({ error: true, drafts: new Map([['close', staleDraft([older])]]) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add mark on Top view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mark' }));
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);
+    });
+    expect(sentMarks().map((m) => m.id)).toContain(uuid(41));
   });
 
   it('a Repaired tick on the phone survives the reconcile', async () => {
