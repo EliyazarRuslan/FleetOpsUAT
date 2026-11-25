@@ -9,6 +9,8 @@ import type { SubmitOrQueueInput } from '@/lib/offline/submitOrQueue';
 
 const m = vi.hoisted(() => ({
   push: vi.fn(),
+  back: vi.fn(),
+  search: 'id=42',
   get: vi.fn(),
   post: vi.fn(),
   submit: vi.fn(),
@@ -17,8 +19,8 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: m.push, back: vi.fn() }),
-  useSearchParams: () => new URLSearchParams('id=42'),
+  useRouter: () => ({ push: m.push, back: m.back }),
+  useSearchParams: () => new URLSearchParams(m.search),
 }));
 vi.mock('@/lib/mobile/auth-context', () => ({ useMobileAuth: () => ({ user: { fullName: 'Tan Ah Kow' } }) }));
 vi.mock('@/lib/mobile/client', async (orig) => ({
@@ -342,6 +344,42 @@ describe('signatures sit under their own stage', () => {
     const { container } = renderPage();
     await screen.findByRole('button', { name: 'Confirm signature' });
     expect(idsInOrder(container)).toEqual(['details', 'open', 'sign:open-hirer', 'close']);
+  });
+});
+
+describe('back to the job it was opened from', () => {
+  afterEach(() => {
+    m.search = 'id=42';
+  });
+
+  it('opened from the job: "Back to job" (and the header arrow) return to that job page as it was left', async () => {
+    m.search = 'id=42&from=job';
+    setForm(voucher({ jobId: 'job-7' }));
+    const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
+    renderPage();
+    const [arrow, link] = await screen.findAllByRole('button', { name: 'Back to job' });
+    fireEvent.click(link);
+    fireEvent.click(arrow);
+    expect(m.back).toHaveBeenCalledTimes(2);
+    expect(m.push).not.toHaveBeenCalledWith('/m/voucher-forms');
+    length.mockRestore();
+  });
+
+  it('opened from the job with no page to go back to: opens the job page', async () => {
+    m.search = 'id=42&from=job';
+    setForm(voucher({ jobId: 'job-7' }));
+    const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Back to job' }))[1]);
+    expect(m.push).toHaveBeenCalledWith('/m/assignments/detailing?id=job-7');
+    length.mockRestore();
+  });
+
+  it('opened from the voucher list: no "Back to job"', async () => {
+    setForm(voucher({ jobId: 'job-7' }));
+    renderPage();
+    await screen.findByRole('button', { name: 'Back to vouchers' });
+    expect(screen.queryByRole('button', { name: 'Back to job' })).not.toBeInTheDocument();
   });
 });
 

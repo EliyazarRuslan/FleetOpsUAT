@@ -18,6 +18,8 @@ interface VoucherEditorHeaderProps {
   /** Queued writes of this voucher (signs, PNGs, issue, drafts) still to sync. */
   waitingCount?: number;
   onBack: () => void;
+  /** What the back arrow says (screen readers); defaults to the voucher list. */
+  backLabel?: string;
   /** Called before the rail scrolls to a section, so a section on another tab can be brought on screen. */
   onJump?: (sectionKey: string) => void;
 }
@@ -72,6 +74,7 @@ export default function VoucherEditorHeader({
   savedOffline = false,
   waitingCount = 0,
   onBack,
+  backLabel = 'Back to vouchers',
   onJump,
 }: VoucherEditorHeaderProps) {
   const jump = (key: string) => {
@@ -86,7 +89,7 @@ export default function VoucherEditorHeader({
   return (
     <div className="sticky top-0 z-30 border-b border-[var(--color-warm-border)] bg-[var(--color-cream)]/95 backdrop-blur">
       <div className="flex items-center gap-2 px-3 pt-2">
-        <MobileBackButton onClick={onBack} label="Back to vouchers" />
+        <MobileBackButton onClick={onBack} label={backLabel} />
         <div className="min-w-0 flex-1">
           <p className="break-words text-mobile-support font-semibold text-[var(--color-charcoal)]">{template.title}</p>
           <p className="text-mobile-label tabular-nums text-neutral-600">{form.voucherNo}</p>
