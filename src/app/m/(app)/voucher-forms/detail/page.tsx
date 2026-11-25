@@ -30,6 +30,7 @@ import { findVoucherTemplate, visibleSignatureSlots } from '../_components/formH
 import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import VoucherGuide from '../_components/VoucherGuide';
 import VoidVoucher from '../_components/VoidVoucher';
+import BackToJobLink, { useVoucherBack } from '../_components/BackToJobLink';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
 import OldFormNotice from '../_components/OldFormNotice';
 import PreviewPdfButton from '../_components/PreviewPdfButton';
@@ -90,6 +91,7 @@ export default function VoucherFormEditorPage() {
   const conditions = useVoucherConditions(voucherId, template);
   const gates = useConditionGates();
   const tabs = useVoucherTabs(template, signatures);
+  const back = useVoucherBack(form?.jobId ?? null, searchParams.get('from') === 'job');
 
   if (isLoading) {
     return (
@@ -141,11 +143,13 @@ export default function VoucherFormEditorPage() {
         saving={draft.saving}
         savedFlash={draft.savedFlash}
         savedOffline={draft.savedOffline}
-        onBack={() => router.push('/m/voucher-forms')}
+        onBack={back.onBack}
+        backLabel={back.label}
         onJump={tabs.reveal}
       />
 
       <div className="flex-1 space-y-3 p-4 pb-8">
+        {back.toJob && <BackToJobLink onClick={back.toJob} />}
         <VoucherMasthead template={template} form={form} formData={draft.formData} />
 
         {draft.isDraft && (

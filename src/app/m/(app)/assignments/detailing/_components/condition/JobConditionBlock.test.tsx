@@ -431,7 +431,7 @@ describe('JobConditionBlock', () => {
       expect(onBeforeLeave).toHaveBeenCalledTimes(1);
       expect(m.push).not.toHaveBeenCalled();
       await act(async () => save.resolve(true));
-      expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5');
+      expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5&from=job');
     });
 
     it('a failed save keeps the driver on the job form', async () => {
@@ -448,7 +448,7 @@ describe('JobConditionBlock', () => {
     it('with no leave handler it opens the voucher straight away', () => {
       block();
       fireEvent.click(screen.getByRole('button', { name: 'Open voucher' }));
-      expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5');
+      expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5&from=job');
     });
   });
   describe('No new damage', () => {

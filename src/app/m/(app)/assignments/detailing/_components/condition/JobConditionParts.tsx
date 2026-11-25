@@ -165,7 +165,7 @@ export function OpenVoucherLink({ voucherId, onBeforeLeave }: OpenVoucherLinkPro
     setLeaving(true);
     try {
       const saved = onBeforeLeave ? await onBeforeLeave() : true;
-      if (saved) router.push(voucherFormRoute(voucherId));
+      if (saved) router.push(voucherFormRoute(voucherId, { fromJob: true }));
     } catch (err) {
       console.error('[job-marking] could not save the job before opening the voucher', err);
     } finally {
