@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { detailingFormRoute } from '@/lib/mobile/routes';
+import { detailingFormRoute, recoveryJobFormRoute } from '@/lib/mobile/routes';
 
 export interface VoucherBack {
   /** The editor's back arrow. */
@@ -13,15 +13,18 @@ export interface VoucherBack {
 
 /**
  * Where the voucher editor's "back" goes. Opened from its job ("Open voucher",
- * `from=job`): to that job page as the CCR left it (browser back; with no page
- * to go back to, the job by id). Otherwise: the voucher list.
+ * `from=job` / `from=recovery`): to that job page as the CCR left it (browser
+ * back; with no page to go back to, the job by id — a recovery job under the
+ * Recovery tab). Otherwise: the voucher list.
  */
-export function useVoucherBack(jobId: string | null, fromJob: boolean): VoucherBack {
+export function useVoucherBack(jobId: string | null, from: string | null): VoucherBack {
   const router = useRouter();
-  if (!fromJob || !jobId) return { onBack: () => router.push('/m/voucher-forms'), label: undefined, toJob: null };
+  const origin = from === 'job' || from === 'recovery' ? from : null;
+  if (!origin || !jobId) return { onBack: () => router.push('/m/voucher-forms'), label: undefined, toJob: null };
+  const jobPage = origin === 'recovery' ? recoveryJobFormRoute(jobId) : detailingFormRoute(jobId);
   const toJob = () => {
     if (window.history.length > 1) router.back();
-    else router.push(detailingFormRoute(jobId));
+    else router.push(jobPage);
   };
   return { onBack: toJob, label: 'Back to job', toJob };
 }

@@ -22,8 +22,6 @@ import { useStartMileage } from './useStartMileage';
 
 afterEach(cleanup);
 
-let lastCheck: { ok: boolean; km: number | null } | null = null;
-
 function Harness({ ready }: { ready: boolean }) {
   const [form, setForm] = useState({ ...EMPTY_FORM, vehicleNumber: 'SNN8731G', remarks: '' });
   const mileage = useStartMileage();
@@ -31,21 +29,19 @@ function Harness({ ready }: { ready: boolean }) {
     clientReportId: 'crid-1',
     ready,
     onRestore: (patch) => setForm((prev) => ({ ...prev, ...patch })),
-    flagField: mileage.flagRejected,
   });
   return (
     <>
       <FormNotices prefillError="" scopeSubmitted={false} reviewMode={false} mileageNotice={refusal.notice} />
       <p data-testid="remarks">{form.remarks}</p>
       <VehicleSection form={form} set={vi.fn()} fieldErrors={{}} hideReplacement rentalLabels={false} locked={false}
-        mileage={{ ...mileage.info(false, true), required: false, onEnter: vi.fn(), editable: mileage.editable() }} />
-      <button type="button" onClick={() => { lastCheck = mileage.checkTyped(); }}>check</button>
+        mileage={{ ...mileage.info(false), required: false, onEnter: vi.fn() }} />
     </>
   );
 }
 
 describe('opening a job whose queued Submit was refused for mileage', () => {
-  it('shows the notice, restores the queued values, and leaves the field editable and highlighted until corrected', () => {
+  it('an older build’s refused typed mileage: shows the notice and restores the queued values (recovery no longer types it)', () => {
     m.items = [{
       id: 'crid-1',
       url: '/api/mobile/detailing-reports',
@@ -64,15 +60,7 @@ describe('opening a job whose queued Submit was refused for mileage', () => {
       'Current mileage 1,200 km is below the last service reading (45,000 km). Correct it and resubmit.',
     );
     expect(screen.getByTestId('remarks')).toHaveTextContent('left at gate');
-    const field = screen.getByLabelText('Current Mileage') as HTMLInputElement;
-    expect(field.readOnly).toBe(false);
-    expect(field.value).toBe('1200');
-    expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText('Cannot be less than the last servicing mileage (45,000 km).')).toBeInTheDocument();
-
-    fireEvent.change(field, { target: { value: '46000' } });
-    expect(field).not.toHaveAttribute('aria-invalid');
-    act(() => screen.getByText('check').click());
-    expect(lastCheck).toEqual({ ok: true, km: 46000 });
+    // The Vehicle section shows the reading read-only now; the reading comes from the Collected check.
+    expect((screen.getByLabelText('Current Mileage') as HTMLInputElement).readOnly).toBe(true);
   });
 });

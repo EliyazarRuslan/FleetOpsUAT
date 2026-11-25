@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MobileApiError } from '@/lib/mobile/client';
-import { MILEAGE_BELOW_SERVICE, mileageRejectionFrom, mileageRejectionNotice, type MileageRejection } from '@/lib/mobile/mileageRejection';
+import { mileageRejectionNotice } from '@/lib/mobile/mileageRejection';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import type { FormState } from '../_components/types';
 import { mileageRefusedItem, queuedFormPatch } from './queuedMileageRestore';
@@ -14,18 +13,16 @@ interface UseMileageRejectionArgs {
   ready: boolean;
   /** Apply the queued form values. */
   onRestore: (patch: Partial<FormState>) => void;
-  /** Put the refused reading back in the Current Mileage field, flagged. */
-  flagField: (r: MileageRejection) => void;
 }
 
 /**
- * Recovery-lane Current Mileage refused by the server (400
- * `MILEAGE_BELOW_SERVICE`). Queued: while the set-aside Save / Submit is in
- * the queue, `notice` is the persistent banner text, and the form is
- * restored from it once (values + the refused reading, flagged). Live:
- * `flagLive(err)` flags the field inline and reports whether it handled it.
+ * A recovery Save / Submit queued by an older build with a typed Current
+ * Mileage the server refused (400 `MILEAGE_BELOW_SERVICE`). While that
+ * set-aside item is in the queue, `notice` is the persistent banner text, and
+ * the form is restored from it once. Recovery now reads the vehicle at
+ * Collected like a detailing job, so nothing new is sent this way.
  */
-export function useMileageRejection({ clientReportId, ready, onRestore, flagField }: UseMileageRejectionArgs) {
+export function useMileageRejection({ clientReportId, ready, onRestore }: UseMileageRejectionArgs) {
   const { items } = useOfflineQueue();
   const refused = mileageRefusedItem(items, clientReportId);
   const [restored, setRestored] = useState<string | null>(null);
@@ -35,17 +32,9 @@ export function useMileageRejection({ clientReportId, ready, onRestore, flagFiel
   if (ready && refused?.needsAttention && key !== restored) {
     setRestored(key);
     onRestore(queuedFormPatch(refused));
-    flagField(refused.needsAttention);
   }
 
   return {
     notice: refused?.needsAttention ? mileageRejectionNotice(refused.needsAttention) : null,
-    flagLive(err: unknown): boolean {
-      if (!(err instanceof MobileApiError) || err.code !== MILEAGE_BELOW_SERVICE) return false;
-      const r = mileageRejectionFrom(err.body);
-      if (!r) return false;
-      flagField(r);
-      return true;
-    },
   };
 }

@@ -7,15 +7,23 @@ describe('useStartVehicle', () => {
   it('begin: opens the picker when a choice is needed, else reads the customer vehicle', () => {
     const openSheet = vi.fn();
     const { result } = renderHook(() => useStartVehicle(2));
-    act(() => result.current.begin(true, openSheet));
+    act(() => result.current.begin('choose', openSheet));
     expect(result.current.pickerOpen).toBe(true);
     expect(openSheet).not.toHaveBeenCalled();
     act(() => result.current.pick('REPLACEMENT', openSheet));
     expect(result.current).toMatchObject({ role: 'REPLACEMENT', pickerOpen: false });
     expect(openSheet).toHaveBeenCalledTimes(1);
-    act(() => result.current.begin(false, openSheet));
+    act(() => result.current.begin('customer', openSheet));
     expect(result.current.role).toBe('USER');
     expect(openSheet).toHaveBeenCalledTimes(2);
+  });
+
+  it('begin on a recovery job driving a replacement out: straight to the replacement, no picker', () => {
+    const openSheet = vi.fn();
+    const { result } = renderHook(() => useStartVehicle(1));
+    act(() => result.current.begin('replacement', openSheet));
+    expect(result.current).toMatchObject({ role: 'REPLACEMENT', pickerOpen: false });
+    expect(openSheet).toHaveBeenCalledTimes(1);
   });
 
   it('a Start that read the replacement marks this visit, not the next one', () => {

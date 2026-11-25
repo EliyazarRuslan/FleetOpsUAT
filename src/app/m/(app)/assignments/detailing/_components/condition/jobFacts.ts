@@ -16,6 +16,10 @@ type ScopeText = { scope?: string | null; workshop?: string | null };
 const isRentalScope = (text: ScopeText): boolean =>
   isOpenCloseRentalScopePair(text) || isOpenRentalScopePair(text) || isCloseRentalScopePair(text);
 
+/** Same test as the job form's recovery lane (detailingFormFlags). */
+const isRecoveryJob = (card: DetailingCard): boolean =>
+  (card.timeSlot ?? '').trim() === 'BREAKDOWN' || (card.detailNo ?? '').toUpperCase().startsWith('CRSR');
+
 /**
  * Whether the job is marked on a rental form. The card's own flag (job type
  * "Open Rental", or a rental lane) misses most rental jobs: the office plans
@@ -25,6 +29,8 @@ const isRentalScope = (text: ScopeText): boolean =>
  * a failed trip, else the job's own scope (a legacy job with no visits).
  */
 function isRentalJob(card: DetailingCard, flags: VisitFlags): boolean {
+  // A recovery job (BREAKDOWN lane, CRSR ref) is always marked on the exchange form.
+  if (isRecoveryJob(card)) return false;
   if (card.isOpenRental === true) return true;
   if (flags.currentVisitPair) return rentalLegOf(flags) !== null;
   const visits = (card.workshopPairs ?? []).filter((p) => !p.unsuccessful);

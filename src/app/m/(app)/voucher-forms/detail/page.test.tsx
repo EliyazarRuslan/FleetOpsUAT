@@ -375,6 +375,16 @@ describe('back to the job it was opened from', () => {
     length.mockRestore();
   });
 
+  it('opened from a recovery job with no page to go back to: opens the recovery job under the Recovery tab', async () => {
+    m.search = 'id=42&from=recovery';
+    setForm(voucher({ jobId: 'job-7' }));
+    const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Back to job' }))[1]);
+    expect(m.push).toHaveBeenCalledWith('/m/recoveries/job?id=job-7');
+    length.mockRestore();
+  });
+
   it('opened from the voucher list: no "Back to job"', async () => {
     setForm(voucher({ jobId: 'job-7' }));
     renderPage();

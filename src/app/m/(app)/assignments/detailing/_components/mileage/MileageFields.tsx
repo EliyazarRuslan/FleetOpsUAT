@@ -10,18 +10,10 @@ export interface MileageInfo {
   currentKm: number | null;
 }
 
-/** Recovery lane: Current Mileage is typed in the Vehicle section (no Start-sheet reading). */
-export interface EditableMileage {
-  value: string;
-  onChange: (raw: string) => void;
-  error?: string;
-}
-
 interface MileageFieldsProps extends MileageInfo {
-  /** The visit is not started and needs a reading (recovery lane is exempt). */
+  /** The visit is not started and its Start needs a reading. */
   mileageRequired: boolean;
   onEnterMileage: () => void;
-  editable?: EditableMileage;
 }
 
 /** One column spanning the parent's three rows. */
@@ -32,8 +24,7 @@ const kmText = (km: number | null) => (km != null ? `${formatKm(km)} km` : '');
 /**
  * Last Servicing Mileage (fleet master, read-only) beside Current Mileage
  * (keyed in on the Start sheet, read-only here once captured). Before Start
- * the Current slot is the call to action that opens the sheet. On the
- * recovery lane (no Start reading) Current is a plain typed field instead.
+ * the Current slot is the call to action that opens the sheet.
  */
 export default function MileageFields({
   lastServiceKm,
@@ -42,7 +33,6 @@ export default function MileageFields({
   currentKm,
   mileageRequired,
   onEnterMileage,
-  editable,
 }: MileageFieldsProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -59,20 +49,7 @@ export default function MileageFields({
           hint={lastServiceDate ?? undefined}
         />
 
-        {editable ? (
-          <Input
-            className={CELL}
-            label="Current Mileage"
-            inputSize="lg"
-            inputMode="numeric"
-            autoComplete="off"
-            value={editable.value}
-            onChange={(e) => editable.onChange(e.target.value)}
-            placeholder="Enter km"
-            error={editable.error}
-            hint="Odometer reading (km)"
-          />
-        ) : currentKm == null && mileageRequired ? (
+        {currentKm == null && mileageRequired ? (
           <div className={CELL}>
             <span className="label-th self-end">
               Current Mileage<span className="ml-1 text-[var(--color-danger)]">*</span>

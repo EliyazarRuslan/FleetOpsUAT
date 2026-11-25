@@ -181,15 +181,17 @@ describe('detailingHomePath', () => {
 });
 
 describe('deriveMileageModes', () => {
-  const base = { notStarted: true, isRecoveryLane: false, fieldsLocked: false, reviewMode: false, customerReading: 'collection' as const };
+  const base = { notStarted: true, isRecoveryLane: false, replacementTracked: false, customerReading: 'collection' as const };
+  const reads = (startReading: string) => ({ mileageRequired: startReading !== 'none', startReading });
   it.each([
-    ['unstarted, normal lane', base, { mileageRequired: true, mileageTyped: false }],
-    ['unstarted movement in between', { ...base, customerReading: 'none' as const }, { mileageRequired: false, mileageTyped: false }],
-    ['started, normal lane', { ...base, notStarted: false }, { mileageRequired: false, mileageTyped: false }],
-    ['unstarted, recovery lane', { ...base, isRecoveryLane: true }, { mileageRequired: false, mileageTyped: true }],
-    ['recovery lane, fields locked', { ...base, isRecoveryLane: true, fieldsLocked: true }, { mileageRequired: false, mileageTyped: false }],
-    ['recovery lane, review mode', { ...base, isRecoveryLane: true, reviewMode: true }, { mileageRequired: false, mileageTyped: false }],
-    ['started recovery lane, unlocked', { ...base, notStarted: false, isRecoveryLane: true }, { mileageRequired: false, mileageTyped: true }],
+    ['unstarted, normal lane: the customer vehicle', base, reads('customer')],
+    ['unstarted, normal lane with a replacement: the CCR picks', { ...base, replacementTracked: true }, reads('choose')],
+    ['unstarted movement in between', { ...base, customerReading: 'none' as const }, reads('none')],
+    ['started, normal lane', { ...base, notStarted: false }, reads('none')],
+    // Recovery: the SRT moves before reaching the broken-down car (read at Collected instead).
+    ['unstarted recovery, no replacement: Start reads nothing', { ...base, isRecoveryLane: true }, reads('none')],
+    ['unstarted recovery driving a replacement out: the replacement', { ...base, isRecoveryLane: true, replacementTracked: true }, reads('replacement')],
+    ['started recovery', { ...base, notStarted: false, isRecoveryLane: true, replacementTracked: true }, reads('none')],
   ])('%s', (_label, input, expected) => {
     expect(deriveMileageModes(input)).toEqual(expected);
   });

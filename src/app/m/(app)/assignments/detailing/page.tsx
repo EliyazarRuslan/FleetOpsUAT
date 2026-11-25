@@ -361,7 +361,6 @@ export default function DetailingFormPage() {
     replacementVehicle: form.replacementVehicle,
     replacementFuelType: form.replacementFuelType,
     replacementDecision,
-    isRecoveryLane,
     rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
     isReadyReturn,
     replacementStaysOut: Boolean(replacementCard.replacementKeptThisVisit),
@@ -381,7 +380,6 @@ export default function DetailingFormPage() {
     visitSeq: startVehicle.visitSeq,
     readThisVisit: startVehicle.customerRead,
     started: !notStarted,
-    isRecoveryLane,
     rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
     onFiled: mileage.record,
     marked: marked.customer,
@@ -519,18 +517,12 @@ export default function DetailingFormPage() {
     }
   }
 
-  // Start-sheet reading required vs typed Current Mileage — see deriveMileageModes.
-  const { mileageRequired, mileageTyped } = deriveMileageModes({ notStarted, isRecoveryLane, fieldsLocked, reviewMode, customerReading });
-  /** The typed recovery-lane reading; flags the form when it doesn't parse. */
-  function checkTypedMileage(): { ok: boolean; km: number | null } {
-    const typed = mileageTyped ? mileage.checkTyped() : { ok: true, km: null };
-    if (!typed.ok) setSubmitError('Check the Current Mileage in the Vehicle section.');
-    return typed;
-  }
-  // A Current Mileage the server refused — queued (banner + restore) or live (field).
+  // What the visit Start reads — see deriveMileageModes.
+  const { mileageRequired, startReading } = deriveMileageModes({ notStarted, isRecoveryLane, replacementTracked, customerReading });
+  // An older build's queued typed Current Mileage the server refused (banner + restore).
   const mileageRefusal = useMileageRejection({
     clientReportId,
-    ready: !prefillLoading && mileageTyped,
+    ready: !prefillLoading,
     onRestore: (patch) => {
       setForm((prev) => {
         const next = { ...prev, ...patch };
@@ -538,10 +530,9 @@ export default function DetailingFormPage() {
       });
       if (patch.expenses) resetExpenseRows(patch.expenses.length);
     },
-    flagField: mileage.flagRejected,
   });
   // With a tracked replacement the CCR first picks which vehicle they are with.
-  const openStart = () => (mileageRequired ? startVehicle.begin(replacementTracked, mileage.openSheet) : void handleStart());
+  const openStart = () => (startReading === 'none' ? void handleStart() : startVehicle.begin(startReading, mileage.openSheet));
   const startSheetVehicle = startSheetVehicleProps(startVehicle.role, {
     customer: { vehicleNumber: form.vehicleNumber, fuelType: form.fuelType, service: mileage.service, jobKm: mileage.jobKm },
     replacement: { vehicleNumber: form.replacementVehicle, fuelType: form.replacementFuelType, card: replacementCard },
@@ -681,8 +672,6 @@ export default function DetailingFormPage() {
   async function handleSave(): Promise<boolean> {
     if (jobLockedForMe) return true;
     if (saving || submitting) return false;
-    const typedKm = checkTypedMileage();
-    if (!typedKm.ok) return false;
     setSubmitError('');
     setSaving(true);
     try {
@@ -702,7 +691,7 @@ export default function DetailingFormPage() {
       const saveOutcome = await submitOrQueue({
         id: `${clientReportId}:save`,
         url: `/api/mobile/assignments/${assignmentId}/save`,
-        body: buildSavePayload({ form, expenseRows, photoUrls, checklistUploaded, currentMileage: typedKm.km }),
+        body: buildSavePayload({ form, expenseRows, photoUrls, checklistUploaded }),
         kind: 'detailing-save',
       });
       afterSaveUploads(photoUrls, rejectedPhotos);
@@ -718,7 +707,6 @@ export default function DetailingFormPage() {
       // 409 = the job (or our part of it) finished while the form was open.
       // Lock rather than invite a retry that can never succeed.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
-      mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Save failed. Please try again.');
       return false;
     } finally {
@@ -789,8 +777,6 @@ export default function DetailingFormPage() {
     if (submitting) return;
     const autoOvertimeEnd = closeRecoveryOvertime();
     if (!submitChecksPass(autoOvertimeEnd)) return;
-    const typedKm = checkTypedMileage();
-    if (!typedKm.ok) return;
     setSubmitError('');
     setSubmitting(true);
     try {
@@ -814,7 +800,6 @@ export default function DetailingFormPage() {
         outcome: vehicleOutcome,
         photoUrls,
         checklistUploaded,
-        currentMileage: typedKm.km,
       });
       if (rejectedPhotos.length > 0) {
         console.warn(
@@ -830,7 +815,6 @@ export default function DetailingFormPage() {
       // 409 = already finished here (e.g. the report was filed on an earlier
       // visit to this page). Lock instead of offering another attempt.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
-      mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.');
     } finally {
       setSubmitting(false);
@@ -930,7 +914,7 @@ export default function DetailingFormPage() {
           state={{ form, set, fieldErrors, fieldsLocked, photosLocked, replacementDecision, workshopPairs, openCloseVisit, isRecoveryVisit, reviewMode }}
           jobTypes={jobTypes}
           vehicle={{
-            mileage: { ...mileage.info(notStarted, mileageTyped), required: view.readingNeeded, onEnter: mileage.openSheet, editable: mileageTyped ? mileage.editable() : undefined },
+            mileage: { ...mileage.info(notStarted), required: view.readingNeeded, onEnter: mileage.openSheet },
             // Live pairs, so "the stage for now" follows Collected / Return this session.
             // Open voucher saves the job first; read-only fields have nothing to save.
             condition: jobCard && (

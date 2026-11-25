@@ -281,26 +281,35 @@ export function detailingHomePath(pathname: string): '/m/recoveries' | '/m/assig
   return pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
 }
 
+/**
+ * What the visit Start reads: nothing, the customer's vehicle, the CCR's choice
+ * (a tracked replacement too), or — on the recovery lane — only the replacement
+ * the SRT drives out (they move before reaching the broken-down car; that car is
+ * read at Collected, like a detailing job).
+ */
+export type StartReading = 'none' | 'customer' | 'choose' | 'replacement';
+
 export interface MileageModes {
   /** A visit Start needs an odometer reading on the visit that collects the
-   *  vehicle — not on a movement in between (customerReadingPoint), and not
-   *  on the recovery lane, where the SRT moves before reaching the vehicle. */
+   *  vehicle — not on a movement in between (customerReadingPoint). */
   mileageRequired: boolean;
-  /** …so on that lane the SRT types Current Mileage into the Vehicle section. */
-  mileageTyped: boolean;
+  startReading: StartReading;
 }
 
 export function deriveMileageModes(i: {
   notStarted: boolean;
   isRecoveryLane: boolean;
-  fieldsLocked: boolean;
-  reviewMode: boolean;
+  replacementTracked: boolean;
   customerReading: CustomerReadingPoint;
 }): MileageModes {
-  return {
-    mileageRequired: i.notStarted && !i.isRecoveryLane && i.customerReading !== 'none',
-    mileageTyped: i.isRecoveryLane && !i.fieldsLocked && !i.reviewMode,
-  };
+  const startReading = startReadingOf(i);
+  return { mileageRequired: startReading !== 'none', startReading };
+}
+
+function startReadingOf(i: Parameters<typeof deriveMileageModes>[0]): StartReading {
+  if (!i.notStarted || i.customerReading === 'none') return 'none';
+  if (i.isRecoveryLane) return i.replacementTracked ? 'replacement' : 'none';
+  return i.replacementTracked ? 'choose' : 'customer';
 }
 
 /** Another job-type row may be added once every row is filled and there are

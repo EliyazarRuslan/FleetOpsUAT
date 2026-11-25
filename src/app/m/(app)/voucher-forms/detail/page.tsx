@@ -91,7 +91,7 @@ export default function VoucherFormEditorPage() {
   const conditions = useVoucherConditions(voucherId, template);
   const gates = useConditionGates();
   const tabs = useVoucherTabs(template, signatures);
-  const back = useVoucherBack(form?.jobId ?? null, searchParams.get('from') === 'job');
+  const back = useVoucherBack(form?.jobId ?? null, searchParams.get('from'));
 
   if (isLoading) {
     return (

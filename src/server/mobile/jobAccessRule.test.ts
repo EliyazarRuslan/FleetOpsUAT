@@ -26,6 +26,18 @@ describe('isCallerAssignedToJob', () => {
     expect(isCallerAssignedToJob(row({ caller_dispatched: 1, workshop_scopes: pairs({ ccrEmail: 'tan@x.com' }) }), ravi)).toBe(false);
   });
 
+  it('recovery job: the SRT its breakdown case is dispatched to holds it, even with a pair stamped to someone else', () => {
+    const stamped = pairs({ ccrEmail: 'tan@x.com' });
+    expect(isCallerAssignedToJob(row({ caller_recovery_dispatch: 1, workshop_scopes: stamped }), ravi)).toBe(true);
+    expect(isCallerAssignedToJob(row({ caller_recovery_dispatch: 0, workshop_scopes: stamped }), ravi)).toBe(false);
+  });
+
+  it('recovery dispatch column: BREAKDOWN slot only, live dispatches only, on the caller', () => {
+    expect(JOB_ACCESS_COLUMNS).toMatch(/time_slot[\s\S]*'BREAKDOWN'[\s\S]*AS caller_recovery_dispatch/);
+    expect(JOB_ACCESS_COLUMNS).toContain("d.status NOT IN ('CANCELLED', 'COMPLETED')");
+    expect(JOB_ACCESS_COLUMNS).toContain('bc.source_detailing_job_id = j.id');
+  });
+
   it('admins and branch managers see every job', () => {
     expect(isCallerAssignedToJob(row(), { ...ravi, role: 'super_admin' })).toBe(true);
     expect(isCallerAssignedToJob(row(), { ...ravi, role: 'branch_manager' })).toBe(true);
