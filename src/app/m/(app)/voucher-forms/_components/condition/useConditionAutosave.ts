@@ -62,7 +62,7 @@ export function useConditionAutosave({ voucherId, sectionKey, payload, enabled, 
     lastSent.current = key;
     setStatus('saving');
     try {
-      const result = await save(voucherId, sectionKey, body);
+      const result = await save(voucherId, sectionKey, body, force ? { beforeSign: true } : {});
       setStatus(result.status === 'conflict' ? 'error' : result.status);
       if (result.status === 'saved') onSavedRef.current?.(result.data.condition);
       if (result.status !== 'conflict') return SAVED;

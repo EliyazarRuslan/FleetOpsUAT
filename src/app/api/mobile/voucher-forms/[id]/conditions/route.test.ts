@@ -97,8 +97,18 @@ describe('PUT /api/mobile/voucher-forms/[id]/conditions/[sectionKey]', () => {
     const res = await put('close', BODY);
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('30');
-    expect(m.rate).toHaveBeenCalledWith('mobile-condition-put:mu-1', { max: 120, windowMs: 900_000 });
+    expect(m.rate).toHaveBeenCalledWith('mobile-condition-put:mu-1', { max: 900, windowMs: 900_000 });
     expect(m.upsert).not.toHaveBeenCalled();
+  });
+
+  it('the save before a signature (?sign=1) has a budget of its own, so autosave cannot use it up', async () => {
+    m.rate.mockImplementation(async (key: string) => (key.startsWith('mobile-condition-put:')
+      ? { allowed: false, remaining: 0, resetIn: 30_000, justTripped: false }
+      : { allowed: true, remaining: 59, resetIn: 900_000, justTripped: false }));
+    expect((await put('close', BODY)).status).toBe(429);
+    expect((await put('close', BODY, '?sign=1')).status).toBe(200);
+    expect(m.rate).toHaveBeenLastCalledWith('mobile-condition-sign-put:mu-1', { max: 60, windowMs: 900_000 });
+    expect(m.upsert).toHaveBeenCalledTimes(1);
   });
 
   it('404 for another CCR’s voucher when the caller is not on its job', async () => {

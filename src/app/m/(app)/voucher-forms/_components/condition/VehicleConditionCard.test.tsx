@@ -101,7 +101,7 @@ describe('vehicle condition in a voucher section', () => {
       odometerKm: 41520,
       gps: { status: 'OK', lat: 1.3521, lng: 103.8198, accuracyM: 12 },
       marks: [expect.objectContaining({ status: 'PRE_EXISTING', baselineMarkId: uuid(71) })],
-    }));
+    }), { beforeSign: true });
   });
 
   it('before a signature: a condition save the server refuses stops the signature, with the reason', async () => {
