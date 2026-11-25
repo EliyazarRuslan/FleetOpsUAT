@@ -63,10 +63,15 @@ export async function loadConditionDraft(voucherId: string | number, sectionKey:
   }
 }
 
-async function put<T>(voucherId: string | number, sectionKey: string, payload: ConditionPayload) {
+/** `beforeSign`: the save made just before a signature — the server keeps it a budget of its own. */
+export interface ConditionSaveOptions {
+  beforeSign?: boolean;
+}
+
+async function put<T>(voucherId: string | number, sectionKey: string, payload: ConditionPayload, opts: ConditionSaveOptions) {
   return submitOrQueue<ConditionSaveResponse<T>>({
     id: conditionQueueId(voucherId, sectionKey),
-    url: `/api/mobile/voucher-forms/${voucherId}/conditions/${encodeURIComponent(sectionKey)}`,
+    url: `/api/mobile/voucher-forms/${voucherId}/conditions/${encodeURIComponent(sectionKey)}${opts.beforeSign ? '?sign=1' : ''}`,
     method: 'PUT',
     body: payload,
     kind: VEHICLE_CONDITION_KIND,
@@ -79,15 +84,16 @@ export async function saveConditionOrQueue<T = unknown>(
   voucherId: string | number,
   sectionKey: string,
   payload: ConditionPayload,
+  opts: ConditionSaveOptions = {},
 ): Promise<ConditionSaveResult<T>> {
   await idbStorage.setItem(mirrorKey(voucherId, sectionKey), JSON.stringify({ payload, savedAt: Date.now() }));
   let body = payload;
-  let outcome = await put<T>(voucherId, sectionKey, body);
+  let outcome = await put<T>(voucherId, sectionKey, body, opts);
   // The section already has a condition under another id (second device) — adopt it once.
   if (outcome.status === 'conflict' && outcome.code === 'ID_CONFLICT' && outcome.existingId) {
     body = { ...payload, id: outcome.existingId };
     await idbStorage.setItem(mirrorKey(voucherId, sectionKey), JSON.stringify({ payload: body, savedAt: Date.now() }));
-    outcome = await put<T>(voucherId, sectionKey, body);
+    outcome = await put<T>(voucherId, sectionKey, body, opts);
   }
   if (outcome.status === 'sent') {
     await idbStorage.removeItem(mirrorKey(voucherId, sectionKey));

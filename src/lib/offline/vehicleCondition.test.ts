@@ -38,6 +38,17 @@ describe('saveConditionOrQueue', () => {
     expect(m.store.has(MIRROR)).toBe(false);
   });
 
+  it('the save before a signature asks for its own budget (?sign=1), same queue id; an adopted retry keeps it', async () => {
+    m.submit
+      .mockResolvedValueOnce({ status: 'conflict', code: 'ID_CONFLICT', existingId: SRV })
+      .mockResolvedValueOnce({ status: 'sent', data: { condition: { id: SRV }, compare: {} } });
+    await saveConditionOrQueue(42, 'close', PAYLOAD, { beforeSign: true });
+    expect(m.submit.mock.calls.map((c) => c[0].url)).toEqual([
+      '/api/mobile/voucher-forms/42/conditions/close?sign=1', '/api/mobile/voucher-forms/42/conditions/close?sign=1',
+    ]);
+    expect(m.submit.mock.calls[0][0].id).toBe(conditionQueueId(42, 'close'));
+  });
+
   it('queued: the mirror keeps the condition payload only, for a reload before sync', async () => {
     m.submit.mockResolvedValue({ status: 'queued' });
     expect(await saveConditionOrQueue(42, 'close', PAYLOAD)).toEqual({ status: 'queued' });

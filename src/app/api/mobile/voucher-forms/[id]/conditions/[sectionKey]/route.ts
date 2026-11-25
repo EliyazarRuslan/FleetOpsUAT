@@ -11,7 +11,9 @@ import { findTemplate } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { ConditionError, conditionSpecFor, upsertCondition } from '@/server/vehicleCondition/store';
-import { baselineFor, compareWith, conditionErrorResponse, CONDITION_PUT_LIMIT, mobileConditionView, SECTION_KEY } from '@/server/vehicleCondition/api';
+import {
+  baselineFor, compareWith, conditionErrorResponse, CONDITION_PUT_LIMIT, CONDITION_SIGN_PUT_LIMIT, mobileConditionView, SECTION_KEY,
+} from '@/server/vehicleCondition/api';
 import { resolveSectionContext } from '@/server/vehicleCondition/sectionContext';
 
 /**
@@ -23,7 +25,8 @@ import { resolveSectionContext } from '@/server/vehicleCondition/sectionContext'
  * agreement, job and visit come from the server's section context only.
  * Idempotent by the client condition id; 409 when the section is locked /
  * the voucher is no longer a draft / the id belongs elsewhere (`existingId`).
- * Rate limited per mobile user (autosave-friendly). Flag off → 404.
+ * Rate limited per mobile user (autosave-friendly); `?sign=1` (the save just
+ * before a signature) has a budget of its own. Flag off → 404.
  * A voucher saved on a removed form is 409 FORM_RETIRED.
  */
 const seqSchema = z.coerce.number().int().min(1).max(1000);
@@ -38,8 +41,13 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
     const mobileUser = await getMobileUserFromRequest(request);
     if (!mobileUser) return fail('Unauthorized', 401);
 
-    const limit = await checkRateLimit(`mobile-condition-put:${mobileUser.id}`, CONDITION_PUT_LIMIT);
+    // The save before a signature has its own budget, so autosave can never use up what signing needs.
+    const beforeSign = request.nextUrl.searchParams.get('sign') === '1';
+    const limit = beforeSign
+      ? await checkRateLimit(`mobile-condition-sign-put:${mobileUser.id}`, CONDITION_SIGN_PUT_LIMIT)
+      : await checkRateLimit(`mobile-condition-put:${mobileUser.id}`, CONDITION_PUT_LIMIT);
     if (!limit.allowed) {
+      if (limit.justTripped) console.warn('[voucher-form condition PUT] rate limited', { mobileUserId: mobileUser.id, beforeSign });
       return NextResponse.json(
         { success: false, error: 'Too many saves — wait a moment and try again' },
         { status: 429, headers: { 'Retry-After': String(Math.ceil(limit.resetIn / 1000)) } },

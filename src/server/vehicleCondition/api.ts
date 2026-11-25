@@ -10,8 +10,15 @@ import { ConditionError } from './errors';
 import type { ConditionDetailDto, ConditionDto, ConditionPhotoDto } from './rows';
 import { findBaseline } from './store.read';
 
-/** PUT budget per mobile user — a debounced autosave stays well under it. */
-export const CONDITION_PUT_LIMIT = { max: 120, windowMs: 15 * 60 * 1000 } as const;
+/**
+ * Autosave PUT budget per mobile user. The 1.2 s debounce caps one card at
+ * ~750 saves in the window; 120 was spent by a CCR marking a whole exchange
+ * form, which then refused the save a signature needs.
+ */
+export const CONDITION_PUT_LIMIT = { max: 900, windowMs: 15 * 60 * 1000 } as const;
+
+/** The save made just before a signature (`?sign=1`): its own budget, never spent by autosave. */
+export const CONDITION_SIGN_PUT_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 } as const;
 
 /** Template section keys are kebab/lower-case; anything else is not a section. */
 export const SECTION_KEY = /^[a-z0-9][a-z0-9-]{0,59}$/;

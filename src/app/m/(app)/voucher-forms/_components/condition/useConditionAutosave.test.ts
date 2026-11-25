@@ -27,10 +27,12 @@ describe('useConditionAutosave', () => {
       vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);
     });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith('7', 'open', payload(3));
+    expect(save).toHaveBeenCalledWith('7', 'open', payload(3), {});
     expect(result.current.status).toBe('queued');
     await act(() => result.current.flush({ ...payload(3), gps: { status: 'OK', lat: 1, lng: 2 } }));
     expect(save).toHaveBeenCalledTimes(2);
+    // The save before a signature draws on its own server budget, never spent by autosave.
+    expect(save).toHaveBeenLastCalledWith('7', 'open', { ...payload(3), gps: { status: 'OK', lat: 1, lng: 2 } }, { beforeSign: true });
   });
 
   it('does nothing when disabled (locked)', async () => {
