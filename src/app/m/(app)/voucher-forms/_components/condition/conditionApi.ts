@@ -124,7 +124,8 @@ export function startState(
   if (saved) {
     const local = (saved.marks ?? []).map((m) => toMark(m as ApiMark, Boolean(m.baselineMarkId)));
     // A phone draft (or a save made before the carry) may lack the carried check-out marks.
-    const marks = [...reconcileMarks(local, server?.marks ?? [], section?.baseline?.marks ?? [], newId)];
+    // With the section loaded, a carried mark citing another record of the vehicle is dropped.
+    const marks = [...reconcileMarks(local, server?.marks ?? [], section?.baseline?.marks ?? [], newId, { pruneStale: section !== null })];
     const readings: Readings = {
       odometerKm: saved.odometerKm ?? null,
       energy: saved.energy ?? null,

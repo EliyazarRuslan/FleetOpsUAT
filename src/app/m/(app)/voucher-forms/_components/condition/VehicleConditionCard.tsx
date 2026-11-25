@@ -42,6 +42,8 @@ export interface VehicleConditionCardProps {
   serverMarks?: readonly ApiMark[];
   /** CHECK_IN opened without the GET (offline, nothing cached): the check-out damage is unknown. */
   baselineUnavailable?: boolean;
+  /** This section's GET answered: its baseline (even none) is current, so marks carried from another record are dropped. */
+  baselineKnown?: boolean;
   /** This section's server photos (the walk-around set is picked out of them). */
   serverPhotos?: readonly ServerWalkaroundPhoto[];
   /** Walk-around shots of this condition still in the phone's queue. */
@@ -95,7 +97,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
   const walkaroundGate = walkaroundGateOf(walkaroundOn && props.walkaroundRequired, walkaround);
 
   const marks = editor.marks.marks;
-  const carried = useCarriedMarks({ marks, reconcile: editor.marks.reconcile, serverMarks: props.serverMarks, baseline });
+  const carried = useCarriedMarks({ marks, reconcile: editor.marks.reconcile, serverMarks: props.serverMarks, baseline, baselineKnown: props.baselineKnown });
   const payload = buildPayload({ id: conditionId, readings, marks: carried.outgoing, gps: gpsPayload(position.last), capturedAt });
   // Without the GET, never save over the server's check-in unless the CCR actually added damage.
   const canSave = !readOnly && (!props.baselineUnavailable || marks.some((m) => !m.fromBaseline));

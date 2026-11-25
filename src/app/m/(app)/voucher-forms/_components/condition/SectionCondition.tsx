@@ -56,6 +56,7 @@ function cardProps(p: SectionConditionProps, mintedId: string): VehicleCondition
     onServerSaved: data.refresh,
     serverMarks: server?.marks,
     baselineUnavailable: spec.role === 'CHECK_IN' && data.error && !section,
+    baselineKnown: section !== null,
     serverPhotos: server?.photos,
     queuedWalkaround: data.walkaroundQueued?.get(conditionId),
     ...(sectionKey === DRIVEN_SECTION

@@ -25,7 +25,7 @@ export type MarksAction =
   | { type: 'undo' }
   | { type: 'reset'; marks: readonly MarkView[] }
   /** Adopt the server's carried marks (+ uncited baseline marks under the pre-minted `ids`). */
-  | { type: 'reconcile'; server: readonly CarriedSource[]; baseline: readonly CarriedSource[]; ids: readonly string[] };
+  | { type: 'reconcile'; server: readonly CarriedSource[]; baseline: readonly CarriedSource[]; ids: readonly string[]; pruneStale?: boolean };
 
 /** A baseline mark may only flip between "still there" and "repaired". */
 const BASELINE_STATUSES: ReadonlySet<MarkStatus> = new Set(['PRE_EXISTING', 'RESOLVED']);
@@ -85,7 +85,7 @@ export function marksReducer(state: MarksState, action: MarksAction): MarksState
       return { marks: action.marks, deleted: null };
     case 'reconcile': {
       let i = 0;
-      const marks = reconcileMarks(state.marks, action.server, action.baseline, () => action.ids[i++] ?? genId());
+      const marks = reconcileMarks(state.marks, action.server, action.baseline, () => action.ids[i++] ?? genId(), { pruneStale: action.pruneStale });
       return marks === state.marks ? state : { ...state, marks };
     }
   }
@@ -105,8 +105,8 @@ export function useConditionMarks(initial: readonly MarkView[]) {
   const undo = useCallback(() => dispatch({ type: 'undo' }), []);
   const reset = useCallback((marks: readonly MarkView[]) => dispatch({ type: 'reset', marks }), []);
   const reconcile = useCallback(
-    (server: readonly CarriedSource[], baseline: readonly CarriedSource[] = []) =>
-      dispatch({ type: 'reconcile', server, baseline, ids: baseline.map(() => genId()) }),
+    (server: readonly CarriedSource[], baseline: readonly CarriedSource[] = [], pruneStale = false) =>
+      dispatch({ type: 'reconcile', server, baseline, ids: baseline.map(() => genId()), pruneStale }),
     [],
   );
 

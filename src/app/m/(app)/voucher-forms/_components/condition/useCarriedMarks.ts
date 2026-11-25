@@ -9,7 +9,7 @@ import type { ApiBaseline, ApiCondition, ApiMark } from './conditionApi';
 import type { MarkView } from './markModel';
 import { reconcileMarks, type CarriedSource } from './reconcile';
 
-type Reconcile = (server: readonly CarriedSource[], baseline?: readonly CarriedSource[]) => void;
+type Reconcile = (server: readonly CarriedSource[], baseline?: readonly CarriedSource[], pruneStale?: boolean) => void;
 
 const replace = (_: readonly ApiMark[], next: readonly ApiMark[]) => next;
 const NONE: readonly ApiMark[] = [];
@@ -20,15 +20,17 @@ export function useCarriedMarks(args: {
   /** The section's condition marks from the latest GET /conditions. */
   serverMarks: readonly ApiMark[] | undefined;
   baseline: ApiBaseline | null;
+  /** The GET answered for this section, so `baseline` (even null) is the truth: stale carried marks go. */
+  baselineKnown?: boolean;
 }) {
-  const { marks, reconcile, serverMarks, baseline } = args;
+  const { marks, reconcile, serverMarks, baseline, baselineKnown = false } = args;
   const [known, setKnown] = useReducer(replace, serverMarks ?? NONE);
 
   // A refetched GET (e.g. after the check-out leg locked) brings the carry.
   useEffect(() => {
-    reconcile(serverMarks ?? NONE, baseline?.marks ?? NONE);
+    reconcile(serverMarks ?? NONE, baseline?.marks ?? NONE, baselineKnown);
     if (serverMarks) setKnown(serverMarks);
-  }, [baseline, reconcile, serverMarks]);
+  }, [baseline, baselineKnown, reconcile, serverMarks]);
 
   const onSaved = useCallback(
     (condition: unknown) => {
