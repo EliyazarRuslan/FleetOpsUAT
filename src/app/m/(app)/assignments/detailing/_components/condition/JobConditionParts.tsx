@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useId, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import Button from '@/components/ui/Button';
@@ -156,6 +156,7 @@ interface OpenVoucherLinkProps {
  */
 export function OpenVoucherLink({ voucherId, onBeforeLeave }: OpenVoucherLinkProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const inFlight = useRef(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -165,7 +166,8 @@ export function OpenVoucherLink({ voucherId, onBeforeLeave }: OpenVoucherLinkPro
     setLeaving(true);
     try {
       const saved = onBeforeLeave ? await onBeforeLeave() : true;
-      if (saved) router.push(voucherFormRoute(voucherId, { fromJob: true }));
+      // A recovery job opens under the Recovery tab; its voucher returns there.
+      if (saved) router.push(voucherFormRoute(voucherId, { from: pathname.startsWith('/m/recoveries') ? 'recovery' : 'job' }));
     } catch (err) {
       console.error('[job-marking] could not save the job before opening the voucher', err);
     } finally {

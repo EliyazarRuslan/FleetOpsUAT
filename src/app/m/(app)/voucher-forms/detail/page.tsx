@@ -99,7 +99,7 @@ export default function VoucherFormEditorPage() {
   // One clock for the pre-open's future-DOT check, shared by the tyre grid and its gates.
   const [openedAt] = useState(() => new Date());
   const tabs = useVoucherTabs(template, signatures);
-  const back = useVoucherBack(form?.jobId ?? null, searchParams.get('from') === 'job');
+  const back = useVoucherBack(form?.jobId ?? null, searchParams.get('from'));
 
   if (isLoading) {
     return (

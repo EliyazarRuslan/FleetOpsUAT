@@ -17,7 +17,7 @@ import { resetConditionGates } from '@/app/m/(app)/voucher-forms/_components/con
 import { installPointerEvent, stubSvgBox } from '@/app/m/(app)/voucher-forms/_components/condition/conditionTestUtils';
 import JobConditionBlock from './JobConditionBlock';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/m/assignments/detailing' }));
 vi.mock('@/lib/mobile/currentPosition', () => ({
   useCapturePosition: () => ({ capture: async () => ({ status: 'UNAVAILABLE' }), last: null, pending: false }),
 }));

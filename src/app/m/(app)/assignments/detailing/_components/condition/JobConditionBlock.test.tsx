@@ -11,6 +11,7 @@ import { MobileApiError, MobileNetworkError } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 
 const m = vi.hoisted(() => ({
+  pathname: '/m/assignments/detailing',
   enabled: true,
   initial: { kind: 'none' } as { kind: string; voucher?: unknown },
   startImpl: vi.fn(),
@@ -60,7 +61,7 @@ vi.mock('@/app/m/(app)/voucher-forms/_components/condition/readingsConfirm', () 
   saveReadingsConfirm: m.saveConfirm,
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }), usePathname: () => m.pathname }));
 
 // A small stand-in for the real hook: same contract (state, start, startError),
 // no network. A resolved start makes the voucher ready, a rejected one keeps its reason.
@@ -432,6 +433,15 @@ describe('JobConditionBlock', () => {
       expect(m.push).not.toHaveBeenCalled();
       await act(async () => save.resolve(true));
       expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5&from=job');
+    });
+
+    it('on a recovery job (Recovery tab) the voucher is marked as opened from the recovery job', async () => {
+      m.pathname = '/m/recoveries/job';
+      block(card(), false, async () => true);
+      fireEvent.click(screen.getByRole('button', { name: 'Open voucher' }));
+      await act(async () => undefined);
+      expect(m.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=5&from=recovery');
+      m.pathname = '/m/assignments/detailing';
     });
 
     it('a failed save keeps the driver on the job form', async () => {

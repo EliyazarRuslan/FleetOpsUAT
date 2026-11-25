@@ -16,7 +16,7 @@ import { useCustomerCheck } from './useCustomerCheck';
 const BASE = {
   assignmentId: 'job-1', vehicleNumber: 'GBN2441A', fuelType: 'DIESEL',
   service: { last: 79858, lastDate: '2026-03-05', next: 89858 }, jobKm: 81000,
-  visitSeq: 2, readThisVisit: false, started: true, isRecoveryLane: false, rentalLegs: [false, false, false],
+  visitSeq: 2, readThisVisit: false, started: true, rentalLegs: [false, false, false],
   onFiled: vi.fn(),
 };
 const CHECK = {
@@ -53,7 +53,6 @@ describe('useCustomerCheck', () => {
   it.each([
     ['this visit is already read (card or this session\'s Start)', { readThisVisit: true }],
     ['the visit has not started', { started: false }],
-    ['recovery lane', { isRecoveryLane: true }],
     ['rental leg', { rentalLegs: [true, false, false] }],
     ['no customer plate', { vehicleNumber: '' }],
     ['a movement in between (workshop to workshop, workshop to HQ)', { point: 'none' as const }],

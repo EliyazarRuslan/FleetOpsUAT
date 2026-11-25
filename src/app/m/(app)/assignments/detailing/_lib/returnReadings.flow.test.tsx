@@ -51,20 +51,20 @@ function usePageReadings(job: { pairs: MobileWorkshopPair[]; isReadyReturn: bool
     attendedBy: 'Effendy', pickUpBy: null, meFullName: 'Effendy', reviewMode: false, isWeekLead: false, srtLeadPending: false,
     replacementDecision: job.replacementVehicle ? 'NEEDED' : 'NONE',
   });
-  const modes = deriveMileageModes({
-    notStarted: flags.notStarted, isRecoveryLane: flags.isRecoveryLane, fieldsLocked: flags.fieldsLocked, reviewMode: false,
-    customerReading: flags.customerReading,
-  });
   const rentalLegs = [visit.openRentalVisit, visit.closeRentalVisit, visit.openCloseVisit];
   const replacement = useReplacementChecks({
     assignmentId: 'job-1', replacementVehicle: job.replacementVehicle, replacementFuelType: 'PETROL',
-    replacementDecision: job.replacementVehicle ? 'NEEDED' : 'NONE', isRecoveryLane: flags.isRecoveryLane, rentalLegs,
+    replacementDecision: job.replacementVehicle ? 'NEEDED' : 'NONE', rentalLegs,
     isReadyReturn: job.isReadyReturn, replacementStaysOut: false, card: { replacementHandoverKm: 52010 },
+  });
+  const modes = deriveMileageModes({
+    notStarted: flags.notStarted, isRecoveryLane: flags.isRecoveryLane, replacementTracked: replacement.tracked,
+    customerReading: flags.customerReading,
   });
   const customer = useCustomerCheck({
     assignmentId: 'job-1', vehicleNumber: 'SPL757Y', fuelType: 'PETROL', service: { last: 79000, lastDate: null, next: null },
     jobKm: 80000, visitSeq: visit.currentVisitPair?.seq ?? null, readThisVisit: false, started: !flags.notStarted,
-    isRecoveryLane: flags.isRecoveryLane, rentalLegs, onFiled: vi.fn(), point: flags.customerReading,
+    rentalLegs, onFiled: vi.fn(), point: flags.customerReading,
   });
   const guardAllReadings = (action: GuardedAction) => customer.guard(replacement.guard(action));
   return { flags, modes, customer, replacement, onCollected: customer.guardCollected, onReturn: guardAllReadings };

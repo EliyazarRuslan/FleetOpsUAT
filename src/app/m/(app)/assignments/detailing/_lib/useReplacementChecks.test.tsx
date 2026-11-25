@@ -15,7 +15,7 @@ import { useReplacementChecks } from './useReplacementChecks';
 
 const BASE = {
   assignmentId: 'job-1', replacementVehicle: 'GBJ5048D', replacementFuelType: 'ELECTRIC', replacementDecision: 'NEEDED',
-  isRecoveryLane: false, rentalLegs: [false, false, false], isReadyReturn: false, replacementStaysOut: false,
+  rentalLegs: [false, false, false], isReadyReturn: false, replacementStaysOut: false,
   card: { replacementHandoverKm: null, replacementReturnDone: false, replacementLastServicingMileage: 4000 },
 };
 const CHECK = {
@@ -101,7 +101,6 @@ describe('useReplacementChecks', () => {
   it.each([
     ['no replacement plate', { replacementVehicle: '' }],
     ['replacement not needed', { replacementDecision: 'NONE' }],
-    ['recovery lane', { isRecoveryLane: true }],
     ['rental leg', { rentalLegs: [false, true, false] }],
     ['handover already filed', { card: { ...BASE.card, replacementHandoverKm: 5012 } }],
   ])('lets the action through when %s', (_label, over) => {
@@ -159,13 +158,11 @@ describe('useReplacementChecks', () => {
     expect(result.current.sheet.isOpen).toBe(true);
   });
 
-  it('does not offer the arrival check once a handover is on the card, on the RETURN leg, or for an untracked job', () => {
+  it('does not offer the arrival check once a handover is on the card, or on the RETURN leg', () => {
     const filed = renderHook(() => useReplacementChecks({ ...BASE, card: { ...BASE.card, replacementHandoverKm: 5000 } }));
     expect(filed.result.current.arrival.due).toBe(false);
     const returning = renderHook(() => useReplacementChecks({ ...BASE, isReadyReturn: true }));
     expect(returning.result.current.arrival.due).toBe(false);
-    const recovery = renderHook(() => useReplacementChecks({ ...BASE, isRecoveryLane: true }));
-    expect(recovery.result.current.arrival.due).toBe(false);
   });
 
   it('keeps the sheet open with the error when saving fails', async () => {

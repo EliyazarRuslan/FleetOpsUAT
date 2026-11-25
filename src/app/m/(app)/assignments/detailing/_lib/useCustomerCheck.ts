@@ -23,7 +23,6 @@ interface UseCustomerCheckArgs {
   readThisVisit: boolean;
   /** The visit has started — before that, nothing it gates can be pressed. */
   started: boolean;
-  isRecoveryLane: boolean;
   rentalLegs: readonly boolean[];
   /** A reading was filed here — the vehicle section shows it as the job mileage. */
   onFiled: (km: number) => void;
@@ -68,7 +67,7 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
 
   // A reading filed here is for the visit it was filed on; a later visit starts clean.
   const read = filedFor === a.visitSeq && filedKm != null || a.readThisVisit;
-  const exempt = point === 'none' || a.isRecoveryLane || a.rentalLegs.some(Boolean);
+  const exempt = point === 'none' || a.rentalLegs.some(Boolean);
   const due = a.started && !read && a.vehicleNumber.trim() !== '' && !exempt;
 
   const guard = (action: () => void) => () => {

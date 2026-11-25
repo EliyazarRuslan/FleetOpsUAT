@@ -46,9 +46,12 @@ export function recoveryJobFormRoute(id: string, opts?: { review?: boolean }): s
   return withId(RECOVERY_JOB_FORM_PATH, id, opts?.review ? { review: '1' } : {});
 }
 
-/** `fromJob`: opened from its detailing job ("Open voucher"), so the voucher offers the way back to it. */
-export function voucherFormRoute(id: string | number, opts?: { fromJob?: boolean }): string {
-  return withId(VOUCHER_FORM_PATH, id, opts?.fromJob ? { from: 'job' } : {});
+/** Where a voucher was opened from ("Open voucher" on a job), so it offers the way back. */
+export type VoucherOrigin = 'job' | 'recovery';
+
+/** `from`: opened from its detailing job or its recovery job — the voucher offers the way back to it. */
+export function voucherFormRoute(id: string | number, opts?: { from?: VoucherOrigin }): string {
+  return withId(VOUCHER_FORM_PATH, id, opts?.from ? { from: opts.from } : {});
 }
 
 /** SAS statement screen; `ref` is the statement id or `cr-<clientReportId>`. */

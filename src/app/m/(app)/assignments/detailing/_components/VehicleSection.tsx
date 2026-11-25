@@ -4,7 +4,7 @@ import DetailingFormSection from './DetailingFormSection';
 import type { SectionView } from '../_lib/sectionStatus';
 import { FUEL_TYPE_OPTIONS } from './constants';
 import type { FormState, FieldErrors, SetField } from './types';
-import MileageFields, { type MileageInfo, type EditableMileage } from './mileage/MileageFields';
+import MileageFields, { type MileageInfo } from './mileage/MileageFields';
 
 /** VEHICLE labels. An Open-Close Rental visit is one trip carrying two rental
  *  vehicles — the job's vehicle is the Open Rental (delivered) and the
@@ -49,7 +49,7 @@ interface VehicleSectionProps {
   /** Open-Close Rental visit — label the plates by their rental leg. */
   rentalLabels: boolean;
   /** Service mileage + this visit's reading, and the Start-sheet opener. */
-  mileage: MileageInfo & { required: boolean; onEnter: () => void; editable?: EditableMileage };
+  mileage: MileageInfo & { required: boolean; onEnter: () => void };
   /** Open state / status / summary from the page (absent = standalone, open). */
   view?: SectionView;
   /** Vehicle condition block (job marking), shown last. Not part of the section's status. */
@@ -109,7 +109,6 @@ export default function VehicleSection({
           currentKm={mileage.currentKm}
           mileageRequired={mileage.required}
           onEnterMileage={mileage.onEnter}
-          editable={mileage.editable}
         />
 
         {!hideReplacement && (

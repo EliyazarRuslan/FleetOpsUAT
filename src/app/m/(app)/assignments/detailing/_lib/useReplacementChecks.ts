@@ -37,7 +37,6 @@ interface UseReplacementChecksArgs {
   replacementVehicle: string;
   replacementFuelType: string;
   replacementDecision: string | null;
-  isRecoveryLane: boolean;
   /** Open / Close / Open-Close Rental leg flags — the replacement there is a rental vehicle, not a loan. */
   rentalLegs: readonly boolean[];
   isReadyReturn: boolean;
@@ -78,9 +77,9 @@ export function pickReplacementCard(card: ReplacementCardFields): ReplacementCar
   };
 }
 
-/** Replacement loans get checked; no plate, decision NONE, recovery lane and rental legs do not. */
-export function isReplacementTracked(a: Pick<UseReplacementChecksArgs, 'replacementVehicle' | 'replacementDecision' | 'isRecoveryLane' | 'rentalLegs'>): boolean {
-  return a.replacementVehicle.trim() !== '' && a.replacementDecision !== 'NONE' && !a.isRecoveryLane && !a.rentalLegs.some(Boolean);
+/** Replacement loans get checked (recovery lane too); no plate, decision NONE and rental legs do not. */
+export function isReplacementTracked(a: Pick<UseReplacementChecksArgs, 'replacementVehicle' | 'replacementDecision' | 'rentalLegs'>): boolean {
+  return a.replacementVehicle.trim() !== '' && a.replacementDecision !== 'NONE' && !a.rentalLegs.some(Boolean);
 }
 
 interface ServiceRecord { last: number | null; lastDate: string | null; next: number | null }

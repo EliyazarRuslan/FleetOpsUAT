@@ -46,19 +46,6 @@ describe('VehicleSection', () => {
     expect(cur.readOnly).toBe(true);
     expect(screen.getByText('Next service in 5,000 km')).toBeTruthy();
   });
-  it('lets the recovery lane type Current Mileage and shows its error', () => {
-    const onChange = vi.fn();
-    render(<VehicleSection form={form} set={vi.fn()} fieldErrors={{}} hideReplacement rentalLabels={false} locked={false}
-      mileage={{ ...NO_MILEAGE, lastServiceKm: 17190, editable: { value: '17000', onChange, error: 'Too low' } }} />);
-    const cur = screen.getByLabelText('Current Mileage') as HTMLInputElement;
-    expect(cur.readOnly).toBe(false);
-    expect(cur.value).toBe('17000');
-    fireEvent.change(cur, { target: { value: '18000' } });
-    expect(onChange).toHaveBeenCalledWith('18000');
-    expect(screen.getByText('Too low')).toBeTruthy();
-    // Highlighted for assistive tech too, not only by the red border.
-    expect(cur.getAttribute('aria-invalid')).toBe('true');
-  });
 
   describe('the vehicle condition line under the closed header', () => {
     const closed = { status: 'complete' as const, summary: 'SNN8731G · Altis', defaultOpen: false };

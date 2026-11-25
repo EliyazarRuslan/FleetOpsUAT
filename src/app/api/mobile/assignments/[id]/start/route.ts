@@ -31,7 +31,8 @@ import { saveReading } from '@/server/vehicleReadings/store';
  * the Start gate shipped) keeps its original date/time on a re-press.
  *
  * Current mileage: body `{ currentMileage }` — the odometer reading the CCR
- * keys in on the Start sheet (every visit; recovery-lane SRTs are exempt).
+ * keys in on the Start sheet (every visit; a recovery-lane Start reads only a
+ * replacement the SRT drives out — the broken-down car is read at Collected).
  * Rejected below the vehicle's fleet-master last servicing mileage. Stored
  * as the job's latest reading (current_mileage / _at / _by). A body without
  * the key comes from a pre-mileage client (cached app shell, or a Start

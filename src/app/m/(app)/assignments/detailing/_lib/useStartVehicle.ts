@@ -40,10 +40,10 @@ export function useStartVehicle(visitSeq: number | null | undefined) {
     pickerOpen,
     closePicker: () => setPickerOpen(false),
     hydrate,
-    /** Start pressed: open the picker when the CCR must choose, else read the customer vehicle. */
-    begin(choose: boolean, openSheet: () => void) {
-      if (choose) return setPickerOpen(true);
-      setRole('USER');
+    /** Start pressed: open the picker when the CCR must choose, else read the one vehicle Start reads. */
+    begin(reading: 'customer' | 'choose' | 'replacement', openSheet: () => void) {
+      if (reading === 'choose') return setPickerOpen(true);
+      setRole(reading === 'replacement' ? 'REPLACEMENT' : 'USER');
       openSheet();
     },
     /** Picker choice made → the Start sheet opens for that vehicle. */

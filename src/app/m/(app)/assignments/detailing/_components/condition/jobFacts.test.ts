@@ -81,6 +81,11 @@ describe('jobFactsOf', () => {
       expect(rental({ workshopPairs: [pair({ scope: '1st Servicing' })] })).toBe(false);
     });
 
+    it('a recovery job (BREAKDOWN lane or CRSR ref) is always on the exchange form', () => {
+      expect(rental({ timeSlot: 'BREAKDOWN', isOpenRental: true, workshopPairs: [pair({ scope: 'Open Rental' })] })).toBe(false);
+      expect(rental({ detailNo: 'CRSR0000071', jobScope: 'Close Rental' })).toBe(false);
+    });
+
     it('a job mixing a service visit and a rental one follows the visit the caller is on', () => {
       const mixed = [pair({ scope: 'Check tyre condition', seq: 1 }), pair({ scope: 'Open Rental', seq: 2, mine: false })];
       expect(rental({ workshopPairs: mixed })).toBe(false);
