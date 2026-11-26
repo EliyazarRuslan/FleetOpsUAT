@@ -15,6 +15,7 @@ vi.mock('@/lib/jobMarking/flag', () => ({ jobMarkingEnabledInBrowserBundle: () =
 
 import { MobileApiError, MobileNetworkError } from '@/lib/mobile/client';
 import { jobVoucherQueryKey, useJobVoucher } from './useJobVoucher';
+import { usePrepareJobVoucher } from './usePrepareJobVoucher';
 
 const CARD = { id: '77', vehicleNumber: 'SNB1234A', company: 'Acme', vehicleType: 'Sedan' } as unknown as DetailingCard;
 const REF = { id: 5, voucherNo: 'VF-000005', voucherType: 'rental-st-passenger', status: 'DRAFT' };
@@ -207,5 +208,63 @@ describe('useJobVoucher start', () => {
       await p1;
     });
     expect(result.current.starting).toBe(false);
+  });
+});
+
+describe('usePrepareJobVoucher (ahead of time)', () => {
+  function setup(card: DetailingCard) {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(() => {
+      const voucher = useJobVoucher(card, 'Tan Ah Kow');
+      usePrepareJobVoucher(card, voucher.state, voucher.prepare);
+      return voucher;
+    }, { wrapper });
+  }
+  const STARTED = { ...CARD, visitStarted: true } as unknown as DetailingCard;
+  const EXCHANGE = { ...FORM, voucherType: 'exchange-passenger' };
+
+  it('creates the voucher once the visit is started, so it is on the phone before signal is lost', async () => {
+    m.post.mockResolvedValue({ voucher: EXCHANGE, created: true });
+    const { result } = setup(STARTED);
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+    expect(m.post).toHaveBeenCalledTimes(1);
+    expect(m.post).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher', expect.objectContaining({ voucherType: 'exchange-passenger' }));
+    // Quiet: nothing shows as starting or failed.
+    expect(result.current.starting).toBe(false);
+    expect(result.current.startError).toBe('');
+  });
+
+  it('never creates one for a job whose visit is not started', async () => {
+    const { result } = setup({ ...CARD, visitStarted: false } as unknown as DetailingCard);
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
+    expect(m.post).not.toHaveBeenCalled();
+  });
+
+  it('never creates a second one when the job already has its voucher', async () => {
+    m.get.mockResolvedValue({ voucher: REF });
+    const { result } = setup(STARTED);
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+    expect(m.post).not.toHaveBeenCalled();
+  });
+
+  it('leaves the first tap to ask on a rental job', async () => {
+    m.get.mockResolvedValue({ voucher: null });
+    setup({ ...STARTED, isOpenRental: true } as unknown as DetailingCard);
+    await waitFor(() => expect(m.get).toHaveBeenCalled());
+    await act(async () => {});
+    expect(m.post).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet when the create fails — the first tap works as before', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.post.mockRejectedValueOnce(new MobileNetworkError('offline'));
+    const { result } = setup(STARTED);
+    await waitFor(() => expect(m.post).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(result.current.state).toEqual({ kind: 'none' });
+    expect(result.current.startError).toBe('');
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });

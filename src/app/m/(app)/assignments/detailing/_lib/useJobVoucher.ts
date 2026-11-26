@@ -21,6 +21,8 @@ export interface UseJobVoucher {
   state: JobVoucherState;
   /** Find or create. Resolves with the voucher, or rejects with a message fit to show. */
   start: (voucherType: VoucherTypeId) => Promise<JobVoucherRef>;
+  /** Find or create without showing anything — the ahead-of-time create (usePrepareJobVoucher). */
+  prepare: (voucherType: VoucherTypeId) => Promise<JobVoucherRef>;
   starting: boolean;
   /** Plain-words reason the last start failed, or ''. */
   startError: string;
@@ -131,5 +133,18 @@ export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJ
     [run],
   );
 
-  return { state: stateOf(enabled, query), start, starting, startError };
+  /** Quiet find-or-create (no starting / error state), sharing the tap's in-flight attempt. */
+  const prepare = useCallback(
+    (voucherType: VoucherTypeId): Promise<JobVoucherRef> => {
+      if (inFlight.current) return inFlight.current;
+      const attempt = run(voucherType).finally(() => {
+        inFlight.current = null;
+      });
+      inFlight.current = attempt;
+      return attempt;
+    },
+    [run],
+  );
+
+  return { state: stateOf(enabled, query), start, prepare, starting, startError };
 }

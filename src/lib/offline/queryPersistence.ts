@@ -52,7 +52,14 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *  Not a bump (2026-11-20) — `mobile-job-voucher` joined the persisted
  *      allowlist (a job's voucher ref: id, number, form, status — no PII), so
  *      the job's marking block opens offline after a reload. A new key; no
- *      cached payload changed shape. */
+ *      cached payload changed shape.
+ *  Not a bump (2026-11-26) — `mobile-voucher-conditions` and
+ *      `mobile-voucher-prefill` joined the allowlist: a voucher's saved
+ *      condition (marks, baseline, readings, photo paths) and its prefill
+ *      (plate, model, diagram, customer email — already on the persisted job
+ *      card) survive a reload, so a CCR who restarts the app offline still
+ *      sees the marks already on the server under their own unsent drafts.
+ *      New keys; no cached payload changed shape. */
 export const QUERY_CACHE_BUSTER = 'v10';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
@@ -85,6 +92,8 @@ export const PERSISTED_QUERY_KEY_PREFIXES: readonly string[] = [
   'mobile-charges',
   'mobile-vouchers',
   'mobile-job-voucher',
+  'mobile-voucher-conditions',
+  'mobile-voucher-prefill',
 ];
 
 /** Persist only settled, successful queries on the allowlist. */

@@ -53,6 +53,11 @@ describe('shouldPersistQuery', () => {
     expect(shouldPersistQuery(successQuery(['mobile-job-voucher', '77', 'exchange']))).toBe(true);
   });
 
+  it("persists a voucher's saved condition and prefill, so the drawing keeps its marks after an offline reload", () => {
+    expect(shouldPersistQuery(successQuery(['mobile-voucher-conditions', '7']))).toBe(true);
+    expect(shouldPersistQuery(successQuery(['mobile-voucher-prefill', '7']))).toBe(true);
+  });
+
   it('never persists customer plate lookups or the earnings statement', () => {
     expect(shouldPersistQuery(successQuery(['mobile-vehicle-lookup', 'SKA1']))).toBe(false);
     expect(shouldPersistQuery(successQuery(['mobile-job-statement', '2026-09-01', '2026-09-07']))).toBe(false);
