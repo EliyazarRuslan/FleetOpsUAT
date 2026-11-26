@@ -1,10 +1,12 @@
 // What the Vehicle condition block shows, worked out from the job card, the
 // job's voucher (if it has one yet) and the voucher's condition data. Pure.
 import {
+  closedStageLine,
   currentStageKey,
   jobFormKind,
   jobStages,
   REPLACEMENT_STAGE_KEYS,
+  stageOpen,
   type JobFacts,
   type JobStage,
   type JobVoucherRef,
@@ -30,6 +32,12 @@ export interface JobConditionInput {
 
 export interface JobConditionView {
   stages: JobStage[];
+  /**
+   * Stages that cannot be picked yet: a return stage before the job reaches it
+   * (rental: no Close Rental visit; other jobs: not marked RTR) with nothing
+   * recorded on it. One already recorded stays open to look at.
+   */
+  closedKeys: ReadonlySet<string>;
   /** The selected stage: the tapped chip, else the stage the job is at. */
   stage: JobStage | null;
   /** The selected stage's condition block on the voucher's form. */
@@ -68,6 +76,18 @@ export function chipSummary(data: VoucherConditions, sectionKey: string): StageS
   return stageSummary(data.conditions.get(sectionKey) ?? null, data.drafts.get(sectionKey) ?? null, data.error);
 }
 
+/** {@link JobConditionView.closedKeys}. */
+function closedStageKeys(stages: readonly JobStage[], facts: JobFacts, data: VoucherConditions): Set<string> {
+  return new Set(stages
+    .filter((s) => !stageOpen(s, facts) && chipSummary(data, s.sectionKey).state === 'none')
+    .map((s) => s.sectionKey));
+}
+
+/** The chip line: a closed stage says when it opens. */
+export function stageChipSummary(view: JobConditionView, facts: JobFacts, data: VoucherConditions, sectionKey: string): StageSummary {
+  return view.closedKeys.has(sectionKey) ? { state: 'none', line: closedStageLine(facts) } : chipSummary(data, sectionKey);
+}
+
 /** A mark as the block's small drawing needs it. */
 export type DrawnMark = Pick<MarkView, 'id' | 'view' | 'x' | 'y' | 'status' | 'severity'>;
 
@@ -97,9 +117,11 @@ export function stageDrawing(data: VoucherConditions, sectionKey: string): Stage
 export function jobConditionView(input: JobConditionInput): JobConditionView {
   const { card, facts, voucher, template, data, viewerOnly, chosenKey } = input;
   const stages = stagesFor(voucher, template, facts);
+  const closedKeys = closedStageKeys(stages, facts, data);
+  const open = stages.filter((s) => !closedKeys.has(s.sectionKey));
   const nowKey = currentStageKey(stages, facts);
-  const stage = stages.find((s) => s.sectionKey === chosenKey) ?? stages.find((s) => s.sectionKey === nowKey) ?? stages[0] ?? null;
-  const base = { stages, stage, spec: null, plate: '', showButton: false, offersNoNewDamage: false };
+  const stage = open.find((s) => s.sectionKey === chosenKey) ?? open.find((s) => s.sectionKey === nowKey) ?? open[0] ?? null;
+  const base = { stages, closedKeys, stage, spec: null, plate: '', showButton: false, offersNoNewDamage: false };
   if (!stage) return { ...base, readOnly: viewerOnly };
   const locked = data.conditions.get(stage.sectionKey)?.locked === true;
   const readOnly = viewerOnly || (voucher != null && voucher.status !== 'DRAFT') || locked;

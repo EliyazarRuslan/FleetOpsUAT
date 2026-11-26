@@ -22,6 +22,12 @@ export interface JobFacts {
   status: string | null;
   /** The caller's current visit, from workshopPairs (mine && !completed && !unsuccessful), or null. */
   visit: JobVisit | null;
+  /**
+   * The return-moment stages may be marked: a rental job has a Close Rental
+   * visit; any other job was marked RTR. Absent = open (callers that do not
+   * gate, e.g. the server).
+   */
+  returnStagesOpen?: boolean;
 }
 
 export interface JobVisit {
@@ -105,6 +111,16 @@ export function exchangeStageKey(vehicle: 'customer' | 'replacement', moment: Jo
 export function jobStages(kind: JobFormKind, job: JobFacts): JobStage[] {
   if (kind === 'rental') return [...RENTAL_STAGES];
   return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_STAGE_KEYS.has(s.sectionKey));
+}
+
+/** A collection stage is always open; a return one once {@link JobFacts.returnStagesOpen}. */
+export function stageOpen(stage: JobStage, job: JobFacts): boolean {
+  return stage.moment === 'collection' || job.returnStagesOpen !== false;
+}
+
+/** Why a closed stage is closed, in the chip: rental waits for Close Rental, the rest for RTR. */
+export function closedStageLine(job: JobFacts): string {
+  return jobFormKind(job) === 'rental' ? 'Opens at Close Rental' : 'Opens after RTR';
 }
 
 /**

@@ -35,8 +35,22 @@ describe('jobConditionView', () => {
   });
 
   it('the tapped chip wins over the stage for now', () => {
-    expect(view({ chosenKey: 'cust-out' }).stage?.sectionKey).toBe('cust-out');
-    expect(view({ chosenKey: 'nonsense' }).stage?.sectionKey).toBe('cust-in');
+    const rtr = card({ workshopPairs: [{ workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, photos: [] }] as never });
+    expect(view({ card: rtr, chosenKey: 'cust-out' }).stage?.sectionKey).toBe('cust-out');
+    expect(view({ card: rtr, chosenKey: 'nonsense' }).stage?.sectionKey).toBe('cust-in');
+  });
+
+  it('a return stage is closed until the job is marked RTR (rental: until a Close Rental visit), unless already recorded', () => {
+    const before = view({ chosenKey: 'cust-out' });
+    expect([...before.closedKeys]).toEqual(['cust-out']);
+    expect(before.stage?.sectionKey).toBe('cust-in');
+    expect(view({ card: card({ status: 'READY_RETURN' }) }).closedKeys.size).toBe(0);
+    const recorded = data({ conditions: new Map([['cust-out', section('cust-out', { condition: { marks: [] } as never })]]) });
+    expect(withVoucher({ data: recorded }).closedKeys.size).toBe(0);
+    const openOnly = card({ isOpenRental: true, workshopPairs: [{ workshop: '', scope: 'Open Rental', seq: 1, mine: true, photos: [] }] as never });
+    expect([...view({ card: openOnly }).closedKeys]).toEqual(['close']);
+    const closing = card({ isOpenRental: true, workshopPairs: [{ workshop: '', scope: 'Open Rental', seq: 1, mine: false, completed: true, photos: [] }, { workshop: '', scope: 'Close Rental', seq: 2, mine: true, photos: [] }] as never });
+    expect(view({ card: closing }).closedKeys.size).toBe(0);
   });
 
   it('with a voucher: the stage’s condition block and plate come from its form and data', () => {

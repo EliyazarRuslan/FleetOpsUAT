@@ -65,6 +65,8 @@ function StatusLine({ line }: { line: string }) {
 interface StageChipsProps {
   stages: readonly JobStage[];
   selectedKey: string | null;
+  /** Stages not open yet: shown, greyed, and cannot be picked. */
+  closedKeys?: ReadonlySet<string>;
   summaryOf: (sectionKey: string) => StageSummary;
   onSelect: (sectionKey: string) => void;
 }
@@ -75,23 +77,25 @@ interface StageChipsProps {
  * the label keeps the chip's full width. A long status line wraps inside its
  * badge and the chip grows taller — nothing spills out of the chip.
  */
-export function StageChips({ stages, selectedKey, summaryOf, onSelect }: StageChipsProps) {
+export function StageChips({ stages, selectedKey, closedKeys, summaryOf, onSelect }: StageChipsProps) {
   return (
     <div role="group" aria-label="Stage" className="grid grid-cols-2 gap-2">
       {stages.map((stage) => {
         const selected = stage.sectionKey === selectedKey;
+        const closed = closedKeys?.has(stage.sectionKey) === true;
         const summary = summaryOf(stage.sectionKey);
         return (
           <button
             key={stage.sectionKey}
             type="button"
             aria-pressed={selected}
+            disabled={closed}
             onClick={() => onSelect(stage.sectionKey)}
             className={cn(
               'interactive relative flex min-h-16 min-w-0 flex-col items-start justify-center gap-1 rounded-md border bg-white px-3 py-2 text-left',
-              selected
-                ? 'border-2 border-[var(--color-charcoal)] bg-[var(--color-muted-bg)]'
-                : 'border-[var(--color-warm-border)] hover:border-[var(--color-primary)]',
+              closed && 'cursor-not-allowed border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] opacity-60',
+              !closed && selected && 'border-2 border-[var(--color-charcoal)] bg-[var(--color-muted-bg)]',
+              !closed && !selected && 'border-[var(--color-warm-border)] hover:border-[var(--color-primary)]',
             )}
           >
             <span className="w-full break-words text-mobile-support font-semibold text-[var(--color-charcoal)]">{stage.label}</span>
