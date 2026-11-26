@@ -149,7 +149,7 @@ function CompletedList({
               {g.cards.length}
             </span>
           </div>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          <ul className="m-0 flex list-none flex-col gap-3 md:grid md:grid-cols-2 md:items-start p-0">
             {g.cards.map((a) => (
               // One card PER VISIT of the same job — suffix the visit
               // number so clone keys stay unique.

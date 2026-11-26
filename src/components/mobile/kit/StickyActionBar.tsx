@@ -85,7 +85,7 @@ export default function StickyActionBar({ primary, secondary, status, children }
   const hasButtons = Boolean(primary) || Boolean(secondary);
   return (
     <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-      <div className="mx-auto flex max-w-lg flex-col gap-2">
+      <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-2">
         {status && <div className="text-mobile-support">{status}</div>}
         {children}
         {note && (

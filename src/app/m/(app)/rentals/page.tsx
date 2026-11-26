@@ -63,7 +63,7 @@ export default function RentalsLandingPage() {
     <div className="flex flex-1 flex-col">
       <MobileHeader title="Rentals" subtitle={subtitle} />
 
-      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 py-4">
+      <div className="mx-auto flex w-full max-w-lg md:max-w-none flex-1 flex-col gap-4 px-4 py-4">
         <RentalsContent
           isLoading={isLoading}
           isError={isError}

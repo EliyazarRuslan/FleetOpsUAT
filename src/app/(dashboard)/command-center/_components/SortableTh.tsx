@@ -33,7 +33,7 @@ export function SortHeaderButton({ column, label, sort, onSort }: SortHeaderProp
         className={`size-3 shrink-0 transition-all ${
           active
             ? `text-[var(--color-primary-dark)] ${sort?.dir === 'desc' ? 'rotate-180' : ''}`
-            : 'text-neutral-300 opacity-0 group-hover:opacity-100'
+            : 'text-neutral-300 opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100'
         }`}
         fill="none"
         viewBox="0 0 24 24"

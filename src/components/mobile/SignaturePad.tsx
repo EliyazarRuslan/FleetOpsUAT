@@ -33,7 +33,7 @@ function pointFrom(event: React.PointerEvent<HTMLCanvasElement>) {
 export default function SignaturePad({
   onChange,
   disabled = false,
-  heightClass = 'h-44',
+  heightClass = 'h-44 md:h-56',
 }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<Stroke[]>([]);

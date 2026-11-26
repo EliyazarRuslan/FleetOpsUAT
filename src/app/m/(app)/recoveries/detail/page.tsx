@@ -215,7 +215,7 @@ function DetailStack({
 }) {
   const sourceJobId = detail.sourceJobId;
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pt-3 pb-8">
+    <div className="mx-auto flex w-full max-w-lg md:max-w-none flex-col gap-3 px-4 pt-3 pb-8">
       <RecoveryHeader detail={detail} />
       <RecoveryLifecycle
         detail={detail}

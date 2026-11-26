@@ -61,7 +61,7 @@ export default function ClaimsListBody({ query, visible, tab, online, onNewClaim
           {stale} {formatCheckedAt(query.dataUpdatedAt)}
         </p>
       )}
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul className="m-0 flex list-none flex-col gap-3 md:grid md:grid-cols-2 md:items-start p-0">
         {visible.map((claim) => (
           <li key={claim.id}>
             <ClaimCard claim={claim} />

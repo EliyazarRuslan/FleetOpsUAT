@@ -64,7 +64,7 @@ export default function VoucherListBody(p: VoucherListBodyProps) {
           {stale} {formatCheckedAt(p.dataUpdatedAt)}
         </p>
       )}
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul className="m-0 flex list-none flex-col gap-3 md:grid md:grid-cols-2 md:items-start p-0">
         {p.vouchers.map((v) => (
           <li key={v.id}>
             <VoucherRow voucher={v} queryKey={p.queryKey} onError={p.onRowError} />

@@ -198,7 +198,7 @@ export default function NewClaimPage() {
       <MobileHeader title="New claim" leading={<MobileBackButton onClick={() => router.back()} label="Go back" />} />
 
       <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
-        <div className="mx-auto flex max-w-lg flex-col gap-3 px-4 py-4">
+        <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-3 px-4 py-4">
           <ClaimStep id="claim-category" step={1} title="What is it for?">
             <CategoryGrid options={CATEGORY_OPTIONS} value={category} error={fieldErrors.category} onPick={pickCategory} />
           </ClaimStep>

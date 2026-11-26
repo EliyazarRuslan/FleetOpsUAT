@@ -271,7 +271,7 @@ export default function NewRecoveryPage() {
       >
         {/* Vehicle and situation first (what dispatch needs), then details;
             optional extras stay closed until opened. */}
-        <div className="mx-auto flex max-w-lg flex-col gap-3 px-4 py-4">
+        <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-3 px-4 py-4">
           <SectionJumpList sections={jumpTargets} />
 
           <NewRecoverySection id="vehicle" view={sections.vehicle}>
