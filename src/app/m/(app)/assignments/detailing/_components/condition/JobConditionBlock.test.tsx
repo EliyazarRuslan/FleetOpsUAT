@@ -119,6 +119,10 @@ import { EMPTY_FORM } from '../../_lib/formDefaults';
 
 const EXCHANGE: JobVoucherRef = { id: 5, voucherNo: 'VF-000005', voucherType: 'exchange-passenger', status: 'DRAFT' };
 
+/** The collect-back visit RTR adds: the job was marked RTR (someone else's leg, so not the caller's visit). */
+const RTR_LEG = [{ workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }];
+const rtrCard = (over: Partial<DetailingCard> = {}): DetailingCard => card({ workshopPairs: RTR_LEG as never, ...over });
+
 const card = (over: Partial<DetailingCard> = {}): DetailingCard =>
   ({
     id: '77', vehicleNumber: 'SNB1234A', vehicleType: 'Sedan', replacementVehicle: null, replacementDecision: null,
@@ -191,10 +195,31 @@ describe('JobConditionBlock', () => {
   it('a job without a replacement shows two stage chips, with one four', () => {
     block();
     expect(screen.getByRole('heading', { name: 'Vehicle condition' })).toBeTruthy();
-    expect(chips().map((b) => b.textContent)).toEqual(['Customer car · InNot recorded', 'Customer car · OutNot recorded']);
+    expect(chips().map((b) => b.textContent)).toEqual(['Customer car · InNot recorded', 'Customer car · OutOpens after RTR']);
     cleanup();
     block(card({ replacementVehicle: 'SMC3685J', replacementDecision: 'NEEDED' }));
     expect(chips()).toHaveLength(4);
+  });
+
+  it('before RTR the return stages are greyed and cannot be picked; once marked RTR they can', () => {
+    block(card({ replacementVehicle: 'SMC3685J', replacementDecision: 'NEEDED' }));
+    const closed = chips().filter((b) => (b as HTMLButtonElement).disabled).map((b) => b.textContent);
+    expect(closed).toEqual(['Customer car · OutOpens after RTR', 'Replacement · InOpens after RTR']);
+    fireEvent.click(chips()[2]);
+    expect(pressed()?.textContent).toContain('Customer car · In');
+    cleanup();
+    block(rtrCard({ replacementVehicle: 'SMC3685J', replacementDecision: 'NEEDED' }));
+    expect(chips().filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(0);
+    fireEvent.click(chips()[3]);
+    expect(pressed()?.textContent).toContain('Replacement · In');
+  });
+
+  it('a return stage already recorded stays open to look at, even before RTR', () => {
+    m.initial = { kind: 'ready', voucher: EXCHANGE };
+    m.conditions = new Map([['cust-out', signedSection('cust-out', [mark('a', 'NEW')])]]);
+    block();
+    expect((chips()[1] as HTMLButtonElement).disabled).toBe(false);
+    expect(chips()[1].textContent).toContain('Signed');
   });
 
   it('the stage for now is selected — collection before return, return at READY_RETURN', () => {
@@ -215,7 +240,7 @@ describe('JobConditionBlock', () => {
   });
 
   it('a tapped chip becomes the selected stage', () => {
-    block();
+    block(rtrCard());
     fireEvent.click(chips()[1]);
     expect(pressed()?.textContent).toContain('Customer car · Out');
   });
@@ -246,7 +271,8 @@ describe('JobConditionBlock', () => {
   it('a rental job asks short or long term first', async () => {
     m.startImpl.mockResolvedValue({ ...EXCHANGE, voucherType: 'rental-lt-passenger' });
     block(card({ isOpenRental: true }));
-    expect(chips().map((b) => b.textContent)).toEqual(['Open rentalNot recorded', 'Close rentalNot recorded']);
+    expect(chips().map((b) => b.textContent)).toEqual(['Open rentalNot recorded', 'Close rentalOpens at Close Rental']);
+    expect((chips()[1] as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
     expect(m.startImpl).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Long-term' }));
@@ -267,7 +293,7 @@ describe('JobConditionBlock', () => {
 
   it('a voucher that exists opens the sheet on the selected stage and links to the voucher', async () => {
     m.initial = { kind: 'ready', voucher: EXCHANGE };
-    block();
+    block(rtrCard());
     fireEvent.click(chips()[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
     expect((await sheetCondition()).dataset.section).toBe('cust-out');
@@ -679,7 +705,7 @@ describe('JobConditionBlock', () => {
     it('a signed stage has no button', () => {
       m.initial = { kind: 'ready', voucher: EXCHANGE };
       m.conditions = new Map([['cust-in', signedSection('cust-in', [])], ['cust-out', open('cust-out')]]);
-      block();
+      block(rtrCard());
       expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
       // Another stage of the same voucher, not yet recorded, still offers it.
       fireEvent.click(chips()[1]);

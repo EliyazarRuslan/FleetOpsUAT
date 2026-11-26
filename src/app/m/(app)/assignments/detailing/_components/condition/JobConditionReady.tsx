@@ -7,7 +7,7 @@ import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
 import { useVoucherConditions, type VoucherConditions } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
 import { jobFactsOf } from './jobFacts';
-import { chipSummary, jobConditionView, stageDrawing } from './jobConditionView';
+import { jobConditionView, stageChipSummary, stageDrawing } from './jobConditionView';
 import MarkingActions from './JobConditionActions';
 import { ConditionHeading, StageChips } from './JobConditionParts';
 import JobConditionSheet from './JobConditionSheet';
@@ -80,7 +80,8 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
         <StageChips
           stages={view.stages}
           selectedKey={stage?.sectionKey ?? null}
-          summaryOf={(key) => chipSummary(data, key)}
+          closedKeys={view.closedKeys}
+          summaryOf={(key) => stageChipSummary(view, facts, data, key)}
           onSelect={(key) => {
             // Not while a press is opening the sheet on a stage.
             if (!sheet.opening) setChosenKey(key);

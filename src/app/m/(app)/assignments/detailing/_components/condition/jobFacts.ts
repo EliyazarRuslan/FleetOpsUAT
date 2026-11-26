@@ -2,6 +2,7 @@
 import type { JobFacts, JobVisit } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { isCloseRentalScopePair, isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import { isReturnVehicleScope } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { deriveVisitFlags, type VisitFlags } from '../../_lib/detailingFormFlags';
 
 /** The visit's leg as the job form itself tells them apart (an Open-Close trip counts as an open-rental visit there). */
@@ -37,12 +38,31 @@ function isRentalJob(card: DetailingCard, flags: VisitFlags): boolean {
   return visits.length > 0 ? visits.some(isRentalScope) : isRentalScope({ scope: card.jobScope });
 }
 
+/** A visit (or, with none, the job's own scope) that takes a rental vehicle back: Close Rental or an Open-Close trip. */
+function hasCloseRentalVisit(card: DetailingCard): boolean {
+  const pairs = card.workshopPairs ?? [];
+  const closes = (text: ScopeText) => isOpenCloseRentalScopePair(text) || isCloseRentalScopePair(text);
+  return pairs.length > 0 ? pairs.some(closes) : closes({ scope: card.jobScope });
+}
+
+/**
+ * The job was marked RTR: it is Ready to Return now, or RTR added its
+ * collect-back visit ("Returning of Vehicle") and the job has moved on since,
+ * or the caller's visit already handed the vehicle back.
+ */
+function wasMarkedRtr(card: DetailingCard, visitReturned: boolean): boolean {
+  if (card.status === 'READY_RETURN' || visitReturned) return true;
+  return (card.workshopPairs ?? []).some((p) => isReturnVehicleScope(p.scope));
+}
+
 /** The rules' fields off the card; `visit` is the caller's current visit as the form defines it. */
 export function jobFactsOf(card: DetailingCard): JobFacts {
   const flags = deriveVisitFlags(card.workshopPairs ?? [], []);
   const pair = flags.currentVisitPair;
+  const rental = isRentalJob(card, flags);
   return {
-    isOpenRental: isRentalJob(card, flags),
+    isOpenRental: rental,
+    returnStagesOpen: rental ? hasCloseRentalVisit(card) : wasMarkedRtr(card, pair?.returned === true),
     vehicleType: card.vehicleType ?? null,
     replacementVehicle: card.replacementVehicle ?? null,
     replacementDecision: card.replacementDecision ?? null,

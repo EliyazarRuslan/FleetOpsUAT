@@ -21,7 +21,18 @@ describe('jobFactsOf', () => {
       replacementDecision: null,
       status: null,
       visit: null,
+      returnStagesOpen: false,
     });
+  });
+
+  it('return stages open: a rental job once it has a Close Rental (or Open-Close) visit; any other job once marked RTR', () => {
+    const open = (c: DetailingCard) => jobFactsOf(c).returnStagesOpen;
+    expect(open(card({ isOpenRental: true, workshopPairs: [pair({ scope: 'Open Rental' })] }))).toBe(false);
+    expect(open(card({ isOpenRental: true, workshopPairs: [pair({ scope: 'Open Rental', mine: false }), pair({ scope: 'Close Rental', seq: 2 })] }))).toBe(true);
+    expect(open(card({ isOpenRental: true, workshopPairs: [pair({ scope: 'Open-Close Rental' })] }))).toBe(true);
+    expect(open(card({ workshopPairs: [pair({ scope: 'Servicing' })] }))).toBe(false);
+    expect(open(card({ status: 'READY_RETURN', workshopPairs: [pair({ scope: 'Servicing' })] }))).toBe(true);
+    expect(open(card({ status: 'IN_PROGRESS', workshopPairs: [pair({ scope: 'Servicing', completed: true, mine: false }), pair({ scope: 'Returning of Vehicle', seq: 2 })] }))).toBe(true);
   });
 
   it('carries the job’s rental flag, vehicle type, replacement and status', () => {

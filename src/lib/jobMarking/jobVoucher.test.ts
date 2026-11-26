@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import {
+  closedStageLine,
   currentStageKey,
   exchangeStageKey,
   formKindOf,
@@ -8,6 +9,7 @@ import {
   jobHasReplacement,
   jobStages,
   jobVoucherType,
+  stageOpen,
   voucherTypesOf,
   type JobFacts,
 } from './jobVoucher';
@@ -147,5 +149,24 @@ describe('exchangeStageKey', () => {
     expect(exchangeStageKey('replacement', 'collection')).toBe('repl-out');
     expect(exchangeStageKey('customer', 'return')).toBe('cust-out');
     expect(exchangeStageKey('replacement', 'return')).toBe('repl-in');
+  });
+});
+
+describe('stageOpen / closedStageLine', () => {
+  const facts = (over: Partial<JobFacts> = {}): JobFacts =>
+    ({ isOpenRental: false, replacementVehicle: null, replacementDecision: null, status: null, visit: null, ...over });
+  const collection = { sectionKey: 'cust-in', label: 'Customer car · In', moment: 'collection' } as const;
+  const ret = { sectionKey: 'cust-out', label: 'Customer car · Out', moment: 'return' } as const;
+
+  it('a collection stage is always open; a return one only when the facts say so (absent = open, as the server reads it)', () => {
+    expect(stageOpen(collection, facts({ returnStagesOpen: false }))).toBe(true);
+    expect(stageOpen(ret, facts({ returnStagesOpen: false }))).toBe(false);
+    expect(stageOpen(ret, facts({ returnStagesOpen: true }))).toBe(true);
+    expect(stageOpen(ret, facts())).toBe(true);
+  });
+
+  it('says what opens it', () => {
+    expect(closedStageLine(facts())).toBe('Opens after RTR');
+    expect(closedStageLine(facts({ isOpenRental: true }))).toBe('Opens at Close Rental');
   });
 });
