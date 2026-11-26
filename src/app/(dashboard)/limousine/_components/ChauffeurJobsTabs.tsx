@@ -215,7 +215,7 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
                   <StatusBadge status={STATUS_LABEL[status]} tone={STATUS_TONE[status]} size="sm"
-                    className={status === 'ASSIGNED' ? 'limousine-status-assigned' : undefined} />
+                    className={status === 'ASSIGNED' ? 'limousine-status-assigned' : status === 'COMPLETED' ? 'limousine-status-completed' : undefined} />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
                   <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(j.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-charcoal hover:text-charcoal">

@@ -35,6 +35,7 @@ import { companyOfCustomerName, filterJobRows, type JobRow } from './_lib/jobLis
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './_components/JobListControls';
 import AnalyticsTab from './_components/AnalyticsTab';
 import RepeatJobsTab from './_components/RepeatJobsTab';
+import CalendarTab from './_components/CalendarTab';
 
 const STATUS_TONE: Record<LimousineJobStatus, 'warning' | 'info' | 'success'> = { UNASSIGNED: 'warning', ASSIGNED: 'info', COMPLETED: 'success' };
 
@@ -55,14 +56,15 @@ interface LimousineAccount extends CustomerAccount {
 }
 interface AccountListResponse { success: boolean; data: LimousineAccount[]; }
 type LimousineTab = 'accounts' | 'new-job' | 'edit-job' | 'existing' | 'completed' | 'repeat-jobs'
-  | 'chauffeur-new' | 'chauffeur-edit' | 'chauffeur-existing' | 'chauffeur-completed' | 'rates' | 'subcon-rates' | 'account-master-rates' | 'analytics';
-type TabGroup = 'accounts' | 'jobs' | 'chauffeur' | 'rates' | 'analytics';
+  | 'chauffeur-new' | 'chauffeur-edit' | 'chauffeur-existing' | 'chauffeur-completed' | 'rates' | 'subcon-rates' | 'account-master-rates' | 'analytics' | 'calendar';
+type TabGroup = 'accounts' | 'jobs' | 'chauffeur' | 'rates' | 'analytics' | 'calendar';
 const TAB_GROUP: Record<LimousineTab, TabGroup> = {
   accounts: 'accounts', 'account-master-rates': 'accounts',
   'new-job': 'jobs', 'edit-job': 'jobs', existing: 'jobs', completed: 'jobs', 'repeat-jobs': 'jobs',
   'chauffeur-new': 'chauffeur', 'chauffeur-edit': 'chauffeur', 'chauffeur-existing': 'chauffeur', 'chauffeur-completed': 'chauffeur',
   rates: 'rates', 'subcon-rates': 'rates',
   analytics: 'analytics',
+  calendar: 'calendar',
 };
 
 
@@ -121,13 +123,16 @@ export default function LimousinePage() {
   const [expandedAccountId, setExpandedAccountId] = useState<string | null>(null);
   // The chauffeur job open in Edit Details — kept while switching tabs, as on Limousine.
   const [editingChauffeur, setEditingChauffeur] = useState<ChauffeurJob | null>(null);
+  // Edits opened from the Calendar go back there (Back / Save on Chauffeur).
+  const [editFromCalendar, setEditFromCalendar] = useState(false);
+  const [chauffeurFromCalendar, setChauffeurFromCalendar] = useState(false);
   const [chauffeurListMessage, setChauffeurListMessage] = useState('');
   const [job, setJob] = useState(emptyJob);
   const [customerMessage, setCustomerMessage] = useState('');
   // Opens on Jobs → Existing jobs (Jobs is the first section).
   const [activeTab, setActiveTabState] = useState<LimousineTab>('existing');
   // Last sub-tab per group — clicking Jobs / Rates / Accounts returns there.
-  const [lastTabByGroup, setLastTabByGroup] = useState<Record<TabGroup, LimousineTab>>({ jobs: 'existing', chauffeur: 'chauffeur-existing', rates: 'rates', accounts: 'accounts', analytics: 'analytics' });
+  const [lastTabByGroup, setLastTabByGroup] = useState<Record<TabGroup, LimousineTab>>({ jobs: 'existing', chauffeur: 'chauffeur-existing', rates: 'rates', accounts: 'accounts', analytics: 'analytics', calendar: 'calendar' });
   function setActiveTab(tab: LimousineTab) {
     setLastTabByGroup((prev) => ({ ...prev, [TAB_GROUP[tab]]: tab }));
     setActiveTabState(tab);
@@ -363,7 +368,8 @@ export default function LimousinePage() {
   }
 
   /** Open a stored job in the job form, every field prefilled from what was saved. */
-  function startEditJob(item: Booking) {
+  function startEditJob(item: Booking, { fromCalendar = false } = {}) {
+    setEditFromCalendar(fromCalendar);
     const p = parseLimousineNotes(item.notes);
     const pickupDate = String(item.start_date).slice(0, 10);
     const stored = accountsQuery.data?.data.find((a) => a.id === item.customer_code);
@@ -489,6 +495,9 @@ export default function LimousinePage() {
     { id: 'analytics', label: 'Analytics', tabs: [
       { id: 'analytics', label: 'Analytics' },
     ] },
+    { id: 'calendar', label: 'Calendar', tabs: [
+      { id: 'calendar', label: 'Calendar' },
+    ] },
   ];
   const activeGroup = TAB_GROUP[activeTab];
   const activeGroupDef = tabGroups.find((g) => g.id === activeGroup)!;
@@ -536,7 +545,7 @@ export default function LimousinePage() {
             const s = statusOf(item);
             // Assigned splits into in-house and Farm-Out, each with its own fill.
             const farmOut = s === 'ASSIGNED' && parseLimousineNotes(item.notes).jobType === 'OUTSOURCE';
-            const fill = s !== 'ASSIGNED' ? undefined : farmOut ? 'limousine-status-farm-out' : 'limousine-status-assigned';
+            const fill = s === 'COMPLETED' ? 'limousine-status-completed' : s !== 'ASSIGNED' ? undefined : farmOut ? 'limousine-status-farm-out' : 'limousine-status-assigned';
             return <StatusBadge status={farmOut ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} tone={STATUS_TONE[s]} size="sm" className={fill} />;
           })()}
           {isEditableJob(item, statusOf(item)) &&<Button type="button" variant="outline" size="sm" onClick={() => startEditJob(item)}>Edit Details</Button>}
@@ -588,7 +597,8 @@ export default function LimousinePage() {
     );
   }
 
-  function startEditChauffeur(j: ChauffeurJob) {
+  function startEditChauffeur(j: ChauffeurJob, { fromCalendar = false } = {}) {
+    setChauffeurFromCalendar(fromCalendar);
     setEditingChauffeur(j);
     setChauffeurListMessage('');
     setActiveTab('chauffeur-edit');
@@ -596,7 +606,7 @@ export default function LimousinePage() {
 
   function stopEditingChauffeur(message: string) {
     // Back to the list it came from — a Completed job to Completed jobs.
-    const back = editingChauffeur && chauffeurJobStatus(editingChauffeur) === 'COMPLETED' ? 'chauffeur-completed' : 'chauffeur-existing';
+    const back = chauffeurFromCalendar ? 'calendar' : editingChauffeur && chauffeurJobStatus(editingChauffeur) === 'COMPLETED' ? 'chauffeur-completed' : 'chauffeur-existing';
     setEditingChauffeur(null);
     setChauffeurListMessage(message);
     setActiveTab(back);
@@ -705,7 +715,7 @@ export default function LimousinePage() {
           {editingJob ? (
             <div className="mb-4 space-y-3">
               {/* Delete sits at the top of the edit form, away from Save. */}
-              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="label-th">{editingJob.completed ? 'Completed job' : 'Existing job'}</p><h2 id="new-job-heading" className="mt-1 flex items-center gap-2 text-lg font-semibold text-charcoal">Edit Job{editingJob.completed && <StatusBadge status="Completed" tone="success" size="sm" />}</h2></div><div className="flex flex-wrap gap-2"><Button type="button" disabled={!newJob.ok || createJob.isPending} title={newJob.ok ? undefined : newJob.errors[0]} onClick={() => { setCustomerMessage(''); createJob.mutate(); }}>{createJob.isPending ? 'Saving...' : 'Save changes'}</Button><Button type="button" variant="outline" onClick={() => { const back = editingJob.completed ? 'completed' : 'existing'; stopEditingJob(); setActiveTab(back); }}>Back to jobs</Button>{/* A Completed job stays Completed — no Unassign / Delete. */}{!editingJob.completed && <><Button type="button" variant="outline" disabled={!editingJob.hasJobType} loading={unassignJob.isPending} title={editingJob.hasJobType ? 'Clear the Job type — the job becomes Unassigned' : 'Already unassigned'} onClick={() => unassignJob.mutate(editingJob.id)}>Unassign</Button><HoldToConfirmButton onConfirm={() => deleteJob.mutate(editingJob.id)} loading={deleteJob.isPending} /></>}</div></div>
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="label-th">{editingJob.completed ? 'Completed job' : 'Existing job'}</p><h2 id="new-job-heading" className="mt-1 flex items-center gap-2 text-lg font-semibold text-charcoal">Edit Job{editingJob.completed && <StatusBadge status="Completed" tone="success" size="sm" />}</h2></div><div className="flex flex-wrap gap-2"><Button type="button" disabled={!newJob.ok || createJob.isPending} title={newJob.ok ? undefined : newJob.errors[0]} onClick={() => { setCustomerMessage(''); createJob.mutate(); }}>{createJob.isPending ? 'Saving...' : 'Save changes'}</Button><Button type="button" variant="outline" onClick={() => { const back = editFromCalendar ? 'calendar' : editingJob.completed ? 'completed' : 'existing'; stopEditingJob(); setActiveTab(back); }}>{editFromCalendar ? 'Back to calendar' : 'Back to jobs'}</Button>{/* A Completed job stays Completed — no Unassign / Delete. */}{!editingJob.completed && <><Button type="button" variant="outline" disabled={!editingJob.hasJobType} loading={unassignJob.isPending} title={editingJob.hasJobType ? 'Clear the Job type — the job becomes Unassigned' : 'Already unassigned'} onClick={() => unassignJob.mutate(editingJob.id)}>Unassign</Button><HoldToConfirmButton onConfirm={() => deleteJob.mutate(editingJob.id)} loading={deleteJob.isPending} /></>}</div></div>
               {(deleteJob.isError || unassignJob.isError) && <p className="text-xs text-red-600">{deleteJob.error?.message ?? unassignJob.error?.message}</p>}
               {/* Save changes sits up here, so its result shows here too. */}
               {(createJob.isError || customerMessage) && <p role="status" className={`text-xs ${createJob.isError ? 'text-red-600' : 'text-emerald-700'}`}>{createJob.isError ? createJob.error.message : customerMessage}</p>}
@@ -766,6 +776,22 @@ export default function LimousinePage() {
           statusOf={(item) => limousineJobStatus(item.status, item.notes, String(item.start_date).slice(0, 10), now, dropoffDateOf(item))} dropoffDateOf={dropoffDateOf} renderDetails={renderJobDetails} fareOf={fareFactsOf}
           companyOf={(item) => accountsQuery.data?.data.find((a) => a.id === item.customer_code)?.account_code || companyOfCustomerName(item.customer_name)} /></div>}
         {activeTab === 'analytics' && <AnalyticsTab />}
+        {activeTab === 'calendar' && <CalendarTab loading={bookingsQuery.isLoading} error={bookingsQuery.isError}
+          limousineJobs={jobs.filter((item) => tripLinesOf(item.notes).length > 0).map((item) => {
+            const p = parseLimousineNotes(item.notes);
+            const startDate = String(item.start_date).slice(0, 10);
+            const account = accountsQuery.data?.data.find((a) => a.id === item.customer_code);
+            return {
+              id: item.id, kind: 'limousine' as const, jobCode: p.jobCode,
+              company: account?.account_code || companyOfCustomerName(item.customer_name),
+              accountId: item.customer_code || null, companyName: account?.company_name ?? companyOfCustomerName(item.customer_name),
+              status: statusOf(item), farmOut: p.jobType === 'OUTSOURCE', editable: isEditableJob(item, statusOf(item)), driver: p.driverName.trim() || null, vehicle: p.jobType === 'IN_HOUSE' ? p.vehicleName.trim() || null : null,
+              startDate, startTime: p.pickupTime, endDate: dropoffDateOf(item) ?? startDate, endTime: p.dropoffTime,
+            };
+          })}
+          accounts={(accountsQuery.data?.data ?? []).map((a) => ({ id: a.id, accountCode: a.account_code ?? '', companyName: a.company_name }))}
+          onOpenLimousine={(id) => { const item = jobs.find((b) => b.id === id); if (item) startEditJob(item, { fromCalendar: true }); }}
+          onOpenChauffeur={(j) => startEditChauffeur(j, { fromCalendar: true })} />}
       </div>
     </div>
   );

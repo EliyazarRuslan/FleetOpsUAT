@@ -188,7 +188,7 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
           const item = byId.get(r.id)!;
           const s = statusOf(item);
           const farmOut = s === 'ASSIGNED' && r.farmOut;
-          const fill = s !== 'ASSIGNED' ? undefined : farmOut ? 'limousine-status-farm-out' : 'limousine-status-assigned';
+          const fill = s === 'COMPLETED' ? 'limousine-status-completed' : s !== 'ASSIGNED' ? undefined : farmOut ? 'limousine-status-farm-out' : 'limousine-status-assigned';
           const selected = r.id === sourceId;
           const open = expanded.has(r.id);
           const detailsId = `lj-repeat-details-${r.id}`;

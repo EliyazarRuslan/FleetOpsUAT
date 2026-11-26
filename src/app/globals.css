@@ -1123,6 +1123,9 @@ body {
   --color-limousine-subcon-cost: #E87A1C;
   --color-limousine-assigned: #68C223;
   --color-limousine-farm-out: #B8E398;
+  --color-limousine-unassigned: #F5C451;
+  --color-limousine-completed: #A9D4FF;
+  --color-limousine-chauffeur: #C9B3F5;
   --color-limousine-margin: #55B30C;
   color-scheme: dark;
   background-color: var(--color-charcoal-dark);
@@ -1153,8 +1156,11 @@ body {
 .limousine-dark :is(.limousine-margin-negative, .limousine-margin-negative *) { color: var(--color-red-600); }
 .limousine-dark .limousine-status-assigned { background-color: var(--color-limousine-assigned); }
 .limousine-dark .limousine-status-farm-out { background-color: var(--color-limousine-farm-out); }
+.limousine-dark .limousine-status-completed { background-color: var(--color-limousine-completed); }
 /* Text and a StatusBadge's dot (bg-current) — overrides the badge tone's own text colour. */
-.limousine-dark :is(.limousine-status-assigned, .limousine-status-assigned *, .limousine-status-farm-out, .limousine-status-farm-out *) { color: var(--color-charcoal); }
+.limousine-dark :is(.limousine-status-assigned, .limousine-status-assigned *, .limousine-status-farm-out, .limousine-status-farm-out *, .limousine-status-completed, .limousine-status-completed *) { color: var(--color-charcoal); }
+/* Calendar job chips / timeline bars sit on pale status fills — black text, not the theme's white. */
+.limousine-dark :is(.limousine-calendar-chip, .limousine-calendar-chip *) { color: var(--color-charcoal); }
 .limousine-dark .limousine-rates .dashboard-button[data-variant="command"]:not(:disabled):is(:hover, :active, :focus-visible) {
   background-color: var(--color-white);
   border-color: var(--color-white);
