@@ -52,11 +52,15 @@ interface SectionHeadProps {
   stage: SectionStage;
   open: boolean;
   onToggle: () => void;
+  /** Shown instead of the stage tag — a return stage the job has not reached ("Opens after RTR"). */
+  closedLine?: string;
 }
 
+const CLOSED_TAG_CLS = 'bg-neutral-100 text-neutral-500';
+
 /** The block's title row — ring, title, stage tag, filled count, fold chevron. */
-export default function SectionHead({ section, index, progress, stage, open, onToggle }: SectionHeadProps) {
-  const tag = STAGE_TAG[stage];
+export default function SectionHead({ section, index, progress, stage, open, onToggle, closedLine }: SectionHeadProps) {
+  const tag = closedLine ? { text: closedLine, cls: CLOSED_TAG_CLS } : STAGE_TAG[stage];
   const titleId = `${sectionAnchorId(section.key)}-title`;
   return (
     <button
