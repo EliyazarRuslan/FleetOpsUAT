@@ -29,6 +29,7 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
   setInterimPdf: m.setInterimPdf,
   finalizeVoucher: m.finalizeVoucher,
 }));
+vi.mock('@/server/vehicleVoucherForms/jobLocation', () => ({ jobLocationFor: vi.fn(async () => 'Blk 1 Toa Payoh') }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: m.loadVoucherPdfConditions }));
 vi.mock('@/server/vehicleVoucherForms/pdf', () => ({
   renderVoucherPdf: m.renderVoucherPdf,

@@ -131,14 +131,21 @@ function damageLine(cmp: ReturnType<typeof compareConditions>, marks: number): s
   return `Damage: ${major} new major, ${minor} new minor, ${cmp.preExisting} pre-existing, ${cmp.resolved} resolved`;
 }
 
-function buildReadings(c: ConditionDto, baseline: ConditionDto | null): string[] {
+/** The job's location (address / workshop) when it has one; else the phone's GPS. */
+function locationLine(c: ConditionDto, jobLocation: string | null): string {
+  const place = jobLocation?.trim();
+  if (place) return `Location: ${place}`;
+  return c.gps.status === 'OK' && c.gps.lat !== null && c.gps.lng !== null ? `Location: ${gpsLine(c.gps)}` : gpsLine(c.gps);
+}
+
+function buildReadings(c: ConditionDto, baseline: ConditionDto | null, jobLocation: string | null): string[] {
   const cmp = compareConditions({ baseline: baseline ? side(baseline) : null, current: side(c) });
   const captured = formatStamp(c.capturedAt);
   return [
     damageLine(cmp, c.marks.length),
     odometerLine(c, baseline, cmp),
     energyLine(c, baseline, cmp),
-    c.gps.status === 'OK' && c.gps.lat !== null && c.gps.lng !== null ? `Location: ${gpsLine(c.gps)}` : gpsLine(c.gps),
+    locationLine(c, jobLocation),
     `Inspected by ${c.inspectorName?.trim() || '-'}${captured ? ` - ${captured} SGT` : ''}`,
   ].filter((line): line is string => line !== null);
 }
@@ -175,7 +182,11 @@ function buildPhotos(c: ConditionDetailDto, numbers: Map<string, number>): { pho
   };
 }
 
-export function buildConditionModel(c: ConditionDetailDto, baseline: ConditionDto | null): ConditionBlockModel {
+export function buildConditionModel(
+  c: ConditionDetailDto,
+  baseline: ConditionDto | null,
+  jobLocation: string | null = null,
+): ConditionBlockModel {
   const numbers = new Map(c.marks.map((m, i) => [m.id, i + 1]));
   const { photos, hidden } = buildPhotos(c, numbers);
   const diagram = getDiagram(c.diagramType);
@@ -184,7 +195,7 @@ export function buildConditionModel(c: ConditionDetailDto, baseline: ConditionDt
     vehicleLine: [c.vehicleNumber, diagram.label].filter(Boolean).join('  ·  '),
     views: buildViews(c, numbers),
     rows: buildRows(c, numbers),
-    readings: buildReadings(c, baseline),
+    readings: buildReadings(c, baseline, jobLocation),
     photos,
     hiddenPhotos: hidden,
   };

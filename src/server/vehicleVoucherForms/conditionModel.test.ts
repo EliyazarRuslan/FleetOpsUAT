@@ -84,6 +84,15 @@ describe('buildConditionModel — readings', () => {
     expect(bare.readings).toEqual(['Damage: none recorded', 'Odometer: not recorded', 'Location: 1.352100, 103.819800 ±12 m', 'Inspected by -']);
   });
 
+  it('prints the job location (address / workshop) over the GPS; GPS only when the job has none', () => {
+    const { out, inn } = conditionPair();
+    expect(buildConditionModel(inn, out, 'Blk 1 Toa Payoh Lor 1').readings).toContain('Location: Blk 1 Toa Payoh Lor 1');
+    expect(buildConditionModel(inn, out, 'Blk 1 Toa Payoh Lor 1').readings).not.toContain('Location unavailable');
+    expect(buildConditionModel(out, null, 'Blk 1').readings).toContain('Location: Blk 1');
+    expect(buildConditionModel(out, null, '   ').readings).toContain('Location: 1.352100, 103.819800 ±12 m');
+    expect(buildConditionModel(inn, out, null).readings).toContain('Location unavailable');
+  });
+
   it('formats the GPS line', () => {
     expect(gpsLine({ status: 'OK', lat: 1.3521, lng: 103.8198, accuracyM: null })).toBe('1.352100, 103.819800');
     expect(gpsLine({ status: 'OK', lat: null, lng: 1, accuracyM: 3 })).toBe('Location unavailable');
