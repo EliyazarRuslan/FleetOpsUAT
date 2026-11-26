@@ -36,7 +36,7 @@ export default function MobileRootLayout({
       <MobileAuthProvider>
         <AppProxyServiceWorkerTeardown />
         <div className="min-h-[100dvh] bg-[var(--color-cream)]">
-          <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-[var(--color-cream)] shadow-sm">
+          <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col md:max-w-3xl lg:max-w-5xl bg-[var(--color-cream)] shadow-sm">
             {children}
           </div>
         </div>

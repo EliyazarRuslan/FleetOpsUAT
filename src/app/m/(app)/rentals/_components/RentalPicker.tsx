@@ -40,7 +40,7 @@ export function VehicleList({ vehicles, onSelect }: { vehicles: OpenRentalVehicl
       <h2 id="rental-assigned" className="m-0 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
         Assigned to you · {vehicles.length}
       </h2>
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      <ul className="m-0 flex list-none flex-col gap-3 md:grid md:grid-cols-2 md:items-start p-0">
         {vehicles.map((vehicle) => (
           <li key={`${vehicle.jobId}-${vehicle.role}-${vehicle.vehicleNumber}`}>
             <button

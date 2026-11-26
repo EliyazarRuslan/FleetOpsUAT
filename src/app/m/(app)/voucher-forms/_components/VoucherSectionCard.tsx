@@ -8,6 +8,7 @@ import VoucherFieldInput from './VoucherFieldInput';
 import SectionHead from './VoucherSectionHead';
 import { detailKeyOf, hasClockFields, sectionProgress, type SectionProgress } from './formHelpers';
 import { allOkPatch, sectionAnchorId, type SectionStage } from './voucherLegs';
+import { fieldSpanClass } from './fieldSpan';
 import type { VoucherFieldValue, VoucherFormData, VoucherSection, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { CspSection } from '@/components/security/Csp';
 
@@ -90,13 +91,13 @@ interface SectionFieldsProps {
 /** Two-column grid like the paper columns; half fields pair up, full ones span. */
 function SectionFields({ template, section, data, onChange, disabled, readOnly }: SectionFieldsProps) {
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 pl-5">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 pl-5 md:grid-cols-4 md:gap-x-4">
       {section.fields.map((field) => {
         const key = voucherFieldValueKey(section.key, field.key);
         const detailKey = detailKeyOf(section.key, field.key);
         const detail = data[detailKey];
         return (
-          <div key={field.key} className={field.half ? 'col-span-1' : 'col-span-2'}>
+          <div key={field.key} className={fieldSpanClass(field)}>
             <VoucherFieldInput
               field={field}
               value={data[key]}

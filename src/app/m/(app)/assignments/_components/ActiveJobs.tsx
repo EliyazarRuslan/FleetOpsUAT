@@ -36,7 +36,7 @@ function Section({ id, title, reason, children }: { id: string; title: string; r
 
 function CardList({ cards, byJob }: { cards: readonly AssignmentCardType[]; byJob: QueueByJob }) {
   return (
-    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+    <ul className="m-0 flex list-none flex-col gap-3 md:grid md:grid-cols-2 md:items-start p-0">
       {cards.map((a) => (
         <li key={a.id}>
           <AssignmentCard assignment={a} queueState={cardQueueState(a, byJob)} />

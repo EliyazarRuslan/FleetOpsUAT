@@ -31,7 +31,7 @@ function VoucherGroup({ id, title, hint, forms, viewerName }: { id: string; titl
         </h2>
         {hint && <p className="m-0 text-mobile-support text-neutral-600">{hint}</p>}
       </div>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul className="m-0 flex list-none flex-col gap-2 md:grid md:grid-cols-2 md:items-start p-0">
         {forms.map((form) => (
           <li key={form.id}>
             <VoucherFormRow form={form} viewerName={viewerName} />

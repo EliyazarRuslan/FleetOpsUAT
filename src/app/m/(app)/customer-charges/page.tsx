@@ -159,7 +159,7 @@ function ChargesBody({ state, charges, filter, errorMessage, checkedAt, onRefres
   }
   if (state === 'list') {
     return (
-      <ul className="m-0 flex list-none flex-col gap-3 px-4 pb-6 pt-1">
+      <ul className="m-0 flex list-none flex-col gap-3 md:grid md:grid-cols-2 md:items-start px-4 pb-6 pt-1">
         {charges.map((charge) => (
           <li key={charge.id}>
             <ChargeRow charge={charge} queryKey={ROW_QUERY_KEY} />

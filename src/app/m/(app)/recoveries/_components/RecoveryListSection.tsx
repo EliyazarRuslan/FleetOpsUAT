@@ -27,7 +27,7 @@ type RowHandlers = Pick<RecoveryListSectionProps, 'tab' | 'acceptingId' | 'onOpe
 
 function Rows({ items, tab, acceptingId, onOpen, onAccept }: RowHandlers & { items: RecoveryListItem[] }) {
   return (
-    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+    <ul className="m-0 flex list-none flex-col gap-3 md:grid md:grid-cols-2 md:items-start p-0">
       {items.map((r) => (
         <li key={r.id}>
           <RecoveryRow

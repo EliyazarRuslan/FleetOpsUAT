@@ -64,7 +64,7 @@ export default function JobPickerSheet({
         // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- dismissible bottom sheet matching BottomNav's More menu; the repo intentionally avoids native <dialog> (see components/ui/Dialog.tsx)
         role="dialog"
         aria-label="Select a job for this voucher"
-        className="animate-slide-up motion-reduce:animate-none absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
+        className="animate-slide-up motion-reduce:animate-none absolute inset-x-0 bottom-0 md:mx-auto md:max-w-xl max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-xs bg-neutral-300" />
 
