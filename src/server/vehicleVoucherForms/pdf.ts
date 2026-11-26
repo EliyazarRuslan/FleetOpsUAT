@@ -912,6 +912,8 @@ export interface VoucherPdfConditions {
   conditions?: readonly ConditionDetailDto[];
   /** Baselines from OTHER vouchers (same-voucher baselines resolve from `conditions`). */
   baselines?: readonly ConditionDto[];
+  /** The job's address / workshop, printed as each condition's Location (jobLocation.ts); GPS when absent. */
+  jobLocation?: string | null;
 }
 
 function conditionModelsFor(opts: VoucherPdfConditions): Map<string, ConditionBlockModel> {
@@ -919,7 +921,7 @@ function conditionModelsFor(opts: VoucherPdfConditions): Map<string, ConditionBl
   const byId = new Map<string, ConditionDto>([...(opts.baselines ?? []), ...conditions].map((c) => [c.id, c]));
   return new Map(conditions.map((c) => [
     c.sectionKey,
-    buildConditionModel(c, c.baselineConditionId ? (byId.get(c.baselineConditionId) ?? null) : null),
+    buildConditionModel(c, c.baselineConditionId ? (byId.get(c.baselineConditionId) ?? null) : null, opts.jobLocation ?? null),
   ]));
 }
 

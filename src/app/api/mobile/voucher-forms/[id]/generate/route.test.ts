@@ -32,6 +32,7 @@ vi.mock('@/server/sharepoint/store', () => ({ putUpload: m.put, readUploadByAppU
 vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoUrls: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleReadings/store', () => ({ listReadings: m.readings }));
 vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})) }));
+vi.mock('@/server/vehicleVoucherForms/jobLocation', () => ({ jobLocationFor: vi.fn(async () => 'Blk 1 Toa Payoh') }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: m.conditions }));
 vi.mock('@/server/vehicleVoucherForms/stageSignGate', () => ({ stagesMissingReadings: m.missingReadings }));
 
@@ -67,13 +68,13 @@ describe('POST generate — vehicle conditions', () => {
     m.conditions.mockResolvedValue(loaded);
     expect((await call()).status).toBe(200);
     expect(m.conditions).toHaveBeenCalledWith(7, { mobileUserId: 'mu-1', name: '', email: null, role: null });
-    expect(m.render.mock.calls[0][4]).toBe(loaded);
+    expect(m.render.mock.calls[0][4]).toEqual({ ...loaded, jobLocation: 'Blk 1 Toa Payoh' });
   });
 
   it('passes an empty set when the loader has none (flag off / no schema)', async () => {
     m.conditions.mockResolvedValue({});
     await call();
-    expect(m.render.mock.calls[0][4]).toEqual({});
+    expect(m.render.mock.calls[0][4]).toEqual({ jobLocation: 'Blk 1 Toa Payoh' });
   });
 
   it('fails (5xx, retryable) rather than printing without conditions when they cannot be read', async () => {

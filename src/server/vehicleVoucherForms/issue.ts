@@ -23,6 +23,7 @@ import { putUpload, readUploadByAppUrl } from '@/server/sharepoint/store';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 import type { VoucherCaller } from '@/server/vehicleCondition/voucherAccess';
 import { attachVoucherPdfToJob } from './attach';
+import { jobLocationFor } from './jobLocation';
 import { issueFileName } from './pdfUrl';
 import { renderVoucherPdf, type LabelledPdfPhoto } from './pdf';
 import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from './signatureIntegrity';
@@ -147,14 +148,15 @@ async function render(args: IssueVoucherArgs, template: VoucherTemplate, pending
   const { form } = args;
   // Conditions are part of the signed record: a load failure fails the issue
   // (5xx → the offline queue retries) rather than printing without them.
-  const [jobPhotoUrls, labelledPhotos, conditions] = await Promise.all([
+  const [jobPhotoUrls, labelledPhotos, conditions, jobLocation] = await Promise.all([
     jobPhotosFor(form.jobId),
     jobDashboardPhotosFor(form.jobId),
     loadVoucherPdfConditions(form.id, args.caller ?? args.mobileUserId),
+    jobLocationFor(form.jobId),
   ]);
   // Signatures print only if their PNG still hashes to what was signed (M1).
   const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);
-  const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, conditions, {
+  const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, { ...conditions, jobLocation }, {
     pendingSections: new Set(pending),
     labelledPhotos,
   });
