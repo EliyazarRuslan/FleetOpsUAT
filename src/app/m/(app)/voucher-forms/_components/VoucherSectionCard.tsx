@@ -38,6 +38,11 @@ interface VoucherSectionCardProps {
   note?: string;
   /** The group name is carried by a tab instead of a heading above the card. */
   hideGroup?: boolean;
+  /**
+   * A return stage the job has not reached yet ("Opens after RTR"): folded,
+   * nothing on it can be filled, its vehicle condition is not shown.
+   */
+  closedLine?: string;
 }
 
 /** Left spine colour: green when every field is in, grey for a later leg, gold while working. */
@@ -111,6 +116,8 @@ function SectionFields({ template, section, data, onChange, disabled, readOnly }
 
 interface SectionBodyProps extends SectionFieldsProps {
   upcoming: boolean;
+  /** Why a folded leg is folded, in place of the fields. */
+  foldedNote: string;
   okPatch: Record<string, string> | null;
   onChangeMany?: (patch: Record<string, VoucherFieldValue>) => void;
   conditionSlot?: ReactNode;
@@ -145,11 +152,13 @@ function SectionNote({ text }: { text?: string }) {
   );
 }
 
-function SectionFieldsBody({ upcoming, okPatch, onChangeMany, editable, note, fieldsSlot, ...fields }: Omit<SectionBodyProps, 'conditionSlot'>) {
+const UPCOMING_NOTE = 'Filled on the return visit, once this leg is signed.';
+
+function SectionFieldsBody({ upcoming, foldedNote, okPatch, onChangeMany, editable, note, fieldsSlot, ...fields }: Omit<SectionBodyProps, 'conditionSlot'>) {
   if (upcoming) {
     return (
       <p className="border-t border-dashed border-[var(--color-warm-border)] px-5 py-3 text-xs text-neutral-500">
-        Filled on the return visit, once this leg is signed.
+        {foldedNote}
       </p>
     );
   }
@@ -191,6 +200,8 @@ interface CardStateInput {
   disabled: boolean;
   stage: SectionStage;
   canFillMany: boolean;
+  /** A return stage the job has not reached — folds like a later leg and cannot be filled. */
+  closed: boolean;
 }
 
 interface CardState {
@@ -207,10 +218,10 @@ interface CardState {
 }
 
 /** What one section card shows this render, from its props alone. */
-function cardState({ readOnlyProp, locked, disabled, stage, canFillMany }: CardStateInput): CardState {
-  const readOnly = readOnlyProp || locked;
+function cardState({ readOnlyProp, locked, disabled, stage, canFillMany, closed }: CardStateInput): CardState {
+  const readOnly = readOnlyProp || locked || closed;
   const shown: SectionStage = readOnlyProp && stage === 'upcoming' ? 'plain' : stage;
-  const upcoming = shown === 'upcoming';
+  const upcoming = shown === 'upcoming' || closed;
   const editable = !readOnly && !disabled;
   return {
     readOnly,
@@ -248,9 +259,11 @@ export default function VoucherSectionCard({
   extraProgress,
   note,
   hideGroup = false,
+  closedLine,
 }: VoucherSectionCardProps) {
+  const closed = Boolean(closedLine);
   const { readOnly, stage: effectiveStage, upcoming, editable, offersAllOk, showLockedNote } = cardState({
-    readOnlyProp, locked, disabled, stage, canFillMany: Boolean(onChangeMany),
+    readOnlyProp, locked, disabled, stage, canFillMany: Boolean(onChangeMany), closed,
   });
   // Folded by default only while the leg is upcoming; a manual toggle wins,
   // and the leg unfolds on its own the render it becomes this visit's.
@@ -268,12 +281,13 @@ export default function VoucherSectionCard({
         style={{ animationDelay: `${delayMs}ms` }}
         className={`animate-voucher-rise card relative scroll-mt-28 overflow-hidden ${upcoming ? 'border-dashed bg-[var(--color-muted-bg)]' : ''}`}
       >
-        <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${spineClass(progress, effectiveStage)}`} />
-        <SectionHead section={section} index={index} progress={progress} stage={effectiveStage} open={open} onToggle={() => setManualOpen(!open)} />
+        <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${spineClass(progress, closed ? 'upcoming' : effectiveStage)}`} />
+        <SectionHead section={section} index={index} progress={progress} stage={effectiveStage} open={open} onToggle={() => setManualOpen(!open)} closedLine={closedLine} />
         {showLockedNote && <LockedNote />}
         {open && (
           <SectionBody
             upcoming={upcoming}
+            foldedNote={closedLine ? `${closedLine} — nothing can be filled here yet.` : UPCOMING_NOTE}
             okPatch={okPatch}
             onChangeMany={onChangeMany}
             conditionSlot={conditionSlot}

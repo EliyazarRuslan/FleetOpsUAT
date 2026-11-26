@@ -38,6 +38,7 @@ import { PREVIEW_OFFLINE_MESSAGE } from '../_components/previewPdf';
 import StageIssuedSheet from '../_components/StageIssuedSheet';
 import { useStageIssue } from '../_components/useStageIssue';
 import { useVoucherDraft } from '../_components/useVoucherDraft';
+import { useReturnStageLock } from '../_components/useReturnStageLock';
 import { COPIED_FROM_OPEN_NOTE } from '../_components/stageAutofill';
 import { useVoucherSync } from '../_components/useVoucherSync';
 import { lockedSectionsFor } from '@/lib/vehicleVouchers/sectionLocks';
@@ -88,8 +89,12 @@ export default function VoucherFormEditorPage() {
   // Signatures still syncing count as signed for staging, gating and locks.
   const signatures = sync.signatures;
   const signedLegs = signedLegsOf(template, form, signatures);
+  // Return stages wait for the job's return moment, as on the job page (RTR / Close Rental).
+  const jobLock = useReturnStageLock(form, template, signedLegs);
   const draft = useVoucherDraft(form, voucherId, {
-    template, signatures, signedLegs,
+    template, signatures,
+    // A closed stage is never written to by an automatic fill either.
+    signedLegs: jobLock.fillLocks,
     staff: { me: user?.fullName ?? '', startedBy: form?.createdByName ?? null },
   });
   const issue = useStageIssue({ form, template, sync });
@@ -198,6 +203,7 @@ export default function VoucherFormEditorPage() {
                 delayMs={80 + i * 60}
                 readOnly={readOnly}
                 locked={signedLegs.has(section.key)}
+                closedLine={jobLock.lineFor(section.key)}
                 extraProgress={conditions.enabled ? gates.get(gateKey(voucherId, section.key))?.progress : undefined}
                 fieldsSlot={
                   template.id === PREOPEN_VOUCHER_TYPE && section.key === 'tyres' ? (
@@ -221,7 +227,7 @@ export default function VoucherFormEditorPage() {
             </div>
             {/* Each stage is signed right under its own form, before the next one starts. */}
             <VoucherSignatures
-              slots={gate.slots.filter((entry) => anchors.get(entry.sectionKey) === section.key && !tabs.isHidden(entry.sectionKey))}
+              slots={gate.slots.filter((entry) => anchors.get(entry.sectionKey) === section.key && !tabs.isHidden(entry.sectionKey) && !jobLock.closed.has(entry.sectionKey))}
               stageFor={(sectionKey) => signatureStage(template, sectionKey)}
               signatureBySlot={gate.signatureBySlot}
               pendingSlots={sync.pendingSlots}

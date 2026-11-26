@@ -124,3 +124,28 @@ describe('VoucherSectionCard — stage card', () => {
     expect(screen.getByText('Form 2 · Replacement vehicle')).toBeInTheDocument();
   });
 });
+
+describe('VoucherSectionCard — return stage the job has not reached', () => {
+  const exchange = getVoucherTemplate('exchange-passenger');
+  const custOut = exchange.sections.find((s) => s.key === 'cust-out')!;
+
+  it('folds, says when it opens, and offers nothing to fill — even opened by hand', () => {
+    render(
+      <VoucherSectionCard template={exchange} section={custOut} index={3} data={{}} onChange={vi.fn()} onChangeMany={vi.fn()} stage="active" closedLine="Opens after RTR" conditionSlot={<p>condition</p>} />,
+    );
+    expect(screen.getByText('Opens after RTR')).toBeInTheDocument();
+    expect(screen.queryByText('This visit')).toBeNull();
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    expect(screen.getByText('Opens after RTR — nothing can be filled here yet.')).toBeInTheDocument();
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /now/i })).toBeNull();
+    expect(screen.queryByText('condition')).toBeNull();
+  });
+
+  it('without the line the same stage is the editable visit', () => {
+    render(<VoucherSectionCard template={exchange} section={custOut} index={3} data={{}} onChange={vi.fn()} onChangeMany={vi.fn()} stage="active" />);
+    expect(screen.getByText('This visit')).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0);
+  });
+});

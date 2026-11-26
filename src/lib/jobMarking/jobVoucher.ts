@@ -118,6 +118,12 @@ export function stageOpen(stage: JobStage, job: JobFacts): boolean {
   return stage.moment === 'collection' || job.returnStagesOpen !== false;
 }
 
+/** Section keys of a form kind's return-moment stages (exchange: customer car out + replacement in; rental: close). */
+export function returnStageKeys(kind: JobFormKind): ReadonlySet<string> {
+  const stages = kind === 'rental' ? RENTAL_STAGES : EXCHANGE_STAGES;
+  return new Set(stages.filter((s) => s.moment === 'return').map((s) => s.sectionKey));
+}
+
 /** Why a closed stage is closed, in the chip: rental waits for Close Rental, the rest for RTR. */
 export function closedStageLine(job: JobFacts): string {
   return jobFormKind(job) === 'rental' ? 'Opens at Close Rental' : 'Opens after RTR';
