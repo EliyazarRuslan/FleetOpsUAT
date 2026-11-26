@@ -352,37 +352,27 @@ describe('back to the job it was opened from', () => {
     m.search = 'id=42';
   });
 
-  it('opened from the job: "Back to job" (and the header arrow) return to that job page as it was left', async () => {
+  it('opened from the job: "Back to job" (and the header arrow) open that job page — never browser back', async () => {
     m.search = 'id=42&from=job';
     setForm(voucher({ jobId: 'job-7' }));
+    // The tab has pages ahead but none behind (Safari after a reload): history alone is no guide.
     const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
     renderPage();
     const [arrow, link] = await screen.findAllByRole('button', { name: 'Back to job' });
     fireEvent.click(link);
     fireEvent.click(arrow);
-    expect(m.back).toHaveBeenCalledTimes(2);
+    expect(m.back).not.toHaveBeenCalled();
+    expect(m.push.mock.calls.filter((c) => c[0] === '/m/assignments/detailing?id=job-7')).toHaveLength(2);
     expect(m.push).not.toHaveBeenCalledWith('/m/voucher-forms');
     length.mockRestore();
   });
 
-  it('opened from the job with no page to go back to: opens the job page', async () => {
-    m.search = 'id=42&from=job';
-    setForm(voucher({ jobId: 'job-7' }));
-    const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
-    renderPage();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Back to job' }))[1]);
-    expect(m.push).toHaveBeenCalledWith('/m/assignments/detailing?id=job-7');
-    length.mockRestore();
-  });
-
-  it('opened from a recovery job with no page to go back to: opens the recovery job under the Recovery tab', async () => {
+  it('opened from a recovery job: opens the recovery job under the Recovery tab', async () => {
     m.search = 'id=42&from=recovery';
     setForm(voucher({ jobId: 'job-7' }));
-    const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Back to job' }))[1]);
     expect(m.push).toHaveBeenCalledWith('/m/recoveries/job?id=job-7');
-    length.mockRestore();
   });
 
   it('opened from the voucher list: no "Back to job"', async () => {
