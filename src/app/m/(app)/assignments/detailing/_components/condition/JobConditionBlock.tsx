@@ -3,6 +3,7 @@
 import { useId, type ReactNode } from 'react';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { useJobVoucher } from '../../_lib/useJobVoucher';
+import { usePrepareJobVoucher } from '../../_lib/usePrepareJobVoucher';
 import { ConditionUnreachable } from './JobConditionParts';
 import JobConditionReady from './JobConditionReady';
 
@@ -25,7 +26,8 @@ interface JobConditionBlockProps {
  * rest (and its hooks) mounts in JobConditionReady, never while the block is off.
  */
 export default function JobConditionBlock({ card, ccrName, viewerOnly, onBeforeLeave }: JobConditionBlockProps): ReactNode {
-  const { state, start, starting, startError } = useJobVoucher(card, ccrName);
+  const { state, start, prepare, starting, startError } = useJobVoucher(card, ccrName);
+  usePrepareJobVoucher(viewerOnly ? null : card, state, prepare);
   const headingId = useId();
   switch (state.kind) {
     case 'off':
