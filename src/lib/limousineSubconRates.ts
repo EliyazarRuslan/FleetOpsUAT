@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { accountMasterRateValuesSchema } from './limousineAccountRates';
 import { CHARGE_AMOUNT_RE } from './limousineCharges';
-import { ADDITIONAL_CHARGE_CODES, RATE_HOURS_RE, type MalaysiaRates } from './limousineRates';
+import { ADDITIONAL_CHARGE_CODES, RATE_HOURS_RE, type ChauffeurRates, type MalaysiaRates } from './limousineRates';
 import type { MalaysiaDestination } from './limousineTrip';
 
 /** An outside limousine company we subcontract jobs to (fc_limousine_subcons). */
@@ -45,6 +45,9 @@ export interface SubconRateValues {
   malaysia: MalaysiaRates;
   /** Malaysia Disposal for a Peak Event job. */
   peakMalaysia: MalaysiaRates;
+  /** Chauffeur Hourly Rates — what they charge per hour for a Farm-Out Chauffeur job
+   *  (fc_limousine_subcon_general_rates CHAUFFEUR_* keys, as General Rates). */
+  chauffeur: ChauffeurRates;
 }
 
 /** fc_limousine_subcon_general_rates keys for a destination's Peak Malaysia cells. */
@@ -65,6 +68,7 @@ export const subconRateValuesSchema = z.object({
   peak: z.array(subconRowSchema).max(500),
   malaysia: accountMasterRateValuesSchema.shape.malaysia,
   peakMalaysia: accountMasterRateValuesSchema.shape.malaysia,
+  chauffeur: accountMasterRateValuesSchema.shape.chauffeur,
 }) satisfies z.ZodType<SubconRateValues>;
 
 /** Outside City is a per-vehicle subcon column: these General Rates Additional

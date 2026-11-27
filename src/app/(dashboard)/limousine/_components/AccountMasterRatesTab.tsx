@@ -1,5 +1,6 @@
 'use client';
 
+import { ENDING_CONTRACTS_QUERY_KEY } from './ContractEndingNotice';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -184,6 +185,7 @@ function MasterRateEditor({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rates', accountId] });
       await queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rate-period', accountId, period.id] });
+      await queryClient.invalidateQueries({ queryKey: ENDING_CONTRACTS_QUERY_KEY });
     },
   });
 
@@ -547,6 +549,7 @@ export default function AccountMasterRatesTab() {
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['limousine-accounts', 'master-rates'] }),
       queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rates', account.id] }),
+      queryClient.invalidateQueries({ queryKey: ENDING_CONTRACTS_QUERY_KEY }),
     ]).catch((error: unknown) => console.error('[account master rates] refresh failed:', error));
   }
 

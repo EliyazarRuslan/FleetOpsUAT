@@ -54,9 +54,9 @@ export async function readAccountMasterRateValues(request: sql.Request, periodId
 
 export async function readSubconRateValues(request: sql.Request, subconId: string): Promise<SubconRateValues> {
   const { rates, generalAmounts } = await readRateSheet(request, subconId, SUBCON_RATE_TABLES);
-  const { standard, peak, malaysia } = rates;
+  const { standard, peak, malaysia, chauffeur } = rates;
   const peakMalaysia = malaysiaFrom(generalAmounts, peakMalaysiaRateKeys);
-  return { standard, peak, malaysia, peakMalaysia } as SubconRateValues;
+  return { standard, peak, malaysia, peakMalaysia, chauffeur } as SubconRateValues;
 }
 
 function malaysiaFrom(amounts: ReadonlyMap<string, number | null>, keysOf: typeof malaysiaRateKeys): MalaysiaRates {
@@ -189,10 +189,10 @@ export async function replaceAccountMasterRateValues(tx: sql.Transaction, period
   await replaceRateSheet(tx, periodId, rates, MASTER_RATE_TABLES);
 }
 
-/** Subcons carry no Chauffeur rates or Additional charges of their own — saved blank
- *  (which also clears any Additional charges stored before they were dropped). */
+/** Subcons carry no Additional charges of their own — saved blank (which also
+ *  clears any stored before they were dropped). Chauffeur rates are their own. */
 export async function replaceSubconRateValues(tx: sql.Transaction, subconId: string, rates: SubconRateValues) {
-  await replaceRateSheet(tx, subconId, { ...rates, chauffeur: emptyAccountMasterRateValues().chauffeur, additionalCharges: [] }, SUBCON_RATE_TABLES);
+  await replaceRateSheet(tx, subconId, { ...rates, additionalCharges: [] }, SUBCON_RATE_TABLES);
 }
 
 async function replaceRateSheet(tx: sql.Transaction, periodId: string, rates: RateSheet, tables: RateSheetTables) {

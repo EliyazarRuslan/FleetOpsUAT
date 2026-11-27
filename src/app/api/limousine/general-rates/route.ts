@@ -8,6 +8,8 @@ import { CHARGE_AMOUNT_RE } from '@/lib/limousineCharges';
 import { MALAYSIA_DESTINATIONS } from '@/lib/limousineTrip';
 import { CHAUFFEUR_RATE_FIELDS, malaysiaRateKeys, type ChauffeurRates, type MalaysiaRates } from '@/lib/limousineRates';
 import { isMissingTable, LIMOUSINE_WRITE_ROLES } from '@/server/limousineOptions';
+import { CHAUFFEUR_LOG_FIELDS, diffCells, diffMalaysia } from '@/lib/limousineRateLog';
+import { writeRateChanges } from '@/server/limousineRateLog';
 
 const MISSING_TABLE = 'General rates are not set up yet — run scripts/add-limousine-general-rates-table.ts';
 const CHAUFFEUR_KEYS = CHAUFFEUR_RATE_FIELDS.map((f) => f.key);
@@ -17,20 +19,24 @@ const HOURS_RE = /^\d{1,3}(\.\d)?$/;
 const text = (v: number | null | undefined, kind: 'money' | 'hours') =>
   v === null || v === undefined ? '' : kind === 'money' ? Number(v).toFixed(2) : String(Number(v));
 
+async function readGeneralRates(request: sql.Request): Promise<{ chauffeur: ChauffeurRates; malaysia: MalaysiaRates }> {
+  const result = await request.query<{ rate_key: string; amount: number | null }>('SELECT rate_key, amount FROM dbo.fc_limousine_general_rates');
+  const byKey = new Map(result.recordset.map((r) => [r.rate_key, r.amount]));
+  const chauffeur = Object.fromEntries(CHAUFFEUR_KEYS.map((k) => [k, text(byKey.get(k), 'money')])) as ChauffeurRates;
+  const malaysia = Object.fromEntries(MALAYSIA_DESTINATIONS.map((d) => {
+    const keys = malaysiaRateKeys(d);
+    return [d, { minHours: text(byKey.get(keys.minHours), 'hours'), rate: text(byKey.get(keys.rate), 'money') }];
+  })) as MalaysiaRates;
+  return { chauffeur, malaysia };
+}
+
 /** GET — { chauffeur: {CHAUFFEUR_DAY…}, malaysia: {JOHOR_BAHRU: {minHours, rate}…} }. */
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
     const pool = await getReadPool();
-    const result = await pool.request().query<{ rate_key: string; amount: number | null }>('SELECT rate_key, amount FROM dbo.fc_limousine_general_rates');
-    const byKey = new Map(result.recordset.map((r) => [r.rate_key, r.amount]));
-    const chauffeur = Object.fromEntries(CHAUFFEUR_KEYS.map((k) => [k, text(byKey.get(k), 'money')])) as ChauffeurRates;
-    const malaysia = Object.fromEntries(MALAYSIA_DESTINATIONS.map((d) => {
-      const keys = malaysiaRateKeys(d);
-      return [d, { minHours: text(byKey.get(keys.minHours), 'hours'), rate: text(byKey.get(keys.rate), 'money') }];
-    })) as MalaysiaRates;
-    return NextResponse.json({ success: true, data: { chauffeur, malaysia } });
+    return NextResponse.json({ success: true, data: await readGeneralRates(pool.request()) });
   } catch (error) {
     if (isMissingTable(error)) return NextResponse.json({ success: false, error: MISSING_TABLE }, { status: 503 });
     console.error('[limousine general-rates GET]', error);
@@ -66,6 +72,7 @@ export async function PUT(request: NextRequest) {
     const tx = new sql.Transaction(pool);
     await tx.begin();
     try {
+      const before = await readGeneralRates(new sql.Request(tx));
       for (const [key, v] of cells) {
         await new sql.Request(tx)
           .input('key', sql.NVarChar(40), key)
@@ -78,6 +85,10 @@ export async function PUT(request: NextRequest) {
             WHEN NOT MATCHED THEN INSERT (rate_key, amount, updated_by) VALUES (@key, @amount, @updated_by);
           `);
       }
+      await writeRateChanges(tx, user, 'GENERAL', [
+        ...diffCells(['General Rates', 'Chauffeur Hourly Rates'], before.chauffeur, chauffeur, CHAUFFEUR_LOG_FIELDS),
+        ...diffMalaysia(['General Rates', 'Malaysia Disposal'], before.malaysia, malaysia),
+      ]);
       await tx.commit();
     } catch (error) {
       await tx.rollback().catch((e) => console.error('[limousine general-rates PUT] rollback failed:', e));

@@ -23,6 +23,7 @@ function sheet(): SubconRateValues {
     peak: [{ vehicleType: 'E-Class', values: { ...emptySubconRowValues(), transferRate: '90.00' } }],
     malaysia: { ...malaysia, JOHOR_BAHRU: { minHours: '5', rate: '85.00' } },
     peakMalaysia: { ...malaysia, JOHOR_BAHRU: { minHours: '10', rate: '90.00' } },
+    chauffeur: emptyAccountMasterRateValues().chauffeur,
   };
 }
 

@@ -8,9 +8,10 @@ import { CardSkeleton } from '@/components/ui/Skeleton';
 import GroupedBar from '@/components/charts/GroupedBar';
 import { CAT_OTHER, CAT_PALETTE } from '@/components/charts/chart-tokens';
 import type { LimousineAnalyticsData, MonthlyHours } from '@/lib/limousineAnalytics';
+import MonthToDateReport from './MonthToDateReport';
 
 type AnalyticsResponse = { success: boolean; data?: LimousineAnalyticsData; error?: string };
-type ReportTab = 'drivers' | 'cars';
+type ReportTab = 'mtd' | 'drivers' | 'cars';
 type DriverView = 'total' | 'limousine' | 'chauffeur';
 type DisplayMode = 'table' | 'chart';
 
@@ -21,6 +22,20 @@ const DRIVER_VIEWS: { id: DriverView; label: string }[] = [
   { id: 'limousine', label: 'Limousine jobs' },
   { id: 'chauffeur', label: 'Chauffeur jobs' },
 ];
+
+const REPORT_TABS: { id: ReportTab; label: string }[] = [
+  { id: 'mtd', label: 'Month-To-Date' },
+  { id: 'drivers', label: 'Driver Hours' },
+  { id: 'cars', label: 'Car Hours' },
+];
+
+function ReportTabs({ value, onChange }: { value: ReportTab; onChange: (tab: ReportTab) => void }) {
+  return (
+    <div role="tablist" aria-label="Analytics reports" className="inline-flex rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-charcoal)] p-1">
+      {REPORT_TABS.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={value === tab.id} onClick={() => onChange(tab.id)} className={`interactive rounded-xl px-4 py-2 text-sm font-semibold ${value === tab.id ? 'limousine-selected-tab bg-white text-[var(--color-charcoal)]' : 'text-neutral-300 hover:bg-charcoal-light hover:text-white'}`}>{tab.label}</button>)}
+    </div>
+  );
+}
 
 function getSgYear() {
   return Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Singapore', year: 'numeric' }).format(new Date()));
@@ -68,7 +83,7 @@ function HoursTable({ rows, year, noun }: { rows: MonthlyHours[]; year: number; 
 }
 
 export default function AnalyticsTab() {
-  const [reportTab, setReportTab] = useState<ReportTab>('drivers');
+  const [reportTab, setReportTab] = useState<ReportTab>('mtd');
   const [driverView, setDriverView] = useState<DriverView>('total');
   const [year, setYear] = useState(getSgYear);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('table');
@@ -87,7 +102,17 @@ export default function AnalyticsTab() {
     },
     staleTime: 60_000,
     refetchOnWindowFocus: false,
+    enabled: reportTab !== 'mtd',
   });
+
+  if (reportTab === 'mtd') {
+    return (
+      <section role="tabpanel" className="space-y-4 p-4" aria-label="Limousine analytics">
+        <ReportTabs value={reportTab} onChange={setReportTab} />
+        <MonthToDateReport />
+      </section>
+    );
+  }
 
   if (query.isPending) return <div className="space-y-4"><CardSkeleton count={2} /></div>;
   if (query.isError) {
@@ -100,10 +125,6 @@ export default function AnalyticsTab() {
   const years = Array.from(new Set([...data.drivers, ...data.cars].map((row) => Number(row.month.slice(0, 4))).concat(getSgYear())))
     .sort((a, b) => b - a);
 
-  const reportTabs: { id: ReportTab; label: string }[] = [
-    { id: 'drivers', label: 'Driver Hours' },
-    { id: 'cars', label: 'Car Hours' },
-  ];
   const shownRows = reportTab === 'drivers' ? driverRows : data.cars;
   const entityNames = Array.from(new Set(shownRows.filter((row) => row.month.startsWith(`${year}-`)).map((row) => row.name)))
     .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
@@ -173,9 +194,7 @@ export default function AnalyticsTab() {
   return (
     <section role="tabpanel" className="space-y-4 p-4" aria-label="Limousine analytics">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Analytics reports" className="inline-flex rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-charcoal)] p-1">
-          {reportTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={reportTab === tab.id} onClick={() => setReportTab(tab.id)} className={`interactive rounded-xl px-4 py-2 text-sm font-semibold ${reportTab === tab.id ? 'limousine-selected-tab bg-white text-[var(--color-charcoal)]' : 'text-neutral-300 hover:bg-charcoal-light hover:text-white'}`}>{tab.label}</button>)}
-        </div>
+        <ReportTabs value={reportTab} onChange={setReportTab} />
         <label className="flex items-center gap-2 text-sm font-medium text-neutral-700">
           Year
           <select aria-label="Analytics year" className="rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2 text-charcoal" value={year} onChange={(event) => { setYear(Number(event.target.value)); resetChartSelection(); }}>

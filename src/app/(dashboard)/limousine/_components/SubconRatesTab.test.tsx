@@ -6,12 +6,13 @@ import { emptyAccountMasterRateValues } from '@/lib/limousineAccountRates';
 import { emptySubconRowValues } from '@/lib/limousineSubconRates';
 import SubconRatesTab from './SubconRatesTab';
 
-const { malaysia } = emptyAccountMasterRateValues();
+const { malaysia, chauffeur } = emptyAccountMasterRateValues();
 const sheet = {
   standard: [{ vehicleType: 'E-Class', values: { ...emptySubconRowValues(), arrivalRate: '65.00', minDisposalHours: '3' } }],
   peak: [],
   malaysia: { ...malaysia, JOHOR_BAHRU: { minHours: '5', rate: '85.00' } },
   peakMalaysia: malaysia,
+  chauffeur: { ...chauffeur, CHAUFFEUR_DAY: '35.00' },
 };
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -57,5 +58,20 @@ describe('SubconRatesTab', () => {
     const { rates } = JSON.parse((put[1] as RequestInit).body as string);
     expect(rates.standard[0].values).toMatchObject({ arrivalRate: '65.00', departureRate: '60' });
     expect(screen.getByRole('button', { name: 'Edit Charges' })).toBeTruthy();
+  });
+
+  it('has a Chauffeur Hourly Rates table per subcon, saved with the sheet', async () => {
+    renderTab();
+    const table = (await screen.findByRole('heading', { name: 'Chauffeur Hourly Rates' })).parentElement!.querySelector('table')!;
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['0700 – 2259hrs', '2300 – 0659hrs', 'Weekends & Public Holidays']);
+    expect(within(table).getByText('S$35 / hour')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Charges' }));
+    fireEvent.change(screen.getByLabelText('Chauffeur 2300 – 0659hrs (S$ per hour)'), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText('Chauffeur Weekends & Public Holidays (S$ per hour)'), { target: { value: '45' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Top Limo rates saved.')).toBeTruthy();
+    const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')!;
+    expect(JSON.parse((put[1] as RequestInit).body as string).rates.chauffeur).toEqual({ CHAUFFEUR_DAY: '35.00', CHAUFFEUR_NIGHT: '40', CHAUFFEUR_WEEKEND_PH: '45' });
   });
 });

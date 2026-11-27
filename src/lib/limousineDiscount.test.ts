@@ -87,7 +87,7 @@ describe('subcon cost', () => {
       vehicleType: 'E-Class', items: { boosterSeats: 0, babySeats: 0, outsideCity: false, discountPercent: 20 },
     };
     const { malaysia } = emptyAccountMasterRateValues();
-    const rates = { standard: [{ vehicleType: 'E-Class', values: { ...emptySubconRowValues(), transferRate: '70.00' } }], peak: [], malaysia, peakMalaysia: malaysia };
+    const rates = { standard: [{ vehicleType: 'E-Class', values: { ...emptySubconRowValues(), transferRate: '70.00' } }], peak: [], malaysia, peakMalaysia: malaysia, chauffeur: emptyAccountMasterRateValues().chauffeur };
     expect(calculateSubconCost(job, { name: 'Top Limo', rates }, [])).toMatchObject({ ok: true, totalCents: 7000 });
   });
 });

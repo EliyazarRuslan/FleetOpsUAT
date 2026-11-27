@@ -30,8 +30,11 @@ function Lines({ title, result, empty }: { title: string; result: FareResult | n
 
 /** New Job → Costs: the customer price, and for a Farm-Out job each line's subcon
  *  price in brackets, with Total, Subcon total and Margin. Saved with the job on Create job. */
-export default function NewJobCostSummary({ charges, subconCost, farmOut, subconName, className = '' }: {
+export default function NewJobCostSummary({ charges, subconCost, farmOut, subconName, className = '', emptyText = 'Add the account, a route and a Vehicle Type to price the job.', subconEmptyText = 'Add a route and a Vehicle Type to price the subcon cost.' }: {
   charges: FareResult | null;
+  /** Shown while the job cannot be priced yet / the picked subcon's cost cannot. */
+  emptyText?: string;
+  subconEmptyText?: string;
   subconCost: FareResult | null;
   farmOut: boolean;
   subconName: string | null;
@@ -45,12 +48,12 @@ export default function NewJobCostSummary({ charges, subconCost, farmOut, subcon
       <h3 id="lj-new-job-costs-heading" className="text-xs font-semibold text-charcoal">Costs</h3>
       {compared && subconName ? <CostComparisonList comparison={compared} subconName={subconName} /> : (
         <>
-          <Lines title="Customer charges" result={charges} empty="Add the account, a route and a Vehicle Type to price the job." />
+          <Lines title="Customer charges" result={charges} empty={emptyText} />
           {/* Farm-Out without a priced subcon cost yet: say why, under the charges. */}
           {farmOut && charges?.ok !== false && (
             subconCost && !subconCost.ok
               ? <p className="text-xs text-[var(--color-warning)]">Subcon cost: {subconCost.error}</p>
-              : <p className="text-xs text-neutral-500">{subconName ? 'Add a route and a Vehicle Type to price the subcon cost.' : 'Pick a Sub-Con to price its cost.'}</p>
+              : <p className="text-xs text-neutral-500">{subconName ? subconEmptyText : 'Pick a Sub-Con to price its cost.'}</p>
           )}
         </>
       )}

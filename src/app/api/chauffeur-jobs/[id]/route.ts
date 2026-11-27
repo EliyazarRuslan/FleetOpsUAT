@@ -5,7 +5,7 @@ import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
 import { isMissingTable } from '@/server/limousineOptions';
 import {
-  ACCOUNT_NOT_FOUND, bindChauffeurFields, CHAUFFEUR_COLUMNS, CHAUFFEUR_WRITE_ROLES, chauffeurJobSchema, resolveChauffeurAccount, loadEditableChauffeurJob, MISSING_CHAUFFEUR_TABLES, toChauffeurJob, type ChauffeurRow,
+  ACCOUNT_NOT_FOUND, bindChauffeurFields, CHAUFFEUR_COLUMNS, CHAUFFEUR_WRITE_ROLES, chauffeurJobSchema, chauffeurSubconName, resolveChauffeurAccount, loadEditableChauffeurJob, MISSING_CHAUFFEUR_TABLES, SUBCON_NOT_FOUND, toChauffeurJob, type ChauffeurRow,
 } from '@/server/chauffeurJobs';
 
 function fail(error: unknown, label: string) {
@@ -28,8 +28,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const d = parsed.data;
     const accountName = await resolveChauffeurAccount(loaded.pool, d.accountId);
     if (!accountName) return NextResponse.json({ success: false, error: ACCOUNT_NOT_FOUND }, { status: 400 });
+    const subconName = await chauffeurSubconName(loaded.pool, d);
+    if (subconName === null) return NextResponse.json({ success: false, error: SUBCON_NOT_FOUND }, { status: 400 });
 
-    const updated = await bindChauffeurFields(loaded.pool.request(), d, accountName)
+    const updated = await bindChauffeurFields(loaded.pool.request(), d, accountName, subconName)
       .input('id', sql.UniqueIdentifier, id)
       .input('updated_by', sql.Int, user.userId)
       .input('loaded_status', sql.VarChar(20), loaded.job.status)
@@ -37,7 +39,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .query<ChauffeurRow>(`
         UPDATE dbo.fc_chauffeur_jobs
         SET account_id = @account_id, account_name = @account_name, customer_name = @customer_name, customer_phone = @customer_phone,
-            job_date = CONVERT(date, @job_date, 23), start_time = @start_time, end_time = @end_time, driver_name = @driver_name,
+            job_date = CONVERT(date, @job_date, 23), start_time = @start_time, end_time = @end_time, job_type = @job_type, driver_name = @driver_name,
+            subcon_id = @subcon_id, subcon_name = @subcon_name,
             location = @location, entering_malaysia = @entering_malaysia, notes = @notes, status = @new_status,
             updated_by = @updated_by, updated_at = GETDATE()
         WHERE id = @id AND status = @loaded_status;

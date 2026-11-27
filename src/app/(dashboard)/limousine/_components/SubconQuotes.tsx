@@ -8,14 +8,16 @@ import type { SubconQuote } from './useNewJobCosts';
 
 /** Farm-Out: what Goldbell charges the customer, what each subcon would charge us
  *  for the same job, and the margin — pick a subcon from here. Highest margin first. */
-export default function SubconQuotes({ charges, quotes, selectedId, onSelect }: {
+export default function SubconQuotes({ charges, quotes, selectedId, onSelect, emptyText = 'Add the route and a Vehicle Type to compare subcon prices.' }: {
   charges: FareResult | null;
   /** null — no Vehicle Type yet (or not loaded). */
   quotes: SubconQuote[] | null;
   selectedId: string | null;
   onSelect: (subcon: LimousineSubcon) => void;
+  /** Shown while there is nothing to compare yet. */
+  emptyText?: string;
 }) {
-  if (!quotes) return <p className="text-xs text-neutral-500">Add the route and a Vehicle Type to compare subcon prices.</p>;
+  if (!quotes) return <p className="text-xs text-neutral-500">{emptyText}</p>;
   const chargeCents = charges?.ok ? charges.totalCents : null;
   const marginOf = (quote: SubconQuote) => (chargeCents !== null && quote.cost?.ok ? chargeCents - quote.cost.totalCents : null);
   const ranked = [...quotes].sort((a, b) => (marginOf(b) ?? -Infinity) - (marginOf(a) ?? -Infinity) || a.subcon.name.localeCompare(b.subcon.name));

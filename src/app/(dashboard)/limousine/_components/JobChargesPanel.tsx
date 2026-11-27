@@ -80,6 +80,10 @@ function matchesCalculation(saved: ChargeLine[], calculated: FareLine[]): boolea
     && ownSaved.every((l, i) => l.chargeType === calculated[i].chargeType && lineCents(l) === calculated[i].cents);
 }
 
+const contractDate = (ymd: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd}T00:00:00Z`));
+/** "1 Nov 2026 – 30 Nov 2026" (or "– Ongoing") — a Master contract is identified by its period. */
+export const contractPeriodText = (from: string, to: string | null) => `${contractDate(from)} – ${to ? contractDate(to) : 'Ongoing'}`;
+
 // A Discount line is calculated as negative cents but stored as a positive amount.
 const toDrafts = (lines: FareLine[]): ChargeDraft[] =>
   lines.map((l) => ({ ...newDraft(l.chargeType), description: l.description, amount: centsToAmount(Math.abs(l.cents)) }));
@@ -159,6 +163,8 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
     enabled: hasItems || Boolean(chauffeur?.enteringMalaysia) || Boolean(accountId),
   });
 
+  // The account's Master contract covering the job date, if any.
+  const activeMaster = masterRates.data?.data ?? null;
   const peakTag = fare?.peakEvent ? ' Peak Event' : '';
   const rateSource = chauffeur ? 'chauffeur rates' : malaysia ? `${fare?.vehicleType ?? ''}${peakTag} and Malaysia Disposal rates` : `${fare?.vehicleType ?? ''}${peakTag} rates`;
 
@@ -284,12 +290,22 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
       {/* Every job — Limousine or Chauffeur, Existing or Completed — can Recalculate. */}
       {(fare || chauffeur) && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2">
-          <p className="min-w-0 flex-1 text-xs text-neutral-600">
-            {calc === null ? 'Loading rates…'
-              : calc.ok && stale ? <span className="font-medium text-[var(--color-warning)]">The saved charges don’t match the current calculation from the {rateSource} ({formatSgd(calc.totalCents)}). Recalculate to update them.</span>
-              : calc.ok ? <>Calculated from the <span className="font-semibold text-charcoal">{rateSource}</span>: {formatSgd(calc.totalCents)}{showingCalculated ? ' — not saved yet.' : '.'}</>
-              : <span className="text-[var(--color-danger)]">Can’t calculate: {calc.error}</span>}
-          </p>
+          <div className="min-w-0 flex-1 space-y-0.5 text-xs text-neutral-600">
+            <p>
+              {calc === null ? 'Loading rates…'
+                : calc.ok && stale ? <span className="font-medium text-[var(--color-warning)]">The saved charges don’t match the current calculation from the {rateSource} ({formatSgd(calc.totalCents)}). Recalculate to update them.</span>
+                : calc.ok ? <>Calculated from the <span className="font-semibold text-charcoal">{rateSource}</span>: {formatSgd(calc.totalCents)}{showingCalculated ? ' — not saved yet.' : '.'}</>
+                : <span className="text-[var(--color-danger)]">Can’t calculate: {calc.error}</span>}
+            </p>
+            {/* Which price list applies: the account's Master contract for the job date, or the general rates. */}
+            {calc !== null && !masterRates.isError && (
+              <p data-testid="lj-master-contract-line">
+                {activeMaster
+                  ? <>Master contract in use: <span className="font-semibold text-charcoal">{contractPeriodText(activeMaster.effectiveFrom, activeMaster.effectiveTo)}</span></>
+                  : <>No Master contract — {fare?.peakEvent ? 'Peak Event' : 'standard'} rates applied.</>}
+              </p>
+            )}
+          </div>
           {calc?.ok && <Button type="button" variant={stale ? 'primary' : 'outline'} size="sm" onClick={recalculate} title="Replace the calculated lines (base fare, chauffeur hours, extra locations, midnight, additional items) with a fresh calculation; manual charges are kept">Recalculate</Button>}
         </div>
       )}

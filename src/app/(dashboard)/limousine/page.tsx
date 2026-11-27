@@ -5,12 +5,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
-import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import JobChargesPanel, { type JobFareFacts } from './_components/JobChargesPanel';
 import { ChauffeurRatesTab, DisposalRatesTab } from './_components/RatesTabs';
 import AccountMasterRatesTab from './_components/AccountMasterRatesTab';
 import SubconRatesTab from './_components/SubconRatesTab';
+import ContractEndingNotice from './_components/ContractEndingNotice';
+import RateLogTab from './_components/RateLogTab';
 import ChauffeurJobsTab from './_components/ChauffeurJobsTabs';
 import { chauffeurJobStatus, type ChauffeurJob } from '@/lib/chauffeurJobs';
 import { RATE_TABS_QUERY_KEY } from './_components/RateTabTitle';
@@ -56,13 +57,13 @@ interface LimousineAccount extends CustomerAccount {
 }
 interface AccountListResponse { success: boolean; data: LimousineAccount[]; }
 type LimousineTab = 'accounts' | 'new-job' | 'edit-job' | 'existing' | 'completed' | 'repeat-jobs'
-  | 'chauffeur-new' | 'chauffeur-edit' | 'chauffeur-existing' | 'chauffeur-completed' | 'rates' | 'subcon-rates' | 'account-master-rates' | 'analytics' | 'calendar';
+  | 'chauffeur-new' | 'chauffeur-edit' | 'chauffeur-existing' | 'chauffeur-completed' | 'rates' | 'subcon-rates' | 'rate-log' | 'account-master-rates' | 'analytics' | 'calendar';
 type TabGroup = 'accounts' | 'jobs' | 'chauffeur' | 'rates' | 'analytics' | 'calendar';
 const TAB_GROUP: Record<LimousineTab, TabGroup> = {
   accounts: 'accounts', 'account-master-rates': 'accounts',
   'new-job': 'jobs', 'edit-job': 'jobs', existing: 'jobs', completed: 'jobs', 'repeat-jobs': 'jobs',
   'chauffeur-new': 'chauffeur', 'chauffeur-edit': 'chauffeur', 'chauffeur-existing': 'chauffeur', 'chauffeur-completed': 'chauffeur',
-  rates: 'rates', 'subcon-rates': 'rates',
+  rates: 'rates', 'subcon-rates': 'rates', 'rate-log': 'rates',
   analytics: 'analytics',
   calendar: 'calendar',
 };
@@ -487,6 +488,7 @@ export default function LimousinePage() {
     { id: 'rates', label: 'Rates', tabs: [
       { id: 'rates', label: 'General Rates' },
       { id: 'subcon-rates', label: 'Subcon Rates' },
+      { id: 'rate-log', label: 'Rate Log' },
     ] },
     { id: 'accounts', label: 'Accounts', tabs: [
       { id: 'accounts', label: 'Account Directory' },
@@ -614,7 +616,8 @@ export default function LimousinePage() {
 
   return (
     <div className="limousine-dark readable-scope field-shaded -mx-4 -mt-4 min-h-full space-y-5 p-4 animate-fade-in sm:-mx-6 sm:-mt-6 sm:p-6">
-      <PageHeader eyebrow="Limousine" title="Main Page" />
+      <h1 className="sr-only">Limousine</h1>
+      <ContractEndingNotice onView={() => selectTab('account-master-rates')} />
       <div className="card overflow-hidden">
         {/* Two levels: Accounts / Jobs, then that group's sub-tabs. */}
         <div role="tablist" aria-label="Limousine sections" className="flex gap-1 overflow-x-auto border-b border-[var(--color-warm-border)] px-2 py-2">
@@ -770,6 +773,7 @@ export default function LimousinePage() {
         {activeTab === 'chauffeur-completed' && <div role="tabpanel" className="p-4"><ChauffeurJobsTab view="completed" onEdit={startEditChauffeur} message={chauffeurListMessage} filters={chauffeurCompletedFilters} onFiltersChange={setChauffeurCompletedFilters} /></div>}
         {activeTab === 'rates' && <div role="tabpanel" className="space-y-4 p-4"><DisposalRatesTab label={rateTabLabel('DISPOSAL')} /><ChauffeurRatesTab label={rateTabLabel('CHAUFFEUR')} /></div>}
         {activeTab === 'subcon-rates' && <div role="tabpanel" className="p-4"><SubconRatesTab /></div>}
+        {activeTab === 'rate-log' && <div role="tabpanel" className="p-4"><RateLogTab /></div>}
         {activeTab === 'account-master-rates' && <div role="tabpanel" className="p-4"><AccountMasterRatesTab /></div>}
         {activeTab === 'completed' &&<section role="tabpanel" className="p-4" aria-labelledby="completed-jobs-heading"><div className="card overflow-hidden p-0"><div className="border-b border-[var(--color-warm-border)] px-5 py-4"><p className="label-th">Limousine</p><h2 id="completed-jobs-heading" className="mt-1 text-lg font-semibold text-charcoal">Completed jobs</h2><JobListControls idPrefix="lj-completed" value={completedFilters} onChange={setCompletedFilters} /></div>{renderExistingJobs(completedJobs, completedFilters, true)}</div></section>}
         {activeTab === 'repeat-jobs' && <div role="tabpanel" className="p-4"><RepeatJobsTab jobs={jobs} loading={bookingsQuery.isLoading} error={bookingsQuery.isError}

@@ -1,35 +1,61 @@
 /**
- * Demo data (on request): 30 Limousine jobs across the three TEST-ACCOUNT-00x
- * accounts, to see the job lists, Calendar and Repeat Jobs with realistic data.
+ * Demo data (on request): Limousine (and optionally Chauffeur) jobs across the three
+ * TEST-ACCOUNT-00x accounts, to see the job lists, Calendar and Repeat Jobs with realistic data.
  * Built through the New Job mapping (buildNewJob) and stored like POST /api/bookings:
  * Job IDs issued under the same lock, from today's date prefix.
  *
  * Mix: Transfers (address / airport) and Disposals, In-House / Farm-Out / Unassigned,
  * random addresses, step descriptions, Booked-by contacts (the account's own
  * contact or a new name), passengers and PO refs. Dates spread over a few weeks
- * around today. Every job's notes carry DEMO_NOTE so they can be removed together.
+ * around today, or over --from..--to. Every job's notes carry DEMO_NOTE (and the
+ * batch's seed) so they can be removed together.
+ *
+ * Options:
+ *   --limo N        Limousine jobs (default 30)
+ *   --chauffeur N   Chauffeur jobs (default 0)
+ *   --from YYYY-MM-DD --to YYYY-MM-DD   date span (default: around today)
+ *   --seed N        PRNG seed = batch id (default 20261125); a batch can only be added once
+ *   --contract CODE:FROM:TO   also add a Master contract (standard, peak and chauffeur
+ *                   rates) for that account, e.g. TEST-ACCOUNT-002:2026-11-01:2026-11-30;
+ *                   skipped if it would overlap an existing one. --delete does not remove it.
  *
  * Dry run (inserts in a transaction, then rolls back):
  *   $env:DOTENV_CONFIG_PATH='.env.local'; npx tsx -r dotenv/config scripts/seed-limousine-demo-jobs.ts
  * Apply:   ... scripts/seed-limousine-demo-jobs.ts --apply
- * Remove:  ... scripts/seed-limousine-demo-jobs.ts --delete [--apply]
+ * Remove:  ... scripts/seed-limousine-demo-jobs.ts --delete [--apply]   (every demo batch, Limousine and Chauffeur)
  * Refuses to run unless connected to GBCR_Platform on GBWH03V.
  */
 import { getPool, sql } from '../src/lib/db';
 import { composeBookingNotes, formatJobCodeLine, jobCodeOf, limousineJobIdDatePrefix, nextLimousineJobId, parseLimousineNotes } from '../src/lib/limousineTrip';
 import { noAdditionalItems, transferDropoffDate } from '../src/lib/limousineTrip';
 import { limousineHeaderLines, type LimousineHeaderFields } from '../src/server/limousineJobs';
+import { jobCodeDatePrefix, nextJobCode } from '../src/lib/limousineTrip';
+import { CHAUFFEUR_CODE_PREFIX } from '../src/lib/chauffeurJobs';
+import { CHAUFFEUR_RATE_FIELDS, emptyRateValues, type RateValues } from '../src/lib/limousineRates';
+import { emptyAccountMasterRateValues, type AccountMasterRateRow } from '../src/lib/limousineAccountRates';
+import { replaceAccountMasterRateValues } from '../src/server/limousineAccountMasterRates';
 import { buildNewJob, emptyNewJobAccount, IN_HOUSE_CAR_VEHICLE_TYPES, type NewJobAccount, type RouteStep } from '../src/app/(dashboard)/limousine/_lib/newJob';
 import { shiftYmd } from '../src/lib/limousineRepeat';
 
 const APPLY = process.argv.includes('--apply');
 const DELETE = process.argv.includes('--delete');
-const COUNT = 30;
+const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : undefined; };
+const LIMO_COUNT = Number(arg('limo') ?? 30);
+const CHAUFFEUR_COUNT = Number(arg('chauffeur') ?? 0);
+const FROM = arg('from');
+const TO = arg('to');
+const SEED = Number(arg('seed') ?? 20261125);
+const CONTRACT = arg('contract');
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+if (![LIMO_COUNT, CHAUFFEUR_COUNT, SEED].every(Number.isInteger) || (FROM && !YMD.test(FROM)) || (TO && !YMD.test(TO)) || Boolean(FROM) !== Boolean(TO)) {
+  throw new Error('Bad options — see the header for usage');
+}
 const DEMO_NOTE = 'Demo job — safe to delete.';
+const BATCH_NOTE = `Demo batch ${SEED}.`;
 const ACCOUNT_CODES = ['TEST-ACCOUNT-001', 'TEST-ACCOUNT-002', 'TEST-ACCOUNT-003'];
 
 // Seeded PRNG: the dry run and --apply produce the same jobs.
-let seed = 20261125;
+let seed = SEED;
 const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)];
 const int = (min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
@@ -63,6 +89,7 @@ const JOB_NOTES = ['Corporate roadshow', 'Airport transfer for visiting director
 const phone = () => `+65 ${pick(['8', '9'])}${int(100, 999)} ${int(1000, 9999)}`;
 const personName = () => `${pick(FIRST)} ${pick(LAST)}`;
 const emailOf = (name: string, domain: string) => `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@${domain}`;
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}${String(min % 60).padStart(2, '0')}`;
 
 let stepId = 0;
@@ -89,15 +116,21 @@ async function options(tx: sql.Transaction, kind: string): Promise<string[]> {
 }
 
 async function removeDemoJobs(tx: sql.Transaction) {
-  const r = await new sql.Request(tx).input('note', sql.NVarChar(200), `%${DEMO_NOTE}%`).query<{ n: number }>(`
+  const r = await new sql.Request(tx).input('note', sql.NVarChar(200), `%${DEMO_NOTE}%`).query<{ n: number; chauffeur: number }>(`
     DECLARE @ids TABLE (id UNIQUEIDENTIFIER);
     INSERT INTO @ids SELECT id FROM bookings WHERE notes LIKE @note;
     IF OBJECT_ID('dbo.fc_limousine_job_charges', 'U') IS NOT NULL DELETE FROM dbo.fc_limousine_job_charges WHERE booking_id IN (SELECT id FROM @ids);
     IF OBJECT_ID('dbo.fc_limousine_job_subcon_costs', 'U') IS NOT NULL DELETE FROM dbo.fc_limousine_job_subcon_costs WHERE booking_id IN (SELECT id FROM @ids);
     DELETE FROM bookings WHERE id IN (SELECT id FROM @ids);
-    SELECT COUNT(*) AS n FROM @ids;
+    DECLARE @chauffeur INT = 0;
+    IF OBJECT_ID('dbo.fc_chauffeur_jobs', 'U') IS NOT NULL
+    BEGIN
+      DELETE FROM dbo.fc_chauffeur_jobs WHERE notes LIKE @note;
+      SET @chauffeur = @@ROWCOUNT;
+    END
+    SELECT (SELECT COUNT(*) FROM @ids) AS n, @chauffeur AS chauffeur;
   `);
-  return r.recordset[0]?.n ?? 0;
+  return `${r.recordset[0]?.n ?? 0} Limousine and ${r.recordset[0]?.chauffeur ?? 0} Chauffeur`;
 }
 
 async function run() {
@@ -120,8 +153,12 @@ async function run() {
       FROM dbo.Limousine WHERE account_code IN (${ACCOUNT_CODES.map((_, i) => `@code${i}`).join(', ')}) ORDER BY account_code
     `)).recordset;
     if (accounts.length !== ACCOUNT_CODES.length) throw new Error(`Expected the ${ACCOUNT_CODES.length} test accounts, found ${accounts.length} — run seed-limousine-test-accounts.ts first.`);
-    const existingDemo = await new sql.Request(tx).input('note', sql.NVarChar(200), `%${DEMO_NOTE}%`).query<{ n: number }>('SELECT COUNT(*) AS n FROM bookings WHERE notes LIKE @note');
-    if (existingDemo.recordset[0].n > 0) throw new Error(`${existingDemo.recordset[0].n} demo jobs already exist — remove them first with --delete --apply.`);
+    // The first batch (seed 20261125) predates the batch tag: any demo job then counts as it.
+    const batchLike = SEED === 20261125 ? `%${DEMO_NOTE}%` : `%${BATCH_NOTE}%`;
+    const existingDemo = await new sql.Request(tx).input('note', sql.NVarChar(200), batchLike)
+      .query<{ n: number }>(`SELECT (SELECT COUNT(*) FROM bookings WHERE notes LIKE @note)
+        + (CASE WHEN OBJECT_ID('dbo.fc_chauffeur_jobs', 'U') IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM dbo.fc_chauffeur_jobs WHERE notes LIKE @note) END) AS n`);
+    if (existingDemo.recordset[0].n > 0) throw new Error(`Demo batch ${SEED} already exists (${existingDemo.recordset[0].n} jobs) — use another --seed, or remove demo jobs with --delete --apply.`);
 
     const drivers = (await options(tx, 'DRIVER'));
     const driverPool = drivers.length >= 3 ? drivers : [...drivers, 'Ahmad Rizal', 'Kelvin Ho', 'Ravi Shankar', 'Lucas Tan'];
@@ -141,10 +178,12 @@ async function run() {
     const prefix = limousineJobIdDatePrefix(today);
 
     const summary: string[] = [];
-    for (let i = 0; i < COUNT; i++) {
+    if (CONTRACT) summary.push(await addContract(tx, accounts, vehicleTypes));
+    // In --from..--to, or ~2 weeks back to ~4 weeks ahead with a cluster this week.
+    const pickDate = (i: number) => FROM && TO ? shiftYmd(FROM, int(0, daysBetween(FROM, TO))) : shiftYmd(todayYmd, i < 10 ? int(-3, 4) : int(-14, 28));
+    for (let i = 0; i < LIMO_COUNT; i++) {
       const acct = accounts[i % accounts.length];
-      // ~2 weeks back to ~4 weeks ahead, with a cluster this week.
-      const date = shiftYmd(todayYmd, i < 10 ? int(-3, 4) : int(-14, 28));
+      const date = pickDate(i);
       const disposal = chance(0.35);
       const start = int(6 * 4, 21 * 4) * 15; // 06:00–21:00, quarter hours
 
@@ -194,7 +233,7 @@ async function run() {
       }
 
       const items = { ...noAdditionalItems, boosterSeats: chance(0.15) ? 1 : 0, babySeats: chance(0.1) ? 1 : 0, outsideCity: chance(0.15) };
-      const built = buildNewJob(account, { serviceType: disposal ? 'Disposal' : 'Transfer', steps }, items, { otherNotes: `${pick(JOB_NOTES)}\n${DEMO_NOTE}` });
+      const built = buildNewJob(account, { serviceType: disposal ? 'Disposal' : 'Transfer', steps }, items, { otherNotes: `${pick(JOB_NOTES)}\n${DEMO_NOTE} ${BATCH_NOTE}` });
       if (!built.ok) throw new Error(`Job ${i + 1} did not build: ${built.errors.join('; ')}`);
       const body = built.body as unknown as LimousineHeaderFields & { customerName: string; customerCode: string; pickupDate: string; dropoffDate?: string; notes?: string; vehicleName?: string; jobType?: string };
 
@@ -218,8 +257,10 @@ async function run() {
       summary.push(`  #${jobCode}  ${acct.account_code}  ${date} ${parsed.pickupTime}${parsed.dropoffTime ? `–${parsed.dropoffTime}` : ''}  ${disposal ? 'Disposal' : 'Transfer'}  ${who}  · booked by ${bookerName}${ownContact ? ' (account contact)' : ''}`);
     }
 
+    if (CHAUFFEUR_COUNT > 0) summary.push(...await addChauffeurJobs(tx, accounts, driverPool, pickDate));
+
     console.log(summary.join('\n'));
-    if (APPLY) { await tx.commit(); console.log(`Applied: ${COUNT} demo jobs created.`); }
+    if (APPLY) { await tx.commit(); console.log(`Applied: ${LIMO_COUNT} Limousine and ${CHAUFFEUR_COUNT} Chauffeur demo jobs created.`); }
     else { await tx.rollback(); console.log(`Dry run: rolled back — nothing saved. Re-run with --apply to create them.`); }
   } catch (error) {
     await tx.rollback().catch(() => undefined);
@@ -227,6 +268,86 @@ async function run() {
   } finally {
     await pool.close();
   }
+}
+
+const CHAUFFEUR_LOCATIONS = ['Marina Bay Sands — roadshow', 'Changi Business Park client visits', 'Jurong Island plant tour', 'Orchard Road shopping day', 'Sentosa resort — family outing', 'CBD meetings, multiple stops', 'Tuas port inspection'];
+
+/** Chauffeur jobs like POST /api/chauffeur-jobs: C + today's DDMMYY + running no., under the same lock.
+ *  8–12 hour days (some past midnight); some without a driver; ~1 in 8 entering Malaysia. */
+async function addChauffeurJobs(tx: sql.Transaction, accounts: Account[], drivers: string[], pickDate: (i: number) => string): Promise<string[]> {
+  await new sql.Request(tx).query(`
+    DECLARE @lock INT;
+    EXEC @lock = sp_getapplock @Resource = 'chauffeur-job-code', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+    IF @lock < 0 THROW 50001, 'Could not reserve a job code', 1;
+  `);
+  const prefix = `${CHAUFFEUR_CODE_PREFIX}${jobCodeDatePrefix(new Date())}`;
+  const issued = (await new sql.Request(tx).input('like', sql.NVarChar(20), `${prefix}%`)
+    .query<{ job_code: string }>('SELECT job_code FROM dbo.fc_chauffeur_jobs WHERE job_code LIKE @like')).recordset.map((r) => r.job_code);
+  const hm = (min: number) => `${hhmm(min).slice(0, 2)}:${hhmm(min).slice(2)}`;
+  const lines: string[] = [];
+  for (let i = 0; i < CHAUFFEUR_COUNT; i++) {
+    const acct = accounts[(i + 1) % accounts.length];
+    const date = pickDate(i + 10);
+    const start = int(6 * 4, 18 * 4) * 15;
+    const end = (start + int(8 * 4, 12 * 4) * 15) % (24 * 60);
+    const driver = chance(0.75) ? pick(drivers) : '';
+    const malaysia = chance(0.12);
+    const jobCode = nextJobCode(prefix, issued);
+    issued.push(jobCode);
+    await new sql.Request(tx)
+      .input('job_code', sql.NVarChar(12), jobCode)
+      .input('account_id', sql.NVarChar(50), acct.id)
+      .input('account_name', sql.NVarChar(200), acct.account_code)
+      .input('customer_name', sql.NVarChar(200), personName())
+      .input('customer_phone', sql.NVarChar(30), phone().replace(/\s/g, ''))
+      .input('job_date', sql.VarChar(10), date)
+      .input('start_time', sql.Char(5), hm(start))
+      .input('end_time', sql.Char(5), hm(end))
+      .input('driver_name', sql.NVarChar(200), driver || null)
+      .input('location', sql.NVarChar(300), malaysia ? 'Johor Bahru day trip' : pick(CHAUFFEUR_LOCATIONS))
+      .input('entering_malaysia', sql.Bit, malaysia)
+      .input('notes', sql.NVarChar(2000), `${pick(JOB_NOTES)}\n${DEMO_NOTE} ${BATCH_NOTE}`)
+      .query(`
+        INSERT INTO dbo.fc_chauffeur_jobs (job_code, account_id, account_name, customer_name, customer_phone,
+          job_date, start_time, end_time, driver_name, location, entering_malaysia, notes)
+        VALUES (@job_code, @account_id, @account_name, @customer_name, @customer_phone,
+          CONVERT(date, @job_date, 23), @start_time, @end_time, @driver_name, @location, @entering_malaysia, @notes)
+      `);
+    lines.push(`  #${jobCode}  ${acct.account_code}  ${date} ${hm(start)}–${hm(end)}  Chauffeur  ${driver || 'Unassigned'}${malaysia ? '  · Entering Malaysia' : ''}`);
+  }
+  return lines;
+}
+
+/** A Master contract for --contract CODE:FROM:TO — every Vehicle Type priced, peak +25%, chauffeur hourly rates. */
+async function addContract(tx: sql.Transaction, accounts: Account[], vehicleTypes: string[]): Promise<string> {
+  const [code, from, to] = CONTRACT!.split(':');
+  const acct = accounts.find((a) => a.account_code === code);
+  if (!acct || !YMD.test(from ?? '') || !YMD.test(to ?? '') || to < from) throw new Error(`Bad --contract ${CONTRACT}`);
+  const overlap = await new sql.Request(tx).input('account_id', sql.UniqueIdentifier, acct.id).input('from', sql.Date, from).input('to', sql.Date, to)
+    .query<{ n: number }>('SELECT COUNT(*) AS n FROM dbo.fc_limousine_account_master_rates WHERE account_id = @account_id AND effective_from <= @to AND (effective_to IS NULL OR effective_to >= @from)');
+  if (overlap.recordset[0].n > 0) return `  Master contract ${code} ${from} to ${to}: skipped — overlaps an existing period.`;
+  const money = (n: number) => n.toFixed(2);
+  const row = (vehicleType: string): AccountMasterRateRow => {
+    const base = 60 + vehicleType.length * 7 + int(0, 8) * 5; // varies by type, stable per seed
+    const values: RateValues = {
+      ...emptyRateValues(),
+      transferAirportRate: money(base + 15), transferRate: money(base), disposalHourlyRate: money(base - 10),
+      minDisposalHours: '3', midnightSurcharge: money(25), extraStopRate: money(15),
+    };
+    return { vehicleType, values };
+  };
+  const rates = emptyAccountMasterRateValues();
+  rates.standard = vehicleTypes.map(row);
+  rates.peak = rates.standard.map((r) => ({
+    vehicleType: r.vehicleType,
+    values: Object.fromEntries(Object.entries(r.values).map(([k, v]) => [k, k === 'minDisposalHours' || !v ? v : money(Number(v) * 1.25)])) as RateValues,
+  }));
+  const hourly = { CHAUFFEUR_DAY: '55.00', CHAUFFEUR_NIGHT: '70.00', CHAUFFEUR_WEEKEND_PH: '65.00' };
+  for (const f of CHAUFFEUR_RATE_FIELDS) rates.chauffeur[f.key] = hourly[f.key];
+  const inserted = await new sql.Request(tx).input('account_id', sql.UniqueIdentifier, acct.id).input('from', sql.Date, from).input('to', sql.Date, to)
+    .query<{ id: string }>('INSERT INTO dbo.fc_limousine_account_master_rates (account_id, effective_from, effective_to) OUTPUT INSERTED.id VALUES (@account_id, @from, @to)');
+  await replaceAccountMasterRateValues(tx, inserted.recordset[0].id, rates);
+  return `  Master contract ${code} ${from} to ${to}: ${vehicleTypes.length} vehicle types (standard + peak), chauffeur $55/$70/$65 per hour.`;
 }
 
 run().catch((error) => { console.error(error); process.exit(1); });

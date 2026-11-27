@@ -369,7 +369,8 @@ export function chauffeurBilledMinutes(pickupDate: string, pickupTime: string, d
 export function calculateChauffeurFare(
   job: FareInput, rates: ChauffeurRates, holidays: ReadonlySet<string>,
   // enteringMalaysia: a Chauffeur job's own Yes/No (default: the job is a Malaysia Disposal).
-  opts: { enteringMalaysiaCents?: number | null; enteringMalaysia?: boolean } = {},
+  // ratesLabel: where the hourly rates come from, for the "not set" message.
+  opts: { enteringMalaysiaCents?: number | null; enteringMalaysia?: boolean; ratesLabel?: string } = {},
 ): FareResult {
   if (!job.pickupTime) return { ok: false, error: 'The job has no pickup time.' };
   if (!job.dropoffTime) return { ok: false, error: 'Disposal jobs need a dropoff time to calculate.' };
@@ -399,7 +400,7 @@ export function calculateChauffeurFare(
     const minutes = minutesByBand.get(f.key);
     if (!minutes) continue;
     const hourly = amountToCents(rates[f.key] ?? '');
-    if (hourly === null) return { ok: false, error: `No "${f.label}" chauffeur rate set in General rates.` };
+    if (hourly === null) return { ok: false, error: `No "${f.label}" chauffeur rate set in ${opts.ratesLabel ?? 'General rates'}.` };
     // Per minute from the hourly rate, rounded to the cent per band.
     const cents = Math.round((minutes * hourly) / 60);
     const spans = (spansByBand.get(f.key) ?? []).map(([a, b]) => spanText(a, b));

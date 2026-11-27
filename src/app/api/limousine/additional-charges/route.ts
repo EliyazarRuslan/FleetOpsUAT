@@ -7,6 +7,8 @@ import { logActionAudit } from '@/server/audit';
 import { CHARGE_AMOUNT_RE } from '@/lib/limousineCharges';
 import { ADDITIONAL_DESCRIPTION_MAX, ADDITIONAL_ITEM_MAX, type AdditionalCharge } from '@/lib/limousineRates';
 import { isMissingTable, LIMOUSINE_WRITE_ROLES } from '@/server/limousineOptions';
+import { diffCells, type RateChange, type RateLogField } from '@/lib/limousineRateLog';
+import { writeRateChanges } from '@/server/limousineRateLog';
 
 // Limousine → Rates → General rates → Additional charges. Rows with a `code`
 // are read by the pricing: editable, not deletable.
@@ -21,6 +23,21 @@ const fields = z.object({
   description: z.string().trim().max(ADDITIONAL_DESCRIPTION_MAX).default(''),
 });
 const idSchema = z.string().uuid();
+
+/** Rate Log: "General Rates - Additional charges - {item} - Charge" (chauffeur rows under their own table). */
+const LOG_FIELDS: readonly RateLogField[] = [
+  { key: 'item', label: 'Item', kind: 'text' }, { key: 'charge', label: 'Charge', kind: 'money' }, { key: 'description', label: 'Description', kind: 'text' },
+];
+function chargeChanges(before: AdditionalCharge | null, after: AdditionalCharge | null): RateChange[] {
+  const row = (after ?? before)!;
+  const table = row.code?.startsWith('CHAUFFEUR_') ? 'Chauffeur additional charges' : 'Additional charges';
+  const asRecord = (c: AdditionalCharge | null) => c && { item: c.item, charge: c.charge, description: c.description };
+  return diffCells(['General Rates', table, row.item], asRecord(before), asRecord(after), LOG_FIELDS);
+}
+/** The save is already stored — a Rate Log failure is reported, not returned. */
+async function logChanges(pool: sql.ConnectionPool, user: Parameters<typeof writeRateChanges>[1], changes: RateChange[], label: string) {
+  await writeRateChanges(pool, user, 'GENERAL', changes).catch((e) => console.error(`[limousine additional-charges ${label}] rate log failed:`, e));
+}
 
 function fail(error: unknown, label: string) {
   if (error instanceof AuthError) return NextResponse.json({ success: false, error: error.message }, { status: error.status });
@@ -61,6 +78,7 @@ export async function POST(request: NextRequest) {
         VALUES (@item, @charge, @description, (SELECT ISNULL(MAX(sort_order), 0) + 1 FROM dbo.fc_limousine_additional_charges), @updated_by)
       `);
     const row = inserted.recordset[0];
+    await logChanges(pool, user, chargeChanges(null, toWire(row)), 'POST');
     logActionAudit(user, {
       action: 'CREATE', module: 'limousine', recordTable: 'fc_limousine_additional_charges', recordId: row.id,
       summary: `Added additional charge "${item}" (S$${charge})`,
@@ -85,14 +103,17 @@ export async function PUT(request: NextRequest) {
       .input('charge', sql.Decimal(12, 2), Number(charge))
       .input('description', sql.NVarChar(ADDITIONAL_DESCRIPTION_MAX), description || null)
       .input('updated_by', sql.Int, user.userId)
-      .query<Row>(`
+      .query<Row & { old_item: string; old_charge: number; old_description: string | null }>(`
         UPDATE dbo.fc_limousine_additional_charges
         SET item = @item, charge = @charge, description = @description, updated_by = @updated_by, updated_at = GETDATE()
-        OUTPUT INSERTED.id, INSERTED.code, INSERTED.item, INSERTED.charge, INSERTED.description
+        OUTPUT INSERTED.id, INSERTED.code, INSERTED.item, INSERTED.charge, INSERTED.description,
+          DELETED.item AS old_item, DELETED.charge AS old_charge, DELETED.description AS old_description
         WHERE id = @id
       `);
     const row = updated.recordset[0];
     if (!row) return NextResponse.json({ success: false, error: 'Charge not found' }, { status: 404 });
+    const old = toWire({ ...row, item: row.old_item, charge: row.old_charge, description: row.old_description });
+    await logChanges(pool, user, chargeChanges(old, toWire(row)), 'PUT');
     logActionAudit(user, {
       action: 'UPDATE', module: 'limousine', recordTable: 'fc_limousine_additional_charges', recordId: id,
       newValue: JSON.stringify({ item, charge, description }), summary: `Edited additional charge "${item}" (S$${charge})`,
@@ -115,6 +136,7 @@ export async function DELETE(request: NextRequest) {
     if (!row) return NextResponse.json({ success: false, error: 'Charge not found' }, { status: 404 });
     if (row.code) return NextResponse.json({ success: false, error: `"${row.item}" is used in pricing and cannot be removed — edit it instead` }, { status: 409 });
     await pool.request().input('id', sql.UniqueIdentifier, id.data).query('DELETE FROM dbo.fc_limousine_additional_charges WHERE id = @id AND code IS NULL');
+    await logChanges(pool, user, chargeChanges(toWire(row), null), 'DELETE');
     logActionAudit(user, {
       action: 'DELETE', module: 'limousine', recordTable: 'fc_limousine_additional_charges', recordId: id.data,
       oldValue: JSON.stringify(toWire(row)), summary: `Removed additional charge "${row.item}"`,

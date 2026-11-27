@@ -2,7 +2,7 @@
  *  own: no vehicle and no vehicle rates. Priced from Rates → Chauffeur
  *  (hourly bands, minimum 8 hours) via calculateChauffeurFare. Stored in
  *  fc_chauffeur_jobs; charge lines in fc_chauffeur_job_charges. */
-import { AUTO_COMPLETE_AFTER_MS, pickupInstant } from './limousineTrip';
+import { AUTO_COMPLETE_AFTER_MS, pickupInstant, type JobType } from './limousineTrip';
 import type { FareInput } from './limousineRates';
 
 /** Job codes are "C" + creation date (DDMMYY, Singapore) + the day's running
@@ -27,7 +27,13 @@ export interface ChauffeurJob {
   startTime: string;
   /** HH:MM — at or before the start means the next day */
   endTime: string;
+  /** In-House (our driver) or Farm-Out (OUTSOURCE — a subcon supplies the chauffeur). */
+  jobType: JobType;
+  /** In-House only. */
   driverName: string;
+  /** Farm-Out only: the subcon (fc_limousine_subcons) and its name when chosen. */
+  subconId: string;
+  subconName: string;
   location: string;
   enteringMalaysia: boolean;
   notes: string;
@@ -45,12 +51,17 @@ export function chauffeurEndDate(jobDate: string, startTime: string, endTime: st
   return d.toISOString().slice(0, 10);
 }
 
-/** Completed when stored so, or — with a driver assigned — 24h past its end
- *  time (on the next day when it runs past midnight); otherwise Assigned once
- *  a driver is set. */
-export function chauffeurJobStatus(job: Pick<ChauffeurJob, 'status' | 'driverName' | 'jobDate' | 'startTime' | 'endTime'>, now: Date = new Date()): ChauffeurJobStatus {
+/** Who the job is assigned to: the driver (In-House) or the subcon (Farm-Out). */
+export function chauffeurAssignee(job: Pick<ChauffeurJob, 'driverName'> & Partial<Pick<ChauffeurJob, 'jobType' | 'subconName'>>): string {
+  return (job.jobType === 'OUTSOURCE' ? job.subconName ?? '' : job.driverName).trim();
+}
+
+/** Completed when stored so, or — once assigned (a driver, or a Farm-Out subcon) —
+ *  24h past its end time (on the next day when it runs past midnight); otherwise
+ *  Assigned once assigned. */
+export function chauffeurJobStatus(job: Pick<ChauffeurJob, 'status' | 'driverName' | 'jobDate' | 'startTime' | 'endTime'> & Partial<Pick<ChauffeurJob, 'jobType' | 'subconName'>>, now: Date = new Date()): ChauffeurJobStatus {
   if (job.status.toUpperCase() === 'COMPLETED') return 'COMPLETED';
-  if (!job.driverName.trim()) return 'UNASSIGNED';
+  if (!chauffeurAssignee(job)) return 'UNASSIGNED';
   const end = pickupInstant(chauffeurEndDate(job.jobDate, job.startTime, job.endTime), job.endTime);
   return end && now.getTime() - end.getTime() >= AUTO_COMPLETE_AFTER_MS ? 'COMPLETED' : 'ASSIGNED';
 }

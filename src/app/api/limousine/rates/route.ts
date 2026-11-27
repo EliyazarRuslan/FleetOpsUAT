@@ -8,6 +8,8 @@ import { OPTION_NAME_MAX } from '@/lib/limousineTrip';
 import { CHARGE_AMOUNT_RE } from '@/lib/limousineCharges';
 import { isBlankRate, RATE_FIELDS, RATE_HOURS_RE, RATE_SETS, type RateField, type RateSet, type RateValues } from '@/lib/limousineRates';
 import { isMissingTable, LIMOUSINE_WRITE_ROLES } from '@/server/limousineOptions';
+import { diffMatrix, RATE_LOG_PERIOD_LABEL } from '@/lib/limousineRateLog';
+import { writeRateChanges } from '@/server/limousineRateLog';
 
 // The standard and Peak Event matrices share one shape. Table names come from
 // this constant map only — never from input.
@@ -93,6 +95,8 @@ export async function PUT(request: NextRequest) {
     const tx = new sql.Transaction(pool);
     await tx.begin();
     try {
+      // The matrix before this save — for the Rate Log.
+      const before = (await new sql.Request(tx).query<RateRow>(`SELECT vehicle_type, ${RATE_COLUMNS.join(', ')}, updated_at FROM ${table}`)).recordset.map(toWire);
       for (const row of rows) {
         if (row.addVehicleType) {
           // Same list the New Job "Vehicle type" field picks from; the name match
@@ -124,6 +128,7 @@ export async function PUT(request: NextRequest) {
             VALUES (@vehicle_type, ${RATE_COLUMNS.map((c) => `@${c}`).join(', ')}, @updated_by);
         `);
       }
+      await writeRateChanges(tx, user, 'GENERAL', diffMatrix(['General Rates', RATE_LOG_PERIOD_LABEL[parsed.data.set]], before, rows, RATE_FIELDS, { complete: false }));
       await tx.commit();
     } catch (error) {
       await tx.rollback().catch((e) => console.error('[limousine rates PUT] rollback failed:', e));

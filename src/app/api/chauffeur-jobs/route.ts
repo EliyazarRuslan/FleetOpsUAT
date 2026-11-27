@@ -7,7 +7,7 @@ import { isMissingTable } from '@/server/limousineOptions';
 import { jobCodeDatePrefix, nextJobCode } from '@/lib/limousineTrip';
 import { CHAUFFEUR_CODE_PREFIX } from '@/lib/chauffeurJobs';
 import {
-  ACCOUNT_NOT_FOUND, bindChauffeurFields, CHAUFFEUR_COLUMNS, CHAUFFEUR_WRITE_ROLES, chauffeurJobSchema, resolveChauffeurAccount, MISSING_CHAUFFEUR_TABLES, toChauffeurJob, type ChauffeurRow,
+  ACCOUNT_NOT_FOUND, bindChauffeurFields, CHAUFFEUR_COLUMNS, CHAUFFEUR_WRITE_ROLES, chauffeurJobSchema, chauffeurSubconName, resolveChauffeurAccount, MISSING_CHAUFFEUR_TABLES, SUBCON_NOT_FOUND, toChauffeurJob, type ChauffeurRow,
 } from '@/server/chauffeurJobs';
 
 /** GET — every chauffeur job, newest first (with its cancellation %). */
@@ -36,6 +36,8 @@ export async function POST(request: NextRequest) {
     const pool = await getPool();
     const accountName = await resolveChauffeurAccount(pool, d.accountId);
     if (!accountName) return NextResponse.json({ success: false, error: ACCOUNT_NOT_FOUND }, { status: 400 });
+    const subconName = await chauffeurSubconName(pool, d);
+    if (subconName === null) return NextResponse.json({ success: false, error: SUBCON_NOT_FOUND }, { status: 400 });
     const prefix = `${CHAUFFEUR_CODE_PREFIX}${jobCodeDatePrefix(new Date())}`;
     const tx = new sql.Transaction(pool);
     await tx.begin();
@@ -50,15 +52,15 @@ export async function POST(request: NextRequest) {
       const issued = await new sql.Request(tx).input('like', sql.NVarChar(20), `${prefix}%`)
         .query<{ job_code: string }>('SELECT job_code FROM dbo.fc_chauffeur_jobs WHERE job_code LIKE @like');
       const jobCode = nextJobCode(prefix, issued.recordset.map((r) => r.job_code));
-      const inserted = await bindChauffeurFields(new sql.Request(tx), d, accountName)
+      const inserted = await bindChauffeurFields(new sql.Request(tx), d, accountName, subconName)
         .input('job_code', sql.NVarChar(12), jobCode)
         .input('created_by', sql.Int, user.userId)
         .query<ChauffeurRow>(`
           INSERT INTO dbo.fc_chauffeur_jobs (job_code, account_id, account_name, customer_name, customer_phone,
-            job_date, start_time, end_time, driver_name, location, entering_malaysia, notes, created_by)
+            job_date, start_time, end_time, job_type, driver_name, subcon_id, subcon_name, location, entering_malaysia, notes, created_by)
           OUTPUT INSERTED.id
           VALUES (@job_code, @account_id, @account_name, @customer_name, @customer_phone,
-            CONVERT(date, @job_date, 23), @start_time, @end_time, @driver_name, @location, @entering_malaysia, @notes, @created_by)
+            CONVERT(date, @job_date, 23), @start_time, @end_time, @job_type, @driver_name, @subcon_id, @subcon_name, @location, @entering_malaysia, @notes, @created_by)
         `);
       const created = await new sql.Request(tx).input('id', sql.UniqueIdentifier, inserted.recordset[0].id)
         .query<ChauffeurRow>(`SELECT ${CHAUFFEUR_COLUMNS} FROM dbo.fc_chauffeur_jobs WHERE id = @id`);
@@ -71,7 +73,7 @@ export async function POST(request: NextRequest) {
 
     logActionAudit(user, {
       action: 'CREATE', module: 'limousine', recordTable: 'fc_chauffeur_jobs', recordId: row.id,
-      summary: `Created chauffeur job #${row.job_code} for ${accountName} on ${d.jobDate} ${d.startTime}–${d.endTime}${d.driverName ? ` — ${d.driverName}` : ''}`,
+      summary: `Created chauffeur job #${row.job_code} for ${accountName} on ${d.jobDate} ${d.startTime}–${d.endTime}${d.jobType === 'OUTSOURCE' ? (subconName ? ` — Farm-Out: ${subconName}` : ' — Farm-Out') : d.driverName ? ` — ${d.driverName}` : ''}`,
     }).catch((e) => console.error('[chauffeur-jobs POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: toChauffeurJob(row) }, { status: 201 });

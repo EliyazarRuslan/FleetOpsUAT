@@ -67,7 +67,7 @@ function useSgNow(): { today: string; minute: number } {
 function calendarJobOfChauffeur(j: ChauffeurJob, account: CompanySearchAccount | undefined): CalendarJob {
   return {
     id: `chauffeur-${j.id}`, kind: 'chauffeur', jobCode: j.jobCode, editable: true, company: account?.accountCode || j.accountName,
-    accountId: j.accountId || null, companyName: account?.companyName ?? j.accountName, status: chauffeurJobStatus(j), farmOut: false, driver: j.driverName.trim() || null, vehicle: null,
+    accountId: j.accountId || null, companyName: account?.companyName ?? j.accountName, status: chauffeurJobStatus(j), farmOut: j.jobType === 'OUTSOURCE', driver: j.jobType === 'OUTSOURCE' ? null : j.driverName.trim() || null, vehicle: null,
     startDate: j.jobDate, startTime: j.startTime || null,
     endDate: j.startTime && j.endTime ? chauffeurEndDate(j.jobDate, j.startTime, j.endTime) : j.jobDate, endTime: j.endTime || null,
   };

@@ -105,3 +105,24 @@ describe('Repeat Jobs — copied charges vs Master contract windows', () => {
     });
   });
 });
+
+describe('the Master contract line under the calculation', () => {
+  beforeEach(() => { savedLines = []; });
+  const contractLine = async () => (await screen.findByTestId('lj-master-contract-line')).textContent;
+
+  it.each(['2026-12-01', '2026-12-31'])('job on %s (inside the window) names the contract in use by its period', async (date) => {
+    renderCopy(date);
+    expect(await contractLine()).toBe('Master contract in use: 1 Dec 2026 – 31 Dec 2026');
+  });
+
+  it.each(['2026-11-30', '2027-01-01'])('job on %s (outside) — no Master contract, standard rates', async (date) => {
+    renderCopy(date);
+    expect(await contractLine()).toBe('No Master contract — standard rates applied.');
+  });
+
+  it('a job with no linked account — standard rates', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><JobChargesPanel jobId="no-account" fare={{ ...copyOn('2026-12-10')!, accountId: undefined }} /></QueryClientProvider>);
+    expect(await contractLine()).toBe('No Master contract — standard rates applied.');
+  });
+});

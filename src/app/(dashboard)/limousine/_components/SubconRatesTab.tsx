@@ -6,7 +6,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { SUBCONS_QUERY_KEY, subconRatesKey, type SubconRatesResponse } from './useNewJobCosts';
 import { cellText, RATE_TD, RATE_TH, RateInput } from './RatesPanel';
-import { isRateFieldValueValid } from '@/lib/limousineRates';
+import { CHAUFFEUR_RATE_FIELDS, isRateFieldValueValid, type ChauffeurRateKey, type ChauffeurRates } from '@/lib/limousineRates';
 import { MALAYSIA_DESTINATIONS, MALAYSIA_DESTINATION_LABEL, type MalaysiaDestination } from '@/lib/limousineTrip';
 import {
   emptySubconRowValues, SUBCON_NAME_MAX, SUBCON_RATE_FIELDS,
@@ -128,6 +128,7 @@ const MONEY = { kind: 'money' } as const;
 /** Malaysia minimum booking: hours with up to 1 decimal ("5", "4.5"). */
 const MALAYSIA_HOURS_RE = /^\d{1,3}(\.\d)?$/;
 const malaysiaHoursText = (v: string) => (v.trim() ? `${v.trim()} hr${v.trim() === '1' ? '' : 's'}` : '—');
+const BLANK_CHAUFFEUR = Object.fromEntries(CHAUFFEUR_RATE_FIELDS.map((f) => [f.key, ''])) as ChauffeurRates;
 
 /** One subcon's rate sheet, one period at a time — laid out like General Rates:
  *  read-only until Edit Charges, then Save changes stores the whole sheet. */
@@ -170,6 +171,7 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
   ])).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
   const active = PERIODS.find((p) => p.id === period)!;
   const malaysia = rates[active.malaysia];
+  const chauffeur = rates.chauffeur ?? BLANK_CHAUFFEUR;
   const rowOf = (set: Period, model: string): SubconRowValues =>
     rates[set].find((row) => row.vehicleType.toLowerCase() === model.toLowerCase())?.values ?? emptySubconRowValues();
 
@@ -177,7 +179,8 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
     && PERIODS.every((p) => MALAYSIA_DESTINATIONS.every((d) => {
       const cell = rates[p.malaysia][d];
       return (!cell.minHours.trim() || MALAYSIA_HOURS_RE.test(cell.minHours.trim())) && isRateFieldValueValid(MONEY, cell.rate);
-    }));
+    }))
+    && CHAUFFEUR_RATE_FIELDS.every((f) => isRateFieldValueValid(MONEY, chauffeur[f.key]));
 
   const update = (next: SubconRateValues) => { setDraft(next); setMessage(''); save.reset(); };
 
@@ -190,6 +193,10 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
 
   function setMalaysia(destination: MalaysiaDestination, field: 'minHours' | 'rate', value: string) {
     update({ ...rates!, [active.malaysia]: { ...malaysia, [destination]: { ...malaysia[destination], [field]: value } } });
+  }
+
+  function setChauffeur(key: ChauffeurRateKey, value: string) {
+    update({ ...rates!, chauffeur: { ...chauffeur, [key]: value } });
   }
 
   function stopEditing() { setEditing(false); setDraft(null); save.reset(); }
@@ -286,6 +293,29 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section aria-labelledby="lj-subcon-chauffeur-heading">
+          <h3 id="lj-subcon-chauffeur-heading" className="pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">Chauffeur Hourly Rates</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] border-collapse text-sm">
+              <thead>
+                <tr className="bg-[var(--color-cream)]">
+                  {CHAUFFEUR_RATE_FIELDS.map((f) => <th key={f.key} scope="col" className={`${RATE_TH} text-center`}>{f.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="bg-white">
+                  {CHAUFFEUR_RATE_FIELDS.map((f) => (
+                    <td key={f.key} className={`${RATE_TD} text-center`}>
+                      {editing
+                        ? <RateInput id={`lj-subcon-chauffeur-${f.key}`} label={`Chauffeur ${f.label} (S$ per hour)`} field={MONEY} value={chauffeur[f.key]} onChange={(v) => setChauffeur(f.key, v)} />
+                        : <span className={chauffeur[f.key] ? 'font-medium text-charcoal' : 'text-neutral-400'}>{chauffeur[f.key] ? `${cellText(MONEY, chauffeur[f.key])} / hour` : cellText(MONEY, '')}</span>}
+                    </td>
+                  ))}
+                </tr>
               </tbody>
             </table>
           </div>

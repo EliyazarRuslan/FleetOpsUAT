@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
 import type { Role } from '@/types/auth';
-import { GUEST_NAME_MAX, GUEST_PHONE_RE, OPTION_NAME_MAX, PICKUP_TIME_RE } from '@/lib/limousineTrip';
+import { GUEST_NAME_MAX, GUEST_PHONE_RE, JOB_TYPES, OPTION_NAME_MAX, PICKUP_TIME_RE } from '@/lib/limousineTrip';
 import { CHAUFFEUR_LOCATION_MAX, CHAUFFEUR_NOTES_MAX, chauffeurJobStatus, type ChauffeurJob } from '@/lib/chauffeurJobs';
 
 /** Pre-v2 allowlist for chauffeur-job writes (the Limousine job writers). */
@@ -24,7 +24,10 @@ export const chauffeurJobSchema = z.object({
   jobDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Job date must be YYYY-MM-DD'),
   startTime: z.string().regex(PICKUP_TIME_RE, 'Start time must be HH:MM'),
   endTime: z.string().regex(PICKUP_TIME_RE, 'End time must be HH:MM'),
+  // In-House: our driver. Farm-Out (OUTSOURCE): a subcon — the driver is not kept.
+  jobType: z.enum(JOB_TYPES).default('IN_HOUSE'),
   driverName: oneLine(OPTION_NAME_MAX, 'Driver'),
+  subconId: z.union([z.string().uuid('Select an existing subcon'), z.literal('')]).default(''),
   location: oneLine(CHAUFFEUR_LOCATION_MAX, 'Location'),
   enteringMalaysia: z.boolean().default(false),
   notes: z.string().trim().max(CHAUFFEUR_NOTES_MAX).default(''),
@@ -33,19 +36,22 @@ export const chauffeurJobSchema = z.object({
 export type ChauffeurRow = {
   id: string; job_code: string; account_id: string | null; account_name: string | null; customer_name: string | null; customer_phone: string | null;
   job_date: string; start_time: string; end_time: string; driver_name: string | null;
+  job_type: string | null; subcon_id: string | null; subcon_name: string | null;
   location: string | null; entering_malaysia: boolean; notes: string | null; status: string; created_at: Date; cancellation_percent: number | null;
 };
 
 /** Columns, with job_date as 'YYYY-MM-DD' text (a JS Date of it would be local midnight). */
 export const CHAUFFEUR_COLUMNS = `id, job_code, account_id, account_name, customer_name, customer_phone,
-  CONVERT(varchar(10), job_date, 23) AS job_date, start_time, end_time, driver_name, location,
+  CONVERT(varchar(10), job_date, 23) AS job_date, start_time, end_time, driver_name,
+  job_type, CAST(subcon_id AS VARCHAR(36)) AS subcon_id, subcon_name, location,
   entering_malaysia, notes, status, created_at, cancellation_percent`;
 
 export const toChauffeurJob = (r: ChauffeurRow): ChauffeurJob => ({
   id: r.id, jobCode: r.job_code, accountId: r.account_id ?? '', accountName: r.account_name ?? '',
   customerName: r.customer_name ?? '', customerPhone: r.customer_phone ?? '',
   jobDate: r.job_date, startTime: r.start_time, endTime: r.end_time,
-  driverName: r.driver_name ?? '', location: r.location ?? '', enteringMalaysia: Boolean(r.entering_malaysia),
+  jobType: r.job_type === 'OUTSOURCE' ? 'OUTSOURCE' : 'IN_HOUSE',
+  driverName: r.driver_name ?? '', subconId: (r.subcon_id ?? '').toLowerCase(), subconName: r.subcon_name ?? '', location: r.location ?? '', enteringMalaysia: Boolean(r.entering_malaysia),
   notes: r.notes ?? '', status: r.status, createdAt: new Date(r.created_at).toISOString(),
 });
 
@@ -59,11 +65,27 @@ export async function resolveChauffeurAccount(pool: sql.ConnectionPool, accountI
   const person = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim();
   return a.company_name ? `${person} (${a.company_name})` : person;
 }
+/** The Farm-Out subcon's name, or null when it is not on the list. */
+export async function resolveChauffeurSubcon(pool: sql.ConnectionPool, subconId: string): Promise<string | null> {
+  const r = await pool.request().input('id', sql.UniqueIdentifier, subconId).query<{ name: string }>('SELECT name FROM dbo.fc_limousine_subcons WHERE id = @id');
+  return r.recordset[0]?.name ?? null;
+}
+export const SUBCON_NOT_FOUND = 'That subcon is not on the list — pick one from Sub-Con.';
+
+/** The subcon name for a body (null = not found); '' when none applies (In-House / not picked). */
+export async function chauffeurSubconName(pool: sql.ConnectionPool, d: z.infer<typeof chauffeurJobSchema>): Promise<string | null> {
+  return d.jobType === 'OUTSOURCE' && d.subconId ? resolveChauffeurSubcon(pool, d.subconId) : '';
+}
+
 export const ACCOUNT_NOT_FOUND = 'That account is not on record — select an existing synced account or contact an administrator.';
 
 /** Binds the editable fields of a parsed body (create + edit share them). */
-export function bindChauffeurFields(req: sql.Request, d: z.infer<typeof chauffeurJobSchema>, accountName: string): sql.Request {
+export function bindChauffeurFields(req: sql.Request, d: z.infer<typeof chauffeurJobSchema>, accountName: string, subconName: string): sql.Request {
+  const farmOut = d.jobType === 'OUTSOURCE';
   return req
+    .input('job_type', sql.NVarChar(20), d.jobType)
+    .input('subcon_id', sql.UniqueIdentifier, farmOut && d.subconId ? d.subconId : null)
+    .input('subcon_name', sql.NVarChar(200), farmOut && subconName ? subconName : null)
     .input('account_id', sql.NVarChar(50), d.accountId)
     .input('account_name', sql.NVarChar(200), accountName)
     .input('customer_name', sql.NVarChar(200), d.customerName || null)
@@ -71,7 +93,7 @@ export function bindChauffeurFields(req: sql.Request, d: z.infer<typeof chauffeu
     .input('job_date', sql.VarChar(10), d.jobDate)
     .input('start_time', sql.Char(5), d.startTime)
     .input('end_time', sql.Char(5), d.endTime)
-    .input('driver_name', sql.NVarChar(200), d.driverName || null)
+    .input('driver_name', sql.NVarChar(200), farmOut ? null : d.driverName || null)
     .input('location', sql.NVarChar(300), d.location || null)
     .input('entering_malaysia', sql.Bit, d.enteringMalaysia)
     .input('notes', sql.NVarChar(2000), d.notes || null);

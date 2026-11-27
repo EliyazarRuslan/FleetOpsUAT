@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus, CHAUFFEUR_CODE_PREFIX, CHAUFFEUR_CODE_RE } from './chauffeurJobs';
+import { chauffeurAssignee, chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus, CHAUFFEUR_CODE_PREFIX, CHAUFFEUR_CODE_RE } from './chauffeurJobs';
 import { jobCodeDatePrefix, nextJobCode } from './limousineTrip';
 import { calculateChauffeurFare, type ChauffeurRates } from './limousineRates';
 
@@ -34,6 +34,14 @@ describe('chauffeur job timing and status', () => {
     expect(chauffeurJobStatus({ ...job, status: 'COMPLETED' })).toBe('COMPLETED');
     // Unassigned never auto-completes.
     expect(chauffeurJobStatus(job, new Date('2027-01-01T00:00:00Z'))).toBe('UNASSIGNED');
+  });
+  it('Farm-Out is Assigned once a subcon is picked (the driver does not count)', () => {
+    const job = { status: 'PENDING', driverName: 'Ali', jobDate: '2026-10-07', startTime: '09:00', endTime: '17:00', jobType: 'OUTSOURCE' as const, subconName: '' };
+    const at = new Date('2026-10-07T00:00:00Z');
+    expect(chauffeurJobStatus(job, at)).toBe('UNASSIGNED');
+    expect(chauffeurJobStatus({ ...job, subconName: 'Top Limo' }, at)).toBe('ASSIGNED');
+    expect(chauffeurJobStatus({ ...job, subconName: 'Top Limo' }, new Date('2026-10-08T09:00:00Z'))).toBe('COMPLETED');
+    expect(chauffeurAssignee({ ...job, jobType: 'IN_HOUSE' })).toBe('Ali');
   });
   it('counts from the next day when the job runs past midnight', () => {
     const job = { status: 'PENDING', driverName: 'Ali', jobDate: '2026-10-07', startTime: '22:00', endTime: '02:00' };

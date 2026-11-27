@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromRequest } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { subconRateValuesSchema, type LimousineSubcon } from '@/lib/limousineSubconRates';
+import { SUBCON_RATE_FIELDS, subconRateValuesSchema, type LimousineSubcon, type SubconRateValues } from '@/lib/limousineSubconRates';
+import { CHAUFFEUR_LOG_FIELDS, diffCells, diffMalaysia, diffMatrix, RATE_LOG_PERIOD_LABEL, type RateChange } from '@/lib/limousineRateLog';
+import { writeRateChanges } from '@/server/limousineRateLog';
 import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
 import { readSubconRateValues, replaceSubconRateValues } from '@/server/limousineAccountMasterRates';
@@ -14,6 +16,19 @@ const idSchema = z.string().uuid();
 const updateSchema = z.object({ rates: subconRateValuesSchema });
 
 const invalidId = () => NextResponse.json({ success: false, error: 'Invalid subcon id' }, { status: 400 });
+/** Rate Log: every changed cell of a subcon's sheet ("Subcon Rates - {subcon} - Normal Period - {vehicle} - Transfer"). */
+function subconChanges(name: string, before: SubconRateValues | null, after: SubconRateValues | null): RateChange[] {
+  const chauffeur = diffCells(['Subcon Rates', name, 'Chauffeur Hourly Rates'], before?.chauffeur, after?.chauffeur, CHAUFFEUR_LOG_FIELDS);
+  return [...(['standard', 'peak'] as const).flatMap((set) => {
+    const prefix = ['Subcon Rates', name, RATE_LOG_PERIOD_LABEL[set]];
+    const malaysia = set === 'standard' ? 'malaysia' : 'peakMalaysia';
+    return [
+      ...diffMatrix(prefix, before?.[set] ?? [], after?.[set] ?? [], SUBCON_RATE_FIELDS, { complete: true }),
+      ...diffMalaysia([...prefix, 'Malaysia Disposal'], before?.[malaysia], after?.[malaysia]),
+    ];
+  }), ...chauffeur];
+}
+
 const notFound = () => NextResponse.json({ success: false, error: 'Subcon not found' }, { status: 404 });
 
 // GET — the subcon and its rate sheet.
@@ -62,7 +77,9 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
         await tx.rollback();
         return notFound();
       }
+      const before = await readSubconRateValues(new sql.Request(tx), subconId);
       await replaceSubconRateValues(tx, subconId, rates);
+      await writeRateChanges(tx, user, 'SUBCON', subconChanges(subcon.name, before, rates));
       await tx.commit();
       logActionAudit(user, {
         action: 'UPDATE', module: 'limousine', recordTable: 'fc_limousine_subcons', recordId: subconId,
@@ -86,10 +103,25 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     const { subconId } = await params;
     if (!idSchema.safeParse(subconId).success) return invalidId();
     const pool = await getPool();
-    const deleted = await pool.request().input('id', sql.UniqueIdentifier, subconId)
-      .query<LimousineSubcon>('DELETE FROM dbo.fc_limousine_subcons OUTPUT DELETED.id, DELETED.name WHERE id = @id');
-    const subcon = deleted.recordset[0];
-    if (!subcon) return notFound();
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    let subcon: LimousineSubcon | undefined;
+    try {
+      // The sheet as it was, so the Rate Log shows every rate removed with the subcon.
+      const before = await readSubconRateValues(new sql.Request(tx), subconId);
+      const deleted = await new sql.Request(tx).input('id', sql.UniqueIdentifier, subconId)
+        .query<LimousineSubcon>('DELETE FROM dbo.fc_limousine_subcons OUTPUT DELETED.id, DELETED.name WHERE id = @id');
+      subcon = deleted.recordset[0];
+      if (!subcon) {
+        await tx.rollback();
+        return notFound();
+      }
+      await writeRateChanges(tx, user, 'SUBCON', subconChanges(subcon.name, before, null));
+      await tx.commit();
+    } catch (error) {
+      await tx.rollback().catch((rollbackError) => console.error('[limousine subcons DELETE] rollback failed:', rollbackError));
+      throw error;
+    }
     logActionAudit(user, {
       action: 'DELETE', module: 'limousine', recordTable: 'fc_limousine_subcons', recordId: subconId,
       summary: `Deleted subcon "${subcon.name}" and its rates`,
