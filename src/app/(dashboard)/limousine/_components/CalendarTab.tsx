@@ -202,8 +202,9 @@ function MonthGrid({ days, month, today, jobs, onOpenWeek, onOpenJob }: { days: 
           const inMonth = ymd.startsWith(month);
           const isToday = ymd === today;
           return (
-            <div key={ymd} role="gridcell" aria-label={`${dayLabel(ymd, { weekday: 'long', day: 'numeric', month: 'long' })}: ${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}`}
-              className={`flex min-h-56 flex-col gap-1 border-b border-[var(--color-warm-border)] p-1.5 ${i % 7 ? 'border-l' : ''} ${inMonth ? 'bg-white' : 'bg-[var(--color-cream)]'}`}>
+            <div key={ymd} role="gridcell" aria-current={isToday ? 'date' : undefined} data-today={isToday || undefined}
+              aria-label={`${dayLabel(ymd, { weekday: 'long', day: 'numeric', month: 'long' })}: ${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}`}
+              className={`flex min-h-56 flex-col gap-1 border-b border-[var(--color-warm-border)] p-1.5 ${i % 7 ? 'border-l' : ''} ${inMonth ? 'bg-white' : 'bg-[var(--color-cream)]'} ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="flex items-center justify-between">
                 <button type="button" onClick={() => onOpenWeek(ymd)} title="Open this week"
                   className={`interactive inline-flex size-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? 'bg-[var(--color-charcoal)] text-white' : inMonth ? 'text-charcoal hover:bg-neutral-100' : 'text-neutral-400 hover:bg-neutral-100'}`}>

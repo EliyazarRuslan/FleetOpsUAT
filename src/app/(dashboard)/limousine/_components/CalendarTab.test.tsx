@@ -54,6 +54,10 @@ describe('CalendarTab', () => {
     expect(within(screen.getByRole('gridcell', { name: /3 November: 1 job$/ })).getByText('7P0AAI')).toBeTruthy();
     // The chauffeur job runs past midnight — it shows on the 26th too.
     expect(within(screen.getByRole('gridcell', { name: /26 November/ })).getByText('CH0001')).toBeTruthy();
+    // Today (25th) is boxed in red; other days are not.
+    expect(day.getAttribute('aria-current')).toBe('date');
+    expect(day.className).toContain('ring-[var(--color-danger)]');
+    expect(screen.getByRole('gridcell', { name: /26 November/ }).getAttribute('aria-current')).toBeNull();
   });
 
   it('shows Limousine and Chauffeur jobs together and moves between months', async () => {
