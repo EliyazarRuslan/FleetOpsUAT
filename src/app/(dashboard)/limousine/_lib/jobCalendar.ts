@@ -1,5 +1,6 @@
 /** Calendar tab — month / week grids and to-scale day timelines (pure helpers). */
 import { shiftYmd } from '@/lib/limousineRepeat';
+import { TRANSFER_DEFAULT_MINUTES } from '@/lib/limousineTrip';
 
 export type CalendarJobKind = 'limousine' | 'chauffeur';
 export type CalendarJobStatus = 'UNASSIGNED' | 'ASSIGNED' | 'COMPLETED';
@@ -32,8 +33,9 @@ export interface CalendarJob {
 }
 
 export const MINUTES_PER_DAY = 1440;
-/** A job with a start but no end time is drawn this long (and marked as open-ended). */
-export const DEFAULT_DURATION_MIN = 60;
+/** A job with a start but no end time (a Transfer without a DO time) is drawn this long — the
+ *  same 1 hour it counts for in hours reports — and marked as open-ended. */
+export const DEFAULT_DURATION_MIN = TRANSFER_DEFAULT_MINUTES;
 
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const dayIndex = (ymd: string) => Math.round(Date.parse(`${ymd}T00:00:00Z`) / 86_400_000);

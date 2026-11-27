@@ -89,6 +89,18 @@ export function minutesBetween(pickupDate: string, pickupTime: string, dropoffDa
   return (dayNumber(dropoffDate) - dayNumber(pickupDate)) * 1440 + minuteOfDay(dropoffTime) - minuteOfDay(pickupTime);
 }
 
+/** A Transfer with no dropoff (DO) time entered is taken to last this long. */
+export const TRANSFER_DEFAULT_MINUTES = 60;
+
+/** The dropoff time a job counts by: the DO time entered, or — for a Transfer
+ *  without one — pickup + TRANSFER_DEFAULT_MINUTES (wrapping past midnight). */
+export function effectiveDropoffTime(serviceType: string | null | undefined, pickupTime: string | null | undefined, dropoffTime: string | null | undefined): string | null {
+  if (dropoffTime) return dropoffTime;
+  if (serviceType !== 'TRANSFER' || !pickupTime || !PICKUP_TIME_RE.test(pickupTime)) return null;
+  const end = (minuteOfDay(pickupTime) + TRANSFER_DEFAULT_MINUTES) % 1440;
+  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+}
+
 /** Disposal span in minutes. Jobs saved before the dropoff date existed carry
  *  end_date = pickup date with an overnight dropoff (2200 → 0200): when the
  *  span is not positive it is read as next day, as those jobs meant. */
@@ -578,10 +590,12 @@ export function pickupInstant(ymd: string, time: string): Date | null {
 }
 
 /** When the 24h auto-complete clock starts: the recorded dropoff when present,
- *  else the pickup. `dropoffDate` is the booking's end_date. */
+ *  else the pickup (+ 1 hour for a Transfer). `dropoffDate` is the booking's end_date. */
 export function autoCompleteFrom(p: Pick<ParsedLimousineJob,'serviceType' | 'pickupTime' | 'dropoffTime'>, pickupDate: string, dropoffDate?: string | null): Date | null {
   if (p.dropoffTime) return pickupInstant(dropoffDate || pickupDate, p.dropoffTime);
-  return p.pickupTime ? pickupInstant(pickupDate, p.pickupTime) : null;
+  const pickup = p.pickupTime ? pickupInstant(pickupDate, p.pickupTime) : null;
+  // A Transfer with no DO time is taken to end TRANSFER_DEFAULT_MINUTES after pickup.
+  return pickup && p.serviceType === 'TRANSFER' ? new Date(pickup.getTime() + TRANSFER_DEFAULT_MINUTES * 60_000) : pickup;
 }
 
 /** Assigned and at least 24h past its end (see autoCompleteFrom) → due to auto-complete. */

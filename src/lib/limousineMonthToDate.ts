@@ -7,7 +7,7 @@
  *  the current week. Hours worked on weekends still count, which is how a
  *  driver goes past 100%. */
 import { chauffeurEndDate } from './chauffeurJobs';
-import { minutesBetween, parseLimousineNotes, PICKUP_TIME_RE, transferDropoffDate, tripLinesOf } from './limousineTrip';
+import { effectiveDropoffTime, minutesBetween, parseLimousineNotes, PICKUP_TIME_RE, transferDropoffDate, tripLinesOf } from './limousineTrip';
 
 export const WEEKLY_TARGET_HOURS = 44;
 export const WORKING_DAYS_PER_WEEK = 5;
@@ -110,18 +110,19 @@ export function hoursByDay(startDate: string, startTime: string, endDate: string
 interface Work { driver: string; plate: string; days: [string, number][] }
 
 /** An in-house Limousine job's driver, car and hours by day. A Transfer with
- *  no dropoff time still uses its car that day (0 hours). */
+ *  no dropoff time counts as 1 hour. */
 function limousineWork(b: MtdBookingRow, parsed: ReturnType<typeof parseLimousineNotes>): Work | null {
   if (parsed.jobType !== 'IN_HOUSE' || !YMD_RE.test(b.start_date)) return null;
   const plate = plateKey(parsed.vehicleName || b.assetnum || '');
   const driver = cleanName(parsed.driverName);
   const start = parsed.pickupTime;
   let days: [string, number][] = [[b.start_date, 0]];
-  if (start && PICKUP_TIME_RE.test(start) && parsed.dropoffTime && PICKUP_TIME_RE.test(parsed.dropoffTime)) {
-    let end = parsed.serviceType === 'DISPOSAL' && YMD_RE.test(b.end_date) ? b.end_date : transferDropoffDate(b.start_date, start, parsed.dropoffTime);
+  const dropoffTime = effectiveDropoffTime(parsed.serviceType, start, parsed.dropoffTime);
+  if (start && PICKUP_TIME_RE.test(start) && dropoffTime && PICKUP_TIME_RE.test(dropoffTime)) {
+    let end = parsed.serviceType === 'DISPOSAL' && YMD_RE.test(b.end_date) ? b.end_date : transferDropoffDate(b.start_date, start, dropoffTime);
     // Older Disposal jobs keep end_date = pickup date with an overnight dropoff: next day.
-    if (end && minutesBetween(b.start_date, start, end, parsed.dropoffTime) <= 0) end = addDays(end, 1);
-    const split = end ? hoursByDay(b.start_date, start, end, parsed.dropoffTime) : [];
+    if (end && minutesBetween(b.start_date, start, end, dropoffTime) <= 0) end = addDays(end, 1);
+    const split = end ? hoursByDay(b.start_date, start, end, dropoffTime) : [];
     if (split.length) days = split;
   }
   return { driver, plate, days };

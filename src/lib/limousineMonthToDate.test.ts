@@ -73,6 +73,18 @@ describe('buildMonthToDate', () => {
     ]);
   });
 
+  it('a Transfer with no DO time counts as 1 hour (split across midnight); an entered DO time wins', () => {
+    const r = buildMonthToDate({
+      ...base,
+      bookings: [
+        job({ date: '2026-11-02', service: 'TRANSFER', from: '09:00', type: 'IN_HOUSE', driver: 'Zaki', car: 'PD2757B' }),
+        job({ date: '2026-11-03', service: 'TRANSFER', from: '23:30', type: 'IN_HOUSE', driver: 'Zaki', car: 'PD2757B' }),
+        job({ date: '2026-11-04', service: 'TRANSFER', from: '09:00', to: '09:30', type: 'IN_HOUSE', driver: 'Zaki', car: 'PD2757B' }),
+      ],
+    });
+    expect(r.drivers).toEqual([{ name: 'Zaki', hours: 2.5, percent: expect.any(Number) }]);
+  });
+
   it('car days by hours used (<4, 4–8, >8), workshop days, and days used ÷ working days', () => {
     const r = buildMonthToDate({
       ...base,

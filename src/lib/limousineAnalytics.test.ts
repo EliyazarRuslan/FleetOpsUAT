@@ -45,7 +45,7 @@ describe('buildLimousineAnalytics', () => {
     ]);
   });
 
-  it('excludes non-completed, unassigned, and transfer jobs without a full time span', () => {
+  it('excludes non-completed jobs; a Transfer with no DO time counts as 1 hour', () => {
     const disposal = composeBookingNotes([
       formatServiceTypeLine('DISPOSAL'),
       formatPickupTimeLine('09:00'),
@@ -63,7 +63,11 @@ describe('buildLimousineAnalytics', () => {
       { assetnum: 'SBA1234A', start_date: '2026-03-13', end_date: '2026-03-13', status: 'COMPLETED', notes: transfer },
     ], [], new Date('2026-04-01T00:00:00Z'));
 
-    expect(report).toEqual({ drivers: [], cars: [] });
+    expect(report.drivers).toEqual([
+      { month: '2026-03', name: 'Alex', hours: 1, source: 'limousine' },
+      { month: '2026-03', name: 'Alex', hours: 1, source: 'total' },
+    ]);
+    expect(report.cars).toEqual([{ month: '2026-03', name: 'SBA1234A', hours: 1, source: 'car' }]);
   });
 
   it('includes a completed overnight Transfer in its pickup month, using the following-day end date', () => {

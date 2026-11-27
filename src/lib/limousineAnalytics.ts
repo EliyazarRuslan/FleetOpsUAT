@@ -1,5 +1,6 @@
 import {
   disposalMinutes,
+  effectiveDropoffTime,
   limousineJobStatus,
   parseLimousineNotes,
   minutesBetween,
@@ -65,11 +66,14 @@ export function buildLimousineAnalytics(
     if (limousineJobStatus(booking.status, booking.notes, booking.start_date, now, booking.end_date) !== 'COMPLETED') continue;
     const parsed = parseLimousineNotes(booking.notes);
     if ((parsed.serviceType !== 'DISPOSAL' && parsed.serviceType !== 'TRANSFER')
-      || parsed.jobType !== 'IN_HOUSE' || !parsed.pickupTime || !parsed.dropoffTime) continue;
+      || parsed.jobType !== 'IN_HOUSE' || !parsed.pickupTime) continue;
+    // A Transfer without a DO time counts as 1 hour.
+    const dropoffTime = effectiveDropoffTime(parsed.serviceType, parsed.pickupTime, parsed.dropoffTime);
+    if (!dropoffTime) continue;
     const month = monthOf(booking.start_date);
     if (!month) continue;
 
-    const minutes = disposalMinutes(booking.start_date, parsed.pickupTime, booking.end_date, parsed.dropoffTime);
+    const minutes = disposalMinutes(booking.start_date, parsed.pickupTime, booking.end_date, dropoffTime);
     const hours = minutes / 60;
     if (!Number.isFinite(hours) || hours <= 0) continue;
 
