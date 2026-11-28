@@ -22,6 +22,7 @@ export interface FleetListingRow {
   pic_contract: unknown;
   obu_number: unknown;
   fuel_type: unknown;
+  workshop: unknown;
 }
 
 /** Mobile-facing camelCase shape both routes return. */
@@ -32,6 +33,9 @@ export interface FleetLookupDto {
   customerName: string | null;
   obuNumber: string | null;
   fuelType: string | null;
+  /** The fleet record's workshop ("Esteem") — the New Recovery Job form puts
+   *  it in the first Workshop box. */
+  workshop: string | null;
 }
 
 /** Trim-or-null a raw DB value; legacy fleet cells storing '#N/A' are null too. */
@@ -57,6 +61,23 @@ export function mapFleetListingRow(row: FleetListingRow): FleetLookupDto {
     customerName: cleanFleetCell(row.pic_contract),
     obuNumber: cleanFleetCell(row.obu_number),
     fuelType: cleanFleetCell(row.fuel_type),
+    workshop: cleanFleetCell(row.workshop),
+  };
+}
+
+/**
+ * A plate that is not in the fleet listing but is in the Replacement Pool or
+ * Vehicle Availability sheet: only its plate and model are known there.
+ */
+export function modelOnlyLookup(plate: unknown, model: unknown): FleetLookupDto {
+  return {
+    vehicleNumber: cleanFleetCell(plate),
+    vehicleModel: cleanFleetCell(model),
+    company: null,
+    customerName: null,
+    obuNumber: null,
+    fuelType: null,
+    workshop: null,
   };
 }
 

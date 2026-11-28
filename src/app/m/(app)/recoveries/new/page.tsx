@@ -22,7 +22,8 @@ import ScheduleClaimSection from './_components/ScheduleClaimSection';
 import VehicleSection from './_components/VehicleSection';
 import { CreateActionBar, NewRecoverySection } from './_components/NewRecoveryChrome';
 import { useFleetPlates } from './_components/useFleetPlates';
-import { useFleetAutofill } from './_lib/useFleetAutofill';
+import { useFleetAutofill, useReplacementModelAutofill } from './_lib/useFleetAutofill';
+import { useWorkshopAutofill } from './_lib/useWorkshopAutofill';
 import { useOnline } from '@/lib/mobile/useOnline';
 import { useAssigneeOptions } from './_lib/useAssigneeOptions';
 import { EMPTY_CLAIM, buildCreatePayload } from './_lib/createPayload';
@@ -138,8 +139,12 @@ export default function NewRecoveryPage() {
   // Cached fleet-plate snapshot — backs offline autofill and plate validation.
   const { plates: fleetPlates, lookup: lookupFleetPlate } = useFleetPlates();
 
-  // Fleet autofill — plate → model / company / PIC holder / OBU / fuel.
-  useFleetAutofill(form, setForm, online, lookupFleetPlate);
+  // Fleet autofill — plate → model / company / PIC holder / OBU / fuel, and
+  // the fleet workshop into the first Workshop box; replacement plate → its
+  // model.
+  const fleet = useFleetAutofill(form, setForm, online, lookupFleetPlate);
+  useWorkshopAutofill(fleet, setPairs, workshops);
+  useReplacementModelAutofill(form, setForm, online, lookupFleetPlate);
 
   const { assignee, assigneeOptions } = useAssigneeOptions(roster, user?.email, assigneePick);
 

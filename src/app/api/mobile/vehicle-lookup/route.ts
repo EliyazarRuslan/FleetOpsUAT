@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getReadPool, sql } from '@/lib/db';
-import { mapFleetListingRow, type FleetListingRow } from '@/server/mobile/fleetLookupDto';
+import { mapFleetListingRow, modelOnlyLookup, type FleetListingRow } from '@/server/mobile/fleetLookupDto';
 
 /**
  * GET /api/mobile/vehicle-lookup?plate=SNX7040X
@@ -14,6 +14,14 @@ import { mapFleetListingRow, type FleetListingRow } from '@/server/mobile/fleetL
  *
  * `fuelType` comes back as the fleet-master text ("Petrol Hybrid"), not the
  * detailing form's option code — the recovery form only displays it.
+ * `workshop` is the fleet record's workshop, put in the form's first Workshop
+ * box.
+ *
+ * The same lookup fills the Replacement Model. A replacement car is often not
+ * in the fleet listing, so a plate the listing lacks falls back to the model
+ * in the Replacement Pool, then the Vehicle Availability sheet — the order
+ * the web replacement assignment uses (fleet listing is the master for the
+ * model, sheet text the fallback).
  *
  * Auth: mobile bearer JWT.
  */
@@ -38,15 +46,39 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       .input('p', sql.NVarChar(50), plate)
       .query(`
         SELECT TOP 1 vehicle_no, model, customer_name, pic_contract,
-               obu_number, fuel_type
+               obu_number, fuel_type, workshop
         FROM fc_fleet_listing
         WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @p
       `);
     const row = result.recordset[0] as FleetListingRow | undefined;
 
-    if (!row) return NextResponse.json({ success: true, data: null });
+    if (row) return NextResponse.json({ success: true, data: mapFleetListingRow(row) });
 
-    return NextResponse.json({ success: true, data: mapFleetListingRow(row) });
+    const pooled = await pool
+      .request()
+      .input('p', sql.NVarChar(50), plate)
+      .query(`
+        SELECT TOP 1 plate, make_model FROM (
+          SELECT vehicle COLLATE DATABASE_DEFAULT AS plate,
+                 make_model COLLATE DATABASE_DEFAULT AS make_model, 1 AS rank_order
+          FROM fc_replacement_pool
+          WHERE UPPER(LTRIM(RTRIM(vehicle))) = @p
+          UNION ALL
+          SELECT vehicle_no COLLATE DATABASE_DEFAULT,
+                 make_model COLLATE DATABASE_DEFAULT, 2
+          FROM fc_vehicle_availability
+          WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @p
+        ) found
+        WHERE NULLIF(LTRIM(RTRIM(make_model)), '') IS NOT NULL
+          AND UPPER(LTRIM(RTRIM(make_model))) <> '#N/A'
+        ORDER BY rank_order
+      `);
+    const sheetRow = pooled.recordset[0] as { plate: unknown; make_model: unknown } | undefined;
+
+    return NextResponse.json({
+      success: true,
+      data: sheetRow ? modelOnlyLookup(sheetRow.plate, sheetRow.make_model) : null,
+    });
   } catch (error) {
     console.error('[mobile vehicle-lookup] failed:', error);
     return NextResponse.json({ success: false, error: 'Lookup failed' }, { status: 500 });
