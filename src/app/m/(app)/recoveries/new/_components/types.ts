@@ -24,6 +24,8 @@ export interface VehicleLookup {
   customerName: string | null;
   obuNumber: string | null;
   fuelType: string | null;
+  /** The fleet record's workshop — fills the first Workshop box. */
+  workshop: string | null;
 }
 
 export type ReplacementDecision = 'NEEDED' | 'NONE';

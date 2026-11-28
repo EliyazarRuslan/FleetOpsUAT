@@ -14,8 +14,11 @@ vi.mock('@/lib/db', () => ({
 
 import { GET } from './route';
 
-function mockPool(recordset: Record<string, unknown>[]) {
-  const captured: { inputs: Record<string, unknown> } = { inputs: {} };
+/** Each query answers with the next recordset: the fleet listing first, then
+ *  the Replacement Pool / Vehicle Availability fallback. */
+function mockPool(...recordsets: Record<string, unknown>[][]) {
+  const captured: { inputs: Record<string, unknown>; queries: string[] } = { inputs: {}, queries: [] };
+  let call = 0;
   m.getReadPool.mockResolvedValue({
     request: () => {
       const c = {
@@ -23,7 +26,10 @@ function mockPool(recordset: Record<string, unknown>[]) {
           captured.inputs[name] = value;
           return c;
         },
-        query: async () => ({ recordset }),
+        query: async (text: string) => {
+          captured.queries.push(text);
+          return { recordset: recordsets[call++] ?? [] };
+        },
       };
       return c;
     },
@@ -61,6 +67,7 @@ describe('GET /api/mobile/vehicle-lookup', () => {
         pic_contract: 'Jane Tan',
         obu_number: ' 1002345678 ',
         fuel_type: 'Petrol Hybrid',
+        workshop: 'Esteem',
       },
     ]);
     const res = await GET(req('?plate=snx7040x'));
@@ -74,7 +81,9 @@ describe('GET /api/mobile/vehicle-lookup', () => {
       customerName: 'Jane Tan',
       obuNumber: '1002345678',
       fuelType: 'Petrol Hybrid',
+      workshop: 'Esteem',
     });
+    expect(captured.queries).toHaveLength(1);
   });
 
   it('nulls an IDLE company and legacy #N/A cells', async () => {
@@ -86,6 +95,7 @@ describe('GET /api/mobile/vehicle-lookup', () => {
         pic_contract: null,
         obu_number: '#N/A',
         fuel_type: '   ',
+        workshop: '#N/A',
       },
     ]);
     const res = await GET(req('?plate=SNX7040X'));
@@ -97,11 +107,30 @@ describe('GET /api/mobile/vehicle-lookup', () => {
       customerName: null,
       obuNumber: null,
       fuelType: null,
+      workshop: null,
     });
   });
 
+  it('falls back to the Replacement Pool / Vehicle Availability model for a plate the fleet listing lacks', async () => {
+    const captured = mockPool([], [{ plate: 'SKR5600K', make_model: 'BMW 330I' }]);
+    const res = await GET(req('?plate=skr5600k'));
+    const json = await res.json();
+    expect(json.data).toEqual({
+      vehicleNumber: 'SKR5600K',
+      vehicleModel: 'BMW 330I',
+      company: null,
+      customerName: null,
+      obuNumber: null,
+      fuelType: null,
+      workshop: null,
+    });
+    expect(captured.queries[1]).toContain('fc_replacement_pool');
+    expect(captured.queries[1]).toContain('fc_vehicle_availability');
+    expect(captured.queries[1]).toMatch(/ORDER BY rank_order/);
+  });
+
   it('returns data null for an unknown plate', async () => {
-    mockPool([]);
+    mockPool([], []);
     const res = await GET(req('?plate=ZZZ9999Z'));
     const json = await res.json();
     expect(json.success).toBe(true);

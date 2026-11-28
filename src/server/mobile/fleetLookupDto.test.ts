@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanFleetCell, mapFleetListingRow, mapFleetPlateRow } from './fleetLookupDto';
+import { cleanFleetCell, mapFleetListingRow, mapFleetPlateRow, modelOnlyLookup } from './fleetLookupDto';
 
 describe('cleanFleetCell', () => {
   it('trims whitespace and nulls blank or #N/A cells', () => {
@@ -21,8 +21,30 @@ describe('mapFleetListingRow', () => {
       pic_contract: null,
       obu_number: '123',
       fuel_type: 'Diesel',
+      workshop: 'Esteem',
     });
     expect(dto.company).toBeNull();
+  });
+
+  it('carries the fleet workshop, nulling a blank or #N/A cell', () => {
+    const row = { vehicle_no: 'SNL451C', model: 'BMW', customer_name: 'ACME', pic_contract: null, obu_number: null, fuel_type: null };
+    expect(mapFleetListingRow({ ...row, workshop: ' Esteem ' }).workshop).toBe('Esteem');
+    expect(mapFleetListingRow({ ...row, workshop: '#N/A' }).workshop).toBeNull();
+    expect(mapFleetListingRow({ ...row, workshop: null }).workshop).toBeNull();
+  });
+});
+
+describe('modelOnlyLookup', () => {
+  it('knows only the plate and model — every fleet-only field is null', () => {
+    expect(modelOnlyLookup(' SKR5600K ', 'BMW 330I')).toEqual({
+      vehicleNumber: 'SKR5600K',
+      vehicleModel: 'BMW 330I',
+      company: null,
+      customerName: null,
+      obuNumber: null,
+      fuelType: null,
+      workshop: null,
+    });
   });
 });
 
