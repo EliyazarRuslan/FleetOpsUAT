@@ -836,30 +836,25 @@ function photoQueue(labelled: readonly LabelledPdfPhoto[], jobUrls: readonly str
 }
 
 /**
- * Load and embed the job's photos before any layout runs — the layout pass is
- * sequential (shared cursor and page state), so every byte of I/O has to be
- * settled here. Each photo is re-encoded to a ≤1280px JPEG first (as the
- * condition photos are), so a WebP or other sharp-readable upload prints
- * instead of being dropped, and a full-size photo doesn't bloat the PDF.
- * Unloadable or undecodable URLs simply drop out.
+ * Embed the job's photos, from bytes loaded (in parallel with the rest of the
+ * I/O) by loadPdfPhotos — each re-encoded to a ≤1280px JPEG as the condition
+ * photos are, so a WebP or other sharp-readable upload prints instead of being
+ * dropped, and a full-size photo doesn't bloat the PDF. Embedded one after
+ * another once every load has settled, so the PDF's bytes don't depend on
+ * which load finished first. Unloadable or undecodable URLs simply drop out.
  */
 async function embedJobPhotos(
   doc: PDFDocument,
   photos: readonly LabelledPdfPhoto[],
-  loadImage: VoucherImageLoader,
+  loaded: readonly (readonly [string, Buffer | null])[],
 ): Promise<JobPhoto[]> {
-  const loaded = await loadPdfPhotos(
-    photos.map((photo) => photo.url),
-    loadImage,
-  );
-  const settled = await Promise.all(
-    photos.map(async ({ caption }, i) => {
-      const bytes = loaded[i]?.[1] ?? null;
-      if (!bytes) return null;
-      const image = await embedImage(doc, bytes, caption.toLowerCase());
-      return image === null ? null : { image, caption };
-    }),
-  );
+  const settled: (JobPhoto | null)[] = [];
+  for (const [i, { caption }] of photos.entries()) {
+    const bytes = loaded[i]?.[1] ?? null;
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential on purpose: embed order fixes the PDF's object numbering (byte-stable output); the bytes are already loaded
+    const image = bytes ? await embedImage(doc, bytes, caption.toLowerCase()) : null;
+    settled.push(image === null ? null : { image, caption });
+  }
   return settled.filter((photo): photo is JobPhoto => photo !== null);
 }
 
@@ -1061,16 +1056,21 @@ export async function renderVoucherPdf(
   const signatureUrls = [...new Set(form.signatures.map((s) => s.url))];
   const conditionModels = conditionModelsFor(conditionOpts);
   const labelledPhotos = options.labelledPhotos ?? [];
-  const [logo, signatureBytes, photos, conditionImages] = await Promise.all([
+  const jobQueue = photoQueue(labelledPhotos, jobPhotoUrls);
+  const [logo, signatureBytes, jobPhotoBytes, conditionImages] = await Promise.all([
     embedBrandMark(doc, 'voucher-pdf'),
     Promise.all(
       signatureUrls.map(
         async (url) => [url, await loadImage(url).catch(() => null)] as const,
       ),
     ),
-    embedJobPhotos(doc, photoQueue(labelledPhotos, jobPhotoUrls), loadImage),
+    loadPdfPhotos(
+      jobQueue.map((photo) => photo.url),
+      loadImage,
+    ),
     embedConditionPhotos(doc, conditionModels, loadImage),
   ]);
+  const photos = await embedJobPhotos(doc, jobQueue, jobPhotoBytes);
   const prefetched = new Map(signatureBytes);
   const cachedLoader: VoucherImageLoader = async (url) =>
     prefetched.has(url) ? (prefetched.get(url) ?? null) : loadImage(url);
