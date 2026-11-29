@@ -98,6 +98,10 @@ export function getMailerStatus(): MailerStatus {
   };
 }
 
+const SMTP_CONNECT_TIMEOUT_MS = 10_000;
+const SMTP_GREETING_TIMEOUT_MS = 10_000;
+const SMTP_SOCKET_TIMEOUT_MS = 30_000;
+
 let cachedTransporter: Transporter | null = null;
 
 function getTransporter(): Transporter {
@@ -112,6 +116,11 @@ function getTransporter(): Transporter {
     secure: c.secure,
     // Only attach auth when a user is set — some relays accept anonymous send.
     auth: present(c.user) ? { user: c.user, pass: c.pass } : undefined,
+    // nodemailer defaults are 2 min to connect and 10 min of socket silence —
+    // a dead relay would hold the request (and the person) that long.
+    connectionTimeout: SMTP_CONNECT_TIMEOUT_MS,
+    greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+    socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
   });
   return cachedTransporter;
 }

@@ -7,6 +7,7 @@
  * Layout root: Shared Documents / {SHAREPOINT_ROOT_FOLDER} / {vehicle|_unlinked} / {category}/
  */
 import { ClientSecretCredential } from '@azure/identity';
+import { fetchWithTimeout, type FetchWithTimeoutInit } from '@/server/http/fetchWithTimeout';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const GRAPH_SCOPE = 'https://graph.microsoft.com/.default';
@@ -66,7 +67,22 @@ async function getAccessToken(): Promise<string> {
   return cachedToken.value;
 }
 
-async function graphFetch(pathname: string, init?: RequestInit): Promise<Response> {
+/** Metadata calls (folders, item lookups) — Graph normally answers in < 1 s. */
+const GRAPH_META_TIMEOUT_MS = 30_000;
+/** One upload PUT: a whole small file, or one 3.2 MB session chunk. */
+const GRAPH_UPLOAD_TIMEOUT_MS = 60_000;
+/** Buffered whole-file download. */
+const GRAPH_DOWNLOAD_TIMEOUT_MS = 120_000;
+/** Streamed content: only the wait for headers is bounded; the body may stream. */
+const GRAPH_STREAM_HEADERS_TIMEOUT_MS = 30_000;
+
+type GraphTiming = Pick<FetchWithTimeoutInit, 'timeoutMs' | 'until'>;
+
+async function graphFetch(
+  pathname: string,
+  init?: RequestInit,
+  timing: GraphTiming = { timeoutMs: GRAPH_META_TIMEOUT_MS },
+): Promise<Response> {
   const token = await getAccessToken();
   const url = pathname.startsWith('http') ? pathname : `${GRAPH}${pathname}`;
   const headers = new Headers(init?.headers);
@@ -74,7 +90,7 @@ async function graphFetch(pathname: string, init?: RequestInit): Promise<Respons
   if (init?.body && !headers.has('Content-Type') && !(init.body instanceof Buffer) && !(init.body instanceof Uint8Array)) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(url, { ...init, headers });
+  return fetchWithTimeout(url, { ...init, headers, ...timing });
 }
 
 async function graphJson<T>(pathname: string, init?: RequestInit): Promise<T> {
@@ -209,11 +225,15 @@ export async function uploadFile(
   const fullPath = encodeDrivePath([...folderPathSegments, filename]);
 
   if (bytes.length <= SIMPLE_UPLOAD_MAX) {
-    const res = await graphFetch(`/drives/${driveId}/root:/${fullPath}:/content`, {
-      method: 'PUT',
-      headers: { 'Content-Type': contentType || 'application/octet-stream' },
-      body: new Uint8Array(bytes),
-    });
+    const res = await graphFetch(
+      `/drives/${driveId}/root:/${fullPath}:/content`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType || 'application/octet-stream' },
+        body: new Uint8Array(bytes),
+      },
+      { timeoutMs: GRAPH_UPLOAD_TIMEOUT_MS },
+    );
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       throw new Error(`Graph upload ${filename} → ${res.status}: ${body.slice(0, 400)}`);
@@ -247,13 +267,14 @@ export async function uploadFile(
   while (offset < bytes.length) {
     const end = Math.min(offset + chunkSize, bytes.length);
     const chunk = bytes.subarray(offset, end);
-    const res = await fetch(session.uploadUrl, {
+    const res = await fetchWithTimeout(session.uploadUrl, {
       method: 'PUT',
       headers: {
         'Content-Length': String(chunk.length),
         'Content-Range': `bytes ${offset}-${end - 1}/${bytes.length}`,
       },
       body: new Uint8Array(chunk),
+      timeoutMs: GRAPH_UPLOAD_TIMEOUT_MS,
     });
     if (!res.ok && res.status !== 202) {
       const body = await res.text().catch(() => '');
@@ -283,7 +304,11 @@ export async function openDriveItemContent(driveItemId: string, range: string | 
   const driveId = await resolveDriveId();
   const headers: Record<string, string> = {};
   if (range) headers.Range = range;
-  const res = await graphFetch(`/drives/${driveId}/items/${driveItemId}/content`, { headers, redirect: 'follow' });
+  const res = await graphFetch(
+    `/drives/${driveId}/items/${driveItemId}/content`,
+    { headers, redirect: 'follow' },
+    { timeoutMs: GRAPH_STREAM_HEADERS_TIMEOUT_MS, until: 'headers' },
+  );
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(`Graph stream ${driveItemId} → ${res.status}: ${body.slice(0, 300)}`);
@@ -299,7 +324,9 @@ export async function downloadFile(driveItemId: string): Promise<{
   const driveId = await resolveDriveId();
   const [meta, res] = await Promise.all([
     graphJson<DriveItem>(`/drives/${driveId}/items/${driveItemId}`),
-    graphFetch(`/drives/${driveId}/items/${driveItemId}/content`),
+    graphFetch(`/drives/${driveId}/items/${driveItemId}/content`, undefined, {
+      timeoutMs: GRAPH_DOWNLOAD_TIMEOUT_MS,
+    }),
   ]);
   if (!res.ok) {
     const body = await res.text().catch(() => '');

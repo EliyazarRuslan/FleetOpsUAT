@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from '@/server/http/fetchWithTimeout';
+
 export interface TrafficCamera {
   id: string;
   latitude: number;
@@ -40,7 +42,7 @@ export function mapDataGovTrafficImages(json: unknown): TrafficCamera[] {
 }
 
 export async function fetchDataGovCameras(): Promise<TrafficCamera[]> {
-  const res = await fetch(DATA_GOV_TRAFFIC_IMAGES_URL, { cache: 'no-store' });
+  const res = await fetchWithTimeout(DATA_GOV_TRAFFIC_IMAGES_URL, { cache: 'no-store', timeoutMs: 8_000 });
   if (!res.ok) throw new Error(`data.gov.sg traffic-images ${res.status}`);
   return mapDataGovTrafficImages(await res.json());
 }
