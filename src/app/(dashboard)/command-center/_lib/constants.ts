@@ -45,7 +45,7 @@ export const TIMED_SLOT_META: { key: string; label: string; maxSlots?: number }[
 
 export const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
-  { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
   { value: 'WORKSHOP', label: 'Workshop' },
   { value: 'SAFEKEEPING', label: 'Safekeeping' },
   { value: 'COMPLETED', label: 'Completed' },

@@ -44,7 +44,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
-          ? 'flex min-h-8 w-full min-w-0 cursor-not-allowed items-center break-words rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-500 [overflow-wrap:anywhere]'
+          ? 'flex min-h-9 w-full min-w-0 cursor-not-allowed items-center break-words rounded-md border border-[var(--color-control-border)] bg-neutral-100 px-3 py-1.5 text-sm text-neutral-500 [overflow-wrap:anywhere]'
           : 'inline-block cursor-not-allowed rounded px-1 text-xs text-neutral-500'}
       >
         {value || <MissingValue />}
@@ -58,7 +58,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         type="button"
         aria-label={editFieldLabel(field)}
         className={variant === 'box'
-          ? 'interactive flex min-h-8 w-full min-w-0 cursor-pointer items-center break-words rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink [overflow-wrap:anywhere]'
+          ? 'interactive flex min-h-9 w-full min-w-0 cursor-pointer items-center break-words rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-1.5 text-left text-sm hover:border-ink [overflow-wrap:anywhere]'
           : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
         onClick={() => {
           setDraft(value);
@@ -86,7 +86,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         }
       }}
       className={variant === 'box'
-        ? 'flex min-h-8 w-full rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
+        ? 'flex min-h-9 w-full rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
         : 'w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
     />
   );

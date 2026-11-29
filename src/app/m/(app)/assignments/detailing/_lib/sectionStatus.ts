@@ -1,5 +1,6 @@
 import { requiredFieldsHint, type SectionStatus } from '@/components/mobile/kit/sectionState';
 import { displayClockTime } from '@/lib/mobile/format';
+import { fmtIsoDate } from '@/lib/sgTime';
 import { EVIDENCE_STATUS } from '@/lib/mobile/statusLanguage';
 import { findFieldSpec, missingRequired, type FormRules } from '@/lib/formRules/catalog';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
@@ -34,9 +35,9 @@ export const SECTION_TITLE: Readonly<Record<DetailingSectionId, string>> = {
   vehicle: 'Vehicle',
   customer: 'Customer',
   schedule: 'Schedule',
-  claim: 'Claim / Allowance',
-  expenses: 'Vehicle Expenses',
-  outcome: 'Vehicle Outcome',
+  claim: 'Claim and allowance',
+  expenses: 'Vehicle expenses',
+  outcome: 'Vehicle outcome',
   notes: 'Notes',
   photos: 'Photos',
 };
@@ -114,7 +115,7 @@ export function requiredGaps(i: SectionInput): RequiredGap[] {
   const fromOutcome = i.outcome.show
     ? (Object.keys(i.outcome.errors) as (keyof FormState)[]).map((key) => ({
         section: 'outcome' as const,
-        label: key === 'vehicleOutcome' ? 'Vehicle Outcome' : key === 'workshopName' ? 'Workshop' : 'Vendor',
+        label: key === 'vehicleOutcome' ? 'Vehicle outcome' : key === 'workshopName' ? 'Workshop' : 'Vendor',
       }))
     : [];
   return [...fromRules, ...fromOutcome];
@@ -154,11 +155,11 @@ const TIERS = [
   ['claim40', '$40'],
 ] as const;
 
-/** Date · start · slot (when it differs) · address — times shown as HH:MM. */
+/** Date ("29 Nov 2026") · start · slot (when it differs) · address — times shown as HH:MM. */
 function scheduleSummary(f: FormState): string | null {
   const start = displayClockTime(f.startTime);
   const slot = displayClockTime(f.timeSlot);
-  return join([f.detailDate, start && `Start ${start}`, slot && slot !== start && `Slot ${slot}`, f.addressOfDetail]);
+  return join([fmtIsoDate(f.detailDate), start && `Start ${start}`, slot && slot !== start && `Slot ${slot}`, f.addressOfDetail]);
 }
 
 function summaryFor(id: DetailingSectionId, i: SectionInput): string | null {

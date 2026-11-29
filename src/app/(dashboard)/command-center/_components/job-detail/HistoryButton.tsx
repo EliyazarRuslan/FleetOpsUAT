@@ -15,7 +15,7 @@ interface HistoryButtonProps {
   children: ReactNode;
 }
 
-/** Quiet section-header button (History / Repl. History) — related-record navigation. */
+/** Quiet section-header button (History / Replacement history) — related-record navigation. */
 export function HistoryButton({ onClick, title, ariaLabel, icon, children }: HistoryButtonProps) {
   return (
     <button
@@ -23,9 +23,9 @@ export function HistoryButton({ onClick, title, ariaLabel, icon, children }: His
       onClick={onClick}
       title={title}
       aria-label={ariaLabel}
-      className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-surface-raised px-2 py-1 text-xs font-semibold text-neutral-600 hover:border-ink hover:text-ink"
+      className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
     >
-      <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d={ICONS[icon]} />
       </svg>
       {children}

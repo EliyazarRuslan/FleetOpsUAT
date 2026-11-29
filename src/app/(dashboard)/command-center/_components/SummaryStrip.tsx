@@ -1,10 +1,9 @@
 'use client';
 
 import { useId } from 'react';
-import StatStrip from '@/components/ui/stat/StatStrip';
-import type { StatStripItem } from '@/components/ui/stat/StatStrip';
 import { slotBooked } from '../_lib/boardCounts';
 import { slotRangeLabel } from '../_lib/slotLabel';
+import { slotTileFoot } from '../_lib/plannerDisplay';
 import { rentalLaneBuckets } from '@/lib/rentalState';
 
 interface SummaryStripProps {
@@ -21,76 +20,88 @@ interface SummaryStripProps {
   onTileClick?: (key: string) => void;
 }
 
-/** One tile per timed lane: booked/capacity, the number every capacity
- *  readout on the planner shows (shared rule: ../_lib/boardCounts). */
-function slotItems(
-  detail: SummaryStripProps['detail'],
-  timedSlots: SummaryStripProps['timedSlots'],
-  tile: (key: string) => Pick<StatStripItem, 'onClick' | 'selected'>,
-): StatStripItem[] {
-  if (!detail) return [];
-  return timedSlots.map((sm) => ({
-    key: sm.key,
-    label: slotRangeLabel(sm.label),
-    value: slotBooked(detail.slotBooked, sm.key, (detail.slots[sm.key] ?? []).length),
-    sub: sm.maxSlots ? `booked of ${sm.maxSlots}` : undefined,
-    ...tile(sm.key),
-  }));
+type FootTone = 'neutral' | 'warning' | 'danger';
+
+interface Tile {
+  key: string;
+  label: string;
+  value: string | number;
+  /** Only text the board can compute; absent = no footer line. */
+  foot?: { text: string; tone: FootTone };
 }
 
-/** The day's KPIs; each tile filters the table view to its section (pressed
- *  while selected); "Total jobs" clears the filter. */
-export default function SummaryStrip({ summary, detail, timedSlots, waitlistCount, breakdownCount, readyReturnCount, selected = null, onTileClick }: SummaryStripProps) {
-  const totalScopeId = useId();
-  const tile = (key: string): Pick<StatStripItem, 'onClick' | 'selected'> => ({
-    onClick: onTileClick ? () => onTileClick(key) : undefined,
-    selected: key === 'total' ? selected === null : selected === key,
+/** One tile per timed lane: booked/capacity, the number every capacity
+ *  readout on the planner shows (shared rule: ../_lib/boardCounts). */
+function slotTiles(detail: SummaryStripProps['detail'], timedSlots: SummaryStripProps['timedSlots']): Tile[] {
+  if (!detail) return [];
+  return timedSlots.map((sm) => {
+    const booked = slotBooked(detail.slotBooked, sm.key, (detail.slots[sm.key] ?? []).length);
+    return {
+      key: sm.key,
+      label: slotRangeLabel(sm.label),
+      value: sm.maxSlots ? `${booked}/${sm.maxSlots}` : booked,
+      foot: slotTileFoot(booked, sm.maxSlots) ?? undefined,
+    };
   });
+}
+
+function SummaryTile({ tile, pressed, onClick }: { tile: Tile; pressed: boolean; onClick?: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={pressed} className="cc-tile">
+      <span className="cc-tile-label">{tile.label}</span>
+      <span className="cc-tile-value">{tile.value}</span>
+      {tile.foot && <span className="cc-tile-foot" data-tone={tile.foot.tone}>{tile.foot.text}</span>}
+    </button>
+  );
+}
+
+function TotalTile({ summary, pressed, onClick }: { summary: SummaryStripProps['summary']; pressed: boolean; onClick: () => void }) {
+  const scopeId = useId();
+  const percent = summary.total > 0
+    ? Math.min(100, Math.max(0, Math.round((summary.completed / summary.total) * 100)))
+    : 0;
+  return (
+    <button type="button" onClick={onClick} aria-pressed={pressed} className="cc-tile cc-tile-total" aria-label={`Total Jobs: ${summary.total}`} aria-describedby={scopeId}>
+      <span className="cc-tile-label">Total jobs</span>
+      <span className="flex flex-wrap items-baseline gap-x-3">
+        <span className="cc-tile-value">{summary.total}</span>
+        <span className="cc-caption tabular-nums">
+          {summary.completed} completed · {summary.picCount} {summary.picCount === 1 ? 'CCE' : 'CCEs'}
+        </span>
+      </span>
+      <progress className="cc-progress" aria-label="Job completion" title={`${summary.completed} of ${summary.total} jobs · ${percent}%`} max={100} value={percent} />
+      <span id={scopeId} className="sr-only">Excl. cancelled</span>
+    </button>
+  );
+}
+
+/** The day's KPIs in one row of tiles; each tile filters the table view to
+ *  its section (pressed while selected); "Total jobs" clears the filter. */
+export default function SummaryStrip({ summary, detail, timedSlots, waitlistCount, breakdownCount, readyReturnCount, selected = null, onTileClick }: SummaryStripProps) {
   // Open Rental lane only (legacy RETURNS rows without a plate count too).
   const openRentalCount = rentalLaneBuckets(
     (detail?.slots ?? {}) as Record<string, { replacementVehicle?: string | null }[]>,
   ).OPEN_RENTAL.length;
-  const completionPercent = summary.total > 0
-    ? Math.min(100, Math.max(0, Math.round((summary.completed / summary.total) * 100)))
-    : 0;
-  const items: StatStripItem[] = [
-    ...slotItems(detail, timedSlots, tile),
-    { key: 'ready-return', label: 'Ready to return', value: readyReturnCount, ...tile('ready-return') },
-    { key: 'waitlist', label: 'Wait list', value: waitlistCount, ...tile('waitlist') },
-    { key: 'open-rental', label: 'Open rental', value: openRentalCount, ...tile('open-rental') },
-    { key: 'breakdown', label: 'Open breakdown cases', sub: 'All dates', value: breakdownCount, tone: 'danger', ...tile('breakdown') },
+  const tiles: Tile[] = [
+    ...slotTiles(detail, timedSlots),
+    { key: 'ready-return', label: 'Ready to return', value: readyReturnCount },
+    { key: 'waitlist', label: 'Wait list', value: waitlistCount },
+    { key: 'open-rental', label: 'Open rental', value: openRentalCount },
+    { key: 'breakdown', label: 'Open breakdowns', value: breakdownCount, foot: { text: 'All dates', tone: 'danger' } },
   ];
   return (
-    <section aria-label="Daily job summary" className="space-y-4">
-      <div className="card planner-summary">
-        <p className="planner-summary-caption text-xs tracking-label">
-          <span aria-hidden="true" />Daily operations
-        </p>
-        <div className="planner-summary-grid">
-          <button type="button" onClick={() => onTileClick?.('total')} aria-pressed={selected === null} className="interactive planner-summary-total" aria-label={`Total Jobs: ${summary.total}`} aria-describedby={totalScopeId}>
-            <dl className="flex flex-col gap-1">
-              <dt className="planner-summary-label">Total jobs</dt>
-              <dd className="planner-summary-value planner-summary-lead">{summary.total}</dd>
-              <dd id={totalScopeId} className="planner-summary-detail text-xs">Excl. cancelled</dd>
-            </dl>
-          </button>
-          <div className="planner-summary-completion">
-            <dl>
-              <dt className="planner-summary-label">Completed</dt>
-              <dd className="planner-summary-value">{summary.completed}</dd>
-            </dl>
-            <progress className="planner-summary-progress" aria-label="Job completion" max={100} value={completionPercent} />
-            <p className="planner-summary-detail text-xs tabular-nums">{summary.completed} of {summary.total} jobs · {completionPercent}%</p>
-          </div>
-          <div className="planner-summary-crew">
-            <dl className="flex flex-col gap-1">
-              <dt className="planner-summary-label">CCEs</dt>
-              <dd className="planner-summary-value">{summary.picCount}</dd>
-            </dl>
-          </div>
-        </div>
+    <section aria-label="Daily job summary" className="cc-tiles-wrap">
+      <div className="cc-tiles">
+        <TotalTile summary={summary} pressed={selected === null} onClick={() => onTileClick?.('total')} />
+        {tiles.map((tile) => (
+          <SummaryTile
+            key={tile.key}
+            tile={tile}
+            pressed={selected === tile.key}
+            onClick={onTileClick ? () => onTileClick(tile.key) : undefined}
+          />
+        ))}
       </div>
-      <StatStrip items={items} />
     </section>
   );
 }

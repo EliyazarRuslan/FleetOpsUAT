@@ -23,12 +23,13 @@ interface CaseHistoryProps {
   showTitle?: boolean;
 }
 
+/** v2 tone dot: solid tone with a 3px ring in the tone's tint. */
 const DOT: Record<SemanticTone, string> = {
-  neutral: 'bg-[var(--status-neutral-fg)]',
-  info: 'bg-[var(--status-info-fg)]',
-  success: 'bg-[var(--status-success-fg)]',
-  warning: 'bg-[var(--status-warning-fg)]',
-  danger: 'bg-[var(--status-danger-fg)]',
+  neutral: 'bg-[var(--status-neutral-fg)] ring-[var(--status-neutral-bg)]',
+  info: 'bg-[var(--status-info-fg)] ring-[var(--status-info-bg)]',
+  success: 'bg-[var(--status-success-fg)] ring-[var(--status-success-bg)]',
+  warning: 'bg-[var(--status-warning-fg)] ring-[var(--status-warning-bg)]',
+  danger: 'bg-[var(--status-danger-fg)] ring-[var(--status-danger-bg)]',
 };
 
 function LoadingRows() {
@@ -44,14 +45,18 @@ function LoadingRows() {
   );
 }
 
+/** One entry: tone dot, what happened with who / detail under it, time on the right. */
 function EventRow({ event }: { event: CaseHistoryEvent }) {
-  const meta = [fmtDateTime(event.at, 'Time not recorded'), event.actor ? `by ${event.actor}` : null].filter(Boolean).join(' · ');
+  const when = fmtDateTime(event.at, 'Time not recorded');
   return (
-    <li className="relative">
-      <span aria-hidden className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-surface-raised ${DOT[event.tone]}`} />
-      <p className="text-sm font-semibold leading-snug text-ink">{event.title}</p>
-      {event.detail && <p className="break-words text-xs text-neutral-600">{event.detail}</p>}
-      <p className="text-xs tabular-nums text-neutral-500">{meta}</p>
+    <li className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[1.25rem_minmax(0,1fr)_auto]">
+      <span aria-hidden className={`mt-1 size-3 rounded-full ring-[3px] ${DOT[event.tone]}`} />
+      <div className="min-w-0">
+        <p className="text-sm font-medium leading-5 text-ink">{event.title}</p>
+        {event.detail && <p className="break-words text-sm text-neutral-500">{event.detail}</p>}
+        {event.actor && <p className="text-sm text-neutral-500">by {event.actor}</p>}
+      </div>
+      <p className="col-start-2 whitespace-nowrap text-sm tabular-nums text-neutral-600 sm:col-start-3">{when}</p>
     </li>
   );
 }
@@ -74,7 +79,7 @@ function Timeline({ events, pageSize }: { events: readonly CaseHistoryEvent[]; p
   const view = pageHistory(events, page, pageSize);
   return (
     <>
-      <ol className="relative ml-1.5 space-y-3 border-l border-neutral-200 pl-4">
+      <ol className="space-y-3.5">
         {view.visible.map((e) => <EventRow key={e.id} event={e} />)}
       </ol>
       {view.pageCount > 1 && (

@@ -19,10 +19,10 @@ describe('Control Room presentation contract', () => {
     expect(theme()).toContain('--color-band-fg: var(--color-ink)');
     expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-500)');
   });
-  it('keeps table headers neutral, including sticky column token consumers', () => {
-    expect(theme()).toContain('--gbcr-table-header-bg: var(--color-muted-bg)');
-    expect(theme()).toContain('--gbcr-table-header-text: var(--color-neutral-600)');
-    expect(theme()).toContain('--gbcr-table-header-border: var(--color-warm-border)');
+  it('gives list-table headers the v2 gold band, including sticky column token consumers', () => {
+    expect(theme()).toContain('--gbcr-table-header-bg: var(--table-band-bg)');
+    expect(theme()).toContain('--gbcr-table-header-text: var(--color-ink)');
+    expect(theme()).toContain('--gbcr-table-header-border: var(--table-band-border)');
   });
   it('explicitly themes the shell and the portaled mobile drawer', () => {
     expect(source('src/components/layout/Sidebar.tsx')).toContain('dashboard-shell');

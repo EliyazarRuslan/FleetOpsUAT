@@ -104,7 +104,7 @@ function NewVoucherScreen({ flow, onExit }: { flow: NewVoucherFlow; onExit: () =
   const { family, question } = flow;
   const asking = family !== null && question !== null;
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+    <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
       <MobileHeader
         title="New Voucher"
         subtitle={asking ? family.label : "Choose the voucher you're filling"}
@@ -171,7 +171,7 @@ export default function VoucherFormsPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+    <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
       <MobileHeader title="Vehicle Vouchers" subtitle="Signed vehicle documents — rental, exchange, checklists" />
 
       <div className="flex-1 space-y-5 p-4 pb-8">

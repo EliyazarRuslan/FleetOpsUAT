@@ -111,7 +111,7 @@ function rowReorder(reorder: SlotReorderApi | null, job: DetailingJob, index: nu
   return reorder ? withGrip(reorder, reorder.row(job, index), s(job.vehicleNumber)) : undefined;
 }
 
-/** The md+ slot table: sortable light header, job rows, ghosts. */
+/** The md+ slot table: sortable gold header band, job rows, ghosts. */
 export default function SlotDesktopTable(props: SlotDesktopTableProps) {
   const { slotKey, slotLabel, maxSlots, date, rows, jobCount, ghosts, allColumns, sort, onSort, adding, onCloseAdding, onCreated, expandedId, setExpandedId, needsYouFilter, chains, onEdit, onAssign, handleSave, setSendTarget, reorder, layout } = props;
   const getFresh = useFreshRegistry();
@@ -125,10 +125,10 @@ export default function SlotDesktopTable(props: SlotDesktopTableProps) {
     <table
       data-reorder-list
       data-columns={layout.fixed ? 'view' : allColumns ? 'all' : 'essential'}
-      className={`hidden md:table text-sm ${columnMode}`}
+      className={`cc-table hidden md:table text-sm ${columnMode}`}
     >
       <thead>
-        <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
+        <tr>
           {reorder && <RunOrderTh />}
           {layout.keys.map((key) => <HeadCell key={key} col={SLOT_COLUMNS[key]} layout={layout} tableWidth={tableWidth} sort={sort} onSort={onSort} />)}
         </tr>

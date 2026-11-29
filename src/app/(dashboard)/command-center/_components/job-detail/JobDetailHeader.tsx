@@ -19,10 +19,10 @@ interface JobDetailHeaderProps {
 }
 
 /**
- * Identity header (shared RecordHeader, inline density): plate, model and
- * company (a fleet #N/A is dropped, not shown), the rental pill and the
- * essential actions — Reopen/Cancel, reschedule and the status select, which
- * stays the status display as on production's board.
+ * Identity header (shared RecordHeader, inline density): plate 20/600 with
+ * the job ref pill, model · company (a fleet #N/A is dropped, not shown), the
+ * rental pill, then the 36px command bar — reschedule (date | slot |
+ * Reschedule), the status select with its tone dot, Reopen job and ⋮.
  */
 export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, handleSave, onCancelJob }: JobDetailHeaderProps) {
   const vehicleNumber = s(j.vehicleNumber);
@@ -33,16 +33,14 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
       // Rental state — only for the merged Open / Close Rental lane. Derived
       // from the replacement vehicle, so it follows assign/unassign with no
       // second field to keep in step (@/lib/rentalState).
-      badges={<RentalStatePill timeSlot={slotKey} replacementVehicle={j.replacementVehicle} />}
+      badges={(
+        <>
+          {j.latestJobRef && <span className="cc-pill tabular-nums" data-tone="outline">{j.latestJobRef}</span>}
+          <RentalStatePill timeSlot={slotKey} replacementVehicle={j.replacementVehicle} />
+        </>
+      )}
       actions={
         <>
-          <JobLifecycleButtons
-            status={j.status}
-            vehicleNumber={vehicleNumber}
-            slotLabel={slotLabel}
-            onReopen={() => handleSave(j.id, 'status', 'PENDING')}
-            onCancel={onCancelJob}
-          />
           <RescheduleControl
             jobId={j.id}
             vehicleNumber={vehicleNumber}
@@ -50,7 +48,17 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
             slotKey={slotKey}
             handleSave={handleSave}
           />
-          <JobStatusSelect jobId={j.id} status={j.status} vehicleNumber={vehicleNumber} onSave={handleSave} className="w-36" />
+          {/* Status, Reopen and ⋮ wrap together (right-aligned), never one by one. */}
+          <div className="flex items-center gap-2">
+            <JobStatusSelect jobId={j.id} status={j.status} vehicleNumber={vehicleNumber} onSave={handleSave} selectSize="dense" className="min-w-[9.5rem]" />
+            <JobLifecycleButtons
+              status={j.status}
+              vehicleNumber={vehicleNumber}
+              slotLabel={slotLabel}
+              onReopen={() => handleSave(j.id, 'status', 'PENDING')}
+              onCancel={onCancelJob}
+            />
+          </div>
         </>
       }
     />

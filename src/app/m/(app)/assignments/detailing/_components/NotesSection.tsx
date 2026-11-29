@@ -24,11 +24,12 @@ export default function NotesSection({ form, set, locked, rules, fieldErrors = {
     <DetailingFormSection id="notes" view={view}>
       <div className="flex flex-col gap-4">
       {showActionTaken && <Textarea
-        label="Action Taken"
+        label="Action taken"
         required={isRequired(rules, 'mobile-detailing-job', 'actionTaken', true)}
         rows={3}
         value={form.actionTaken}
         error={fieldErrors.actionTaken}
+        aria-invalid={fieldErrors.actionTaken ? true : undefined}
         onChange={(e) => set('actionTaken', e.target.value)}
         readOnly={locked}
         placeholder="What was done on this job…"
@@ -39,6 +40,7 @@ export default function NotesSection({ form, set, locked, rules, fieldErrors = {
         rows={4}
         value={form.remarks}
         error={fieldErrors.remarks}
+        aria-invalid={fieldErrors.remarks ? true : undefined}
         onChange={(e) => set('remarks', e.target.value)}
         readOnly={locked}
         placeholder="Any additional notes…"

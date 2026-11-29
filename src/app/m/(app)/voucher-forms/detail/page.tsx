@@ -108,7 +108,7 @@ export default function VoucherFormEditorPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+      <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
         <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.back()} />} />
         <div className="flex flex-1 justify-center py-20">
           <Spinner size="lg" />
@@ -119,7 +119,7 @@ export default function VoucherFormEditorPage() {
 
   if (error || !form) {
     return (
-      <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+      <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
         <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.back()} />} />
         <p role="alert" className="p-6 text-center text-mobile-support text-[var(--color-danger)]">
           {loadErrorMessage(error)}
@@ -131,7 +131,7 @@ export default function VoucherFormEditorPage() {
   // Saved on a removed form: no editor, only the notice (and its stored PDF).
   if (!template) {
     return (
-      <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+      <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
         <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.push('/m/voucher-forms')} />} />
         <div className="p-4">
           <OldFormNotice form={form} />
@@ -146,7 +146,7 @@ export default function VoucherFormEditorPage() {
   const anchors = signatureAnchors(template);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+    <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
       <VoucherEditorHeader
         template={template}
         form={view}

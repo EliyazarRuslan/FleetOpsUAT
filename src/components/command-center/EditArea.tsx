@@ -41,7 +41,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
-          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-500'
+          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-md border border-[var(--color-control-border)] bg-neutral-100 px-3 py-2 text-sm text-neutral-500'
           : 'block cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-xs text-neutral-500'}
       >
         {value || <MissingValue />}
@@ -55,7 +55,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         <button
           type="button"
           aria-label={editFieldLabel(field)}
-          className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink"
+          className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-left text-sm text-neutral-700 hover:border-ink"
           onClick={() => {
             setDraft(value);
             setEditing(true);

@@ -20,8 +20,9 @@ export interface RecordSectionProps {
 }
 
 /**
- * Bordered record section with a quiet header band — the card Fleet and
- * Command Center hand-rolled — as a `<section>` labelled by its heading.
+ * Record card (design system v2): white card with the soft card shadow, a
+ * 16/24 semibold sentence-case title over a hairline rule — the card Fleet
+ * and Command Center hand-rolled — as a `<section>` labelled by its heading.
  */
 export default function RecordSection({ title, headerAction, anchor = false, className, bodyClassName, children }: RecordSectionProps) {
   const headingId = useId();
@@ -29,13 +30,13 @@ export default function RecordSection({ title, headerAction, anchor = false, cla
     <section
       id={anchor ? sectionAnchorId(title) : undefined}
       aria-labelledby={headingId}
-      className={cn('min-w-0 scroll-mt-20 overflow-hidden rounded-lg border border-neutral-200', className)}
+      className={cn('min-w-0 scroll-mt-20 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised shadow-[var(--shadow-card)]', className)}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2">
-        <h4 id={headingId} className="text-xs font-semibold text-ink">{title}</h4>
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-warm-border)] px-4 py-2">
+        <h4 id={headingId} className="section-title">{title}</h4>
         {headerAction}
       </div>
-      <div className={cn('px-4 py-3', bodyClassName)}>{children}</div>
+      <div className={cn('p-4', bodyClassName)}>{children}</div>
     </section>
   );
 }

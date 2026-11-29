@@ -10,8 +10,8 @@ import { CspButton } from '@/components/security/Csp';
  * GBCR CRM Industrial-Luxury Button.
  *
  * Variants:
- *   primary   -> gold gradient CTA (Save, Create, Confirm)
- *   command   -> warm outlined secondary (toolbar / utility actions)
+ *   primary   -> flat gold CTA (Save, Create, Confirm), --color-on-primary text
+ *   command   -> white outlined secondary (toolbar / utility actions)
  *   danger    -> destructive actions (Delete, Deactivate)
  *   warning   -> caution actions (Archive, Pause)
  *   ghost     -> text-only, inherits command tokens minus background
@@ -23,14 +23,15 @@ import { CspButton } from '@/components/security/Csp';
  *   secondary   -> command
  *   destructive -> danger
  *
- * Spec source: DESIGN.md §3 (Button tokens table).
+ * Spec source: DESIGN_SYSTEM v2 — flat buttons, no gradients; 40px default
+ * (44px on touch widths), 36px `dense` for command bars, 32px `sm`.
  */
 
 type CanonicalVariant = 'primary' | 'command' | 'danger' | 'warning' | 'ghost' | 'link';
 type LegacyVariant = 'accent' | 'outline' | 'secondary' | 'destructive';
 type Variant = CanonicalVariant | LegacyVariant;
 
-type Size = 'compact' | 'sm' | 'md' | 'lg';
+type Size = 'compact' | 'sm' | 'dense' | 'md' | 'lg';
 
 interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
   variant?: Variant;
@@ -64,24 +65,23 @@ const aliasMap: Record<Variant, CanonicalVariant> = {
 // share a neutral stone palette across non-primary variants.
 const variantClasses: Record<CanonicalVariant, string> = {
   primary: cn(
-    // rest
-    'border border-[var(--color-primary)] text-[var(--color-on-primary)] shadow-sm',
-    // hover (inline style handles the base gradient; hover swaps the gradient)
-    'hover:shadow-md hover:[background:linear-gradient(180deg,var(--color-primary-lighter)_0%,var(--color-primary-light)_100%)]',
-    // active
-    'active:bg-[var(--color-primary-dark)] active:[background:var(--color-primary-dark)] active:shadow-[inset_0_1px_2px_rgba(0,0,0,0.15)]',
+    // rest — flat gold, no gradient, no shadow
+    'border border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)] font-semibold',
+    // hover / active — deeper gold
+    'hover:border-[var(--color-primary-dark)] hover:bg-[var(--color-primary-dark)]',
+    'active:border-[var(--color-primary-dark)] active:bg-[var(--color-primary-dark)]',
     // disabled
-    'disabled:bg-neutral-200 disabled:[background:var(--color-neutral-200)] disabled:border-neutral-300 disabled:text-neutral-400 disabled:shadow-none',
+    'disabled:border-neutral-300 disabled:bg-neutral-200 disabled:text-neutral-400',
   ),
   command: cn(
     // rest
-    'border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] text-[var(--color-command-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
-    // hover — warm gold wash
-    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] hover:shadow-[0_1px_3px_color-mix(in_srgb,var(--color-primary)_15%,transparent)]',
+    'border border-[var(--color-control-border)] bg-[var(--color-command-bg)] text-[var(--color-command-fg)]',
+    // hover — quiet fill, ink text
+    'hover:bg-[var(--color-command-hover-bg)] hover:text-ink',
     // active
-    'active:border-[var(--color-primary-dark)] active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--color-primary-dark)_20%,transparent)]',
+    'active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)]',
     // disabled
-    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none',
+    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Danger/warning stay deliberately tinted (never solid fills) per
   // DESIGN.md §3. The three-step ramp is derived from the --status-* tokens:
@@ -124,15 +124,10 @@ const variantClasses: Record<CanonicalVariant, string> = {
 const sizeClasses: Record<Size, string> = {
   compact: 'h-7 min-h-[28px] px-2.5 text-xs gap-1.5',
   sm: 'h-8 min-h-[32px] px-3 text-xs gap-1.5',
+  dense: 'h-9 min-h-[36px] px-3 text-sm gap-1.5',
   md: 'min-h-[44px] sm:min-h-[40px] h-11 sm:h-10 px-4 text-sm gap-2',
   lg: 'h-12 min-h-[48px] px-5 text-sm gap-2',
 };
-
-// Primary gets its gradient via inline style so the exact token from the
-// design spec stays authoritative; hover/active swaps are handled by
-// Tailwind arbitrary-property utilities above.
-const PRIMARY_GRADIENT =
-  'linear-gradient(180deg, var(--color-primary-light) 0%, var(--color-primary) 100%)';
 
 function Button({
   variant = 'primary',
@@ -159,11 +154,6 @@ function Button({
       ? 'ring-1 ring-[var(--color-warm-border)] ring-offset-0 border-[color:var(--color-primary)]'
       : '';
 
-  // Only the primary variant carries the inline gradient. When disabled we
-  // drop the gradient so the neutral stone disabled tokens can take over.
-  const primaryStyle: React.CSSProperties | undefined =
-    canonical === 'primary' && !isDisabled ? { background: PRIMARY_GRADIENT } : undefined;
-
   return (
     <CspButton
       ref={ref}
@@ -172,7 +162,7 @@ function Button({
       aria-busy={loading || undefined}
       data-variant={canonical}
       data-size={size}
-      style={{ ...primaryStyle, ...style }}
+      style={style}
       className={cn(
         // Base — layout, typography, focus, motion
         'dashboard-button dashboard-control relative inline-flex items-center justify-center rounded-md font-medium',

@@ -65,6 +65,8 @@ interface SlotTablePanelProps {
   listFiltered?: boolean;
   /** Saved table views (page-level, shared by every panel); absent = Standard. */
   layout?: SlotTableLayout;
+  /** Header "Add to slot" opens Add job preset to this lane (detailing canCreate). */
+  canAdd?: boolean;
 }
 
 /** Panel-local UI state: sort, column mode, and the two modals. */
@@ -100,7 +102,7 @@ function usePanelReorder(input: {
  * and the expanded job-detail row. An empty slot collapses to a single line.
  */
 export default function SlotTablePanel(props: SlotTablePanelProps) {
-  const { slot: sm, date, jobs, booked = jobs.length, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction, listFiltered = false, layout = STANDARD_SLOT_LAYOUT } = props;
+  const { slot: sm, date, jobs, booked = jobs.length, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction, listFiltered = false, layout = STANDARD_SLOT_LAYOUT, canAdd = false } = props;
   // Field-level edit grants — null while loading = don't grey (server enforces).
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
@@ -108,6 +110,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
   const reorder = usePanelReorder({ slotKey: sm.key, date, jobs, sortActive: st.sort !== null, needsYouFilter, listFiltered, canEdit });
   const label = slotRangeLabel(sm.label);
   const adding = addingSlot === sm.key;
+  const openCreate = () => { setCreateModalSlot(sm.key); setShowCreateModal(true); };
   // First-load skeleton / error, empty lane, or the real table.
   const panelState = slotPanelState({ hasDetail: Boolean(detail), isLoading, isError, jobCount: jobs.length, ghostCount: ghosts.length, adding });
 
@@ -126,7 +129,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
   const rows = filterNeedsYouRows(sortJobs(reorder.ordered, st.sort), sm.key, needsYouFilter);
   if (needsYouFilter && rows.length === 0 && !adding) return null;
   return (
-    <section id={`slot-section-${sm.key}`} aria-label={label} className="card scroll-mt-20">
+    <section id={`slot-section-${sm.key}`} aria-label={label} className="cc-panel scroll-mt-20">
       <SlotPanelHeader
         slotKey={sm.key}
         label={label}
@@ -138,6 +141,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
         // A saved view decides the columns; the toggle is Standard's.
         onToggleColumns={layout.fixed ? undefined : () => st.setAllColumns(!st.allColumns)}
         headerAction={headerAction}
+        onAdd={canAdd ? openCreate : undefined}
       />
       <RunOrderA11y api={reorder.api} />
       {!collapsed && (
@@ -154,7 +158,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
                 needsYouFilter={needsYouFilter}
                 chains={st.chains}
                 canEdit={canEdit}
-                onAddJob={() => { setCreateModalSlot(sm.key); setShowCreateModal(true); }}
+                onAddJob={openCreate}
                 onAssign={st.onAssign}
                 handleSave={handleSave}
                 setSendTarget={setSendTarget}

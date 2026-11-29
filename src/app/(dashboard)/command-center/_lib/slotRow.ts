@@ -8,9 +8,13 @@ export function needsYouClass(job: DetailingJob, slotKey: string, filter: NeedsY
   return jobMatchesNeedsYou(job, slotKey, filter) ? 'bg-[var(--status-danger-bg)]/40' : 'opacity-30';
 }
 
-/** Task-status rail, else the expanded/hover tint. */
+/** The open row: gold tint with a 3px gold inset on its leading edge (v2). */
+export const EXPANDED_ROW = 'bg-[var(--row-selected-bg)] shadow-[inset_3px_0_0_var(--color-primary)]';
+
+/** Expanded highlight, else the task-status rail, else the hover tint. */
 export function taskRowClass(job: DetailingJob, expanded: boolean): string {
-  return TASK_ROW[s(job.taskStatus)] ?? (expanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50');
+  if (expanded) return EXPANDED_ROW;
+  return TASK_ROW[s(job.taskStatus)] ?? 'hover:bg-neutral-50/50';
 }
 
 /** "Carried · day 2" badge copy and tone, or null when never carried. */

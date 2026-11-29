@@ -5,9 +5,10 @@ import BacklogSectionShell from '@/components/command-center/backlog/BacklogSect
 import { useCollapsible } from '@/components/command-center/backlog/useCollapsible';
 import { EARLY_JOB_AMOUNT, EARLY_JOB_CUTOFF, EARLY_JOB_TAG_LIMIT } from '@/lib/claims/earlyStart';
 import { stateCounts, useEarlyJobs, type EarlyJobItem } from '../../_lib/earlyJobs';
-import EarlyJobRow from './EarlyJobRow';
+import { earlyEarnedSummary, fmtSgd } from '../../_lib/plannerDisplay';
+import EarlyJobsTable from './EarlyJobsTable';
 import EarlyJobReasonDialog from './EarlyJobReasonDialog';
-import { useEarlyJobRows, type EarlyJobRows } from './useEarlyJobRows';
+import { useEarlyJobRows } from './useEarlyJobRows';
 
 interface EarlyJobsSectionProps {
   /** Board date — that day's Early Jobs. */
@@ -19,9 +20,9 @@ interface EarlyJobsSectionProps {
 function HeaderBadges({ late, closed, failed }: { late: number; closed: number; failed: boolean }) {
   return (
     <>
-      {failed && <span className="chip-danger rounded-sm px-2 py-0.5 text-2xs font-semibold">Couldn&apos;t load</span>}
-      {late > 0 && <span className="chip-warning rounded-sm px-2 py-0.5 text-2xs font-semibold">{late} late</span>}
-      {closed > 0 && <span className="chip-danger rounded-sm px-2 py-0.5 text-2xs font-semibold">{closed} closed — Traffic decides</span>}
+      {failed && <span className="cc-pill" data-tone="danger">Couldn&apos;t load</span>}
+      {late > 0 && <span className="cc-pill" data-tone="warning">{late} late</span>}
+      {closed > 0 && <span className="cc-pill" data-tone="danger">{closed} closed — Traffic decides</span>}
     </>
   );
 }
@@ -33,34 +34,23 @@ function countLabel(loading: boolean, failed: boolean, tagged: number): string {
   return `${tagged} job${tagged === 1 ? '' : 's'}`;
 }
 
+/** Right-aligned header total: the job count, then what the paid states earn. */
+function HeaderTotal({ label, items, amount }: { label: string; items: EarlyJobItem[]; amount: number }) {
+  if (items.length === 0) return <span>{label}</span>;
+  return (
+    <>
+      <span>{label}</span>
+      <span> · {earlyEarnedSummary(items.map((i) => i.state), amount)}</span>
+    </>
+  );
+}
+
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm text-[var(--status-danger-fg)]">
       <span>Early jobs could not be loaded — {message}</span>
       <Button size="sm" variant="command" onClick={onRetry}>Retry</Button>
     </div>
-  );
-}
-
-function JobList({ items, amount, rows }: { items: EarlyJobItem[]; amount: number; rows: EarlyJobRows }) {
-  return (
-    <>
-      <ul className="divide-y divide-[var(--color-warm-border)]">
-        {items.map((item) => (
-          <EarlyJobRow
-            key={item.jobId}
-            item={item}
-            amount={amount}
-            canDecide
-            busy={rows.isBusy(item)}
-            onAction={(action) => rows.act(item, action)}
-          />
-        ))}
-      </ul>
-      <p className="border-t border-[var(--color-warm-border)] px-4 py-2 text-2xs text-neutral-500">
-        One early ${amount} per CCR per day. Restoring or untagging a filed claim amends it; Finance approves it in Incentives as usual.
-      </p>
-    </>
   );
 }
 
@@ -88,16 +78,17 @@ export default function EarlyJobsSection({ date, canDecide }: EarlyJobsSectionPr
       <BacklogSectionShell
         id="early-jobs"
         title="Early jobs"
-        subtitle={`Job Time up to ${tagLimit} · $${amount} when the CCR departs before ${query.data?.cutoff ?? EARLY_JOB_CUTOFF}`}
+        titleClassName="cc-section-title"
+        subtitle={`Job time up to ${tagLimit} · ${fmtSgd(amount)} when the CCR departs before ${query.data?.cutoff ?? EARLY_JOB_CUTOFF}`}
         badges={<HeaderBadges late={late} closed={closed} failed={failed} />}
-        count={countLabel(query.isLoading, failed, tagged)}
+        count={<HeaderTotal label={countLabel(query.isLoading, failed, tagged)} items={tagged > 0 && !failed ? items : []} amount={amount} />}
         collapsed={collapsed}
         onToggle={toggle}
         empty={quiet ? `No early jobs today — jobs with Job Time up to ${tagLimit} are tagged automatically.` : null}
       >
         {failed
           ? <LoadError message={query.error instanceof Error ? query.error.message : 'try again'} onRetry={() => void query.refetch()} />
-          : <JobList items={items} amount={amount} rows={rows} />}
+          : <EarlyJobsTable items={items} amount={amount} rows={rows} />}
       </BacklogSectionShell>
       {rows.pending && (
         <EarlyJobReasonDialog pending={rows.pending} amount={amount} onConfirm={rows.confirm} onCancel={rows.cancel} />

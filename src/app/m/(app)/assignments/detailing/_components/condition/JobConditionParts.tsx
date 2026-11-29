@@ -23,7 +23,7 @@ const STATE_TONE: Record<StageState, StatusTone> = {
 
 export function ConditionHeading({ id }: { id: string }) {
   return (
-    <h4 id={id} className="m-0 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
+    <h4 id={id} className="m-0 text-mobile-caption font-semibold text-neutral-700">
       Vehicle condition
     </h4>
   );

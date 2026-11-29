@@ -39,7 +39,7 @@ function GroupHeader({ group, collapsed, onToggle }: { group: NavGroup; collapse
       aria-expanded={!collapsed}
       className="shell-control group/header flex min-h-9 w-full items-center justify-between px-3 pt-3 pb-1 text-left transition-colors"
     >
-      <span className="text-xs font-semibold uppercase tracking-section">{GROUP_LABELS[group]}</span>
+      <span className="text-xs font-medium leading-4">{GROUP_LABELS[group]}</span>
       <svg
         className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-200', collapsed ? '-rotate-90' : 'rotate-0')}
         fill="none"

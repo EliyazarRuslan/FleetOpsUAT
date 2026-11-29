@@ -54,12 +54,12 @@ export function ThemePicker() {
             </div>
 
             <div className="px-4 pt-3">
-              <p className="text-3xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500">Mode</p>
+              <p className="text-xs font-medium leading-4 text-neutral-500">Mode</p>
               <ModeRadioGroup value={theme.mode} onChange={(mode) => void chooseMode(mode)} />
             </div>
 
             <div className="px-4 pb-4 pt-3">
-              <p className="mb-1.5 text-3xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500">Palette</p>
+              <p className="mb-1.5 text-xs font-medium leading-4 text-neutral-500">Palette</p>
               <PaletteGrid value={theme.palette} onChange={(id) => void choosePalette(id)} />
             </div>
 

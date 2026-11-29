@@ -10,6 +10,7 @@ import { s } from '../../_lib/constants';
 import { needsYouClass, taskRowClass } from '../../_lib/slotRow';
 import MobileJobFields from './MobileJobFields';
 import ReorderHandle from './ReorderHandle';
+import JobStatusPill from './JobStatusPill';
 import type { SlotReorderApi } from '../../_lib/useSlotReorder';
 import { disabledReasonOf } from '../../_lib/slotReorderState';
 import { CspDiv } from '@/components/security/Csp';
@@ -46,7 +47,7 @@ function CardSummary({ job: j, expanded }: { job: DetailingJob; expanded: boolea
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <StatusBadge status={j.status} size="sm" />
+          <JobStatusPill status={j.status} />
           <svg className={`size-4 text-neutral-400 transition-transform ${expanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
         </div>
       </div>

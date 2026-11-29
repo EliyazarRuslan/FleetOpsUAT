@@ -121,7 +121,7 @@ describe('ClaimAllowanceSection — Early Job $25', () => {
       eligibility={{ status: 'loading', allowedTier: null, reason: null, ordinal: null, earlyJob: view('SCHEDULED') }} />);
     expect(radio('$25').checked).toBe(true);
     expect(radio('$25').disabled).toBe(true);
-    expect(screen.getByText('Early Job (set by office)')).toBeTruthy();
+    expect(screen.getByText('Early job (set by office)')).toBeTruthy();
     expect(screen.getByText('Depart before 08:30 to keep the $25.')).toBeTruthy();
     expect((screen.getByLabelText(/Total trip allowance/i) as HTMLInputElement).value).toBe('25');
   });
@@ -142,7 +142,7 @@ describe('ClaimAllowanceSection — Early Job $25', () => {
       eligibility={{ ...ready('claim40'), earlyJob: view('ON_TIME') }} />);
     expect(radio('$40').disabled).toBe(false);
     expect(radio('$25').checked).toBe(false);
-    expect(screen.queryByText('Early Job (set by office)')).toBeNull();
+    expect(screen.queryByText('Early job (set by office)')).toBeNull();
   });
 
   it('shows a held $25 struck through', () => {

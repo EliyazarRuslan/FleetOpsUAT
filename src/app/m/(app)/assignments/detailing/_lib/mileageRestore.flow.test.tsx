@@ -56,11 +56,11 @@ describe('opening a job whose queued Submit was refused for mileage', () => {
     const view = render(<Harness ready={false} />);
     view.rerender(<Harness ready />);
 
-    expect(screen.getByText('Current Mileage not accepted').closest('[role="status"]')).toHaveTextContent(
+    expect(screen.getByText('Current mileage not accepted').closest('[role="status"]')).toHaveTextContent(
       'Current mileage 1,200 km is below the last service reading (45,000 km). Correct it and resubmit.',
     );
     expect(screen.getByTestId('remarks')).toHaveTextContent('left at gate');
     // The Vehicle section shows the reading read-only now; the reading comes from the Collected check.
-    expect((screen.getByLabelText('Current Mileage') as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByLabelText('Current mileage') as HTMLInputElement).readOnly).toBe(true);
   });
 });

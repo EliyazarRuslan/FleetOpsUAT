@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import FieldLabel from './form/FieldLabel';
 
-type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
+type ControlSize = 'sm' | 'dense' | 'md' | 'lg' | 'compact';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -17,11 +17,12 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 // Unified height scale — matches Button/Select/Textarea.
 // compact: 28px (inline table cells only)
-// sm: 32px, md: 36px (default), lg: 44px (mobile touch-target floor)
+// sm: 32px, md: 40px (default, v2), lg: 44px (mobile touch-target floor)
 const sizeClasses: Record<ControlSize, string> = {
   compact: 'h-7 px-2.5 text-xs',
   sm: 'h-8 px-3 text-xs',
-  md: 'h-9 px-3 text-sm',
+  dense: 'h-9 px-3 text-sm',
+  md: 'h-10 px-3 text-sm',
   lg: 'h-11 px-3.5 text-sm',
 };
 
@@ -49,7 +50,7 @@ export default function Input({
         aria-invalid={error ? true : undefined}
         readOnly={readOnly}
         className={cn(
-          'dashboard-control w-full rounded-md border border-neutral-200 bg-surface-raised text-ink',
+          'dashboard-control w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised text-ink',
           'placeholder:text-neutral-400 transition-all duration-200',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
           sizeClasses[inputSize],

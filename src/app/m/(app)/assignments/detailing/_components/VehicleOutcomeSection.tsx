@@ -97,7 +97,7 @@ export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
                 <span className="block text-sm font-semibold text-charcoal">{opt.title}</span>
                 <span className="block text-xs text-neutral-500">{opt.hint}</span>
               </span>
-              <span className="shrink-0 font-display text-mobile-label font-bold uppercase tracking-label text-neutral-600">
+              <span className="shrink-0 text-mobile-label font-medium text-neutral-600">
                 {opt.after}
               </span>
             </button>

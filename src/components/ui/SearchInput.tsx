@@ -17,7 +17,7 @@ interface SearchInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 // match Input's sm/md scale (text stays at 12px or larger).
 const sizeClasses: Record<ControlSize, string> = {
   sm: 'h-8 pl-8 pr-3 text-xs',
-  md: 'h-9 pl-9 pr-3 text-sm',
+  md: 'h-10 pl-9 pr-3 text-sm',
 };
 
 function ClearButton({ onClear }: { onClear: () => void }) {
@@ -68,7 +68,7 @@ export default function SearchInput({ inputSize = 'sm', className, type = 'text'
       <input
         type={type}
         className={cn(
-          'w-full rounded-md border border-neutral-200 bg-surface-raised text-ink',
+          'w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised text-ink',
           'placeholder:text-neutral-400 transition-all duration-200',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
           sizeClasses[inputSize],

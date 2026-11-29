@@ -53,7 +53,7 @@ describe('EarlyJobsSection', () => {
   it('opens by itself while a job is late, Job Time first, with the Depart verdict', async () => {
     mount([item()]);
     expect(await screen.findByText('08:45')).toBeTruthy();
-    expect(screen.getByText('Depart 08:47 · 17 min late')).toBeTruthy();
+    expect(screen.getByText('08:47 · 17 min late')).toBeTruthy();
     expect(chipText('Ahmad Rizal')).toBe('Late — $25 held · Ahmad Rizal');
     expect(screen.getByText('1 late')).toBeTruthy();
     expect(screen.getByText('DTL0000412')).toBeTruthy();
@@ -89,7 +89,7 @@ describe('EarlyJobsSection', () => {
     mount([item({ state: 'SCHEDULED', departedAt: null, departLabel: null, decidedBy: null, ccrName: null, ccrEmail: null })]);
     await screen.findByText('1 job');
     expand();
-    expect(await screen.findByText('Unassigned')).toBeTruthy();
+    expect(await screen.findByText('Not assigned')).toBeTruthy();
     expect(screen.getByText('Not departed yet')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Untag Early Job GBF7285T/ }));
     await waitFor(() => expect(decisionBody()).toEqual({ jobId: 'job-1', decision: 'UNTAG' }));

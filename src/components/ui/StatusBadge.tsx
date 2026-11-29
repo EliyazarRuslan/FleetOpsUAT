@@ -2,14 +2,15 @@
 
 import { cn } from '@/lib/utils';
 import { statusLabel, statusTone } from '@/lib/status/statusTone';
-import { SEMANTIC_TONE_CLASSES, type SemanticTone } from './statusTones';
+import { MUTED_TONE_CLASS, SEMANTIC_TONE_CLASSES, type SemanticTone } from './statusTones';
 
 /* ----------------------------------------------------------------------------
  * StatusBadge — the one status pill.
  *
- * Five tones (neutral / info / success / warning / danger) resolved from the
- * shared map in `src/lib/status/statusTone.ts`. Labels render in sentence
- * case ("Pending CCE", "Short term"), 12px, and never wrap.
+ * Design system v2: a rounded pill with a dot, 12px sentence-case label that
+ * never wraps. Six tones — the five of the shared map in
+ * `src/lib/status/statusTone.ts` (neutral / info / success / warning /
+ * danger) plus `muted` (closed / inactive) as an explicit tone.
  *
  *   - `status`  raw status string → tone + label via the shared map
  *   - `tone`    explicit override (semantic, or a legacy colour alias)
@@ -20,14 +21,19 @@ import { SEMANTIC_TONE_CLASSES, type SemanticTone } from './statusTones';
 export type { SemanticTone };
 
 /** Legacy colour-named tones, resolved to a semantic tone. */
-export type StatusTone = SemanticTone | 'emerald' | 'sky' | 'amber' | 'orange' | 'red' | 'indigo' | 'violet';
+export type StatusTone = SemanticTone | 'muted' | 'emerald' | 'sky' | 'amber' | 'orange' | 'red' | 'indigo' | 'violet';
 
-const TONE_ALIAS: Record<StatusTone, SemanticTone> = {
+type BadgeTone = SemanticTone | 'muted';
+
+const TONE_CLASSES: Record<BadgeTone, string> = { ...SEMANTIC_TONE_CLASSES, muted: MUTED_TONE_CLASS };
+
+const TONE_ALIAS: Record<StatusTone, BadgeTone> = {
   success: 'success',
   warning: 'warning',
   danger: 'danger',
   info: 'info',
   neutral: 'neutral',
+  muted: 'muted',
   emerald: 'success',
   sky: 'info',
   amber: 'warning',
@@ -38,8 +44,8 @@ const TONE_ALIAS: Record<StatusTone, SemanticTone> = {
 };
 
 const SIZE_CLASSES: Record<'sm' | 'md', string> = {
-  sm: 'px-1.5 py-px',
-  md: 'px-2 py-0.5',
+  sm: 'min-h-5 px-2 py-0.5',
+  md: 'min-h-[22px] px-2 py-[3px]',
 };
 
 export interface StatusBadgeProps {
@@ -51,15 +57,15 @@ export interface StatusBadgeProps {
 }
 
 export default function StatusBadge({ status, tone, size = 'md', children, className }: StatusBadgeProps) {
-  const resolvedTone: SemanticTone = tone ? TONE_ALIAS[tone] ?? 'neutral' : statusTone(status);
+  const resolvedTone: BadgeTone = tone ? TONE_ALIAS[tone] ?? 'neutral' : statusTone(status);
   const showDot = status != null || tone != null;
 
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm text-xs font-medium leading-5',
+        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full text-xs font-medium leading-4',
         SIZE_CLASSES[size],
-        SEMANTIC_TONE_CLASSES[resolvedTone],
+        TONE_CLASSES[resolvedTone],
         className,
       )}
     >

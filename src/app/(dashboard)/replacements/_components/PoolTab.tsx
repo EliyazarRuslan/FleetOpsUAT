@@ -116,7 +116,7 @@ export default function PoolTab({ view, search, searchControl, statusFilter, rea
       }
       summary={query.isPending ? 'Loading vehicles…' : fmtCount(pool.vehicles.length, 'matching vehicle')}
       actions={canCreate && <Button variant="primary" size="sm" onClick={() => dialogs.setCreateOpen(true)}>+ New vehicle</Button>}
-      exportAction={<ExportButton items={[{ type: 'replacements', label: 'Replacement pool' }]} disabled={!canExport} title={canExport ? undefined : 'Not permitted for your role'} />}
+      exportAction={<ExportButton size="sm" items={[{ type: 'replacements', label: 'Replacement pool' }]} disabled={!canExport} title={canExport ? undefined : 'Not permitted for your role'} />}
       tools={<PoolTools readyOnly={readyOnly} onOpenHistory={() => dialogs.setHistoryOpen(true)} onOpenCustody={() => dialogs.setCustodyOpen(true)} />}
       tableTools={showBoard ? undefined : (
         <>

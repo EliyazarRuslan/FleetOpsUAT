@@ -17,7 +17,7 @@ function canCancel(status: string): boolean {
 
 function cancelTitle(status: string): string {
   if (status === 'CANCELLED') return 'Job already cancelled';
-  if (status === 'COMPLETED') return 'Completed jobs cannot be cancelled — use Reopen Job first';
+  if (status === 'COMPLETED') return 'Completed jobs cannot be cancelled — use Reopen job first';
   return 'Cancel this job';
 }
 
@@ -33,25 +33,26 @@ interface JobLifecycleButtonsProps {
 
 /**
  * Lifecycle actions — moved up from the progress section header so they read
- * as job-level actions. Ready to Return now lives only on the workshop rows
+ * as job-level actions. Ready to return now lives only on the workshop rows
  * (WorkshopScopeEditor).
  */
 export default function JobLifecycleButtons({ status, vehicleNumber, slotLabel, onReopen, onCancel }: JobLifecycleButtonsProps) {
   return (
-    <div className="flex items-center gap-1.5 pl-2">
+    <div className="flex items-center gap-2">
       <button
         type="button"
         onClick={onReopen}
         disabled={!REOPENABLE_STATUSES.has(status)}
-        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive inline-flex h-9 items-center rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:border-[var(--color-warm-border)] disabled:text-neutral-400"
         title={reopenTitle(status)}
         aria-label={`Reopen job ${vehicleNumber || ''} (${slotLabel})`}
       >
-        Reopen Job
+        Reopen job
       </button>
       {/* Cancel is destructive and rare — it lives behind "⋮" as a danger
           item; the parent confirms with a reason before anything changes. */}
       <RowActions
+        size="toolbar"
         ariaLabel={`More actions for ${vehicleNumber || 'job'} (${slotLabel})`}
         items={[
           {

@@ -32,7 +32,7 @@ async function open() {
       <ClaimAllowanceCard jobId="J1" />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Claim \/ Allowance/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Claim and allowance/ }));
   await screen.findByText('Yusni');
 }
 
@@ -47,7 +47,7 @@ describe('ClaimAllowanceCard', () => {
     expect(chip.getAttribute('title')).toContain('second car');
     expect(chip.getAttribute('title')).toContain('1 → 2');
     expect(screen.getByText('+1 detail')).toBeTruthy();
-    expect(screen.getByText('$2.00')).toBeTruthy();
+    expect(screen.getByText('SGD 2.00')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Amend/ })).toBeTruthy();
   });
 

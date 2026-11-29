@@ -29,6 +29,12 @@ describe('VisitProgress', () => {
     expect(list).toHaveTextContent('Dispatched (done)');
   });
 
+  it('summary={false} leaves the step labels to say it', () => {
+    render(<VisitProgress workflow={recoveryWorkflow('ONSITE')!} summary={false} />);
+    expect(screen.queryByText('Step 2 of 3: On site')).toBeNull();
+    expect(screen.getByRole('list', { name: 'Recovery progress' })).toHaveTextContent('On site (current step)');
+  });
+
   it('has no current step once complete', () => {
     render(<VisitProgress workflow={recoveryWorkflow('RECOVERED')!} compact />);
     expect(document.querySelector('[aria-current="step"]')).toBeNull();

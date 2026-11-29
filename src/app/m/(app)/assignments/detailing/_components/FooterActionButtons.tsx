@@ -1,9 +1,8 @@
-import Button from '@/components/ui/Button';
+import MobileButton from '@/components/mobile/kit/MobileButton';
 
 /** Secondary milestone chips for the visit action bar — one component per
- *  action so the bar composes them instead of repeating the chip markup. */
-
-const CHIP_CLASS = 'h-auto min-h-12 flex-1 whitespace-normal px-2 py-2 text-mobile-support leading-tight';
+ *  action so the bar composes them instead of repeating the chip markup.
+ *  Phone v2: flat secondary buttons, at least 48px, wrapping labels. */
 
 interface MilestoneChipProps {
   busy: boolean;
@@ -15,50 +14,50 @@ interface MilestoneChipProps {
 /** Delivered — the CCR handed the vehicle to the customer. */
 export function DeliveredChip({ busy, pending, done, onClick }: MilestoneChipProps) {
   return (
-    <Button
-      type="button"
+    <MobileButton
       variant="secondary"
+      size="chip"
       loading={pending}
       disabled={busy || done}
       title={done ? 'Vehicle delivered on this visit' : 'Mark the vehicle as delivered to the customer'}
-      className={`chip-info ${CHIP_CLASS}`}
+      className="flex-1"
       onClick={onClick}
     >
       {pending ? 'Marking…' : done ? 'Delivered ✓' : 'Delivered'}
-    </Button>
+    </MobileButton>
   );
 }
 
 /** Collected — the CCR physically collected the vehicle for this visit. */
 export function CollectedChip({ busy, pending, done, onClick }: MilestoneChipProps) {
   return (
-    <Button
-      type="button"
+    <MobileButton
       variant="secondary"
+      size="chip"
       loading={pending}
       disabled={busy || done}
       title={done ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
-      className={`chip-info ${CHIP_CLASS}`}
+      className="flex-1"
       onClick={onClick}
     >
       {pending ? 'Marking…' : done ? 'Collected ✓' : 'Collected'}
-    </Button>
+    </MobileButton>
   );
 }
 
 /** Completed Job — marks only THIS CCR's workshop scope done. */
 export function CompletedChip({ busy, pending, done, onClick }: MilestoneChipProps) {
   return (
-    <Button
-      type="button"
+    <MobileButton
       variant="secondary"
+      size="chip"
       loading={pending}
       disabled={busy || done}
-      className={`chip-success ${CHIP_CLASS}`}
+      className="flex-1"
       onClick={onClick}
     >
       {pending ? 'Marking…' : done ? 'Completed ✓' : 'Completed Job'}
-    </Button>
+    </MobileButton>
   );
 }
 
@@ -79,17 +78,17 @@ export function ReturnChip({
   onClick,
 }: MilestoneChipProps & { collected: boolean }) {
   return (
-    <Button
-      type="button"
+    <MobileButton
       variant="secondary"
+      size="chip"
       loading={pending}
       disabled={busy || done || !collected}
       title={returnTitle(done, collected)}
-      className={`chip-info ${CHIP_CLASS}`}
+      className="flex-1"
       onClick={onClick}
     >
       {pending ? 'Returning…' : done ? 'Returned ✓' : 'Return'}
-    </Button>
+    </MobileButton>
   );
 }
 
@@ -97,16 +96,16 @@ export function ReturnChip({
  *  while Collected / Return lead. */
 export function SubmitChip({ busy, pending, onClick }: Omit<MilestoneChipProps, 'done'>) {
   return (
-    <Button
-      type="button"
+    <MobileButton
       variant="secondary"
+      size="chip"
       loading={pending}
       disabled={busy}
-      className={`chip-info ${CHIP_CLASS}`}
+      className="flex-1"
       onClick={onClick}
     >
       {pending ? 'Submitting…' : 'Submit Job'}
-    </Button>
+    </MobileButton>
   );
 }
 
@@ -114,31 +113,31 @@ export function SubmitChip({ busy, pending, onClick }: Omit<MilestoneChipProps, 
  *  Start without Depart stays allowed (the server holds the $25). */
 export function StartChip({ busy, pending, blocked, onClick }: Omit<MilestoneChipProps, 'done'> & { blocked: boolean }) {
   return (
-    <Button
-      type="button"
+    <MobileButton
       variant="secondary"
+      size="chip"
       loading={pending}
       disabled={busy || blocked}
-      className={`chip-info ${CHIP_CLASS}`}
+      className="flex-1"
       onClick={onClick}
     >
       {pending ? 'Starting…' : 'Start Job'}
-    </Button>
+    </MobileButton>
   );
 }
 
 /** Depart as a chip — optional on a job that is not a scheduled Early Job. */
 export function DepartChip({ busy, pending, blocked, onClick }: Omit<MilestoneChipProps, 'done'> & { blocked: boolean }) {
   return (
-    <Button
-      type="button"
+    <MobileButton
       variant="secondary"
+      size="chip"
       loading={pending}
       disabled={busy || blocked}
-      className={`chip-info ${CHIP_CLASS}`}
+      className="flex-1"
       onClick={onClick}
     >
       {pending ? 'Saving Depart…' : 'Depart'}
-    </Button>
+    </MobileButton>
   );
 }

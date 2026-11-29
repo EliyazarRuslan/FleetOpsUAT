@@ -77,12 +77,16 @@ export default function ReplacementCell({ job, chain, onSave, onAssign }: Replac
     );
   }
   if (job.replacementDecision === 'NEEDED') {
+    // Needed but no vehicle yet: "Pending" in the warning tone, Assign beside it.
     return (
-      <RowActions
-        ariaLabel={`Replacement actions for ${label}`}
-        primary={{ label: 'Assign', onClick: onAssign, disabled: !plate }}
-        items={[undo]}
-      />
+      <span className="inline-flex items-center gap-2">
+        <span className="cc-missing">Pending</span>
+        <RowActions
+          ariaLabel={`Replacement actions for ${label}`}
+          primary={{ label: 'Assign', onClick: onAssign, disabled: !plate }}
+          items={[undo]}
+        />
+      </span>
     );
   }
   return (

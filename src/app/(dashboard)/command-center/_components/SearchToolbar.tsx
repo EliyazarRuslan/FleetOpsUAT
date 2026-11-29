@@ -19,7 +19,12 @@ interface BoardLoadState {
 }
 
 interface SearchToolbarProps {
+  /** Table view: shows `filters` and `caption`; other views show search + Export only. */
+  tableView?: boolean;
+  /** Table-view controls before Export (saved views / columns). */
   filters?: ReactNode;
+  /** Table-view hint beside the search field, from md up. */
+  caption?: string;
   search: string;
   onSearchChange: (value: string) => void;
   load: BoardLoadState;
@@ -37,7 +42,9 @@ interface SearchToolbarProps {
 /** Search bar + export + inline load status, with the cross-day hits band. */
 export default function SearchToolbar({
   search,
+  tableView = false,
   filters,
+  caption,
   onSearchChange,
   load,
   canExport,
@@ -51,9 +58,9 @@ export default function SearchToolbar({
   // Export follows the board: the selected day (+ PIC / search), not every date.
   const exportScope = boardExport({ date, picFilter, search, dayTotal });
   return (
-    <div className="space-y-2">
+    <div className="cc-toolbar space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-[200px] flex-1 items-center gap-2">
+        <div className="flex min-w-[200px] max-w-[26.25rem] flex-[1_1_17.5rem] items-center gap-2">
           <SearchInput
             inputSize="md"
             aria-label="Search jobs by vehicle, company, scope, driver, or detail ID"
@@ -65,14 +72,17 @@ export default function SearchToolbar({
           />
           {isLoading && <Spinner size="sm" />}
         </div>
+        {tableView && caption && <span className="cc-caption hidden md:inline">{caption}</span>}
 
-        {filters}
-        <ExportButton
-          items={[exportScope.item]}
-          rowCount={exportScope.rowCount}
-          disabled={!canExport}
-          title={canExport ? undefined : 'Not permitted for your role'}
-        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {tableView && filters}
+          <ExportButton
+            items={[exportScope.item]}
+            rowCount={exportScope.rowCount}
+            disabled={!canExport}
+            title={canExport ? undefined : 'Not permitted for your role'}
+          />
+        </div>
 
         {isError && (
           <ErrorInlineAlert

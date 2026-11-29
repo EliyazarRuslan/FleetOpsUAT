@@ -4,7 +4,6 @@ import type { DetailingJob } from '../../_lib/types';
 import { s } from '../../_lib/constants';
 import { normalizeWorkshopScopes } from '../../_lib/workshopScopes';
 
-const DASH = <span className="text-neutral-300">—</span>;
 
 /** One line per workshop/scope pair; each line truncates with a tooltip. */
 function PairLines({ lines, cap = 'max-w-[14rem]' }: { lines: string[]; cap?: string }) {
@@ -36,8 +35,11 @@ export function WorkshopCell({ job }: { job: DetailingJob }) {
   return <PairLines lines={pairs.map((p) => p.workshop)} />;
 }
 
+/** No CCR/SRT on a pair yet — a warning word rather than a dash, so it reads as work to do. */
+const NOT_ASSIGNED = <span className="cc-missing whitespace-nowrap">Not assigned</span>;
+
 function CcrLine({ ccr, completed }: { ccr: string; completed?: boolean }) {
-  if (!ccr) return <div className="leading-tight">{DASH}</div>;
+  if (!ccr) return <div className="leading-tight">{NOT_ASSIGNED}</div>;
   const state = completed ? 'Completed by the assigned CCR' : `Assigned to ${ccr} — in progress`;
   return (
     <div className="flex max-w-[12rem] items-center gap-1.5 leading-tight" title={state}>
@@ -55,7 +57,7 @@ function CcrLine({ ccr, completed }: { ccr: string; completed?: boolean }) {
 /** CCR/SRT — line-aligned with the Workshop column, assigned pairs first. */
 export function CcrCell({ job }: { job: DetailingJob }) {
   const pairs = normalizeWorkshopScopes(job.workshopScopes);
-  if (pairs.length === 0) return DASH;
+  if (pairs.length === 0) return NOT_ASSIGNED;
   return (
     <div className="space-y-0.5">
       {pairs.map((p, i) => (

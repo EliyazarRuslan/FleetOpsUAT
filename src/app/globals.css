@@ -88,17 +88,17 @@
   --color-avatar-bg: #334155;
   --color-avatar-fg: var(--color-white);
 
-  /* Radius ladder: 2 / 4 / 6 — crisp, subtly rounded. The semantic names are
+  /* Radius ladder (design system v2): 2 / 4 / 6 / 8. The semantic names are
      the source of truth; the rounded-* scale maps onto them.
-       control    4px  buttons, inputs, selects, tabs, menus, tooltips, alerts
-       badge      4px  status badges, count chips, filter chips
-       container  6px  cards, KPI tiles, panels, table wrappers, dialogs
+       control    6px  buttons, inputs, selects, tabs, menus, tooltips, alerts
+       badge      4px  count chips, filter chips (status pills are rounded-full)
+       container  8px  cards, KPI tiles, panels, table wrappers, dialogs
      rounded-xs (2px) is for thin progress / meter bars. rounded-full stays only
      on genuinely circular things — avatars, dots, switches, radios, round icon
      buttons — never on text pills. */
-  --radius-control: 0.25rem;    /* 4px */
+  --radius-control: 0.375rem;   /* 6px */
   --radius-badge: 0.25rem;      /* 4px */
-  --radius-container: 0.375rem; /* 6px */
+  --radius-container: 0.5rem;   /* 8px */
   --radius-xs: 0.125rem;        /* 2px — progress / meter bars */
   --radius-sm: var(--radius-badge);
   --radius-md: var(--radius-control);
@@ -158,10 +158,10 @@
   --color-gb-dark-2: #2A2A2C;
   --color-gb-dark-3: #34343A;
 
-  /* GBCR table header band — list pages (full-width) */
-  --gbcr-table-header-bg: linear-gradient(180deg, #F1DEB8 0%, #E6CF9E 50%, #DBC288 100%);
-  --gbcr-table-header-text: #000000;
-  --gbcr-table-header-border: #B89860;
+  /* GBCR table header band — list pages (full-width). Flat gold, v2. */
+  --gbcr-table-header-bg: #FBF1DE;
+  --gbcr-table-header-text: #1C1C1E;
+  --gbcr-table-header-border: #EAD7B0;
 
   /* GBCR nested sub-grid header — neutral, not gold */
   --gbcr-subgrid-thead-bg: #FCFAF7;
@@ -234,7 +234,7 @@
   /* Elevation — exactly three shadow levels. Use these instead of bespoke
      shadow-[...] values: card = resting surface, raised = hover/popover,
      overlay = modals/drawers. */
-  --shadow-card: 0 1px 2px rgba(0,0,0,0.03), 0 4px 12px rgba(0,0,0,0.02);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05); /* v2 soft card shadow */
   --shadow-raised: 0 4px 20px rgba(0,0,0,0.05);
   --shadow-overlay: 0 20px 50px rgba(28,28,30,0.22);
 
@@ -270,9 +270,9 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
      IDs, plates and refs align through tabular numerals instead. */
   --font-display: var(--font-sans);
   --font-mono: var(--font-sans);
-  --gbcr-table-header-bg: var(--color-muted-bg);
-  --gbcr-table-header-text: var(--color-neutral-600);
-  --gbcr-table-header-border: var(--color-warm-border);
+  --gbcr-table-header-bg: var(--table-band-bg);
+  --gbcr-table-header-text: var(--color-ink);
+  --gbcr-table-header-border: var(--table-band-border);
   --color-command-bg: var(--color-surface-raised);
   --color-command-hover-bg: var(--color-muted-bg);
   --color-command-active-bg: var(--color-cream);
@@ -291,7 +291,6 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   .dashboard-theme .dashboard-pager .dashboard-control { min-width: 2.75rem; height: 2.75rem; }
   .dashboard-theme .dashboard-pager nav { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 }
-.dashboard-theme .dashboard-button:not(:disabled):not(:focus-visible):not([data-variant="ghost"]):not([data-variant="link"]) { box-shadow: var(--shadow-card); }
 .dashboard-theme .dashboard-button[data-variant="command"]:not(:disabled):is(:hover, :active) {
   border-color: var(--color-neutral-300);
   color: var(--color-ink);
@@ -311,6 +310,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
    themselves with utilities and are unaffected. */
 .dashboard-theme :is(.label-th, .label-eyebrow, .label-section, .crm-caption) {
   font-size: 12px;
+  line-height: 16px;
   text-transform: none;
   letter-spacing: normal;
 }
@@ -321,7 +321,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .group-band-label { font-size: 0.875rem; font-weight: 600; color: var(--color-ink); }
 .group-band-count { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--color-neutral-500); }
 /* Typography roles: page title 24px, section heading 16px, body 14px. */
-.page-title { font-size: 1.5rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.01em; color: var(--color-ink); }
+.page-title { font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -0.01em; color: var(--color-ink); }
 .section-title { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: var(--color-ink); }
 .dashboard-theme .control-room-band :is(h2, h3) { color: var(--color-band-fg); }
 .dashboard-theme .control-room-band .band-caption { color: var(--color-band-fg-muted); }
@@ -422,7 +422,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-theme .signature-management-band li:first-child .signature-value { font-size: var(--text-3xl); }
 .dashboard-theme .crm-card { border-radius: var(--radius-lg); border-color: var(--color-warm-border); box-shadow: var(--shadow-card); }
 .dashboard-theme .signature-stat.crm-card { border-color: var(--color-warm-border); box-shadow: none; }
-.dashboard-theme main table th { font-weight: 600; letter-spacing: var(--tracking-label); }
+.dashboard-theme main table th { font-weight: 600; letter-spacing: normal; }
 @media (max-width: 639px) {
   .dashboard-theme .signature-stats > .signature-stat { padding: 1.5rem 1rem 1rem; border-bottom: 1px solid var(--color-warm-border); }
   .dashboard-theme .signature-stats { --text-summary-lead: 1.75rem; --text-summary-value: 1.5rem; }
@@ -503,9 +503,182 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   .dashboard-theme *, .dashboard-theme *::before, .dashboard-theme *::after { transition-duration: 0s; }
 }
 
+/* =======================================================================
+   Design system v2 (2026-11-29) — global tokens plus the `cc-*` component
+   classes (first used by the Command Center, free for any page). Radius
+   (--radius-control 6px / --radius-container 8px) and --shadow-card live
+   with the other root tokens above. Tints derive from the palette accent and
+   the surface tokens, so palettes and dark mode follow without extra values.
+   ======================================================================= */
+:root {
+  /* Outline of inputs, selects and secondary buttons. */
+  --color-control-border: color-mix(in srgb, var(--color-neutral-400) 45%, var(--color-surface-raised));
+  /* Gold header band on list tables (light: about #FEF3E0 / #EBD4B4). */
+  --table-band-bg: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised));
+  --table-band-border: color-mix(in srgb, var(--color-primary) 20%, var(--color-warm-border));
+  /* Attention chips ("Needs you", Full) — warning text on a gold wash. */
+  --attention-bg: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface-raised));
+  --attention-border: color-mix(in srgb, var(--color-primary) 38%, var(--color-surface-raised));
+  --attention-fg: var(--status-warning-fg);
+  /* 6px meters and progress bars. */
+  --meter-track: var(--color-warm-border);
+  --meter-fill: var(--color-neutral-700);
+  /* Selected row / expanded record: gold tint with a 3px gold inset. */
+  --row-selected-bg: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-raised));
+  /* Sixth status tone (closed / cancelled). */
+  --status-muted-bg: #F1F2F4;
+  --status-muted-fg: #5B6472;
+}
+
+/* Controls */
+.cc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  height: 2.5rem; padding: 0 0.875rem; flex-shrink: 0;
+  border: 1px solid var(--color-control-border); border-radius: var(--radius-control);
+  background: var(--color-surface-raised); color: var(--color-ink);
+  font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; white-space: nowrap;
+}
+.cc-btn:hover:not(:disabled) { background: var(--color-muted-bg); }
+.cc-btn:focus-visible, .cc-focus:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.cc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.cc-btn-sm { height: 2rem; padding: 0 0.75rem; font-size: 0.8125rem; }
+.cc-btn-primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); font-weight: 600; padding: 0 1rem; }
+.cc-btn-primary:hover:not(:disabled) { background: var(--color-primary-dark); border-color: var(--color-primary-dark); }
+.cc-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 2rem; height: 2rem; border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--color-neutral-500);
+}
+.cc-icon-btn:hover { background: var(--color-muted-bg); color: var(--color-ink); }
+.cc-icon-btn:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+/* Grouped 40px controls: date stepper and the view switch. */
+.cc-group {
+  display: inline-flex; align-items: stretch; height: 2.5rem; overflow: hidden;
+  border: 1px solid var(--color-control-border); border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+}
+.cc-group > * + * { border-left: 1px solid var(--color-warm-border); }
+.cc-group-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; padding: 0 0.875rem;
+  border: 0; background: transparent; color: var(--color-neutral-600); font-size: 0.875rem; font-weight: 500;
+}
+.cc-group-btn:hover { background: var(--color-muted-bg); color: var(--color-ink); }
+.cc-group-btn:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+.cc-group-btn[aria-selected="true"] { background: var(--color-primary-100); color: var(--color-ink); font-weight: 600; }
+.cc-group-btn.cc-group-icon { padding: 0; color: var(--color-ink); }
+.cc-date-input {
+  height: 100%; min-width: 0; padding: 0 0.75rem; border: 0; background: transparent;
+  color: var(--color-ink); font-size: 0.875rem; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.cc-date-input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+
+/* Summary tiles: 2 → 4 columns, one row once the container is wide enough. */
+.cc-tiles-wrap { container-type: inline-size; }
+.cc-tiles { display: grid; gap: 0.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cc-tiles > .cc-tile-total { grid-column: 1 / -1; }
+@container (min-width: 36rem) {
+  .cc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cc-tiles > .cc-tile-total { grid-column: auto; }
+}
+@container (min-width: 62rem) {
+  .cc-tiles { grid-auto-flow: column; grid-template-columns: 1.6fr; grid-auto-columns: minmax(0, 1fr); }
+  .cc-tiles > .cc-tile-total { grid-column: auto; }
+}
+.cc-tile {
+  display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; padding: 0.875rem;
+  text-align: left; color: var(--color-ink);
+  background: var(--color-surface-raised); border: 1px solid var(--color-warm-border);
+  border-radius: var(--radius-container); box-shadow: var(--shadow-card);
+}
+.cc-tile:hover { background: var(--color-muted-bg); }
+.cc-tile:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.cc-tile[aria-pressed="true"] { border-color: var(--color-primary); box-shadow: inset 0 3px 0 var(--color-primary), var(--shadow-card); }
+.cc-tile-total { gap: 0.375rem; padding: 0.875rem 1rem; }
+.cc-tile-label { font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--color-neutral-500); }
+.cc-tile-value { font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cc-tile-total .cc-tile-value { font-size: 1.75rem; line-height: 2.125rem; }
+.cc-tile-foot { font-size: 0.75rem; line-height: 1rem; color: var(--color-neutral-500); }
+.cc-tile-foot[data-tone="warning"] { color: var(--status-warning-fg); font-weight: 500; }
+.cc-tile-foot[data-tone="danger"] { color: var(--status-danger-fg); font-weight: 500; }
+
+/* Bars: 6px, 2px radius. <progress> for completion, span pair for booked. */
+.cc-progress { display: block; appearance: none; width: 100%; height: 0.375rem; border: 0; border-radius: 2px; overflow: hidden; background: var(--meter-track); color: var(--color-success); }
+.cc-progress::-webkit-progress-bar { background: var(--meter-track); border-radius: 2px; }
+.cc-progress::-webkit-progress-value { background: var(--color-success); border-radius: 2px; }
+.cc-progress::-moz-progress-bar { background: var(--color-success); border-radius: 2px; }
+.cc-meter { display: block; flex-shrink: 0; width: 7.5rem; height: 0.375rem; border-radius: 2px; overflow: hidden; background: var(--meter-track); }
+.cc-meter > span { display: block; height: 100%; background: var(--meter-fill); }
+.cc-meter[data-tone="warning"] > span { background: var(--status-warning-fg); }
+.cc-meter[data-tone="danger"] > span { background: var(--status-danger-fg); }
+
+/* Pills: "Needs you" chips, the Full chip and the six status tones. */
+.cc-chip {
+  display: inline-flex; align-items: center; gap: 0.375rem; height: 2rem; padding: 0 0.75rem;
+  border: 1px solid var(--attention-border); border-radius: 999px;
+  background: var(--attention-bg); color: var(--attention-fg); font-size: 0.8125rem; font-weight: 500;
+}
+.cc-chip:is(button):hover { border-color: var(--attention-fg); }
+.cc-chip:is(button):focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.cc-chip[aria-pressed="true"] { border-color: var(--attention-fg); box-shadow: inset 0 0 0 1px var(--attention-fg); }
+.cc-chip-sm { height: 1.375rem; padding: 0 0.5rem; font-size: 0.75rem; }
+.cc-pill {
+  display: inline-flex; align-items: center; gap: 0.375rem; height: 1.375rem; padding: 0 0.5rem; max-width: 100%;
+  border-radius: 999px; font-size: 0.75rem; line-height: 1rem; font-weight: 500; white-space: nowrap;
+  background: var(--status-neutral-bg); color: var(--status-neutral-fg);
+}
+.cc-pill-dot { width: 0.375rem; height: 0.375rem; flex-shrink: 0; border-radius: 999px; background: currentColor; }
+.cc-pill[data-tone="info"] { background: var(--status-info-bg); color: var(--status-info-fg); }
+.cc-pill[data-tone="success"] { background: var(--status-success-bg); color: var(--status-success-fg); }
+.cc-pill[data-tone="warning"] { background: var(--status-warning-bg); color: var(--status-warning-fg); }
+.cc-pill[data-tone="danger"] { background: var(--status-danger-bg); color: var(--status-danger-fg); }
+.cc-pill[data-tone="muted"] { background: var(--status-muted-bg); color: var(--status-muted-fg); }
+/* Reference chips (job ref) on tinted backdrops: white with a hairline. */
+.cc-pill[data-tone="outline"] { background: var(--color-surface-raised); color: var(--color-neutral-700); box-shadow: inset 0 0 0 1px var(--color-warm-border); }
+.cc-missing { color: var(--status-warning-fg); font-weight: 500; }
+
+/* Cards and collapsible panel headers. Inside the workspace card the panels
+   sit flush, divided by a rule, as in the approved mockup. */
+.cc-card, .cc-panel { background: var(--color-surface-raised); border: 1px solid var(--color-warm-border); border-radius: var(--radius-container); box-shadow: var(--shadow-card); }
+.dashboard-theme .cc-card:hover, .dashboard-theme .cc-panel:hover { box-shadow: var(--shadow-card); }
+.cc-workspace[data-view="table"] { padding: 0; }
+.cc-workspace .cc-panel, .dashboard-theme .cc-workspace .cc-panel:hover {
+  margin: 0; border: 0; border-top: 1px solid var(--color-warm-border); border-radius: 0; box-shadow: none; background: transparent;
+}
+.cc-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 1rem; }
+.cc-chevron {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem;
+  border: 1px solid var(--color-control-border); border-radius: var(--radius-control);
+  background: var(--color-surface-raised); color: var(--color-ink);
+}
+.cc-panel-title { font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; color: var(--color-ink); white-space: nowrap; }
+.cc-section-title { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: var(--color-ink); }
+.cc-caption { font-size: 0.8125rem; line-height: 1.125rem; color: var(--color-neutral-500); }
+.cc-workspace:not([data-view="table"]) > * + * { margin-top: 1rem; }
+.cc-workspace[data-view="table"] > .cc-toolbar { padding: 0.75rem 1rem; }
+.cc-workspace[data-view="table"] > .cc-offboard { margin: 0 1rem 0.75rem; }
+.cc-toolbar .dashboard-button { height: 2.5rem; min-height: 2.5rem; padding-inline: 0.875rem; font-size: 0.875rem; border-radius: var(--radius-control); }
+.planner-review-mobile .cc-chip { height: 2.75rem; }
+/* Record panels with 36px boxed values (job detail): lookups match the edit boxes. */
+.cc-dense-fields input.dashboard-control { height: 2.25rem; }
+
+/* Tables: gold band on list tables, neutral header on nested ones; sentence
+   case, 13px headers and 13/18 cells. Beats the dashboard's tracked th rule. */
+.cc-table > tbody > tr > td { font-size: 0.8125rem; line-height: 1.125rem; }
+.dashboard-theme .cc-table > thead > tr > th {
+  font-size: 0.8125rem; line-height: 1.125rem; font-weight: 600; letter-spacing: normal; text-transform: none;
+  color: var(--color-ink); background: var(--table-band-bg); border-bottom: 1px solid var(--table-band-border);
+}
+.dashboard-theme .cc-table-nested > thead > tr > th { font-weight: 500; color: var(--color-neutral-500); background: var(--color-muted-bg); border-bottom-color: var(--color-warm-border); }
+
 
 /* Readable field names; values, placeholders and disabled states keep their roles. */
-.dashboard-theme :is(.field-label, .label-th, label) { color: var(--color-neutral-600); font-weight: 600; }
+.dashboard-theme :is(.field-label, .label-th, label) { color: var(--color-neutral-600); font-weight: 500; }
+.dashboard-theme th:is(.label-th) { font-weight: 600; }
+/* Body-level portals (dialogs, drawers, menus) on dashboard pages sit outside
+   .dashboard-theme; give their labels the same v2 sentence case. Pages without
+   the dashboard shell (/m, login, public) keep the base label styles. */
+body:has(.dashboard-theme) :is(.label-th, .label-eyebrow, .label-section, .crm-caption) { font-size: 12px; line-height: 16px; text-transform: none; letter-spacing: normal; }
+body:has(.dashboard-theme) :is(.field-label, .label-th, label):not(th) { font-weight: 500; }
 .dashboard-theme .signature-stat[data-tone="danger"] .signature-value { color: var(--status-danger-fg); }
 .dashboard-theme .signature-stat[data-tone="warning"] .signature-value { color: var(--status-warning-fg); }
 .dashboard-theme .signature-stat[data-tone="success"] .signature-value { color: var(--status-success-fg); }
@@ -534,7 +707,7 @@ body {
    Use these utility classes to enforce consistency.
    ======================================================================= */
 .crm-heading { font-size: 1.125rem; font-weight: 600; color: var(--color-ink); }       /* text-lg */
-.crm-page-title { font-size: 1.5rem; font-weight: 700; color: var(--color-ink); }      /* text-2xl — page <h1> only */
+.crm-page-title { font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; color: var(--color-ink); } /* 22/28 — page <h1> only */
 .crm-caption {
   font-size: 0.6875rem;
   font-weight: 600;
@@ -563,7 +736,7 @@ body {
   color: var(--gbcr-table-header-text) !important;
   border-bottom: 1px solid var(--gbcr-table-header-border) !important;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: normal;
 }
 
 /* Neutral header for nested sub-grids (detail pages). */
@@ -1005,3 +1178,67 @@ body {
   100% { opacity: 1; transform: scale(1); }
 }
 
+
+/* === Mobile v2 tokens === */
+/* Phone (/m) design system v2: type steps, card/control radius and the soft
+   card shadow the field screens use. Light-only (dark mode never reaches /m).
+   Colours reuse the shared --color-* / --status-* tokens on purpose. */
+@theme {
+  --text-mobile-caption: 0.8125rem;            /* 13px — summaries, field labels, next step */
+  --text-mobile-caption--line-height: 1.125rem;
+  --text-mobile-title: 0.9375rem;              /* 15px — section titles */
+  --text-mobile-title--line-height: 1.375rem;
+  --text-mobile-heading: 1.125rem;             /* 18px — top bar title */
+  --text-mobile-heading--line-height: 1.5rem;
+  --text-mobile-plate: 1.5rem;                 /* 24px — the plate in a visit header */
+  --text-mobile-plate--line-height: 1.875rem;
+  --radius-mobile-card: 0.5rem;                /* 8px — cards, notices */
+  --radius-mobile-control: 0.375rem;           /* 6px — inputs, buttons */
+  --shadow-mobile-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+:root {
+  --mobile-hairline: var(--color-warm-border);
+  --mobile-control-border: var(--color-neutral-300);
+  --mobile-control-height: 3rem;               /* 48px — primary buttons and inputs */
+}
+
+@layer components {
+  /* Flat phone card: no hover glow (there is no hover on a phone). */
+  .mobile-card {
+    background: var(--color-surface-raised);
+    border: 1px solid var(--mobile-hairline);
+    border-radius: var(--radius-mobile-card);
+    box-shadow: var(--shadow-mobile-card);
+  }
+}
+
+/* Fields inside a v2 phone form: 13px sentence-case labels, 48px controls
+   with a 6px radius, a danger border when invalid. Unlayered so it beats the
+   shared control utilities inside this scope only. */
+.mobile-form-v2 .label-th {
+  font-size: var(--text-mobile-caption);
+  line-height: var(--text-mobile-caption--line-height);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--color-neutral-700);
+}
+.mobile-form-v2 :is(.label-section, .label-eyebrow) {
+  font-size: var(--text-mobile-caption);
+  line-height: var(--text-mobile-caption--line-height);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.mobile-form-v2 :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="hidden"]), select) {
+  min-height: var(--mobile-control-height);
+  border-radius: var(--radius-mobile-control);
+}
+.mobile-form-v2 textarea {
+  border-radius: var(--radius-mobile-control);
+}
+.mobile-form-v2 :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+/* === end mobile v2 === */

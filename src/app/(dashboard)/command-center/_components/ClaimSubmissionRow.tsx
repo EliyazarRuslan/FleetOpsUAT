@@ -3,13 +3,14 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import type { ClaimDelta, ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
 import { fmtDateTime } from '@/lib/format/date';
+import { fmtSgd } from '../_lib/plannerDisplay';
 
 function fmtAt(iso: string | null): string {
   return fmtDateTime(iso, '—');
 }
 
 function fmtMoney(n: number | null): string {
-  return n == null ? '—' : `$${n.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return n == null ? '—' : fmtSgd(n);
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
@@ -27,8 +28,8 @@ function chainTitle(s: ClaimSubmission): string {
 function ClaimCell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <span className="block text-xs font-semibold text-neutral-400">{label}</span>
-      <span className="text-xs text-neutral-700 tabular-nums">{children}</span>
+      <span className="block text-xs font-medium leading-4 text-neutral-500">{label}</span>
+      <span className="text-sm tabular-nums text-ink">{children}</span>
     </div>
   );
 }
@@ -121,13 +122,13 @@ export default function ClaimSubmissionRow({ s, canAmend, onAmend }: {
     <div className="px-3 py-2">
       <ClaimHeader s={s} />
       <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
-        <ClaimCell label="No. of Detail ($2)">{s.numDetails ?? '—'}</ClaimCell>
-        <ClaimCell label="Major Job Claim">
+        <ClaimCell label="No. of details ($2)">{s.numDetails ?? '—'}</ClaimCell>
+        <ClaimCell label="Major job claim">
           {s.majorClaimTier
             ? `${s.majorClaimTier}${s.majorClaimAmount != null ? ` · ${fmtMoney(s.majorClaimAmount)}` : ''}`
             : '—'}
         </ClaimCell>
-        <ClaimCell label="Total Trip Allowance">{fmtMoney(s.tripAllowanceTotal)}</ClaimCell>
+        <ClaimCell label="Total trip allowance">{fmtMoney(s.tripAllowanceTotal)}</ClaimCell>
         <ClaimCell label="Overtime">{fmtOvertime(s)}</ClaimCell>
       </div>
       <ClaimReportList reports={s.reports} canAmend={canAmend} onAmend={onAmend} />

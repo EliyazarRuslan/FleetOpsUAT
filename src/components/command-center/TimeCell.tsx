@@ -46,7 +46,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
-          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs tabular-nums text-neutral-500'
+          ? 'flex min-h-9 w-full cursor-not-allowed items-center rounded-md border border-[var(--color-control-border)] bg-neutral-100 px-3 py-1.5 text-sm tabular-nums text-neutral-500'
           : 'inline-block cursor-not-allowed rounded px-1 text-xs tabular-nums text-neutral-500'}
       >
         {value || <MissingValue />}
@@ -60,7 +60,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         type="button"
         aria-label={editFieldLabel(field)}
         className={variant === 'box'
-          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs tabular-nums hover:border-ink'
+          ? 'interactive flex min-h-9 w-full cursor-pointer items-center rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-1.5 text-left text-sm tabular-nums hover:border-ink'
           : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
         onClick={() => setEditing(true)}
         title="Click to pick a time"

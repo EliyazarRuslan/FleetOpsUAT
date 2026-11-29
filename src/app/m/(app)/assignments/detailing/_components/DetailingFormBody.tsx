@@ -68,7 +68,7 @@ export default function DetailingFormBody(p: DetailingFormBodyProps) {
     status: p.sections[id].status,
   }));
   return (
-    <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-3 px-4 py-4">
+    <div className="mobile-form-v2 mx-auto flex max-w-lg md:max-w-none flex-col gap-2.5 px-4 pt-3 pb-4">
       <DetailingVisitHeader {...p.header} />
       <FormNotices {...p.notices} />
       {p.departResult}

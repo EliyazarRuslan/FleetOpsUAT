@@ -294,9 +294,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   };
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {rows.map((r, i) => (
-        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-warning-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-success-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
+        <div key={i} className={`flex flex-wrap items-center gap-2 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-warning-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-success-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
           <Combobox
             id={`ws-${jobId}-${i}`}
             aria-label={`Workshop ${i + 1}`}
@@ -319,7 +319,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             value={r.scope}
             onChange={(v) => pick(i, 'scope', v)}
             disabled={!canEditScopes}
-            className="min-w-0 flex-1"
+            className="min-w-32 flex-1"
           />
           <button
             type="button"
@@ -331,7 +331,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             disabled={!canEditScopes}
             title={canEditScopes ? 'Remove this workshop entry' : 'Not permitted for your role'}
             aria-label={`Remove workshop entry ${i + 1}`}
-            className="interactive mt-1 shrink-0 rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-400"
+            className="interactive shrink-0 rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-400"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -343,7 +343,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               // reassigns. A completed visit wears the success wash instead, so
               // the CCR chip reads done alongside its green row.
               <span
-                className={`inline-flex h-8 w-28 shrink-0 items-stretch overflow-hidden rounded-md ${r.completed ? 'bg-[var(--status-success-bg)]' : 'bg-[var(--color-primary)]/20'}`}
+                className={`inline-flex h-8 min-w-28 max-w-40 shrink-0 items-stretch overflow-hidden rounded-md ${r.completed ? 'bg-[var(--status-success-bg)]' : 'bg-[var(--color-primary-100)]'}`}
               >
                 <button
                   type="button"
@@ -361,7 +361,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
-                  className="interactive min-w-0 flex-1 truncate px-1 text-xs font-semibold text-ink hover:bg-[var(--color-primary)]/35"
+                  className="interactive min-w-0 flex-1 truncate pl-1 pr-2.5 text-left text-sm font-semibold text-ink hover:bg-[var(--color-primary)]/35"
                 >
                   {r.ccr.trim()}
                 </button>
@@ -372,9 +372,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-xs font-semibold text-neutral-400"
+                className="inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-400"
               >
-                {assignLabel}
+                Assign to {assignLabel}
               </button>
             ) : (
               <button
@@ -382,9 +382,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 onClick={() => onSendJob(r, i)}
                 title={`Assign this workshop job to a ${assignLabel}`}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel}`}
-                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-xs font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)]"
+                className="interactive inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-inverse px-2.5 text-sm font-semibold text-on-inverse hover:bg-inverse-hover"
               >
-                {assignLabel}
+                Assign to {assignLabel}
               </button>
             )
           )}
@@ -392,11 +392,11 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             <button
               type="button"
               onClick={() => handleReadyToReturn(r)}
-              title="Ready to Return — vehicle ready, send the collect-back job to a CCR"
+              title="Ready to return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
-              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--status-success-bg)] px-2.5 text-xs font-semibold text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_80%,var(--status-success-fg))]"
+              className="interactive inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
             >
-              RTR
+              Ready to return
             </button>
           )}
           {(r.workshop.trim() || r.scope.trim()) && (() => {
@@ -406,7 +406,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             const canToggle = Boolean(r.unsuccessful || r.ccr?.trim());
             return (
               <label
-                className={`flex h-8 shrink-0 select-none items-center gap-1 text-xs font-semibold ${canToggle ? 'cursor-pointer text-neutral-500' : 'cursor-not-allowed text-neutral-300'}`}
+                className={`flex h-8 shrink-0 select-none items-center gap-1.5 px-1 text-sm font-normal ${canToggle ? 'cursor-pointer text-neutral-700' : 'cursor-not-allowed text-neutral-400'}`}
                 title={canToggle ? "CCR won't proceed with this job — vehicle needs to be returned" : 'Assign a CCR first — a job without an assignee cannot fail'}
               >
                 <input
@@ -420,7 +420,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                     else setPending({ type: 'fail', index: i });
                   }}
                   aria-label={`Mark workshop entry ${i + 1} failed`}
-                  className="size-3.5 accent-[var(--color-primary)] disabled:cursor-not-allowed"
+                  className="size-4 accent-[var(--status-danger-fg)] disabled:cursor-not-allowed"
                 />
                 Failed
               </label>
@@ -433,9 +433,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         onClick={addRow}
         disabled={rows.length >= MAX_PAIRS || !canEditScopes}
         title={canEditScopes ? undefined : 'Not permitted for your role'}
-        className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink disabled:opacity-40"
+        className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-neutral-700 hover:border-ink hover:text-ink disabled:opacity-40"
       >
-        <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+        <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
         </svg>
         Add workshop

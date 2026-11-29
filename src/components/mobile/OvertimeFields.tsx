@@ -50,7 +50,7 @@ export default function OvertimeFields({
         <div className="grid grid-cols-2 gap-3">
           <Input
             id="overtimeStart"
-            label="Overtime Start Time"
+            label="Overtime start time"
             inputSize="lg"
             type="time"
             value={start}
@@ -59,7 +59,7 @@ export default function OvertimeFields({
           />
           <Input
             id="overtimeEnd"
-            label="Overtime End Time"
+            label="Overtime end time"
             inputSize="lg"
             type="time"
             value={end}
@@ -71,7 +71,7 @@ export default function OvertimeFields({
             midnight, so the calculation adds a day. */}
         <Input
           id="overtimeHours"
-          label="No of Hours"
+          label="No. of hours"
           inputSize="lg"
           value={hours}
           readOnly
@@ -83,7 +83,7 @@ export default function OvertimeFields({
 
         <Input
           id="overtimeReason"
-          label="Overtime Reason"
+          label="Overtime reason"
           inputSize="lg"
           value={reason}
           maxLength={OVERTIME_REASON_MAX}

@@ -145,7 +145,7 @@ export default function VehicleExpensesSection({
               </div>
 
               <Input
-                label="Amount ($)"
+                label="Amount (SGD)"
                 inputSize="lg"
                 type="number"
                 inputMode="decimal"
@@ -161,14 +161,14 @@ export default function VehicleExpensesSection({
             <div className="mt-3 grid grid-cols-2 gap-3">
               <YesNo
                 id={`expense-billable-${i}`}
-                label="Billable to Customer"
+                label="Billable to customer"
                 value={row.billable}
                 onChange={(v) => onRowChange(i, { billable: v })}
                 disabled={locked}
               />
               <YesNo
                 id={`expense-ccrclaim-${i}`}
-                label="CCR Claim"
+                label="CCR claim"
                 value={row.ccrClaim}
                 onChange={(v) => onRowChange(i, { ccrClaim: v })}
                 disabled={locked}
@@ -196,7 +196,7 @@ export default function VehicleExpensesSection({
                 )}
                 {!locked && (
                   <MobilePhotoPicker
-                    label="Receipt Photos"
+                    label="Receipt photos"
                     value={pickedPhotos[i] ?? []}
                     onChange={(photos) => onRowPhotosChange(i, photos)}
                     disabled={busy}

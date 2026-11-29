@@ -24,10 +24,16 @@ interface RowActionsProps {
   items?: RowAction[];
   /** Names the row for screen readers, e.g. "Actions for SNC8690Z". */
   ariaLabel: string;
+  /** 'row' (default) = 28px table controls; 'toolbar' = 36px, for a record header's command bar. */
+  size?: 'row' | 'toolbar';
 }
 
 const MENU_WIDTH = 200;
-const BUTTON = 'inline-flex h-7 items-center whitespace-nowrap rounded-md border border-neutral-200 bg-surface-raised text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON = 'inline-flex items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50';
+const SIZE = {
+  row: { base: 'h-7 text-xs', kebab: 'w-7' },
+  toolbar: { base: 'h-9 text-sm text-neutral-700', kebab: 'w-9' },
+} as const;
 
 function KebabIcon() {
   return (
@@ -91,7 +97,8 @@ function MenuItem({ action, onPick }: { action: RowAction; onPick: (a: RowAction
  * with the rest. The menu is portaled so sticky/overflow table cells can't
  * clip it; it closes on Escape, outside click, scroll and selection.
  */
-export default function RowActions({ primary, items = [], ariaLabel }: RowActionsProps) {
+export default function RowActions({ primary, items = [], ariaLabel, size = 'row' }: RowActionsProps) {
+  const sz = SIZE[size];
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -121,7 +128,7 @@ export default function RowActions({ primary, items = [], ariaLabel }: RowAction
   return (
     <div className="inline-flex items-center gap-1.5">
       {primary && (
-        <button type="button" onClick={primary.onClick} disabled={primary.disabled} aria-label={primary.ariaLabel} className={cn(BUTTON, 'px-2.5')}>
+        <button type="button" onClick={primary.onClick} disabled={primary.disabled} aria-label={primary.ariaLabel} className={cn(BUTTON, sz.base, 'px-2.5')}>
           {primary.label}
         </button>
       )}
@@ -134,7 +141,7 @@ export default function RowActions({ primary, items = [], ariaLabel }: RowAction
           aria-label={ariaLabel}
           onClick={() => setOpen((o) => !o)}
           onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}
-          className={cn(BUTTON, 'w-7 justify-center')}
+          className={cn(BUTTON, sz.base, sz.kebab, 'justify-center')}
         >
           <KebabIcon />
         </button>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { formatKm, MILEAGE_MAX } from '@/lib/mileage';
+import { fmtIsoDate } from '@/lib/sgTime';
 
 const MAX_DIGITS = String(MILEAGE_MAX).length;
 
@@ -107,7 +108,7 @@ export function ReadingContext({
 }) {
   return (
     <dl className="grid grid-cols-2 gap-3">
-      <Tile label="Last servicing" km={lastServiceKm} sub={lastServiceDate} />
+      <Tile label="Last servicing" km={lastServiceKm} sub={lastServiceDate ? fmtIsoDate(lastServiceDate) : null} />
       <Tile label={previousLabel} km={previousKm} />
     </dl>
   );
