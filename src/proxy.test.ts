@@ -233,3 +233,11 @@ describe('proxy — costing feed machine route', () => {
     expect((await proxy(head)).status).toBe(401);
   });
 });
+
+describe('proxy — real-user speed beacon', () => {
+  it('admits /api/vitals without a session (phones and vendors have no cookie)', async () => {
+    const res = await proxy(new NextRequest('http://10.88.0.69:4010/api/vitals', { method: 'POST', body: '{}' }));
+    expect(res.status).not.toBe(401);
+    expect(res.headers.get('location')).toBeNull();
+  });
+});

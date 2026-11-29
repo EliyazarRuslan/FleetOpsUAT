@@ -17,6 +17,10 @@ const PUBLIC_PATHS = new Set([
   '/api/auth/sso/callback',
   '/design-preview',
   '/design-preview/ui',
+  // Real-user speed beacon: phone/vendor pages have no session cookie and
+  // sendBeacon cannot send a bearer header. Validated, size-capped,
+  // rate-limited, log-only (src/app/api/vitals/route.ts).
+  '/api/vitals',
 ]);
 
 // Belt-and-braces role enforcement for the two system surfaces that are

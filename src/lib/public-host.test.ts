@@ -64,6 +64,7 @@ describe('isPublicMobileHost', () => {
 
 describe('publicHostDecision', () => {
   const allow = [
+    '/api/vitals',
     '/m',
     '/m/assignments',
     '/m/login',
