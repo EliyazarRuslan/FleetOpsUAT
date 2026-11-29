@@ -15,6 +15,15 @@ beforeEach(() => {
   vi.stubEnv('MAIL_FROM', 'bot@example.com');
 });
 
+describe('mailer transport', () => {
+  it('bounds connect, greeting and socket waits so a dead relay cannot hang a request', async () => {
+    const nodemailer = (await import('nodemailer')).default;
+    await sendMail({ to: 'a@x.com', subject: 's', text: 't' });
+    const opts = vi.mocked(nodemailer.createTransport).mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(opts).toMatchObject({ connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000 });
+  });
+});
+
 describe('mailer attachments', () => {
   it('passes attachments to nodemailer as Buffers', async () => {
     const pdf = new Uint8Array([37, 80, 68, 70]);

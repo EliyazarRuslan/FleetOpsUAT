@@ -5,6 +5,7 @@ import { signToken, setTokenCookie, hashPassword } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { resolveSsoCallbackRedirect } from '@/lib/sso-redirect';
+import { fetchWithTimeout } from '@/server/http/fetchWithTimeout';
 import type { Role } from '@/types/auth';
 import { parseRolesCsv } from '@/types/auth';
 
@@ -109,9 +110,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const tokenRes = await fetch(
+    const tokenRes = await fetchWithTimeout(
       `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`,
       {
+        timeoutMs: 10_000,
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -139,7 +141,9 @@ export async function GET(request: NextRequest) {
 
     if (tokens.access_token) {
       try {
-        const graphRes = await fetch('https://graph.microsoft.com/v1.0/me', {
+        const graphRes = await fetchWithTimeout('https://graph.microsoft.com/v1.0/me', {
+          // Short: on timeout we fall back to the ID token below.
+          timeoutMs: 5_000,
           headers: { Authorization: `Bearer ${tokens.access_token}` },
           // Per-user identity lookup, must not be cached server-side.
           cache: 'no-store',

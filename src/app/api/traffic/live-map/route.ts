@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
+import { fetchWithTimeout } from '@/server/http/fetchWithTimeout';
 import { fetchDataGovCameras } from '@/server/traffic/dataGovCameras';
 import { TRAFFIC_VIEW_ROLES } from '../access';
 
@@ -64,10 +65,12 @@ function getKey(): string | null {
 async function lta<T>(path: string): Promise<T> {
   const key = getKey();
   if (!key) throw new Error('LTA_DATAMALL_KEY not configured');
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetchWithTimeout(`${BASE}${path}`, {
     headers: { AccountKey: key, accept: 'application/json' },
     // Avoid Next's fetch cache — we cache in-process with TTLs above.
     cache: 'no-store',
+    // Speed bands is a large payload; a slow DataMall must not hang the map.
+    timeoutMs: 10_000,
   });
   if (!res.ok) throw new Error(`LTA ${path} ${res.status}`);
   return (await res.json()) as T;
