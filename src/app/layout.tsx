@@ -5,6 +5,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import './csp-static.css';
 import { CspStyleProvider } from '@/components/security/CspStyleProvider';
+import { WebVitals } from '@/components/perf/WebVitals';
 
 import { TENANT } from '@/lib/tenant';
 // Shared desktop/mobile typography: Inter Tight, with JetBrains Mono for
@@ -51,6 +52,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        <WebVitals />
         <CspStyleProvider nonce={nonce}>{children}</CspStyleProvider>
       </body>
     </html>

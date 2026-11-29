@@ -32,6 +32,7 @@ const EXACT_ALLOW = new Set([
   '/api/auth/sso/callback',
   '/api/fleet/vehicle-lookup',
   '/api/lta-inspections',
+  '/api/vitals', // real-user speed beacon from /m and /v pages (log-only)
   '/sw.js',
   '/sw-replay.js',
   '/manifest.webmanifest',
