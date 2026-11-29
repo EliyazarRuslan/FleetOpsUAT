@@ -22,6 +22,9 @@ interface SectionProps {
    * cannot reach the pool APIs — the plate stays manually editable.
    */
   onPickReplacement?: () => void;
+  /** The typed replacement plate's model from the fleet lookup (mobile runner
+   *  form), shown under the plate. Display only — the report has no field for it. */
+  replacementModel?: string | null;
 }
 
 /**
@@ -29,7 +32,15 @@ interface SectionProps {
  * field-for-field: activation metadata, caller details, narrative, and the
  * tri-valued replacement-needed question.
  */
-export default function BreakdownSection({ state, errors, rules, onChange, disabled, onPickReplacement }: SectionProps) {
+export default function BreakdownSection({
+  state,
+  errors,
+  rules,
+  onChange,
+  disabled,
+  onPickReplacement,
+  replacementModel,
+}: SectionProps) {
   const req = (key: keyof BreakdownFormState) => breakdownFieldRequired(rules, key);
   return (
     <div className="flex flex-col gap-3">
@@ -189,6 +200,11 @@ export default function BreakdownSection({ state, errors, rules, onChange, disab
               </button>
             )}
           </div>
+          {replacementModel && (
+            <p className="mt-1 text-sm text-charcoal" aria-live="polite">
+              Model: <span className="font-semibold">{replacementModel}</span>
+            </p>
+          )}
           <p className="mt-1 text-xs text-neutral-400">
             Optional — leave blank if the replacement will be arranged later.
           </p>

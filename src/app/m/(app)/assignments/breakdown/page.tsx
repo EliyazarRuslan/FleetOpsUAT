@@ -12,6 +12,10 @@ import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import { useBreakdownCard } from './useBreakdownCard';
 import { useBreakdownReport } from './useBreakdownReport';
 import { useFormRules } from '@/lib/mobile/useFormRules';
+import { useOnline } from '@/lib/mobile/useOnline';
+import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
+import { useFleetPlates } from '../../recoveries/new/_components/useFleetPlates';
+import { useBreakdownAutofill } from './_lib/useBreakdownAutofill';
 import { isFormLocked } from './formLock';
 import { BreakdownActionBar, BreakdownHeader, BreakdownSection, FormTopNotices } from './_components/FormChrome';
 import { breakdownRequiredHint, deriveBreakdownSections } from './_lib/breakdownSections';
@@ -41,11 +45,11 @@ import {
  *   3. With the returned report `id`, upload any picked photos.
  *   4. Navigate back to the assignments list.
  *
- * NOTE: the native form runs a debounced live vehicle lookup against
- * `/api/fleet/vehicle-lookup` to auto-fill model/company/CCE. There is no
- * equivalent mobile API endpoint, so the live lookup is intentionally omitted
- * here — we prefill from the assignment card and leave fields editable, except
- * the customer identity (Caller Name / Caller Phone) which is read-only.
+ * Fields prefill from the assignment card and stay editable, except the
+ * customer identity (Caller Name / Caller Phone) which is read-only. Typing a
+ * Vehicle Number also runs the debounced fleet lookup the New Recovery Job
+ * form uses (`useBreakdownAutofill`): it fills an untouched Model, Company and
+ * Workshop, and shows the Replacement Vehicle's model under its plate.
  */
 
 /** Overtime field key → the BreakdownFormState key it writes. */
@@ -87,6 +91,16 @@ export default function BreakdownFormPage() {
   // the case an offline replay hits). See isFormLocked for the full rule.
   const [serverLocked, setServerLocked] = useState(false);
   const locked = isFormLocked(serverLocked, cardState);
+
+  const online = useOnline();
+  const workshops = useWorkshopList();
+  const { lookup: lookupFleetPlate } = useFleetPlates();
+  const replacementModel = useBreakdownAutofill(state, setState, {
+    online,
+    lookupPlate: lookupFleetPlate,
+    workshops,
+    locked,
+  });
 
   // Passive location sharing while the breakdown form is open (no Start
   // button here — stream for the page's lifetime; silently no-ops if denied).
@@ -207,7 +221,14 @@ export default function BreakdownFormPage() {
 
         <BreakdownSection id="incident" view={sections.incident}>
           <div className="flex flex-col gap-3">
-            <BreakdownFields state={state} errors={errors} rules={formRules} onChange={handleChange} disabled={inputsDisabled} />
+            <BreakdownFields
+              state={state}
+              errors={errors}
+              rules={formRules}
+              onChange={handleChange}
+              disabled={inputsDisabled}
+              replacementModel={replacementModel}
+            />
           </div>
         </BreakdownSection>
 
