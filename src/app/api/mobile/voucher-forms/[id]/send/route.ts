@@ -10,7 +10,8 @@ import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import { formRetiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { sendVoucherCopy } from '@/server/vehicleVoucherForms/sendCopy';
-import { draftPdfIsBehind, isIssuedPdfOf, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
+import { isIssuedPdfOf, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
+import { draftPdfIsStale } from '@/server/vehicleVoucherForms/issue';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/send — email the customer a copy of the
@@ -56,9 +57,10 @@ export async function POST(
     if (form.status === 'VOID' || !isIssuedPdfOf(form.id, pdfUrl)) {
       return fail('Sign a stage first', 409, 'NOT_SIGNED');
     }
-    // A draft's PDF must be the one issued for the signatures it holds now —
-    // else the email would describe stages the attachment shows as pending.
-    if (draftPdfIsBehind(form)) return fail(PDF_OUT_OF_DATE.message, 409, PDF_OUT_OF_DATE.code);
+    // A draft's PDF must be the one issued for the signatures and job photos
+    // it holds now — else the email would describe stages the attachment
+    // shows as pending, or leave out photos taken since.
+    if (await draftPdfIsStale(form)) return fail(PDF_OUT_OF_DATE.message, 409, PDF_OUT_OF_DATE.code);
     const template = voucherTemplateOf(findTemplate(form.voucherType), form);
     if (!template) return formRetiredResponse();
 

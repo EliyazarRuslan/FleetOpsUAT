@@ -68,7 +68,7 @@ beforeEach(() => {
   m.findTemplate.mockReturnValue(TEMPLATE);
   m.checkRateLimit.mockResolvedValue({ allowed: true });
   m.loadVoucherPdfConditions.mockResolvedValue({ conditions: 'x' });
-  m.jobPhotosFor.mockResolvedValue(['/uploads/a.jpg']);
+  m.jobPhotosFor.mockResolvedValue([{ url: '/uploads/a.jpg', caption: 'CUSTOMER VEHICLE 1' }]);
   m.jobDashboardPhotosFor.mockResolvedValue([{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }]);
   m.mismatches.mockReturnValue([]);
   m.verifyingSignatureLoader.mockReturnValue({ loader: vi.fn(), mismatches: m.mismatches });
@@ -87,7 +87,10 @@ describe('GET /api/mobile/voucher-forms/[id]/preview', () => {
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.7 draft');
     expect(optionsOfRender()).toEqual({
       watermark: 'DRAFT — NOT SIGNED',
-      labelledPhotos: [{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }],
+      labelledPhotos: [
+        { url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' },
+        { url: '/uploads/a.jpg', caption: 'CUSTOMER VEHICLE 1' },
+      ],
     });
     expect(optionsOfRender()).not.toHaveProperty('pendingSections');
   });

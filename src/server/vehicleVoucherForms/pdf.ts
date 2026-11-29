@@ -807,7 +807,7 @@ async function renderSection(
 /* ── Job photos ────────────────────────────────────────────────────────── */
 
 /** Photos past this are summarised as "+N more" — a voucher is not an album. */
-const MAX_JOB_PHOTOS = 12;
+const MAX_JOB_PHOTOS = 18;
 const PHOTO_COLS = 3;
 const PHOTO_GAP = 10;
 const PHOTO_CELL_W = (CONTENT_W - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS;
@@ -836,18 +836,25 @@ function photoQueue(labelled: readonly LabelledPdfPhoto[], jobUrls: readonly str
 }
 
 /**
- * Load and embed the job's photos in parallel, before any layout runs — the
- * layout pass is sequential (shared cursor and page state), so every byte of
- * I/O has to be settled here. Unloadable or non-image URLs simply drop out.
+ * Load and embed the job's photos before any layout runs — the layout pass is
+ * sequential (shared cursor and page state), so every byte of I/O has to be
+ * settled here. Each photo is re-encoded to a ≤1280px JPEG first (as the
+ * condition photos are), so a WebP or other sharp-readable upload prints
+ * instead of being dropped, and a full-size photo doesn't bloat the PDF.
+ * Unloadable or undecodable URLs simply drop out.
  */
 async function embedJobPhotos(
   doc: PDFDocument,
   photos: readonly LabelledPdfPhoto[],
   loadImage: VoucherImageLoader,
 ): Promise<JobPhoto[]> {
+  const loaded = await loadPdfPhotos(
+    photos.map((photo) => photo.url),
+    loadImage,
+  );
   const settled = await Promise.all(
-    photos.map(async ({ url, caption }) => {
-      const bytes = await loadImage(url).catch(() => null);
+    photos.map(async ({ caption }, i) => {
+      const bytes = loaded[i]?.[1] ?? null;
       if (!bytes) return null;
       const image = await embedImage(doc, bytes, caption.toLowerCase());
       return image === null ? null : { image, caption };

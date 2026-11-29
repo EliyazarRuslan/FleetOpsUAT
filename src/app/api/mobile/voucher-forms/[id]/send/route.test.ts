@@ -39,6 +39,7 @@ vi.mock('@/lib/db', () => {
 
 import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { issueFileName } from '@/server/vehicleVoucherForms/issue';
+import { voucherPhotoKey } from '@/server/vehicleVoucherForms/jobPhotos';
 import { POST } from './route';
 
 const PDF_URL = '/uploads/voucher-forms/42/0f8fad5b-d9cb-469f-a165-70867728950e.pdf';
@@ -125,7 +126,8 @@ describe('POST voucher send', () => {
 
   const OPEN = { slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig/a.png', signedAt: '2026-11-17T09:00:00.000Z' };
   const CLOSE = { slotKey: 'close-hirer', name: 'Tan', url: '/uploads/sig/b.png', signedAt: '2026-11-18T09:00:00.000Z' };
-  const OPEN_PDF = `/uploads/voucher-forms/42/${issueFileName(42, [OPEN])}`;
+  // The job has no photos here (the DB mock answers no rows).
+  const OPEN_PDF = `/uploads/voucher-forms/42/${issueFileName(42, [OPEN], { photoKey: voucherPhotoKey([]) })}`;
 
   it('a DRAFT with one signed stage sends its interim PDF, worded as in progress', async () => {
     const draft = { ...FORM, voucherType: 'rental-st-passenger', status: 'DRAFT', signatures: [OPEN], pdfUrl: OPEN_PDF };
@@ -147,7 +149,7 @@ describe('POST voucher send', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({
       success: false, code: 'PDF_OUT_OF_DATE',
-      error: 'This voucher has a newer signature. Open it again to refresh the PDF, then send.',
+      error: 'This voucher has changed since its PDF was made. Open it again to refresh the PDF, then send.',
     });
     expect(m.resolveServedBytes).not.toHaveBeenCalled();
     expect(m.checkRateLimit).not.toHaveBeenCalled();

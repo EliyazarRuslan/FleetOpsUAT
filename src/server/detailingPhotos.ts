@@ -51,6 +51,36 @@ export async function getDetailingJobPhotoUrls(jobId: string): Promise<string[]>
   return parsePhotoUrls(result.recordset[0]?.photo_urls);
 }
 
+/** Where a job's photos live: the job-level list, the tagged checklist groups
+ *  (e.g. Replacement Vehicle) and every visit's own photos (Customer's Vehicle). */
+export interface DetailingJobPhotoSources {
+  photoUrls: string[];
+  checklist: ChecklistPhotos;
+  /** Every visit pair's photos, in visit order. */
+  visitPhotos: string[];
+}
+
+/**
+ * Read all three photo columns of one job. Mobile writes each photo to
+ * photo_urls AND its group, but older or partial rows may hold a photo in
+ * only one place — readers that must show every photo union the three.
+ */
+export async function getDetailingJobPhotoSources(jobId: string): Promise<DetailingJobPhotoSources> {
+  const pool = await getReadPool();
+  const result = await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .query<{ photo_urls: string | null; checklist_photos: string | null; workshop_scopes: string | null }>(
+      'SELECT photo_urls, checklist_photos, workshop_scopes FROM fc_detailing_jobs WHERE id = @id',
+    );
+  const row = result.recordset[0];
+  return {
+    photoUrls: parsePhotoUrls(row?.photo_urls),
+    checklist: parseChecklistPhotos(row?.checklist_photos),
+    visitPhotos: normalizeWorkshopScopes(row?.workshop_scopes ?? null).flatMap((pair) => pair.photos ?? []),
+  };
+}
+
 /**
  * Merge `newUrls` into fc_detailing_jobs.photo_urls for the given job:
  * read the current JSON array, append, dedupe (order-preserving), write back.

@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   existing: vi.fn(),
   attach: vi.fn(),
   readings: vi.fn(),
+  photoSources: vi.fn(),
 }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
@@ -27,7 +28,7 @@ vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: m.render 
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.bytes }));
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: m.attach }));
 vi.mock('@/server/sharepoint/store', () => ({ putUpload: m.put, readUploadByAppUrl: m.existing }));
-vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoUrls: vi.fn(async () => []) }));
+vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoSources: m.photoSources }));
 vi.mock('@/server/vehicleReadings/store', () => ({ listReadings: m.readings }));
 vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})) }));
 vi.mock('@/server/vehicleVoucherForms/jobLocation', () => ({ jobLocationFor: vi.fn(async () => 'Blk 1 Toa Payoh') }));
@@ -37,6 +38,11 @@ vi.mock('@/server/vehicleVoucherForms/stageSignGate', () => ({ stagesMissingRead
 import { createHash } from 'node:crypto';
 import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { issueFileName } from '@/server/vehicleVoucherForms/issue';
+import { voucherPhotoKey } from '@/server/vehicleVoucherForms/jobPhotos';
+
+const NO_PHOTOS = { photoUrls: [], checklist: { front: [], back: [], obu: [], replacement: [] }, visitPhotos: [] };
+/** An interim PDF's name: its signatures plus the photos it printed (none here). */
+const interimName = (sigs: Parameters<typeof issueFileName>[1]) => issueFileName(7, sigs, { photoKey: voucherPhotoKey([]) });
 import { POST } from './route';
 
 const form = { id: 7, status: 'DRAFT', voucherType: 't', jobId: null, vehicleNumber: 'SNB1', signatures: [], pdfUrl: null };
@@ -52,6 +58,7 @@ beforeEach(() => {
   m.finalize.mockResolvedValue({ ...form, status: 'SIGNED' });
   m.missingReadings.mockResolvedValue([]);
   m.readings.mockResolvedValue([]);
+  m.photoSources.mockResolvedValue(NO_PHOTOS);
   m.put.mockImplementation(async (a: { relativeKey: string }) => ({ appUrl: `/uploads/${a.relativeKey}` }));
   m.existing.mockResolvedValue(null);
   m.setInterim.mockImplementation(async (_id: number, pdfUrl: string) => ({ ...form, pdfUrl }));
@@ -169,7 +176,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
   const OPEN = sig('open-hirer', '2026-11-17T09:00:00.000Z');
   const CLOSE = sig('close-hirer', '2026-11-18T09:00:00.000Z');
   const rental = { ...form, voucherType: 'rental-st-passenger', jobId: 'job-1', signatures: [OPEN] };
-  const openUrl = `/uploads/voucher-forms/7/${issueFileName(7, [OPEN])}`;
+  const openUrl = `/uploads/voucher-forms/7/${interimName([OPEN])}`;
   // The final PDF is named apart from an interim one of the same signatures.
   const bothUrl = `/uploads/voucher-forms/7/${issueFileName(7, [OPEN, CLOSE], { final: true })}`;
   const send = (body: unknown) => POST(
@@ -250,7 +257,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(json.data.voucher.status).toBe('DRAFT');
     expect(m.render.mock.calls[0][5]).toEqual({ pendingSections: new Set(['close']), labelledPhotos: [] });
     expect(m.put).toHaveBeenCalledTimes(1);
-    expect(m.put.mock.calls[0][0]).toMatchObject({ relativeKey: `voucher-forms/7/${issueFileName(7, [OPEN])}`, category: 'voucher-forms' });
+    expect(m.put.mock.calls[0][0]).toMatchObject({ relativeKey: `voucher-forms/7/${interimName([OPEN])}`, category: 'voucher-forms' });
     expect(m.setInterim).toHaveBeenCalledWith(7, openUrl, JSON.stringify([OPEN]));
     expect(m.finalize).not.toHaveBeenCalled();
   });
@@ -264,6 +271,37 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(m.put).not.toHaveBeenCalled();
     expect(m.setInterim).not.toHaveBeenCalled();
     expect(m.finalize).not.toHaveBeenCalled();
+  });
+
+  it('photos taken after the stage was signed: the draft re-renders under a new name with them, captioned by group', async () => {
+    as({ ...rental, pdfUrl: openUrl });
+    m.photoSources.mockResolvedValue({
+      ...NO_PHOTOS,
+      photoUrls: ['/uploads/c1.jpg', '/uploads/r1.jpg', '/uploads/voucher-forms/7/old.pdf'],
+      visitPhotos: ['/uploads/c1.jpg', '/uploads/c2.jpg'],
+      checklist: { ...NO_PHOTOS.checklist, replacement: ['/uploads/r1.jpg'] },
+    });
+    const res = await call();
+    expect(res.status).toBe(200);
+    const { pdfUrl } = (await res.json()).data;
+    expect(pdfUrl).not.toBe(openUrl);
+    // Same signatures — only the photo part of the name moved.
+    expect(pdfUrl.slice(0, -12)).toBe(openUrl.slice(0, -12));
+    expect(m.render).toHaveBeenCalledTimes(1);
+    expect(m.render.mock.calls[0][5].labelledPhotos).toEqual([
+      { url: '/uploads/c1.jpg', caption: 'CUSTOMER VEHICLE 1' },
+      { url: '/uploads/c2.jpg', caption: 'CUSTOMER VEHICLE 2' },
+      { url: '/uploads/r1.jpg', caption: 'REPLACEMENT VEHICLE 1' },
+    ]);
+    expect(m.setInterim).toHaveBeenCalledWith(7, pdfUrl, JSON.stringify([OPEN]));
+  });
+
+  it('the voucher’s own PDF landing on the job does not count as a new photo (no re-render loop)', async () => {
+    as({ ...rental, pdfUrl: openUrl });
+    m.photoSources.mockResolvedValue({ ...NO_PHOTOS, photoUrls: [openUrl] });
+    const res = await call();
+    expect((await res.json()).data.pdfUrl).toBe(openUrl);
+    expect(m.render).not.toHaveBeenCalled();
   });
 
   it('two issues of the same signatures racing past pdf_url: one upload, the same url for both', async () => {
@@ -297,7 +335,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(err).toHaveBeenCalledTimes(1);
     const logged = err.mock.calls[0].map(String).join(' ');
     expect(logged).toContain('7');
-    expect(logged).toContain(issueFileName(7, [OPEN]));
+    expect(logged).toContain(interimName([OPEN]));
     expect(logged).not.toContain('truncated-secret');
     err.mockRestore();
   });
@@ -381,7 +419,7 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
   it('exchange, job with no replacement vehicle: both customer stages signed finalise it on a final PDF without Form 2 (VF-000037)', async () => {
     const CIN = sig('cust-in-customer', '2026-11-25T02:00:00.000Z');
     const COUT = sig('cust-out-customer', '2026-11-25T03:00:00.000Z');
-    const interimUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN, COUT])}`;
+    const interimUrl = `/uploads/voucher-forms/7/${interimName([CIN, COUT])}`;
     const finalUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN, COUT], { final: true })}`;
     const noRepl = { ...form, voucherType: 'exchange-commercial', jobId: 'job-1', signatures: [CIN, COUT], pdfUrl: interimUrl, noReplacement: true };
     as(noRepl);
@@ -400,8 +438,8 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     const COUT = sig('cust-out-customer', '2026-11-17T10:00:00.000Z');
     const older = { ...exchange, signatures: [CIN] };
     const newer = { ...exchange, signatures: [CIN, COUT] };
-    const newerUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN, COUT])}`;
-    const olderUrl = `/uploads/voucher-forms/7/${issueFileName(7, [CIN])}`;
+    const newerUrl = `/uploads/voucher-forms/7/${interimName([CIN, COUT])}`;
+    const olderUrl = `/uploads/voucher-forms/7/${interimName([CIN])}`;
 
     it('the older set loses the guarded write: re-reads once and issues for the signatures now stored', async () => {
       m.found
