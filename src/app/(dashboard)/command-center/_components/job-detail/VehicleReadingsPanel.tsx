@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { formatKm } from '@/lib/mileage';
+import { thumbUrl } from '@/lib/media/thumbUrl';
 import { fmtDateTime } from '@/lib/format/date';
 import { formatEnergy, isStalePhoto, replacementUsage, type ReadingView } from '@/lib/vehicleReadings';
 
@@ -28,7 +29,7 @@ function ReadingRow({ r }: { r: ReadingView }) {
           aria-label={`Dashboard photo — ${who} ${point}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- /uploads/ served by the app, arbitrary size; next/image would need every upload host configured */}
-          <img src={r.photoUrl} alt="" width={48} height={48} loading="lazy" className="size-full object-cover" />
+          <img src={thumbUrl(r.photoUrl, 160)} alt="" width={48} height={48} loading="lazy" className="size-full object-cover" />
         </a>
       ) : (
         <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-dashed border-neutral-300 text-center text-xs leading-tight text-neutral-400">

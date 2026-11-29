@@ -69,3 +69,46 @@ describe('GET /api/media/[...path] — damage settlement PDFs', () => {
     expect(m.mapped).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /api/media/[...path] — ?w= thumbnails', () => {
+  const getW = (segments: string[], w: string) =>
+    GET(new NextRequest(`http://x/api/media/${segments.join('/')}?w=${w}`), {
+      params: Promise.resolve({ path: segments }),
+    });
+
+  it('serves a small WebP copy of a photo', async () => {
+    const sharp = (await import('sharp')).default;
+    const photo = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#c87828' } })
+      .jpeg()
+      .toBuffer();
+    m.served.mockResolvedValue({ buffer: photo, contentType: 'image/jpeg' });
+    const res = await getW(['detailing', 'j1', 'tile.jpg'], '320');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('image/webp');
+    const body = Buffer.from(await res.arrayBuffer());
+    expect((await sharp(body).metadata()).width).toBe(320);
+  });
+
+  it('serves the original when the bytes cannot be resized', async () => {
+    const res = await getW(['detailing', 'j1', 'odd.jpg'], '320');
+    expect(res.headers.get('Content-Type')).toBe('image/jpeg');
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
+  });
+
+  it('ignores widths outside the allowed set', async () => {
+    const res = await getW(['detailing', 'j1', 'tile.jpg'], '5000');
+    expect(res.headers.get('Content-Type')).toBe('image/jpeg');
+  });
+
+  it('never resizes PDFs', async () => {
+    m.served.mockResolvedValue({ buffer: Buffer.from('%PDF'), contentType: 'application/pdf' });
+    const res = await getW(['docs', 'a.pdf'], '320');
+    expect(res.headers.get('Content-Type')).toBe('application/pdf');
+  });
+
+  it('a width does not unlock condition originals', async () => {
+    const res = await getW(['vehicle-condition', 'c1', 'mu-1', 'x.orig.jpg'], '320');
+    expect(res.status).toBe(404);
+    expect(m.served).not.toHaveBeenCalled();
+  });
+});

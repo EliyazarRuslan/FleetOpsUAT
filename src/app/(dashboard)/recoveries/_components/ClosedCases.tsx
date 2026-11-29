@@ -5,6 +5,7 @@ import { useState } from 'react';
 import TablePager from '@/components/ui/TablePager';
 import { PlateCell } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
+import { thumbUrl } from '@/lib/media/thumbUrl';
 import { closedCasesHeading, CLOSED_PAGE_SIZE, type ClosedCasesMeta } from '../_lib/closedCases';
 import type { BreakdownCase } from '../_lib/types';
 import { CaseStatusBadge } from './CaseCells';
@@ -22,7 +23,7 @@ function EvidenceThumbs({ photos }: { photos: NonNullable<BreakdownCase['mobileP
           className="block size-9 overflow-hidden rounded border border-neutral-200 hover:ring-2 hover:ring-primary"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- evidence thumbnail served from /public/uploads */}
-          <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" /> {/* react-doctor-disable-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
+          <img src={thumbUrl(p.url, 320)} alt="Mobile evidence" className="size-full object-cover" loading="lazy" /> {/* react-doctor-disable-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
         </a>
       ))}
       {photos.length > 4 && <span className="text-xs text-neutral-500">+{photos.length - 4}</span>}
