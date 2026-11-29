@@ -8,8 +8,8 @@ import type { VehicleLookup } from '../_components/types';
 
 /** The offline cache only knows plate + model (see `FleetPlateSummary` — no
  *  customer/company data is persisted). A cache hit fills those two fields;
- *  company / customer name / OBU / fuel / workshop stay blank until a live
- *  lookup (online) fills them in — same as an unknown plate today. */
+ *  company / customer name / OBU / fuel and the Workshop information stay
+ *  blank until a live lookup (online) fills them in. */
 function toOfflineLookup(summary: FleetPlateSummary | undefined): VehicleLookup | null {
   if (!summary) return null;
   return {
@@ -19,7 +19,7 @@ function toOfflineLookup(summary: FleetPlateSummary | undefined): VehicleLookup 
     customerName: null,
     obuNumber: null,
     fuelType: null,
-    workshop: null,
+    info: null,
   };
 }
 

@@ -67,7 +67,18 @@ describe('GET /api/mobile/vehicle-lookup', () => {
         pic_contract: 'Jane Tan',
         obu_number: ' 1002345678 ',
         fuel_type: 'Petrol Hybrid',
-        workshop: 'Esteem',
+        workshop: 'PML BMW Service Centre - Free SVC',
+        cce_customer: 'Effendy-YJ',
+        accident_to: 'Esteem',
+        towing_vendor: 'PML',
+        tow_phone: '6377 0085',
+        key_press_remote: null,
+        key_press_manual: null,
+        dps_fmp: null,
+        next_servicing_mileage: null,
+        obu_install_by: null,
+        vep_install: null,
+        no_repl_clause: null,
       },
     ]);
     const res = await GET(req('?plate=snx7040x'));
@@ -81,9 +92,26 @@ describe('GET /api/mobile/vehicle-lookup', () => {
       customerName: 'Jane Tan',
       obuNumber: '1002345678',
       fuelType: 'Petrol Hybrid',
-      workshop: 'Esteem',
+      info: {
+        cceCustomer: 'Effendy-YJ',
+        company: 'ACME PTE LTD',
+        workshop: 'PML BMW Service Centre - Free SVC',
+        accidentTo: 'Esteem',
+        towingVendor: 'PML',
+        towPhone: '6377 0085',
+        keyPressRemote: null,
+        keyPressManual: null,
+        dpsFmp: null,
+        nextServicingMileage: null,
+        obuInstallBy: null,
+        vepInstall: null,
+        noReplClause: null,
+      },
     });
     expect(captured.queries).toHaveLength(1);
+    for (const col of ['accident_to', 'towing_vendor', 'tow_phone', 'key_press_remote', 'no_repl_clause']) {
+      expect(captured.queries[0]).toContain(col);
+    }
   });
 
   it('nulls an IDLE company and legacy #N/A cells', async () => {
@@ -100,15 +128,15 @@ describe('GET /api/mobile/vehicle-lookup', () => {
     ]);
     const res = await GET(req('?plate=SNX7040X'));
     const json = await res.json();
-    expect(json.data).toEqual({
+    expect(json.data).toMatchObject({
       vehicleNumber: 'SNX7040X',
       vehicleModel: null,
       company: null,
       customerName: null,
       obuNumber: null,
       fuelType: null,
-      workshop: null,
     });
+    expect(json.data.info).toMatchObject({ company: null, workshop: null, towPhone: null });
   });
 
   it('falls back to the Replacement Pool / Vehicle Availability model for a plate the fleet listing lacks', async () => {
@@ -122,7 +150,7 @@ describe('GET /api/mobile/vehicle-lookup', () => {
       customerName: null,
       obuNumber: null,
       fuelType: null,
-      workshop: null,
+      info: null,
     });
     expect(captured.queries[1]).toContain('fc_replacement_pool');
     expect(captured.queries[1]).toContain('fc_vehicle_availability');

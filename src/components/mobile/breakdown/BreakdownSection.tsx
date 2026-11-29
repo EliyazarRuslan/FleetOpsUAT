@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
@@ -25,6 +26,9 @@ interface SectionProps {
   /** The typed replacement plate's model from the fleet lookup (mobile runner
    *  form), shown under the plate. Display only — the report has no field for it. */
   replacementModel?: string | null;
+  /** Read-only Workshop information for the typed plate, shown under the
+   *  Vehicle Number (mobile runner form). */
+  vehicleInfo?: ReactNode;
 }
 
 /**
@@ -40,6 +44,7 @@ export default function BreakdownSection({
   disabled,
   onPickReplacement,
   replacementModel,
+  vehicleInfo,
 }: SectionProps) {
   const req = (key: keyof BreakdownFormState) => breakdownFieldRequired(rules, key);
   return (
@@ -90,6 +95,8 @@ export default function BreakdownSection({
         disabled={disabled}
         onChange={(e) => onChange('vehicleNumber', e.target.value)}
       />
+
+      {vehicleInfo}
 
       <Input
         label="Model"
