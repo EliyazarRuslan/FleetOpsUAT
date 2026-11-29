@@ -2,6 +2,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { meterView, vendorKpis } from './reviewModel';
 import type { ApproverContext } from './reviewTypes';
 import { CspDiv } from '@/components/security/Csp';
+import { thumbUrl } from '@/lib/media/thumbUrl';
 
 /** Who and what: vehicle, customer, vendor track record, routing meter, CCR photos. */
 export default function ContextCard({ ctx }: { ctx: ApproverContext }) {
@@ -66,7 +67,7 @@ export default function ContextCard({ ctx }: { ctx: ApproverContext }) {
               <li key={url} className="shrink-0">
                 <a href={url} target="_blank" rel="noreferrer" className="interactive block overflow-hidden rounded-md border border-[var(--color-warm-border)]">
                   {/* eslint-disable-next-line @next/next/no-img-element -- /uploads served by the app (auth-gated media proxy); arbitrary sizes */}
-                  <img src={url} alt={`Vehicle condition, ${i + 1} of ${ctx.photos.length}`} width={96} height={96} loading="lazy" decoding="async" className="size-24 object-cover" />
+                  <img src={thumbUrl(url, 320)} alt={`Vehicle condition, ${i + 1} of ${ctx.photos.length}`} width={96} height={96} loading="lazy" decoding="async" className="size-24 object-cover" />
                 </a>
               </li>
             ))}

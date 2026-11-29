@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { thumbUrl } from '@/lib/media/thumbUrl';
 import type { MarkPhotoState } from './useMarkPhotos';
 import type { WalkaroundShot } from './useWalkaroundPhotos';
 
@@ -53,7 +54,7 @@ export default function WalkaroundTile({ label, shot, disabled, onTake }: Walkar
       >
         {shot?.previewUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- local blob / stored upload preview
-          <img src={shot.previewUrl} alt="" className="size-full object-cover" />
+          <img src={thumbUrl(shot.previewUrl, 320)} alt="" className="size-full object-cover" />
         ) : (
           <svg aria-hidden className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d={shot ? CHECK_PATH : CAMERA_PATH} />

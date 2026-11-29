@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { thumbUrl } from '@/lib/media/thumbUrl';
 
 interface PhotoUploadProps {
   vehicleId?: string;
@@ -127,7 +128,7 @@ export default function PhotoUpload({
           {uploaded.map((p, i) => (
             <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`View uploaded photo ${i + 1}`} className="block size-16 rounded-lg overflow-hidden border border-neutral-200">
               {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
-              <img src={p.url} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
+              <img src={thumbUrl(p.url, 160)} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
             </a>
           ))}
         </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { thumbUrl } from '@/lib/media/thumbUrl';
 import type { MarkPhoto, MarkPhotoState } from './useMarkPhotos';
 
 const STATE_WORD: Readonly<Record<MarkPhotoState, { label: string; className: string } | null>> = {
@@ -30,7 +31,7 @@ export default function MarkPhotoTiles({ photos, markNumber, disabled, onRemove 
         return (
           <div key={p.clientPhotoId} className="relative aspect-square overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
             {/* eslint-disable-next-line @next/next/no-img-element -- local blob / stored upload preview */}
-            <img src={p.previewUrl} alt={`Damage at mark ${markNumber}, ${i + 1} of ${photos.length}`} className="size-full object-cover" />
+            <img src={thumbUrl(p.previewUrl, 320)} alt={`Damage at mark ${markNumber}, ${i + 1} of ${photos.length}`} className="size-full object-cover" />
             {word && (
               <span
                 className={cn(

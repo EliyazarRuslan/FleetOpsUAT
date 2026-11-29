@@ -8,13 +8,30 @@ import { isVideoMime, isVideoUrl, mimeForExtension } from '@/lib/mediaKind';
 import { streamLocalFile, streamSharePointFile } from '@/server/media/rangeServe';
 import { isOriginalUploadPath } from '@/lib/vehicleCondition/originals';
 import { isAccidentUploadPath } from '@/lib/accidents/uploads';
+import { canThumbnail, parseThumbWidth, thumbnailFor, type ThumbWidth } from '@/server/media/thumbnail';
 
 /**
  * GET /api/media/[...path]
  *
  * Serves runtime-uploaded photos. Prefer SharePoint mapping when present;
  * fall back to public/uploads on disk (legacy).
+ *
+ * `?w=160|320|640` returns a small WebP copy of a photo for tiles (see
+ * thumbUrl). Anything that cannot be resized is served as the original.
  */
+
+async function bytesResponse(
+  appUrl: string,
+  buffer: Buffer,
+  contentType: string,
+  thumbWidth: ThumbWidth | null,
+): Promise<NextResponse> {
+  const thumb = thumbWidth && canThumbnail(contentType) ? await thumbnailFor(appUrl, buffer, thumbWidth) : null;
+  const body = thumb?.buffer ?? buffer;
+  return new NextResponse(new Uint8Array(body), {
+    headers: responseHeadersFor(thumb?.contentType ?? contentType, body.length),
+  });
+}
 
 export async function GET(
   request: NextRequest,
@@ -59,11 +76,10 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
 
+    const thumbWidth = parseThumbWidth(request.nextUrl.searchParams);
     const resolved = await resolveServedBytes({ appUrl });
     if (resolved) {
-      return new NextResponse(new Uint8Array(resolved.buffer), {
-        headers: responseHeadersFor(resolved.contentType, resolved.buffer.length),
-      });
+      return bytesResponse(appUrl, resolved.buffer, resolved.contentType, thumbWidth);
     }
 
     // Direct disk fallback (also covered by resolveServedBytes, but keep
@@ -87,9 +103,7 @@ export async function GET(
           '.heif': 'image/heif',
           '.pdf': 'application/pdf',
         }[ext] || 'application/octet-stream';
-      return new NextResponse(new Uint8Array(buffer), {
-        headers: responseHeadersFor(contentType, buffer.length),
-      });
+      return bytesResponse(appUrl, buffer, contentType, thumbWidth);
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code;
       if (code === 'ENOENT') {
