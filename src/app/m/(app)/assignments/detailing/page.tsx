@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
+import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
 import { rejectedPhotoMessage, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
@@ -902,9 +903,18 @@ export default function DetailingFormPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <MobileHeader title={view.formTitle} leading={backButton} actions={<StartAccidentButton variant="header" origin={{ jobId: assignmentId }} />} />
+      <MobileHeader
+        title={view.formTitle}
+        leading={backButton}
+        actions={
+          <>
+            <SyncIndicator />
+            <StartAccidentButton variant="header" origin={{ jobId: assignmentId }} />
+          </>
+        }
+      />
 
-      <form onSubmit={submitGuarded} className="flex-1 overflow-y-auto pb-32" noValidate>
+      <form onSubmit={submitGuarded} className="flex-1" noValidate>
         <DetailingFormBody
           notices={{ prefillError, scopeSubmitted, reviewMode, mileageNotice: mileageRefusal.notice }}
           departResult={<DepartResult early={early} started={!notStarted} />}

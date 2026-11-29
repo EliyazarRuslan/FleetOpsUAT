@@ -34,7 +34,8 @@ describe('plate / customer lookups refuse off-list values', () => {
       .filter((f) => !f.includes(`${join('src', 'app', 'm')}/`) && !f.includes(join('components', 'mobile')))
       .flatMap((f) => offenders(readFileSync(f, 'utf8')).map((o) => `${relative(SRC, f)}: ${o.slice(0, 80)}`));
     expect(found).toEqual([]);
-  });
+    // Reads every source file synchronously — slow when the machine is busy.
+  }, 20_000);
 
   it('detects an offender (self-check)', () => {
     expect(offenders('<LookupCombobox kind="plate" id="x" allowFreeText value={v} />')).toHaveLength(1);

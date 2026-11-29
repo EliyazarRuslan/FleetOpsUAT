@@ -35,9 +35,9 @@ describe('deriveDetailingSections', () => {
 
   it('schedule summary carries date, HH:MM start, a differing slot and the address', () => {
     const form = { ...base.form, detailDate: '2026-10-13', startTime: '0930', timeSlot: 'AM', addressOfDetail: '1 Sample Road' };
-    expect(at({ form }).schedule.summary).toBe('2026-10-13 · Start 09:30 · Slot AM · 1 Sample Road');
+    expect(at({ form }).schedule.summary).toBe('13 Oct 2026 · Start 09:30 · Slot AM · 1 Sample Road');
     // A slot that is the same time as the start is not repeated.
-    expect(at({ form: { ...form, timeSlot: '9:30' } }).schedule.summary).toBe('2026-10-13 · Start 09:30 · 1 Sample Road');
+    expect(at({ form: { ...form, timeSlot: '9:30' } }).schedule.summary).toBe('13 Oct 2026 · Start 09:30 · 1 Sample Road');
   });
 
   it('a detailing visit is not asked for Action Taken: notes read from the remarks', () => {

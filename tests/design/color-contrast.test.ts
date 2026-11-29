@@ -383,3 +383,12 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     }
   });
 });
+
+describe('sixth status tone (muted) — command center pills', () => {
+  it('muted text meets 4.5:1 on its own bg and on cards, light and dark', () => {
+    expect(contrast('--status-muted-fg', '--status-muted-bg')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('--status-muted-fg', '--color-surface-raised')).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(darkToken('--status-muted-fg'), darkToken('--status-muted-bg'))).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(darkToken('--status-muted-fg'), darkToken('--color-surface-raised'))).toBeGreaterThanOrEqual(4.5);
+  });
+});

@@ -54,9 +54,9 @@ export default function ReturnVehiclesSection({ jobs, date, handleSave, expanded
     >
       <RunOrderA11y api={runOrder} />
       <WideTableScroller className="rounded-b-lg" label="ready to return vehicles">
-        <table data-reorder-list className="w-full text-sm">
+        <table data-reorder-list className="cc-table w-full text-sm">
           <thead>
-            <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
+            <tr>
               <RunOrderTh />
               {HEAD.map((h) => <th key={h.label} className={`label-th whitespace-nowrap px-3 py-2 text-left ${h.className ?? ''}`}>{h.label}</th>)}
               <th className="label-th px-3 py-2 text-right"><span className="sr-only">Actions</span></th>

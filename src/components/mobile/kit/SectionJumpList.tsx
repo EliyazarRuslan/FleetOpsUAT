@@ -4,6 +4,7 @@ import { SECTION_STATUS_TEXT, type SectionStatus } from './sectionState';
 import { cn } from '@/lib/utils';
 import { requestSectionOpen } from './sectionNav';
 import { useSectionInView } from './useSectionInView';
+import { TONE_TEXT, sectionMark } from './tone';
 
 export interface JumpTarget {
   id: string;
@@ -31,14 +32,21 @@ export default function SectionJumpList({ sections }: { sections: readonly JumpT
               onClick={() => requestSectionOpen(s.id)}
               aria-current={s.id === current ? 'location' : undefined}
               className={cn(
-                'interactive flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-mobile-support text-charcoal',
+                'interactive flex min-h-11 items-center gap-1.5 rounded-mobile-control border px-3 text-mobile-caption text-charcoal',
                 s.id === current
-                  ? 'border-[var(--color-primary)] bg-[color-mix(in_srgb,var(--color-primary)_16%,white)]'
-                  : 'border-[var(--color-warm-border)] bg-white',
+                  ? 'border-[var(--color-primary)] bg-[color-mix(in_srgb,var(--color-primary)_16%,var(--color-surface-raised))]'
+                  : 'border-[var(--mobile-hairline)] bg-[var(--color-surface-raised)]',
               )}
             >
               <span className="font-semibold">{s.title}</span>
-              <span className={cn('text-mobile-label', s.id === current ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-500')}>· {SECTION_STATUS_TEXT[s.status]}</span>
+              <span
+                className={cn(
+                  'text-mobile-label font-medium',
+                  s.id === current ? 'text-[var(--color-primary-accessible)]' : TONE_TEXT[sectionMark(s.status).tone],
+                )}
+              >
+                · {SECTION_STATUS_TEXT[s.status]}
+              </span>
             </a>
           </li>
         ))}

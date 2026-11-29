@@ -148,7 +148,7 @@ export default function ClaimAllowanceSection({
           {/* Derived, never typed: $2 per detail PLUS the checked major-job
               claim tier (business rule 2026-08-18 — the claim ADDS on top). */}
           <Input
-            label="Total Trip Allowance ($)"
+            label="Total trip allowance (SGD)"
             inputSize="lg"
             type="number"
             inputMode="numeric"
@@ -197,13 +197,13 @@ export default function ClaimAllowanceSection({
                 />
                 <span className="text-sm font-medium text-neutral-700">{label}</span>
                 {eligible && (
-                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
+                  <span className="rounded-full bg-[var(--status-success-bg)] px-2.5 py-0.5 text-mobile-label font-medium text-[var(--status-success-fg)]">
                     Eligible
                   </span>
                 )}
                 {earlyRow && (
-                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
-                    Early Job (set by office)
+                  <span className="rounded-full bg-[var(--status-success-bg)] px-2.5 py-0.5 text-mobile-label font-medium text-[var(--status-success-fg)]">
+                    Early job (set by office)
                   </span>
                 )}
               </label>

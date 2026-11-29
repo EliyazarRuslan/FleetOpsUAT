@@ -13,49 +13,54 @@ const POINT_LABEL: Record<ReadingView['checkpoint'], string> = {
   RETURN: 'Return',
 };
 
+const TH = 'whitespace-nowrap px-3 py-2 text-left font-semibold';
+const TD = 'px-3 py-2 align-top';
+
+function PhotoCell({ r, who, point }: { r: ReadingView; who: string; point: string }) {
+  if (!r.photoUrl) return <span className="font-medium text-[var(--status-warning-fg)]">Photo pending</span>;
+  return (
+    <a
+      href={r.photoUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="interactive block size-9 overflow-hidden rounded-md border border-[var(--color-warm-border)]"
+      aria-label={`Dashboard photo — ${who} ${point}`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- /uploads/ served by the app, arbitrary size; next/image would need every upload host configured */}
+      <img src={thumbUrl(r.photoUrl, 160)} alt="" width={36} height={36} loading="lazy" className="size-full object-cover" />
+    </a>
+  );
+}
+
 function ReadingRow({ r }: { r: ReadingView }) {
   const stale = isStalePhoto(r.photoTakenAt, r.capturedAt);
   const who = r.role === 'USER' ? 'Customer vehicle' : 'Replacement';
   // Per-visit checks (Start for either vehicle, customer Collected) carry their visit number.
   const point = `${POINT_LABEL[r.checkpoint]}${r.visitSeq ? ` · visit ${String(r.visitSeq).padStart(2, '0')}` : ''}`;
   return (
-    <li className="flex items-center gap-3 border-t border-[var(--color-warm-border)] py-2 first:border-t-0">
-      {r.photoUrl ? (
-        <a
-          href={r.photoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="interactive block size-12 shrink-0 overflow-hidden rounded-md border border-[var(--color-warm-border)]"
-          aria-label={`Dashboard photo — ${who} ${point}`}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- /uploads/ served by the app, arbitrary size; next/image would need every upload host configured */}
-          <img src={thumbUrl(r.photoUrl, 160)} alt="" width={48} height={48} loading="lazy" className="size-full object-cover" />
-        </a>
-      ) : (
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-dashed border-neutral-300 text-center text-xs leading-tight text-neutral-400">
-          Photo pending
+    <tr className="border-t border-[var(--color-warm-border)]">
+      <td className={TD}>
+        <span className="block font-medium text-ink">{who}</span>
+        <span className="block text-neutral-500">
+          {point}
+          {r.vehicleNo && <span className="tabular-nums"> · {r.vehicleNo}</span>}
         </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-ink">
-          {who} <span className="font-normal text-neutral-500">· {point}</span>
-          {r.vehicleNo && <span className="ml-1 tabular-nums text-xs text-neutral-500">{r.vehicleNo}</span>}
-        </p>
-        <p className="tabular-nums text-xs text-ink">
-          {formatKm(r.odometer)} km <span className="text-neutral-300">·</span>{' '}
-          {r.energy === 'EV' ? 'Battery ' : 'Fuel '}
-          {formatEnergy(r)}
-        </p>
-        <p className="text-xs text-neutral-500">
-          {[r.capturedBy, fmtDateTime(r.capturedAt)].filter(Boolean).join(' · ')}
-          {stale && (
-            <span className="ml-1.5 rounded-sm bg-[var(--color-warning)]/10 px-1 py-px font-bold text-[var(--status-warning-fg)]">
-              Old photo
-            </span>
-          )}
-        </p>
-      </div>
-    </li>
+      </td>
+      <td className={`${TD} whitespace-nowrap text-right tabular-nums text-ink`}>{formatKm(r.odometer)} km</td>
+      <td className={`${TD} whitespace-nowrap tabular-nums text-neutral-700`}>
+        {r.energy === 'EV' ? 'Battery ' : 'Fuel '}
+        {formatEnergy(r)}
+      </td>
+      <td className={TD}><PhotoCell r={r} who={who} point={point} /></td>
+      <td className={`${TD} text-neutral-700`}>
+        {[r.capturedBy, fmtDateTime(r.capturedAt)].filter(Boolean).join(' · ')}
+        {stale && (
+          <span className="ml-1.5 inline-flex rounded-full bg-[var(--status-warning-bg)] px-2 text-xs font-medium text-[var(--status-warning-fg)]">
+            Old photo
+          </span>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -63,7 +68,7 @@ function ReadingRow({ r }: { r: ReadingView }) {
  * Dashboard checks filed from mobile for this job — mileage, fuel / battery
  * and the dashboard photo for the customer vehicle (each visit Start) and the
  * replacement (Start when the CCR is with it, handover, return), with the replacement's km driven and fuel
- * used once it is back. Read-only.
+ * used once it is back. Read-only; a small table with a neutral header.
  */
 export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: ReadingView[] }>({
@@ -80,22 +85,35 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
 
   return (
     <div>
-      <span className="field-label text-xs font-semibold text-neutral-400">Dashboard checks</span>
-      <div className="mt-1.5 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 py-1">
-        {isLoading && <p className="py-2 text-xs text-neutral-400">Loading…</p>}
-        {isError && <p className="py-2 text-xs text-[var(--status-danger-fg)]">Could not load dashboard checks.</p>}
+      <span className="label-th block">Dashboard checks</span>
+      <div className="mt-1.5 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
+        {isLoading && <p className="px-3 py-2 text-sm text-neutral-500">Loading…</p>}
+        {isError && <p className="px-3 py-2 text-sm text-[var(--status-danger-fg)]">Could not load dashboard checks.</p>}
         {!isLoading && !isError && readings.length === 0 && (
-          <p className="py-2 text-xs text-neutral-400">No dashboard checks filed yet.</p>
+          <p className="px-3 py-2 text-sm text-neutral-500">No dashboard checks filed yet.</p>
         )}
         {readings.length > 0 && (
-          <ul>
-            {readings.map((r) => (
-              <ReadingRow key={`${r.role}-${r.checkpoint}-${r.visitSeq ?? 0}-${r.capturedAt}`} r={r} />
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] border-collapse text-sm">
+              <thead>
+                <tr className="bg-[var(--color-muted-bg)] text-neutral-700">
+                  <th className={TH}>Reading</th>
+                  <th className={`${TH} text-right`}>Mileage</th>
+                  <th className={TH}>Fuel / battery</th>
+                  <th className={TH}>Photo</th>
+                  <th className={TH}>Taken</th>
+                </tr>
+              </thead>
+              <tbody>
+                {readings.map((r) => (
+                  <ReadingRow key={`${r.role}-${r.checkpoint}-${r.visitSeq ?? 0}-${r.capturedAt}`} r={r} />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {usage && (
-          <p className="border-t border-[var(--color-warm-border)] py-2 text-xs font-semibold text-ink">
+          <p className="border-t border-[var(--color-warm-border)] px-3 py-2 text-sm font-semibold text-ink">
             Replacement on loan: {formatKm(usage.km)} km driven{usage.energy ? ` · ${usage.energy}` : ''}
           </p>
         )}

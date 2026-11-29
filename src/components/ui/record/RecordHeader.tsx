@@ -41,21 +41,23 @@ export interface RecordHeaderProps {
 }
 
 const STYLES = {
+  // Design system v2: sentence-case eyebrows (no caps, no tracking); record
+  // title 20/28 inline, page title 22/28 — both semibold.
   inline: {
-    root: 'mb-5 border-b border-neutral-100 pb-4',
-    eyebrow: 'text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]',
-    title: 'text-sm font-bold text-ink',
-    context: 'text-xs text-neutral-500',
+    root: 'mb-4',
+    eyebrow: 'text-xs font-medium text-[var(--color-primary-accessible)]',
+    title: 'font-semibold leading-7 text-ink [font-size:1.25rem]',
+    context: 'text-sm text-neutral-500',
   },
   page: {
     root: '',
-    eyebrow: 'text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]',
-    title: 'mt-1.5 text-tabular text-2xl font-semibold tracking-tight text-ink',
+    eyebrow: 'text-xs font-medium text-[var(--color-primary-accessible)]',
+    title: 'mt-1 text-tabular font-semibold leading-7 text-ink [font-size:1.375rem]',
     context: 'mt-1 text-sm text-neutral-600',
   },
   dialog: {
     root: 'pr-10',
-    eyebrow: 'font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]',
+    eyebrow: 'font-display text-xs font-medium text-[var(--color-primary-accessible)]',
     title: 'font-display mt-1 text-3xl font-semibold tracking-tight',
     context: 'mt-0.5 text-sm text-neutral-500',
   },
@@ -144,7 +146,7 @@ export default function RecordHeader({
           </div>
         )}
       </div>
-      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">{actions}</div>}
     </header>
   );
 }

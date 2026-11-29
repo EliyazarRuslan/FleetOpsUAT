@@ -161,7 +161,7 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
         aria-label="Add attachments to this job"
         className="sr-only"
       />
-      <span className="interactive inline-flex items-center gap-1.5 rounded-md border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-3 py-1.5 text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]">
+      <span className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed border-[var(--color-control-border)] bg-surface-raised px-2.5 text-neutral-700 hover:border-ink hover:text-ink">
         {uploading ? (
           <Spinner size="sm" className="size-4" />
         ) : (
@@ -169,7 +169,7 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
         )}
-        <span className="text-xs font-semibold">
+        <span className="text-sm font-medium">
           {uploading ? 'Uploading…' : 'Add attachments'}
         </span>
       </span>

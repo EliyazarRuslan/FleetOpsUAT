@@ -32,7 +32,7 @@ export default function CustomerSection({ form, set, locked, view }: CustomerSec
 
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Customer Name"
+            label="Customer name"
             inputSize="lg"
             value={form.userName}
             readOnly

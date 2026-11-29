@@ -17,31 +17,27 @@ interface RunnerProgressSectionProps {
 export default function RunnerProgressSection({ jobId, workshopScopes, latestJobRef }: RunnerProgressSectionProps) {
   const [runnerCollapsed, setRunnerCollapsed] = useState(true);
   return (
-    <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
-      <div className={`bg-neutral-50 px-4 py-2 flex items-center justify-between gap-2 ${runnerCollapsed ? '' : 'border-b border-neutral-200'}`}>
-        <button
-          type="button"
-          onClick={() => setRunnerCollapsed((c) => !c)}
-          aria-expanded={!runnerCollapsed}
-          aria-controls={`runner-progress-${jobId}`}
-          className="interactive flex min-w-0 items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-        >
-          <svg className={`size-3 shrink-0 self-center text-neutral-400 transition-transform ${runnerCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+    <section className="cc-card overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setRunnerCollapsed((c) => !c)}
+        aria-expanded={!runnerCollapsed}
+        aria-controls={`runner-progress-${jobId}`}
+        className={`interactive flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${runnerCollapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
+      >
+        <span aria-hidden="true" className="cc-chevron">
+          <svg className={`size-3.5 transition-transform ${runnerCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
           </svg>
-          <h4 className="text-xs font-semibold text-ink">CCR/SRT Progress</h4>
-          {latestJobRef && (
-            <span className="tabular-nums text-xs font-semibold text-neutral-500 truncate">
-              · {latestJobRef}
-            </span>
-          )}
-        </button>
-      </div>
+        </span>
+        <h4 className="cc-panel-title">CCR/SRT progress</h4>
+        {latestJobRef && <span className="cc-caption truncate tabular-nums">{latestJobRef}</span>}
+      </button>
       {!runnerCollapsed && (
         <div id={`runner-progress-${jobId}`} className="px-4 py-3">
           <ScopeProgress jobId={jobId} workshopScopes={workshopScopes} />
         </div>
       )}
-    </div>
+    </section>
   );
 }

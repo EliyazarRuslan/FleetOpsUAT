@@ -38,16 +38,17 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
     if (draftSlot !== slotKey) handleSave(jobId, 'timeSlot', draftSlot);
   };
   return (
-    <div className="flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1">
-      <svg className="size-3.5 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
+    <div className="flex h-9 items-center gap-1.5 rounded-md border border-[var(--color-control-border)] bg-surface-raised pl-2.5 pr-1">
+      <svg className="size-4 shrink-0 text-neutral-500" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
       <input
         type="date"
         aria-label="Move to another date"
         value={draftDate}
         onChange={(e) => setDraftDate(e.target.value)}
-        className="h-6 border-none bg-transparent text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded w-28"
+        className="h-7 w-32 rounded border-none bg-transparent text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
         title="Pick a date, then press Reschedule"
       />
+      <span aria-hidden="true" className="h-5 w-px bg-[var(--color-warm-border)]" />
       <Select
         aria-label="Move to another time slot"
         selectSize="compact"
@@ -60,7 +61,7 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         type="button"
         onClick={applyReschedule}
         disabled={!rescheduleDirty}
-        className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-inverse px-2 text-xs font-semibold text-on-inverse hover:bg-inverse-hover disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive ml-1 inline-flex h-7 items-center rounded px-2.5 text-sm font-semibold bg-inverse text-on-inverse hover:bg-inverse-hover disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
         title={rescheduleDirty ? 'Move this job to the picked date and slot' : 'Pick a different date or slot first'}
         aria-label={`Reschedule job ${vehicleNumber || ''} to the picked date and slot`}
       >

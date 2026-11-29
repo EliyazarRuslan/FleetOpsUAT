@@ -15,30 +15,34 @@ interface BacklogSectionShellProps {
   onToggle: () => void;
   /** Compact empty-state line, shown instead of `children` when set. */
   empty?: string | null;
+  /** Heading style: 15px panel title (default) or the 16px section title of a standalone card. */
+  titleClassName?: string;
   children?: ReactNode;
 }
 
 /** Light collapsible backlog section: thin divider, no dark band. */
-export default function BacklogSectionShell({ id, title, subtitle, count, badges, collapsed, onToggle, empty, children }: BacklogSectionShellProps) {
+export default function BacklogSectionShell({ id, title, subtitle, count, badges, collapsed, onToggle, empty, titleClassName = 'cc-panel-title', children }: BacklogSectionShellProps) {
   const panelId = `${id}-panel`;
   return (
-    <section id={id} className="card scroll-mt-20">
+    <section id={id} className="cc-panel scroll-mt-20">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-md px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'rounded-b-none border-b border-[var(--color-warm-border)]'}`}
+        className={`interactive cc-panel-head w-full justify-between text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
       >
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <svg className={`size-4 shrink-0 text-neutral-500 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-          </svg>
-          <h2 className="section-title">{title}</h2>
-          {subtitle && <span className="text-sm text-neutral-500">{subtitle}</span>}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span aria-hidden="true" className="cc-chevron">
+            <svg className={`size-3.5 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
+            </svg>
+          </span>
+          <h2 className={titleClassName}>{title}</h2>
+          {subtitle && <span className="cc-caption">{subtitle}</span>}
           {badges}
         </span>
-        <span className="shrink-0 text-sm tabular-nums text-neutral-500">{count}</span>
+        <span className="cc-caption shrink-0 tabular-nums">{count}</span>
       </button>
       {!collapsed && (
         <div id={panelId}>

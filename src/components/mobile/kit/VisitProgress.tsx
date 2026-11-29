@@ -6,6 +6,8 @@ interface VisitProgressProps {
   workflow: Workflow;
   /** Compact: bar + one text line; step names stay available to screen readers. */
   compact?: boolean;
+  /** Full mode only: false drops the "Step 2 of 4" line (the step labels say it). */
+  summary?: boolean;
   className?: string;
 }
 
@@ -22,6 +24,13 @@ const BAR_CLASS: Record<StepState, string> = {
   todo: 'bg-[var(--color-warm-border)]',
 };
 
+/** Step label under its bar: done reads success, current is bold charcoal, next is muted. */
+const LABEL_CLASS: Record<StepState, string> = {
+  done: 'font-medium text-[var(--status-success-fg)]',
+  current: 'font-semibold text-charcoal',
+  todo: 'font-medium text-neutral-500',
+};
+
 const SR_SUFFIX: Record<StepState, string> = {
   done: ' (done)',
   current: ' (current step)',
@@ -29,16 +38,20 @@ const SR_SUFFIX: Record<StepState, string> = {
 };
 
 /**
- * Compact visit progress driven by a workflow definition. Accessible: an
- * ordered list with `aria-current="step"`, a visible text summary, and a
- * text state per step — colour is never the only signal.
+ * Visit progress driven by a workflow definition: a text summary line and
+ * 4px bars with a label under each (done / current / next); compact keeps
+ * the bars and the line. Accessible: an ordered list with
+ * `aria-current="step"` and a text state per step — colour is never the
+ * only signal.
  */
-export default function VisitProgress({ workflow, compact = false, className }: VisitProgressProps) {
+export default function VisitProgress({ workflow, compact = false, summary = true, className }: VisitProgressProps) {
   return (
     <div className={cn('flex flex-col gap-1', className)}>
-      <p className="text-mobile-label font-semibold text-neutral-600" aria-hidden>
-        {progressSummary(workflow)}
-      </p>
+      {(compact || summary) && (
+        <p className="text-mobile-label font-semibold text-neutral-600" aria-hidden>
+          {progressSummary(workflow)}
+        </p>
+      )}
       <ol aria-label={workflow.name} className="m-0 flex list-none gap-1 p-0">
         {workflow.steps.map((step, idx) => {
           const state = stepState(idx, workflow);
@@ -46,17 +59,10 @@ export default function VisitProgress({ workflow, compact = false, className }: 
             <li
               key={step.id}
               aria-current={state === 'current' ? 'step' : undefined}
-              className="flex min-w-0 flex-1 flex-col gap-1"
+              className="flex min-w-0 flex-1 flex-col gap-1.5"
             >
-              <span aria-hidden className={cn('h-1.5 rounded-xs', BAR_CLASS[state])} />
-              <span
-                className={cn(
-                  compact
-                    ? 'sr-only'
-                    : 'text-pretty break-words text-mobile-label',
-                  !compact && (state === 'current' ? 'font-semibold text-charcoal' : 'text-neutral-500'),
-                )}
-              >
+              <span aria-hidden className={cn('h-1 rounded-xs', BAR_CLASS[state])} />
+              <span className={cn(compact ? 'sr-only' : 'text-pretty break-words text-mobile-label', !compact && LABEL_CLASS[state])}>
                 {step.label}
                 <span className="sr-only">{SR_SUFFIX[state]}</span>
               </span>

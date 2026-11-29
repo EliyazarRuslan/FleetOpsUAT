@@ -27,7 +27,7 @@ export default function WorkshopScopeRows({ pairs }: WorkshopScopeRowsProps) {
           )}
         >
           {p.workshop && (
-            <span className="max-w-full break-words rounded-md bg-neutral-100 px-2 py-1 text-mobile-label font-extrabold uppercase tracking-label text-neutral-600">
+            <span className="max-w-full break-words rounded-full bg-[var(--status-neutral-bg)] px-2.5 py-0.5 text-mobile-label font-medium text-[var(--status-neutral-fg)]">
               {p.workshop}
             </span>
           )}
@@ -35,16 +35,16 @@ export default function WorkshopScopeRows({ pairs }: WorkshopScopeRowsProps) {
             {p.scope || '—'}
           </span>
           {p.mine && (
-            <span className="shrink-0 rounded-md bg-[var(--color-primary)]/20 px-1.5 py-0.5 text-mobile-label font-extrabold uppercase tracking-label text-charcoal">
+            <span className="shrink-0 rounded-full bg-[var(--color-primary)]/20 px-2.5 py-0.5 text-mobile-label font-semibold text-charcoal">
               You
             </span>
           )}
           {p.unsuccessful ? (
-            <span className="shrink-0 text-mobile-label font-extrabold uppercase tracking-label text-[var(--status-warning-fg)]">
+            <span className="shrink-0 text-mobile-label font-medium text-[var(--status-warning-fg)]">
               Failed
             </span>
           ) : p.completed ? (
-            <span className="shrink-0 text-mobile-label font-extrabold uppercase tracking-label text-[var(--status-success-fg)]">
+            <span className="shrink-0 text-mobile-label font-medium text-[var(--status-success-fg)]">
               Completed
             </span>
           ) : null}

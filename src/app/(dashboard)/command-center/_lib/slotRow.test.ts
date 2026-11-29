@@ -15,7 +15,8 @@ describe('carriedBadge', () => {
 });
 
 describe('taskRowClass', () => {
-  it('tints an expanded row without a task status', () => {
-    expect(taskRowClass(job({}), true)).toContain('bg-[var(--status-warning-bg)]');
+  it('marks an expanded row with the gold tint and inset', () => {
+    expect(taskRowClass(job({}), true)).toContain('bg-[var(--row-selected-bg)]');
+    expect(taskRowClass(job({ taskStatus: 'TO_DO' }), true)).toContain('inset_3px_0_0_var(--color-primary)');
   });
 });

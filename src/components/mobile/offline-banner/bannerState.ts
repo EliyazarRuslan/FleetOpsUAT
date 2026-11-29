@@ -13,7 +13,7 @@
  *    while online.
  *
  * Hidden on the sync screen itself — its header already carries "Retry all"
- * and the fixed bar would cover it — and whenever there is nothing to show.
+ * and the bar would only repeat it — and whenever there is nothing to show.
  */
 
 export type BannerVisualState = 'hidden' | 'amber' | 'attention' | 'synced';

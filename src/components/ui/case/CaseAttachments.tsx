@@ -32,7 +32,8 @@ interface RemoveProps {
   removingUrl?: string | null;
 }
 
-const TILE = 'relative block size-20 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]';
+/** v2 thumb: fills its grid column at 4:3, control radius. */
+const TILE = 'relative block aspect-[4/3] w-full overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]';
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
 
 function PdfTile({ url, n }: { url: string; n: number }) {
@@ -82,6 +83,7 @@ function Caption({ caption }: { caption?: AttachmentCaption }) {
   );
 }
 
+/** Remove control inside the tile's top-right corner: 24px disc, 32px hit area (the ::before pad). */
 function RemoveButton({ url, n, removing, onRemove }: { url: string; n: number; removing: boolean; onRemove: (url: string) => void }) {
   return (
     <button
@@ -90,7 +92,7 @@ function RemoveButton({ url, n, removing, onRemove }: { url: string; n: number; 
       disabled={removing}
       aria-label={`Remove attachment ${n}`}
       title="Remove attachment"
-      className={`interactive absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-inverse text-on-inverse shadow hover:bg-[var(--color-danger)] disabled:cursor-default ${FOCUS}`}
+      className={`interactive absolute right-1 top-1 z-10 flex size-6 items-center justify-center rounded-full bg-inverse/85 text-on-inverse shadow before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--color-danger)] disabled:cursor-default ${FOCUS}`}
     >
       <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -103,7 +105,7 @@ function Tile({ tile, n, total, label, onOpen, onRemove, removingUrl }: { tile: 
   const { mediaIndex } = tile;
   const removing = removingUrl === tile.url;
   return (
-    <li className={`relative w-20 ${removing ? 'opacity-50' : ''}`}>
+    <li className={`relative min-w-0 ${removing ? 'opacity-50' : ''}`}>
       {onRemove && <RemoveButton url={tile.url} n={n} removing={removing} onRemove={onRemove} />}
       {mediaIndex === null ? (
         <PdfTile url={tile.url} n={n} />
@@ -117,8 +119,8 @@ function Tile({ tile, n, total, label, onOpen, onRemove, removingUrl }: { tile: 
 
 function LoadingTiles() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading attachments" className="flex flex-wrap gap-3">
-      {['a', 'b', 'c'].map((k) => <Skeleton key={k} className="size-20 rounded-lg" />)}
+    <div role="status" aria-busy="true" aria-label="Loading attachments" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      {['a', 'b', 'c'].map((k) => <Skeleton key={k} className="aspect-[4/3] w-full rounded-md" />)}
     </div>
   );
 }
@@ -139,7 +141,7 @@ export default function CaseAttachments({ urls, captions, title = 'Attachments',
       {loading && tiles.length === 0 && <LoadingTiles />}
       {!loading && tiles.length === 0 && <p className="text-xs text-neutral-500">{emptyText}</p>}
       {tiles.length > 0 && (
-        <ul className="flex flex-wrap gap-3">
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {tiles.map((t, i) => <Tile key={t.url} tile={t} n={i + 1} total={media.length} label={label} onOpen={setOpen} onRemove={onRemove} removingUrl={removingUrl} />)}
         </ul>
       )}

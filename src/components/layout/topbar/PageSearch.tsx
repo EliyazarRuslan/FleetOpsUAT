@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { hasUnsavedChanges, UNSAVED_CHANGES_MESSAGE } from '@/hooks/useUnsavedGuard';
 import { SEARCH_MIN_CHARS, isSafeInternalHref, normalizeSearchQuery } from '@/lib/search/constants';
@@ -10,12 +11,33 @@ import { useVisibleNav } from '../useVisibleNav';
 import { useRecordSearch } from './useRecordSearch';
 import { buildOptionGroups, liveMessage, optionId, recordsAreCurrent, type SearchOption } from './search-options';
 import { SearchResultsList } from './SearchResultsList';
+import { IconButton } from './IconButton';
 
 /**
  * ⌘K / Ctrl+K search over the pages this user can see (instant, client-side)
  * and, from two characters, their records — vehicles, jobs and customers —
  * from the permission-filtered GET /api/search. One combobox, grouped results.
+ * Below `sm` the field collapses to a search icon; opening it (tap or ⌘K)
+ * spreads the field across the top bar until it loses focus.
  */
+/** Phones: the open field spreads across the top bar; closed, only the icon shows. */
+const shellClass = (expanded: boolean) =>
+  cn('relative min-w-0 sm:max-w-md sm:flex-1', expanded && 'max-sm:absolute max-sm:inset-x-3 max-sm:top-3 max-sm:z-30');
+const fieldClass = (expanded: boolean) =>
+  cn('flex h-10 items-center gap-2 rounded-md border border-[var(--color-primary-100)] bg-surface-raised px-3 text-sm focus-within:border-[var(--color-primary)]', !expanded && 'max-sm:hidden');
+
+/** The phone-only search icon; hidden while the field is open. */
+function SearchIconTrigger({ hidden, onOpen }: { hidden: boolean; onOpen: () => void }) {
+  if (hidden) return null;
+  return (
+    <IconButton label="Open search" onClick={onOpen} className="sm:hidden">
+      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+      </svg>
+    </IconButton>
+  );
+}
+
 export function PageSearch({ userRoles }: { userRoles: Role[] }) {
   const items = useVisibleNav(userRoles);
   const router = useRouter();
@@ -126,9 +148,16 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
     }
   }
 
+  const expanded = activeOverlay === 'search';
+  function openFromIcon() {
+    setActiveOverlay('search');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
   return (
-    <div className="relative min-w-0 flex-1 sm:max-w-md">
-      <label className="flex h-10 items-center gap-2 rounded-md border border-[var(--color-primary-100)] bg-surface-raised px-3 text-sm focus-within:border-[var(--color-primary)]">
+    <div className={shellClass(expanded)}>
+      <SearchIconTrigger hidden={expanded} onOpen={openFromIcon} />
+      <label className={fieldClass(expanded)}>
         <svg className="size-4 shrink-0 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
         </svg>
@@ -146,7 +175,7 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
           onChange={(event) => { setQuery(event.target.value); setActiveKey(null); }}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
-          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-neutral-500 focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-neutral-500 focus:outline-none focus-visible:outline-none"
         />
         <kbd className="hidden rounded-sm border border-warm-border px-1.5 text-3xs text-neutral-500 sm:inline">⌘K</kbd>
       </label>

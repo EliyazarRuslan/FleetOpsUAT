@@ -12,7 +12,7 @@ export default function AccidentReportPage() {
   const router = useRouter();
   const ref = useSearchParams().get('id') ?? '';
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+    <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
       <MobileHeader title="Accident statement" leading={<MobileBackButton onClick={() => router.back()} />} />
       {accidentSasEnabledInBrowserBundle() && ref ? (
         <AccidentWizard key={ref} statementRef={ref} />

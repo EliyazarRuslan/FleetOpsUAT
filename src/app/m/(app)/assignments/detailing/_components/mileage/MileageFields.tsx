@@ -1,5 +1,6 @@
 import Input from '@/components/ui/Input';
 import { formatKm } from '@/lib/mileage';
+import { fmtIsoDate } from '@/lib/sgTime';
 import ServiceGauge from './ServiceGauge';
 
 export interface MileageInfo {
@@ -41,18 +42,18 @@ export default function MileageFields({
       <div className="grid grid-cols-2 grid-rows-[auto_auto_auto] gap-x-3">
         <Input
           className={CELL}
-          label="Last Servicing Mileage"
+          label="Last servicing mileage"
           inputSize="lg"
           value={kmText(lastServiceKm)}
           readOnly
           placeholder="No service record"
-          hint={lastServiceDate ?? undefined}
+          hint={lastServiceDate ? fmtIsoDate(lastServiceDate) : undefined}
         />
 
         {currentKm == null && mileageRequired ? (
           <div className={CELL}>
             <span className="label-th self-end">
-              Current Mileage<span className="ml-1 text-[var(--color-danger)]">*</span>
+              Current mileage<span className="ml-1 text-[var(--color-danger)]">*</span>
             </span>
             <button
               type="button"
@@ -66,7 +67,7 @@ export default function MileageFields({
         ) : (
           <Input
             className={CELL}
-            label="Current Mileage"
+            label="Current mileage"
             inputSize="lg"
             value={kmText(currentKm)}
             readOnly

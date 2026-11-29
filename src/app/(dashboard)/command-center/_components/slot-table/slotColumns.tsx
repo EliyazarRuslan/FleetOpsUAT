@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
+import JobStatusPill from './JobStatusPill';
 import { RowExpandButton, TruncCell } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import type { ChainSummary } from '@/lib/replacementChain';
@@ -46,10 +47,10 @@ function VehicleCell({ job, expanded, onToggle }: { job: DetailingJob; expanded:
   return (
     <span className="block leading-tight">
       <RowExpandButton expanded={expanded} onToggle={onToggle} label={s(job.vehicleNumber) || 'job'}>
-        <span className="whitespace-nowrap text-sm font-medium tabular-nums text-ink">{s(job.vehicleNumber) || '—'}</span>
+        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{s(job.vehicleNumber) || '—'}</span>
       </RowExpandButton>
       <span className="block min-w-0 pl-[18px]">
-        {s(job.vehicleModel) && <TruncCell text={s(job.vehicleModel)} className="max-w-[9rem] text-xs text-neutral-500" />}
+        {s(job.vehicleModel) && <TruncCell text={s(job.vehicleModel)} className="max-w-[9rem] text-neutral-500" />}
         {carried && (
           <span title={carried.title} className="mt-0.5 inline-block">
             <StatusBadge tone={carried.tone} size="sm">{carried.label}</StatusBadge>
@@ -76,9 +77,9 @@ function EditButton({ plate, onEdit }: { plate: string; onEdit: () => void }) {
       onClick={onEdit}
       title="Edit job details"
       aria-label={`Edit job ${plate}`}
-      className="interactive inline-flex size-7 items-center justify-center rounded-md border border-neutral-200 bg-surface-raised text-neutral-500 hover:border-ink hover:text-ink"
+      className="interactive cc-icon-btn"
     >
-      <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
       </svg>
     </button>
@@ -152,8 +153,8 @@ export const SLOT_COLUMNS: Record<SlotColumnKey, SlotColumn> = {
   },
   status: {
     key: 'status', label: 'Status', sort: 'status',
-    cell: (j) => <StatusBadge status={j.status} size="sm" />,
-    ghost: (g) => <StatusBadge tone="warning" size="sm">Carried forward → {g.movedToDate ? fmtDate(g.movedToDate) : '—'}</StatusBadge>,
+    cell: (j) => <JobStatusPill status={j.status} />,
+    ghost: (g) => <span className="cc-pill" data-tone="warning">Carried forward → {g.movedToDate ? fmtDate(g.movedToDate) : '—'}</span>,
   },
   actions: {
     key: 'actions', label: 'Actions', tdClass: 'text-right', stopRowClick: true,

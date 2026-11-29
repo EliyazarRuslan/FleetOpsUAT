@@ -9,14 +9,14 @@ import type { DetailingJob } from '../../_lib/types';
  */
 export default function CurrentMileageCell({ job }: { job: Pick<DetailingJob, 'currentMileage' | 'currentMileageAt' | 'currentMileageBy'> }) {
   if (job.currentMileage == null) {
-    return <span className="text-xs text-neutral-300">-</span>;
+    return <span className="text-sm text-neutral-400">—</span>;
   }
   const meta = [job.currentMileageBy, job.currentMileageAt ? fmtDateTime(job.currentMileageAt) : null]
     .filter(Boolean)
     .join(' · ');
   return (
-    <span className="flex flex-col">
-      <span className="tabular-nums text-xs font-semibold text-ink">
+    <span className="flex min-h-9 flex-col justify-center">
+      <span className="tabular-nums text-sm font-medium text-ink">
         {formatKm(job.currentMileage)} <span className="text-neutral-500">km</span>
       </span>
       {meta && <span className="text-xs text-neutral-500">{meta}</span>}

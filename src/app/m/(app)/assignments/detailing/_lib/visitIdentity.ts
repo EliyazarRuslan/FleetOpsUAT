@@ -1,5 +1,7 @@
 import type { Ownership } from '@/components/mobile/kit/VehicleIdentity';
 import type { VehicleRef } from '@/components/mobile/kit/VehicleRefs';
+import type { EarlyJobState } from '@/lib/claims/earlyStart';
+import { displayClockTime } from '@/lib/mobile/format';
 import { VISIT_STATUS, resolveVisitState, type StatusWord } from '@/lib/mobile/statusLanguage';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import { detailingCardWorkflow, type Workflow } from '@/lib/mobile/workflows';
@@ -11,7 +13,10 @@ import type { FormState } from '../_components/types';
  */
 
 export interface VisitIdentityInput {
-  form: Pick<FormState, 'vehicleNumber' | 'vehicleModel' | 'addressOfDetail' | 'purposeOfDetail' | 'detailNo' | 'obuNumber' | 'company' | 'jobPic'>;
+  form: Pick<
+    FormState,
+    'vehicleNumber' | 'vehicleModel' | 'addressOfDetail' | 'purposeOfDetail' | 'detailNo' | 'obuNumber' | 'company' | 'jobPic' | 'timeSlot'
+  >;
   jobStatus: string | null;
   workshopPairs: MobileWorkshopPair[];
   currentVisitPair: MobileWorkshopPair | null;
@@ -27,18 +32,35 @@ export interface VisitIdentityInput {
   notStarted: boolean;
   /** This caller's part is finished (scope completed / filed). */
   visitDone: boolean;
+  /** Early Job state of this visit (useEarlyJobDepart view); absent = no Depart lane. */
+  earlyJob?: EarlyJobState | null;
 }
 
 export interface VisitIdentity {
   plate: string;
   model: string | null;
   jobType: string;
+  /** Scheduled slot as HH:MM, for the header's meta line. */
+  time: string | null;
+  jobRef: string | null;
+  company: string | null;
   task: string | null;
   location: string | null;
   ownership: Ownership | null;
   signal: StatusWord;
+  /** "Early job" pill beside the status word; null when the visit is not a tagged Early Job. */
+  earlyJob: StatusWord | null;
   workflow: Workflow | null;
   refs: VehicleRef[];
+}
+
+/** The header's Early Job pill: success while the $25 stands, warning once it is held. */
+export function earlyJobBadge(state: EarlyJobState | null | undefined): StatusWord | null {
+  if (!state || state === 'UNTAGGED') return null;
+  if (state === 'LATE') {
+    return { label: 'Early job held', tone: 'warning', detail: 'Departed after the cutoff — held for Traffic.' };
+  }
+  return { label: 'Early job', tone: 'success', detail: 'This visit is a scheduled Early Job.' };
 }
 
 function jobTypeLabel(leg: VisitIdentityInput['leg']): string {
@@ -72,18 +94,21 @@ export function deriveVisitIdentity(i: VisitIdentityInput): VisitIdentity {
     plate: i.form.vehicleNumber || '—',
     model: i.form.vehicleModel || null,
     jobType: jobTypeLabel(i.leg),
+    time: displayClockTime(i.form.timeSlot),
+    jobRef: i.form.detailNo || null,
+    company: i.form.company || null,
     task: taskLine(i),
     location: i.form.addressOfDetail || null,
     ownership: ownershipOf(i.attendedBy, i.meFullName),
     signal: VISIT_STATUS[state],
+    earlyJob: earlyJobBadge(i.earlyJob),
     workflow: detailingCardWorkflow(
       { status: i.jobStatus, workshopPairs: i.workshopPairs, ...i.milestones },
       { recoveryVisit: i.leg.recovery },
     ),
+    // Job no. and company sit on the header's own lines.
     refs: [
-      { label: 'Job no.', value: i.form.detailNo, code: true },
       { label: 'Job PIC', value: i.form.jobPic },
-      { label: 'Company', value: i.form.company },
       { label: 'OBU no.', value: i.form.obuNumber, code: true },
     ],
   };

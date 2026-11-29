@@ -16,15 +16,14 @@ interface VehicleNotesCardProps {
   onShowReplHistory: () => void;
 }
 
-/** Right card (2/5): replacement vehicle, notes, attachments. */
+/** Right card (2fr): replacement vehicle, notes, attachments. */
 export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowReplHistory }: VehicleNotesCardProps) {
   // GET /api/detailing already unions photo_urls + visit + checklist (incl.
   // replacement) into photoUrls — see mapJobRow.
   const photoUrls = j.photoUrls ?? [];
   return (
     <RecordSection
-      title="Vehicle & Notes"
-      className="lg:col-span-2"
+      title="Vehicle and notes"
       headerAction={(
         <HistoryButton
           onClick={onShowReplHistory}
@@ -32,27 +31,27 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
           title="Replacement history — every unit that ever covered this vehicle, with assign/release dates"
           ariaLabel={`View replacement history for ${s(j.vehicleNumber) || 'job'}`}
         >
-          Repl. History
+          Replacement history
         </HistoryButton>
       )}
     >
       <RecordFieldGrid>
-        <RecordField label="Replacement Vehicle">
+        <RecordField label="Replacement vehicle">
           <ReplacementVehicleValue plate={s(j.replacementVehicle)} decision={j.replacementDecision} />
         </RecordField>
-        <RecordField label="Repl. Model" value={s(j.replacementVehicleModel)} />
-        <RecordField label="Back to Back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" variant="box" disabled={!canEdit('backToBack')} onSave={handleSave} /></RecordField>
-        <RecordField label="Repl. Location" value={s(j.rplVehLocation)} />
-        <RecordField label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" variant="box" disabled={!canEdit('userEmail')} onSave={handleSave} /></RecordField>
+        <RecordField label="Replacement model" value={s(j.replacementVehicleModel)} />
+        <RecordField label="Back to back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" variant="box" disabled={!canEdit('backToBack')} onSave={handleSave} /></RecordField>
+        <RecordField label="Replacement location" value={s(j.rplVehLocation)} />
+        <RecordField label="User email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" variant="box" disabled={!canEdit('userEmail')} onSave={handleSave} /></RecordField>
         <RecordField label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" variant="box" disabled={!canEdit('detailId')} onSave={handleSave} /></RecordField>
-        <RecordField label="Action Taken" span="full">
-          <p className="whitespace-pre-wrap text-xs text-neutral-700">
-            {s(j.actionTaken) || <span className="text-neutral-400">— not filed from mobile yet</span>}
+        <RecordField label="Action taken" span="full">
+          <p className="whitespace-pre-wrap text-sm text-ink">
+            {s(j.actionTaken) || <span className="text-neutral-500">Not filed from the phone yet</span>}
           </p>
         </RecordField>
         <RecordField label="Remarks" span="full"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" variant="box" disabled={!canEdit('remarks')} onSave={handleSave} /></RecordField>
-        <RecordField label="Veh Repl Remarks" span="full"><EditArea value={s(j.vehReplRemarks)} jobId={j.id} field="vehReplRemarks" variant="box" disabled={!canEdit('vehReplRemarks')} onSave={handleSave} /></RecordField>
-        <RecordField label={photoUrls.length > 0 ? `Attachment · ${photoUrls.length}` : 'Attachment'} span="full">
+        <RecordField label="Replacement remarks" span="full"><EditArea value={s(j.vehReplRemarks)} jobId={j.id} field="vehReplRemarks" variant="box" disabled={!canEdit('vehReplRemarks')} onSave={handleSave} /></RecordField>
+        <RecordField label={photoUrls.length > 0 ? `Attachments · ${photoUrls.length}` : 'Attachments'} span="full">
           <JobAttachments jobId={j.id} urls={photoUrls} workshopScopes={j.workshopScopes} checklistPhotos={j.checklistPhotos} />
         </RecordField>
       </RecordFieldGrid>
@@ -65,15 +64,15 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
  * waiting for a replacement doesn't read as "-".
  */
 function ReplacementVehicleValue({ plate, decision }: { plate: string; decision: string | null | undefined }) {
-  if (plate) return <span className="text-xs text-neutral-700">{plate}</span>;
+  if (plate) return <span className="text-sm font-semibold tabular-nums text-ink">{plate}</span>;
   if (decision === 'NEEDED') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-sm bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-bold text-[var(--status-warning-fg)]">
-        <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
+      <span className="cc-pill" data-tone="warning">
+        <span className="cc-pill-dot" aria-hidden />
         Yes — needed
       </span>
     );
   }
-  if (decision === 'NONE') return <span className="text-xs text-neutral-500">No — not needed</span>;
-  return <span className="text-xs"><MissingValue /></span>;
+  if (decision === 'NONE') return <span className="text-sm text-neutral-500">No — not needed</span>;
+  return <span className="text-sm"><MissingValue /></span>;
 }

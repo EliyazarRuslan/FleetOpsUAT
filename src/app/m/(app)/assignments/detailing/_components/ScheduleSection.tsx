@@ -24,7 +24,7 @@ export default function ScheduleSection({ form, set, locked, view }: ScheduleSec
             hand-edited. */}
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Detail Date"
+            label="Detail date"
             inputSize="lg"
             type="date"
             value={form.detailDate}
@@ -33,7 +33,7 @@ export default function ScheduleSection({ form, set, locked, view }: ScheduleSec
           />
 
           <Input
-            label="Start Time"
+            label="Start time"
             inputSize="lg"
             type="time"
             value={form.startTime}
@@ -43,7 +43,7 @@ export default function ScheduleSection({ form, set, locked, view }: ScheduleSec
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="timeSlot" className="label-th">Time Slot</label>
+          <label htmlFor="timeSlot" className="label-th">Time slot</label>
           <select
             id="timeSlot"
             value={form.timeSlot}
@@ -64,7 +64,7 @@ export default function ScheduleSection({ form, set, locked, view }: ScheduleSec
         </div>
 
         <Input
-          label="Address of Detail"
+          label="Address of detail"
           inputSize="lg"
           value={form.addressOfDetail}
           onChange={(e) => set('addressOfDetail', e.target.value)}

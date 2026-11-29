@@ -126,6 +126,7 @@ function identityFor(i: DetailingViewInput): VisitIdentity {
     meFullName: i.meFullName,
     notStarted: i.job.notStarted,
     visitDone: i.scopeCompleted || i.scopeSubmitted,
+    earlyJob: i.early?.view?.state ?? null,
   });
 }
 

@@ -80,7 +80,8 @@ describe('Board capacity = Table capacity', () => {
         readyReturnCount={0}
       />,
     );
-    expect(screen.getAllByText('booked of 15')).toHaveLength(3);
+    expect(screen.getAllByText('0/15')).toHaveLength(2);
+    expect(screen.getByText('2/15')).toBeTruthy();
     expect(screen.getByText('Excl. cancelled')).toBeTruthy();
   });
 });

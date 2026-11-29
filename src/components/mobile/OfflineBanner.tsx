@@ -4,7 +4,7 @@
  * Slim connectivity banner for the mobile shell (Module G).
  *
  * See `offline-banner/bannerState.ts` for the three-state (amber / attention
- * / synced) explanation. Sits fixed at the top of the mobile layout so field
+ * / synced) explanation. Sits in flow at the top of the mobile shell so field
  * staff always know whether their submissions have landed.
  */
 

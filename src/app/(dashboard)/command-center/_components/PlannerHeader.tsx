@@ -1,13 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
-import Tabs from '@/components/ui/tabs';
-import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
+import { tablistKeyDown } from '@/components/ui/tabs';
 import { todaySg, addDaysIso } from '@/lib/sgTime';
 import type { PlannerView } from '../_lib/types';
 import { VIEW_TABS } from '../_lib/plannerViews';
+import { plannerDayLine } from '../_lib/plannerDisplay';
 
 interface PlannerHeaderProps {
   date: string;
@@ -21,52 +19,51 @@ interface PlannerHeaderProps {
   /** `canCreate` on the `detailing` module — false hides job creation. */
   canCreate?: boolean;
   isSaving?: boolean;
-  /** Table-view controls (saved views); rendered after the Job PIC filter. */
-  tableControls?: ReactNode;
+  /** Board day total (non-cancelled jobs dated `date`); undefined while loading. */
+  dayTotal?: number;
 }
-
-const NAV_BTN =
-  'interactive inline-flex size-9 items-center justify-center rounded-lg border border-neutral-200 bg-surface-raised text-neutral-600 hover:border-neutral-300 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function Chevron({ d }: { d: string }) {
   return (
-    <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+    <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
       <path strokeLinecap="round" strokeLinejoin="round" d={d} />
     </svg>
   );
 }
 
-/** Prev / date input / next, plus a jump back to today. */
+/** Prev / date / next as one 40px group, plus a jump back to today. */
 function DateNav({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const todayIso = todaySg();
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <label htmlFor="planner-date" className="mr-1 text-sm font-medium text-neutral-600">Date</label>
-      <button type="button" onClick={() => setDate(addDaysIso(date, -1))} className={NAV_BTN} aria-label="Previous day">
-        <Chevron d="M15.75 19.5L8.25 12l7.5-7.5" />
-      </button>
-      <input
-        id="planner-date"
-        type="date"
-        value={date}
-        onChange={(e) => setDate(e.target.value)}
-        className="h-9 min-w-0 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm font-medium text-ink focus:border-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      />
-      <button type="button" onClick={() => setDate(addDaysIso(date, 1))} className={NAV_BTN} aria-label="Next day">
-        <Chevron d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-      </button>
-      <Button variant="command" size="sm" onClick={() => setDate(todayIso)} disabled={date === todayIso}>
+    <div className="flex items-center gap-2">
+      <div className="cc-group">
+        <button type="button" onClick={() => setDate(addDaysIso(date, -1))} className="cc-group-btn cc-group-icon" aria-label="Previous day">
+          <Chevron d="m15 18-6-6 6-6" />
+        </button>
+        <input
+          id="planner-date"
+          type="date"
+          aria-label="Date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          className="cc-date-input"
+        />
+        <button type="button" onClick={() => setDate(addDaysIso(date, 1))} className="cc-group-btn cc-group-icon" aria-label="Next day">
+          <Chevron d="m9 18 6-6-6-6" />
+        </button>
+      </div>
+      <button type="button" className="cc-btn" onClick={() => setDate(todayIso)} disabled={date === todayIso}>
         Today
-      </Button>
+      </button>
     </div>
   );
 }
 
 function PicFilter({ pics, picFilter, setPicFilter }: Pick<PlannerHeaderProps, 'pics' | 'picFilter' | 'setPicFilter'>) {
   if (pics.length === 0) return null;
-  const options = [{ value: '', label: 'All Job PICs' }, ...pics.map((p) => ({ value: p, label: p }))];
+  const options = [{ value: '', label: 'All' }, ...pics.map((p) => ({ value: p, label: p }))];
   return (
-    <div className="flex items-center gap-2 text-sm font-medium text-neutral-600">
+    <div className="flex items-center gap-2 text-sm text-neutral-500">
       <span>Job PIC</span>
       <Select
         id="planner-pic"
@@ -74,31 +71,66 @@ function PicFilter({ pics, picFilter, setPicFilter }: Pick<PlannerHeaderProps, '
         options={options}
         value={picFilter}
         onChange={(e) => setPicFilter(e.target.value)}
-        className="min-w-44"
+        className="min-w-36"
       />
     </div>
   );
 }
 
-/** Page header (title + Add job) and the planner toolbar: date, view, Job PIC filter. */
-export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, canCreate = true, isSaving = false, tableControls }: PlannerHeaderProps) {
-  const actions = (
-    <>
-      {isSaving && <span className="text-sm text-neutral-500 animate-pulse" role="status">Saving…</span>}
-      {/* Recovery/Breakdown creation lives on the Recoveries page; replicated
-          jobs still land on this board's Breakdown panel. */}
-      {canCreate && <Button variant="primary" size="sm" onClick={onAddJob}>Add job</Button>}
-    </>
-  );
+/** Table / Board / Calendar as one segmented 40px control (WAI-ARIA tabs). */
+function ViewSwitch({ view, setView }: { view: PlannerView; setView: (v: PlannerView) => void }) {
+  const onKeyDown = tablistKeyDown(VIEW_TABS.map((t) => t.id), view, setView);
   return (
-    <div className="space-y-4">
-      <PageHeader title="Command Center" description="Detailing planner — the day's slots, backlog and breakdown jobs." actions={actions} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <DateNav date={date} setDate={setDate} />
-        <Tabs items={VIEW_TABS} value={view} onChange={setView} ariaLabel="Planner view" />
-        <PicFilter pics={pics} picFilter={picFilter} setPicFilter={setPicFilter} />
-        {view === 'table' && tableControls}
-      </div>
+    <div role="tablist" aria-label="Planner view" className="cc-group">
+      {VIEW_TABS.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={tab.id === view}
+          tabIndex={tab.id === view ? 0 : -1}
+          data-tab-id={tab.id}
+          onClick={() => setView(tab.id)}
+          onKeyDown={onKeyDown}
+          className="cc-group-btn"
+        >
+          {tab.label}
+        </button>
+      ))}
     </div>
+  );
+}
+
+/** Page title with the day line, and the command bar: date, Job PIC, view, Add job. */
+export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, canCreate = true, isSaving = false, dayTotal }: PlannerHeaderProps) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="page-title">Command Center</h1>
+        <p className="cc-caption">{plannerDayLine(date, dayTotal)}</p>
+      </div>
+      {/* Two groups that wrap as wholes, right-aligned: the day filters, then
+          the view switch with Add job — never an orphaned button. */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isSaving && <span className="text-sm text-neutral-500 animate-pulse" role="status">Saving…</span>}
+          <DateNav date={date} setDate={setDate} />
+          <PicFilter pics={pics} picFilter={picFilter} setPicFilter={setPicFilter} />
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <ViewSwitch view={view} setView={setView} />
+          {/* Recovery/Breakdown creation lives on the Recoveries page; replicated
+              jobs still land on this board's Breakdown panel. */}
+          {canCreate && (
+            <button type="button" className="cc-btn cc-btn-primary" onClick={onAddJob}>
+              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" d="M12 5v14M5 12h14" />
+              </svg>
+              Add job
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
   );
 }

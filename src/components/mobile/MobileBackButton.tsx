@@ -8,8 +8,7 @@ interface MobileBackButtonProps {
 }
 
 /**
- * Leading back control for MobileHeader. 44px hit area per DESIGN.md §10;
- * the negative margin keeps the chevron optically flush with the title.
+ * Leading back control for MobileHeader. 44px hit area per DESIGN.md §10.
  */
 export default function MobileBackButton({
   onClick,
@@ -22,10 +21,10 @@ export default function MobileBackButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:opacity-50"
+      className="flex size-11 shrink-0 items-center justify-center rounded-mobile-control text-charcoal transition-colors hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:opacity-50"
     >
       <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="m15 18-6-6 6-6" />
       </svg>
     </button>
   );

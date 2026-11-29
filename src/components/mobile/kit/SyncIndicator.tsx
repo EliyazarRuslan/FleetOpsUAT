@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import StatusBadge from '@/components/ui/StatusBadge';
 import { queueSummary } from '@/lib/mobile/statusLanguage';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import TonePill from './TonePill';
 
 /**
- * Small header sync indicator — one phrase for the phone's queue ("All sent",
+ * Small header sync pill (dot + one phrase for the phone's queue: "All sent",
  * "2 waiting to send", "1 needs retry", "Offline"), linking to Sync. Reads
  * the shared queue snapshot; never changes the queue.
  */
@@ -19,9 +19,9 @@ export default function SyncIndicator() {
       aria-label={`Sync: ${word.label}. ${word.detail}`}
       className="interactive inline-flex min-h-11 items-center rounded-md px-1"
     >
-      <StatusBadge tone={word.tone} size="sm">
+      <TonePill tone={word.tone} dot>
         {word.label}
-      </StatusBadge>
+      </TonePill>
     </Link>
   );
 }

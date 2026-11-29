@@ -302,7 +302,7 @@ function CommandCenterPageInner() {
         onAddJob={() => openCreateModal(undefined)}
         canCreate={canCreate}
         isSaving={saving}
-        tableControls={<TableViewManager views={slotViews.views} label="Command Center table" />}
+        dayTotal={summary?.total}
       />
 
       {summary && (
@@ -318,15 +318,20 @@ function CommandCenterPageInner() {
         />
       )}
 
+      {detail && <NeedsYouStrip slots={detail.slots} activeFilter={needsYouFilter} onFilter={setNeedsYouFilter} />}
+
       {/* Traffic: today's Early Jobs (Job Time up to 09:15) — Depart verdicts, restore / untag / re-tag the $25. */}
       <EarlyJobsSection date={date} canDecide={canDo('authorize-early-start')} />
 
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
 
-      <div className="planner-workspace card space-y-4">
+      <div data-view={view} className="planner-workspace cc-card cc-workspace">
       {/* ── SEARCH BAR + INLINE STATUS ── */}
       <SearchToolbar
+        tableView={view === 'table'}
+        filters={<TableViewManager views={slotViews.views} label="Command Center table" />}
+        caption="Click a row for full job details"
         search={search}
         onSearchChange={setSearch}
         load={{ isLoading, isError, isFetching, hasDetail: Boolean(detail), refetch }}
@@ -337,8 +342,6 @@ function CommandCenterPageInner() {
         dayTotal={summary?.total}
         onGlobalHit={goToGlobalHit}
       />
-      {detail && <NeedsYouStrip slots={detail.slots} activeFilter={needsYouFilter} onFilter={setNeedsYouFilter} />}
-
       <OffBoardJobPanel jobId={offBoardJobId} onClose={dismissOffBoardJob} handleSave={handleSave} setSendTarget={setSendTarget} />
 
       {/* ── CALENDAR VIEW — month at a glance; picking a day opens its board ── */}
@@ -382,9 +385,6 @@ function CommandCenterPageInner() {
       {/* ── TABLE / LIST VIEW ── */}
       {view === 'table' && (
         <>
-          <p className="hidden text-sm text-neutral-500 md:block">
-            Essential columns · Select a vehicle row for full job details, or use All columns on a slot to see every field.
-          </p>
           {timedSlots.filter((sm) => kpi.visible(sm.key)).map((sm, idx) => (
             <SlotTablePanel
               layout={slotViews.layout}
@@ -412,6 +412,7 @@ function CommandCenterPageInner() {
               handleSave={handleSave}
               setSendTarget={setSendTarget}
               invalidateDetailing={invalidateDetailing}
+              canAdd={canCreate}
             />
           ))}
 

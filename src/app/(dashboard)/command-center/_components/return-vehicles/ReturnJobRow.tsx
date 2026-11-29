@@ -10,6 +10,8 @@ import { isReturnVehicleScope, normalizeWorkshopScopes, visitDotState, type Work
 import { rtrDayNumber } from '../../_lib/returnVehicles';
 import JobDetailExpanded from '../JobDetailExpanded';
 import { ScopeCell, WorkshopCell } from '../slot-table/PairCells';
+import JobStatusPill from '../slot-table/JobStatusPill';
+import { EXPANDED_ROW } from '../../_lib/slotRow';
 import { RETURN_COL } from './returnColumns';
 import type { RowGrip } from '../run-order/withGrip';
 
@@ -92,7 +94,7 @@ export default function ReturnJobRow({ job: j, date, expanded, onToggle, handleS
     <Fragment>
       <tr
         {...unit}
-        className={`cursor-pointer text-sm transition-colors ${expanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'} ${reorder?.row.motionClass ?? ''} ${reorder?.row.liftClass ?? ''}`}
+        className={`cursor-pointer text-sm transition-colors ${expanded ? EXPANDED_ROW : 'hover:bg-neutral-50/50'} ${reorder?.row.motionClass ?? ''} ${reorder?.row.liftClass ?? ''}`}
         {...rowClickProps(onToggle)}
       >
         {reorder && <td className="w-10 py-1.5 pl-2 pr-0 align-top" onClick={stop}>{reorder.grip}</td>}
@@ -103,7 +105,7 @@ export default function ReturnJobRow({ job: j, date, expanded, onToggle, handleS
         <td className={`${TD} ${RETURN_COL.ccr}`}><CcrCell job={j} /></td>
         <td className={`${TD} whitespace-nowrap tabular-nums text-neutral-500`}>{j.timeSlot || '—'}</td>
         <td className={TD}>
-          <StatusBadge status={j.status === 'COMPLETED' ? 'COMPLETED' : 'READY_RETURN'} size="sm" />
+          <JobStatusPill status={j.status === 'COMPLETED' ? 'COMPLETED' : 'READY_RETURN'} />
           {j.completedBy && <TruncCell text={`By ${j.completedBy}`} className="mt-0.5 max-w-[8rem] text-xs text-neutral-500 2xl:hidden" />}
         </td>
         <td className={`${TD} ${RETURN_COL.wide} text-neutral-600`}><TruncCell text={j.completedBy} className="max-w-[9rem]" /></td>

@@ -22,7 +22,7 @@ export interface RecordFieldProps {
   span?: 1 | 2 | 'full';
   /** 'dialog' uses the larger quick-view text size. */
   density?: 'inline' | 'dialog';
-  /** Label classes; default the record label (`label-th`). */
+  /** Label classes; default the record label (`label-th`: 12/16 500, sentence case). */
   labelClass?: string;
   className?: string;
 }
@@ -33,12 +33,14 @@ const SPAN: Record<NonNullable<RecordFieldProps['span']>, string> = {
   full: 'col-span-full',
 };
 
+/** v2 values: 13/18 in records, 14/20 in the quick-view dialog. */
 const VALUE_TEXT = {
-  inline: 'text-xs text-neutral-700',
-  dialog: 'text-sm text-ink',
+  inline: 'text-sm leading-[1.125rem] text-ink',
+  dialog: 'text-base text-ink',
 } as const;
 
-const BOX = 'min-h-8 w-full rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600';
+/** Read-only value box: 36px, control radius, quiet fill so it reads as not editable. */
+const BOX = 'min-h-9 w-full rounded-md border border-[var(--color-control-border)] bg-neutral-100 px-3 py-2 text-sm leading-[1.125rem] text-neutral-700';
 
 /** The em dash for a missing value, with a spoken name so readers don't hear "em dash". */
 export function MissingValue({ source }: { source?: string }) {
@@ -82,7 +84,7 @@ export function RecordField({
   if (missing && hideWhenMissing) return null;
 
   const valueClass = cn(
-    'mt-0.5 block min-w-0 break-words [overflow-wrap:anywhere]',
+    'mt-1.5 block min-w-0 break-words [overflow-wrap:anywhere]',
     readOnlyBox ? BOX : VALUE_TEXT[density],
     kind === 'multiline' && 'whitespace-pre-wrap',
     kind === 'mono' && 'font-mono',
@@ -94,7 +96,7 @@ export function RecordField({
       <dt className={labelClass}>{label}</dt>
       <dd className="min-w-0">
         {hasEditor ? (
-          <div className="mt-0.5 min-w-0">{children}</div>
+          <div className="mt-1.5 min-w-0">{children}</div>
         ) : (
           <span className={valueClass}>{missing ? <MissingValue source={source} /> : text}</span>
         )}

@@ -2,6 +2,8 @@
 
 import type { ReactNode } from 'react';
 import StickyActionBar, { type StickyPrimaryAction } from '@/components/mobile/kit/StickyActionBar';
+import { TONE_NOTICE } from '@/components/mobile/kit/tone';
+import { cn } from '@/lib/utils';
 import { WORK_STATUS } from '@/lib/mobile/statusLanguage';
 import type { NextActionPlan, OtherAction, PrimaryPlan, VisitActionKind } from '../_lib/nextAction';
 import FailedJobControl from './FailedJobControl';
@@ -135,11 +137,12 @@ function OtherActions({ plan, busy, anyBusy, handlers }: { plan: NextActionPlan;
   if (plan.others.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-mobile-label font-semibold text-neutral-500">Also on this visit</p>
+      {/* Short phones: the pinned bar keeps the chips; the caption stays for screen readers. */}
+      <p className="text-mobile-caption font-medium text-neutral-600 [@media(max-height:700px)]:sr-only">Also on this visit</p>
       <div className="flex gap-2">{plan.others.map((o) => chipFor(o, busy, anyBusy, handlers))}</div>
       {plan.others.map((o) =>
         o.blocked && o.reason ? (
-          <p key={o.kind} className="text-mobile-support font-medium text-[var(--color-warning)]">{o.reason}</p>
+          <p key={o.kind} className="text-mobile-caption font-medium text-[var(--status-warning-fg)]">{o.reason}</p>
         ) : null,
       )}
     </div>
@@ -157,22 +160,27 @@ function StatusLines({ plan, feedback }: { plan: NextActionPlan; feedback: Actio
   return (
     <div className="flex flex-col gap-2">
       {feedback.submitError && (
-        <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-mobile-support text-red-700">
+        <p role="alert" className={cn('rounded-mobile-card border px-3 py-2 text-mobile-support', TONE_NOTICE.danger)}>
           {feedback.submitError}
         </p>
       )}
       {feedback.offlineFlash && (
-        <p role="status" className="text-center font-medium text-amber-700">
+        <p role="status" className="text-center font-medium text-[var(--status-warning-fg)]">
           {WORK_STATUS['saved-on-phone'].label} — waiting to send.
         </p>
       )}
       {plan.notice && (
-        <output className="chip-success flex min-h-12 w-full items-center justify-center rounded-md px-3 py-2 text-center font-medium">
+        <output
+          className={cn(
+            'flex min-h-12 w-full items-center justify-center rounded-mobile-card border px-3 py-2 text-center text-mobile-support font-medium',
+            TONE_NOTICE.success,
+          )}
+        >
           {plan.notice}
         </output>
       )}
       {showRequiredHint(plan, feedback) && (
-        <p className="font-medium text-[var(--color-warning)]">{feedback.requiredHint}</p>
+        <p className="font-medium text-[var(--status-warning-fg)]">{feedback.requiredHint}</p>
       )}
     </div>
   );
@@ -229,7 +237,7 @@ function ReviewActionBar() {
   return (
     <StickyActionBar
       status={
-        <p className="text-center font-medium text-neutral-700">
+        <p className="text-center font-medium text-neutral-600">
           Review only — nothing starts. Tap the contact number to call the customer.
         </p>
       }

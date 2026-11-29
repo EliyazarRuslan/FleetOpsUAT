@@ -29,9 +29,10 @@ interface JobDetailExpandedProps {
 }
 
 /**
- * Full-width expanded job detail — Job Details + Vehicle & Notes cards,
- * CCR/SRT Progress and Job Journey. Shared by the slot panels and the
- * Ready To Return Vehicles section so both expand identically.
+ * Full-width expanded job detail (design system v2) — header with the 36px
+ * command bar, Job details (3fr) beside Vehicle and notes + Claim and
+ * allowance (2fr), CCR/SRT progress and Job journey. Shared by the slot
+ * panels and the Ready to return section so both expand identically.
  */
 export default function JobDetailExpanded({
   job: j,
@@ -55,7 +56,7 @@ export default function JobDetailExpanded({
   /** Cancel the JOB (status → CANCELLED) — opens the reason dialog first; the
    *  reason lands in the job's History and on the planner's cancelled rail.
    *  Any active CCR/SRT link is revoked too so the runner can't keep acting
-   *  on a dead job. Reopen Job undoes. */
+   *  on a dead job. Reopen job undoes. */
   const handleCancelJob = () => setCancelPending(true);
   const confirmCancelJob = ({ reason }: { reason: string }) => {
     setCancelPending(false);
@@ -73,7 +74,7 @@ export default function JobDetailExpanded({
     }
   };
   return (
-    <div className="border-t border-b-2 border-neutral-200 bg-surface-raised px-4 py-5 sm:px-6">
+    <div className="cc-dense-fields space-y-4 border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] px-4 py-5 sm:px-6">
       <JobDetailHeader
         job={j}
         date={date}
@@ -90,17 +91,19 @@ export default function JobDetailExpanded({
         title={`Cancel job ${s(j.vehicleNumber) || ''}?`}
         description={
           hasActiveLink
-            ? 'The job moves to the Cancelled rail and the active CCR/SRT link is revoked. The reason is recorded in the job history; Reopen Job undoes the cancel.'
-            : 'The job moves to the Cancelled rail. The reason is recorded in the job history; Reopen Job undoes the cancel.'
+            ? 'The job moves to the Cancelled rail and the active CCR/SRT link is revoked. The reason is recorded in the job history; Reopen job undoes the cancel.'
+            : 'The job moves to the Cancelled rail. The reason is recorded in the job history; Reopen job undoes the cancel.'
         }
         reason={{ label: 'Reason for cancelling', placeholder: 'e.g. customer called off the appointment' }}
         confirmLabel="Cancel job"
         cancelLabel="Keep job"
       />
 
-      {/* Two-column section layout. Left wider (3/5) so the Workshop rows fit
-          Assign to CCR + Ready to Return; Vehicle & Notes narrows to 2/5. */}
-      <div className="grid gap-4 lg:grid-cols-5">
+      {/* Two columns from xl (stacked below — at 1024 the workshop rows and
+          the readings table need the full width), 3fr / 2fr: the left is wider so the workshop rows fit
+          Assign to CCR + Ready to return; the right stacks Vehicle and notes
+          over Claim and allowance. */}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <JobDetailsCard
           job={j}
           slotKey={slotKey}
@@ -110,23 +113,24 @@ export default function JobDetailExpanded({
           setSendTarget={setSendTarget}
           onShowHistory={() => setShowHistory(true)}
         />
-        <VehicleNotesCard
-          job={j}
-          canEdit={canEdit}
-          handleSave={handleSave}
-          onShowReplHistory={() => setShowReplHistory(true)}
-        />
+        <div className="min-w-0 space-y-4">
+          <VehicleNotesCard
+            job={j}
+            canEdit={canEdit}
+            handleSave={handleSave}
+            onShowReplHistory={() => setShowReplHistory(true)}
+          />
+          {/* Claim and allowance — read-only mirror of the mobile form's claim
+              section, so Finance can review the claimed amounts on the job. */}
+          <ClaimAllowanceCard jobId={j.id} jobLabel={j.latestJobRef ?? j.detailId ?? undefined} />
+        </div>
       </div>
 
       <RunnerProgressSection jobId={j.id} workshopScopes={j.workshopScopes ?? []} latestJobRef={j.latestJobRef} />
 
-      {/* Claim / Allowance — read-only mirror of the mobile form's claim
-          section, so Finance can review the claimed amounts on the job. */}
-      <ClaimAllowanceCard jobId={j.id} jobLabel={j.latestJobRef ?? j.detailId ?? undefined} />
-
-      {/* Job Journey — full movement history: created,
+      {/* Job journey — full movement history: created,
           carried-forward hops, reschedules, return. */}
-      <RecordSection title="Job Journey" className="mt-4">
+      <RecordSection title="Job journey">
         <JobJourneyTimeline jobId={j.id} />
       </RecordSection>
 

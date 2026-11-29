@@ -45,7 +45,7 @@ function StatementList() {
 export default function AccidentReportsPage() {
   const enabled = accidentSasEnabledInBrowserBundle();
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
+    <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
       <MobileHeader title="Accident report" subtitle="Singapore accident statement" />
       <main className="flex flex-col gap-4 p-4">
         {enabled ? (

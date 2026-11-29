@@ -15,7 +15,7 @@ export default function EarlyJobTag({ amount, cutoff, className }: EarlyJobTagPr
   return (
     <span
       className={cn(
-        'inline-flex w-fit shrink-0 items-center rounded-sm bg-[var(--color-primary-50)] px-2 py-0.5 text-mobile-label font-semibold text-[var(--color-primary-dark)]',
+        'inline-flex min-h-6 w-fit shrink-0 items-center rounded-full bg-[var(--color-primary-100)] px-2.5 py-0.5 text-mobile-label font-medium text-[var(--color-primary-accessible)]',
         className,
       )}
     >

@@ -18,10 +18,17 @@ export interface ExportButtonProps {
    * button ("Nothing to export"); omit while loading or when unknown.
    */
   rowCount?: number;
+  /** 'md' (default) = 40px (44px on touch widths); 'sm' = 32px, to sit beside 32px filters. */
+  size?: 'sm' | 'md';
 }
 
-const TRIGGER_CLASS =
-  'interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 py-2 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+const TRIGGER_BASE =
+  'interactive inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-ink disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+const TRIGGER_SIZE = {
+  md: 'min-h-11 sm:min-h-10 px-4 py-2 text-sm',
+  sm: 'h-8 px-3 text-xs',
+} as const;
+const triggerClass = (size: ExportButtonProps['size'] = 'md') => `${TRIGGER_BASE} ${TRIGGER_SIZE[size]}`;
 
 function DownloadIcon() {
   return (
@@ -46,17 +53,17 @@ function SingleExportContent({ item }: { item: ExportButtonItem }) {
  * ("All workshop jobs" / "Current filters"). Disabled with a reason when the
  * role can't export or there are no rows.
  */
-function SingleExport({ item, disabled, title, rowCount }: Omit<ExportButtonProps, 'items' | 'label'> & { item: ExportButtonItem }) {
+function SingleExport({ item, disabled, title, rowCount, size }: Omit<ExportButtonProps, 'items' | 'label'> & { item: ExportButtonItem }) {
   const empty = rowCount === 0;
   if (disabled || empty) {
     return (
-      <button type="button" disabled title={title ?? (empty ? 'Nothing to export' : undefined)} className={TRIGGER_CLASS}>
+      <button type="button" disabled title={title ?? (empty ? 'Nothing to export' : undefined)} className={triggerClass(size)}>
         <SingleExportContent item={item} />
       </button>
     );
   }
   return (
-    <a href={exportHref(item)} download title={title} className={TRIGGER_CLASS}>
+    <a href={exportHref(item)} download title={title} className={triggerClass(size)}>
       <SingleExportContent item={item} />
     </a>
   );
@@ -69,14 +76,14 @@ function SingleExport({ item, disabled, title, rowCount }: Omit<ExportButtonProp
  */
 export default function ExportButton(props: ExportButtonProps) {
   const { items } = props;
-  if (items.length === 1) return <SingleExport item={items[0]} disabled={props.disabled} title={props.title} rowCount={props.rowCount} />;
+  if (items.length === 1) return <SingleExport item={items[0]} disabled={props.disabled} title={props.title} rowCount={props.rowCount} size={props.size} />;
   return <ExportMenu {...props} />;
 }
 
 // Several reports: a button that toggles a list of download links to
 // `/api/export/{type}`. Closes on outside-click and Escape, restoring focus
 // to the trigger.
-function ExportMenu({ items, label = 'Export (.xlsx)', disabled = false, title, rowCount }: ExportButtonProps) {
+function ExportMenu({ items, label = 'Export (.xlsx)', disabled = false, title, rowCount, size }: ExportButtonProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -95,7 +102,7 @@ function ExportMenu({ items, label = 'Export (.xlsx)', disabled = false, title, 
       <button ref={triggerRef} type="button" onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         disabled={disabled || rowCount === 0} title={title ?? (rowCount === 0 ? 'Nothing to export' : undefined)}
-        className={TRIGGER_CLASS}>
+        className={triggerClass(size)}>
         <DownloadIcon />
         {label}
         <svg className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>

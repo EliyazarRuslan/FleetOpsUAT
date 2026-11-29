@@ -5,9 +5,10 @@ import { cn } from '@/lib/utils';
 import { cn as cspCn } from '@/lib/utils';
 
 
-/** Shared shell for the amber, attention, and synced bars. */
+/** Shared shell for the amber, attention, and synced bars — in flow at the
+ *  top of the shell, so it pushes the screen down instead of covering the header. */
 export const BANNER_CLS =
-  'fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium';
+  'relative z-40 flex shrink-0 items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium';
 
 /** Inline action inside the banner — sized to stay tappable in the thin bar. */
 export const BANNER_ACTION_CLS =

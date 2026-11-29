@@ -72,12 +72,12 @@ describe('JobDetailExpanded — identity', () => {
     expect(screen.getAllByText(/Toyota Hiace/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Acme Logistics Pte Ltd/).length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText('Status for SGB1234A').length).toBeGreaterThan(0);
-    for (const title of ['Job Details', 'Vehicle & Notes']) expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+    for (const title of ['Job details', 'Vehicle and notes']) expect(screen.getByRole('heading', { name: title })).toBeTruthy();
   });
 
-  it('keeps "— not filed from mobile yet" for an empty Action Taken and the Early Job toggle beside Job Time', () => {
+  it('says "Not filed from the phone yet" for an empty Action taken and the Early Job toggle beside Job Time', () => {
     setup();
-    expect(screen.getByText('— not filed from mobile yet')).toBeTruthy();
+    expect(screen.getByText('Not filed from the phone yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Early Job' })).toBeTruthy();
   });
 });
@@ -136,7 +136,7 @@ describe('JobDetailExpanded — permission denied', () => {
 });
 
 describe('JobDetailExpanded — related records', () => {
-  it('History and Repl. History open their modals', () => {
+  it('History and Replacement history open their modals', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'View history for SGB1234A' }));
     expect(screen.getByRole('dialog', { name: 'Job history' })).toBeTruthy();

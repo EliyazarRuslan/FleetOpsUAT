@@ -14,3 +14,8 @@ export const SEMANTIC_TONE_CLASSES: Record<SemanticTone, string> = {
   info: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
   neutral: 'bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]',
 };
+
+/** Sixth tone of design system v2 (closed / inactive). Kept out of
+ *  SemanticTone so the shared status map and its exhaustive tone records stay
+ *  five-way; StatusBadge accepts it as an explicit `tone`. */
+export const MUTED_TONE_CLASS = 'bg-[var(--status-muted-bg)] text-[var(--status-muted-fg)]';

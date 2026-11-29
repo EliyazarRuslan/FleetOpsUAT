@@ -8,7 +8,7 @@ import { CspUl } from '@/components/security/Csp';
 import { menuGeometry, tooFewOptions, type MenuGeometry } from './selectModel';
 import FieldLabel from './form/FieldLabel';
 
-type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
+type ControlSize = 'sm' | 'dense' | 'md' | 'lg' | 'compact';
 
 interface SelectOption {
   /** Sentence case, e.g. "Accident repair". */
@@ -36,6 +36,8 @@ interface SelectProps {
   hideWhenFewerThan?: number;
   /** Like hideWhenFewerThan, but keep the control visible and disabled. */
   disableWhenFewerThan?: number;
+  /** Decoration before the selected label inside the trigger (e.g. a status tone dot). */
+  leading?: React.ReactNode;
   /** Same shape callers already use: read `e.target.value`. */
   onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
 }
@@ -44,8 +46,9 @@ interface SelectProps {
 const sizeClasses: Record<ControlSize, string> = {
   compact: 'h-7 px-2.5 text-xs',
   sm: 'h-8 px-3 text-xs',
-  md: 'h-9 px-3 text-sm',
-  lg: 'h-10 px-3.5 text-sm',
+  dense: 'h-9 px-3 text-sm',
+  md: 'h-10 px-3 text-sm',
+  lg: 'h-11 px-3.5 text-sm',
 };
 
 const MENU_MAX_HEIGHT = 288;
@@ -69,7 +72,7 @@ function deriveSelection(
 function triggerStateClass(open: boolean, error: string | undefined): string {
   if (open) return 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]';
   if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]';
-  return 'border-neutral-200 hover:border-[var(--color-warm-border)]';
+  return 'border-[var(--color-control-border)] hover:border-neutral-400';
 }
 
 function optionStateClass(selected: boolean, active: boolean): string {
@@ -192,6 +195,7 @@ export default function Select({
   unit,
   hideWhenFewerThan,
   disableWhenFewerThan,
+  leading,
 }: SelectProps) {
   const { selectId, strValue, selectedIdx, selectedLabel, listboxId } = deriveSelection(options, value, label, id);
 
@@ -318,8 +322,11 @@ export default function Select({
           sizeClasses[selectSize],
         )}
       >
-        <span className={cn('truncate', selectedLabel ? 'text-ink' : 'text-neutral-400')}>
-          {selectedLabel || placeholder || 'Select…'}
+        <span className="flex min-w-0 items-center gap-2">
+          {leading}
+          <span className={cn('truncate', selectedLabel ? 'text-ink' : 'text-neutral-400')}>
+            {selectedLabel || placeholder || 'Select…'}
+          </span>
         </span>
         <svg
           className={cn('size-3.5 shrink-0 text-neutral-400 transition-transform', open && 'rotate-180')}

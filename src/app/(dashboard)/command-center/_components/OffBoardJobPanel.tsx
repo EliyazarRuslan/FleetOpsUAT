@@ -11,7 +11,7 @@ type OffBoardJobPanelProps = Omit<ComponentProps<typeof JobDetailPanel>, 'jobId'
 export default function OffBoardJobPanel({ jobId, onClose, handleSave, setSendTarget }: OffBoardJobPanelProps) {
   if (!jobId) return null;
   return (
-    <section aria-labelledby="opened-from-search-heading" className="overflow-hidden rounded-lg border border-warm-border bg-surface-raised">
+    <section aria-labelledby="opened-from-search-heading" className="cc-offboard overflow-hidden rounded-lg border border-warm-border bg-surface-raised">
       <div className="flex items-center justify-between gap-3 border-b border-warm-border px-4 py-2">
         <h2 id="opened-from-search-heading" className="text-sm font-semibold text-ink">Opened from search</h2>
         <button

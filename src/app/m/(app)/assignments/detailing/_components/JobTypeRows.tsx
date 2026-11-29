@@ -23,7 +23,7 @@ export default function JobTypeRows({
 }: JobTypeRowsProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor="purposeOfDetail-0" className="label-th">Job Type</label>
+      <label htmlFor="purposeOfDetail-0" className="label-th">Job type</label>
       {/* Filled values are unique across rows (optionsFor excludes other rows' picks)
           and at most one empty row can exist (add is gated on all rows being filled),
           so the value itself is a stable key. */}

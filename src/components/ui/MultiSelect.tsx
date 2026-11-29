@@ -163,7 +163,7 @@ export default function MultiSelect({
         ref={boxRef}
         htmlFor={inputId}
         className={cn(
-          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 py-1.5 transition-colors',
+          'flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 py-1.5 transition-colors',
           disabled && 'cursor-not-allowed bg-[var(--color-muted-bg)]',
           open
             ? 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]'

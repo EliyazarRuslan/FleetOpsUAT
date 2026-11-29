@@ -13,7 +13,7 @@ describe('FormNotices — mileage refused on a queued replay', () => {
     const notice = 'Current mileage 1,200 km is below the last service reading (45,000 km). Correct it and resubmit.';
     render(<FormNotices {...base} mileageNotice={notice} />);
     const banner = screen.getByRole('status');
-    expect(banner).toHaveTextContent('Current Mileage not accepted');
+    expect(banner).toHaveTextContent('Current mileage not accepted');
     expect(banner).toHaveTextContent(notice);
   });
 

@@ -35,8 +35,11 @@ export default function MobileRootLayout({
     <MobileQueryProvider>
       <MobileAuthProvider>
         <AppProxyServiceWorkerTeardown />
-        <div className="min-h-[100dvh] bg-[var(--color-cream)]">
-          <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col md:max-w-3xl lg:max-w-5xl bg-[var(--color-cream)] shadow-sm">
+        {/* Fixed-height viewport shell: screens scroll inside it (the (app)
+            layout's scroll area), so sticky action bars stay pinned above the
+            bottom nav. Routes without that scroll area (login, SSO) scroll here. */}
+        <div className="h-[100dvh] overflow-hidden bg-[var(--color-cream)]">
+          <div className="relative mx-auto flex h-[100dvh] w-full max-w-md flex-col overflow-y-auto pt-[env(safe-area-inset-top)] md:max-w-3xl lg:max-w-5xl bg-[var(--color-cream)] shadow-sm">
             {children}
           </div>
         </div>

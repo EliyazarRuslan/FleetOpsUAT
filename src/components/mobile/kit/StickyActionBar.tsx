@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, type MouseEvent, type ReactNode } from 'react';
-import Button from '@/components/ui/Button';
+import MobileButton from './MobileButton';
 
 export interface StickyPrimaryAction {
   label: string;
@@ -41,60 +41,59 @@ function primaryNote(primary: StickyPrimaryAction | null | undefined): { text: s
   return effect ? { text: effect, tone: 'effect' } : null;
 }
 
-function SecondaryButton({ action }: { action: StickySecondaryAction }) {
+function SecondaryButton({ action, alone }: { action: StickySecondaryAction; alone: boolean }) {
   return (
-    <Button
-      variant="command"
-      size="lg"
-      className="flex-1 text-mobile-body"
+    <MobileButton
+      variant="secondary"
+      className={alone ? 'flex-1' : 'min-w-24 shrink-0'}
       loading={action.loading}
       disabled={action.disabled || action.loading}
       onClick={action.onClick}
     >
       {action.label}
-    </Button>
+    </MobileButton>
   );
 }
 
 function PrimaryButton({ action, blocked, describedBy }: { action: StickyPrimaryAction; blocked: boolean; describedBy?: string }) {
   return (
-    <Button
-      size="lg"
-      className="flex-[2] text-mobile-body font-semibold"
+    <MobileButton
+      className="min-w-0 flex-1"
       loading={action.loading}
       disabled={blocked || action.disabled || action.loading}
       aria-describedby={describedBy}
       onClick={action.onClick}
     >
       {action.label}
-    </Button>
+    </MobileButton>
   );
 }
 
 /**
- * Bottom action area: one prominent next action plus an optional secondary.
+ * Bottom action area (phone v2): an optional next-step line, then Save as
+ * the flat secondary and the one prominent next action in flat gold.
  * A disabled primary explains itself in visible text (not a tooltip) and the
  * reason is wired to the button with aria-describedby; otherwise the primary
- * can say what it changes. Sticky inside the scroll container (so it stays
- * reachable when the keyboard opens) and padded for the home-indicator safe
- * area.
+ * can say what it changes. Sticky at the bottom of the shell's scroll area
+ * (so it stays reachable when the keyboard opens); the bottom nav under it
+ * carries the home-indicator safe area.
  */
 export default function StickyActionBar({ primary, secondary, status, children }: StickyActionBarProps) {
   const noteId = useId();
   const note = primaryNote(primary);
   const hasButtons = Boolean(primary) || Boolean(secondary);
   return (
-    <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+    <div className="sticky bottom-0 z-20 border-t border-[var(--mobile-hairline)] bg-[var(--color-surface-raised)] px-4 pt-3 pb-4">
       <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-2">
-        {status && <div className="text-mobile-support">{status}</div>}
+        {status && <div className="text-mobile-caption">{status}</div>}
         {children}
         {note && (
           <p
             id={noteId}
             className={
               note.tone === 'reason'
-                ? 'text-mobile-support font-medium text-[var(--color-warning)]'
-                : 'text-mobile-support text-neutral-600'
+                ? 'text-mobile-caption font-medium text-[var(--status-warning-fg)]'
+                : 'text-mobile-caption text-neutral-600 [@media(max-height:700px)]:sr-only'
             }
           >
             {note.text}
@@ -102,7 +101,7 @@ export default function StickyActionBar({ primary, secondary, status, children }
         )}
         {hasButtons && (
           <div className="flex gap-2">
-            {secondary && <SecondaryButton action={secondary} />}
+            {secondary && <SecondaryButton action={secondary} alone={!primary} />}
             {primary && (
               <PrimaryButton action={primary} blocked={note?.tone === 'reason'} describedBy={note ? noteId : undefined} />
             )}

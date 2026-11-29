@@ -52,7 +52,12 @@ export default function MobileAppLayout({
       <OfflineBanner />
       <FlashToast />
       <ReceiptHost />
-      <div className="flex flex-1 flex-col overflow-y-auto">
+      {/* The one scroll area: min-h-0 lets it shrink inside the fixed-height
+          shell so headers / action bars stick and the bottom nav stays put;
+          `relative` keeps absolutely placed bits (sr-only labels) inside it;
+          screens never shrink below their content (a squeezed screen's
+          sticky header would scroll away). */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [&>*]:shrink-0">
         {/* Detail screens read their record id via useSearchParams, which needs a
             Suspense boundary above it for the static prerender. */}
         <Suspense fallback={<SuspenseSpinner />}>{children}</Suspense>
