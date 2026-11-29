@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getReadPool, sql } from '@/lib/db';
-import { mapFleetListingRow, modelOnlyLookup, type FleetListingRow } from '@/server/mobile/fleetLookupDto';
+import {
+  WORKSHOP_INFO_COLUMNS,
+  mapFleetListingRow,
+  modelOnlyLookup,
+  type FleetListingRow,
+} from '@/server/mobile/fleetLookupDto';
 
 /**
  * GET /api/mobile/vehicle-lookup?plate=SNX7040X
@@ -14,8 +19,9 @@ import { mapFleetListingRow, modelOnlyLookup, type FleetListingRow } from '@/ser
  *
  * `fuelType` comes back as the fleet-master text ("Petrol Hybrid"), not the
  * detailing form's option code — the recovery form only displays it.
- * `workshop` is the fleet record's workshop, put in the form's first Workshop
- * box.
+ * `info` is the read-only Workshop information the SRT reads before deciding
+ * where the vehicle goes (fleet workshop, accident / towing vendor, key and
+ * clause notes). It fills no form field — the SRT picks the workshop.
  *
  * The same lookup fills the Replacement Model. A replacement car is often not
  * in the fleet listing, so a plate the listing lacks falls back to the model
@@ -46,7 +52,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       .input('p', sql.NVarChar(50), plate)
       .query(`
         SELECT TOP 1 vehicle_no, model, customer_name, pic_contract,
-               obu_number, fuel_type, workshop
+               obu_number, fuel_type, ${WORKSHOP_INFO_COLUMNS.join(', ')}
         FROM fc_fleet_listing
         WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @p
       `);

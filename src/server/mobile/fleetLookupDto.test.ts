@@ -26,11 +26,45 @@ describe('mapFleetListingRow', () => {
     expect(dto.company).toBeNull();
   });
 
-  it('carries the fleet workshop, nulling a blank or #N/A cell', () => {
+  it('carries the workshop information, nulling blank or #N/A cells', () => {
     const row = { vehicle_no: 'SNL451C', model: 'BMW', customer_name: 'ACME', pic_contract: null, obu_number: null, fuel_type: null };
-    expect(mapFleetListingRow({ ...row, workshop: ' Esteem ' }).workshop).toBe('Esteem');
-    expect(mapFleetListingRow({ ...row, workshop: '#N/A' }).workshop).toBeNull();
-    expect(mapFleetListingRow({ ...row, workshop: null }).workshop).toBeNull();
+    expect(
+      mapFleetListingRow({
+        ...row,
+        workshop: ' PML BMW Service Centre - Free SVC ',
+        cce_customer: 'Effendy-YJ',
+        accident_to: 'Esteem',
+        towing_vendor: 'PML',
+        tow_phone: '6377 0085',
+        key_press_remote: 'Yes',
+        key_press_manual: '#N/A',
+        dps_fmp: 'FMP',
+        next_servicing_mileage: 45000,
+        obu_install_by: 'Agent A',
+        vep_install: 'Yes',
+        no_repl_clause: '',
+      }).info,
+    ).toEqual({
+      cceCustomer: 'Effendy-YJ',
+      company: 'ACME',
+      workshop: 'PML BMW Service Centre - Free SVC',
+      accidentTo: 'Esteem',
+      towingVendor: 'PML',
+      towPhone: '6377 0085',
+      keyPressRemote: 'Yes',
+      keyPressManual: null,
+      dpsFmp: 'FMP',
+      nextServicingMileage: '45000',
+      obuInstallBy: 'Agent A',
+      vepInstall: 'Yes',
+      noReplClause: null,
+    });
+    expect(mapFleetListingRow({ ...row, workshop: '#N/A' }).info?.workshop).toBeNull();
+  });
+
+  it('has no top-level workshop — nothing on the form is filled from it', () => {
+    const row = { vehicle_no: 'SNL451C', model: 'BMW', customer_name: 'ACME', pic_contract: null, obu_number: null, fuel_type: null };
+    expect(mapFleetListingRow({ ...row, workshop: 'Esteem' })).not.toHaveProperty('workshop');
   });
 });
 
@@ -43,7 +77,7 @@ describe('modelOnlyLookup', () => {
       customerName: null,
       obuNumber: null,
       fuelType: null,
-      workshop: null,
+      info: null,
     });
   });
 });

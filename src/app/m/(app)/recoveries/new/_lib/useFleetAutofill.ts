@@ -16,7 +16,7 @@ import { usePlateLookup } from './usePlateLookup';
  * cache holds no customer/company data (see `FleetPlateSummary`), so only
  * plate + model autofill offline; the PII fields fill in once back online.
  *
- * Returns the lookup so the page can also take the fleet workshop from it.
+ * Returns the lookup so the page can show its read-only Workshop information.
  */
 export function useFleetAutofill(
   form: FormState,

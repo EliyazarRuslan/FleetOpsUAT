@@ -5,18 +5,34 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import type { FleetPlateSummary } from '@/server/mobile/fleetLookupDto';
 import { INITIAL_BREAKDOWN_STATE, type BreakdownFormState } from '@/components/mobile/breakdown/types';
+import type { WorkshopInfo } from '@/lib/mobile/workshopInfo';
 
 const m = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/lib/mobile/client', () => ({ mobileApi: { get: m.get } }));
 
 import { useBreakdownAutofill } from './useBreakdownAutofill';
 
+const EMPTY_INFO: WorkshopInfo = {
+  cceCustomer: null,
+  company: null,
+  workshop: null,
+  accidentTo: null,
+  towingVendor: null,
+  towPhone: null,
+  keyPressRemote: null,
+  keyPressManual: null,
+  dpsFmp: null,
+  nextServicingMileage: null,
+  obuInstallBy: null,
+  vepInstall: null,
+  noReplClause: null,
+};
+
 const FLEET: Record<string, { model: string; company: string | null; workshop: string | null }> = {
   SNL451C: { model: 'BMW 318I LCI ALED', company: 'ACME PTE LTD', workshop: 'Esteem' },
   SMD6240J: { model: 'TOYOTA COROLLA', company: 'BETA LTD', workshop: null },
   SKR5600K: { model: 'BMW 330I', company: null, workshop: null },
 };
-const WORKSHOPS = ['Esteem Autohaus', 'Performance Motors'];
 
 interface Opts {
   online?: boolean;
@@ -33,13 +49,12 @@ function setup({ online = true, locked = false, initial = {}, cached = () => und
   return renderHook(
     () => {
       const [state, setState] = useState<BreakdownFormState>({ ...INITIAL_BREAKDOWN_STATE, ...initial });
-      const replacementModel = useBreakdownAutofill(state, setState, {
+      const autofill = useBreakdownAutofill(state, setState, {
         online,
         lookupPlate: cached,
-        workshops: WORKSHOPS,
         locked,
       });
-      return { state, setState, replacementModel };
+      return { state, setState, ...autofill };
     },
     { wrapper },
   );
@@ -65,7 +80,15 @@ beforeEach(() => {
     const plate = new URL(url, 'http://x').searchParams.get('plate') ?? '';
     const row = FLEET[plate];
     return row
-      ? { vehicleNumber: plate, vehicleModel: row.model, company: row.company, customerName: null, obuNumber: null, fuelType: null, workshop: row.workshop }
+      ? {
+          vehicleNumber: plate,
+          vehicleModel: row.model,
+          company: row.company,
+          customerName: null,
+          obuNumber: null,
+          fuelType: null,
+          info: { ...EMPTY_INFO, company: row.company, workshop: row.workshop, towingVendor: 'PML' },
+        }
       : null;
   });
 });
@@ -77,14 +100,25 @@ afterEach(() => {
 });
 
 describe('useBreakdownAutofill', () => {
-  it('fills model, company and the workshop (list spelling) from the vehicle number', async () => {
+  it('fills model and company from the vehicle number, never the workshop', async () => {
     const h = setup();
     await edit(h, { vehicleNumber: 'SNL451C' });
     expect(h.result.current.state).toMatchObject({
       model: 'BMW 318I LCI ALED',
       company: 'ACME PTE LTD',
-      workshop: 'Esteem Autohaus',
+      workshop: '',
     });
+  });
+
+  it('returns the workshop information for the SRT to read', async () => {
+    const h = setup();
+    expect(h.result.current.plateFound).toBe(false);
+    await edit(h, { vehicleNumber: 'SNL451C' });
+    expect(h.result.current.plateFound).toBe(true);
+    expect(h.result.current.workshopInfo).toMatchObject({ workshop: 'Esteem', towingVendor: 'PML' });
+    await edit(h, { vehicleNumber: 'ZZZ9999Z' });
+    expect(h.result.current.plateFound).toBe(false);
+    expect(h.result.current.workshopInfo).toBeNull();
   });
 
   it('keeps values from the job card and anything the SRT typed', async () => {
@@ -107,9 +141,9 @@ describe('useBreakdownAutofill', () => {
   it('stops following a field once the SRT edits it', async () => {
     const h = setup();
     await edit(h, { vehicleNumber: 'SNL451C' });
-    await edit(h, { workshop: 'Performance Motors' });
+    await edit(h, { company: 'Typed Co' });
     await edit(h, { vehicleNumber: 'SMD6240J' });
-    expect(h.result.current.state.workshop).toBe('Performance Motors');
+    expect(h.result.current.state.company).toBe('Typed Co');
     expect(h.result.current.state.model).toBe('TOYOTA COROLLA');
   });
 
@@ -127,6 +161,8 @@ describe('useBreakdownAutofill', () => {
     await edit(h, { vehicleNumber: 'SNL451C' });
     expect(m.get).not.toHaveBeenCalled();
     expect(h.result.current.state).toMatchObject({ model: 'BMW 318I LCI ALED', company: '', workshop: '' });
+    expect(h.result.current.plateFound).toBe(true);
+    expect(h.result.current.workshopInfo).toBeNull();
   });
 
   it('returns the replacement plate model while a replacement is needed', async () => {

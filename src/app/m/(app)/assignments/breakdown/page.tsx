@@ -13,9 +13,9 @@ import { useBreakdownCard } from './useBreakdownCard';
 import { useBreakdownReport } from './useBreakdownReport';
 import { useFormRules } from '@/lib/mobile/useFormRules';
 import { useOnline } from '@/lib/mobile/useOnline';
-import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
 import { useFleetPlates } from '../../recoveries/new/_components/useFleetPlates';
 import { useBreakdownAutofill } from './_lib/useBreakdownAutofill';
+import WorkshopInfoCard from '@/components/mobile/WorkshopInfoCard';
 import { isFormLocked } from './formLock';
 import { BreakdownActionBar, BreakdownHeader, BreakdownSection, FormTopNotices } from './_components/FormChrome';
 import { breakdownRequiredHint, deriveBreakdownSections } from './_lib/breakdownSections';
@@ -48,8 +48,10 @@ import {
  * Fields prefill from the assignment card and stay editable, except the
  * customer identity (Caller Name / Caller Phone) which is read-only. Typing a
  * Vehicle Number also runs the debounced fleet lookup the New Recovery Job
- * form uses (`useBreakdownAutofill`): it fills an untouched Model, Company and
- * Workshop, and shows the Replacement Vehicle's model under its plate.
+ * form uses (`useBreakdownAutofill`): it fills an untouched Model and Company,
+ * shows the read-only Workshop information under the plate (Workshop itself
+ * is left for the SRT to pick), and shows the Replacement Vehicle's model
+ * under its plate.
  */
 
 /** Overtime field key → the BreakdownFormState key it writes. */
@@ -93,12 +95,10 @@ export default function BreakdownFormPage() {
   const locked = isFormLocked(serverLocked, cardState);
 
   const online = useOnline();
-  const workshops = useWorkshopList();
   const { lookup: lookupFleetPlate } = useFleetPlates();
-  const replacementModel = useBreakdownAutofill(state, setState, {
+  const { replacementModel, workshopInfo, plateFound } = useBreakdownAutofill(state, setState, {
     online,
     lookupPlate: lookupFleetPlate,
-    workshops,
     locked,
   });
 
@@ -228,6 +228,7 @@ export default function BreakdownFormPage() {
               onChange={handleChange}
               disabled={inputsDisabled}
               replacementModel={replacementModel}
+              vehicleInfo={<WorkshopInfoCard info={workshopInfo} plateFound={plateFound} online={online} />}
             />
           </div>
         </BreakdownSection>

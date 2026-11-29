@@ -23,7 +23,7 @@ import VehicleSection from './_components/VehicleSection';
 import { CreateActionBar, NewRecoverySection } from './_components/NewRecoveryChrome';
 import { useFleetPlates } from './_components/useFleetPlates';
 import { useFleetAutofill, useReplacementModelAutofill } from './_lib/useFleetAutofill';
-import { useWorkshopAutofill } from './_lib/useWorkshopAutofill';
+import WorkshopInfoCard from '@/components/mobile/WorkshopInfoCard';
 import { useOnline } from '@/lib/mobile/useOnline';
 import { useAssigneeOptions } from './_lib/useAssigneeOptions';
 import { EMPTY_CLAIM, buildCreatePayload } from './_lib/createPayload';
@@ -139,11 +139,11 @@ export default function NewRecoveryPage() {
   // Cached fleet-plate snapshot — backs offline autofill and plate validation.
   const { plates: fleetPlates, lookup: lookupFleetPlate } = useFleetPlates();
 
-  // Fleet autofill — plate → model / company / PIC holder / OBU / fuel, and
-  // the fleet workshop into the first Workshop box; replacement plate → its
+  // Fleet autofill — plate → model / company / PIC holder / OBU / fuel, plus
+  // the read-only Workshop information card (the Workshop box is left for the
+  // SRT to pick from the nature of the breakdown); replacement plate → its
   // model.
   const fleet = useFleetAutofill(form, setForm, online, lookupFleetPlate);
-  useWorkshopAutofill(fleet, setPairs, workshops);
   useReplacementModelAutofill(form, setForm, online, lookupFleetPlate);
 
   const { assignee, assigneeOptions } = useAssigneeOptions(roster, user?.email, assigneePick);
@@ -289,6 +289,9 @@ export default function NewRecoveryPage() {
                 if (vehicleError) reset();
               }}
             />
+            <div className="mt-4">
+              <WorkshopInfoCard info={fleet?.info} plateFound={Boolean(fleet)} online={online} />
+            </div>
           </NewRecoverySection>
 
           <NewRecoverySection id="situation" view={sections.situation}>

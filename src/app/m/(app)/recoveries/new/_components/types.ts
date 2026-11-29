@@ -1,6 +1,8 @@
 // ── New Recovery Job form — shared shapes ────────────────────────────────────
 // API shapes follow the /api/mobile contract.
 
+import type { WorkshopInfo } from '@/lib/mobile/workshopInfo';
+
 /** One row of GET /api/mobile/job-types?category=RECOVERY. */
 export interface JobTypeOption {
   id: string;
@@ -24,8 +26,9 @@ export interface VehicleLookup {
   customerName: string | null;
   obuNumber: string | null;
   fuelType: string | null;
-  /** The fleet record's workshop — fills the first Workshop box. */
-  workshop: string | null;
+  /** Read-only Workshop information card; null off the fleet listing (or
+   *  offline). Fills no field — the SRT picks the workshop. */
+  info: WorkshopInfo | null;
 }
 
 export type ReplacementDecision = 'NEEDED' | 'NONE';
