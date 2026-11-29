@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getVoucherFormForCaller } from '@/server/vehicleVoucherForms/access';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
-import { draftPdfIsBehind, isIssuedPdfOf, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
+import { isIssuedPdfOf, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
+import { draftPdfIsStale } from '@/server/vehicleVoucherForms/issue';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
 
 /**
@@ -64,7 +65,7 @@ export async function GET(
       );
     }
 
-    if (currentOnly && draftPdfIsBehind(form)) {
+    if (currentOnly && (await draftPdfIsStale(form))) {
       return NextResponse.json(
         { success: false, error: PDF_OUT_OF_DATE.message, code: PDF_OUT_OF_DATE.code },
         { status: 409 },
@@ -83,7 +84,9 @@ export async function GET(
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename="${form.voucherNo}.pdf"`,
-        'Cache-Control': currentOnly ? 'private, no-store' : 'private, max-age=3600',
+        // A draft's PDF changes as stages are signed and photos arrive, under
+        // this same route url — never let the phone reuse a cached copy.
+        'Cache-Control': currentOnly || form.status === 'DRAFT' ? 'private, no-store' : 'private, max-age=3600',
       },
     });
   } catch (error) {

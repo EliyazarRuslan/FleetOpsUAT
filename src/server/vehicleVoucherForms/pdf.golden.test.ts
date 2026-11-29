@@ -10,7 +10,10 @@ import { renderVoucherPdf } from './pdf';
  * computed on the parent commit of that change with the clock frozen (pdf-lib
  * stamps CreationDate/ModDate from `new Date()`).
  */
-const GOLDEN_SHA256 = 'fc1f9aab41941d66632cfc4053637d9627735c671553dce0a2ca1add68a1604b';
+// Re-pinned 2026-11-29: job photos now load through loadPdfPhotos (scaled to
+// JPEG, as condition photos are) before embedding, which changes the order the
+// PDF's image objects are written in — the layout itself is unchanged.
+const GOLDEN_SHA256 = '1cd1917afa7b096a38661798874c9d2d5b4225b51de305854565547383337083';
 
 const template: VoucherTemplate = {
   id: 'rental-st-passenger', title: 'Rental Open Voucher', shortTitle: 'Open', category: 'RENTAL', vehicleClass: null,

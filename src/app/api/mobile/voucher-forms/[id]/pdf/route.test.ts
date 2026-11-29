@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   getMobileUserFromRequest: vi.fn(),
   getVoucherFormWithOwner: vi.fn(),
   resolveServedBytes: vi.fn(),
+  photoSources: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({
@@ -16,9 +17,18 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
 vi.mock('@/server/sharepoint/serve', () => ({
   resolveServedBytes: m.resolveServedBytes,
 }));
+vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoSources: m.photoSources }));
+vi.mock('@/server/vehicleReadings/store', () => ({ listReadings: vi.fn(async () => []) }));
+vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})) }));
 
 import { GET } from './route';
-import { issuedPdfUrlFor, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
+import { issueFileName, PDF_OUT_OF_DATE } from '@/server/vehicleVoucherForms/pdfUrl';
+import { voucherPhotoKey } from '@/server/vehicleVoucherForms/jobPhotos';
+
+const NO_PHOTOS = { photoUrls: [], checklist: { front: [], back: [], obu: [], replacement: [] }, visitPhotos: [] };
+/** A draft's interim PDF url: its signatures plus the photos it printed (none unless given). */
+const interimUrl = (sigs: Parameters<typeof issueFileName>[1], photoKey = voucherPhotoKey([])) =>
+  `/uploads/voucher-forms/7/${issueFileName(7, sigs, { photoKey })}`;
 
 const PDF_URL = '/uploads/voucher-forms/7/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf';
 
@@ -38,6 +48,7 @@ const params = { params: Promise.resolve({ id: '7' }) };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.photoSources.mockResolvedValue(NO_PHOTOS);
   m.getMobileUserFromRequest.mockResolvedValue({ id: 'user-1' });
 });
 
@@ -138,10 +149,11 @@ describe('GET pdf?current=1 — the share path refuses a PDF behind its signatur
     { slotKey: 'open-hirer', name: 'Lim', url: '/uploads/a.png', signedAt: '2026-11-17T02:00:00Z' },
     { slotKey: 'close-hirer', name: 'Lim', url: '/uploads/b.png', signedAt: '2026-11-20T06:00:00Z' },
   ];
-  const openOnlyUrl = issuedPdfUrlFor(7, sigs.slice(0, 1));
-  const currentUrl = issuedPdfUrlFor(7, sigs);
+  const openOnlyUrl = interimUrl(sigs.slice(0, 1));
+  const currentUrl = interimUrl(sigs);
   const at = (query: string) => new NextRequest(`http://x/api/mobile/voucher-forms/7/pdf${query}`);
   const draft = (pdfUrl: string) => signedForm({ status: 'DRAFT', signatures: sigs, pdfUrl });
+  const draftOnJob = (pdfUrl: string) => signedForm({ status: 'DRAFT', signatures: sigs, pdfUrl, jobId: 'job-1' });
 
   it('serves a DRAFT whose PDF was issued for exactly its signatures, never from a cache', async () => {
     m.getVoucherFormWithOwner.mockResolvedValue(draft(currentUrl));
@@ -166,12 +178,28 @@ describe('GET pdf?current=1 — the share path refuses a PDF behind its signatur
     expect((await GET(at('?current=1'), params)).status).toBe(200);
   });
 
-  it('without the param the route behaves as before (the CCR’s own View PDF)', async () => {
+  it('without the param the stored PDF is served as is (the CCR’s own View PDF), never cached while DRAFT', async () => {
     m.getVoucherFormWithOwner.mockResolvedValue(draft(openOnlyUrl));
     m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 open') });
     const res = await GET(at(''), params);
     expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toBe('private, max-age=3600');
+    expect(res.headers.get('Cache-Control')).toMatch(/\bno-store\b/);
+  });
+
+  it('409 PDF_OUT_OF_DATE for a DRAFT whose job has photos the PDF does not show', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValue(draftOnJob(currentUrl));
+    m.photoSources.mockResolvedValue({ ...NO_PHOTOS, photoUrls: ['/uploads/c1.jpg'], visitPhotos: ['/uploads/c1.jpg'] });
+    const res = await GET(at('?current=1'), params);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('PDF_OUT_OF_DATE');
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
+  });
+
+  it('a DRAFT PDF from before photo-aware names (signatures only) is behind once the job has photos, current otherwise', async () => {
+    const legacy = `/uploads/voucher-forms/7/${issueFileName(7, sigs)}`;
+    m.getVoucherFormWithOwner.mockResolvedValue(draftOnJob(legacy));
+    m.photoSources.mockResolvedValue({ ...NO_PHOTOS, visitPhotos: ['/uploads/c1.jpg'] });
+    expect((await GET(at('?current=1'), params)).status).toBe(409);
   });
 
   it('another CCR’s voucher is still 404 first — no status leaks', async () => {

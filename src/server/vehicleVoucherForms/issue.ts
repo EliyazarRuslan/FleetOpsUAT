@@ -17,14 +17,15 @@ import { readingsMissingAtIssueMessage, STAGE_INCOMPLETE_CODE } from '@/lib/vehi
 import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
 import type { VehicleVoucherForm, VoucherSignature, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { getReadPool } from '@/lib/db';
-import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { getDetailingJobPhotoSources } from '@/server/detailingPhotos';
 import { listReadings } from '@/server/vehicleReadings/store';
 import { putUpload, readUploadByAppUrl } from '@/server/sharepoint/store';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 import type { VoucherCaller } from '@/server/vehicleCondition/voucherAccess';
 import { attachVoucherPdfToJob } from './attach';
 import { jobLocationFor } from './jobLocation';
-import { issueFileName } from './pdfUrl';
+import { draftPdfIsBehind, issueFileName } from './pdfUrl';
+import { labelVoucherJobPhotos, mergeVoucherPhotos, voucherPhotoKey } from './jobPhotos';
 import { renderVoucherPdf, type LabelledPdfPhoto } from './pdf';
 import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from './signatureIntegrity';
 import { stagesMissingReadings } from './stageSignGate';
@@ -75,18 +76,17 @@ export function pendingStageKeys(template: VoucherTemplate, signatures: readonly
 export { issueFileName } from './pdfUrl';
 
 /** Attachments that aren't pictures — the job column also carries voucher PDFs. */
-const NON_IMAGE = /\.pdf(?:$|\?)/i;
 
 /**
- * The linked job's photos, for the voucher's contact sheet. Never throws: a
- * voucher that is ready to sign must not fail because the job's attachment list
- * couldn't be read — it prints without the photos instead.
+ * The linked job's photos for the voucher's contact sheet, captioned by group
+ * (Customer Vehicle n, Replacement Vehicle n, …) — see labelVoucherJobPhotos.
+ * Never throws: a voucher that is ready to sign must not fail because the
+ * job's photos couldn't be read — it prints without them instead.
  */
-export async function jobPhotosFor(jobId: string | null): Promise<string[]> {
+export async function jobPhotosFor(jobId: string | null): Promise<LabelledPdfPhoto[]> {
   if (!jobId) return [];
   try {
-    const urls = await getDetailingJobPhotoUrls(jobId);
-    return urls.filter((url) => !NON_IMAGE.test(url));
+    return labelVoucherJobPhotos(await getDetailingJobPhotoSources(jobId));
   } catch (error) {
     console.error(`[voucher-form issue] job ${jobId} photos unavailable:`, error);
     return [];
@@ -112,6 +112,24 @@ export async function jobDashboardPhotosFor(jobId: string | null): Promise<Label
     console.error(`[voucher-form issue] job ${jobId} dashboard photos unavailable:`, error);
     return [];
   }
+}
+
+/** Every photo a voucher PDF prints: the replacement dashboard first, then the job's own. */
+export async function voucherPhotosFor(jobId: string | null): Promise<LabelledPdfPhoto[]> {
+  const [job, dashboard] = await Promise.all([jobPhotosFor(jobId), jobDashboardPhotosFor(jobId)]);
+  return mergeVoucherPhotos(dashboard, job);
+}
+
+/**
+ * A DRAFT whose stored PDF is behind: a newer signature (draftPdfIsBehind), or
+ * job photos that changed since it was rendered. The send and `?current=1`
+ * paths answer PDF_OUT_OF_DATE so the phone re-issues before sharing.
+ */
+export async function draftPdfIsStale(form: VehicleVoucherForm): Promise<boolean> {
+  if (form.status !== 'DRAFT') return false;
+  if (draftPdfIsBehind(form)) return true;
+  const photoKey = voucherPhotoKey(await voucherPhotosFor(form.jobId));
+  return form.pdfUrl !== `/uploads/voucher-forms/${form.id}/${issueFileName(form.id, form.signatures, { photoKey })}`;
 }
 
 /** Every required slot of the template. */
@@ -144,19 +162,22 @@ async function refusal(args: IssueVoucherArgs, template: VoucherTemplate): Promi
 type Rendered = { kind: 'pdf'; pdf: Buffer } | IssueOutcome;
 
 /** Render with unsigned stages as "Pending"; refuse when a signature image no longer matches. */
-async function render(args: IssueVoucherArgs, template: VoucherTemplate, pending: readonly string[]): Promise<Rendered> {
+async function render(
+  args: IssueVoucherArgs,
+  template: VoucherTemplate,
+  pending: readonly string[],
+  labelledPhotos: LabelledPdfPhoto[],
+): Promise<Rendered> {
   const { form } = args;
   // Conditions are part of the signed record: a load failure fails the issue
   // (5xx → the offline queue retries) rather than printing without them.
-  const [jobPhotoUrls, labelledPhotos, conditions, jobLocation] = await Promise.all([
-    jobPhotosFor(form.jobId),
-    jobDashboardPhotosFor(form.jobId),
+  const [conditions, jobLocation] = await Promise.all([
     loadVoucherPdfConditions(form.id, args.caller ?? args.mobileUserId),
     jobLocationFor(form.jobId),
   ]);
   // Signatures print only if their PNG still hashes to what was signed (M1).
   const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);
-  const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, { ...conditions, jobLocation }, {
+  const pdf = await renderVoucherPdf(form, template, verified.loader, [], { ...conditions, jobLocation }, {
     pendingSections: new Set(pending),
     labelledPhotos,
   });
@@ -256,7 +277,12 @@ async function issueOnce(args: IssueVoucherArgs, mayRetry: boolean): Promise<Iss
 
   const pending = pendingStageKeys(template, form.signatures);
   const final = pending.length === 0;
-  const relativeKey = `voucher-forms/${form.id}/${issueFileName(form.id, form.signatures, { final })}`;
+  // The photos are read before the name is chosen: an interim PDF is named by
+  // its signatures AND the photos it prints, so one taken after a stage was
+  // signed re-renders the draft (a final PDF is named by signatures alone).
+  const photos = await voucherPhotosFor(form.jobId);
+  const photoKey = voucherPhotoKey(photos);
+  const relativeKey = `voucher-forms/${form.id}/${issueFileName(form.id, form.signatures, { final, photoKey })}`;
   const appUrl = `/uploads/${relativeKey}`;
   if (!final && form.pdfUrl === appUrl) {
     // Replay of an issue that already landed; re-attaching is a no-op unless
@@ -265,7 +291,7 @@ async function issueOnce(args: IssueVoucherArgs, mayRetry: boolean): Promise<Iss
     return { kind: 'issued', pdfUrl: appUrl, final: false, voucher: form };
   }
 
-  const rendered = await render(args, template, pending);
+  const rendered = await render(args, template, pending, photos);
   if (rendered.kind !== 'pdf') return rendered;
   const pdfUrl = await storeOnce(form, relativeKey, appUrl, rendered.pdf);
 

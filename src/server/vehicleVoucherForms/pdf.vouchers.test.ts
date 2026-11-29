@@ -363,6 +363,19 @@ describe('photo block captions', () => {
     expect(text).not.toContain('more photo');
   });
 
+  it('a WebP job photo prints (re-encoded to JPEG) instead of being dropped', async () => {
+    const sharp = (await import('sharp')).default;
+    const webp = await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 200, g: 120, b: 40 } } })
+      .webp()
+      .toBuffer();
+    const pdf = await renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => webp, [], {}, {
+      labelledPhotos: [{ url: '/uploads/c1.webp', caption: 'CUSTOMER VEHICLE 1' }],
+    });
+    const text = (await extractPdfText(pdf)).replace(/\s+/g, ' ');
+    expect(text).toContain('CUSTOMER VEHICLE 1');
+    expect(text).not.toContain('more photo');
+  });
+
   it('prints the photo block for a dashboard photo alone', async () => {
     const text = await photoText([], {
       labelledPhotos: [{ url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' }],

@@ -100,7 +100,7 @@ export function useStageIssue({ form, template, sync }: Options) {
 
   function viewPdf(voucherId: number): void {
     setError('');
-    openVoucherPdf(voucherId).catch((err: unknown) => setError(failure(err, 'Could not open the PDF.')));
+    openVoucherPdf(voucherId, { refresh: form?.status === 'DRAFT' }).catch((err: unknown) => setError(failure(err, 'Could not open the PDF.')));
   }
 
   const draft = form?.status === 'DRAFT';
