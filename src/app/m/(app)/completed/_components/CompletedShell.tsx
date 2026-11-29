@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
 import SegmentedTabs, { type SegmentOption } from '@/components/mobile/kit/SegmentedTabs';
 import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
-import { useMobileAuth } from '@/lib/mobile/auth-context';
+import { useSessionBounce } from '@/lib/mobile/useSessionBounce';
 import type { CompletedSegment } from '@/lib/mobile/routes';
 
 const SEGMENTS: readonly SegmentOption<CompletedSegment>[] = [
@@ -43,16 +42,7 @@ export default function CompletedShell({
   unauthorized,
   children,
 }: CompletedShellProps) {
-  const router = useRouter();
-  const { logout } = useMobileAuth();
-
-  // 401 → bounce to login (effect, not render — logout during render fights
-  // the auth gate; same reason as the Jobs screen).
-  useEffect(() => {
-    if (!unauthorized) return;
-    logout();
-    router.replace('/m/login');
-  }, [unauthorized, logout, router]);
+  useSessionBounce(unauthorized);
 
   if (unauthorized) return null;
 
