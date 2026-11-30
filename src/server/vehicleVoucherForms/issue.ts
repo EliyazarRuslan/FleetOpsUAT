@@ -94,27 +94,33 @@ export async function jobPhotosFor(jobId: string | null): Promise<LabelledPdfPho
 }
 
 export const REPLACEMENT_DASHBOARD_CAPTION = 'REPLACEMENT VEHICLE DASHBOARD';
+export const CUSTOMER_DASHBOARD_CAPTION = 'CUSTOMER VEHICLE DASHBOARD';
 
 /**
- * The dashboard photo the CCR took of the replacement vehicle at Start, after
- * keying its mileage — printed first among the voucher's photos under its own
- * caption. Never throws, like {@link jobPhotosFor}.
+ * The dashboard photos printed first among the voucher's photos, each under
+ * its own caption: the customer's vehicle at every check that took one
+ * (Collected / Start, Return), then the replacement vehicle at Start. Never
+ * throws, like {@link jobPhotosFor}.
  */
 export async function jobDashboardPhotosFor(jobId: string | null): Promise<LabelledPdfPhoto[]> {
   if (!jobId) return [];
   try {
     const readings = await listReadings(await getReadPool(), jobId);
-    const urls = readings
+    const customer = readings
+      .filter((r) => r.role === 'USER' && r.photoUrl)
+      .map((r) => ({ url: r.photoUrl as string, caption: `${CUSTOMER_DASHBOARD_CAPTION} (${r.checkpoint})` }));
+    const replacement = readings
       .filter((r) => r.role === 'REPLACEMENT' && r.checkpoint === 'START' && r.photoUrl)
-      .map((r) => r.photoUrl as string);
-    return [...new Set(urls)].map((url) => ({ url, caption: REPLACEMENT_DASHBOARD_CAPTION }));
+      .map((r) => ({ url: r.photoUrl as string, caption: REPLACEMENT_DASHBOARD_CAPTION }));
+    const seen = new Set<string>();
+    return [...customer, ...replacement].filter((photo) => !seen.has(photo.url) && Boolean(seen.add(photo.url)));
   } catch (error) {
     console.error(`[voucher-form issue] job ${jobId} dashboard photos unavailable:`, error);
     return [];
   }
 }
 
-/** Every photo a voucher PDF prints: the replacement dashboard first, then the job's own. */
+/** Every photo a voucher PDF prints: the dashboard photos first, then the job's own. */
 export async function voucherPhotosFor(jobId: string | null): Promise<LabelledPdfPhoto[]> {
   const [job, dashboard] = await Promise.all([jobPhotosFor(jobId), jobDashboardPhotosFor(jobId)]);
   return mergeVoucherPhotos(dashboard, job);

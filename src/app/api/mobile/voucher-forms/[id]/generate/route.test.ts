@@ -233,14 +233,15 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect(m.put).not.toHaveBeenCalled();
   });
 
-  it('prints the replacement’s Start dashboard photo under its own caption', async () => {
+  it('prints the customer’s and the replacement’s dashboard photos under their own captions', async () => {
     m.readings.mockResolvedValueOnce([
       { role: 'REPLACEMENT', checkpoint: 'START', photoUrl: '/uploads/dash.jpg' },
-      { role: 'USER', checkpoint: 'START', photoUrl: '/uploads/customer.jpg' },
+      { role: 'USER', checkpoint: 'COLLECTED', photoUrl: '/uploads/customer.jpg' },
     ]);
     expect((await call()).status).toBe(200);
     expect(m.readings).toHaveBeenCalledWith({}, 'job-1');
     expect(m.render.mock.calls[0][5].labelledPhotos).toEqual([
+      { url: '/uploads/customer.jpg', caption: 'CUSTOMER VEHICLE DASHBOARD (COLLECTED)' },
       { url: '/uploads/dash.jpg', caption: 'REPLACEMENT VEHICLE DASHBOARD' },
     ]);
   });

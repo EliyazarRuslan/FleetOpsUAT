@@ -4,7 +4,7 @@ import { labelVoucherJobPhotos, mergeVoucherPhotos, voucherPhotoKey } from './jo
 const EMPTY = { photoUrls: [], checklist: { front: [], back: [], obu: [], replacement: [] }, visitPhotos: [] };
 
 describe('labelVoucherJobPhotos', () => {
-  it("captions the customer's vehicle, then the replacement, then anything only on the job list", () => {
+  it("captions the customer's vehicle (visit photos, then untagged job photos), then the replacement", () => {
     expect(
       labelVoucherJobPhotos({
         photoUrls: ['/uploads/r1.jpg', '/uploads/c1.jpg', '/api/uploads/web1', '/uploads/voucher-forms/7/x.pdf'],
@@ -14,8 +14,22 @@ describe('labelVoucherJobPhotos', () => {
     ).toEqual([
       { url: '/uploads/c1.jpg', caption: 'CUSTOMER VEHICLE 1' },
       { url: '/uploads/c2.jpg', caption: 'CUSTOMER VEHICLE 2' },
+      { url: '/api/uploads/web1', caption: 'CUSTOMER VEHICLE 3' },
       { url: '/uploads/r1.jpg', caption: 'REPLACEMENT VEHICLE 1' },
-      { url: '/api/uploads/web1', caption: 'PHOTO 1' },
+    ]);
+  });
+
+  // Recovery job from the shared pool: no SRT on its visits, so the customer's
+  // photos only reach photo_urls — they still print as the customer's vehicle.
+  it("prints untagged job photos as the customer's vehicle when no visit holds them", () => {
+    const out = labelVoucherJobPhotos({
+      ...EMPTY,
+      photoUrls: ['/uploads/r1.jpg', '/uploads/c1.jpg'],
+      checklist: { ...EMPTY.checklist, replacement: ['/uploads/r1.jpg'] },
+    });
+    expect(out).toEqual([
+      { url: '/uploads/c1.jpg', caption: 'CUSTOMER VEHICLE 1' },
+      { url: '/uploads/r1.jpg', caption: 'REPLACEMENT VEHICLE 1' },
     ]);
   });
 
