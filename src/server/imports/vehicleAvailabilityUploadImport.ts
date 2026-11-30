@@ -69,8 +69,9 @@ function toAge(v: unknown): string | null {
 // The ops workbook keeps moving columns (Parking moved from D to B on the
 // Available tab, then on LOUST — field report 2026-11-30), so each field is
 // found by its header text, not its position. Only the category column has no
-// header and stays the first column. A header that is missing fails the load
-// by name rather than loading a field from the wrong column.
+// header and stays the first column. Only the Vehicle No. column is required;
+// a field whose column the sheet no longer has loads blank (each tab is a
+// full replace) and the preview lists it, so nothing loads from a wrong column.
 
 /** How a header cell is recognised; `label` is what the error names. */
 interface Header { label: string; match: (normalized: string) => boolean }
@@ -184,25 +185,34 @@ const TABS: TabSpec[] = [
   },
 ];
 
-interface ResolvedColumns { plateIdx: number; fieldIdx: Record<string, number> }
+interface ResolvedColumns {
+  plateIdx: number;
+  /** -1 = the sheet has no such column: the field loads blank. */
+  fieldIdx: Record<string, number>;
+  /** Labels of the field columns the sheet does not have. */
+  missing: string[];
+}
 
-/** Each field's column on this sheet's header row (first match wins); throws naming any header not found. */
+/**
+ * Each field's column on this sheet's header row (first match wins). Throws
+ * only when the Vehicle No. column is missing; other missing columns are
+ * returned so the preview can say which fields will load blank.
+ */
 function resolveColumns(spec: TabSpec, headerRow: readonly unknown[]): ResolvedColumns {
   const headers = headerRow.map(norm);
-  const missing: string[] = [];
-  const find = (h: Header): number => {
-    const idx = headers.findIndex((cell) => cell !== '' && h.match(cell));
-    if (idx < 0) missing.push(h.label);
-    return idx;
-  };
+  const find = (h: Header): number => headers.findIndex((cell) => cell !== '' && h.match(cell));
   const plateIdx = find(spec.plate);
-  const fieldIdx: Record<string, number> = {};
-  for (const [db, f] of Object.entries(spec.fields)) fieldIdx[db] = f.header === FIRST_COLUMN ? 0 : find(f.header);
-  if (missing.length > 0) {
-    const names = missing.map((m) => `"${m}"`).join(', ');
-    throw new Error(`Sheet "${spec.sheet}" header has no ${names} column${missing.length > 1 ? 's' : ''} — nothing was loaded.`);
+  if (plateIdx < 0) {
+    throw new Error(`Sheet "${spec.sheet}" header has no "${spec.plate.label}" column — nothing was loaded.`);
   }
-  return { plateIdx, fieldIdx };
+  const missing: string[] = [];
+  const fieldIdx: Record<string, number> = {};
+  for (const [db, f] of Object.entries(spec.fields)) {
+    const idx = f.header === FIRST_COLUMN ? 0 : find(f.header);
+    if (idx < 0 && f.header !== FIRST_COLUMN) missing.push(f.header.label);
+    fieldIdx[db] = idx;
+  }
+  return { plateIdx, fieldIdx, missing };
 }
 
 // Sizes mirror the fc_vehicle_availability DDL.
@@ -245,7 +255,7 @@ export function clampNVarChar(size: number, value: string | null | undefined): s
 }
 
 interface ParsedRow { plate: string; values: Record<string, string | null> }
-interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number }
+interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number; missingColumns: string[] }
 
 export async function parseWorkbook(buffer: Buffer): Promise<ParsedTab[]> {
   // Dates as Excel serials: the coercers below (toDateText/toDateTimeText)
@@ -259,7 +269,7 @@ export async function parseWorkbook(buffer: Buffer): Promise<ParsedTab[]> {
       );
     }
     const raw: unknown[][] = ws.rows;
-    const { plateIdx, fieldIdx } = resolveColumns(spec, raw[0] ?? []);
+    const { plateIdx, fieldIdx, missing } = resolveColumns(spec, raw[0] ?? []);
     const rows: ParsedRow[] = [];
     let skipped = 0;
     for (const r of raw.slice(1)) { // index 0 = header row
@@ -269,10 +279,10 @@ export async function parseWorkbook(buffer: Buffer): Promise<ParsedTab[]> {
         continue;
       }
       const values: Record<string, string | null> = {};
-      for (const [db, f] of Object.entries(spec.fields)) values[db] = f.coerce(r[fieldIdx[db]]);
+      for (const [db, f] of Object.entries(spec.fields)) values[db] = fieldIdx[db] < 0 ? null : f.coerce(r[fieldIdx[db]]);
       rows.push({ plate, values });
     }
-    return { spec, rows, skipped };
+    return { spec, rows, skipped, missingColumns: missing };
   });
 }
 
@@ -284,7 +294,9 @@ export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<
       name: `${p.spec.sourceTab} ("${p.spec.sheet}")`,
       rows: p.rows.length,
       skipped: p.skipped,
-      detail: 'Full replace — existing rows in this tab are removed first',
+      detail: p.missingColumns.length > 0
+        ? `Full replace — existing rows in this tab are removed first. Not in the sheet, left blank: ${p.missingColumns.join(', ')}`
+        : 'Full replace — existing rows in this tab are removed first',
     })),
     totalRows: parsed.reduce((n, p) => n + p.rows.length, 0),
     sample: {

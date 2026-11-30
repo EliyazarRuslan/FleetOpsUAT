@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { writeWorkbook } from '@/lib/spreadsheet';
-import { parseWorkbook } from './vehicleAvailabilityUploadImport';
+import { parseWorkbook, previewVehicleAvailabilityUpload } from './vehicleAvailabilityUploadImport';
 
 // Header rows mirror the live ops workbook ("Availability As Of 2024.xlsx"):
 // "Parking" sits at index 1 (column B) on the Available sheet and at index 3
@@ -154,9 +154,25 @@ describe('parseWorkbook — columns found by header name', () => {
     expect(available.rows[0].values.mileage).toBe('41030');
   });
 
-  it('names a column that is missing altogether, so nothing loads into the wrong field', async () => {
-    const noParking = AVAILABLE_HEADER.filter((h) => h !== 'Parking');
-    await expect(parseWorkbook(await buildWorkbook({ availableHeader: noParking })))
-      .rejects.toThrow('Sheet "Available  ST  TD  Workshop" header has no "Parking" column');
+  // Field report 2026-11-30: the ops workbook dropped Cartrack and Car Park
+  // Location; requiring every column refused the whole file.
+  it('loads without a column the ops workbook dropped, leaving that field blank and saying so', async () => {
+    const header = AVAILABLE_HEADER.filter((h) => h !== 'Cartrack' && h !== 'Car Park Location');
+    const row = [' ', 'TPY Lv3', 1224486208, 'SNR2634Y', 'BMW 420I'];
+    const parsed = await parseWorkbook(await buildWorkbook({ availableHeader: header, available: [row] }));
+    expect(parsed[0].rows[0].values).toMatchObject({ make_model: 'BMW 420I', cartrack: null, car_park_location: null });
+    expect(parsed[0].missingColumns).toEqual(['Cartrack', 'Car Park Location']);
+    expect(parsed[1].missingColumns).toEqual([]);
+
+    const preview = await previewVehicleAvailabilityUpload(await buildWorkbook({ availableHeader: header, available: [row] }));
+    expect(preview.tabs[0].detail).toContain('Not in the sheet, left blank: Cartrack, Car Park Location');
+    expect(preview.tabs[1].detail).not.toContain('left blank');
   });
+
+  it('stops the load when the Vehicle No. column itself is missing', async () => {
+    const noPlate = AVAILABLE_HEADER.filter((h) => h !== 'Vehicle No.');
+    await expect(parseWorkbook(await buildWorkbook({ availableHeader: noPlate })))
+      .rejects.toThrow('Sheet "Available  ST  TD  Workshop" header has no "Vehicle No." column');
+  });
+
 });

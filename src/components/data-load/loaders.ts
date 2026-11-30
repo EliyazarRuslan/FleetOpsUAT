@@ -64,7 +64,7 @@ export const LOADERS: readonly LoaderSpec[] = [
     ],
     template: { note: 'No blank template: start from the latest "Availability As Of" ops workbook.' },
     sheets: ['Available  ST  TD  Workshop', 'LOUST', 'Long Term '],
-    sheetNote: 'Columns are matched by header name, so their order can change; a missing column stops the load.',
+    sheetNote: 'Columns are matched by header name, so their order can change. Only Vehicle No. is required; Review lists any column the sheet no longer has (loaded blank).',
   },
 ];
 
