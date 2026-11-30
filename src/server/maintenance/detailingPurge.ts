@@ -26,39 +26,47 @@ export interface PurgeExecutor {
 export interface PurgeStep {
   table: string;
   kind: 'delete' | 'unlink';
-  /** WHERE clause over the id lists built by {@link purgeSetsSql}. Constants only. */
+  /** WHERE clause over the id lists built by {@link purgeCreateSql} / {@link purgeFillSql}. Constants only. */
   where: string;
   /** For unlink: the SET clause that clears the link. */
   set?: string;
 }
 
 /**
- * The id lists every step selects from, built from the cutoff. String id
- * columns use the database collation (tempdb's can differ — comparing would
- * fail otherwise).
+ * The id lists every step selects from, as session temp tables. Created by a
+ * batch WITHOUT parameters: mssql runs a request with parameters as
+ * sp_executesql, and a #table created inside that is dropped when the batch
+ * ends ("Invalid object name '#pj'", PROD dry run 2026-11-30). String id
+ * columns use the database collation (tempdb's can differ).
  */
-export function purgeSetsSql(): string {
+export function purgeCreateSql(): string {
   const s = 'NVARCHAR(100) COLLATE DATABASE_DEFAULT';
   return `
     CREATE TABLE #pj (id ${s} PRIMARY KEY);
-    INSERT INTO #pj SELECT id FROM fc_detailing_jobs WHERE created_at < CAST(@before AS datetime2);
     CREATE TABLE #pb (id ${s} PRIMARY KEY);
-    INSERT INTO #pb SELECT id FROM breakdown_cases WHERE source_detailing_job_id IN (SELECT id FROM #pj);
     CREATE TABLE #pt (token VARCHAR(64) COLLATE DATABASE_DEFAULT PRIMARY KEY);
-    INSERT INTO #pt SELECT token FROM fc_runner_tokens WHERE job_id IN (SELECT id FROM #pj);
     CREATE TABLE #ps (id INT PRIMARY KEY);
-    INSERT INTO #ps SELECT id FROM fc_runner_submissions WHERE job_id IN (SELECT id FROM #pj) OR token IN (SELECT token FROM #pt);
     CREATE TABLE #pdr (id ${s} PRIMARY KEY);
-    INSERT INTO #pdr SELECT id FROM detailing_reports WHERE detailing_job_id IN (SELECT id FROM #pj);
     CREATE TABLE #pv (id INT PRIMARY KEY);
-    INSERT INTO #pv SELECT id FROM fc_vehicle_voucher_forms WHERE job_id IN (SELECT id FROM #pj);
     CREATE TABLE #pc (id ${s} PRIMARY KEY);
-    INSERT INTO #pc SELECT id FROM fc_vehicle_conditions WHERE job_id IN (SELECT id FROM #pj) OR voucher_id IN (SELECT id FROM #pv);
     CREATE TABLE #pr (id ${s} PRIMARY KEY);
-    INSERT INTO #pr SELECT DISTINCT client_reading_id FROM fc_vehicle_readings WHERE job_id IN (SELECT id FROM #pj) AND client_reading_id IS NOT NULL;
     CREATE TABLE #pw (id INT PRIMARY KEY);
-    INSERT INTO #pw SELECT id FROM fc_workflow_instances WHERE object_id IN (SELECT id FROM #pj);
     CREATE TABLE #pbr (id ${s} PRIMARY KEY);
+  `;
+}
+
+/** Fills the id lists from the cutoff (@before). Runs after {@link purgeCreateSql}; sp_executesql sees the session's tables. */
+export function purgeFillSql(): string {
+  return `
+    INSERT INTO #pj SELECT id FROM fc_detailing_jobs WHERE created_at < CAST(@before AS datetime2);
+    INSERT INTO #pb SELECT id FROM breakdown_cases WHERE source_detailing_job_id IN (SELECT id FROM #pj);
+    INSERT INTO #pt SELECT token FROM fc_runner_tokens WHERE job_id IN (SELECT id FROM #pj);
+    INSERT INTO #ps SELECT id FROM fc_runner_submissions WHERE job_id IN (SELECT id FROM #pj) OR token IN (SELECT token FROM #pt);
+    INSERT INTO #pdr SELECT id FROM detailing_reports WHERE detailing_job_id IN (SELECT id FROM #pj);
+    INSERT INTO #pv SELECT id FROM fc_vehicle_voucher_forms WHERE job_id IN (SELECT id FROM #pj);
+    INSERT INTO #pc SELECT id FROM fc_vehicle_conditions WHERE job_id IN (SELECT id FROM #pj) OR voucher_id IN (SELECT id FROM #pv);
+    INSERT INTO #pr SELECT DISTINCT client_reading_id FROM fc_vehicle_readings WHERE job_id IN (SELECT id FROM #pj) AND client_reading_id IS NOT NULL;
+    INSERT INTO #pw SELECT id FROM fc_workflow_instances WHERE object_id IN (SELECT id FROM #pj);
     INSERT INTO #pbr SELECT id FROM breakdown_reports WHERE breakdown_case_id IN (SELECT id FROM #pb);
   `;
 }
@@ -186,7 +194,8 @@ async function existingTables(exec: PurgeExecutor): Promise<Set<string>> {
 export async function runDetailingPurge(exec: PurgeExecutor, opts: PurgeOptions): Promise<PurgeReport> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.before)) throw new Error('before must be YYYY-MM-DD');
   const tables = await existingTables(exec);
-  await exec.query(purgeSetsSql(), { before: opts.before });
+  await exec.query(purgeCreateSql());
+  await exec.query(purgeFillSql(), { before: opts.before });
   const jobs = Number((await exec.query<{ n: number }>('SELECT COUNT(*) AS n FROM #pj')).recordset[0]?.n ?? 0);
 
   const candidates = new Set<string>();

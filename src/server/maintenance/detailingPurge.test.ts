@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   extractUploadUrls,
   PURGE_STEPS,
-  purgeSetsSql,
+  purgeCreateSql,
+  purgeFillSql,
   runDetailingPurge,
   type PurgeExecutor,
 } from './detailingPurge';
@@ -53,9 +54,9 @@ describe('PURGE_STEPS', () => {
   });
 
   it('builds the id lists from the cutoff parameter only — no value is pasted into SQL', () => {
-    const sql = purgeSetsSql();
-    expect(sql).toContain('created_at < CAST(@before AS datetime2)');
-    expect(sql).toContain('COLLATE DATABASE_DEFAULT');
+    expect(purgeFillSql()).toContain('created_at < CAST(@before AS datetime2)');
+    expect(purgeCreateSql()).toContain('COLLATE DATABASE_DEFAULT');
+    expect(purgeCreateSql()).not.toContain('@before');
     for (const step of PURGE_STEPS) expect(step.where).not.toMatch(/'\d{4}-\d{2}-\d{2}'/);
   });
 });
@@ -134,3 +135,41 @@ describe('runDetailingPurge', () => {
       .rejects.toThrow('before must be YYYY-MM-DD');
   });
 });
+
+/**
+ * SQL Server scoping, as mssql uses it: a request WITH parameters runs as
+ * sp_executesql, and a #temp table created inside it is dropped when that
+ * batch ends; one created by a plain batch lives for the whole connection.
+ * (PROD dry run 2026-11-30 failed with "Invalid object name '#pj'".)
+ */
+function scopedExecutor() {
+  const session = new Set<string>();
+  const exec = {
+    query: vi.fn(async (text: string, params?: { before?: string }) => {
+      const created = [...text.matchAll(/CREATE TABLE (#\w+)/g)].map((m) => m[1]);
+      const visible = new Set([...session, ...created]);
+      for (const used of text.matchAll(/(?:FROM|INTO) (#\w+)/g)) {
+        if (!visible.has(used[1])) throw new Error(`Invalid object name '${used[1]}'.`);
+      }
+      if (!params) for (const t of created) session.add(t);
+      if (text.includes('INFORMATION_SCHEMA.TABLES')) return { recordset: [], rowsAffected: [0] };
+      if (text.includes('SELECT COUNT(*) AS n FROM #pj')) return { recordset: [{ n: 0 }], rowsAffected: [1] };
+      return { recordset: [], rowsAffected: [0] };
+    }),
+  } as unknown as PurgeExecutor;
+  return { exec };
+}
+
+describe('runDetailingPurge — temp tables survive the parameterised batch', () => {
+  it('creates the id lists without parameters, then fills them with the cutoff', async () => {
+    const { exec } = scopedExecutor();
+    const report = await runDetailingPurge(exec, { before: '2026-11-30', execute: false, finish: vi.fn(), removeFile: vi.fn() });
+    expect(report.jobs).toBe(0);
+    const calls = (exec.query as unknown as { mock: { calls: [string, { before?: string }?][] } }).mock.calls;
+    const withCutoff = calls.filter(([, p]) => p?.before);
+    expect(withCutoff).toHaveLength(1);
+    expect(withCutoff[0][0]).not.toContain('CREATE TABLE');
+    expect(withCutoff[0][0]).toContain('created_at < CAST(@before AS datetime2)');
+  });
+});
+
