@@ -141,6 +141,10 @@ export default function DetailingFormBody(p: DetailingFormBodyProps) {
         onVendorChange={(next) => set('towVendor', next)}
         vendorError={fieldErrors.towVendor}
         vendors={p.outcome.vendors}
+        askOutsourceType={p.outcome.state.askOutsourceType}
+        outsourceType={form.outsourceType}
+        onOutsourceTypeChange={(next) => set('outsourceType', next)}
+        outsourceTypeError={fieldErrors.outsourceType}
         view={p.sections.outcome}
       />
       <NotesSection form={form} set={set} locked={fieldsLocked} rules={p.rules} fieldErrors={fieldErrors} view={p.sections.notes} showActionTaken={p.state.isRecoveryVisit} />

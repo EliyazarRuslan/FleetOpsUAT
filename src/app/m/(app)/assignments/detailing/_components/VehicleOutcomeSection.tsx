@@ -3,6 +3,7 @@ import Input from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
 import DetailingFormSection from './DetailingFormSection';
 import type { SectionView } from '../_lib/sectionStatus';
+import { OUTSOURCE_LABEL, OUTSOURCE_TYPES, type OutsourceType } from '@/lib/recoveries/vehicleOutcome';
 import type { VehicleOutcome } from './types';
 
 interface VehicleOutcomeSectionProps {
@@ -27,6 +28,11 @@ interface VehicleOutcomeSectionProps {
   vendorError?: string;
   /** Datalist suggestions (Settings → Tow Vendors). */
   vendors: string[];
+  /** Tyre / Battery / Towing — shown only for "Outsourced". */
+  askOutsourceType: boolean;
+  outsourceType: '' | OutsourceType;
+  onOutsourceTypeChange: (next: OutsourceType) => void;
+  outsourceTypeError?: string;
   /** Open state / status / summary from the page (absent = standalone, open). */
   view?: SectionView;
 }
@@ -126,6 +132,14 @@ export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
             />
           </>
         )}
+        {p.askOutsourceType && (
+          <OutsourceTypePicker
+            value={p.outsourceType}
+            onChange={p.onOutsourceTypeChange}
+            locked={locked}
+            error={p.outsourceTypeError}
+          />
+        )}
         {p.askVendor && (
           <>
             <datalist id={vendorListId}>
@@ -146,5 +160,47 @@ export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
         )}
       </div>
     </DetailingFormSection>
+  );
+}
+
+/** Outsourced: what the vendor was called for — one of Tyre / Battery / Towing. */
+function OutsourceTypePicker({ value, onChange, locked, error }: {
+  value: '' | OutsourceType;
+  onChange: (next: OutsourceType) => void;
+  locked: boolean;
+  error?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div role="radiogroup" aria-label="What was outsourced?" className="flex flex-col gap-1.5">
+        <p className="text-sm font-medium text-charcoal">What was outsourced?</p>
+        <div className="grid grid-cols-3 gap-2">
+          {OUTSOURCE_TYPES.map((type) => {
+            const selected = value === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={locked}
+                onClick={() => onChange(type)}
+                className={cn(
+                  'interactive min-h-11 rounded-lg border-2 px-2 text-sm font-semibold text-charcoal transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+                  selected
+                    ? 'border-[var(--color-primary)] bg-[var(--color-cream)]'
+                    : 'border-[var(--color-warm-border)] bg-white hover:border-[var(--color-primary)]',
+                  locked && 'opacity-70',
+                )}
+              >
+                {OUTSOURCE_LABEL[type]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {error && <p className="text-xs font-medium text-[var(--color-danger)]">{error}</p>}
+    </div>
   );
 }

@@ -62,3 +62,10 @@ describe('expensesForForm', () => {
     expect(expensesForForm(undefined, undefined)).toEqual([]);
   });
 });
+
+describe('hydrateDraft — outsourced type', () => {
+  it('restores a known type and drops anything else', () => {
+    expect(hydrateDraft({ outsourceType: 'BATTERY' }).outsourceType).toBe('BATTERY');
+    expect(hydrateDraft({ outsourceType: 'x' })).not.toHaveProperty('outsourceType');
+  });
+});

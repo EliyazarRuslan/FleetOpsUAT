@@ -8,6 +8,7 @@ afterEach(cleanup);
 const WS = {
   askWorkshop: false, workshopName: '', onWorkshopChange: vi.fn(), workshops: ['MV Changi', 'Cityauto'],
   askVendor: false, towVendor: '', onVendorChange: vi.fn(), vendors: ['ABC Towing'],
+  askOutsourceType: false, outsourceType: '' as const, onOutsourceTypeChange: vi.fn(),
 };
 
 describe('VehicleOutcomeSection', () => {
@@ -71,5 +72,24 @@ describe('VehicleOutcomeSection', () => {
     expect(btn.disabled).toBe(true);
     fireEvent.click(btn);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('asks what was outsourced once "Outsourced" is picked', () => {
+    const onOutsourceTypeChange = vi.fn();
+    render(
+      <VehicleOutcomeSection show value="OUTSOURCED" onChange={vi.fn()} locked={false}
+        {...WS} askVendor askOutsourceType onOutsourceTypeChange={onOutsourceTypeChange} outsourceTypeError="Pick one type." />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'What was outsourced?' });
+    const names = Array.from(group.querySelectorAll('[role="radio"]')).map((r) => r.textContent);
+    expect(names).toEqual(['Tyre', 'Battery', 'Towing']);
+    fireEvent.click(screen.getByRole('radio', { name: 'Battery' }));
+    expect(onOutsourceTypeChange).toHaveBeenCalledWith('BATTERY');
+    expect(screen.getByText('Pick one type.')).toBeTruthy();
+  });
+
+  it('does not ask what was outsourced for another outcome', () => {
+    render(<VehicleOutcomeSection show value="RETURNED" onChange={vi.fn()} locked={false} {...WS} />);
+    expect(screen.queryByRole('radiogroup', { name: 'What was outsourced?' })).toBeNull();
   });
 });

@@ -52,7 +52,7 @@ describe('buildReportPayload', () => {
     expenseRows: [row],
     claim: { majorJobClaim: '25', totalTripAllowance: 29 },
     autoOvertimeEnd: '18:05',
-    outcome: { payload: 'WORKSHOP' as const, workshopPayload: 'MV', vendorPayload: undefined },
+    outcome: { payload: 'WORKSHOP' as const, workshopPayload: 'MV', vendorPayload: undefined, outsourceTypePayload: undefined },
     photoUrls: [],
     checklistUploaded: {},
   };
@@ -86,5 +86,14 @@ describe('buildReportPayload', () => {
     const p = buildReportPayload({ ...base, replacementDecision: 'NONE', visitSeq: null });
     expect(p.replacementVepNumber).toBeUndefined();
     expect(p.visitSeq).toBeUndefined();
+  });
+
+  it('sends what was outsourced alongside the vendor', () => {
+    const p = buildReportPayload({
+      ...base,
+      outcome: { payload: 'OUTSOURCED' as const, workshopPayload: undefined, vendorPayload: 'ABC', outsourceTypePayload: 'TOWING' as const },
+    });
+    expect(p).toMatchObject({ vehicleOutcome: 'OUTSOURCED', towVendor: 'ABC', outsourceType: 'TOWING' });
+    expect(buildReportPayload(base)).not.toHaveProperty('outsourceType', expect.anything());
   });
 });

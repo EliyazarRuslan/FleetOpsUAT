@@ -77,7 +77,7 @@ export interface ReportPayloadInput {
   expenseRows: readonly VehicleExpenseRow[];
   claim: { majorJobClaim?: string; totalTripAllowance?: number };
   autoOvertimeEnd: string | undefined;
-  outcome: Pick<VehicleOutcomeState, 'payload' | 'workshopPayload' | 'vendorPayload'>;
+  outcome: Pick<VehicleOutcomeState, 'payload' | 'workshopPayload' | 'vendorPayload' | 'outsourceTypePayload'>;
   photoUrls: readonly string[];
   checklistUploaded: ChecklistUploads;
   /** Current Mileage typed on the recovery lane (null = not typed / other lanes). */
@@ -140,6 +140,7 @@ export function buildReportPayload(i: ReportPayloadInput) {
     vehicleOutcome: i.outcome.payload,
     workshopName: i.outcome.workshopPayload,
     towVendor: i.outcome.vendorPayload,
+    outsourceType: i.outcome.outsourceTypePayload,
     photoUrls: i.photoUrls.length > 0 ? [...i.photoUrls] : undefined,
     checklistPhotos: hasChecklist ? i.checklistUploaded : undefined,
     vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
