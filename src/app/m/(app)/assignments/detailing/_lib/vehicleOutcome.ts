@@ -1,4 +1,4 @@
-import type { OutsourceType } from '@/lib/recoveries/vehicleOutcome';
+import type { OutsourceType, VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
 import type { VehicleOutcome } from '../_components/types';
 
 export const VEHICLE_OUTCOME_MESSAGE = "Choose where the customer's vehicle is now.";
@@ -125,4 +125,18 @@ export function staysOnPageAfterSubmit(
   outcome: Pick<VehicleOutcomeState, 'parkedAtWorkshop'>,
 ): boolean {
   return res?.jobCompleted === false && !outcome.parkedAtWorkshop;
+}
+
+/**
+ * The SRT's own outcome pick on the form — never the value guessed from a
+ * filed job's status — with the outsourced type and vendor; null when nothing
+ * is picked. Decides which recovery form the job opens.
+ */
+export function pickedOutcomeOf(form: {
+  vehicleOutcome: VehicleOutcome;
+  outsourceType: '' | OutsourceType;
+  towVendor: string;
+}): { code: VehicleOutcomeCode; outsourceType: OutsourceType | null; vendor: string | null } | null {
+  if (!form.vehicleOutcome) return null;
+  return { code: form.vehicleOutcome, outsourceType: form.outsourceType || null, vendor: form.towVendor.trim() || null };
 }
