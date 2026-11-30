@@ -19,12 +19,14 @@ import {
   uploadFile,
   moveItem,
   downloadFile,
+  deleteDriveItem,
 } from './client';
 import {
   insertSharePointMapping,
   findSharePointByAppUrl,
   normalizeAppUrl,
   updateSharePointMappingVehicle,
+  deleteSharePointMapping,
 } from './mapping';
 
 const UNLINKED = '_unlinked';
@@ -194,6 +196,31 @@ async function readLocalUpload(normalized: string): Promise<UploadBytes | null> 
     return { buffer, contentType };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Delete one upload: its SharePoint file (to the site recycle bin) and mapping
+ * row, else the file on disk. 'missing' when there was nothing to delete or
+ * the path would leave the uploads roots. Used by the detailing purge script.
+ */
+export async function removeUpload(appUrl: string): Promise<'sharepoint' | 'disk' | 'missing'> {
+  const normalized = normalizeAppUrl(appUrl);
+  const mapped = await findSharePointByAppUrl(normalized);
+  if (mapped) {
+    await deleteDriveItem(mapped.driveItemId);
+    await deleteSharePointMapping(normalized);
+    return 'sharepoint';
+  }
+  if (!normalized.startsWith('/uploads/')) return 'missing';
+  const diskPath = uploadDiskPath(normalized.slice('/uploads/'.length));
+  if (!diskPath) return 'missing';
+  try {
+    await fs.unlink(diskPath);
+    return 'disk';
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
+    throw error;
   }
 }
 

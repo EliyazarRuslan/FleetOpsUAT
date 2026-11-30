@@ -152,4 +152,22 @@ describe('sharepoint ensureFolder', () => {
     const { ensureFolder } = await loadModule();
     await expect(ensureFolder(['FleetOps', 'SMD6240J'])).rejects.toThrow(/409/);
   });
+
+  it('deletes a drive item (to the site recycle bin); one already gone counts as done', async () => {
+    const calls = graph({
+      ...BASE,
+      'DELETE /drives/drive-1/items/item-9': [new Response(null, { status: 204 }), new Response(JSON.stringify({ error: { code: 'itemNotFound' } }), { status: 404 })],
+    });
+    const { deleteDriveItem } = await loadModule();
+    await expect(deleteDriveItem('item-9')).resolves.toBe('deleted');
+    await expect(deleteDriveItem('item-9')).resolves.toBe('missing');
+    expect(calls.filter((c) => c.startsWith('DELETE'))).toEqual(['DELETE /drives/drive-1/items/item-9', 'DELETE /drives/drive-1/items/item-9']);
+  });
+
+  it('fails a delete Graph refuses for any other reason', async () => {
+    graph({ ...BASE, 'DELETE /drives/drive-1/items/item-9': [json({ error: { code: 'accessDenied' } }, 403)] });
+    const { deleteDriveItem } = await loadModule();
+    await expect(deleteDriveItem('item-9')).rejects.toThrow(/403/);
+  });
 });
+

@@ -368,3 +368,21 @@ export async function moveItem(
     mimeType: item.file?.mimeType ?? null,
   };
 }
+
+/**
+ * Delete a drive item. SharePoint moves it to the site recycle bin (kept there
+ * for 93 days), so a delete can still be undone from the site. An item that is
+ * already gone counts as done.
+ */
+export async function deleteDriveItem(driveItemId: string): Promise<'deleted' | 'missing'> {
+  const driveId = await resolveDriveId();
+  const pathname = `/drives/${driveId}/items/${encodeURIComponent(driveItemId)}`;
+  const res = await graphFetch(pathname, { method: 'DELETE' });
+  if (res.status === 404) return 'missing';
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Graph DELETE ${pathname} → ${res.status}: ${body.slice(0, 400)}`);
+  }
+  return 'deleted';
+}
+
