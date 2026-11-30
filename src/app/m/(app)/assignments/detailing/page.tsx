@@ -13,7 +13,7 @@ import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/upl
 import { startPayload, uploadStartCheckPhoto } from './_lib/startCheck';
 import { startSheetVehicleProps } from './_lib/startSheet';
 import StartVehiclePicker from './_components/start/StartVehiclePicker';
-import { hydrateDraft } from './_lib/draftHydration';
+import { expensesForForm, hydrateDraft } from './_lib/draftHydration';
 import { formFromCard } from './_lib/formFromCard';
 import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
 import { loadDetailingCard, markJobCardsChanged } from './_lib/loadDetailingCard';
@@ -259,7 +259,9 @@ export default function DetailingFormPage() {
     setJobStatus(card.status ?? null);
     setAnyPairOutstanding(card.anyPairOutstanding ?? false);
     setReopenStatus(card.reopenStatus ?? null);
-    const draftPatch = hydrateDraft(card.draft);
+    const draft = hydrateDraft(card.draft);
+    // A filed visit's draft no longer carries its expenses — show the filed ones.
+    const draftPatch = { ...draft, expenses: expensesForForm(draft.expenses, card.effectiveReport?.expenses) };
     setForm((prev) => ({ ...prev, ...formFromCard(card, draftPatch) }));
     // Trip allowance is derived (claims replace the per-detail default) —
     // recompute from the restored claims so a stale drafted value never wins.

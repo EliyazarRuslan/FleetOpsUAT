@@ -2,6 +2,7 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import type { ClaimDelta, ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
+import type { ReportExpense } from '@/lib/claims/reportExpenses';
 import { fmtDateTime } from '@/lib/format/date';
 import { fmtSgd } from '../_lib/plannerDisplay';
 
@@ -53,6 +54,54 @@ function ClaimDeltaList({ deltas }: { deltas: ClaimDelta[] }) {
   );
 }
 
+const VEHICLE_ROLE: Record<NonNullable<ReportExpense['forVehicle']>, string> = {
+  USER: 'user',
+  REPLACEMENT: 'replacement',
+};
+
+/** "SMD6240J (replacement)" — the plate the expense was for, when filed. */
+function expenseVehicle(e: ReportExpense): string | null {
+  if (!e.vehicleNumber) return e.forVehicle ? VEHICLE_ROLE[e.forVehicle] : null;
+  return e.forVehicle ? `${e.vehicleNumber} (${VEHICLE_ROLE[e.forVehicle]})` : e.vehicleNumber;
+}
+
+/** Vehicle expenses the CCR declared on the visit's form — type, amount, plate, flags, receipts. */
+function ClaimExpenseList({ expenses }: { expenses: ReportExpense[] }) {
+  if (expenses.length === 0) return null;
+  return (
+    <ul className="mt-0.5 space-y-0.5 pl-3" aria-label="Vehicle expenses">
+      {expenses.map((e, i) => {
+        const vehicle = expenseVehicle(e);
+        return (
+          <li
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- filed JSON rows carry no id; two identical receipts are legitimately distinct rows and the list never reorders
+            key={`${e.type}-${e.amount}-${i}`}
+            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600"
+          >
+            <span className="font-semibold text-ink">Expense</span>
+            <span>{e.type}</span>
+            <span className="tabular-nums text-ink">{fmtSgd(e.amount)}</span>
+            {vehicle && <span className="tabular-nums">{vehicle}</span>}
+            <span>Billable {e.billableToCustomer ? 'yes' : 'no'}</span>
+            <span>CCR claim {e.ccrClaim ? 'yes' : 'no'}</span>
+            {e.photoUrls.map((url, n) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="interactive rounded px-0.5 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2"
+              >
+                Receipt{e.photoUrls.length > 1 ? ` ${n + 1}` : ''}
+              </a>
+            ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Effective reports behind the submission, each with its Amend affordance. */
 function ClaimReportList({ reports, canAmend, onAmend }: {
   reports: ClaimReport[];
@@ -81,6 +130,7 @@ function ClaimReportList({ reports, canAmend, onAmend }: {
             )}
           </div>
           {r.detailReason && <p className="pl-3 italic text-xs text-neutral-600">“{r.detailReason}”</p>}
+          <ClaimExpenseList expenses={r.expenses ?? []} />
         </li>
       ))}
     </ul>

@@ -105,7 +105,7 @@ async function loadEffectiveReports(
   });
   const res = await req.query<EffectiveReportRow>(
     `SELECT dr.id, dr.detailing_job_id, dr.visit_seq, dr.number_of_detail, dr.major_job_claim,
-            dr.total_trip_allowance, dr.failed_at, s.approval_status
+            dr.total_trip_allowance, dr.failed_at, s.approval_status, dr.vehicle_expenses
      FROM detailing_reports dr
      LEFT JOIN fc_runner_submissions s
        ON s.job_id = dr.detailing_job_id AND s.mobile_user_id = dr.mobile_user_id

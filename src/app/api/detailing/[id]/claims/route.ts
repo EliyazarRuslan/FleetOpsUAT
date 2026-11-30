@@ -5,6 +5,7 @@ import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 import type { LineAmendment } from '@/lib/earningsLedger/types';
 import type { ClaimDelta, ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
+import { parseReportExpenses } from '@/lib/claims/reportExpenses';
 
 /* ----------------------------------------------------------------------------
  * GET /api/detailing/[id]/claims
@@ -49,6 +50,7 @@ type ReportRow = {
   remarks: string | null;
   detail_reason: string | null;
   supersedes_report_id: string | null;
+  vehicle_expenses: string | null;
 };
 
 type ChainRow = {
@@ -93,7 +95,7 @@ const SUBMISSIONS_SQL = `
  *  stays on the timesheet. */
 const REPORTS_SQL = `
   SELECT dr.id, dr.mobile_user_id, dr.visit_seq, dr.number_of_detail, dr.major_job_claim,
-    dr.total_trip_allowance, dr.remarks, dr.detail_reason, dr.supersedes_report_id
+    dr.total_trip_allowance, dr.remarks, dr.detail_reason, dr.supersedes_report_id, dr.vehicle_expenses
   FROM detailing_reports dr
   WHERE dr.detailing_job_id = @job_id AND dr.failed_at IS NULL
     AND dr.superseded_at IS NULL
@@ -179,6 +181,7 @@ function groupReports(rows: ReportRow[], amendments: Map<string, LineAmendment[]
       remarks: r.remarks,
       detailReason: r.detail_reason ?? null,
       amendments: amendments.get(String(r.id)) ?? [],
+      expenses: parseReportExpenses(r.vehicle_expenses),
     };
     out.set(key, [...(out.get(key) ?? []), report]);
   }
