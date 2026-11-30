@@ -195,3 +195,42 @@ describe('runDetailingPurge — temp tables outlive sp_executesql', () => {
     await expect(exec.query(purgeFillSql(), { before: '2026-11-30' })).rejects.toThrow("Invalid object name '#pj'.");
   });
 });
+
+/**
+ * Every foreign key on PROD that points at a table the purge deletes from
+ * (sys.foreign_keys, read-only, 2026-11-30) as [child, parent]. NO ACTION keys
+ * fail the delete when the parent goes first (PROD dry run: FK_vcp_mark).
+ */
+const PROD_FOREIGN_KEYS: readonly [child: string, parent: string, name: string][] = [
+  ['breakdown_reports', 'breakdown_cases', 'fk_breakdown_reports_case'],
+  ['exception_items', 'breakdown_cases', 'exception_items_breakdown_case_id_fkey'],
+  ['photos', 'breakdown_cases', 'photos_breakdown_case_id_fkey'],
+  ['breakdown_report_photos', 'breakdown_reports', 'fk_breakdown_report_photos_report'],
+  ['detailing_report_photos', 'detailing_reports', 'fk_detailing_report_photos_report'],
+  ['fc_runner_submission_photos', 'fc_breakdown_submissions', 'fk_rsp_breakdown_sub'],
+  ['fc_runner_submission_deltas', 'fc_runner_submissions', 'FK_rsd_submission'],
+  ['fc_runner_submission_photos', 'fc_runner_submissions', 'fk_rsp_sub'],
+  ['fc_breakdown_submissions', 'fc_runner_tokens', 'fk_bs_token_nullable'],
+  ['fc_runner_submissions', 'fc_runner_tokens', 'fk_rs_token_nullable'],
+  ['fc_runner_token_events', 'fc_runner_tokens', 'fk_runner_events_token'],
+  ['fc_vehicle_condition_photos', 'fc_vehicle_condition_marks', 'FK_vcp_mark'],
+  ['fc_vehicle_condition_marks', 'fc_vehicle_conditions', 'FK_vcm_condition'],
+  ['fc_vehicle_condition_photos', 'fc_vehicle_conditions', 'FK_vcp_condition'],
+  ['fc_vehicle_conditions', 'fc_vehicle_voucher_forms', 'FK_vc_voucher'],
+  ['fc_workflow_actions', 'fc_workflow_instances', 'FK_wf_actions_instance'],
+];
+
+describe('PURGE_STEPS — foreign keys', () => {
+  const deleteAt = (table: string) => PURGE_STEPS.findIndex((s) => s.kind === 'delete' && s.table === table);
+
+  it.each(PROD_FOREIGN_KEYS)('deletes %s before %s (%s)', (child, parent) => {
+    expect(deleteAt(child)).toBeGreaterThanOrEqual(0);
+    expect(deleteAt(parent)).toBeGreaterThanOrEqual(0);
+    expect(deleteAt(child)).toBeLessThan(deleteAt(parent));
+  });
+
+  it('removes condition photos that hang on a purged mark, not only on a purged condition', () => {
+    const photos = PURGE_STEPS.find((s) => s.table === 'fc_vehicle_condition_photos');
+    expect(photos?.where).toContain('mark_id IN (SELECT id FROM fc_vehicle_condition_marks WHERE condition_id IN (SELECT id FROM #pc))');
+  });
+});

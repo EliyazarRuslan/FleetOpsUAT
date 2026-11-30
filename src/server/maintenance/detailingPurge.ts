@@ -9,6 +9,8 @@
  *
  * Nothing in the database cascades from a detailing job (every link is a
  * plain id column), so every linked table is listed here, children first.
+ * Some child tables DO carry foreign keys to each other (PROD_FOREIGN_KEYS in
+ * the test lists them); the order must delete each child before its parent.
  *
  * Safety:
  *  - Everything runs in ONE transaction. A dry run performs the deletes, counts
@@ -105,8 +107,9 @@ export const PURGE_STEPS: readonly PurgeStep[] = [
   { table: 'detailing_reports', kind: 'delete', where: 'id IN (SELECT id FROM #pdr)' },
 
   // Vouchers, damage marking, dashboard readings.
+  // Photos before marks: a photo's mark_id points at its mark (FK_vcp_mark).
+  { table: 'fc_vehicle_condition_photos', kind: 'delete', where: 'condition_id IN (SELECT id FROM #pc) OR mark_id IN (SELECT id FROM fc_vehicle_condition_marks WHERE condition_id IN (SELECT id FROM #pc))' },
   { table: 'fc_vehicle_condition_marks', kind: 'delete', where: 'condition_id IN (SELECT id FROM #pc)' },
-  { table: 'fc_vehicle_condition_photos', kind: 'delete', where: 'condition_id IN (SELECT id FROM #pc)' },
   { table: 'fc_vehicle_conditions', kind: 'delete', where: 'id IN (SELECT id FROM #pc)' },
   { table: 'fc_vehicle_voucher_forms', kind: 'delete', where: 'id IN (SELECT id FROM #pv)' },
   { table: 'fc_vehicle_reading_photos', kind: 'delete', where: 'client_reading_id IN (SELECT id FROM #pr)' },
