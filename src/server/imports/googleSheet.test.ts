@@ -37,7 +37,38 @@ describe('sheetPullConfig', () => {
   });
 });
 
+describe('sheetPullConfig — one sheet link per loader', () => {
+  const KEYFILE = { GOOGLE_SHEETS_KEY_FILE: 'C:\\k.json' };
+  const POOL = 'https://docs.google.com/spreadsheets/d/1HR0WonX5G7Vrv9jGzuKUOylcH_ritGj39sdc4Y2AzCM/edit?gid=0#gid=0';
+  const AVAIL = 'https://docs.google.com/spreadsheets/d/1vQCqZdQGfGp9WYogwUawP4qJcucGFsEfe8mmWWtcwQY/edit?gid=0#gid=0';
+
+  it('reads the replacement pool tab from its own link', () => {
+    expect(sheetPullConfig({ ...KEYFILE, REPLACEMENT_POOL_SHEET_URL: POOL }, 'replacement-pool'))
+      .toEqual({ keyFile: 'C:\\k.json', target: { spreadsheetId: '1HR0WonX5G7Vrv9jGzuKUOylcH_ritGj39sdc4Y2AzCM', gid: '0' } });
+  });
+
+  it('pulls the whole availability workbook (its import reads three tabs), whatever tab the link shows', () => {
+    expect(sheetPullConfig({ ...KEYFILE, AVAILABILITY_SHEET_URL: AVAIL }, 'vehicle-availability'))
+      .toEqual({ keyFile: 'C:\\k.json', target: { spreadsheetId: '1vQCqZdQGfGp9WYogwUawP4qJcucGFsEfe8mmWWtcwQY', gid: null } });
+  });
+
+  it('each loader is off until its own link is set', () => {
+    const env = { ...KEYFILE, FLEET_SHEET_URL: POOL };
+    expect(sheetPullConfig(env, 'replacement-pool')).toBeNull();
+    expect(sheetPullConfig(env, 'vehicle-availability')).toBeNull();
+    expect(sheetPullConfig(env)).not.toBeNull();
+  });
+});
+
 describe('downloadSheetXlsx', () => {
+  it('downloads every tab when the target names none', async () => {
+    const fetchFn = vi.fn()
+      .mockResolvedValueOnce(json({ access_token: 'tok-1', expires_in: 3600 }))
+      .mockResolvedValueOnce(xlsx());
+    await downloadSheetXlsx(KEY, { spreadsheetId: 'abc_DEF-123', gid: null }, { fetchFn, now: () => 1_800_000_000_000 });
+    expect(fetchFn.mock.calls[1][0]).toBe('https://docs.google.com/spreadsheets/d/abc_DEF-123/export?format=xlsx');
+  });
+
   it('signs in as the service account, then downloads only the configured tab', async () => {
     const fetchFn = vi.fn()
       .mockResolvedValueOnce(json({ access_token: 'tok-1', expires_in: 3600 }))

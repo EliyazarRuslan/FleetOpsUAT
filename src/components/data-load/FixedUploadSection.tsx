@@ -12,6 +12,8 @@ import LoaderGuide, { LoaderTemplateAction } from './LoaderGuide';
 import { LOADER_STEP_LABELS, type LoaderSpec } from './loaders';
 import { fmtInt } from '@/lib/format/number';
 import { type ApiResponse, getErrorMessage } from './uploadShared';
+import { fetchSheet } from './fleetSheetPull';
+import Button from '@/components/ui/Button';
 
 /* ----------------------------------------------------------------------------
  * FixedUploadSection — 3-step upload for fixed-format ops workbooks
@@ -97,6 +99,18 @@ export default function FixedUploadSection({ spec, endpointBase, commitNote }: P
     [runPreview],
   );
 
+  /* step 1b: pull the same workbook from this loader's Google Sheet */
+  const pullFromSheet = useCallback(async () => {
+    setStep('previewing');
+    setFile(null);
+    try {
+      await runPreview(await fetchSheet(`${endpointBase}/google-sheet`, spec.name));
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, 'Could not pull the Google Sheet'));
+      setStep('idle');
+    }
+  }, [endpointBase, runPreview, spec.name]);
+
   const runCommit = useCallback(async () => {
     if (!file) return;
     setStep('committing');
@@ -146,6 +160,11 @@ export default function FixedUploadSection({ spec, endpointBase, commitNote }: P
           inputAriaLabel={`Choose a spreadsheet for the ${spec.name.toLowerCase()} load`}
           inputRef={inputRef}
           onFileChosen={onFileChosen}
+          extraAction={
+            <Button type="button" variant="secondary" size="sm" onClick={pullFromSheet}>
+              Pull from Google Sheet
+            </Button>
+          }
         />
       )}
 
