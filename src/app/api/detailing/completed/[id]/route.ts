@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
+import { parseReportExpenses, type ReportExpense } from '@/lib/claims/reportExpenses';
 import { buildCompletedJobAttachments } from '@/server/completedJobAttachments';
 
 /* ----------------------------------------------------------------------------
@@ -114,50 +115,13 @@ interface TimelineEvent {
   createdAt: string | null;
 }
 
-interface ReportExpenseRow {
-  type: string;
-  amount: number;
-  billableToCustomer: boolean;
-  ccrClaim: boolean;
-  forVehicle?: 'USER' | 'REPLACEMENT';
-  vehicleNumber?: string;
-}
-
 interface ReportSnapshot {
   vepNumber: string | null;
   replacementVepNumber: string | null;
   fuelType: string | null;
   replacementFuelType: string | null;
   replacementVehicle: string | null;
-  expenses: ReportExpenseRow[];
-}
-
-/** Defensive parse of detailing_reports.vehicle_expenses (mobile-filed JSON). */
-function parseReportExpenses(raw: string | null): ReportExpenseRow[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.flatMap((r): ReportExpenseRow[] => {
-      if (typeof r !== 'object' || r === null) return [];
-      const rec = r as Record<string, unknown>;
-      const type = typeof rec.type === 'string' ? rec.type : '';
-      const amount = Number(rec.amount);
-      if (!type || !Number.isFinite(amount)) return [];
-      const forVehicle = rec.forVehicle === 'USER' || rec.forVehicle === 'REPLACEMENT' ? rec.forVehicle : undefined;
-      const vehicleNumber = typeof rec.vehicleNumber === 'string' && rec.vehicleNumber.trim() ? rec.vehicleNumber.trim() : undefined;
-      return [{
-        type,
-        amount,
-        billableToCustomer: rec.billableToCustomer === true,
-        ccrClaim: rec.ccrClaim === true,
-        ...(forVehicle ? { forVehicle } : {}),
-        ...(vehicleNumber ? { vehicleNumber } : {}),
-      }];
-    });
-  } catch {
-    return [];
-  }
+  expenses: ReportExpense[];
 }
 
 /**

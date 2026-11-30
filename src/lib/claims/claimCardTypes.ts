@@ -3,6 +3,7 @@
  * Command Center "Claim / Allowance" card so both sides agree on one DTO.
  */
 import type { LineAmendment } from '@/lib/earningsLedger/types';
+import type { ReportExpense } from './reportExpenses';
 
 /** One effective (unsuperseded) mobile report behind a claim submission. */
 export interface ClaimReport {
@@ -16,6 +17,8 @@ export interface ClaimReport {
   detailReason: string | null;
   /** Amendment chain, newest first. */
   amendments: LineAmendment[];
+  /** Vehicle expenses the CCR declared on this visit's form (petrol, toll, …). */
+  expenses: ReportExpense[];
 }
 
 /** Top-up/claw-back raised when an approved claim was amended. */

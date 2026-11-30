@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hydrateDraft } from './draftHydration';
+import { expensesForForm, hydrateDraft } from './draftHydration';
 
 describe('hydrateDraft', () => {
   it('restores VEP numbers and expense forVehicle', () => {
@@ -40,5 +40,25 @@ describe('hydrateDraft — detail-count reason', () => {
   it('restores the reason from a saved draft', () => {
     expect(hydrateDraft({ numberOfDetail: '3', detailReason: '3 sub jobs done' })).toMatchObject({ numberOfDetail: '3', detailReason: '3 sub jobs done' });
     expect(hydrateDraft({ detailReason: 7 })).not.toHaveProperty('detailReason');
+  });
+});
+
+describe('expensesForForm', () => {
+  const filed = [{
+    type: 'Petrol', amount: 50, billableToCustomer: true, ccrClaim: false,
+    forVehicle: 'REPLACEMENT' as const, vehicleNumber: 'SMD6240J', photoUrls: ['/uploads/r.jpg'],
+  }];
+
+  it("shows a filed visit's expenses when the draft has none (completed job reopened)", () => {
+    expect(expensesForForm(undefined, filed)).toEqual([
+      { type: 'Petrol', amount: '50.00', billable: 'YES', ccrClaim: 'NO', photoUrls: ['/uploads/r.jpg'], forVehicle: 'REPLACEMENT' },
+    ]);
+    expect(expensesForForm([], filed)).toHaveLength(1);
+  });
+
+  it("keeps the draft's own rows while the visit is still being filled", () => {
+    const draft = [{ type: 'Toll', amount: '3.00', billable: '' as const, ccrClaim: '' as const, photoUrls: [], forVehicle: '' as const }];
+    expect(expensesForForm(draft, filed)).toBe(draft);
+    expect(expensesForForm(undefined, undefined)).toEqual([]);
   });
 });

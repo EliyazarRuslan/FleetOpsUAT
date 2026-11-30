@@ -9,6 +9,7 @@ import {
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
+import { parseReportExpenses, type ReportExpense } from '@/lib/claims/reportExpenses';
 
 /**
  * Shared server-side card shapes + row mapper for the mobile assignments
@@ -52,6 +53,8 @@ export interface EffectiveReport {
   /** false for failed-visit rows (reviewed in the Timesheet, never amended). */
   amendable: boolean;
   claimStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  /** Vehicle expenses filed on this visit — the completed form shows them (its draft no longer does). */
+  expenses: ReportExpense[];
 }
 
 export interface DetailingCard {
@@ -459,6 +462,7 @@ export interface EffectiveReportRow {
   total_trip_allowance: number | string | null;
   failed_at: Date | string | null;
   approval_status: string | null;
+  vehicle_expenses?: string | null;
 }
 
 const CLAIM_STATUSES = new Set(['PENDING', 'APPROVED', 'REJECTED']);
@@ -473,6 +477,7 @@ function toEffectiveReport(r: EffectiveReportRow): EffectiveReport {
     totalTripAllowance: Number(r.total_trip_allowance ?? 0),
     amendable: r.failed_at == null,
     claimStatus: CLAIM_STATUSES.has(status) ? (status as EffectiveReport['claimStatus']) : null,
+    expenses: parseReportExpenses(r.vehicle_expenses),
   };
 }
 

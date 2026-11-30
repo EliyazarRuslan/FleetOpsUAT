@@ -1,3 +1,4 @@
+import type { ReportExpense } from '@/lib/claims/reportExpenses';
 import type { FormState, VehicleExpenseRow } from '../_components/types';
 
 /**
@@ -86,4 +87,24 @@ export function hydrateDraft(draft: Record<string, unknown> | null | undefined):
     }
   }
   return out;
+}
+
+/**
+ * The vehicle expenses to show on a reopened form: the draft's, else the ones
+ * filed on this visit's report. Filing clears the draft's expenses, so a
+ * completed job reopened from the Completed list showed none.
+ */
+export function expensesForForm(
+  draftRows: VehicleExpenseRow[] | undefined,
+  filed: readonly ReportExpense[] | undefined,
+): VehicleExpenseRow[] {
+  if (draftRows && draftRows.length > 0) return draftRows;
+  return (filed ?? []).map((e) => ({
+    type: e.type,
+    amount: e.amount.toFixed(2),
+    billable: e.billableToCustomer ? 'YES' : 'NO',
+    ccrClaim: e.ccrClaim ? 'YES' : 'NO',
+    photoUrls: [...e.photoUrls],
+    forVehicle: e.forVehicle ?? '',
+  }));
 }

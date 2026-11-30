@@ -7,6 +7,7 @@
  */
 
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
+import type { ReportExpense } from '@/lib/claims/reportExpenses';
 
 export interface ApiEnvelope<T> {
   success: boolean;
@@ -145,6 +146,8 @@ export interface DetailingCard {
     /** false for failed-visit rows (reviewed in the Timesheet, never amended). */
     amendable: boolean;
     claimStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+    /** Vehicle expenses filed on this visit; absent on older cached cards. */
+    expenses?: ReportExpense[];
   } | null;
   /** Per-CCR job number, e.g. CRSVC00037-01 ({jobRef|detailNo}-pairSeq). */
   assignedDetailNo?: string | null;

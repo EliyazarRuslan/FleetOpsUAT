@@ -125,7 +125,7 @@ describe('attachEffectiveReports', () => {
     expect(out[0].effectiveReport).toBeNull();
     expect(out[1].effectiveReport).toEqual({
       id: 'r1', visitSeq: 2, numberOfDetail: 3, majorJobClaim: '$25',
-      totalTripAllowance: 31, amendable: true, claimStatus: 'PENDING',
+      totalTripAllowance: 31, amendable: true, claimStatus: 'PENDING', expenses: [],
     });
   });
   it('attaches a legacy null-visit row to the job’s only card, never to a multi-visit job', () => {

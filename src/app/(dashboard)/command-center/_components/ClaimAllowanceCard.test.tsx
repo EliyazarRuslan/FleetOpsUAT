@@ -21,6 +21,7 @@ const submission: ClaimSubmission = {
   reports: [{
     id: 'r2', visitSeq: 1, numberOfDetail: 2, majorJobClaim: null, totalTripAllowance: 4, remarks: 'customer waited', detailReason: null,
     amendments: [{ fromDetails: 1, toDetails: 2, by: 'y@gb.com', at: '2026-10-05T06:37:00.000Z', reason: 'second car', via: 'MOBILE' }],
+    expenses: [],
   }],
   deltas: [{ id: 9, detailsDelta: 1, amountDelta: 2, reason: 'second car', approvalStatus: 'PENDING' }],
 };
