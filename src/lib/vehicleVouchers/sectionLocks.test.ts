@@ -70,3 +70,15 @@ describe('lockedSectionsFor', () => {
     expect(lockedSectionsFor(t, [sig('repl-out-customer'), sig('cust-in-customer')]).sort()).toEqual(['cust-in', 'details', 'repl-out']);
   });
 });
+
+describe('Service Breakdown Form locks', () => {
+  const t = getVoucherTemplate('service-breakdown');
+
+  it('needs both Done by and Acknowledged by before anything locks', () => {
+    expect(completedSignatureSections(t, [sig('breakdown-staff')])).toEqual([]);
+    expect(lockedSectionsFor(t, [sig('breakdown-staff')])).toEqual([]);
+    expect(completedSignatureSections(t, [sig('breakdown-staff'), sig('breakdown-customer')])).toEqual(['signoff']);
+    expect(lockedSectionsFor(t, [sig('breakdown-staff'), sig('breakdown-customer')]).sort())
+      .toEqual(['breakdown', 'response', 'signoff', 'vehicle']);
+  });
+});

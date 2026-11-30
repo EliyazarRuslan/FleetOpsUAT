@@ -5,6 +5,7 @@ import { MobileApiError } from '@/lib/mobile/client';
 import { stageLabel } from '@/lib/vehicleVouchers/stages';
 import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { openVoucherPdf } from './openPdf';
+import { issuesAfterSign } from './stageIssueRules';
 import type { VoucherSyncState } from './useVoucherSync';
 
 /** What the sheet shows after a signature. */
@@ -67,6 +68,9 @@ export function useStageIssue({ form, template, sync }: Options) {
 
   async function issueAfter(entry: SignedSlot): Promise<void> {
     setError('');
+    // A stage still waiting for its other signer has nothing to print yet.
+    const signed = [...sync.signatures.map((s) => s.slotKey), entry.slot.key];
+    if (!issuesAfterSign(template, signed, entry.sectionKey)) return;
     try {
       const result = await sync.issueAfterSign([entry.slot.key]);
       setIssued({ stageLabel: labelOf(entry), final: result.final, queued: result.status === 'queued' });

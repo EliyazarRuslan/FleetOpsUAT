@@ -396,3 +396,29 @@ describe('exchange whose job has no replacement vehicle', () => {
     expect(text).not.toContain(norm(PENDING_STAGE_TEXT));
   });
 });
+
+describe('Service Breakdown Form PDF', () => {
+  const filled: VoucherFormData = {
+    'breakdown.activationDate': '2026-11-30', 'breakdown.activationTime': '09:15',
+    'breakdown.nature': 'Tyre punctured', 'breakdown.location': '60 Marine Drive',
+    'vehicle.vehicleNo': 'GBM4592P', 'vehicle.model': 'OPEL COMBO-E', 'vehicle.mileage': 48210,
+    'vehicle.customerName': 'Muhairi', 'response.arrivedTime': '09:40', 'response.completedTime': '10:30',
+    'response.actionTaken': 'Fixed on site', 'signoff.staffName': 'Effendy',
+  };
+
+  it('prints the form in paper order with both signatures and no damage drawing', async () => {
+    const text = await render(formFor('service-breakdown', filled, ['breakdown-staff', 'breakdown-customer']));
+    const low = text.toLowerCase();
+    let from = 0;
+    for (const piece of ['Service Breakdown Form', 'breakdown', 'customer & vehicle', 'response', 'done by', 'acknowledged by']) {
+      const at = piece === 'Service Breakdown Form' ? text.indexOf(piece, from) : low.indexOf(lowered(piece), from);
+      expect(at, piece).toBeGreaterThanOrEqual(from);
+      from = at + piece.length;
+    }
+    expect(text).toContain('Tyre punctured');
+    expect(text).toContain('Fixed on site');
+    expect(text).toContain('48210');
+    expect(low).not.toContain('no damage marked');
+    expect(low).not.toContain('condition photos');
+  });
+});

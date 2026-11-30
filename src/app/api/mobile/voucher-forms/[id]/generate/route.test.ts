@@ -473,3 +473,34 @@ describe('POST generate — a PDF after each signed stage (voucher stays a draft
     expect((await res.json()).code).toBe('VOUCHER_LOCKED');
   });
 });
+
+describe('POST generate — Service Breakdown Form', () => {
+  const SIG_BYTES = Buffer.from('png');
+  const sig = (slotKey: string) => ({
+    slotKey, name: 'Tan', url: `/uploads/breakdown-photos/unlinked/mu-1/${slotKey}.png`, signedAt: '2026-11-30T02:00:00.000Z',
+    sha256: createHash('sha256').update(SIG_BYTES).digest('hex'),
+  });
+  const breakdownForm = (slots: string[]) => ({ ...form, voucherType: 'service-breakdown', signatures: slots.map(sig) });
+  beforeEach(() => {
+    m.conditions.mockResolvedValue({});
+    m.bytes.mockResolvedValue(SIG_BYTES);
+  });
+
+  it('issues the final PDF once Done by and Acknowledged by are both signed', async () => {
+    m.found.mockResolvedValue({ form: breakdownForm(['breakdown-staff', 'breakdown-customer']), createdByMobileUser: 'mu-1' });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(m.finalize).toHaveBeenCalled();
+    expect(m.render.mock.calls[0][1]).toMatchObject({ id: 'service-breakdown' });
+  });
+
+  // The phone does not ask after Done by alone (stageIssueRules); a direct call is refused, never issued.
+  it('with only the staff signature there is no signed stage to print', async () => {
+    m.found.mockResolvedValue({ form: breakdownForm(['breakdown-staff']), createdByMobileUser: 'mu-1' });
+    const res = await call();
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('SIGNATURE_REQUIRED');
+    expect(m.finalize).not.toHaveBeenCalled();
+    expect(m.render).not.toHaveBeenCalled();
+  });
+});
