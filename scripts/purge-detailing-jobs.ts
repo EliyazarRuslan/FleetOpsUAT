@@ -19,7 +19,8 @@
  */
 import { writeFileSync } from 'node:fs';
 import { getPool, sql } from '@/lib/db';
-import { runDetailingPurge, type PurgeExecutor, type PurgeReport } from '@/server/maintenance/detailingPurge';
+import { runDetailingPurge, type PurgeReport } from '@/server/maintenance/detailingPurge';
+import { transactionExecutor } from '@/server/maintenance/purgeTransactionExecutor';
 import { removeUpload } from '@/server/sharepoint/store';
 
 function arg(name: string): string | null {
@@ -53,13 +54,7 @@ async function main(): Promise<void> {
 
   const tx = new sql.Transaction(pool);
   await tx.begin();
-  const exec: PurgeExecutor = {
-    query: async (text, params) => {
-      const request = new sql.Request(tx);
-      if (params?.before) request.input('before', sql.NVarChar(10), params.before);
-      return request.query(text);
-    },
-  };
+  const exec = transactionExecutor(tx);
   let finished = false;
   try {
     const report = await runDetailingPurge(exec, {

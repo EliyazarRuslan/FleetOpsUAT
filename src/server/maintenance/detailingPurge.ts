@@ -20,7 +20,13 @@
 
 /** Minimal connection the purge needs; the script binds it to a transaction. */
 export interface PurgeExecutor {
+  /**
+   * A statement sent through sp_executesql (mssql's `request.query()` always
+   * is, with or without parameters). A #table created here is gone when it ends.
+   */
   query<T = Record<string, unknown>>(text: string, params?: { before?: string }): Promise<{ recordset: T[]; rowsAffected: number[] }>;
+  /** A plain batch (mssql's `request.batch()`), no parameters: #tables made here live for the session. */
+  batch(text: string): Promise<unknown>;
 }
 
 export interface PurgeStep {
@@ -33,11 +39,12 @@ export interface PurgeStep {
 }
 
 /**
- * The id lists every step selects from, as session temp tables. Created by a
- * batch WITHOUT parameters: mssql runs a request with parameters as
- * sp_executesql, and a #table created inside that is dropped when the batch
- * ends ("Invalid object name '#pj'", PROD dry run 2026-11-30). String id
- * columns use the database collation (tempdb's can differ).
+ * The id lists every step selects from, as session temp tables. Must run as
+ * a plain batch ({@link PurgeExecutor.batch}): mssql sends every
+ * `request.query()` through sp_executesql — parameters or not — and a #table
+ * created inside that is dropped when it ends ("Invalid object name '#pj'",
+ * PROD dry runs 2026-11-30). String id columns use the database collation
+ * (tempdb's can differ).
  */
 export function purgeCreateSql(): string {
   const s = 'NVARCHAR(100) COLLATE DATABASE_DEFAULT';
@@ -194,7 +201,7 @@ async function existingTables(exec: PurgeExecutor): Promise<Set<string>> {
 export async function runDetailingPurge(exec: PurgeExecutor, opts: PurgeOptions): Promise<PurgeReport> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.before)) throw new Error('before must be YYYY-MM-DD');
   const tables = await existingTables(exec);
-  await exec.query(purgeCreateSql());
+  await exec.batch(purgeCreateSql());
   await exec.query(purgeFillSql(), { before: opts.before });
   const jobs = Number((await exec.query<{ n: number }>('SELECT COUNT(*) AS n FROM #pj')).recordset[0]?.n ?? 0);
 
