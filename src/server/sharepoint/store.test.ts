@@ -10,6 +10,9 @@ const m = vi.hoisted(() => ({
   mkdir: vi.fn(),
   writeFile: vi.fn(),
   readFile: vi.fn(),
+  unlink: vi.fn(),
+  deleteDriveItem: vi.fn(),
+  deleteSharePointMapping: vi.fn(),
 }));
 
 vi.mock('./client', () => ({
@@ -18,19 +21,21 @@ vi.mock('./client', () => ({
   uploadFile: m.uploadFile,
   moveItem: vi.fn(),
   downloadFile: m.downloadFile,
+  deleteDriveItem: m.deleteDriveItem,
 }));
 vi.mock('./mapping', () => ({
   insertSharePointMapping: m.insertSharePointMapping,
   findSharePointByAppUrl: m.findSharePointByAppUrl,
+  deleteSharePointMapping: m.deleteSharePointMapping,
   updateSharePointMappingVehicle: vi.fn(),
   normalizeAppUrl: (u: string) => u,
 }));
 vi.mock('node:fs/promises', () => ({
-  default: { mkdir: m.mkdir, writeFile: m.writeFile, readFile: m.readFile },
+  default: { mkdir: m.mkdir, writeFile: m.writeFile, readFile: m.readFile, unlink: m.unlink },
 }));
 vi.mock('@/lib/runtimeRoots', () => ({ uploadsRoot: () => '/srv/uploads', privateUploadsRoot: () => '/srv/private-uploads' }));
 
-import { putUpload, readUploadByAppUrl, sanitizeVehicleFolder, sharePointFolderSegments } from './store';
+import { putUpload, readUploadByAppUrl, removeUpload, sanitizeVehicleFolder, sharePointFolderSegments } from './store';
 
 describe('sharePointFolderSegments', () => {
   it('creates a plate folder from the vehicle number', () => {
@@ -231,3 +236,35 @@ describe('private accident files with SharePoint on', () => {
     expect(res).toEqual({ buffer: Buffer.from('sp'), contentType: 'application/pdf' });
   });
 });
+
+describe('removeUpload', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('removes a SharePoint file and its mapping row', async () => {
+    m.findSharePointByAppUrl.mockResolvedValue({ driveItemId: 'item-9', appUrl: '/uploads/breakdown-photos/u1/a.jpg' });
+    m.deleteDriveItem.mockResolvedValue('deleted');
+    await expect(removeUpload('/uploads/breakdown-photos/u1/a.jpg')).resolves.toBe('sharepoint');
+    expect(m.deleteDriveItem).toHaveBeenCalledWith('item-9');
+    expect(m.deleteSharePointMapping).toHaveBeenCalledWith('/uploads/breakdown-photos/u1/a.jpg');
+    expect(m.unlink).not.toHaveBeenCalled();
+  });
+
+  it('removes a file kept on disk when there is no SharePoint mapping', async () => {
+    m.findSharePointByAppUrl.mockResolvedValue(null);
+    await expect(removeUpload('/uploads/breakdown-photos/u1/a.jpg')).resolves.toBe('disk');
+    expect(m.unlink).toHaveBeenCalledWith(path.resolve('/srv/uploads', 'breakdown-photos', 'u1', 'a.jpg'));
+  });
+
+  it('a file that is already gone is not an error', async () => {
+    m.findSharePointByAppUrl.mockResolvedValue(null);
+    m.unlink.mockRejectedValue(Object.assign(new Error('nope'), { code: 'ENOENT' }));
+    await expect(removeUpload('/uploads/breakdown-photos/u1/a.jpg')).resolves.toBe('missing');
+  });
+
+  it('never touches a path outside the uploads roots', async () => {
+    m.findSharePointByAppUrl.mockResolvedValue(null);
+    await expect(removeUpload('/uploads/../../etc/passwd')).resolves.toBe('missing');
+    expect(m.unlink).not.toHaveBeenCalled();
+  });
+});
+

@@ -72,6 +72,12 @@ export async function findSharePointByAppUrl(appUrl: string): Promise<SharePoint
   return row ? mapRow(row) : null;
 }
 
+/** Drop the mapping row of an upload whose SharePoint file was deleted. */
+export async function deleteSharePointMapping(appUrl: string): Promise<void> {
+  const pool = await getPool();
+  await pool.request().input('app_url', sql.NVarChar(500), appUrl).query('DELETE FROM fc_sharepoint_files WHERE app_url = @app_url');
+}
+
 /** Normalize variants so `/uploads/a/b` and lookups from media routes match. */
 export function normalizeAppUrl(urlOrPath: string): string {
   let u = urlOrPath.trim();
