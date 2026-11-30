@@ -90,6 +90,14 @@ export function prefillValues(
     ccrName,
     dateToday: clockNow(now).date,
     timeNow: clockNow(now).time,
+    dispatchDate: '',
+    dispatchTime: '',
+    arrivedTime: '',
+    currentMileage: '',
+    replacementVehicle: '',
+    replacementModel: '',
+    actionTaken: '',
+    actionDetails: '',
   };
 }
 

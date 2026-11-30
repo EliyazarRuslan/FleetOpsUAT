@@ -6,6 +6,8 @@ const m = vi.hoisted(() => ({
   tx: null as unknown,
   lockResult: 0 as number | Error,
   draftRows: [] as unknown[],
+  partnerRows: [] as unknown[],
+  voidUnsignedDraft: vi.fn(),
   begin: vi.fn(),
   txPools: [] as unknown[],
   requestTx: [] as unknown[],
@@ -29,6 +31,10 @@ vi.mock('@/lib/db', () => {
         m.calls.push('applock');
         if (m.lockResult instanceof Error) throw m.lockResult;
         return { recordset: [{ result: m.lockResult }] };
+      }
+      if (text.includes("status IN ('DRAFT', 'SIGNED')")) {
+        m.calls.push('partners');
+        return { recordset: m.partnerRows };
       }
       m.calls.push('select');
       return { recordset: m.draftRows };
@@ -59,6 +65,7 @@ vi.mock('@/lib/db', () => {
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   createVoucherForm: m.createVoucherForm,
   findTemplate: (id: string) => ({ id }),
+  voidUnsignedDraft: m.voidUnsignedDraft,
 }));
 vi.mock('@/server/vehicleVoucherForms/jobFill', () => ({ withJobFacts: m.withJobFacts }));
 
@@ -86,7 +93,9 @@ beforeEach(() => {
   m.begin.mockResolvedValue(undefined);
   m.lockResult = 0;
   m.draftRows = [];
+  m.partnerRows = [];
   vi.clearAllMocks();
+  m.voidUnsignedDraft.mockImplementation(async (id: number) => { m.calls.push(`void:${id}`); return { id }; });
   m.createVoucherForm.mockImplementation(async () => { m.calls.push('insert'); return { id: 9, voucherNo: 'VF-000009' }; });
   m.withJobFacts.mockImplementation(async (_p, _t, _j, fd) => ({ ...fd, filled: true }));
 });
@@ -98,15 +107,14 @@ describe('ensureJobVoucher', () => {
   it('returns the existing DRAFT of the same form and inserts nothing', async () => {
     m.draftRows = [row()];
     const out = await ensureJobVoucher(INPUT);
-    expect(out.created).toBe(false);
-    expect(out.voucher.id).toBe(5);
+    expect(out).toMatchObject({ created: false, voucher: { id: 5 } });
     expect(m.createVoucherForm).not.toHaveBeenCalled();
     expect(m.commit).toHaveBeenCalled();
   });
 
   it("creates when the job has none, with the job's facts filled in", async () => {
     const out = await ensureJobVoucher(INPUT);
-    expect(out.created).toBe(true);
+    expect(out).toMatchObject({ created: true });
     expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({
       voucherType: 'rental-st-passenger', jobId: 'JOB-1', vehicleNumber: 'SBA1234X',
       company: 'Acme', formData: { a: 1, filled: true }, createdBy: INPUT.createdBy,
@@ -117,7 +125,7 @@ describe('ensureJobVoucher', () => {
   it('a DRAFT of a different form on the job is left alone and a new one is created', async () => {
     // The lookup is scoped to this form, so the other form's draft never comes back.
     const out = await ensureJobVoucher(INPUT);
-    expect(out.created).toBe(true);
+    expect(out).toMatchObject({ created: true });
     expect(m.calls).toContain('insert');
   });
 
@@ -198,5 +206,63 @@ describe('findJobVoucher', () => {
     const types = m.readInputs.slice(1).map(([, value]) => value);
     expect(types).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
     expect(types).not.toContain('pre-open-check');
+  });
+});
+
+describe('ensureJobVoucher — switching between the exchange and service breakdown forms', () => {
+  const BREAKDOWN = { ...INPUT, voucherType: 'service-breakdown' as const };
+  const EXCHANGE = { ...INPUT, voucherType: 'exchange-passenger' as const };
+
+  it('voids an unsigned exchange draft and creates the service breakdown form', async () => {
+    m.partnerRows = [{ id: 31, voucher_type: 'exchange-passenger', status: 'DRAFT', signatures: '[]' }];
+    const out = await ensureJobVoucher(BREAKDOWN);
+    expect(m.voidUnsignedDraft).toHaveBeenCalledWith(31, '[]');
+    expect(out).toMatchObject({ created: true });
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'service-breakdown' }));
+    expect(m.calls.indexOf('void:31')).toBeLessThan(m.calls.indexOf('insert'));
+  });
+
+  it('a never-signed draft with no signatures column is voided too', async () => {
+    m.partnerRows = [{ id: 32, voucher_type: 'exchange-commercial', status: 'DRAFT', signatures: null }];
+    await ensureJobVoucher(BREAKDOWN);
+    expect(m.voidUnsignedDraft).toHaveBeenCalledWith(32, null);
+  });
+
+  it('refuses when the exchange form is already signed — nothing voided or created', async () => {
+    m.partnerRows = [{ id: 33, voucher_type: 'exchange-passenger', status: 'SIGNED', signatures: '[{"slotKey":"cust-in-customer"}]' }];
+    const out = await ensureJobVoucher(BREAKDOWN);
+    expect(out).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form' } });
+    expect(m.voidUnsignedDraft).not.toHaveBeenCalled();
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+    expect(m.commit).toHaveBeenCalled();
+  });
+
+  it('refuses when an exchange DRAFT already carries a signature', async () => {
+    m.partnerRows = [{ id: 34, voucher_type: 'exchange-passenger', status: 'DRAFT', signatures: '[{"slotKey":"cust-in-customer"}]' }];
+    expect(await ensureJobVoucher(BREAKDOWN)).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form' } });
+  });
+
+  it('the other way round: back to Sent to workshop voids an unsigned breakdown draft', async () => {
+    m.partnerRows = [{ id: 35, voucher_type: 'service-breakdown', status: 'DRAFT', signatures: '[]' }];
+    const out = await ensureJobVoucher(EXCHANGE);
+    expect(m.voidUnsignedDraft).toHaveBeenCalledWith(35, '[]');
+    expect(out).toMatchObject({ created: true });
+  });
+
+  it('a signed breakdown form blocks going back to the exchange form', async () => {
+    m.partnerRows = [{ id: 36, voucher_type: 'service-breakdown', status: 'SIGNED', signatures: '[{"slotKey":"breakdown-staff"}]' }];
+    expect(await ensureJobVoucher(EXCHANGE)).toEqual({ conflict: { signedKind: 'breakdown', title: 'Service Breakdown Form' } });
+  });
+
+  it('a signature landing while voiding counts as signed — no second form', async () => {
+    m.partnerRows = [{ id: 37, voucher_type: 'exchange-passenger', status: 'DRAFT', signatures: '[]' }];
+    m.voidUnsignedDraft.mockResolvedValueOnce(null);
+    expect(await ensureJobVoucher(BREAKDOWN)).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form' } });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('rental forms never look for a partner form', async () => {
+    await ensureJobVoucher(INPUT);
+    expect(m.calls).not.toContain('partners');
   });
 });

@@ -21,7 +21,9 @@ export type VoucherTypeId =
   | 'rental-lt-passenger'
   | 'rental-lt-commercial'
   | 'exchange-passenger'
-  | 'exchange-commercial';
+  | 'exchange-commercial'
+  /** Service Breakdown Form — recovery fixed on site / outsourced; opened from the job only. */
+  | 'service-breakdown';
 
 export const VOUCHER_TYPE_IDS: readonly VoucherTypeId[] = [
   'rental-st-passenger',
@@ -30,7 +32,11 @@ export const VOUCHER_TYPE_IDS: readonly VoucherTypeId[] = [
   'rental-lt-commercial',
   'exchange-passenger',
   'exchange-commercial',
+  'service-breakdown',
 ];
+
+/** Forms a job opens for itself — never offered in the voucher picker. */
+export const JOB_ONLY_VOUCHER_TYPES: readonly VoucherTypeId[] = ['service-breakdown'];
 
 /**
  * Ids of the nine forms these six replaced (2026-11-16). Rows saved on them
@@ -49,7 +55,7 @@ export const RETIRED_VOUCHER_TYPES: readonly string[] = [
   'cce-checklist-passenger',
 ];
 
-export type VoucherCategory = 'RENTAL' | 'EXCHANGE';
+export type VoucherCategory = 'RENTAL' | 'EXCHANGE' | 'BREAKDOWN';
 export type VehicleClass = 'COMMERCIAL' | 'PASSENGER';
 
 /* ── Shared option scales (printed on every Goldbell voucher) ──────────── */
@@ -94,7 +100,16 @@ export type PrefillKey =
   | 'jobCard'
   | 'ccrName'
   | 'dateToday'
-  | 'timeNow';
+  | 'timeNow'
+  /** Service breakdown: when the SRT was dispatched / pressed Start, the odometer, the replacement, the outcome. */
+  | 'dispatchDate'
+  | 'dispatchTime'
+  | 'arrivedTime'
+  | 'currentMileage'
+  | 'replacementVehicle'
+  | 'replacementModel'
+  | 'actionTaken'
+  | 'actionDetails';
 
 export interface VoucherField {
   /** Unique within the section. Form values key on `${sectionKey}.${fieldKey}`. */

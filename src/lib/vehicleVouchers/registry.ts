@@ -16,6 +16,7 @@
  * Client-safe module: pure data, no DB/server imports.
  */
 
+import { SERVICE_BREAKDOWN_TEMPLATE } from './breakdownTemplate';
 import {
   checkboxField,
   dateField,
@@ -315,6 +316,7 @@ export const VOUCHER_TEMPLATES: readonly VoucherTemplate[] = [
   }),
   exchangeTemplate('exchange-passenger', 'Vehicle Exchange Form — Passenger Vehicle', 'Exchange · Passenger', 'PASSENGER'),
   exchangeTemplate('exchange-commercial', 'Vehicle Exchange Form — Commercial Vehicle', 'Exchange · Commercial', 'COMMERCIAL'),
+  SERVICE_BREAKDOWN_TEMPLATE,
 ];
 
 const TEMPLATES_BY_ID: ReadonlyMap<string, VoucherTemplate> = new Map(

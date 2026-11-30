@@ -5,6 +5,8 @@
 import { templateIdFor, vehicleClassOf, type RentalFamilyId } from '@/lib/vehicleVouchers/families';
 import { findVoucherTemplate, VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import type { VehicleClass, VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { SERVICE_BREAKDOWN_TYPE } from '@/lib/vehicleVouchers/breakdownTemplate';
+import type { VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
 
 const CUST_IN = 'cust-in';
 const REPL_OUT = 'repl-out';
@@ -28,6 +30,10 @@ export interface JobFacts {
    * gate, e.g. the server).
    */
   returnStagesOpen?: boolean;
+  /** A recovery (breakdown) job — its outcome can switch it to the Service Breakdown Form. */
+  isRecovery?: boolean;
+  /** The SRT's Vehicle outcome pick on the job form (not yet filed); null = not picked. */
+  vehicleOutcome?: VehicleOutcomeCode | null;
 }
 
 export interface JobVisit {
@@ -47,11 +53,23 @@ export interface JobVoucherRef {
 }
 
 /** Which kind of form a job takes. A rental job must still be asked short- or long-term. */
-export const JOB_FORM_KINDS = ['exchange', 'rental'] as const;
+export const JOB_FORM_KINDS = ['exchange', 'rental', 'breakdown'] as const;
 export type JobFormKind = (typeof JOB_FORM_KINDS)[number];
 
+/**
+ * Which form the job takes: rental for an open rental; the Service Breakdown
+ * Form for a recovery the SRT marked Fixed on site or Outsourced; otherwise
+ * (including a recovery with no outcome picked yet) the exchange form.
+ */
 export function jobFormKind(job: JobFacts): JobFormKind {
-  return job.isOpenRental ? 'rental' : 'exchange';
+  if (job.isOpenRental) return 'rental';
+  const breakdownOutcome = job.vehicleOutcome === 'RETURNED' || job.vehicleOutcome === 'OUTSOURCED';
+  return job.isRecovery && breakdownOutcome ? 'breakdown' : 'exchange';
+}
+
+/** The one template of a kind that needs no class question. */
+export function jobVoucherTypeForKind(_kind: 'breakdown'): VoucherTypeId {
+  return SERVICE_BREAKDOWN_TYPE;
 }
 
 /** The form kind of a stored `voucher_type`; null for anything else (pre-open, retired, unknown). */
@@ -59,6 +77,7 @@ export function formKindOf(voucherType: string): JobFormKind | null {
   const category = findVoucherTemplate(voucherType)?.category;
   if (category === 'EXCHANGE') return 'exchange';
   if (category === 'RENTAL') return 'rental';
+  if (category === 'BREAKDOWN') return 'breakdown';
   return null;
 }
 
@@ -109,6 +128,7 @@ export function exchangeStageKey(vehicle: 'customer' | 'replacement', moment: Jo
 }
 
 export function jobStages(kind: JobFormKind, job: JobFacts): JobStage[] {
+  if (kind === 'breakdown') return [];
   if (kind === 'rental') return [...RENTAL_STAGES];
   return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_STAGE_KEYS.has(s.sectionKey));
 }
@@ -120,6 +140,7 @@ export function stageOpen(stage: JobStage, job: JobFacts): boolean {
 
 /** Section keys of a form kind's return-moment stages (exchange: customer car out + replacement in; rental: close). */
 export function returnStageKeys(kind: JobFormKind): ReadonlySet<string> {
+  if (kind === 'breakdown') return new Set();
   const stages = kind === 'rental' ? RENTAL_STAGES : EXCHANGE_STAGES;
   return new Set(stages.filter((s) => s.moment === 'return').map((s) => s.sectionKey));
 }

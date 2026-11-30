@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { createVoucherForm, findTemplate, listVoucherForms } from '@/server/vehicleVoucherForms/store';
 import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucherForms/schemas';
+import { JOB_ONLY_VOUCHER_TYPES } from '@/lib/vehicleVouchers/types';
 import { getReadPool } from '@/lib/db';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
@@ -44,6 +45,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!findTemplate(parsed.data.voucherType)) {
       return NextResponse.json(
         { success: false, error: `Unknown voucher type: ${parsed.data.voucherType}` },
+        { status: 400 },
+      );
+    }
+
+    if ((JOB_ONLY_VOUCHER_TYPES as readonly string[]).includes(parsed.data.voucherType)) {
+      return NextResponse.json(
+        { success: false, error: 'Open the Service Breakdown Form from its recovery job.' },
         { status: 400 },
       );
     }

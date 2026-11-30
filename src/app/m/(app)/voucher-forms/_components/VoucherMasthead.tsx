@@ -21,6 +21,7 @@ const STATUS_BADGE: Record<VehicleVoucherForm['status'], { text: string; tone: '
 const CATEGORY_LABEL: Record<VoucherTemplate['category'], string> = {
   RENTAL: 'Rental voucher',
   EXCHANGE: 'Vehicle exchange',
+  BREAKDOWN: 'Service breakdown',
 };
 
 /**

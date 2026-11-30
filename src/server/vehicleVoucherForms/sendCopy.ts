@@ -14,7 +14,7 @@ import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { stageLabel } from '@/lib/vehicleVouchers/stages';
 import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 
-export type RecordKind = 'handover' | 'return' | 'exchange' | 'check';
+export type RecordKind = 'handover' | 'return' | 'exchange' | 'service breakdown' | 'check';
 
 /** Server-issued PDF url shape — one definition, in pdfUrl.ts. */
 export { VOUCHER_PDF_URL } from './pdfUrl';
@@ -33,15 +33,16 @@ const cleanNote = (s: string): string =>
 
 /**
  * What the record is: a rental voucher is a handover until its close leg is
- * signed (then a return); SWOP is an exchange; checklists and undertakings
- * are checks.
+ * signed (then a return); SWOP is an exchange; the Service Breakdown Form is
+ * a service breakdown record; checklists and undertakings are checks.
  */
 export function recordKindFor(template: VoucherTemplate, form: Pick<VehicleVoucherForm, 'signatures'>): RecordKind {
   if (template.category === 'RENTAL') {
     const closeSlots = new Set(template.sections.find((s) => s.key === 'close')?.signatures.map((s) => s.key) ?? []);
     return form.signatures.some((s) => closeSlots.has(s.slotKey)) ? 'return' : 'handover';
   }
-  return template.category === 'EXCHANGE' ? 'exchange' : 'check';
+  if (template.category === 'EXCHANGE') return 'exchange';
+  return template.category === 'BREAKDOWN' ? 'service breakdown' : 'check';
 }
 
 /** "A", "A and B", "A, B and C". */

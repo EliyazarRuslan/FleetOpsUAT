@@ -132,6 +132,16 @@ describe('POST /api/mobile/voucher-forms', () => {
     expect(res.status).toBe(401);
   });
 
+  it('400 for the service breakdown form — it is opened from its recovery job only', async () => {
+    m.findTemplate.mockReturnValueOnce({ id: 'service-breakdown', sections: [] });
+    const res = await POST(
+      jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'service-breakdown', formData: {} }),
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Open the Service Breakdown Form from its recovery job.');
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
   it('400 on an unknown voucher type', async () => {
     m.findTemplate.mockReturnValueOnce(null);
     const res = await POST(
