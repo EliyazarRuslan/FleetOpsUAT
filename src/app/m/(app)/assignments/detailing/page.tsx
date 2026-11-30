@@ -16,7 +16,7 @@ import StartVehiclePicker from './_components/start/StartVehiclePicker';
 import { hydrateDraft } from './_lib/draftHydration';
 import { formFromCard } from './_lib/formFromCard';
 import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
-import { loadDetailingCard } from './_lib/loadDetailingCard';
+import { loadDetailingCard, markJobCardsChanged } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
 import { deriveJobFlags, deriveMileageModes, deriveVisitFlags, detailingHomePath, recoveryOtAutoStartDue } from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
@@ -328,6 +328,14 @@ export default function DetailingFormPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump
     void prefill();
   }, [prefill]);
+
+  // Leaving the form (Open voucher, back, another tab): anything pressed here
+  // — Save, Collected, Return — changed the job, so its cached card is old.
+  // Marked changed, the next open reads it from the server, not this copy.
+  useEffect(() => {
+    if (!assignmentId) return undefined;
+    return () => markJobCardsChanged(queryClient, assignmentId);
+  }, [assignmentId, queryClient]);
 
   // ── Field helpers ─────────────────────────────────────────────────────────
 
