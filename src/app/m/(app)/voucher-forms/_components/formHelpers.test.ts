@@ -105,3 +105,70 @@ describe('sectionProgress', () => {
     expect(sectionProgress(open, { 'open.staff': '   ' }).filled).toBe(0);
   });
 });
+
+describe('buildInitialFormData — Service Breakdown Form', () => {
+  const breakdown = getVoucherTemplate('service-breakdown');
+  const NOW = new Date('2026-11-30T02:30:00.000Z'); // 10:30 SGT
+  const pair = (over: Record<string, unknown> = {}) => ({
+    workshop: 'GBS', scope: 'Accident', seq: 1, ccr: null, completed: false, unsuccessful: false, mine: false,
+    started: true, startedAt: '2026-11-30T01:40:00.000Z', dispatchedAt: '2026-11-30T01:15:13.204Z',
+    collected: false, returned: false, delivered: false, replacementKept: false, photos: [], ...over,
+  });
+  const recovery = {
+    ...card, currentMileage: 175000, userName: 'Muhairi', contactNumber: '98765432', addressOfDetail: '60 Marine Drive',
+    replacementDecision: null, workshopPairs: [pair()],
+  } as unknown as DetailingCard;
+
+  it('fills activation from dispatch, arrival from Start and completion from now, in Singapore time', () => {
+    const data = buildInitialFormData(breakdown, recovery, 'Effendy', NOW);
+    expect(data['breakdown.activationDate']).toBe('2026-11-30');
+    expect(data['breakdown.activationTime']).toBe('09:15');
+    expect(data['response.arrivedTime']).toBe('09:40');
+    expect(data['response.completedTime']).toBe('10:30');
+    expect(data['breakdown.location']).toBe('60 Marine Drive');
+    expect(data['signoff.staffName']).toBe('Effendy');
+  });
+
+  it("prefers the caller's own visit, else the first", () => {
+    const own = { ...recovery, workshopPairs: [pair(), pair({ seq: 2, mine: true, startedAt: '2026-11-30T03:05:00.000Z' })] } as unknown as DetailingCard;
+    expect(buildInitialFormData(breakdown, own, 'Effendy', NOW)['response.arrivedTime']).toBe('11:05');
+  });
+
+  it('fills the customer vehicle, mileage and the replacement that went out', () => {
+    const data = buildInitialFormData(breakdown, recovery, 'Effendy', NOW);
+    expect(data['vehicle.vehicleNo']).toBe('SNB4821K');
+    expect(data['vehicle.model']).toBe('Toyota Hiace');
+    expect(data['vehicle.mileage']).toBe('175000');
+    expect(data['vehicle.customerName']).toBe('Muhairi');
+    expect(data['response.replacementNo']).toBe('GBL1234A');
+    expect(data['response.replacementModel']).toBe('Nissan NV200');
+    const none = { ...recovery, replacementDecision: 'NONE' } as unknown as DetailingCard;
+    expect(buildInitialFormData(breakdown, none, 'Effendy', NOW)).not.toHaveProperty('response.replacementNo');
+  });
+
+  it('fills the action from the vehicle outcome', () => {
+    const fixed = buildInitialFormData(breakdown, recovery, 'Effendy', NOW, { code: 'RETURNED', outsourceType: null, vendor: null });
+    expect(fixed['response.actionTaken']).toBe('Fixed on site');
+    expect(fixed).not.toHaveProperty('response.actionDetails');
+    const towed = buildInitialFormData(breakdown, recovery, 'Effendy', NOW, { code: 'OUTSOURCED', outsourceType: 'TOWING', vendor: 'ABC' });
+    expect(towed['response.actionTaken']).toBe('Others');
+    expect(towed['response.actionDetails']).toBe('Outsourced · Towing · ABC');
+    const bare = buildInitialFormData(breakdown, recovery, 'Effendy', NOW, { code: 'OUTSOURCED', outsourceType: null, vendor: null });
+    expect(bare['response.actionDetails']).toBe('Outsourced');
+  });
+
+  it('leaves times blank — never "Invalid Date" — when the job has no visit times', () => {
+    const bare = { ...recovery, workshopPairs: [pair({ startedAt: null, dispatchedAt: 'garbage' })] } as unknown as DetailingCard;
+    const data = buildInitialFormData(breakdown, bare, 'Effendy', NOW);
+    expect(data).not.toHaveProperty('breakdown.activationDate');
+    expect(data).not.toHaveProperty('breakdown.activationTime');
+    expect(data).not.toHaveProperty('response.arrivedTime');
+    const noPairs = buildInitialFormData(breakdown, { ...recovery, workshopPairs: [] } as unknown as DetailingCard, 'Effendy', NOW);
+    expect(noPairs).not.toHaveProperty('response.arrivedTime');
+  });
+
+  it('other forms are untouched by the new prefills', () => {
+    const data = buildInitialFormData(getVoucherTemplate('exchange-commercial'), recovery, 'Ahmad', NOW, { code: 'RETURNED', outsourceType: null, vendor: null });
+    expect(Object.values(data)).not.toContain('Fixed on site');
+  });
+});

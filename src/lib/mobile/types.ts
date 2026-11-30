@@ -196,6 +196,8 @@ export interface MobileWorkshopPair {
   /** When it was pressed (ISO, server clock). Absent on a card cached before
    *  this field, and on a start not yet sent from this phone. */
   startedAt?: string | null;
+  /** When the visit was dispatched / accepted (ISO, server clock); absent on older cached cards. */
+  dispatchedAt?: string | null;
   /** Vehicle collected on this visit. */
   collected: boolean;
   /** Vehicle handed back (returned) on this visit. */

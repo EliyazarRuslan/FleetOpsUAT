@@ -183,3 +183,14 @@ describe('detailingCard job date', () => {
     expect(card.detailDate).toBe('2026-11-20');
   });
 });
+
+describe('detailingCard visit dispatch time', () => {
+  it('carries each visit’s dispatch time for the Service Breakdown Form', () => {
+    const scopes = JSON.stringify([
+      { workshop: 'GBS', scope: 'Accident', seq: 1, dispatchedAt: '2026-11-30T01:15:13.204Z', startedAt: '2026-11-30T01:40:00.000Z' },
+      { workshop: 'GBS', scope: 'Returning of Vehicle', seq: 2 },
+    ]);
+    const card = mapDetailingRow({ ...baseRow, workshop_scopes: scopes }, 'Ravi Kumar', 'ravi@goldbellcorp.com');
+    expect(card.workshopPairs?.map((p) => p.dispatchedAt)).toEqual(['2026-11-30T01:15:13.204Z', null]);
+  });
+});

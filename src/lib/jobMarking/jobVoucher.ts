@@ -68,8 +68,10 @@ export function jobFormKind(job: JobFacts): JobFormKind {
 }
 
 /** The one template of a kind that needs no class question. */
-export function jobVoucherTypeForKind(_kind: 'breakdown'): VoucherTypeId {
-  return SERVICE_BREAKDOWN_TYPE;
+const CLASSLESS_TYPE: Record<'breakdown', VoucherTypeId> = { breakdown: SERVICE_BREAKDOWN_TYPE };
+
+export function jobVoucherTypeForKind(kind: 'breakdown'): VoucherTypeId {
+  return CLASSLESS_TYPE[kind];
 }
 
 /** The form kind of a stored `voucher_type`; null for anything else (pre-open, retired, unknown). */

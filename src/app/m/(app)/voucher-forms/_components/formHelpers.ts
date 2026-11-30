@@ -1,5 +1,6 @@
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
-import type { DetailingCard } from '@/lib/mobile/types';
+import type { DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
+import { outsourcedDetail, type OutsourceType, type VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
 import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
 import { isAnswered } from '@/lib/vehicleVouchers/stages';
 import {
@@ -65,6 +66,34 @@ function firstStage(template: VoucherTemplate): VoucherSection | undefined {
   return template.legs === 'sequential' ? template.sections.find((s) => s.signatures.length > 0) : undefined;
 }
 
+/** The SRT's vehicle outcome pick, for the Service Breakdown Form's action fields. */
+export interface PrefillOutcome {
+  code: VehicleOutcomeCode;
+  outsourceType: OutsourceType | null;
+  vendor: string | null;
+}
+
+/** The caller's own visit, else the job's first — whose dispatch / Start times the form reads. */
+function visitOf(card: DetailingCard | null): MobileWorkshopPair | undefined {
+  const pairs = card?.workshopPairs ?? [];
+  return pairs.find((p) => p.mine) ?? pairs[0];
+}
+
+/** Singapore date and time of a stored instant; blanks for a missing or unreadable one. */
+function sgClockOf(iso: string | null | undefined): { date: string; time: string } {
+  if (!iso) return { date: '', time: '' };
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? { date: '', time: '' } : clockNow(at);
+}
+
+/** "Fixed on site" / "Others" + "Outsourced · Towing · ABC" — blank without an outcome. */
+function actionOf(outcome: PrefillOutcome | undefined): { taken: string; details: string } {
+  if (outcome?.code === 'RETURNED') return { taken: 'Fixed on site', details: '' };
+  if (outcome?.code !== 'OUTSOURCED') return { taken: '', details: '' };
+  const what = outsourcedDetail(outcome.outsourceType, outcome.vendor);
+  return { taken: 'Others', details: what ? `Outsourced · ${what}` : 'Outsourced' };
+}
+
 /**
  * The job-card values a voucher can auto-populate from. `card` is null for a
  * manual voucher — date/time and the signed-in CCR still fill in.
@@ -73,7 +102,12 @@ export function prefillValues(
   card: DetailingCard | null,
   ccrName: string,
   now: Date = new Date(),
+  outcome?: PrefillOutcome,
 ): Record<PrefillKey, string> {
+  const visit = visitOf(card);
+  const dispatched = sgClockOf(visit?.dispatchedAt);
+  const replacementOut = card?.replacementDecision !== 'NONE';
+  const action = actionOf(outcome);
   return {
     company: card?.company ?? '',
     vehicleNumber: card?.vehicleNumber ?? '',
@@ -90,14 +124,14 @@ export function prefillValues(
     ccrName,
     dateToday: clockNow(now).date,
     timeNow: clockNow(now).time,
-    dispatchDate: '',
-    dispatchTime: '',
-    arrivedTime: '',
-    currentMileage: '',
-    replacementVehicle: '',
-    replacementModel: '',
-    actionTaken: '',
-    actionDetails: '',
+    dispatchDate: dispatched.date,
+    dispatchTime: dispatched.time,
+    arrivedTime: sgClockOf(visit?.startedAt).time,
+    currentMileage: card?.currentMileage != null ? String(card.currentMileage) : '',
+    replacementVehicle: replacementOut ? card?.replacementVehicle ?? '' : '',
+    replacementModel: replacementOut ? card?.replacementVehicleModel ?? '' : '',
+    actionTaken: action.taken,
+    actionDetails: action.details,
   };
 }
 
@@ -112,8 +146,9 @@ export function buildInitialFormData(
   card: DetailingCard | null,
   ccrName: string,
   now: Date = new Date(),
+  outcome?: PrefillOutcome,
 ): VoucherFormData {
-  const values = prefillValues(card, ccrName, now);
+  const values = prefillValues(card, ccrName, now, outcome);
   const replacementValues: Record<PrefillKey, string> = {
     ...values,
     vehicleNumber: card?.replacementVehicle ?? '',
