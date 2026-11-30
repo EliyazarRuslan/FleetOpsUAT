@@ -26,11 +26,14 @@ function pickDetailing(list: AssignmentCard[] | undefined, id: string): Detailin
  * caller can bounce to login instead of quietly showing a dead session's
  * stale data.
  *
- * - Cached data present (fresh or stale) → return it immediately. If it is
- *   STALE and we're online, fire-and-forget an `invalidateQueries` so the
- *   owning list refetches under ITS OWN retry policy on its next render;
- *   we never await that, and never call `fetchQuery` ourselves in this
- *   branch, so a dead link can't touch this key's cached 'success' status.
+ * - Cached data present and FRESH (younger than 30 s, not marked changed by
+ *   {@link markJobCardsChanged}) → return it immediately.
+ * - Cached data present but STALE or marked changed, online → fetch it again
+ *   directly (outside the query, so a dead link never writes 'error' onto the
+ *   shared key) and store the result; on any failure but a 401 serve the
+ *   cached value. Without this the form reopened from an old copy: Collected
+ *   pressed, Open voucher, Back to job → the job asked for Collected again.
+ * - Cached data present, offline → serve it, no network.
  * - Nothing cached, offline → `undefined` (nothing more we can do).
  * - Nothing cached, online → `fetchQuery` once (retry: 0) so a genuinely
  *   cold key still resolves the first time this ID is opened.
@@ -43,12 +46,18 @@ async function cachedFetch<T>(
   const cached = qc.getQueryData<T>(key);
   if (cached !== undefined) {
     const online = typeof navigator === 'undefined' || navigator.onLine !== false;
-    const dataUpdatedAt = qc.getQueryState(key)?.dataUpdatedAt ?? 0;
-    const isStale = Date.now() - dataUpdatedAt >= STALE_MS;
-    if (online && isStale) {
-      void qc.invalidateQueries({ queryKey: key, refetchType: 'active', exact: true }).catch(console.error);
+    const state = qc.getQueryState(key);
+    const isStale = state?.isInvalidated === true || Date.now() - (state?.dataUpdatedAt ?? 0) >= STALE_MS;
+    if (!online || !isStale) return cached;
+    try {
+      const fresh = await fn(undefined);
+      qc.setQueryData(key, fresh);
+      return fresh;
+    } catch (err) {
+      if (err instanceof MobileApiError && err.status === 401) throw err;
+      console.error('[detailing form] could not refresh the job, using the saved copy:', err);
+      return cached;
     }
-    return cached;
   }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -70,6 +79,18 @@ async function cachedFetch<T>(
   } catch (err) {
     if (err instanceof MobileApiError && err.status === 401) throw err;
     return qc.getQueryData<T>(key);
+  }
+}
+
+/**
+ * Mark the cached copies of a job's card as changed — call when leaving the
+ * job form, which may have saved, pressed Collected / Return, filed, … since
+ * they were fetched. Nothing refetches now (refetchType 'none'); the next open
+ * of the form, or the next Jobs list render, reads it again from the server.
+ */
+export function markJobCardsChanged(qc: QueryClient, assignmentId: string): void {
+  for (const queryKey of [ACTIVE_KEY, COMPLETED_KEY, recoveryJobQueryKey(assignmentId)]) {
+    void qc.invalidateQueries({ queryKey, exact: true, refetchType: 'none' }).catch(console.error);
   }
 }
 

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';
 import { createMobileQueryClient } from '@/lib/offline/queryPersistence';
 import type { AssignmentCard } from '@/lib/mobile/types';
-import { ACTIVE_KEY, loadDetailingCard, recoveryJobQueryKey } from './loadDetailingCard';
+import { ACTIVE_KEY, loadDetailingCard, markJobCardsChanged, recoveryJobQueryKey } from './loadDetailingCard';
 
 const detailing = (id: string) => ({ type: 'DETAILING', id, dispatchId: `d-${id}`, vehicleNumber: 'SKA1' }) as unknown as AssignmentCard;
 
@@ -87,21 +87,18 @@ describe('loadDetailingCard', () => {
   });
 
   // Regression: a STALE but populated shared key, online, with a dead link
-  // (fetch rejects) must never flip to 'error' either. Previously this went
-  // through fetchQuery(retry: 0), which — on failure — writes 'error' onto
-  // the SHARED key before the loader's catch falls back to getQueryData; the
-  // Jobs list (subscribed to the same key) would render an error banner over
-  // its own cached cards for one render. The fix: serve the cached value
-  // immediately and fire-and-forget an invalidate so the list's OWN retry
-  // policy (not this loader's retry: 0) governs the refetch.
-  it('serves stale cached data on a dead link without ever erroring the shared key, and triggers a background invalidate', async () => {
+  // (fetch rejects) must never flip to 'error'. The Jobs list subscribes to
+  // the same key and would render an error banner over its own cached cards.
+  // The refresh runs outside the query (no fetchQuery), so a failure only
+  // falls back to the cached value.
+  it('serves stale cached data on a dead link without ever erroring the shared key', async () => {
     vi.useFakeTimers();
     try {
       const qc = createMobileQueryClient();
       qc.setQueryData(ACTIVE_KEY, [detailing('j7')]);
       vi.advanceTimersByTime(60_000); // now stale (> 30s staleTime)
-      const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
       const fetchQuerySpy = vi.spyOn(qc, 'fetchQuery');
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
 
       const result = await loadDetailingCard(qc, 'j7');
@@ -110,15 +107,48 @@ describe('loadDetailingCard', () => {
       expect(result.source).toBe('active');
       expect(qc.getQueryState(ACTIVE_KEY)?.status).toBe('success');
       expect(fetchQuerySpy).not.toHaveBeenCalled();
-      expect(invalidateSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ queryKey: ACTIVE_KEY, refetchType: 'active', exact: true }),
-      );
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('does not invalidate a FRESH cached key', async () => {
+  // Field bug 2026-11-30: Collected → Open voucher → Back to job showed the
+  // job before Collected, because the form reopened from the old cached card.
+  it('reads a STALE cached job again from the server when online', async () => {
+    vi.useFakeTimers();
+    try {
+      const qc = createMobileQueryClient();
+      qc.setQueryData(ACTIVE_KEY, [{ ...detailing('j9'), visitCollected: false }]);
+      vi.advanceTimersByTime(60_000);
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ success: true, data: [{ ...detailing('j9'), visitCollected: true }] }), { status: 200 }),
+      );
+
+      const result = await loadDetailingCard(qc, 'j9');
+
+      expect(result.card?.visitCollected).toBe(true);
+      expect(qc.getQueryData<AssignmentCard[]>(ACTIVE_KEY)?.[0]).toMatchObject({ visitCollected: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads a job marked changed again even inside the 30 s window, without refetching on the mark itself', async () => {
+    const qc = createMobileQueryClient();
+    qc.setQueryData(ACTIVE_KEY, [{ ...detailing('j10'), visitCollected: false }]);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: [{ ...detailing('j10'), visitCollected: true }] }), { status: 200 }),
+    );
+
+    markJobCardsChanged(qc, 'j10');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const result = await loadDetailingCard(qc, 'j10');
+    expect(result.card?.visitCollected).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refetch a FRESH cached key', async () => {
     const qc = createMobileQueryClient();
     qc.setQueryData(ACTIVE_KEY, [detailing('j8')]);
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
