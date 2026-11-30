@@ -22,7 +22,16 @@ describe('jobFactsOf', () => {
       status: null,
       visit: null,
       returnStagesOpen: false,
+      isRecovery: false,
+      vehicleOutcome: null,
     });
+  });
+
+  it('carries the recovery flag and the SRT’s outcome pick (Service Breakdown Form switch)', () => {
+    const recovery = card({ detailNo: 'CRSR0000072' });
+    expect(jobFactsOf(recovery, 'RETURNED')).toMatchObject({ isRecovery: true, vehicleOutcome: 'RETURNED' });
+    expect(jobFactsOf(card({ timeSlot: 'BREAKDOWN' }), null)).toMatchObject({ isRecovery: true, vehicleOutcome: null });
+    expect(jobFactsOf(card({ detailNo: 'CRSVC00421' }), 'OUTSOURCED')).toMatchObject({ isRecovery: false });
   });
 
   it('return stages open: a rental job once it has a Close Rental (or Open-Close) visit; any other job once marked RTR', () => {

@@ -1,6 +1,7 @@
 // A detailing card reduced to what the job-marking rules read (JobFacts). Pure.
 import type { JobFacts, JobVisit } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
+import type { VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
 import { isCloseRentalScopePair, isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { isReturnVehicleScope } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { deriveVisitFlags, type VisitFlags } from '../../_lib/detailingFormFlags';
@@ -55,8 +56,12 @@ function wasMarkedRtr(card: DetailingCard, visitReturned: boolean): boolean {
   return (card.workshopPairs ?? []).some((p) => isReturnVehicleScope(p.scope));
 }
 
-/** The rules' fields off the card; `visit` is the caller's current visit as the form defines it. */
-export function jobFactsOf(card: DetailingCard): JobFacts {
+/**
+ * The rules' fields off the card; `visit` is the caller's current visit as the
+ * form defines it. `vehicleOutcome` is the SRT's live pick on the job form
+ * (a recovery fixed on site / outsourced takes the Service Breakdown Form).
+ */
+export function jobFactsOf(card: DetailingCard, vehicleOutcome: VehicleOutcomeCode | null = null): JobFacts {
   const flags = deriveVisitFlags(card.workshopPairs ?? [], []);
   const pair = flags.currentVisitPair;
   const rental = isRentalJob(card, flags);
@@ -68,5 +73,7 @@ export function jobFactsOf(card: DetailingCard): JobFacts {
     replacementDecision: card.replacementDecision ?? null,
     status: card.status ?? null,
     visit: pair ? { collected: pair.collected, delivered: pair.delivered, returned: pair.returned, rentalLeg: rentalLegOf(flags) } : null,
+    isRecovery: isRecoveryJob(card),
+    vehicleOutcome,
   };
 }

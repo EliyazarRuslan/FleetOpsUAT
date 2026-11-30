@@ -117,3 +117,16 @@ describe('deriveVehicleOutcome — what was outsourced', () => {
     expect(out.errors.outsourceType).toBeUndefined();
   });
 });
+
+describe('deriveVehicleOutcome — a signed form blocks the pick', () => {
+  const base = { picked: 'RETURNED' as const, replacementVehicle: '', replacementDecision: null, locked: false, jobStatus: 'IN_PROGRESS', isRecoveryVisit: true, workshopName: '', pairs: [], towVendor: '', outsourceType: '' as const };
+
+  it('shows the conflict on the outcome and blocks Submit', () => {
+    const out = deriveVehicleOutcome({ ...base, formConflict: 'A signed Vehicle Exchange Form is already on this job.' });
+    expect(out.errors.vehicleOutcome).toBe('A signed Vehicle Exchange Form is already on this job.');
+  });
+
+  it('no conflict, no error', () => {
+    expect(deriveVehicleOutcome({ ...base, formConflict: null }).errors).toEqual({});
+  });
+});
