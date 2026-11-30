@@ -9,7 +9,7 @@ describe('VehicleOutcomeCard', () => {
   it('shows the outcome, destination and who recorded it', () => {
     render(
       <VehicleOutcomeCard
-        outcome={{ outcome: 'WORKSHOP', destination: 'MV Changi', inferred: false }}
+        outcome={{ outcome: 'WORKSHOP', destination: 'MV Changi', inferred: false, outsourceType: null }}
         recordedBy="Mohammad Farhan"
         recordedAt="2026-10-13T10:30:00"
       />,
@@ -21,7 +21,7 @@ describe('VehicleOutcomeCard', () => {
   });
 
   it('says when the outcome was inferred rather than recorded', () => {
-    render(<VehicleOutcomeCard outcome={{ outcome: 'OUTSOURCED', destination: 'ABC Towing', inferred: true }} />);
+    render(<VehicleOutcomeCard outcome={{ outcome: 'OUTSOURCED', destination: 'ABC Towing', inferred: true, outsourceType: null }} />);
     expect(screen.getByRole('region', { name: 'Vehicle outcome' }).textContent).toMatch(/Inferred from the tow vendor/);
   });
 

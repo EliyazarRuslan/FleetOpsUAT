@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CompletedFilterError,
   OUTCOME_APPLY,
+  completedRecoveryExportRow,
   completedRecoveryWhere,
   parseCompletedRecoveryFilters,
   vehicleOutcomeOf,
@@ -69,7 +70,7 @@ describe('vehicle outcome on completed recoveries', () => {
         outcome_by: 'Farhan', outcome_at: new Date('2026-10-13T10:30:00Z'), tow_vendor: null,
       }),
     ).toEqual({
-      vehicle_outcome: { outcome: 'WORKSHOP', destination: 'MV Changi', inferred: false },
+      vehicle_outcome: { outcome: 'WORKSHOP', destination: 'MV Changi', inferred: false, outsourceType: null },
       outcome_by: 'Farhan',
       outcome_at: '2026-10-13T10:30:00.000Z',
     });
@@ -79,7 +80,7 @@ describe('vehicle outcome on completed recoveries', () => {
     expect(
       vehicleOutcomeOf({ outcome_action: null, outcome_destination: null, outcome_by: null, outcome_at: null, tow_vendor: 'ABC Towing' }),
     ).toEqual({
-      vehicle_outcome: { outcome: 'OUTSOURCED', destination: 'ABC Towing', inferred: true },
+      vehicle_outcome: { outcome: 'OUTSOURCED', destination: 'ABC Towing', inferred: true, outsourceType: null },
       outcome_by: null,
       outcome_at: null,
     });
@@ -87,5 +88,14 @@ describe('vehicle outcome on completed recoveries', () => {
 
   it('is null when nothing was recorded', () => {
     expect(vehicleOutcomeOf({}).vehicle_outcome).toBeNull();
+  });
+
+  it('exports what was outsourced in its own column, blank for older rows', () => {
+    const typed = completedRecoveryExportRow({ outcome_action: 'RECOVERY_OUTCOME_OUTSOURCED', outcome_destination: 'Towing · ABC' });
+    expect(typed['Vehicle Outcome']).toBe('Outsourced · Towing · ABC');
+    expect(typed['Outsource Type']).toBe('Towing');
+    const old = completedRecoveryExportRow({ outcome_action: 'RECOVERY_OUTCOME_OUTSOURCED', outcome_destination: 'ABC' });
+    expect(old['Outsource Type']).toBe('');
+    expect(completedRecoveryExportRow({ outcome_action: 'RECOVERY_OUTCOME_FIXED' })['Outsource Type']).toBe('');
   });
 });

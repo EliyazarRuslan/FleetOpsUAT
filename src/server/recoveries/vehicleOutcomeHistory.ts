@@ -1,19 +1,27 @@
 import { recordJobAction } from '@/server/detailing/jobActions';
-import { OUTCOME_COPY, outcomeAction, type VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
+import {
+  OUTCOME_COPY,
+  outcomeAction,
+  outsourcedDetail,
+  type OutsourceType,
+  type VehicleOutcomeCode,
+} from '@/lib/recoveries/vehicleOutcome';
 
 export interface VehicleOutcomeEntry {
   jobId: string;
   outcome: VehicleOutcomeCode;
   workshopName?: string | null;
   towVendor?: string | null;
+  /** Tyre / Battery / Towing — Outsourced only; written ahead of the vendor. */
+  outsourceType?: OutsourceType | null;
   actorEmail: string;
   actorName: string;
 }
 
-/** The workshop for WORKSHOP, the vendor for OUTSOURCED, nothing for fixed on site. */
+/** The workshop for WORKSHOP, "Towing · vendor" for OUTSOURCED, nothing for fixed on site. */
 function destinationOf(e: VehicleOutcomeEntry): string | null {
-  const raw = e.outcome === 'WORKSHOP' ? e.workshopName : e.outcome === 'OUTSOURCED' ? e.towVendor : null;
-  return raw?.trim() || null;
+  if (e.outcome === 'OUTSOURCED') return outsourcedDetail(e.outsourceType ?? null, e.towVendor);
+  return e.outcome === 'WORKSHOP' ? e.workshopName?.trim() || null : null;
 }
 
 /**

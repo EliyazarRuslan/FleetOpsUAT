@@ -1,6 +1,12 @@
 import { getReadPool, sql } from '@/lib/db';
 import { sgTimestampMinute } from '@/lib/sgTime';
-import { OUTCOME_ACTIONS, outcomeSummary, resolveVehicleOutcome, type ResolvedOutcome } from '@/lib/recoveries/vehicleOutcome';
+import {
+  OUTCOME_ACTIONS,
+  OUTSOURCE_LABEL,
+  outcomeSummary,
+  resolveVehicleOutcome,
+  type ResolvedOutcome,
+} from '@/lib/recoveries/vehicleOutcome';
 
 /**
  * Shared filter for Recovery Completed — the page API
@@ -127,26 +133,30 @@ export async function exportCompletedRecoveries(filters: CompletedRecoveryFilter
     WHERE ${where}
     ORDER BY j.updated_at DESC
   `);
-  return result.recordset.map((r: Record<string, unknown>) => {
-    const { vehicle_outcome: o } = vehicleOutcomeOf(r);
-    return {
-      'Job Ref': str(r.detail_id),
-      'Vehicle': str(r.vehicle_number),
-      'Model': str(r.vehicle_model),
-      'Company': str(r.company),
-      'Customer Name (Driver)': str(r.username),
-      'Contact': str(r.contact_number),
-      'Incident': str(r.case_summary),
-      'Location': str(r.case_location),
-      'Attended By': str(r.attended_by),
-      'Completed By': str(r.completed_by),
-      'Vehicle Outcome': o ? outcomeSummary(o.outcome, o.destination) : '',
-      'Workshop': str(r.send_to_workshop),
-      'Action Taken': str(r.action_taken),
-      'Replacement Vehicle': str(r.replacement_vehicle),
-      'Remarks': str(r.remarks),
-      'Job Date': str(r.job_date),
-      'Completed At': sgTimestampMinute(r.completed_at as Date | string | null),
-    };
-  });
+  return result.recordset.map((r: Record<string, unknown>) => completedRecoveryExportRow(r));
+}
+
+/** One export row from the export query's columns (outcome via {@link vehicleOutcomeOf}). */
+export function completedRecoveryExportRow(r: Record<string, unknown>): Record<string, unknown> {
+  const { vehicle_outcome: o } = vehicleOutcomeOf(r);
+  return {
+    'Job Ref': str(r.detail_id),
+    'Vehicle': str(r.vehicle_number),
+    'Model': str(r.vehicle_model),
+    'Company': str(r.company),
+    'Customer Name (Driver)': str(r.username),
+    'Contact': str(r.contact_number),
+    'Incident': str(r.case_summary),
+    'Location': str(r.case_location),
+    'Attended By': str(r.attended_by),
+    'Completed By': str(r.completed_by),
+    'Vehicle Outcome': o ? outcomeSummary(o.outcome, o.destination) : '',
+    'Outsource Type': o?.outsourceType ? OUTSOURCE_LABEL[o.outsourceType] : '',
+    'Workshop': str(r.send_to_workshop),
+    'Action Taken': str(r.action_taken),
+    'Replacement Vehicle': str(r.replacement_vehicle),
+    'Remarks': str(r.remarks),
+    'Job Date': str(r.job_date),
+    'Completed At': sgTimestampMinute(r.completed_at as Date | string | null),
+  };
 }
