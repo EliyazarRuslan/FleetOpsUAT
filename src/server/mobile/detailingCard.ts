@@ -340,6 +340,7 @@ export function mapDetailingRow(
       mine: pairIsMine(p),
       started: Boolean(p.startedAt),
       startedAt: p.startedAt ?? null,
+      dispatchedAt: p.dispatchedAt ?? null,
       collected: Boolean(p.collectedAt),
       returned: Boolean(p.returnedAt),
       delivered: Boolean(p.deliveredAt),
