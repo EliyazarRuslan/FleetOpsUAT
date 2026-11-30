@@ -1,4 +1,5 @@
 import type { ReportExpense } from '@/lib/claims/reportExpenses';
+import { OUTSOURCE_TYPES, type OutsourceType } from '@/lib/recoveries/vehicleOutcome';
 import type { FormState, VehicleExpenseRow } from '../_components/types';
 
 /**
@@ -44,6 +45,9 @@ export function hydrateDraft(draft: Record<string, unknown> | null | undefined):
   // unknown outcome (the server 400s it).
   if (draft.vehicleOutcome === 'RETURNED' || draft.vehicleOutcome === 'WORKSHOP' || draft.vehicleOutcome === 'OUTSOURCED') {
     out.vehicleOutcome = draft.vehicleOutcome;
+  }
+  if (typeof draft.outsourceType === 'string' && (OUTSOURCE_TYPES as readonly string[]).includes(draft.outsourceType)) {
+    out.outsourceType = draft.outsourceType as OutsourceType;
   }
   const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim32', 'claim40'];
   for (const key of boolKeys) {

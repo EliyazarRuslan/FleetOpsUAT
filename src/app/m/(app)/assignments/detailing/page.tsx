@@ -431,6 +431,7 @@ export default function DetailingFormPage() {
     workshopName: form.workshopName,
     pairs: workshopPairs,
     towVendor: form.towVendor,
+    outsourceType: form.outsourceType,
   });
   const workshops = useWorkshopList();
   const vendors = useTowVendorNames();

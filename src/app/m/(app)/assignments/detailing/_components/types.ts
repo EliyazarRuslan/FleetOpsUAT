@@ -2,6 +2,8 @@
 // Shared by the page (owns the state) and its presentational section
 // components (read values, write via `set`).
 
+import type { OutsourceType } from '@/lib/recoveries/vehicleOutcome';
+
 /** One CCR-declared vehicle expense row (Jotform "Vehicle Expense" columns:
  *  Type, Amount, Billable to Customer, CCR Claim + receipt photos). */
 export interface VehicleExpenseRow {
@@ -57,6 +59,8 @@ export interface FormState {
   workshopName: string;
   /** Recovery Form, "Outsourced" only: which vendor took over. */
   towVendor: string;
+  /** Outsourced only — what the vendor was called for (Tyre / Battery / Towing). */
+  outsourceType: '' | OutsourceType;
   numberOfDetail: string;
   /** Why No. of Detail is above 1 — required by the form once it is; '' at 1. */
   detailReason: string;

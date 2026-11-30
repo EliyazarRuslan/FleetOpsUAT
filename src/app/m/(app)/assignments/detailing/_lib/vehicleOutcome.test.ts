@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deriveVehicleOutcome, effectiveVehicleOutcome, staysOnPageAfterSubmit } from './vehicleOutcome';
+import { deriveVehicleOutcome, effectiveVehicleOutcome, OUTSOURCE_TYPE_MESSAGE, staysOnPageAfterSubmit } from './vehicleOutcome';
 
 const open = { locked: false, jobStatus: 'IN_PROGRESS' };
 
@@ -23,7 +23,7 @@ describe('effectiveVehicleOutcome', () => {
 });
 
 describe('deriveVehicleOutcome', () => {
-  const base = { picked: '' as const, replacementVehicle: '', replacementDecision: null, locked: false, jobStatus: 'IN_PROGRESS', isRecoveryVisit: true, workshopName: '', pairs: [], towVendor: '' };
+  const base = { picked: '' as const, replacementVehicle: '', replacementDecision: null, locked: false, jobStatus: 'IN_PROGRESS', isRecoveryVisit: true, workshopName: '', pairs: [], towVendor: '', outsourceType: '' as const };
 
   it('hides and sends nothing on a detailing visit', () => {
     const out = deriveVehicleOutcome({ ...base, isRecoveryVisit: false, replacementVehicle: 'SMC1A' });
@@ -71,7 +71,7 @@ describe('deriveVehicleOutcome', () => {
     expect(out).toMatchObject({ askVendor: true, askWorkshop: false, parkedAtWorkshop: false, payload: 'OUTSOURCED' });
     expect(out.errors.towVendor).toBeTruthy();
     expect(out.vendorPayload).toBeUndefined();
-    const named = deriveVehicleOutcome({ ...base, picked: 'OUTSOURCED', towVendor: ' ABC Towing ' });
+    const named = deriveVehicleOutcome({ ...base, picked: 'OUTSOURCED', towVendor: ' ABC Towing ', outsourceType: 'TOWING' });
     expect(named.errors).toEqual({});
     expect(named.vendorPayload).toBe('ABC Towing');
     // A vendor typed earlier is not sent for other outcomes.
@@ -89,5 +89,31 @@ describe('staysOnPageAfterSubmit', () => {
     expect(staysOnPageAfterSubmit({ jobCompleted: false }, { parkedAtWorkshop: true })).toBe(false);
     expect(staysOnPageAfterSubmit({ jobCompleted: true }, { parkedAtWorkshop: false })).toBe(false);
     expect(staysOnPageAfterSubmit(undefined, { parkedAtWorkshop: false })).toBe(false);
+  });
+});
+
+describe('deriveVehicleOutcome — what was outsourced', () => {
+  const base = { picked: 'OUTSOURCED' as const, replacementVehicle: '', replacementDecision: null, locked: false, jobStatus: 'IN_PROGRESS', isRecoveryVisit: true, workshopName: '', pairs: [], towVendor: 'ABC', outsourceType: '' as const };
+
+  it('asks for Tyre / Battery / Towing and blocks Submit until one is picked', () => {
+    const out = deriveVehicleOutcome(base);
+    expect(out.askOutsourceType).toBe(true);
+    expect(out.errors.outsourceType).toBe(OUTSOURCE_TYPE_MESSAGE);
+    expect(OUTSOURCE_TYPE_MESSAGE).toBe('Pick what was outsourced: Tyre, Battery or Towing.');
+    expect(out.outsourceTypePayload).toBeUndefined();
+  });
+
+  it('sends the picked type with the vendor', () => {
+    const out = deriveVehicleOutcome({ ...base, outsourceType: 'TOWING' });
+    expect(out.errors.outsourceType).toBeUndefined();
+    expect(out.outsourceTypePayload).toBe('TOWING');
+    expect(out.vendorPayload).toBe('ABC');
+  });
+
+  it('never asks or sends a type for another outcome', () => {
+    const out = deriveVehicleOutcome({ ...base, picked: 'RETURNED', outsourceType: 'TYRE' });
+    expect(out.askOutsourceType).toBe(false);
+    expect(out.outsourceTypePayload).toBeUndefined();
+    expect(out.errors.outsourceType).toBeUndefined();
   });
 });
