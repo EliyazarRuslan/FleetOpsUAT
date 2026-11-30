@@ -35,9 +35,10 @@ describe('preparedVoucherType', () => {
 });
 
 describe('preparedVoucherType — Service Breakdown Form', () => {
-  it('names the service breakdown form for a started recovery fixed on site or outsourced', () => {
-    expect(preparedVoucherType(card(true), facts({ isRecovery: true, vehicleOutcome: 'RETURNED' }))).toBe('service-breakdown');
-    expect(preparedVoucherType(card(true), facts({ isRecovery: true, vehicleOutcome: 'OUTSOURCED', vehicleType: null }))).toBe('service-breakdown');
+  // Review 2026-11-30: a radio tap must not switch forms by itself — the SRT taps Start the form.
+  it('never prepares the service breakdown form ahead of time', () => {
+    expect(preparedVoucherType(card(true), facts({ isRecovery: true, vehicleOutcome: 'RETURNED' }))).toBeNull();
+    expect(preparedVoucherType(card(true), facts({ isRecovery: true, vehicleOutcome: 'OUTSOURCED', vehicleType: null }))).toBeNull();
   });
 
   it('keeps the exchange form while no outcome is picked, and waits before Start', () => {

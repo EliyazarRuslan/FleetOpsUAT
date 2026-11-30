@@ -295,19 +295,6 @@ describe('useJobVoucher — Service Breakdown Form', () => {
     expect(qc.getQueryData(['mobile-job-voucher', '77', 'breakdown'])).toMatchObject({ id: 9 });
   });
 
-  it('tells the page the refusal with the pick it was for, and clears it once a form opens', async () => {
-    const onConflict = vi.fn();
-    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-    const { result } = renderHook(() => useJobVoucher(RECOVERY, 'Tan Ah Kow', FIXED, onConflict), { wrapper });
-    m.post.mockRejectedValueOnce(new MobileApiError('A signed Vehicle Exchange Form is already on this job.', 409, 'OTHER_FORM_SIGNED'));
-    await act(async () => { await result.current.prepare('service-breakdown').catch(() => undefined); });
-    expect(onConflict).toHaveBeenLastCalledWith({ code: 'RETURNED', message: 'A signed Vehicle Exchange Form is already on this job.' });
-    m.post.mockResolvedValueOnce({ voucher: BD_FORM, created: true });
-    await act(async () => { await result.current.prepare('service-breakdown'); });
-    expect(onConflict).toHaveBeenLastCalledWith(null);
-  });
-
   it('reports a signed form on the job as a conflict, and forgets it when the outcome changes', async () => {
     m.post.mockRejectedValue(new MobileApiError('A signed Vehicle Exchange Form is already on this job.', 409, 'OTHER_FORM_SIGNED'));
     const { result, rerender } = setupOutcome(FIXED);
@@ -333,26 +320,42 @@ describe('usePrepareJobVoucher — switching to the Service Breakdown Form', () 
     }, { wrapper, initialProps: { o: outcome } });
   }
 
-  it('prepares the exchange form, then the breakdown form once the outcome is picked', async () => {
+  it('picking Fixed on site after Start does not create or switch anything by itself', async () => {
     m.post.mockImplementation(async (_url: string, body: { voucherType: string }) => ({
-      voucher: { ...FORM, id: body.voucherType === 'service-breakdown' ? 9 : 5, voucherType: body.voucherType },
+      voucher: { ...FORM, id: 5, voucherType: body.voucherType },
       created: true,
     }));
     const { result, rerender } = setup(null);
     await waitFor(() => expect(result.current.state.kind).toBe('ready'));
     rerender({ o: FIXED });
-    await waitFor(() => expect(m.post).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher', expect.objectContaining({ voucherType: 'service-breakdown' })));
-  });
-
-  it('does not keep asking after the server refuses the switch', async () => {
-    m.post.mockRejectedValue(new MobileApiError('A signed Vehicle Exchange Form is already on this job.', 409, 'OTHER_FORM_SIGNED'));
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { result, rerender } = setup(FIXED);
-    await waitFor(() => expect(result.current.conflict).not.toBeNull());
-    rerender({ o: FIXED });
-    rerender({ o: FIXED });
     await new Promise((r) => setTimeout(r, 20));
     expect(m.post).toHaveBeenCalledTimes(1);
-    error.mockRestore();
+    expect(m.post.mock.calls[0][1]).toMatchObject({ voucherType: 'exchange-passenger' });
+  });
+
+
+});
+
+describe('useJobVoucher — a filed recovery shows the form it really has', () => {
+  const RECOVERY = { ...CARD, detailNo: 'CRSR0000072', workshopPairs: [] } as unknown as DetailingCard;
+  const FIXED = { code: 'RETURNED' as const, outsourceType: null, vendor: null };
+  const EXCHANGE_REF = { id: 5, voucherNo: 'VF-000005', voucherType: 'exchange-passenger', status: 'SIGNED' };
+
+  function setupLocked(locked: boolean) {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(() => useJobVoucher(RECOVERY, 'Tan Ah Kow', FIXED, { locked }), { wrapper });
+  }
+
+  it('locked: no breakdown form on the job → its exchange voucher', async () => {
+    m.get.mockImplementation(async (url: string) => ({ voucher: url.endsWith('kind=exchange') ? EXCHANGE_REF : null }));
+    const { result } = setupLocked(true);
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'ready', voucher: EXCHANGE_REF }));
+  });
+
+  it('open job: no fallback — the SRT starts the form', async () => {
+    m.get.mockImplementation(async (url: string) => ({ voucher: url.endsWith('kind=exchange') ? EXCHANGE_REF : null }));
+    const { result } = setupLocked(false);
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
   });
 });

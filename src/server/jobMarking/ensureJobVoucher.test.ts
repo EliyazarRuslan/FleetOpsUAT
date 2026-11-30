@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   draftRows: [] as unknown[],
   partnerRows: [] as unknown[],
   voidUnsignedDraft: vi.fn(),
+  audit: vi.fn(),
   begin: vi.fn(),
   txPools: [] as unknown[],
   requestTx: [] as unknown[],
@@ -68,6 +69,7 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
   voidUnsignedDraft: m.voidUnsignedDraft,
 }));
 vi.mock('@/server/vehicleVoucherForms/jobFill', () => ({ withJobFacts: m.withJobFacts }));
+vi.mock('@/server/audit', () => ({ logAudit: m.audit }));
 
 import { ensureJobVoucher, findJobVoucher, JobVoucherBusyError } from './ensureJobVoucher';
 
@@ -231,7 +233,7 @@ describe('ensureJobVoucher — switching between the exchange and service breakd
   it('refuses when the exchange form is already signed — nothing voided or created', async () => {
     m.partnerRows = [{ id: 33, voucher_type: 'exchange-passenger', status: 'SIGNED', signatures: '[{"slotKey":"cust-in-customer"}]' }];
     const out = await ensureJobVoucher(BREAKDOWN);
-    expect(out).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form' } });
+    expect(out).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form', reason: 'signed' } });
     expect(m.voidUnsignedDraft).not.toHaveBeenCalled();
     expect(m.createVoucherForm).not.toHaveBeenCalled();
     expect(m.commit).toHaveBeenCalled();
@@ -239,7 +241,7 @@ describe('ensureJobVoucher — switching between the exchange and service breakd
 
   it('refuses when an exchange DRAFT already carries a signature', async () => {
     m.partnerRows = [{ id: 34, voucher_type: 'exchange-passenger', status: 'DRAFT', signatures: '[{"slotKey":"cust-in-customer"}]' }];
-    expect(await ensureJobVoucher(BREAKDOWN)).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form' } });
+    expect(await ensureJobVoucher(BREAKDOWN)).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form', reason: 'signed' } });
   });
 
   it('the other way round: back to Sent to workshop voids an unsigned breakdown draft', async () => {
@@ -251,14 +253,31 @@ describe('ensureJobVoucher — switching between the exchange and service breakd
 
   it('a signed breakdown form blocks going back to the exchange form', async () => {
     m.partnerRows = [{ id: 36, voucher_type: 'service-breakdown', status: 'SIGNED', signatures: '[{"slotKey":"breakdown-staff"}]' }];
-    expect(await ensureJobVoucher(EXCHANGE)).toEqual({ conflict: { signedKind: 'breakdown', title: 'Service Breakdown Form' } });
+    expect(await ensureJobVoucher(EXCHANGE)).toEqual({ conflict: { signedKind: 'breakdown', title: 'Service Breakdown Form', reason: 'signed' } });
   });
 
   it('a signature landing while voiding counts as signed — no second form', async () => {
     m.partnerRows = [{ id: 37, voucher_type: 'exchange-passenger', status: 'DRAFT', signatures: '[]' }];
     m.voidUnsignedDraft.mockResolvedValueOnce(null);
-    expect(await ensureJobVoucher(BREAKDOWN)).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form' } });
+    expect(await ensureJobVoucher(BREAKDOWN)).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form', reason: 'signed' } });
     expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  // Review 2026-11-30: a radio tap must never throw away marking work.
+  it('never voids an unsigned draft that already holds damage marks', async () => {
+    m.partnerRows = [{ id: 38, voucher_type: 'exchange-passenger', status: 'DRAFT', signatures: '[]', has_work: 1 }];
+    expect(await ensureJobVoucher(BREAKDOWN)).toEqual({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form', reason: 'marked' } });
+    expect(m.voidUnsignedDraft).not.toHaveBeenCalled();
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('records every automatic void in the audit log', async () => {
+    m.partnerRows = [{ id: 39, voucher_type: 'exchange-passenger', status: 'DRAFT', signatures: '[]', has_work: 0 }];
+    await ensureJobVoucher(BREAKDOWN);
+    expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({
+      recordTable: 'fc_vehicle_voucher_forms', recordId: '39', fieldName: 'VOUCHER_VOIDED',
+      newValue: 'Switched to Service Breakdown Form', userEmail: 'mobile:u1', userName: 'Tan',
+    }));
   });
 
   it('rental forms never look for a partner form', async () => {

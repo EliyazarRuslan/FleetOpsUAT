@@ -8,6 +8,7 @@
 import { getLockPool, getPool, getReadPool, sql } from '@/lib/db';
 import { formKindOf, voucherTypesOf, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import { voucherNoFromId, type VehicleVoucherForm, type VoucherFormData, type VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { logAudit } from '@/server/audit';
 import { isBusy } from '@/server/vehicleCondition/txn';
 import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
 import { createVoucherForm, findTemplate, voidUnsignedDraft } from '@/server/vehicleVoucherForms/store';
@@ -128,14 +129,17 @@ const KIND_TITLE: Record<JobFormKind, string> = {
   rental: 'Rental Voucher',
 };
 
-/** The other form is signed (fully or in part) — the job cannot switch to this one. */
+/**
+ * The other form already holds work — signed (fully or in part), or damage
+ * marked — so the job keeps it and this one is not created.
+ */
 export interface JobVoucherConflict {
-  conflict: { signedKind: JobFormKind; title: string };
+  conflict: { signedKind: JobFormKind; title: string; reason: 'signed' | 'marked' };
 }
 
 export type EnsureJobVoucherResult = { voucher: VehicleVoucherForm; created: boolean } | JobVoucherConflict;
 
-type PartnerRow = { id: number; status: string; signatures: string | null };
+type PartnerRow = { id: number; status: string; signatures: string | null; has_work?: number | boolean | null };
 
 function hasSignatures(text: string | null): boolean {
   if (!text) return false;
@@ -155,9 +159,12 @@ async function findLiveOfKind(jobId: string, kind: JobFormKind): Promise<Partner
     (req, type, i) => req.input(`type${i}`, sql.NVarChar(40), type),
     pool.request().input('jobId', sql.NVarChar(100), jobId),
   );
-  const result = await request.query<PartnerRow>(`SELECT id, status, signatures FROM fc_vehicle_voucher_forms
-    WHERE job_id = @jobId AND status IN ('DRAFT', 'SIGNED')
-      AND voucher_type IN (${types.map((_, i) => `@type${i}`).join(', ')})`);
+  // has_work: damage marking started on it (a condition row exists) — never voided.
+  const result = await request.query<PartnerRow>(`SELECT f.id, f.status, f.signatures,
+      CASE WHEN EXISTS (SELECT 1 FROM fc_vehicle_conditions c WHERE c.voucher_id = f.id) THEN 1 ELSE 0 END AS has_work
+    FROM fc_vehicle_voucher_forms f
+    WHERE f.job_id = @jobId AND f.status IN ('DRAFT', 'SIGNED')
+      AND f.voucher_type IN (${types.map((_, i) => `@type${i}`).join(', ')})`);
   return result.recordset;
 }
 
@@ -165,16 +172,30 @@ async function findLiveOfKind(jobId: string, kind: JobFormKind): Promise<Partner
  * Switching forms: a signed partner form blocks it (the conflict); unsigned
  * partner drafts are voided so the job never holds two live forms.
  */
-async function switchAwayFromPartner(jobId: string, voucherType: string): Promise<JobVoucherConflict | null> {
-  const kind = formKindOf(voucherType);
+async function switchAwayFromPartner(input: EnsureJobVoucherInput): Promise<JobVoucherConflict | null> {
+  const kind = formKindOf(input.voucherType);
   const partner = kind ? SWITCH_PARTNER[kind] : undefined;
-  if (!partner) return null;
-  const live = await findLiveOfKind(jobId, partner);
-  const conflict = { conflict: { signedKind: partner, title: KIND_TITLE[partner] } };
-  if (live.some((v) => v.status === 'SIGNED' || hasSignatures(v.signatures))) return conflict;
+  if (!kind || !partner) return null;
+  const live = await findLiveOfKind(input.jobId, partner);
+  const conflictOf = (reason: 'signed' | 'marked'): JobVoucherConflict => ({
+    conflict: { signedKind: partner, title: KIND_TITLE[partner], reason },
+  });
+  if (live.some((v) => v.status === 'SIGNED' || hasSignatures(v.signatures))) return conflictOf('signed');
+  if (live.some((v) => Boolean(v.has_work))) return conflictOf('marked');
   // One at a time: a draft signed meanwhile makes its void find no row — that is a conflict too.
   for (const draft of live) {
-    if (!(await voidUnsignedDraft(draft.id, draft.signatures))) return conflict;
+    if (!(await voidUnsignedDraft(draft.id, draft.signatures))) return conflictOf('signed');
+    void logAudit({
+      userId: 0,
+      userEmail: `mobile:${input.createdBy.id}`,
+      userName: input.createdBy.name ?? '',
+      action: 'UPDATE',
+      module: 'vehicle-vouchers',
+      recordTable: 'fc_vehicle_voucher_forms',
+      recordId: String(draft.id),
+      fieldName: 'VOUCHER_VOIDED',
+      newValue: `Switched to ${KIND_TITLE[kind]}`,
+    });
   }
   return null;
 }
@@ -187,7 +208,7 @@ export async function ensureJobVoucher(input: EnsureJobVoucherInput): Promise<En
   const tx = await beginGuard(input.jobId);
   try {
     await takeJobLock(tx, input.jobId);
-    const conflict = await switchAwayFromPartner(input.jobId, input.voucherType);
+    const conflict = await switchAwayFromPartner(input);
     if (conflict) {
       await tx.commit();
       return conflict;
