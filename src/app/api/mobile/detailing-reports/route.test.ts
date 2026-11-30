@@ -322,6 +322,29 @@ describe('POST /api/mobile/detailing-reports', () => {
       ]);
     });
 
+    it('records what was outsourced ahead of the vendor', async () => {
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED', outsourceType: 'TOWING', towVendor: 'ABC Towing' }));
+      expect(res.status).toBe(200);
+      expect(outcomeCalls().map((e) => [e.action, e.detail])).toEqual([['RECOVERY_OUTCOME_OUTSOURCED', 'Towing · ABC Towing']]);
+    });
+
+    // An offline report queued by an older phone bundle carries no type — it must still file.
+    it('accepts Outsourced without a type (older phone) and records the vendor alone', async () => {
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED', towVendor: 'ABC Towing' }));
+      expect(res.status).toBe(200);
+      expect(outcomeCalls().map((e) => e.detail)).toEqual(['ABC Towing']);
+    });
+
+    it('400s an unknown outsourced type', async () => {
+      const { res } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED', outsourceType: 'JETPACK', towVendor: 'ABC' });
+      expect(res.status).toBe(400);
+    });
+
+    it('ignores a type sent with an outcome other than Outsourced', async () => {
+      await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi', outsourceType: 'TYRE' }));
+      expect(outcomeCalls().map((e) => e.detail)).toEqual(['MV Changi']);
+    });
+
     it('does not record an outcome when none was sent', async () => {
       await POST(reportReq(PAYLOAD));
       expect(outcomeCalls()).toHaveLength(0);

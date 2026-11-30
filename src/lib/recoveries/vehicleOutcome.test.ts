@@ -4,6 +4,8 @@ import {
   outcomeAction,
   outcomeFromAction,
   outcomeSummary,
+  outsourcedDetail,
+  parseOutsourcedDetail,
   resolveVehicleOutcome,
 } from './vehicleOutcome';
 
@@ -39,7 +41,7 @@ describe('resolveVehicleOutcome', () => {
   it('prefers the outcome the SRT recorded', () => {
     expect(
       resolveVehicleOutcome({ action: 'RECOVERY_OUTCOME_WORKSHOP', destination: 'Ah Seng', towVendor: 'TowCo' }),
-    ).toEqual({ outcome: 'WORKSHOP', destination: 'Ah Seng', inferred: false });
+    ).toEqual({ outcome: 'WORKSHOP', destination: 'Ah Seng', inferred: false, outsourceType: null });
   });
 
   it('infers Outsourced from a tow vendor on jobs filed before outcomes were recorded', () => {
@@ -47,10 +49,40 @@ describe('resolveVehicleOutcome', () => {
       outcome: 'OUTSOURCED',
       destination: 'TowCo',
       inferred: true,
+      outsourceType: null,
     });
   });
 
   it('returns null when nothing was recorded and nothing can be inferred', () => {
     expect(resolveVehicleOutcome({ action: null, destination: null, towVendor: '  ' })).toBeNull();
+  });
+});
+
+describe('outsourced type in the outcome detail', () => {
+  it('writes the type ahead of the vendor', () => {
+    expect(outsourcedDetail('TOWING', 'ABC Towing')).toBe('Towing · ABC Towing');
+    expect(outsourcedDetail('TYRE', null)).toBe('Tyre');
+    expect(outsourcedDetail('BATTERY', '  ')).toBe('Battery');
+    expect(outsourcedDetail(null, 'X')).toBe('X');
+    expect(outsourcedDetail(null, null)).toBeNull();
+  });
+
+  it('reads the type back, and old rows (vendor only) as no type', () => {
+    expect(parseOutsourcedDetail('Battery · Jumpstart Co')).toEqual({ type: 'BATTERY', vendor: 'Jumpstart Co' });
+    expect(parseOutsourcedDetail('ABC Towing')).toEqual({ type: null, vendor: 'ABC Towing' });
+    expect(parseOutsourcedDetail('Towing')).toEqual({ type: 'TOWING', vendor: null });
+    expect(parseOutsourcedDetail(null)).toEqual({ type: null, vendor: null });
+  });
+
+  it('summarises a typed outsourced job as before', () => {
+    expect(outcomeSummary('OUTSOURCED', 'Towing · ABC')).toBe('Outsourced · Towing · ABC');
+  });
+
+  it('resolves the type off a recorded outcome, never off a workshop', () => {
+    expect(resolveVehicleOutcome({ action: 'RECOVERY_OUTCOME_OUTSOURCED', destination: 'Tyre · Q', towVendor: null }))
+      .toEqual({ outcome: 'OUTSOURCED', destination: 'Tyre · Q', inferred: false, outsourceType: 'TYRE' });
+    expect(resolveVehicleOutcome({ action: 'RECOVERY_OUTCOME_WORKSHOP', destination: 'Tyre · Q', towVendor: null })?.outsourceType)
+      .toBeNull();
+    expect(resolveVehicleOutcome({ action: null, destination: null, towVendor: 'ABC' })?.outsourceType).toBeNull();
   });
 });

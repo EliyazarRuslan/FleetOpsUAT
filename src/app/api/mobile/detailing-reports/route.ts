@@ -129,6 +129,9 @@ const reportSchema = z.object({
   /** Which vendor took over — required with OUTSOURCED. Written onto the
    *  linked breakdown case (breakdown_cases.tow_vendor). */
   towVendor: z.string().trim().max(255).optional(),
+  /** What was outsourced — Tyre / Battery / Towing. Optional so a report
+   *  queued offline by an older phone bundle still files. */
+  outsourceType: z.enum(['TYRE', 'BATTERY', 'TOWING']).optional(),
   /** Which workshop the vehicle went to — required with WORKSHOP. Written
    *  onto the CCR's visit pair + the legacy send_to_workshop mirror. */
   workshopName: z.string().trim().max(255).optional(),
@@ -438,6 +441,7 @@ async function recordOutcomeAfterCommit(
       outcome: data.vehicleOutcome,
       workshopName: data.workshopName,
       towVendor: data.towVendor,
+      outsourceType: data.outsourceType ?? null,
       actorEmail: mobileUser.email,
       actorName: mobileUser.fullName || mobileUser.email,
     });

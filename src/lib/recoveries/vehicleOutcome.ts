@@ -13,6 +13,41 @@ export const OUTCOME_COPY: Record<VehicleOutcomeCode, { title: string; hint: str
   OUTSOURCED: { title: 'Outsourced', hint: 'External vendor took the recovery over' },
 };
 
+/** What an Outsourced recovery was handed out for. */
+export type OutsourceType = 'TYRE' | 'BATTERY' | 'TOWING';
+
+export const OUTSOURCE_TYPES: readonly OutsourceType[] = ['TYRE', 'BATTERY', 'TOWING'];
+
+export const OUTSOURCE_LABEL: Record<OutsourceType, string> = {
+  TYRE: 'Tyre',
+  BATTERY: 'Battery',
+  TOWING: 'Towing',
+};
+
+const DETAIL_SEP = ' · ';
+
+/**
+ * The outcome `detail` of an Outsourced job: "Towing · ABC Towing" — the type
+ * rides ahead of the vendor so no column is needed. Rows filed before the
+ * type existed hold the vendor alone.
+ */
+export function outsourcedDetail(type: OutsourceType | null, vendor: string | null | undefined): string | null {
+  const who = vendor?.trim() || null;
+  if (!type) return who;
+  return who ? `${OUTSOURCE_LABEL[type]}${DETAIL_SEP}${who}` : OUTSOURCE_LABEL[type];
+}
+
+/** Inverse of {@link outsourcedDetail}; an old vendor-only row reads as no type. */
+export function parseOutsourcedDetail(detail: string | null | undefined): { type: OutsourceType | null; vendor: string | null } {
+  const text = detail?.trim() || '';
+  for (const type of OUTSOURCE_TYPES) {
+    const label = OUTSOURCE_LABEL[type];
+    if (text === label) return { type, vendor: null };
+    if (text.startsWith(`${label}${DETAIL_SEP}`)) return { type, vendor: text.slice(label.length + DETAIL_SEP.length).trim() || null };
+  }
+  return { type: null, vendor: text || null };
+}
+
 const ACTION_BY_OUTCOME = {
   RETURNED: 'RECOVERY_OUTCOME_FIXED',
   WORKSHOP: 'RECOVERY_OUTCOME_WORKSHOP',
@@ -43,6 +78,8 @@ export interface ResolvedOutcome {
   destination: string | null;
   /** True when read off the case (pre-2026-10-13 jobs) rather than recorded by the SRT. */
   inferred: boolean;
+  /** Tyre / Battery / Towing on an Outsourced job filed with a type; null otherwise. */
+  outsourceType: OutsourceType | null;
 }
 
 /**
@@ -58,8 +95,10 @@ export function resolveVehicleOutcome(i: {
 }): ResolvedOutcome | null {
   const recorded = outcomeFromAction(i.action);
   if (recorded) {
-    return { outcome: recorded, destination: i.destination?.trim() || null, inferred: false };
+    const destination = i.destination?.trim() || null;
+    const outsourceType = recorded === 'OUTSOURCED' ? parseOutsourcedDetail(destination).type : null;
+    return { outcome: recorded, destination, inferred: false, outsourceType };
   }
   const vendor = i.towVendor?.trim();
-  return vendor ? { outcome: 'OUTSOURCED', destination: vendor, inferred: true } : null;
+  return vendor ? { outcome: 'OUTSOURCED', destination: vendor, inferred: true, outsourceType: null } : null;
 }
