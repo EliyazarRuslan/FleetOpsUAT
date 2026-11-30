@@ -68,3 +68,15 @@ describe('missing requirements', () => {
     expect(missingSignatures(loose, [sig('open-hirer')])).toEqual([]);
   });
 });
+
+describe('voucherWorkflow — Service Breakdown Form', () => {
+  it('is Details, one sign-off, then Issue', () => {
+    const wf = voucherWorkflow(getVoucherTemplate('service-breakdown'), [], {}, false);
+    expect(wf.steps.map((s) => s.label)).toEqual(['Details', 'Sign Sign-off', 'Issue']);
+  });
+
+  it('asks for both signatures before Issue', () => {
+    const t = getVoucherTemplate('service-breakdown');
+    expect(missingSignatures(t, [sig('breakdown-staff')])).toEqual(['Acknowledged by signature (Sign-off)']);
+  });
+});
