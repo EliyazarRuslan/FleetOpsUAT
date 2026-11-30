@@ -28,7 +28,6 @@ const m = vi.hoisted(() => ({
   saveConfirm: vi.fn(),
   conflict: null as string | null,
   kinds: [] as (string | null)[],
-  onConflict: null as unknown,
 }));
 
 // "No new damage" reads the stage fresh from the server, then PUTs it live.
@@ -72,9 +71,8 @@ vi.mock('../../_lib/useJobVoucher', async () => {
   const { useState } = await import('react');
   return {
     jobVoucherQueryKey: (jobId: string, kind: string) => ['mobile-job-voucher', jobId, kind],
-    useJobVoucher: (_card: unknown, _name: string, outcome?: { code: string } | null, onConflict?: unknown) => {
+    useJobVoucher: (_card: unknown, _name: string, outcome?: { code: string } | null) => {
       m.kinds.push(outcome?.code ?? null);
-      m.onConflict = onConflict;
       const [state, setState] = useState(m.enabled ? m.initial : { kind: 'off' });
       const [startError, setStartError] = useState('');
       const start = async (voucherType: string) => {
@@ -830,12 +828,16 @@ describe('JobConditionBlock — Service Breakdown Form', () => {
     expect(screen.queryByRole('heading', { name: 'Service Breakdown Form' })).toBeNull();
   });
 
-  it('hands the page’s conflict callback to the voucher hook, and shows the refusal', () => {
-    m.initial = { kind: 'none' };
-    m.conflict = 'A signed Vehicle Exchange Form is already on this job.';
-    const onFormConflict = vi.fn();
-    wrap(<JobConditionBlock card={recovery()} ccrName="Tan" viewerOnly={false} vehicleOutcome={FIXED} onFormConflict={onFormConflict} />);
-    expect(m.onConflict).toBe(onFormConflict);
-    expect(screen.getByRole('alert').textContent).toContain('A signed Vehicle Exchange Form is already on this job.');
+  it('a recovery fixed on site whose job already has an exchange voucher keeps showing it', () => {
+    m.initial = { kind: 'ready', voucher: { id: 5, voucherNo: 'VF-000005', voucherType: 'exchange-passenger', status: 'SIGNED' } };
+    wrap(<JobConditionBlock card={recovery()} ccrName="Tan" viewerOnly={false} vehicleOutcome={FIXED} locked />);
+    expect(screen.queryByRole('heading', { name: 'Service Breakdown Form' })).toBeNull();
   });
+
+  it('locked with no form: nothing to start', () => {
+    m.initial = { kind: 'none' };
+    wrap(<JobConditionBlock card={recovery()} ccrName="Tan" viewerOnly={false} vehicleOutcome={FIXED} locked />);
+    expect(screen.queryByRole('button', { name: 'Start the form' })).toBeNull();
+  });
+
 });

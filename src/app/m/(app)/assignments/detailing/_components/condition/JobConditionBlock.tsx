@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
-import { jobFormKind } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { PrefillOutcome } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
-import { useJobVoucher, type FormConflict } from '../../_lib/useJobVoucher';
+import { useJobVoucher, type JobVoucherState } from '../../_lib/useJobVoucher';
+import { formKindOf, jobFormKind } from '@/lib/jobMarking/jobVoucher';
 import { usePrepareJobVoucher } from '../../_lib/usePrepareJobVoucher';
 import { ConditionUnreachable } from './JobConditionParts';
 import JobConditionReady from './JobConditionReady';
@@ -20,8 +20,19 @@ interface JobConditionBlockProps {
   onBeforeLeave?: () => Promise<boolean>;
   /** The SRT's live Vehicle outcome pick — a recovery fixed on site / outsourced takes the Service Breakdown Form. */
   vehicleOutcome?: PrefillOutcome | null;
-  /** The server refused this job's form (the other one is signed), or opened one (null) — the page blocks Submit on it. */
-  onFormConflict?: (conflict: FormConflict | null) => void;
+  /** The visit is filed: show the form the job really has; nothing new can be started. */
+  locked?: boolean;
+}
+
+/**
+ * The Service Breakdown Form block shows for the job's breakdown form, or —
+ * before one exists — when the SRT's pick asks for it. A voucher of another
+ * form on the job (e.g. its exchange form, kept when signed or marked, or on
+ * a filed job) keeps showing that form's own block.
+ */
+function showsBreakdownForm(state: JobVoucherState, pickAsksForIt: boolean): boolean {
+  if (state.kind === 'ready') return formKindOf(state.voucher.voucherType) === 'breakdown';
+  return state.kind === 'none' && pickAsksForIt;
 }
 
 /**
@@ -39,18 +50,17 @@ export default function JobConditionBlock({
   viewerOnly,
   onBeforeLeave,
   vehicleOutcome = null,
-  onFormConflict,
+  locked = false,
 }: JobConditionBlockProps): ReactNode {
-  const { state, start, prepare, starting, startError, conflict } = useJobVoucher(card, ccrName, vehicleOutcome, onFormConflict);
+  const { state, start, prepare, starting, startError, conflict } = useJobVoucher(card, ccrName, vehicleOutcome, { locked });
   usePrepareJobVoucher(viewerOnly ? null : card, state, prepare, vehicleOutcome?.code ?? null);
   const headingId = useId();
-  const breakdown = jobFormKind(jobFactsOf(card, vehicleOutcome?.code ?? null)) === 'breakdown';
-  if (breakdown && state.kind !== 'off' && state.kind !== 'loading' && state.kind !== 'unreachable') {
+  if (showsBreakdownForm(state, jobFormKind(jobFactsOf(card, vehicleOutcome?.code ?? null)) === 'breakdown')) {
     return (
       <BreakdownFormBlock
         headingId={headingId}
         voucher={state.kind === 'ready' ? state.voucher : null}
-        viewerOnly={viewerOnly}
+        viewerOnly={viewerOnly || locked}
         start={start}
         starting={starting}
         startError={startError}

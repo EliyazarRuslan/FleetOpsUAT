@@ -30,12 +30,6 @@ export interface UseJobVoucher {
   conflict: string | null;
 }
 
-/** A refused switch, tied to the outcome pick it was refused for. */
-export interface FormConflict {
-  code: PrefillOutcome['code'] | null;
-  message: string;
-}
-
 /** The server refused the switch: the other recovery form is already signed. */
 const isFormConflict = (err: unknown): err is MobileApiError =>
   err instanceof MobileApiError && err.code === 'OTHER_FORM_SIGNED';
@@ -90,8 +84,8 @@ export function useJobVoucher(
   card: DetailingCard | null,
   ccrName: string,
   outcome: PrefillOutcome | null = null,
-  /** Told when the server refuses this form (the other one is signed), and null once one opens. */
-  onConflict?: (conflict: FormConflict | null) => void,
+  /** `locked`: the visit is filed — show the form the job really has (exchange when it has no breakdown form). */
+  options: { locked?: boolean } = {},
 ): UseJobVoucher {
   const queryClient = useQueryClient();
   const enabled = jobMarkingEnabledInBrowserBundle();
@@ -109,7 +103,10 @@ export function useJobVoucher(
     queryFn: async (): Promise<VoucherLookup> => {
       try {
         const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=${kind}`);
-        return res.voucher;
+        // A filed recovery with no breakdown form shows the exchange form it was marked on.
+        if (res.voucher || kind !== 'breakdown' || !options.locked) return res.voucher;
+        const fallback = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=exchange`);
+        return fallback.voucher;
       } catch (err) {
         if (err instanceof MobileApiError && err.status === 404) return NOT_FOR_CALLER;
         throw err;
@@ -128,13 +125,9 @@ export function useJobVoucher(
         ...(card.company ? { company: card.company } : {}),
         formData: buildInitialFormData(template, card, ccrName, new Date(), outcome ?? undefined),
       }).catch((err: unknown) => {
-        if (isFormConflict(err)) {
-          setRefused({ kind: runKind, message: err.message });
-          onConflict?.({ code: outcome?.code ?? null, message: err.message });
-        }
+        if (isFormConflict(err)) setRefused({ kind: runKind, message: err.message });
         throw err;
       });
-      onConflict?.(null);
       const ref = toRef(res.voucher);
       const startedKey = jobVoucherQueryKey(card.id, runKind);
       // A read asked before the voucher existed must not answer "none" over it.
@@ -147,7 +140,7 @@ export function useJobVoucher(
       });
       return ref;
     },
-    [card, ccrName, queryClient, outcome, onConflict],
+    [card, ccrName, queryClient, outcome],
   );
 
   const start = useCallback(

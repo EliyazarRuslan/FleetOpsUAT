@@ -1,4 +1,4 @@
-import { jobFormKind, jobVoucherType, jobVoucherTypeForKind, type JobFacts } from '@/lib/jobMarking/jobVoucher';
+import { jobFormKind, jobVoucherType, type JobFacts } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
 
@@ -12,9 +12,8 @@ import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
  */
 export function preparedVoucherType(card: DetailingCard, facts: JobFacts): VoucherTypeId | null {
   if (card.visitStarted !== true) return null;
-  const kind = jobFormKind(facts);
-  // The Service Breakdown Form is one class-less template: nothing to ask.
-  if (kind === 'breakdown') return jobVoucherTypeForKind('breakdown');
-  if (kind !== 'exchange') return null;
+  // The Service Breakdown Form is never made ahead: switching forms waits for
+  // the SRT's own tap on Start the form (a radio tap alone switches nothing).
+  if (jobFormKind(facts) !== 'exchange') return null;
   return jobVoucherType('exchange', facts);
 }

@@ -36,10 +36,10 @@ describe('BreakdownFormBlock', () => {
     expect(start).toHaveBeenCalledWith('service-breakdown');
   });
 
-  it('shows why it cannot switch when the other form is signed', () => {
+  it('explains the signed form stays the record — never a dead end', () => {
     render(<BreakdownFormBlock {...base} voucher={null} conflict="A signed Vehicle Exchange Form is already on this job." />);
-    expect(screen.getByRole('alert').textContent).toBe(
-      'A signed Vehicle Exchange Form is already on this job. Keep "Sent to workshop", or ask the office to void it.',
+    expect(screen.getByRole('status').textContent).toBe(
+      'A signed Vehicle Exchange Form is already on this job. It stays as this job’s record — you can still submit.',
     );
     expect(screen.queryByRole('button', { name: 'Start the form' })).toBeNull();
   });

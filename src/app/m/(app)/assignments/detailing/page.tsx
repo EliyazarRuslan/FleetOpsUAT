@@ -60,7 +60,6 @@ import VisitActionArea from './_components/DetailingActionBar';
 import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
 import JobConditionBlock from './_components/condition/JobConditionBlock';
-import type { FormConflict } from './_lib/useJobVoucher';
 import { useMarkedReadings } from './_components/condition/useMarkedReadings';
 import { useConditionPeekLine } from './_components/condition/useConditionPeekLine';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
@@ -422,11 +421,7 @@ export default function DetailingFormPage() {
   // Recovery Form: where the customer's vehicle is when the CCR leaves —
   // decides whether Submit completes the job or parks it at Workshop. A
   // replacement out pre-selects "Sent to workshop"; the CCR can override.
-  // The job's other recovery form is signed: the outcome pick that needs this one is refused.
-  // Kept with that pick, so choosing another outcome clears it.
-  const [formConflict, setFormConflict] = useState<FormConflict | null>(null);
   const vehicleOutcome = deriveVehicleOutcome({
-    formConflict: formConflict && formConflict.code === form.vehicleOutcome ? formConflict.message : null,
     picked: form.vehicleOutcome,
     replacementVehicle: form.replacementVehicle,
     replacementDecision,
@@ -949,12 +944,13 @@ export default function DetailingFormPage() {
                 ccrName={mobileUser?.fullName ?? ''}
                 viewerOnly={jobFlags.viewerOnly}
                 onBeforeLeave={async () => fieldsLocked || handleSave()}
+                // The SRT's own pick only — never the value guessed from a filed job's status.
                 vehicleOutcome={
-                  vehicleOutcome.value
-                    ? { code: vehicleOutcome.value, outsourceType: form.outsourceType || null, vendor: form.towVendor.trim() || null }
+                  form.vehicleOutcome
+                    ? { code: form.vehicleOutcome, outsourceType: form.outsourceType || null, vendor: form.towVendor.trim() || null }
                     : null
                 }
-                onFormConflict={setFormConflict}
+                locked={fieldsLocked}
               />
             ),
             conditionPeek,

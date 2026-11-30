@@ -108,7 +108,10 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
       return NextResponse.json(
         {
           success: false,
-          error: `A signed ${result.conflict.title} is already on this job.`,
+          error:
+            result.conflict.reason === 'marked'
+              ? `A ${result.conflict.title} with damage marks is already on this job.`
+              : `A signed ${result.conflict.title} is already on this job.`,
           code: 'OTHER_FORM_SIGNED',
           signedKind: result.conflict.signedKind,
         },
