@@ -1,8 +1,10 @@
-// Pulls one tab of one Google Sheet as an .xlsx workbook, signed in as a
-// Google service account. The workbook is what File → Download → Excel gives
-// a person, so it goes through the same preview and commit as an upload.
+// Pulls a Google Sheet (one tab, or the whole workbook) as an .xlsx workbook,
+// signed in as a Google service account. The workbook is what File → Download
+// → Excel gives a person, so it goes through the same preview and commit as an
+// upload.
 //
-// The sheet is fixed by the server's configuration (FLEET_SHEET_URL); nothing
+// Each Data Load loader has its own sheet, fixed by the server's configuration
+// (FLEET_SHEET_URL, REPLACEMENT_POOL_SHEET_URL, AVAILABILITY_SHEET_URL); nothing
 // a browser sends decides which address is fetched.
 import { readFile } from 'node:fs/promises';
 import { importPKCS8, SignJWT } from 'jose';
@@ -25,9 +27,22 @@ export class SheetPullError extends Error {
 
 export interface SheetTarget {
   spreadsheetId: string;
-  /** The tab's id (`gid` in the link); "0" is the first tab. */
-  gid: string;
+  /** The tab's id (`gid` in the link); "0" is the first tab. null = every tab. */
+  gid: string | null;
 }
+
+/** The Data Load loaders that can pull their workbook from a Google Sheet. */
+export type SheetSource = 'fleet' | 'replacement-pool' | 'vehicle-availability';
+
+/**
+ * Where each loader's sheet link lives, and whether it needs the whole
+ * workbook: the availability import reads three tabs by name, the others one.
+ */
+const SOURCES: Record<SheetSource, { urlEnv: string; wholeWorkbook: boolean }> = {
+  fleet: { urlEnv: 'FLEET_SHEET_URL', wholeWorkbook: false },
+  'replacement-pool': { urlEnv: 'REPLACEMENT_POOL_SHEET_URL', wholeWorkbook: false },
+  'vehicle-availability': { urlEnv: 'AVAILABILITY_SHEET_URL', wholeWorkbook: true },
+};
 
 export interface ServiceAccountKey {
   client_email: string;
@@ -54,11 +69,16 @@ export function parseSheetUrl(raw: string): SheetTarget | null {
   return { spreadsheetId: id, gid };
 }
 
-/** The pull's settings, or null when it is not set up on this server. */
-export function sheetPullConfig(env: Record<string, string | undefined> = process.env): SheetPullConfig | null {
+/** A loader's pull settings, or null when it is not set up on this server. */
+export function sheetPullConfig(
+  env: Record<string, string | undefined> = process.env,
+  source: SheetSource = 'fleet',
+): SheetPullConfig | null {
   const keyFile = env.GOOGLE_SHEETS_KEY_FILE?.trim();
-  const target = parseSheetUrl(env.FLEET_SHEET_URL ?? '');
-  return keyFile && target ? { keyFile, target } : null;
+  const { urlEnv, wholeWorkbook } = SOURCES[source];
+  const target = parseSheetUrl(env[urlEnv] ?? '');
+  if (!keyFile || !target) return null;
+  return { keyFile, target: wholeWorkbook ? { ...target, gid: null } : target };
 }
 
 /** Reads the service-account key file. The key never leaves the server. */
@@ -107,13 +127,14 @@ async function accessToken(key: ServiceAccountKey, fetchFn: typeof fetch, nowMs:
   return body.access_token;
 }
 
-/** The configured tab as .xlsx bytes. Throws {@link SheetPullError}. */
+/** The configured tab (or every tab, gid null) as .xlsx bytes. Throws {@link SheetPullError}. */
 export async function downloadSheetXlsx(key: ServiceAccountKey, target: SheetTarget, opts: PullOptions = {}): Promise<Uint8Array> {
   const fetchFn = opts.fetchFn ?? fetch;
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   try {
     const token = await accessToken(key, fetchFn, (opts.now ?? Date.now)());
-    const url = `https://docs.google.com/spreadsheets/d/${target.spreadsheetId}/export?format=xlsx&gid=${target.gid}`;
+    const tab = target.gid === null ? '' : `&gid=${target.gid}`;
+    const url = `https://docs.google.com/spreadsheets/d/${target.spreadsheetId}/export?format=xlsx${tab}`;
     const res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (res.status === 401 || res.status === 403 || res.status === 404) {
       throw new SheetPullError('NO_ACCESS', `Google refused the sheet. Share it with ${key.client_email} as Viewer, and check the sheet link in the server settings.`);
@@ -134,9 +155,14 @@ export async function downloadSheetXlsx(key: ServiceAccountKey, target: SheetTar
   }
 }
 
-/** The fleet sheet set up on this server, as .xlsx bytes. */
-export async function pullConfiguredFleetSheet(): Promise<Uint8Array> {
-  const config = sheetPullConfig();
+/** A loader's sheet set up on this server, as .xlsx bytes. */
+export async function pullConfiguredSheet(source: SheetSource): Promise<Uint8Array> {
+  const config = sheetPullConfig(process.env, source);
   if (!config) throw new SheetPullError('NOT_CONFIGURED', 'Pulling from Google Sheets is not set up on this server.');
   return downloadSheetXlsx(await readServiceAccountKey(config.keyFile), config.target);
+}
+
+/** The fleet sheet set up on this server, as .xlsx bytes. */
+export async function pullConfiguredFleetSheet(): Promise<Uint8Array> {
+  return pullConfiguredSheet('fleet');
 }

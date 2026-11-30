@@ -8,7 +8,7 @@ vi.mock('@/lib/auth', () => {
 });
 vi.mock('@/server/imports/googleSheet', async (orig) => ({
   ...(await orig<typeof import('@/server/imports/googleSheet')>()),
-  pullConfiguredFleetSheet: m.pull,
+  pullConfiguredSheet: m.pull,
 }));
 
 import { AuthError } from '@/lib/auth';
@@ -34,6 +34,7 @@ describe('POST /api/fleet/upload/google-sheet', () => {
   it('returns the workbook, never cached', async () => {
     m.pull.mockResolvedValue(new Uint8Array([0x50, 0x4b, 3, 4]));
     const res = await POST(req());
+    expect(m.pull).toHaveBeenCalledWith('fleet');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('spreadsheetml');
     expect(res.headers.get('cache-control')).toBe('no-store');
