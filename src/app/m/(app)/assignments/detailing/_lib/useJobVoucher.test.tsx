@@ -268,3 +268,91 @@ describe('usePrepareJobVoucher (ahead of time)', () => {
     error.mockRestore();
   });
 });
+
+describe('useJobVoucher — Service Breakdown Form', () => {
+  const RECOVERY = { ...CARD, detailNo: 'CRSR0000072', workshopPairs: [] } as unknown as DetailingCard;
+  const FIXED = { code: 'RETURNED' as const, outsourceType: null, vendor: null };
+  const BD_FORM = { ...FORM, id: 9, voucherNo: 'VF-000009', voucherType: 'service-breakdown' };
+
+  function setupOutcome(outcome: typeof FIXED | null) {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(({ o }) => useJobVoucher(RECOVERY, 'Tan Ah Kow', o), { wrapper, initialProps: { o: outcome } });
+  }
+
+  it('asks for the breakdown kind once the recovery is fixed on site', async () => {
+    setupOutcome(FIXED);
+    await waitFor(() => expect(m.get).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher?kind=breakdown'));
+  });
+
+  it('creates the service breakdown form with the action filled from the outcome', async () => {
+    m.post.mockResolvedValue({ voucher: BD_FORM, created: true });
+    const { result } = setupOutcome(FIXED);
+    await act(async () => { await result.current.start('service-breakdown'); });
+    const body = m.post.mock.calls[0][1] as { voucherType: string; formData: Record<string, string> };
+    expect(body.voucherType).toBe('service-breakdown');
+    expect(body.formData['response.actionTaken']).toBe('Fixed on site');
+    expect(qc.getQueryData(['mobile-job-voucher', '77', 'breakdown'])).toMatchObject({ id: 9 });
+  });
+
+  it('tells the page the refusal with the pick it was for, and clears it once a form opens', async () => {
+    const onConflict = vi.fn();
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useJobVoucher(RECOVERY, 'Tan Ah Kow', FIXED, onConflict), { wrapper });
+    m.post.mockRejectedValueOnce(new MobileApiError('A signed Vehicle Exchange Form is already on this job.', 409, 'OTHER_FORM_SIGNED'));
+    await act(async () => { await result.current.prepare('service-breakdown').catch(() => undefined); });
+    expect(onConflict).toHaveBeenLastCalledWith({ code: 'RETURNED', message: 'A signed Vehicle Exchange Form is already on this job.' });
+    m.post.mockResolvedValueOnce({ voucher: BD_FORM, created: true });
+    await act(async () => { await result.current.prepare('service-breakdown'); });
+    expect(onConflict).toHaveBeenLastCalledWith(null);
+  });
+
+  it('reports a signed form on the job as a conflict, and forgets it when the outcome changes', async () => {
+    m.post.mockRejectedValue(new MobileApiError('A signed Vehicle Exchange Form is already on this job.', 409, 'OTHER_FORM_SIGNED'));
+    const { result, rerender } = setupOutcome(FIXED);
+    await act(async () => { await result.current.prepare('service-breakdown').catch(() => undefined); });
+    expect(result.current.conflict).toBe('A signed Vehicle Exchange Form is already on this job.');
+    rerender({ o: null });
+    expect(result.current.conflict).toBeNull();
+  });
+});
+
+describe('usePrepareJobVoucher — switching to the Service Breakdown Form', () => {
+  const STARTED = { ...CARD, visitStarted: true, detailNo: 'CRSR0000072', workshopPairs: [] } as unknown as DetailingCard;
+  const FIXED = { code: 'RETURNED' as const, outsourceType: null, vendor: null };
+  function setup(outcome: typeof FIXED | null) {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(({ o }) => {
+      // A fresh card object every render, as the page passes it.
+      const card = { ...STARTED } as DetailingCard;
+      const voucher = useJobVoucher(card, 'Tan Ah Kow', o);
+      usePrepareJobVoucher(card, voucher.state, voucher.prepare, o?.code ?? null);
+      return voucher;
+    }, { wrapper, initialProps: { o: outcome } });
+  }
+
+  it('prepares the exchange form, then the breakdown form once the outcome is picked', async () => {
+    m.post.mockImplementation(async (_url: string, body: { voucherType: string }) => ({
+      voucher: { ...FORM, id: body.voucherType === 'service-breakdown' ? 9 : 5, voucherType: body.voucherType },
+      created: true,
+    }));
+    const { result, rerender } = setup(null);
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+    rerender({ o: FIXED });
+    await waitFor(() => expect(m.post).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher', expect.objectContaining({ voucherType: 'service-breakdown' })));
+  });
+
+  it('does not keep asking after the server refuses the switch', async () => {
+    m.post.mockRejectedValue(new MobileApiError('A signed Vehicle Exchange Form is already on this job.', 409, 'OTHER_FORM_SIGNED'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result, rerender } = setup(FIXED);
+    await waitFor(() => expect(result.current.conflict).not.toBeNull());
+    rerender({ o: FIXED });
+    rerender({ o: FIXED });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(m.post).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+  });
+});

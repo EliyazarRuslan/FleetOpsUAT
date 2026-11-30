@@ -7,7 +7,7 @@ import type { DetailingCard } from '@/lib/mobile/types';
 import { jobMarkingEnabledInBrowserBundle } from '@/lib/jobMarking/flag';
 import { jobFormKind, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import type { VehicleVoucherForm, VoucherTypeId } from '@/lib/vehicleVouchers/types';
-import { buildInitialFormData, findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
+import { buildInitialFormData, findVoucherTemplate, type PrefillOutcome } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
 import { jobFactsOf } from '../_components/condition/jobFacts';
 
 export type JobVoucherState =
@@ -26,7 +26,19 @@ export interface UseJobVoucher {
   starting: boolean;
   /** Plain-words reason the last start failed, or ''. */
   startError: string;
+  /** The job's other recovery form is signed, so this one cannot be opened; null otherwise. */
+  conflict: string | null;
 }
+
+/** A refused switch, tied to the outcome pick it was refused for. */
+export interface FormConflict {
+  code: PrefillOutcome['code'] | null;
+  message: string;
+}
+
+/** The server refused the switch: the other recovery form is already signed. */
+const isFormConflict = (err: unknown): err is MobileApiError =>
+  err instanceof MobileApiError && err.code === 'OTHER_FORM_SIGNED';
 
 const OFFLINE_MESSAGE = 'Connect to start marking for this job. After that it works offline.';
 const BUSY_MESSAGE = 'Someone else is starting this just now. Try again.';
@@ -66,17 +78,30 @@ function stateOf(enabled: boolean, query: { data?: VoucherLookup; isError: boole
 }
 
 /** The kind of form the job is marked on (asked of the server, and part of the cache key). */
-const kindOf = (card: DetailingCard | null): JobFormKind => (card ? jobFormKind(jobFactsOf(card)) : 'exchange');
+const kindOf = (card: DetailingCard | null, outcome: PrefillOutcome | null): JobFormKind =>
+  card ? jobFormKind(jobFactsOf(card, outcome?.code ?? null)) : 'exchange';
 
-/** The job's voucher (marking is drawn on it), and the first-tap find-or-create. */
-export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJobVoucher {
+/**
+ * The job's voucher (marking is drawn on it), and the first-tap find-or-create.
+ * `outcome` is the SRT's live Vehicle outcome pick: on a recovery it decides
+ * between the exchange form and the Service Breakdown Form.
+ */
+export function useJobVoucher(
+  card: DetailingCard | null,
+  ccrName: string,
+  outcome: PrefillOutcome | null = null,
+  /** Told when the server refuses this form (the other one is signed), and null once one opens. */
+  onConflict?: (conflict: FormConflict | null) => void,
+): UseJobVoucher {
   const queryClient = useQueryClient();
   const enabled = jobMarkingEnabledInBrowserBundle();
   const jobId = card?.id ?? '';
-  const kind = kindOf(card);
+  const kind = kindOf(card, outcome);
   const inFlight = useRef<Promise<JobVoucherRef> | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
+  // Kept with the kind it was refused for: picking another outcome clears it.
+  const [refused, setRefused] = useState<{ kind: JobFormKind; message: string } | null>(null);
 
   const query = useQuery({
     queryKey: jobVoucherQueryKey(jobId, kind),
@@ -96,20 +121,33 @@ export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJ
     async (voucherType: VoucherTypeId): Promise<JobVoucherRef> => {
       const template = findVoucherTemplate(voucherType);
       if (!card || !template) throw new Error(UNKNOWN_FORM_MESSAGE);
+      const runKind = kindOf(card, outcome);
       const res = await mobileApi.post<{ voucher: VehicleVoucherForm; created: boolean }>(voucherUrl(card.id), {
         voucherType: template.id,
         ...(card.vehicleNumber ? { vehicleNumber: card.vehicleNumber } : {}),
         ...(card.company ? { company: card.company } : {}),
-        formData: buildInitialFormData(template, card, ccrName),
+        formData: buildInitialFormData(template, card, ccrName, new Date(), outcome ?? undefined),
+      }).catch((err: unknown) => {
+        if (isFormConflict(err)) {
+          setRefused({ kind: runKind, message: err.message });
+          onConflict?.({ code: outcome?.code ?? null, message: err.message });
+        }
+        throw err;
       });
+      onConflict?.(null);
       const ref = toRef(res.voucher);
-      const startedKey = jobVoucherQueryKey(card.id, kindOf(card));
+      const startedKey = jobVoucherQueryKey(card.id, runKind);
       // A read asked before the voucher existed must not answer "none" over it.
       await queryClient.cancelQueries({ queryKey: startedKey });
       queryClient.setQueryData(startedKey, ref);
+      // Opening one recovery form voided the other's draft: its cached answer is old.
+      await queryClient.invalidateQueries({
+        queryKey: ['mobile-job-voucher', card.id],
+        predicate: (q) => q.queryKey[2] !== runKind,
+      });
       return ref;
     },
-    [card, ccrName, queryClient],
+    [card, ccrName, queryClient, outcome, onConflict],
   );
 
   const start = useCallback(
@@ -146,5 +184,6 @@ export function useJobVoucher(card: DetailingCard | null, ccrName: string): UseJ
     [run],
   );
 
-  return { state: stateOf(enabled, query), start, prepare, starting, startError };
+  const conflict = refused && refused.kind === kind ? refused.message : null;
+  return { state: stateOf(enabled, query), start, prepare, starting, startError, conflict };
 }

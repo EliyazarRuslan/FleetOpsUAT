@@ -77,6 +77,8 @@ export function deriveVehicleOutcome(i: {
   pairs: readonly { workshop: string; mine: boolean }[];
   towVendor: string;
   outsourceType: '' | OutsourceType;
+  /** The job's other recovery form is signed — this pick cannot switch to its form. */
+  formConflict?: string | null;
 }): VehicleOutcomeState {
   const value = effectiveVehicleOutcome({
     picked: i.picked,
@@ -86,6 +88,7 @@ export function deriveVehicleOutcome(i: {
   });
   const answered = i.isRecoveryVisit && value !== '';
   const missingError = i.isRecoveryVisit && value === '' ? VEHICLE_OUTCOME_MESSAGE : undefined;
+  const conflictError = answered && i.formConflict ? i.formConflict : undefined;
   const parkedAtWorkshop = answered && value === 'WORKSHOP';
   const workshopName = i.workshopName.trim() || plannedWorkshop(i.pairs);
   const workshopError = parkedAtWorkshop && workshopName === '' ? WORKSHOP_NAME_MESSAGE : undefined;
@@ -101,6 +104,7 @@ export function deriveVehicleOutcome(i: {
     missingError,
     errors: {
       ...(missingError ? { vehicleOutcome: missingError } : {}),
+      ...(conflictError ? { vehicleOutcome: conflictError } : {}),
       ...(workshopError ? { workshopName: workshopError } : {}),
       ...(vendorError ? { towVendor: vendorError } : {}),
       ...(typeError ? { outsourceType: typeError } : {}),

@@ -26,6 +26,9 @@ const m = vi.hoisted(() => ({
   idb: new Map<string, string>(),
   idbSet: vi.fn(),
   saveConfirm: vi.fn(),
+  conflict: null as string | null,
+  kinds: [] as (string | null)[],
+  onConflict: null as unknown,
 }));
 
 // "No new damage" reads the stage fresh from the server, then PUTs it live.
@@ -69,7 +72,9 @@ vi.mock('../../_lib/useJobVoucher', async () => {
   const { useState } = await import('react');
   return {
     jobVoucherQueryKey: (jobId: string, kind: string) => ['mobile-job-voucher', jobId, kind],
-    useJobVoucher: () => {
+    useJobVoucher: (_card: unknown, _name: string, outcome?: { code: string } | null, onConflict?: unknown) => {
+      m.kinds.push(outcome?.code ?? null);
+      m.onConflict = onConflict;
       const [state, setState] = useState(m.enabled ? m.initial : { kind: 'off' });
       const [startError, setStartError] = useState('');
       const start = async (voucherType: string) => {
@@ -83,7 +88,7 @@ vi.mock('../../_lib/useJobVoucher', async () => {
           throw err;
         }
       };
-      return { state, start, starting: false, startError };
+      return { state, start, prepare: start, starting: false, startError, conflict: m.conflict };
     },
   };
 });
@@ -799,5 +804,38 @@ describe('JobConditionBlock', () => {
       await act(async () => finish({ condition: {}, compare: {} }));
       expect(m.put).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('JobConditionBlock — Service Breakdown Form', () => {
+  const recovery = () => card({ detailNo: 'CRSR0000072', visitStarted: false });
+  const FIXED = { code: 'RETURNED' as const, outsourceType: null, vendor: null };
+
+  beforeEach(() => {
+    m.conflict = null;
+    m.kinds = [];
+  });
+
+  it('a recovery fixed on site shows the Service Breakdown Form, not damage marking', () => {
+    m.initial = { kind: 'none' };
+    wrap(<JobConditionBlock card={recovery()} ccrName="Tan" viewerOnly={false} vehicleOutcome={FIXED} />);
+    expect(screen.getByRole('heading', { name: 'Service Breakdown Form' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mark damage' })).toBeNull();
+    expect(m.kinds).toContain('RETURNED');
+  });
+
+  it('with no outcome picked a recovery keeps damage marking (today’s exchange form)', () => {
+    m.initial = { kind: 'none' };
+    wrap(<JobConditionBlock card={recovery()} ccrName="Tan" viewerOnly={false} vehicleOutcome={null} />);
+    expect(screen.queryByRole('heading', { name: 'Service Breakdown Form' })).toBeNull();
+  });
+
+  it('hands the page’s conflict callback to the voucher hook, and shows the refusal', () => {
+    m.initial = { kind: 'none' };
+    m.conflict = 'A signed Vehicle Exchange Form is already on this job.';
+    const onFormConflict = vi.fn();
+    wrap(<JobConditionBlock card={recovery()} ccrName="Tan" viewerOnly={false} vehicleOutcome={FIXED} onFormConflict={onFormConflict} />);
+    expect(m.onConflict).toBe(onFormConflict);
+    expect(screen.getByRole('alert').textContent).toContain('A signed Vehicle Exchange Form is already on this job.');
   });
 });
