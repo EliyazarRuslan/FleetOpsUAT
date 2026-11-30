@@ -11,8 +11,9 @@
  *   'Long Term '                  → LONG_TERM
  * (Sheet names carry double/trailing spaces — they are exact.)
  *
- * "Parking" (car-park level, e.g. "TPY Lv3" / "R" / "S") sits at column B on
- * the Available sheet and column D on LOUST → fc_vehicle_availability.parking.
+ * Columns are found by their header text (see the tab specs), so the ops sheet
+ * may reorder them. "Parking" (car-park level, e.g. "TPY Lv3" / "R" / "S") →
+ * fc_vehicle_availability.parking.
  * Until scripts/add-vehicle-availability-parking-column.ts has run, commit
  * still succeeds but skips the column and reports a warning.
  *
@@ -64,106 +65,145 @@ function toAge(v: unknown): string | null {
   return Number.isFinite(n) ? String(Math.round(n * 10) / 10) : String(v).trim();
 }
 
-// ---- tab specs (column indices are contract-fixed) -------------------------
+// ---- tab specs (columns found by header name) ------------------------------
+// The ops workbook keeps moving columns (Parking moved from D to B on the
+// Available tab, then on LOUST — field report 2026-11-30), so each field is
+// found by its header text, not its position. Only the category column has no
+// header and stays the first column. A header that is missing fails the load
+// by name rather than loading a field from the wrong column.
+
+/** How a header cell is recognised; `label` is what the error names. */
+interface Header { label: string; match: (normalized: string) => boolean }
+const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+const eq = (label: string, ...names: string[]): Header => ({ label, match: (h) => names.includes(h) });
+const starts = (label: string, ...prefixes: string[]): Header => ({ label, match: (h) => prefixes.some((p) => h.startsWith(p)) });
+const has = (label: string, part: string): Header => ({ label, match: (h) => h.includes(part) });
+
+/** The category column has no header: it is always the first column. */
+const FIRST_COLUMN = 'first-column' as const;
+
 type Coerce = (v: unknown) => string | null;
 interface TabSpec {
   sheet: string;
   sourceTab: 'AVAILABLE' | 'LOUST' | 'LONG_TERM';
-  plateIdx: number;
-  skipRow?: (r: unknown[]) => boolean;
-  fields: Record<string, { idx: number; coerce: Coerce }>;
-  /**
-   * Header-drift guard: expected substring (lowercased) at key column indices.
-   * The ops workbook gained a "Parking" column mid-sheet (first at index 3,
-   * since 2026-09 at index 1) and every field after it silently loaded one
-   * column off — fail loudly instead.
-   */
-  headerChecks: Record<number, string>;
+  plate: Header;
+  skipRow?: (r: unknown[], category: string | null) => boolean;
+  fields: Record<string, { header: Header | typeof FIRST_COLUMN; coerce: Coerce }>;
 }
+
+const H = {
+  parking: eq('Parking', 'parking'),
+  obu: starts('OBU Unit', 'obu'),
+  vehicle: starts('Vehicle No.', 'vehicle'),
+  make: starts('Make & Model', 'make'),
+  colour: eq('Colour', 'colour', 'color'),
+  ord: eq('ORD', 'ord'),
+  status: eq('Status', 'status'),
+  vep: starts('VEP Install', 'vep'),
+  contractEnd: starts('Contract End date', 'contract end'),
+  dateOut: eq('Date Out', 'date out'),
+  daysOut: has('No of Days Out', 'days out'),
+  readyToReturn: has('Date Ready to Return', 'ready to return'),
+  remarks: eq('Remarks', 'remarks'),
+};
 
 const TABS: TabSpec[] = [
   {
     sheet: 'Available  ST  TD  Workshop',
     sourceTab: 'AVAILABLE',
-    plateIdx: 3,
-    headerChecks: {
-      1: 'parking', 2: 'obu', 3: 'vehicle', 4: 'make', 10: 'contract end', 12: 'date out',
-      13: 'days out', 14: 'ready to return', 16: 'remarks', 26: 'customer',
-    },
+    plate: H.vehicle,
     fields: {
-      category: { idx: 0, coerce: clean },
-      parking: { idx: 1, coerce: clean },
-      obu_unit: { idx: 2, coerce: clean },
-      make_model: { idx: 4, coerce: clean },
-      colour: { idx: 5, coerce: clean },
-      ord_date: { idx: 6, coerce: toDateText },
-      status: { idx: 7, coerce: clean },
-      age_years: { idx: 8, coerce: toAge },
-      mileage: { idx: 9, coerce: cleanNum },
-      contract_end_date: { idx: 10, coerce: toDateText },
-      vep_install: { idx: 11, coerce: toDateText },
-      date_out: { idx: 12, coerce: toDateText },
-      days_out: { idx: 13, coerce: cleanNum },
-      date_ready_to_return: { idx: 14, coerce: toDateText },
-      remarks: { idx: 16, coerce: clean },
-      cartrack: { idx: 17, coerce: clean },
-      car_park_location: { idx: 18, coerce: clean },
-      in_car_camera: { idx: 20, coerce: clean },
-      ownership: { idx: 21, coerce: clean },
-      location: { idx: 23, coerce: clean },
-      replacement_info: { idx: 24, coerce: clean },
-      le: { idx: 25, coerce: clean },
-      customer: { idx: 26, coerce: clean },
-      reservation_date: { idx: 27, coerce: toDateText },
-      test_drive_datetime: { idx: 28, coerce: toDateTimeText },
-      roll_out_date: { idx: 29, coerce: toDateText },
-      rental_period_st: { idx: 30, coerce: clean },
-      rental_period_lt: { idx: 31, coerce: clean },
+      category: { header: FIRST_COLUMN, coerce: clean },
+      parking: { header: H.parking, coerce: clean },
+      obu_unit: { header: H.obu, coerce: clean },
+      make_model: { header: H.make, coerce: clean },
+      colour: { header: H.colour, coerce: clean },
+      ord_date: { header: H.ord, coerce: toDateText },
+      status: { header: H.status, coerce: clean },
+      age_years: { header: starts('Age Yr', 'age'), coerce: toAge },
+      // The first of the sheet's two "Mileage" columns, as before.
+      mileage: { header: eq('Mileage', 'mileage'), coerce: cleanNum },
+      contract_end_date: { header: H.contractEnd, coerce: toDateText },
+      vep_install: { header: H.vep, coerce: toDateText },
+      date_out: { header: H.dateOut, coerce: toDateText },
+      days_out: { header: H.daysOut, coerce: cleanNum },
+      date_ready_to_return: { header: H.readyToReturn, coerce: toDateText },
+      remarks: { header: H.remarks, coerce: clean },
+      cartrack: { header: eq('Cartrack', 'cartrack'), coerce: clean },
+      car_park_location: { header: has('Car Park Location', 'car park location'), coerce: clean },
+      in_car_camera: { header: has('In-Car Camera', 'camera'), coerce: clean },
+      ownership: { header: eq('Ownership', 'ownership'), coerce: clean },
+      location: { header: eq('Location', 'location'), coerce: clean },
+      replacement_info: { header: starts('Replacement', 'replacement'), coerce: clean },
+      le: { header: eq('LE', 'le'), coerce: clean },
+      customer: { header: eq('Customer', 'customer'), coerce: clean },
+      reservation_date: { header: starts('Reservation Date', 'reservation'), coerce: toDateText },
+      test_drive_datetime: { header: starts('Test Drive Date / Time', 'test drive'), coerce: toDateTimeText },
+      roll_out_date: { header: starts('Roll-out Date', 'roll-out', 'roll out'), coerce: toDateText },
+      rental_period_st: { header: has('Rental Period (ST)', '(st)'), coerce: clean },
+      rental_period_lt: { header: has('Rental Period (LT)', '(lt)'), coerce: clean },
     },
   },
   {
     sheet: 'LOUST',
     sourceTab: 'LOUST',
-    plateIdx: 2,
-    skipRow: (r) => /^\*/.test(clean(r[0]) ?? ''),
-    headerChecks: {
-      2: 'vehicle', 3: 'parking', 9: 'contract end', 10: 'date out',
-      11: 'days out', 12: 'ready to return', 14: 'remarks',
-    },
+    plate: H.vehicle,
+    skipRow: (_r, category) => /^\*/.test(category ?? ''),
     fields: {
-      category: { idx: 0, coerce: clean },
-      obu_unit: { idx: 1, coerce: clean },
-      parking: { idx: 3, coerce: clean },
-      make_model: { idx: 4, coerce: clean },
-      colour: { idx: 5, coerce: clean },
-      ord_date: { idx: 6, coerce: toDateText },
-      status: { idx: 7, coerce: clean },
-      vep_install: { idx: 8, coerce: toDateText },
-      contract_end_date: { idx: 9, coerce: toDateText },
-      date_out: { idx: 10, coerce: toDateText },
-      days_out: { idx: 11, coerce: cleanNum },
-      date_ready_to_return: { idx: 12, coerce: toDateText },
-      remarks: { idx: 14, coerce: clean },
+      category: { header: FIRST_COLUMN, coerce: clean },
+      obu_unit: { header: H.obu, coerce: clean },
+      parking: { header: H.parking, coerce: clean },
+      // LOUST heads its make & model column "AIG".
+      make_model: { header: { label: 'AIG (Make & Model)', match: (h: string) => h === 'aig' || h.startsWith('make') }, coerce: clean },
+      colour: { header: H.colour, coerce: clean },
+      ord_date: { header: H.ord, coerce: toDateText },
+      status: { header: H.status, coerce: clean },
+      vep_install: { header: H.vep, coerce: toDateText },
+      contract_end_date: { header: H.contractEnd, coerce: toDateText },
+      date_out: { header: H.dateOut, coerce: toDateText },
+      days_out: { header: H.daysOut, coerce: cleanNum },
+      date_ready_to_return: { header: H.readyToReturn, coerce: toDateText },
+      remarks: { header: H.remarks, coerce: clean },
     },
   },
   {
     sheet: 'Long Term ',
     sourceTab: 'LONG_TERM',
-    plateIdx: 1,
-    headerChecks: { 1: 'vehicle', 2: 'make', 6: 'date out', 9: 'contract end' },
+    plate: H.vehicle,
     fields: {
-      obu_unit: { idx: 0, coerce: clean },
-      make_model: { idx: 2, coerce: clean },
-      colour: { idx: 3, coerce: clean },
-      ord_date: { idx: 4, coerce: toDateText },
-      status: { idx: 5, coerce: clean },
-      date_out: { idx: 6, coerce: toDateText },
-      company: { idx: 7, coerce: clean },
-      sales: { idx: 8, coerce: clean },
-      contract_end_date: { idx: 9, coerce: toDateText },
+      obu_unit: { header: H.obu, coerce: clean },
+      make_model: { header: H.make, coerce: clean },
+      colour: { header: H.colour, coerce: clean },
+      ord_date: { header: H.ord, coerce: toDateText },
+      status: { header: H.status, coerce: clean },
+      date_out: { header: H.dateOut, coerce: toDateText },
+      company: { header: eq('Company', 'company'), coerce: clean },
+      sales: { header: eq('Sales', 'sales'), coerce: clean },
+      contract_end_date: { header: H.contractEnd, coerce: toDateText },
     },
   },
 ];
+
+interface ResolvedColumns { plateIdx: number; fieldIdx: Record<string, number> }
+
+/** Each field's column on this sheet's header row (first match wins); throws naming any header not found. */
+function resolveColumns(spec: TabSpec, headerRow: readonly unknown[]): ResolvedColumns {
+  const headers = headerRow.map(norm);
+  const missing: string[] = [];
+  const find = (h: Header): number => {
+    const idx = headers.findIndex((cell) => cell !== '' && h.match(cell));
+    if (idx < 0) missing.push(h.label);
+    return idx;
+  };
+  const plateIdx = find(spec.plate);
+  const fieldIdx: Record<string, number> = {};
+  for (const [db, f] of Object.entries(spec.fields)) fieldIdx[db] = f.header === FIRST_COLUMN ? 0 : find(f.header);
+  if (missing.length > 0) {
+    const names = missing.map((m) => `"${m}"`).join(', ');
+    throw new Error(`Sheet "${spec.sheet}" header has no ${names} column${missing.length > 1 ? 's' : ''} — nothing was loaded.`);
+  }
+  return { plateIdx, fieldIdx };
+}
 
 // Sizes mirror the fc_vehicle_availability DDL.
 const COL_SIZE: Record<string, number> = {
@@ -219,29 +259,17 @@ export async function parseWorkbook(buffer: Buffer): Promise<ParsedTab[]> {
       );
     }
     const raw: unknown[][] = ws.rows;
-    const header = raw[0] ?? [];
-    const drift: string[] = [];
-    for (const [idx, expected] of Object.entries(spec.headerChecks)) {
-      const found = String(header[Number(idx)] ?? '');
-      if (!found.toLowerCase().includes(expected)) {
-        drift.push(`col ${idx}: expected "${expected}", found "${found}"`);
-      }
-    }
-    if (drift.length > 0) {
-      throw new Error(
-        `Sheet "${spec.sheet}" header layout changed — column mapping would be wrong. ${drift.join('; ')}`,
-      );
-    }
+    const { plateIdx, fieldIdx } = resolveColumns(spec, raw[0] ?? []);
     const rows: ParsedRow[] = [];
     let skipped = 0;
     for (const r of raw.slice(1)) { // index 0 = header row
-      const plate = clean(r?.[spec.plateIdx])?.toUpperCase() ?? null;
-      if (!plate || (spec.skipRow && spec.skipRow(r))) {
+      const plate = clean(r?.[plateIdx])?.toUpperCase() ?? null;
+      if (!plate || (spec.skipRow && spec.skipRow(r, clean(r?.[0])))) {
         skipped++;
         continue;
       }
       const values: Record<string, string | null> = {};
-      for (const [db, f] of Object.entries(spec.fields)) values[db] = f.coerce(r[f.idx]);
+      for (const [db, f] of Object.entries(spec.fields)) values[db] = f.coerce(r[fieldIdx[db]]);
       rows.push({ plate, values });
     }
     return { spec, rows, skipped };

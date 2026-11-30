@@ -62,9 +62,9 @@ export const LOADERS: readonly LoaderSpec[] = [
       'Check the row counts per sheet and the sample rows.',
       'Import, then review the rows loaded per tab.',
     ],
-    template: { note: 'No blank template: the columns are fixed by position, so start from the latest "Availability As Of" ops workbook.' },
+    template: { note: 'No blank template: start from the latest "Availability As Of" ops workbook.' },
     sheets: ['Available  ST  TD  Workshop', 'LOUST', 'Long Term '],
-    sheetNote: '"Parking" is column B on the Available sheet and column D on LOUST.',
+    sheetNote: 'Columns are matched by header name, so their order can change; a missing column stops the load.',
   },
 ];
 
