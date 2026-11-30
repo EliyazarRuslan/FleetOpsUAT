@@ -75,6 +75,9 @@ function fakeExecutor(opts: { tables?: string[]; rowsFor?: (sql: string) => Reco
       if (text.includes('SELECT COUNT(*) AS n FROM #pj')) return { recordset: [{ n: 405 }], rowsAffected: [1] };
       return { recordset: opts.rowsFor?.(text) ?? [], rowsAffected: [0] };
     }),
+    batch: vi.fn(async (text: string) => {
+      calls.push(text);
+    }),
   } as unknown as PurgeExecutor;
   return { exec, calls };
 }
@@ -137,39 +140,58 @@ describe('runDetailingPurge', () => {
 });
 
 /**
- * SQL Server scoping, as mssql uses it: a request WITH parameters runs as
- * sp_executesql, and a #temp table created inside it is dropped when that
- * batch ends; one created by a plain batch lives for the whole connection.
- * (PROD dry run 2026-11-30 failed with "Invalid object name '#pj'".)
+ * SQL Server scoping, as mssql 12 uses it: EVERY `request.query()` runs as
+ * sp_executesql (with or without parameters), and a #temp table created
+ * inside it is dropped when that call ends; only `request.batch()` sends a
+ * plain batch whose #tables live for the whole session. sp_executesql still
+ * sees the session's tables. (PROD dry runs 2026-11-30 failed with
+ * "Invalid object name '#pj'" — first with CREATE + INSERT in one
+ * parameterised query, then with CREATE in its own parameterless query.)
  */
 function scopedExecutor() {
   const session = new Set<string>();
+  const check = (text: string, extra: readonly string[]) => {
+    const visible = new Set([...session, ...extra]);
+    for (const used of text.matchAll(/(?:FROM|INTO) (#\w+)/g)) {
+      if (!visible.has(used[1])) throw new Error(`Invalid object name '${used[1]}'.`);
+    }
+  };
+  const created = (text: string) => [...text.matchAll(/CREATE TABLE (#\w+)/g)].map((m) => m[1]);
   const exec = {
-    query: vi.fn(async (text: string, params?: { before?: string }) => {
-      const created = [...text.matchAll(/CREATE TABLE (#\w+)/g)].map((m) => m[1]);
-      const visible = new Set([...session, ...created]);
-      for (const used of text.matchAll(/(?:FROM|INTO) (#\w+)/g)) {
-        if (!visible.has(used[1])) throw new Error(`Invalid object name '${used[1]}'.`);
-      }
-      if (!params) for (const t of created) session.add(t);
+    query: vi.fn(async (text: string) => {
+      check(text, created(text)); // dropped again when this sp_executesql call ends
       if (text.includes('INFORMATION_SCHEMA.TABLES')) return { recordset: [], rowsAffected: [0] };
       if (text.includes('SELECT COUNT(*) AS n FROM #pj')) return { recordset: [{ n: 0 }], rowsAffected: [1] };
       return { recordset: [], rowsAffected: [0] };
+    }),
+    batch: vi.fn(async (text: string) => {
+      const made = created(text);
+      check(text, made);
+      for (const t of made) session.add(t);
     }),
   } as unknown as PurgeExecutor;
   return { exec };
 }
 
-describe('runDetailingPurge — temp tables survive the parameterised batch', () => {
-  it('creates the id lists without parameters, then fills them with the cutoff', async () => {
+describe('runDetailingPurge — temp tables outlive sp_executesql', () => {
+  it('creates the id lists in a plain batch, then fills them with the cutoff', async () => {
     const { exec } = scopedExecutor();
     const report = await runDetailingPurge(exec, { before: '2026-11-30', execute: false, finish: vi.fn(), removeFile: vi.fn() });
     expect(report.jobs).toBe(0);
+    const batches = (exec.batch as unknown as { mock: { calls: [string][] } }).mock.calls;
+    expect(batches).toHaveLength(1);
+    expect(batches[0][0]).toContain('CREATE TABLE #pj');
+    expect(batches[0][0]).not.toContain('@before');
     const calls = (exec.query as unknown as { mock: { calls: [string, { before?: string }?][] } }).mock.calls;
+    expect(calls.some(([text]) => text.includes('CREATE TABLE'))).toBe(false);
     const withCutoff = calls.filter(([, p]) => p?.before);
     expect(withCutoff).toHaveLength(1);
-    expect(withCutoff[0][0]).not.toContain('CREATE TABLE');
     expect(withCutoff[0][0]).toContain('created_at < CAST(@before AS datetime2)');
   });
-});
 
+  it('fails the way PROD did if the id lists were created through query()', async () => {
+    const { exec } = scopedExecutor();
+    await exec.query(purgeCreateSql());
+    await expect(exec.query(purgeFillSql(), { before: '2026-11-30' })).rejects.toThrow("Invalid object name '#pj'.");
+  });
+});
