@@ -9,6 +9,7 @@ import {
   jobHasReplacement,
   jobStages,
   jobVoucherType,
+  jobVoucherTypeForKind,
   stageOpen,
   voucherTypesOf,
   type JobFacts,
@@ -29,12 +30,35 @@ describe('jobFormKind', () => {
     expect(jobFormKind(job({ isOpenRental: true }))).toBe('rental');
     expect(jobFormKind(job())).toBe('exchange');
   });
+
+  it('is the service breakdown form for a recovery fixed on site or outsourced', () => {
+    expect(jobFormKind(job({ isRecovery: true, vehicleOutcome: 'RETURNED' }))).toBe('breakdown');
+    expect(jobFormKind(job({ isRecovery: true, vehicleOutcome: 'OUTSOURCED' }))).toBe('breakdown');
+    expect(jobFormKind(job({ isRecovery: true, vehicleOutcome: 'WORKSHOP' }))).toBe('exchange');
+    // No outcome picked yet: today's exchange form.
+    expect(jobFormKind(job({ isRecovery: true, vehicleOutcome: null }))).toBe('exchange');
+    expect(jobFormKind(job({ isRecovery: false, vehicleOutcome: 'RETURNED' }))).toBe('exchange');
+    expect(jobFormKind(job({ isOpenRental: true, isRecovery: true, vehicleOutcome: 'RETURNED' }))).toBe('rental');
+  });
+});
+
+describe('jobVoucherTypeForKind', () => {
+  it('is the one class-less service breakdown template', () => {
+    expect(jobVoucherTypeForKind('breakdown')).toBe('service-breakdown');
+  });
+});
+
+describe('the breakdown kind has no marking stages', () => {
+  it('lists none', () => {
+    expect(jobStages('breakdown', job({ isRecovery: true, vehicleOutcome: 'RETURNED' }))).toEqual([]);
+  });
 });
 
 describe('formKindOf', () => {
   it('maps registry categories', () => {
     expect(formKindOf('exchange-passenger')).toBe('exchange');
     expect(formKindOf('rental-lt-commercial')).toBe('rental');
+    expect(formKindOf('service-breakdown')).toBe('breakdown');
   });
   it('is null for pre-open and unknown ids', () => {
     expect(formKindOf('pre-open-check')).toBeNull();
@@ -46,6 +70,7 @@ describe('voucherTypesOf', () => {
   it("lists each kind's template ids from the registry, and never the pre-open check", () => {
     expect(voucherTypesOf('exchange')).toEqual(['exchange-passenger', 'exchange-commercial']);
     expect(voucherTypesOf('rental')).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
+    expect(voucherTypesOf('breakdown')).toEqual(['service-breakdown']);
     expect([...voucherTypesOf('exchange'), ...voucherTypesOf('rental')]).not.toContain('pre-open-check');
   });
 });

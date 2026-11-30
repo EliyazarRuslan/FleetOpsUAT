@@ -27,6 +27,12 @@ describe('composeVoucherEmail', () => {
     expect(m.text).toContain('VF-000042');
   });
 
+  it('calls a service breakdown form a service breakdown record', () => {
+    const t = getVoucherTemplate('service-breakdown');
+    expect(recordKindFor(t, form())).toBe('service breakdown');
+    expect(composeVoucherEmail(form(), t).subject).toBe('Goldbell vehicle service breakdown record — SNB4821K');
+  });
+
   it('strips CR/LF from the subject (header injection)', () => {
     const m = composeVoucherEmail(form({ vehicleNumber: 'SNB1\r\nBcc: evil@x.com' }), getVoucherTemplate('exchange-commercial'));
     expect(m.subject).not.toMatch(/[\r\n]/);

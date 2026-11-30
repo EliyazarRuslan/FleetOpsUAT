@@ -6,11 +6,11 @@
  * pool), so two phones tapping at once end up with one voucher.
  */
 import { getLockPool, getPool, getReadPool, sql } from '@/lib/db';
-import { voucherTypesOf, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import { formKindOf, voucherTypesOf, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import { voucherNoFromId, type VehicleVoucherForm, type VoucherFormData, type VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { isBusy } from '@/server/vehicleCondition/txn';
 import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
-import { createVoucherForm, findTemplate } from '@/server/vehicleVoucherForms/store';
+import { createVoucherForm, findTemplate, voidUnsignedDraft } from '@/server/vehicleVoucherForms/store';
 import { mapRow, SELECT_COLUMNS, type VoucherRow } from '@/server/vehicleVoucherForms/voucherRows';
 
 const LOCK_TIMEOUT_MS = 5000;
@@ -114,13 +114,84 @@ async function beginGuard(jobId: string): Promise<sql.Transaction> {
   }
 }
 
-/** Returns the job's DRAFT voucher of this form, creating it if there is none. */
-export async function ensureJobVoucher(
-  input: EnsureJobVoucherInput,
-): Promise<{ voucher: VehicleVoucherForm; created: boolean }> {
+/**
+ * A recovery job takes either the exchange form or the Service Breakdown Form,
+ * by the SRT's vehicle outcome — never both. Opening one switches away from
+ * the other.
+ */
+const SWITCH_PARTNER: Partial<Record<JobFormKind, JobFormKind>> = { exchange: 'breakdown', breakdown: 'exchange' };
+
+/** How the phone names a signed form that blocks the switch. */
+const KIND_TITLE: Record<JobFormKind, string> = {
+  exchange: 'Vehicle Exchange Form',
+  breakdown: 'Service Breakdown Form',
+  rental: 'Rental Voucher',
+};
+
+/** The other form is signed (fully or in part) — the job cannot switch to this one. */
+export interface JobVoucherConflict {
+  conflict: { signedKind: JobFormKind; title: string };
+}
+
+export type EnsureJobVoucherResult = { voucher: VehicleVoucherForm; created: boolean } | JobVoucherConflict;
+
+type PartnerRow = { id: number; status: string; signatures: string | null };
+
+function hasSignatures(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return Array.isArray(parsed) && parsed.length > 0;
+  } catch {
+    return true; // unreadable — treat as signed, never void it
+  }
+}
+
+/** The job's live (DRAFT / SIGNED) vouchers of one kind, raw signatures kept for the void guard. */
+async function findLiveOfKind(jobId: string, kind: JobFormKind): Promise<PartnerRow[]> {
+  const pool = await getPool();
+  const types = voucherTypesOf(kind);
+  const request = types.reduce(
+    (req, type, i) => req.input(`type${i}`, sql.NVarChar(40), type),
+    pool.request().input('jobId', sql.NVarChar(100), jobId),
+  );
+  const result = await request.query<PartnerRow>(`SELECT id, status, signatures FROM fc_vehicle_voucher_forms
+    WHERE job_id = @jobId AND status IN ('DRAFT', 'SIGNED')
+      AND voucher_type IN (${types.map((_, i) => `@type${i}`).join(', ')})`);
+  return result.recordset;
+}
+
+/**
+ * Switching forms: a signed partner form blocks it (the conflict); unsigned
+ * partner drafts are voided so the job never holds two live forms.
+ */
+async function switchAwayFromPartner(jobId: string, voucherType: string): Promise<JobVoucherConflict | null> {
+  const kind = formKindOf(voucherType);
+  const partner = kind ? SWITCH_PARTNER[kind] : undefined;
+  if (!partner) return null;
+  const live = await findLiveOfKind(jobId, partner);
+  const conflict = { conflict: { signedKind: partner, title: KIND_TITLE[partner] } };
+  if (live.some((v) => v.status === 'SIGNED' || hasSignatures(v.signatures))) return conflict;
+  // One at a time: a draft signed meanwhile makes its void find no row — that is a conflict too.
+  for (const draft of live) {
+    if (!(await voidUnsignedDraft(draft.id, draft.signatures))) return conflict;
+  }
+  return null;
+}
+
+/**
+ * Returns the job's DRAFT voucher of this form, creating it if there is none;
+ * or the conflict when the job's other recovery form is already signed.
+ */
+export async function ensureJobVoucher(input: EnsureJobVoucherInput): Promise<EnsureJobVoucherResult> {
   const tx = await beginGuard(input.jobId);
   try {
     await takeJobLock(tx, input.jobId);
+    const conflict = await switchAwayFromPartner(input.jobId, input.voucherType);
+    if (conflict) {
+      await tx.commit();
+      return conflict;
+    }
     const existing = await findDraft(input.jobId, input.voucherType);
     const outcome = existing
       ? { voucher: existing, created: false }

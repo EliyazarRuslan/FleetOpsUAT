@@ -22,6 +22,7 @@ const CATEGORY_LABEL: Record<VoucherTemplate['category'], string> = {
   RENTAL: 'Rental voucher',
   EXCHANGE: 'Vehicle exchange',
   CHECKLIST: 'Readiness check',
+  BREAKDOWN: 'Service breakdown',
 };
 
 /**

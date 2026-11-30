@@ -64,7 +64,7 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Nex
     const g = await gate(request, params, false);
     if (!g.ok) return g.response;
     const kind = kindSchema.safeParse(request.nextUrl.searchParams.get('kind'));
-    if (!kind.success) return fail('kind must be exchange or rental', 400);
+    if (!kind.success) return fail('kind must be exchange, rental or breakdown', 400);
     const voucher = await findJobVoucher(g.jobId, kind.data);
     return NextResponse.json({ success: true, data: { voucher } });
   } catch (error) {
@@ -87,11 +87,14 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
       return fail(`Unknown voucher type: ${voucherType}`, 400);
     }
     if (JSON.stringify(formData).length > MAX_FORM_DATA_JSON) return fail('Form data too large', 400);
-    if (!conditionEnabled() || !(await hasVehicleConditionSchema(await getReadPool()))) {
+    // A form with a damage drawing needs vehicle condition switched on; the
+    // Service Breakdown Form has none.
+    const needsCondition = template.sections.some((section) => section.condition);
+    if (needsCondition && (!conditionEnabled() || !(await hasVehicleConditionSchema(await getReadPool())))) {
       return conditionRequiredResponse();
     }
 
-    const { voucher, created } = await ensureJobVoucher({
+    const result = await ensureJobVoucher({
       jobId: g.jobId,
       voucherType: template.id,
       vehicleNumber: vehicleNumber ?? null,
@@ -99,6 +102,18 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
       formData,
       createdBy: { id: g.user.id, name: g.user.fullName ?? g.user.email },
     });
+    if ('conflict' in result) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `A signed ${result.conflict.title} is already on this job.`,
+          code: 'OTHER_FORM_SIGNED',
+          signedKind: result.conflict.signedKind,
+        },
+        { status: 409 },
+      );
+    }
+    const { voucher, created } = result;
     return NextResponse.json({ success: true, data: { voucher, created } }, { status: created ? 201 : 200 });
   } catch (error) {
     if (error instanceof JobVoucherBusyError) return fail('Busy — try again in a moment', 503, 'BUSY');

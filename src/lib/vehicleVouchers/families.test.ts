@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { diagramTypeFor } from '@/lib/vehicleCondition/diagrams';
 import { VOUCHER_FAMILIES, vehicleClassOf, voucherTypeFor } from './families';
 import { findVoucherTemplate } from './registry';
-import { VOUCHER_TYPE_IDS, type VehicleClass } from './types';
+import { JOB_ONLY_VOUCHER_TYPES, VOUCHER_TYPE_IDS, type VehicleClass } from './types';
 
 const CLASSES: readonly VehicleClass[] = ['PASSENGER', 'COMMERCIAL'];
 
@@ -11,7 +11,7 @@ describe('voucher families (the picker)', () => {
     expect(VOUCHER_FAMILIES.map((f) => f.label)).toEqual(['Short-Term Rental', 'Long-Term Rental', 'Vehicle Exchange']);
   });
 
-  it('maps family × vehicle class onto exactly the six template ids', () => {
+  it('maps family × vehicle class onto exactly the six picker template ids', () => {
     expect(voucherTypeFor('rental-st', 'PASSENGER')).toBe('rental-st-passenger');
     expect(voucherTypeFor('rental-st', 'COMMERCIAL')).toBe('rental-st-commercial');
     expect(voucherTypeFor('rental-lt', 'PASSENGER')).toBe('rental-lt-passenger');
@@ -19,7 +19,8 @@ describe('voucher families (the picker)', () => {
     expect(voucherTypeFor('exchange', 'PASSENGER')).toBe('exchange-passenger');
     expect(voucherTypeFor('exchange', 'COMMERCIAL')).toBe('exchange-commercial');
     const all = VOUCHER_FAMILIES.flatMap((f) => CLASSES.map((c) => voucherTypeFor(f.id, c)));
-    expect([...all].sort()).toEqual([...VOUCHER_TYPE_IDS].sort());
+    const picker = VOUCHER_TYPE_IDS.filter((id) => !JOB_ONLY_VOUCHER_TYPES.includes(id));
+    expect([...all].sort()).toEqual([...picker].sort());
   });
 
   it('every id it picks resolves to a template of that class', () => {

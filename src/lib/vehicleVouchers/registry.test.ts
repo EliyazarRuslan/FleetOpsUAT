@@ -14,10 +14,11 @@ describe('registry', () => {
     expect({ OPEN_ACK, CLOSE_ACK, SWOP_ACK, RENTAL_FOOTNOTES, FOOTNOTE_FAIR_WEAR }).toMatchSnapshot();
   });
 
-  it('holds exactly the six forms', () => {
+  it('holds exactly the six forms plus the job-only service breakdown form', () => {
     expect(VOUCHER_TEMPLATES.map((t) => t.id)).toEqual([
       'rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger',
       'rental-lt-commercial', 'exchange-passenger', 'exchange-commercial',
+      'service-breakdown',
     ]);
     expect(VOUCHER_TYPE_IDS).toEqual(VOUCHER_TEMPLATES.map((t) => t.id));
   });
@@ -110,10 +111,17 @@ describe('registry', () => {
     expect(f('mirror').label).toBe('Side mirror condition');
   });
 
-  it('no template carries a reading field', () => {
-    for (const t of VOUCHER_TEMPLATES) for (const s of t.sections) {
+  // Readings come from the condition engine's dashboard checks; a form that
+  // has one must not ask for them again. The Service Breakdown Form has no
+  // condition engine, so its paper-form mileage is a field filled from the job.
+  it('no template with a condition section carries a reading field', () => {
+    for (const t of VOUCHER_TEMPLATES.filter((x) => x.sections.some((s) => s.condition))) for (const s of t.sections) {
       expect(s.fields.filter((x) => x.kind === 'fuel' || x.kind === 'ev' || /mileage/i.test(x.key))).toEqual([]);
     }
+    const breakdownReadings = getVoucherTemplate('service-breakdown').sections
+      .flatMap((s) => s.fields)
+      .filter((x) => x.kind === 'fuel' || x.kind === 'ev' || /mileage/i.test(x.key));
+    expect(breakdownReadings.map((x) => [x.key, x.prefill])).toEqual([['mileage', 'currentMileage']]);
   });
 
   it('exchange: four independent signed stages in two groups', () => {

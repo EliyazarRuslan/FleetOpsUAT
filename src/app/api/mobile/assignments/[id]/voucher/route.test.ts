@@ -49,7 +49,11 @@ beforeEach(() => {
   m.user.mockResolvedValue({ id: 'u1', fullName: 'Ali', email: 'a@x.sg' });
   m.access.mockResolvedValue('OK');
   m.rate.mockResolvedValue({ allowed: true, resetIn: 1000 });
-  m.template.mockImplementation((t: string) => (t === 'rental-st-passenger' ? { id: t } : null));
+  m.template.mockImplementation((t: string) => {
+    if (t === 'rental-st-passenger') return { id: t, sections: [{ key: 'open', condition: { role: 'CHECK_OUT' } }] };
+    if (t === 'service-breakdown') return { id: t, sections: [{ key: 'breakdown' }, { key: 'signoff' }] };
+    return null;
+  });
   m.conditionOn.mockReturnValue(true);
   m.hasSchema.mockResolvedValue(true);
   m.find.mockResolvedValue(null);
@@ -98,6 +102,8 @@ describe('GET /voucher', () => {
   it('asks the store for the kind in the query', async () => {
     await GET(get('?kind=exchange'), ctx());
     expect(m.find).toHaveBeenCalledWith('job-1', 'exchange');
+    await GET(get('?kind=breakdown'), ctx());
+    expect(m.find).toHaveBeenCalledWith('job-1', 'breakdown');
   });
 });
 
@@ -147,6 +153,24 @@ describe('POST /voucher', () => {
     const res = await POST(post(goodBody), ctx());
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe('CONDITION_REQUIRED');
+  });
+  it('opens the service breakdown form without the damage-check setting (it has no drawing)', async () => {
+    m.conditionOn.mockReturnValue(false);
+    m.hasSchema.mockResolvedValue(false);
+    const res = await POST(post({ voucherType: 'service-breakdown', formData: {} }), ctx());
+    expect(res.status).toBe(201);
+    expect(m.ensure).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'service-breakdown' }));
+  });
+  it('409 OTHER_FORM_SIGNED naming the signed form when the job cannot switch', async () => {
+    m.ensure.mockResolvedValue({ conflict: { signedKind: 'exchange', title: 'Vehicle Exchange Form' } });
+    const res = await POST(post({ voucherType: 'service-breakdown', formData: {} }), ctx());
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false,
+      error: 'A signed Vehicle Exchange Form is already on this job.',
+      code: 'OTHER_FORM_SIGNED',
+      signedKind: 'exchange',
+    });
   });
   it('503 BUSY when the lock cannot be taken', async () => {
     m.ensure.mockRejectedValue(new m.JobVoucherBusyError());
