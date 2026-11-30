@@ -28,10 +28,11 @@ function buildWorkbook(rows: {
   loust?: unknown[][];
   longTerm?: unknown[][];
   availableHeader?: unknown[];
+  loustHeader?: unknown[];
 }): Promise<Buffer> {
   return writeWorkbook([
     { name: 'Available  ST  TD  Workshop', rows: [rows.availableHeader ?? AVAILABLE_HEADER, ...(rows.available ?? [])] },
-    { name: 'LOUST', rows: [LOUST_HEADER, ...(rows.loust ?? [])] },
+    { name: 'LOUST', rows: [rows.loustHeader ?? LOUST_HEADER, ...(rows.loust ?? [])] },
     { name: 'Long Term ', rows: [LONG_TERM_HEADER, ...(rows.longTerm ?? [])] },
   ]);
 }
@@ -118,15 +119,44 @@ describe('parseWorkbook — LONG_TERM sheet (unchanged layout)', () => {
   });
 });
 
-describe('parseWorkbook — header drift guard', () => {
-  it('rejects a workbook whose columns no longer match the contract', async () => {
-    // Old pre-Parking layout: "Make & Model" sits at index 3.
-    const oldHeader = AVAILABLE_HEADER.filter((h) => h !== 'Parking');
-    await expect(parseWorkbook(await buildWorkbook({ availableHeader: oldHeader }))).rejects.toThrow(/header/i);
+describe('parseWorkbook — columns found by header name', () => {
+  // Field report 2026-11-30: the LOUST tab moved Parking to column B (like the
+  // Available tab did), so OBU Unit sat at C and Vehicle No. at D; the fixed
+  // positions refused the file.
+  it('loads the LOUST tab with Parking moved to column B', async () => {
+    const header = ['p', 'Parking', 'OBU Unit ', 'Vehicle No.', 'AIG ', 'Colour', 'ORD', 'Status',
+      'VEP Install', 'Contract End date', 'Date Out', 'No of Days Out', 'Date Ready to Return', null, 'Remarks'];
+    const row = ['AIG Standby', 'LV3', 1225080504, 'SPC9289U', 'MAZDA3', 'White', 45000, 'Short Term',
+      'Done', 45001, 45002, -5, 45003, null, 'loust remark'];
+    const [, loust] = await parseWorkbook(await buildWorkbook({ loustHeader: header, loust: [row] }));
+    const v = loust.rows[0].values;
+    expect(loust.rows[0].plate).toBe('SPC9289U');
+    expect(v).toMatchObject({
+      category: 'AIG Standby', parking: 'LV3', obu_unit: '1225080504', make_model: 'MAZDA3', colour: 'White',
+      ord_date: '2023-03-15', status: 'Short Term', contract_end_date: '2023-03-16', remarks: 'loust remark',
+    });
   });
 
-  it('rejects the previous layout that had Parking at index 3', async () => {
-    const midHeader = [' ', 'OBU Unit ', 'Vehicle No.', 'Parking', ...AVAILABLE_HEADER.slice(4)];
-    await expect(parseWorkbook(await buildWorkbook({ availableHeader: midHeader }))).rejects.toThrow(/parking/i);
+  it('loads the Available tab whatever order its columns are in', async () => {
+    const header = [' ', 'OBU Unit ', 'Vehicle No.', 'Parking', ...AVAILABLE_HEADER.slice(4)];
+    const row = ['Available', 1224486208, 'SNR2634Y', 'TPY Lv3', 'BMW 420I', 'Black'];
+    const [available] = await parseWorkbook(await buildWorkbook({ availableHeader: header, available: [row] }));
+    expect(available.rows[0].plate).toBe('SNR2634Y');
+    expect(available.rows[0].values).toMatchObject({ parking: 'TPY Lv3', obu_unit: '1224486208', make_model: 'BMW 420I', colour: 'Black' });
+  });
+
+  it('reads the first of two "Mileage" columns, as before', async () => {
+    const row = Array.from({ length: AVAILABLE_HEADER.length }, () => null) as unknown[];
+    row[3] = 'SNR2634Y';
+    row[9] = 41030;
+    row[22] = 264320;
+    const [available] = await parseWorkbook(await buildWorkbook({ available: [row] }));
+    expect(available.rows[0].values.mileage).toBe('41030');
+  });
+
+  it('names a column that is missing altogether, so nothing loads into the wrong field', async () => {
+    const noParking = AVAILABLE_HEADER.filter((h) => h !== 'Parking');
+    await expect(parseWorkbook(await buildWorkbook({ availableHeader: noParking })))
+      .rejects.toThrow('Sheet "Available  ST  TD  Workshop" header has no "Parking" column');
   });
 });
