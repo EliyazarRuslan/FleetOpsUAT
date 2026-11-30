@@ -44,7 +44,7 @@ import { deriveTripAllowance } from './_components/tripAllowance';
 import type { FormState } from './_components/types';
 import { AmendClaimPrompt } from './_components/AmendClaimSheet';
 import { useAmendClaim } from './_lib/useAmendClaim';
-import { deriveVehicleOutcome } from './_lib/vehicleOutcome';
+import { deriveVehicleOutcome, pickedOutcomeOf } from './_lib/vehicleOutcome';
 import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
 import { useTowVendorNames } from '@/lib/mobile/useTowVendorNames';
 import { useExpenseRows } from './_lib/useExpenseRows';
@@ -944,12 +944,7 @@ export default function DetailingFormPage() {
                 ccrName={mobileUser?.fullName ?? ''}
                 viewerOnly={jobFlags.viewerOnly}
                 onBeforeLeave={async () => fieldsLocked || handleSave()}
-                // The SRT's own pick only — never the value guessed from a filed job's status.
-                vehicleOutcome={
-                  form.vehicleOutcome
-                    ? { code: form.vehicleOutcome, outsourceType: form.outsourceType || null, vendor: form.towVendor.trim() || null }
-                    : null
-                }
+                vehicleOutcome={pickedOutcomeOf(form)}
                 locked={fieldsLocked}
               />
             ),

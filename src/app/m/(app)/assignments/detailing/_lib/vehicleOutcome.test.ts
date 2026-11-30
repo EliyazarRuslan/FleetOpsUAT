@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deriveVehicleOutcome, effectiveVehicleOutcome, OUTSOURCE_TYPE_MESSAGE, staysOnPageAfterSubmit } from './vehicleOutcome';
+import { deriveVehicleOutcome, effectiveVehicleOutcome, OUTSOURCE_TYPE_MESSAGE, pickedOutcomeOf, staysOnPageAfterSubmit } from './vehicleOutcome';
 
 const open = { locked: false, jobStatus: 'IN_PROGRESS' };
 
@@ -115,5 +115,15 @@ describe('deriveVehicleOutcome — what was outsourced', () => {
     expect(out.askOutsourceType).toBe(false);
     expect(out.outsourceTypePayload).toBeUndefined();
     expect(out.errors.outsourceType).toBeUndefined();
+  });
+});
+
+describe('pickedOutcomeOf', () => {
+  it("is the SRT's own pick with the outsourced type and vendor, or null", () => {
+    expect(pickedOutcomeOf({ vehicleOutcome: '', outsourceType: '', towVendor: '' })).toBeNull();
+    expect(pickedOutcomeOf({ vehicleOutcome: 'RETURNED', outsourceType: '', towVendor: '  ' }))
+      .toEqual({ code: 'RETURNED', outsourceType: null, vendor: null });
+    expect(pickedOutcomeOf({ vehicleOutcome: 'OUTSOURCED', outsourceType: 'TOWING', towVendor: ' ABC ' }))
+      .toEqual({ code: 'OUTSOURCED', outsourceType: 'TOWING', vendor: 'ABC' });
   });
 });
