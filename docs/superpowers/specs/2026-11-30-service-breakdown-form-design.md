@@ -120,3 +120,21 @@ flow; listed in the voucher list as "Service Breakdown Form".
 - Passenger/Commercial split: one template for both unless the engine requires a class.
 - How the outcome type is encoded (new action kinds per type, or a typed detail) as long
   as old rows still read as "Outsourced".
+
+## Decisions made while building (2026-11-30)
+
+- Keys: template `service-breakdown`, sections `breakdown` / `vehicle` / `response` /
+  `signoff`, slots `breakdown-staff` (Done by) and `breakdown-customer` (Acknowledged by).
+- No outcome picked yet → today's exchange form (no prompt added).
+- One class-less template (`vehicleClass: null`), listed in `JOB_ONLY_VOUCHER_TYPES`; the
+  manual voucher picker and `POST /api/mobile/voucher-forms` never create it.
+- Outsourced type rides in the outcome `detail` as `"Towing · <vendor>"`; old vendor-only
+  rows read as untyped. The report API accepts a missing type (older offline phones).
+- Nature of breakdown is one pick with "Please state" on Others (no multi-select kind in
+  the engine); response/on-site/total durations are not printed.
+- Mileage is a field on this form (prefilled from the job reading) — the "no reading
+  fields" invariant now applies only to templates with a damage drawing.
+- Switching forms happens under the job's voucher lock: unsigned drafts of the other form
+  are voided; a signed one (or one signed mid-void) returns 409 `OTHER_FORM_SIGNED`, shown
+  on the job and blocking Submit on that outcome.
+- A signature now issues the PDF only when it completes its stage (two signers here).
