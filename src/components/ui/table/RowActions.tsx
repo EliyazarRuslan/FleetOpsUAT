@@ -11,6 +11,8 @@ export interface RowAction {
   disabled?: boolean;
   /** Destructive items render red. */
   danger?: boolean;
+  /** 'pastel' = soft apricot fill for the row's call to action (e.g. Assign). Primary button only. */
+  tone?: 'pastel';
   /** Draw a divider above this item. */
   separated?: boolean;
   /** Screen-reader name when the visible label is too terse, e.g. "Close case for SNC1". */
@@ -30,6 +32,8 @@ interface RowActionsProps {
 
 const MENU_WIDTH = 200;
 const BUTTON = 'inline-flex items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50';
+/** Overrides BUTTON's neutral fill for a primary action with tone 'pastel'. */
+const PASTEL = 'border-[var(--color-pastel-action-border)] bg-[var(--color-pastel-action-bg)] text-[var(--color-primary-accessible)] hover:bg-[var(--color-pastel-action-hover-bg)]';
 const SIZE = {
   row: { base: 'h-7 text-xs', kebab: 'w-7' },
   toolbar: { base: 'h-9 text-sm text-neutral-700', kebab: 'w-9' },
@@ -128,7 +132,7 @@ export default function RowActions({ primary, items = [], ariaLabel, size = 'row
   return (
     <div className="inline-flex items-center gap-1.5">
       {primary && (
-        <button type="button" onClick={primary.onClick} disabled={primary.disabled} aria-label={primary.ariaLabel} className={cn(BUTTON, sz.base, 'px-2.5')}>
+        <button type="button" onClick={primary.onClick} disabled={primary.disabled} aria-label={primary.ariaLabel} className={cn(BUTTON, sz.base, 'px-2.5', primary.tone === 'pastel' && PASTEL)}>
           {primary.label}
         </button>
       )}

@@ -7,6 +7,7 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
 import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
+import NotificationBell from '@/components/mobile/notifications/NotificationBell';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { prefetchActiveJobDetails } from '@/lib/mobile/prefetchJobs';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
@@ -87,6 +88,7 @@ export default function AssignmentsPage() {
         actions={
           <>
             <SyncIndicator />
+            <NotificationBell />
             <MobileHeaderAction
               onClick={handleRefresh}
               disabled={isFetching}

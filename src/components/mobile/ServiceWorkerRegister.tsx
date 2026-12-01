@@ -14,17 +14,12 @@
  * worker's skipWaiting + page reload-on-activate loop, combined with App
  * Proxy latency on navigations, presents as a post-login blink/refresh loop.
  * Existing registrations are unregistered so already-affected phones recover
- * without a manual "Clear site data".
+ * without a manual "Clear site data". The alerts-only worker (/sw-push.js,
+ * registered by the bell) is kept — it has no fetch handler and never reloads.
  */
 
 import { useEffect } from 'react';
-
-function isAppProxyHost(hostname: string): boolean {
-  return (
-    hostname.endsWith('.msappproxy.net') ||
-    hostname.endsWith('.internal')
-  );
-}
+import { isAppProxyHost, isPushOnlyRegistration } from '@/lib/mobile/pushClient';
 
 export default function ServiceWorkerRegister(): null {
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- every listener IS cleaned up: they attach inside the async register() .then and push their detach fns into `detachers`, which the returned cleanup runs; the analyzer can't trace through the promise
@@ -37,7 +32,7 @@ export default function ServiceWorkerRegister(): null {
     if (isAppProxyHost(window.location.hostname)) {
       void navigator.serviceWorker
         .getRegistrations()
-        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .then((regs) => Promise.all(regs.flatMap((r) => (isPushOnlyRegistration(r) ? [] : [r.unregister()]))))
         .catch(() => undefined);
       return;
     }

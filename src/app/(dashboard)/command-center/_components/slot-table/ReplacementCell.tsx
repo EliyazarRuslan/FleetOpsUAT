@@ -83,7 +83,7 @@ export default function ReplacementCell({ job, chain, onSave, onAssign }: Replac
         <span className="cc-missing">Pending</span>
         <RowActions
           ariaLabel={`Replacement actions for ${label}`}
-          primary={{ label: 'Assign', onClick: onAssign, disabled: !plate }}
+          primary={{ label: 'Assign', onClick: onAssign, disabled: !plate, tone: 'pastel' }}
           items={[undo]}
         />
       </span>
