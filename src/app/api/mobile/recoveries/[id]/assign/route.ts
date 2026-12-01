@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { queueJobAssignedAlert } from '@/server/notifications/jobAssigned';
 import { logActionAudit } from '@/server/audit';
 import { resolveLeadAccess } from '@/server/recoveries/srtWeekLead';
 import { clearHold } from '@/server/recoveries/breakdownHold';
@@ -207,6 +208,9 @@ export async function POST(
         dispatchedBy: callerWebUser?.id ?? null,
       },
     });
+    if (assignee.id !== caller.id) {
+      queueJobAssignedAlert({ mobileUserId: assignee.id, caseType: 'BREAKDOWN', caseId: id });
+    }
 
     // Assigning supersedes any week-lead hold — best-effort.
     clearHold(id).catch((e) =>

@@ -12,6 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { queueJobAssignedAlert } from '@/server/notifications/jobAssigned';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
@@ -136,6 +137,7 @@ export async function POST(
         dispatchedBy: dispatcher.userId,
       },
     });
+    queueJobAssignedAlert({ mobileUserId: mobileUser.id, caseType: 'DETAILING', caseId: id });
 
     return NextResponse.json({
       success: true,

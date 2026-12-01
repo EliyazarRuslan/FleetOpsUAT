@@ -99,6 +99,11 @@ const nextConfig: NextConfig = {
         source: '/sw.js',
         headers: [{ key: 'Cache-Control', value: 'no-cache, must-revalidate' }],
       },
+      // Job alerts worker + its shared handlers (also imported by sw.js).
+      {
+        source: '/:file(sw-push|sw-push-handlers).js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, must-revalidate' }],
+      },
     ];
   },
 };

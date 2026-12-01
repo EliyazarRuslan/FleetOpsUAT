@@ -52,7 +52,8 @@ describe('Jobs screen — active work only', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Completed' })).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(m.get.mock.calls.map((c) => c[0])).toEqual(['/api/mobile/assignments']);
+    // The header bell polls its own feed; the job list fetches only the active queue.
+    expect(m.get.mock.calls.map((c) => c[0]).filter((p) => p !== '/api/mobile/notifications')).toEqual(['/api/mobile/assignments']);
   });
 
   it('finished visits are a link to the Completed jobs screen', async () => {

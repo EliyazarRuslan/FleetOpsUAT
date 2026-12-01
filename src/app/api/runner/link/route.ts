@@ -10,6 +10,7 @@ import { nextJobRef, type JobRefPrefix } from '@/server/detailing/jobRef';
 import { needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 import { canonicalExternalPublicHost } from '@/lib/sso-redirect';
 import { stampCcrOnDetailingJob } from '@/server/detailing/stampCcrAssignment';
+import { queueJobAssignedAlert } from '@/server/notifications/jobAssigned';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -276,6 +277,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             update: { status: 'DISPATCHED', cancelledAt: null },
             create: { caseType, caseId: effectiveJobId, mobileUserId: mobileUser.id, dispatchedBy: user.userId, status: 'DISPATCHED' },
           });
+          queueJobAssignedAlert({ mobileUserId: mobileUser.id, caseType, caseId: effectiveJobId, pairSeq: jobType === 'DETAILING' ? pairSeq ?? null : null });
         }
       } catch (dispatchErr) {
         console.error('[runner link] mobile dispatch mirror failed:', dispatchErr);

@@ -17,6 +17,9 @@
   --color-primary-dark: #D48E1A;       /* hover / active */
   --color-primary-50: #FAF7F4;         /* Gold light — pill/badge bg */
   --color-primary-100: #FDEBC2;        /* subtle gold fill */
+  --color-pastel-action-bg: #FDF0D5;     /* pastel apricot — soft call-to-action fill (Assign) */
+  --color-pastel-action-hover-bg: #FBE3B3;
+  --color-pastel-action-border: #F0D193;
   --color-primary-hover: #D48E1A;
   --color-primary-accessible: #684300; /* >= 7:1 text/icon on light surfaces */
   --color-primary-accessible-hover: #553600;
@@ -1211,6 +1214,82 @@ body {
     border-radius: var(--radius-mobile-card);
     box-shadow: var(--shadow-mobile-card);
   }
+}
+
+/* ── Phone bell (notifications) ─────────────────────────────────────────
+   Badge pops in, the bell rings once when a new alert lands, the alerts card
+   is a pastel gold wash. All motion is off under prefers-reduced-motion. */
+.notif-badge {
+  background: var(--color-danger);
+  color: var(--color-surface-raised);
+  box-shadow: 0 0 0 2px var(--color-surface-raised);
+  animation: notif-badge-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.notif-dot { background: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-100); }
+.notif-row-unread {
+  border-color: var(--color-pastel-action-border);
+  background: linear-gradient(180deg, var(--color-pastel-action-bg), var(--color-surface-raised));
+}
+.notif-row-icon-unread { background: var(--color-primary-100); color: var(--color-primary-accessible); }
+.alerts-card {
+  border-color: var(--color-pastel-action-border);
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--color-primary-100) 0%, transparent 55%),
+    var(--color-pastel-action-bg);
+  box-shadow: var(--shadow-mobile-card);
+}
+.alerts-card-on {
+  border-color: var(--color-gb-ok-soft);
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--color-gb-ok-soft) 0%, transparent 60%),
+    var(--color-surface-raised);
+}
+.alerts-card-icon { background: var(--color-surface-raised); color: var(--color-primary-accessible); box-shadow: var(--shadow-mobile-card); }
+.alerts-card-icon-on { background: var(--color-success); color: var(--color-surface-raised); animation: notif-badge-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.bell-ring { transform-origin: 50% 8%; animation: bell-ring 900ms ease-in-out; }
+@keyframes bell-ring {
+  0% { transform: rotate(0); }
+  12% { transform: rotate(16deg); }
+  26% { transform: rotate(-14deg); }
+  40% { transform: rotate(10deg); }
+  54% { transform: rotate(-7deg); }
+  68% { transform: rotate(4deg); }
+  82% { transform: rotate(-2deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes notif-badge-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+/* ── Phone guides (More → Help & guides) ─────────────────────────────── */
+.guide-hero {
+  border-color: var(--color-pastel-action-border);
+  background:
+    radial-gradient(140% 120% at 0% 0%, var(--color-primary-100) 0%, transparent 60%),
+    var(--color-pastel-action-bg);
+}
+.guide-card-icon { background: var(--color-pastel-action-bg); color: var(--color-primary-accessible); border: 1px solid var(--color-pastel-action-border); }
+.guide-chip { border-color: var(--color-pastel-action-border); background: var(--color-pastel-action-bg); color: var(--color-primary-accessible); }
+.guide-num { background: var(--color-charcoal); color: var(--color-primary); box-shadow: 0 0 0 4px var(--color-surface-raised); }
+/* The rail: a hairline joining the number bubbles. */
+.guide-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(1.125rem - 1px);
+  top: 2.25rem;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-pastel-action-border);
+}
+.phone-hint { border-color: var(--color-charcoal); background: var(--color-charcoal); box-shadow: var(--shadow-mobile-card); }
+.phone-hint-target { box-shadow: 0 0 0 0 var(--color-primary); animation: hint-pulse 1.6s ease-out infinite; background: var(--color-primary-100); }
+@keyframes hint-pulse {
+  0% { box-shadow: 0 0 0 0 var(--color-primary); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notif-badge, .alerts-card-icon-on, .bell-ring, .phone-hint-target { animation: none; }
 }
 
 /* Fields inside a v2 phone form: 13px sentence-case labels, 48px controls

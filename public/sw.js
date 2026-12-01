@@ -26,6 +26,8 @@
  */
 
 importScripts('/sw-replay.js');
+// Job alerts (push + notification tap) — shared with the alerts-only sw-push.js.
+importScripts('/sw-push-handlers.js');
 
 /**
  * Bump when precached markup must be force-refreshed on installed clients —

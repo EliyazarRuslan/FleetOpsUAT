@@ -28,6 +28,7 @@ import {
 import { recoveryListQuery } from './_lib/recoveryListQuery';
 import RecoveriesToolbar from './_components/RecoveriesToolbar';
 import RecoveryListSection from './_components/RecoveryListSection';
+import NotificationBell from '@/components/mobile/notifications/NotificationBell';
 
 /**
  * Recoveries — compact roster + role line, one summary line, and the pool
@@ -182,6 +183,7 @@ export default function RecoveriesPage() {
             >
               Report
             </Button>
+            <NotificationBell />
             <MobileHeaderAction
               onClick={() => void current.refetch()}
               disabled={current.isFetching}
