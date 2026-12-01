@@ -40,7 +40,8 @@ export type SheetSource = 'fleet' | 'replacement-pool' | 'vehicle-availability';
  */
 const SOURCES: Record<SheetSource, { urlEnv: string; wholeWorkbook: boolean }> = {
   fleet: { urlEnv: 'FLEET_SHEET_URL', wholeWorkbook: false },
-  'replacement-pool': { urlEnv: 'REPLACEMENT_POOL_SHEET_URL', wholeWorkbook: false },
+  // Whole workbook: the import also reads the "Closed Rental List" tab.
+  'replacement-pool': { urlEnv: 'REPLACEMENT_POOL_SHEET_URL', wholeWorkbook: true },
   'vehicle-availability': { urlEnv: 'AVAILABILITY_SHEET_URL', wholeWorkbook: true },
 };
 

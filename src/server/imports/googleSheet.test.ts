@@ -42,9 +42,9 @@ describe('sheetPullConfig — one sheet link per loader', () => {
   const POOL = 'https://docs.google.com/spreadsheets/d/1HR0WonX5G7Vrv9jGzuKUOylcH_ritGj39sdc4Y2AzCM/edit?gid=0#gid=0';
   const AVAIL = 'https://docs.google.com/spreadsheets/d/1vQCqZdQGfGp9WYogwUawP4qJcucGFsEfe8mmWWtcwQY/edit?gid=0#gid=0';
 
-  it('reads the replacement pool tab from its own link', () => {
+  it('pulls the whole replacement pool workbook (its import also reads the Closed Rental List tab)', () => {
     expect(sheetPullConfig({ ...KEYFILE, REPLACEMENT_POOL_SHEET_URL: POOL }, 'replacement-pool'))
-      .toEqual({ keyFile: 'C:\\k.json', target: { spreadsheetId: '1HR0WonX5G7Vrv9jGzuKUOylcH_ritGj39sdc4Y2AzCM', gid: '0' } });
+      .toEqual({ keyFile: 'C:\\k.json', target: { spreadsheetId: '1HR0WonX5G7Vrv9jGzuKUOylcH_ritGj39sdc4Y2AzCM', gid: null } });
   });
 
   it('pulls the whole availability workbook (its import reads three tabs), whatever tab the link shows', () => {

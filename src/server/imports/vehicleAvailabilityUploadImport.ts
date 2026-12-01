@@ -84,12 +84,18 @@ const has = (label: string, part: string): Header => ({ label, match: (h) => h.i
 const FIRST_COLUMN = 'first-column' as const;
 
 type Coerce = (v: unknown) => string | null;
+interface FieldSpec {
+  header: Header | typeof FIRST_COLUMN;
+  coerce: Coerce;
+  /** A second, optional column whose text is appended (" / "), e.g. Remarks 2 + Remarks 1. */
+  join?: Header;
+}
 interface TabSpec {
   sheet: string;
-  sourceTab: 'AVAILABLE' | 'LOUST' | 'LONG_TERM';
+  sourceTab: 'AVAILABLE' | 'LOUST' | 'LONG_TERM' | 'CLOSE_RENTAL';
   plate: Header;
   skipRow?: (r: unknown[], category: string | null) => boolean;
-  fields: Record<string, { header: Header | typeof FIRST_COLUMN; coerce: Coerce }>;
+  fields: Record<string, FieldSpec>;
 }
 
 const H = {
@@ -185,10 +191,43 @@ const TABS: TabSpec[] = [
   },
 ];
 
+/**
+ * The Replacement Pool workbook's "Closed Rental List" tab → the app's Close
+ * Rental list (source_tab CLOSE_RENTAL). Loaded by the Replacement Pool upload
+ * and pull, not by this workbook's import. Full replace, like every tab here:
+ * the sheet is the list (field report 2026-12-01: SMQ2659T was on the sheet's
+ * Close Rental list but never reached the app).
+ */
+export const CLOSED_RENTAL_TAB: TabSpec = {
+  sheet: 'Closed Rental List',
+  sourceTab: 'CLOSE_RENTAL',
+  plate: H.vehicle,
+  fields: {
+    category: { header: FIRST_COLUMN, coerce: clean },
+    parking: { header: H.parking, coerce: clean },
+    obu_unit: { header: starts('IU Unit', 'iu', 'obu'), coerce: clean },
+    make_model: { header: H.make, coerce: clean },
+    colour: { header: H.colour, coerce: clean },
+    ord_date: { header: H.ord, coerce: toDateText },
+    status: { header: H.status, coerce: clean },
+    age_years: { header: starts('Age', 'age'), coerce: toAge },
+    mileage: { header: eq('Mileage', 'mileage'), coerce: cleanNum },
+    vep_install: { header: H.vep, coerce: toDateText },
+    date_out: { header: H.dateOut, coerce: toDateText },
+    sales: { header: eq('Sales', 'sales'), coerce: clean },
+    date_ready_to_return: { header: has('Date to Return', 'to return'), coerce: toDateText },
+    // "Remarks 2" carries the notes; "Remarks 1" the remote count ("2 Remotes").
+    remarks: { header: eq('Remarks 2', 'remarks 2', 'remarks'), join: eq('Remarks 1', 'remarks 1'), coerce: clean },
+    car_park_location: { header: has('Car Park Location', 'car park location'), coerce: clean },
+  },
+};
+
 interface ResolvedColumns {
   plateIdx: number;
   /** -1 = the sheet has no such column: the field loads blank. */
   fieldIdx: Record<string, number>;
+  /** Column of each field's optional `join` column (-1 = none). */
+  joinIdx: Record<string, number>;
   /** Labels of the field columns the sheet does not have. */
   missing: string[];
 }
@@ -207,12 +246,14 @@ function resolveColumns(spec: TabSpec, headerRow: readonly unknown[]): ResolvedC
   }
   const missing: string[] = [];
   const fieldIdx: Record<string, number> = {};
+  const joinIdx: Record<string, number> = {};
   for (const [db, f] of Object.entries(spec.fields)) {
     const idx = f.header === FIRST_COLUMN ? 0 : find(f.header);
     if (idx < 0 && f.header !== FIRST_COLUMN) missing.push(f.header.label);
     fieldIdx[db] = idx;
+    joinIdx[db] = f.join ? find(f.join) : -1;
   }
-  return { plateIdx, fieldIdx, missing };
+  return { plateIdx, fieldIdx, joinIdx, missing };
 }
 
 // Sizes mirror the fc_vehicle_availability DDL.
@@ -255,7 +296,32 @@ export function clampNVarChar(size: number, value: string | null | undefined): s
 }
 
 interface ParsedRow { plate: string; values: Record<string, string | null> }
-interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number; missingColumns: string[] }
+export interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number; missingColumns: string[] }
+
+function fieldValue(r: unknown[], f: FieldSpec, idx: number, join: number): string | null {
+  const main = idx < 0 ? null : f.coerce(r[idx]);
+  const extra = join < 0 ? null : clean(r[join]);
+  if (main && extra) return `${main} / ${extra}`;
+  return main ?? extra;
+}
+
+/** One sheet's rows (header row first) → the tab's rows. */
+function parseTab(spec: TabSpec, raw: unknown[][]): ParsedTab {
+  const { plateIdx, fieldIdx, joinIdx, missing } = resolveColumns(spec, raw[0] ?? []);
+  const rows: ParsedRow[] = [];
+  let skipped = 0;
+  for (const r of raw.slice(1)) { // index 0 = header row
+    const plate = clean(r?.[plateIdx])?.toUpperCase() ?? null;
+    if (!plate || (spec.skipRow && spec.skipRow(r, clean(r?.[0])))) {
+      skipped++;
+      continue;
+    }
+    const values: Record<string, string | null> = {};
+    for (const [db, f] of Object.entries(spec.fields)) values[db] = fieldValue(r, f, fieldIdx[db], joinIdx[db]);
+    rows.push({ plate, values });
+  }
+  return { spec, rows, skipped, missingColumns: missing };
+}
 
 export async function parseWorkbook(buffer: Buffer): Promise<ParsedTab[]> {
   // Dates as Excel serials: the coercers below (toDateText/toDateTimeText)
@@ -268,22 +334,25 @@ export async function parseWorkbook(buffer: Buffer): Promise<ParsedTab[]> {
         `Sheet "${spec.sheet}" not found. Sheets in file: ${wb.sheetNames.map((n) => `"${n}"`).join(', ')}`,
       );
     }
-    const raw: unknown[][] = ws.rows;
-    const { plateIdx, fieldIdx, missing } = resolveColumns(spec, raw[0] ?? []);
-    const rows: ParsedRow[] = [];
-    let skipped = 0;
-    for (const r of raw.slice(1)) { // index 0 = header row
-      const plate = clean(r?.[plateIdx])?.toUpperCase() ?? null;
-      if (!plate || (spec.skipRow && spec.skipRow(r, clean(r?.[0])))) {
-        skipped++;
-        continue;
-      }
-      const values: Record<string, string | null> = {};
-      for (const [db, f] of Object.entries(spec.fields)) values[db] = fieldIdx[db] < 0 ? null : f.coerce(r[fieldIdx[db]]);
-      rows.push({ plate, values });
-    }
-    return { spec, rows, skipped, missingColumns: missing };
+    return parseTab(spec, ws.rows);
   });
+}
+
+/**
+ * The Replacement Pool workbook's "Closed Rental List" tab, or null when the
+ * workbook has no such tab (the Close Rental list is then left as it is).
+ */
+export async function parseClosedRentalList(buffer: Buffer): Promise<ParsedTab | null> {
+  const wb = await readWorkbook(buffer, { dates: 'serial' });
+  const ws = wb.sheets.get(CLOSED_RENTAL_TAB.sheet);
+  return ws ? parseTab(CLOSED_RENTAL_TAB, ws.rows) : null;
+}
+
+/** The preview line for a tab: full replace, plus any column the sheet lacks. */
+export function tabPreviewDetail(p: ParsedTab): string {
+  return p.missingColumns.length > 0
+    ? `Full replace — existing rows in this tab are removed first. Not in the sheet, left blank: ${p.missingColumns.join(', ')}`
+    : 'Full replace — existing rows in this tab are removed first';
 }
 
 export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<FixedUploadPreview> {
@@ -294,9 +363,7 @@ export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<
       name: `${p.spec.sourceTab} ("${p.spec.sheet}")`,
       rows: p.rows.length,
       skipped: p.skipped,
-      detail: p.missingColumns.length > 0
-        ? `Full replace — existing rows in this tab are removed first. Not in the sheet, left blank: ${p.missingColumns.join(', ')}`
-        : 'Full replace — existing rows in this tab are removed first',
+      detail: tabPreviewDetail(p),
     })),
     totalRows: parsed.reduce((n, p) => n + p.rows.length, 0),
     sample: {
@@ -317,7 +384,14 @@ export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<
 
 export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<FixedUploadCommitResult> {
   const [parsed, pool] = await Promise.all([parseWorkbook(buffer), getPool()]);
+  return loadAvailabilityTabs(pool, parsed);
+}
 
+/** Full replace of each parsed tab in fc_vehicle_availability (DELETE by source_tab, then INSERT). */
+export async function loadAvailabilityTabs(
+  pool: Awaited<ReturnType<typeof getPool>>,
+  parsed: readonly ParsedTab[],
+): Promise<FixedUploadCommitResult> {
   const results: FixedUploadCommitResult['results'] = [];
   const errors: string[] = [];
 

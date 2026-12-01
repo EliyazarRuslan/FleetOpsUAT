@@ -12,6 +12,10 @@
  * assignments made in the app survive a re-upload. Rows absent from the sheet
  * are kept (no delete).
  *
+ * The same workbook's "Closed Rental List" tab fully replaces the app's Close
+ * Rental list (fc_vehicle_availability, source_tab CLOSE_RENTAL). A workbook
+ * without that tab, or with no vehicles on it, leaves the list as it is.
+ *
  * Stateless: preview and commit both re-parse the uploaded buffer.
  */
 
@@ -19,6 +23,13 @@ import { randomBytes } from 'node:crypto';
 import { readWorkbook, writeWorkbook } from '@/lib/spreadsheet';
 import { getPool, sql } from '@/lib/db';
 import type { FixedUploadPreview, FixedUploadCommitResult } from './fixedUploadTypes';
+import {
+  CLOSED_RENTAL_TAB,
+  loadAvailabilityTabs,
+  parseClosedRentalList,
+  tabPreviewDetail,
+  type ParsedTab,
+} from './vehicleAvailabilityUploadImport';
 
 const SHEET = 'Replacement Pool';
 const HEADER_SCAN_LIMIT = 10;
@@ -190,8 +201,16 @@ const DATE_COLS = new Set(['ord', 'date_out', 'date_ready_to_return', 'reservati
 // mileage is INT in the table — coerce separately.
 const INT_COLS = new Set(['mileage']);
 
+/** The Close Rental list rows to load, or why the list is left unchanged. */
+function closedRentalPlan(tab: ParsedTab | null): { load: ParsedTab | null; note: string } {
+  if (!tab) return { load: null, note: `No "${CLOSED_RENTAL_TAB.sheet}" sheet — Close Rental list left unchanged` };
+  if (tab.rows.length === 0) return { load: null, note: 'No vehicles on the sheet — Close Rental list left unchanged' };
+  return { load: tab, note: tabPreviewDetail(tab) };
+}
+
 export async function previewReplacementPoolUpload(buffer: Buffer): Promise<FixedUploadPreview> {
-  const [{ rows, skipped }, pool] = await Promise.all([parseWorkbook(buffer), getPool()]);
+  const [{ rows, skipped }, closed, pool] = await Promise.all([parseWorkbook(buffer), parseClosedRentalList(buffer), getPool()]);
+  const closedPlan = closedRentalPlan(closed);
   const existing = await pool.request().query('SELECT vehicle FROM fc_replacement_pool');
   const existingPlates = new Set(
     (existing.recordset as Array<{ vehicle: string | null }>).map((r) =>
@@ -207,6 +226,12 @@ export async function previewReplacementPoolUpload(buffer: Buffer): Promise<Fixe
         rows: rows.length,
         skipped,
         detail: 'Upsert by vehicle — assignments (replacement for) are preserved',
+      },
+      {
+        name: `CLOSE_RENTAL ("${CLOSED_RENTAL_TAB.sheet}")`,
+        rows: closed?.rows.length ?? 0,
+        skipped: closed?.skipped ?? 0,
+        detail: closedPlan.note,
       },
     ],
     totalRows: rows.length,
@@ -228,7 +253,11 @@ export async function previewReplacementPoolUpload(buffer: Buffer): Promise<Fixe
 }
 
 export async function commitReplacementPoolUpload(buffer: Buffer): Promise<FixedUploadCommitResult> {
-  const [{ rows, skipped, mappedCols }, pool] = await Promise.all([parseWorkbook(buffer), getPool()]);
+  const [{ rows, skipped, mappedCols }, closed, pool] = await Promise.all([
+    parseWorkbook(buffer),
+    parseClosedRentalList(buffer),
+    getPool(),
+  ]);
 
   let created = 0;
   let updated = 0;
@@ -275,12 +304,18 @@ export async function commitReplacementPoolUpload(buffer: Buffer): Promise<Fixed
     }
   }
 
+  const closedPlan = closedRentalPlan(closed);
+  const closedLoad = closedPlan.load
+    ? await loadAvailabilityTabs(pool, [closedPlan.load])
+    : { results: [{ label: closedPlan.note, value: 0, tone: 'warning' as const }], errors: [] };
+
   return {
     results: [
       { label: 'created', value: created, tone: 'success' },
       { label: 'updated', value: updated, tone: 'info' },
       { label: 'skipped rows', value: skipped, tone: skipped > 0 ? 'warning' : 'neutral' },
+      ...closedLoad.results,
     ],
-    errors,
+    errors: [...errors, ...closedLoad.errors],
   };
 }
