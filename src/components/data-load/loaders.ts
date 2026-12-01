@@ -43,15 +43,15 @@ export const LOADERS: readonly LoaderSpec[] = [
   {
     key: 'replacement-pool',
     name: 'Replacement pool',
-    loads: 'The replacement pool. Pool vehicles are updated from the sheet and new plates added; live assignments and vehicles missing from the sheet stay as they are.',
+    loads: 'The replacement pool and the Close Rental list. Pool vehicles are updated from the sheet and new plates added; live assignments and vehicles missing from the sheet stay as they are. The "Closed Rental List" sheet fully replaces the Close Rental list.',
     steps: [
       'Upload the "Replacement Pool Vehicle Availability List" workbook.',
       'Check the sheet row counts and sample rows.',
       'Import, then review the added and updated counts.',
     ],
     template: { href: '/api/replacements/upload/template' },
-    sheets: ['Replacement Pool'],
-    sheetNote: 'Columns are matched by header name, so their order can change.',
+    sheets: ['Replacement Pool', 'Closed Rental List'],
+    sheetNote: 'Columns are matched by header name, so their order can change. Without a "Closed Rental List" sheet, or with no vehicles on it, the Close Rental list is left as it is.',
   },
   {
     key: 'vehicle-availability',
