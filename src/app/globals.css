@@ -1201,6 +1201,39 @@ body {
 }
 
 :root {
+  /* In-app User Guide (/guide) */
+  --guide-mark-bg: var(--color-primary);
+  --guide-mark-ring: var(--color-primary-100);
+  --guide-hero-bg: var(--color-charcoal);
+  --guide-rail: var(--color-primary);
+  /* Text on the charcoal hero: the sidebar pair never flips with the theme. */
+  --guide-hero-fg: var(--color-sidebar-fg);
+  --guide-hero-muted: var(--color-sidebar-muted);
+  --guide-hero-line: var(--color-gb-dark-3);
+  --guide-hero-grid: color-mix(in srgb, var(--color-sidebar-fg) 5%, transparent);
+  /* Screenshot frames: browser chrome bar and phone bezel. */
+  --guide-frame-bar: var(--color-neutral-50);
+  --guide-frame-edge: var(--color-warm-border);
+  --guide-frame-dot: color-mix(in srgb, var(--color-ink) 18%, transparent);
+  --guide-device: var(--color-charcoal);
+  --guide-placeholder-stripe: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  /* Numbered markers over screenshots. */
+  --guide-marker-fg: var(--color-on-primary);
+  --guide-marker-halo: color-mix(in srgb, var(--color-primary) 38%, transparent);
+  --guide-marker-edge: var(--color-surface-raised);
+  --guide-step-active: var(--color-primary-50);
+}
+
+@media screen {
+  :root[data-mode="dark"] {
+    --guide-mark-ring: var(--color-charcoal-light);
+    --guide-hero-bg: var(--color-charcoal-dark);
+    --guide-device: var(--color-charcoal-dark);
+    --guide-marker-edge: var(--color-charcoal);
+  }
+}
+
+:root {
   --mobile-hairline: var(--color-warm-border);
   --mobile-control-border: var(--color-neutral-300);
   --mobile-control-height: 3rem;               /* 48px — primary buttons and inputs */
