@@ -8,12 +8,13 @@ import Dialog from '@/components/ui/Dialog';
 import EmptyState from '@/components/ui/EmptyState';
 import HoldToConfirmButton from '@/components/ui/HoldToConfirmButton';
 import Input from '@/components/ui/Input';
+import StatusBadge from '@/components/ui/StatusBadge';
 import CustomerAccountField, { type CustomerAccount } from './CustomerAccountField';
 import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
 import MasterRateDocuments, { masterRateDocumentError, uploadMasterRateDocument } from './MasterRateDocuments';
 import { CHAUFFEUR_RATE_FIELDS, cleanRateFieldInput, RATE_FIELDS, type AdditionalCharge, type RateSet } from '@/lib/limousineRates';
 import { MALAYSIA_DESTINATIONS, MALAYSIA_DESTINATION_LABEL } from '@/lib/limousineTrip';
-import { emptyAccountMasterRateValues, MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRatePeriod, type AccountMasterRateRow, type AccountMasterRateValues } from '@/lib/limousineAccountRates';
+import { creditsRemaining, emptyAccountMasterRateValues, MASTER_CREDITS_MAX, MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRatePeriod, type AccountMasterRateRow, type AccountMasterRateValues } from '@/lib/limousineAccountRates';
 
 interface AccountListResponse { success: boolean; data: CustomerAccount[] }
 type AccountMasterRateSummary = Pick<AccountMasterRatePeriod, 'id' | 'effectiveFrom' | 'effectiveTo' | 'updatedAt'>;
@@ -35,6 +36,53 @@ async function readJson<T>(response: Response): Promise<T> {
   const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
   if (!response.ok || result.success !== true) throw new Error(result.error ?? 'Request failed');
   return result as T;
+}
+
+/** Limousine Credits as typed → whole number, '' → null (none). */
+export function parseCreditsInput(value: string): number | null {
+  const digits = value.replace(/\D/g, '').slice(0, String(MASTER_CREDITS_MAX).length);
+  return digits ? Math.min(Number(digits), MASTER_CREDITS_MAX) : null;
+}
+
+/** The Transfer jobs that claimed this contract's Limousine Credits. */
+export function MasterCreditClaims({ period }: { period: AccountMasterRatePeriod }) {
+  const claims = period.creditClaims ?? [];
+  const used = period.creditsUsed ?? 0;
+  const held = period.creditsReserved ?? 0;
+  return (
+    <section aria-labelledby={`lj-credit-claims-${period.id}`} className="rounded-lg border border-[var(--color-warm-border)] p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 id={`lj-credit-claims-${period.id}`} className="text-sm font-semibold text-charcoal">Limousine Credits claimed</h4>
+        <p className="text-xs text-neutral-500 tabular-nums">
+          {period.credits == null ? `${used} used · ${held} held · no credits set` : `${used} of ${period.credits} used · ${held} held · ${creditsRemaining(period)} left`}
+        </p>
+      </div>
+      {claims.length ? (
+        <table className="mt-2 w-full border-collapse text-sm">
+          <thead><tr className="text-left">
+            <th scope="col" className="label-th border-b border-[var(--color-warm-border)] py-1.5 pr-3">Job</th>
+            <th scope="col" className="label-th border-b border-[var(--color-warm-border)] py-1.5 pr-3">Pickup date</th>
+            <th scope="col" className="label-th border-b border-[var(--color-warm-border)] py-1.5 pr-3">Claimed</th>
+            <th scope="col" className="label-th border-b border-[var(--color-warm-border)] py-1.5">Credit</th>
+          </tr></thead>
+          <tbody>{claims.map((claim) => (
+            <tr key={claim.bookingId}>
+              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 font-semibold text-charcoal">{claim.jobCode ? `#${claim.jobCode}` : 'Job deleted'}</td>
+              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{claim.pickupDate ?? '—'}</td>
+              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{claim.claimedAt.slice(0, 10)}</td>
+              <td className="border-b border-[var(--color-warm-border)] py-1.5">
+                {claim.state === 'USED'
+                  ? <StatusBadge status={claim.cancelled ? 'Used — cancelled' : 'Used'} tone="success" size="sm" />
+                  : claim.state === 'REFUNDED'
+                    ? <StatusBadge status="Refunded — cancelled" tone="neutral" size="sm" />
+                    : <StatusBadge status="Held until completed or outsourced" tone="warning" size="sm" />}
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <p className="mt-2 text-sm text-neutral-500">No jobs have claimed a credit yet.</p>}
+    </section>
+  );
 }
 
 export const TABLE_INPUT_CLASS = '[&_input]:!rounded-none [&_input]:!border-0 [&_input]:bg-black [&_input]:text-white [&_input]:placeholder:text-white/60';
@@ -173,6 +221,7 @@ function MasterRateEditor({
       body: JSON.stringify({
         effectiveFrom: period.effectiveFrom,
         effectiveTo: period.effectiveTo,
+        credits: period.credits ?? null,
         rates: {
           standard: period.standard,
           peak: period.peak,
@@ -336,6 +385,7 @@ function MasterRateEditor({
             </div>
           </FollowGeneralSection>
         </>}
+      <MasterCreditClaims period={period} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1"><MasterRateDocuments accountId={accountId} periodId={period.id} /></div>
         <div className="flex flex-col items-end gap-2">
@@ -360,6 +410,7 @@ function MasterContractDialog({
   const [accountText, setAccountText] = useState('');
   const [effectiveFrom, setEffectiveFrom] = useState(singaporeDate);
   const [effectiveTo, setEffectiveTo] = useState('');
+  const [credits, setCredits] = useState<number | null>(null);
   const [rates, setRates] = useState<AccountMasterRateValues>(emptyAccountMasterRateValues);
   const vehicles = useQuery<VehicleTypeResponse>({
     queryKey: ['limousine-options', 'VEHICLE_TYPE'],
@@ -372,7 +423,7 @@ function MasterContractDialog({
       const created = await readJson<PeriodResponse>(await fetch(`/api/limousine/accounts/${encodeURIComponent(selectedAccount.id)}/master-rates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ effectiveFrom, effectiveTo, rates }),
+        body: JSON.stringify({ effectiveFrom, effectiveTo, rates, credits }),
       }));
       // The contract exists now — a failed attachment must not block or duplicate it,
       // so failures are reported for the user to retry from the editor.
@@ -458,6 +509,8 @@ function MasterContractDialog({
           </div>
           <Input label="Active from" required type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} />
           <Input label="Active until" required type="date" min={effectiveFrom} value={effectiveTo} onChange={(event) => setEffectiveTo(event.target.value)} />
+          <Input label="Limousine Credits" inputMode="numeric" placeholder="0" value={credits === null ? '' : String(credits)}
+            onChange={(event) => setCredits(parseCreditsInput(event.target.value))} />
           <div className="sm:col-span-2">
             <label htmlFor="lj-new-master-contract-files" className="label-th">Contract documents</label>
             <input id="lj-new-master-contract-files" type="file" multiple accept={MASTER_RATE_DOCUMENT_ACCEPT}
@@ -568,7 +621,7 @@ export default function AccountMasterRatesTab() {
         : accounts.isError ? <EmptyState bare tone="error" title="Could not load Master contracts" description={accounts.error.message} />
         : accounts.data?.data.length ? (
           <section className="limousine-rates card space-y-4 p-4" aria-label="Existing Master contracts">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor="account-master-rate-account" className="label-th">Account</label>
                 <select id="account-master-rate-account" className="dashboard-control mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
@@ -587,6 +640,18 @@ export default function AccountMasterRatesTab() {
                       <option key={period.id} value={period.id}>{period.effectiveFrom} – {period.effectiveTo ?? 'Ongoing'}</option>
                     ))}
                   </select>
+                </div>
+              )}
+              {selectedAccount && editorPeriod && (
+                <div>
+                  <label htmlFor="account-master-rate-credits" className="label-th">Limousine Credits</label>
+                  <input id="account-master-rate-credits" inputMode="numeric" placeholder="0" aria-describedby="account-master-rate-credits-note"
+                    className="dashboard-control mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm tabular-nums text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+                    value={editorPeriod.credits == null ? '' : String(editorPeriod.credits)}
+                    onChange={(event) => setPeriodDraft({ ...editorPeriod, credits: parseCreditsInput(event.target.value) })} />
+                  <p id="account-master-rate-credits-note" className="mt-1 text-xs text-neutral-500 tabular-nums">
+                    {editorPeriod.creditsUsed ?? 0} used · {editorPeriod.creditsReserved ?? 0} held · {creditsRemaining(editorPeriod)} left. Saved with the Master contract.
+                  </p>
                 </div>
               )}
             </div>

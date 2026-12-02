@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { accountMasterRateValuesSchema } from '@/lib/limousineAccountRates';
+import { accountMasterRateValuesSchema, masterCreditsSchema } from '@/lib/limousineAccountRates';
 import { requireModuleAction } from '@/server/accessControl';
 import { isMissingTable, LIMOUSINE_WRITE_ROLES } from '@/server/limousineOptions';
 import { logActionAudit } from '@/server/audit';
 import { readAccountMasterRateValues, replaceAccountMasterRateValues } from '@/server/limousineAccountMasterRates';
+import { readMasterCreditSummary, setMasterCredits } from '@/server/limousineMasterCredits';
 
 type RouteContext = { params: Promise<{ accountId: string }> };
 const accountIdSchema = z.string().uuid();
@@ -15,6 +16,7 @@ const periodSchema = z.object({
   effectiveFrom: dateSchema,
   effectiveTo: dateSchema.nullable().optional(),
   rates: accountMasterRateValuesSchema.optional(),
+  credits: masterCreditsSchema.optional(),
 }).refine((value) => !value.effectiveTo || value.effectiveTo >= value.effectiveFrom, {
   message: 'Effective until must be on or after effective from',
 });
@@ -70,7 +72,11 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       const period = result.recordset[0];
       return NextResponse.json({
         success: true,
-        data: period ? { ...toWire(period), ...await readAccountMasterRateValues(pool.request(), period.id) } : null,
+        data: period ? {
+          ...toWire(period),
+          ...await readAccountMasterRateValues(pool.request(), period.id),
+          ...await readMasterCreditSummary(pool, period.id),
+        } : null,
       });
     }
     const result = await query.query<PeriodRow>(`
@@ -92,7 +98,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (!accountIdSchema.safeParse(accountId).success) return NextResponse.json({ success: false, error: 'Invalid account id' }, { status: 400 });
     const parsed = periodSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message || 'Invalid effective period' }, { status: 400 });
-    const { effectiveFrom, effectiveTo = null, rates } = parsed.data;
+    const { effectiveFrom, effectiveTo = null, rates, credits = null } = parsed.data;
     const pool = await getPool();
     const tx = new sql.Transaction(pool);
     await tx.begin();
@@ -138,11 +144,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           VALUES (@account_id, @effective_from, @effective_to, @updated_by)
         `);
       if (rates) await replaceAccountMasterRateValues(tx, inserted.recordset[0].id, rates);
+      const creditsError = await setMasterCredits(tx, inserted.recordset[0].id, credits);
+      if (creditsError) {
+        await tx.rollback();
+        return NextResponse.json({ success: false, error: creditsError }, { status: 409 });
+      }
       await tx.commit();
       const period = toWire(inserted.recordset[0]);
       logActionAudit(user, {
         action: 'CREATE', module: 'limousine', recordTable: 'fc_limousine_account_master_rates', recordId: period.id,
-        newValue: rates ? JSON.stringify({ effectiveFrom, effectiveTo, rates }) : undefined,
+        newValue: rates || credits !== null ? JSON.stringify({ effectiveFrom, effectiveTo, rates, credits }) : undefined,
         summary: `Created a Master contract period for account ${accountId} (${effectiveFrom} to ${effectiveTo ?? 'ongoing'})`,
       }).catch((error) => console.error('[limousine account master rates POST] audit failed:', error));
       return NextResponse.json({ success: true, data: period }, { status: 201 });

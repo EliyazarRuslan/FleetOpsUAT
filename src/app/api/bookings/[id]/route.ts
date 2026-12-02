@@ -306,6 +306,9 @@ export async function DELETE(
             DELETE FROM dbo.fc_limousine_job_subcon_costs WHERE booking_id = @id;
           IF @deleted > 0 AND OBJECT_ID('dbo.fc_limousine_job_documents', 'U') IS NOT NULL
             DELETE FROM dbo.fc_limousine_job_documents WHERE booking_id = @id;
+          -- A deleted job's Limousine credit goes back to its Master contract.
+          IF @deleted > 0 AND OBJECT_ID('dbo.fc_limousine_master_credit_claims', 'U') IS NOT NULL
+            DELETE FROM dbo.fc_limousine_master_credit_claims WHERE booking_id = @id;
           COMMIT TRANSACTION;
           SELECT @deleted AS deleted;
         `);

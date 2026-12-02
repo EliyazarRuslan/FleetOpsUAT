@@ -22,12 +22,48 @@ export interface AccountMasterRateValues {
   additionalCharges: AccountMasterAdditionalCharge[];
 }
 
+/** A Transfer job that claimed one of a Master contract's Limousine Credits. */
+export interface MasterCreditClaim {
+  bookingId: string;
+  jobCode: string | null;
+  /** YYYY-MM-DD, or null when the job is gone. */
+  pickupDate: string | null;
+  claimedAt: string;
+  cancelled: boolean;
+  state: MasterCreditState;
+}
+
+/** HELD: kept for a job not yet done. USED: consumed. REFUNDED: given back to the contract. */
+export type MasterCreditState = 'HELD' | 'USED' | 'REFUNDED';
+
+/** A claim's state from its job. A credit is used once the job is Completed, outsourced
+ *  (farm-out), or cancelled without a refund; a cancelled job may refund it instead. */
+export function masterCreditState(job: { refunded: boolean; completed: boolean; outsourced: boolean; cancelled: boolean }): MasterCreditState {
+  if (job.cancelled) return job.refunded ? 'REFUNDED' : 'USED';
+  return job.completed || job.outsourced ? 'USED' : 'HELD';
+}
+
 export interface AccountMasterRatePeriod extends AccountMasterRateValues {
   id: string;
   effectiveFrom: string;
   effectiveTo: string | null;
   updatedAt: string;
+  /** Prepaid Transfer jobs (null = none). */
+  credits?: number | null;
+  /** Claims whose job is Completed. */
+  creditsUsed?: number;
+  /** Claims whose job is not Completed yet — held, not used. */
+  creditsReserved?: number;
+  creditClaims?: MasterCreditClaim[];
 }
+
+/** Limousine Credits as typed: whole numbers only, '' = none. */
+export const MASTER_CREDITS_MAX = 100_000;
+export const masterCreditsSchema = z.number().int().min(0).max(MASTER_CREDITS_MAX).nullable();
+
+/** Credits a new job can still claim: neither used nor held for a job (0 when it carries none). */
+export const creditsRemaining = (period: Pick<AccountMasterRatePeriod, 'credits' | 'creditsUsed' | 'creditsReserved'> | null | undefined) =>
+  Math.max(0, (period?.credits ?? 0) - (period?.creditsUsed ?? 0) - (period?.creditsReserved ?? 0));
 
 const money = z.string().refine((value) => value === '' || CHARGE_AMOUNT_RE.test(value));
 const wholeHours = z.string().refine((value) => value === '' || RATE_HOURS_RE.test(value));

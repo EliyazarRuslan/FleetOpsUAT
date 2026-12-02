@@ -257,7 +257,11 @@ export default function LimousinePage() {
   const newJobItems = job.items ?? noAdditionalItems;
   const draftNewJob = buildNewJob(newJobAccount, newJobRoute, newJobItems, editingJob ? editInitial?.extras : undefined);
   const newJobFarmOut = newJobAccount.assignmentType === 'FARM_OUT';
-  const newJobCosts = useNewJobCosts(draftNewJob.ok ? draftNewJob.fare : null, newJobFarmOut ? newJobAccount.subcon?.id || null : null, { compareSubcons: newJobFarmOut });
+  // New Transfer job only: pay its base fare with one of the Master contract's Limousine credits.
+  const [claimCredit, setClaimCredit] = useState(false);
+  const creditClaimable = !editingJob && newJobRoute.serviceType === 'Transfer';
+  const newJobCosts = useNewJobCosts(draftNewJob.ok ? draftNewJob.fare : null, newJobFarmOut ? newJobAccount.subcon?.id || null : null, { compareSubcons: newJobFarmOut, claimCredit: claimCredit && creditClaimable });
+  const claimingCredit = claimCredit && creditClaimable && newJobCosts.masterContractApplies && newJobCosts.creditsLeft > 0;
   // A Master contract's rates are final: a discount typed earlier is not saved with the job.
   const newJob = newJobCosts.masterContractApplies && newJobItems.discountPercent
     ? buildNewJob(newJobAccount, newJobRoute, { ...newJobItems, discountPercent: 0 }, editingJob ? editInitial?.extras : undefined)
@@ -266,7 +270,7 @@ export default function LimousinePage() {
   const createNewJob = useMutation({
     mutationFn: async () => {
       if (!newJob.ok) throw new Error(newJob.errors[0]);
-      const response = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newJob.body) });
+      const response = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(claimingCredit ? { ...newJob.body, claimMasterCredit: true } : newJob.body) });
       const created = await response.json().catch(() => ({})) as { success?: boolean; error?: string; data?: { id: string; jobCode: string | null } };
       if (!response.ok || !created.data) throw new Error(created.error || 'Unable to create job');
       const { id, jobCode } = created.data;
@@ -310,6 +314,9 @@ export default function LimousinePage() {
     onSuccess: ({ jobCode, warnings }) => {
       queryClient.invalidateQueries({ queryKey: ['limousine-jobs'] });
       queryClient.invalidateQueries({ queryKey: ['limousine-analytics'] });
+      // A claimed credit changes the contract's balance (New Job and Master Contracts).
+      queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rates-effective'] });
+      queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rate-period'] });
       resetJobForm();
       setJobsMessage(`Job ${jobCode ? `#${jobCode} ` : ''}created${warnings.length ? ` — ${warnings.join('; ')}.` : '.'}`);
       setActiveTab('existing');
@@ -361,7 +368,7 @@ export default function LimousinePage() {
 
   /** Blank Account / Assignment / Route panels (and Pre-Job Charges). */
   function resetJobForm() {
-    setJob(emptyJob); setNewJobAccount(emptyNewJobAccount()); setNewJobRoute(emptyNewJobRoute()); setEditInitial(null); setNewJobFiles([]); setNewJobFormKey((k) => k + 1);
+    setJob(emptyJob); setNewJobAccount(emptyNewJobAccount()); setNewJobRoute(emptyNewJobRoute()); setEditInitial(null); setNewJobFiles([]); setClaimCredit(false); setNewJobFormKey((k) => k + 1);
   }
 
   function stopEditingJob() {
@@ -467,6 +474,21 @@ export default function LimousinePage() {
             }} />
         )}
         <p id="lj-outside-city-description" className="text-xs text-neutral-500 sm:col-span-4">Outside city area: Woodlands, Jurong Island, Shipyards, Tuas, Airbase and Naval Base.</p>
+        {creditClaimable && newJobCosts.masterContractApplies && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-warm-border)] pt-3 sm:col-span-4">
+            <button type="button" role="switch" aria-checked={claimingCredit} aria-labelledby="lj-claim-credit-label" aria-describedby="lj-claim-credit-note"
+              disabled={newJobCosts.creditsLeft <= 0} onClick={() => setClaimCredit((v) => !v)}
+              className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${claimingCredit ? 'border-[var(--color-primary)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
+              <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${claimingCredit ? 'translate-x-5' : 'translate-x-0.5'}`} />
+            </button>
+            <span id="lj-claim-credit-label" className="text-sm font-semibold text-charcoal">Claim from Limousine credit</span>
+            <span id="lj-claim-credit-note" className="text-xs text-neutral-500">
+              {newJobCosts.creditsLeft > 0
+                ? `${newJobCosts.creditsLeft} credit${newJobCosts.creditsLeft === 1 ? '' : 's'} left on the Master contract${claimingCredit ? (newJobFarmOut ? ' — the base fare is waived; a farm-out job uses the credit now' : ' — the base fare is waived; the credit is held now and used when the job is completed') : ''}.`
+                : 'No Limousine credits left on the Master contract.'}
+            </span>
+          </div>
+        )}
       </section>
     );
   }

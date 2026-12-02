@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { accountMasterRateValuesSchema } from '@/lib/limousineAccountRates';
+import { accountMasterRateValuesSchema, masterCreditsSchema } from '@/lib/limousineAccountRates';
 import { requireModuleAction } from '@/server/accessControl';
 import { isMissingTable, LIMOUSINE_WRITE_ROLES } from '@/server/limousineOptions';
 import { logActionAudit } from '@/server/audit';
 import { readAccountMasterRateValues, replaceAccountMasterRateValues } from '@/server/limousineAccountMasterRates';
+import { readMasterCreditSummary, setMasterCredits } from '@/server/limousineMasterCredits';
 
 type RouteContext = { params: Promise<{ accountId: string; periodId: string }> };
 const idSchema = z.string().uuid();
@@ -21,6 +22,7 @@ const updateSchema = z.object({
   effectiveFrom: dateSchema,
   effectiveTo: dateSchema.nullable(),
   rates: accountMasterRateValuesSchema,
+  credits: masterCreditsSchema.optional(),
 }).refine((value) => !value.effectiveTo || value.effectiveTo >= value.effectiveFrom, {
   message: 'Effective until must be on or after effective from',
 });
@@ -69,7 +71,11 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     if (!row) return NextResponse.json({ success: false, error: 'Master contract period not found' }, { status: 404 });
     return NextResponse.json({
       success: true,
-      data: { ...toWire(row), ...await readAccountMasterRateValues(pool.request(), periodId) },
+      data: {
+        ...toWire(row),
+        ...await readAccountMasterRateValues(pool.request(), periodId),
+        ...await readMasterCreditSummary(pool, periodId),
+      },
     });
   } catch (error) {
     return fail(error, 'load');
@@ -85,7 +91,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     }
     const parsed = updateSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message || 'Invalid Master contract rates' }, { status: 400 });
-    const { effectiveFrom, effectiveTo, rates } = parsed.data;
+    const { effectiveFrom, effectiveTo, rates, credits } = parsed.data;
     const pool = await getPool();
     const tx = new sql.Transaction(pool);
     await tx.begin();
@@ -134,10 +140,18 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
         return NextResponse.json({ success: false, error: 'Master contract period not found' }, { status: 404 });
       }
       await replaceAccountMasterRateValues(tx, periodId, rates);
+      // Omitted = unchanged (older clients don't send credits).
+      if (credits !== undefined) {
+        const creditsError = await setMasterCredits(tx, periodId, credits);
+        if (creditsError) {
+          await tx.rollback();
+          return NextResponse.json({ success: false, error: creditsError }, { status: 409 });
+        }
+      }
       await tx.commit();
       logActionAudit(user, {
         action: 'UPDATE', module: 'limousine', recordTable: 'fc_limousine_account_master_rates', recordId: periodId,
-        newValue: JSON.stringify({ effectiveFrom, effectiveTo, rates }),
+        newValue: JSON.stringify({ effectiveFrom, effectiveTo, rates, credits }),
         summary: `Updated Master contract for account ${accountId} (${effectiveFrom} to ${effectiveTo ?? 'ongoing'})`,
       }).catch((error) => console.error('[limousine account master rates PUT] audit failed:', error));
       return NextResponse.json({ success: true });

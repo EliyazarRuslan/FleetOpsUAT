@@ -9,6 +9,7 @@ import {
   VEHICLE_NAME_MAX, SERVICE_TYPES, formatJobCodeLine, limousineJobIdDatePrefix, jobCodeOf, nextLimousineJobId,
   transferDropoffDate,
 } from '@/lib/limousineTrip';
+import { claimMasterCredit } from '@/server/limousineMasterCredits';
 import { additionalItemsShape, limousineHeaderLines, malaysiaDestinationSchema, malaysiaRuleError, mileageRuleError, mileageShape, optionName, tripStopSchema } from '@/server/limousineJobs';
 
 /** Pre-v2 allowlist for booking writes (was login-only). */
@@ -83,6 +84,8 @@ const createSchema = z.object({
   pickups: z.array(tripStopSchema).min(1).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} pickups`).optional(),
   // Empty for a Disposal (no dropoff location); a Transfer needs at least one.
   dropoffs: z.array(tripStopSchema).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} dropoffs`).optional(),
+  // Limousine Transfer only — claim one credit of the account's Master contract.
+  claimMasterCredit: z.boolean().optional(),
 }).refine(
   (b) => Boolean(b.pickupDate) || Boolean(b.startDate && b.endDate),
   { message: 'Pickup date (or start and end date) is required' },
@@ -103,6 +106,9 @@ const createSchema = z.object({
 ).refine(
   (b) => !b.dropoffTime || b.serviceType !== 'TRANSFER' || !b.pickups || Boolean(b.pickupDate && b.pickupTime),
   { message: 'Transfer dropoff time needs a pickup date and time' },
+).refine(
+  (b) => !b.claimMasterCredit || (b.serviceType === 'TRANSFER' && Boolean(b.pickups && b.pickupDate) && z.string().uuid().safeParse(b.customerCode).success),
+  { message: 'Only a Transfer job for an account can claim a Limousine credit' },
 ).superRefine((b, ctx) => {
   const error = malaysiaRuleError(b) ?? mileageRuleError(b);
   if (error) ctx.addIssue({ code: 'custom', message: error });
@@ -180,6 +186,13 @@ export async function POST(request: NextRequest) {
         jobCode = nextLimousineJobId(datePrefix, issued.recordset.flatMap((r) => jobCodeOf(r.notes) ?? []));
         const inserted = await insertBooking(new sql.Request(tx), composeBookingNotes([formatJobCodeLine(jobCode), ...header], parsed.data.notes));
         bookingId = inserted.recordset[0]?.id;
+        if (parsed.data.claimMasterCredit) {
+          const claimError = await claimMasterCredit(tx, customerCode, pickupDate!, String(bookingId), user.userId);
+          if (claimError) {
+            await tx.rollback();
+            return NextResponse.json({ success: false, error: claimError }, { status: 409 });
+          }
+        }
         await tx.commit();
       } catch (error) {
         await tx.rollback().catch((e) => console.error('[bookings POST] rollback failed:', e));
@@ -192,7 +205,7 @@ export async function POST(request: NextRequest) {
 
     logActionAudit(user, {
       action: 'CREATE', module: 'bookings', recordTable: 'bookings', recordId: String(bookingId),
-      summary: `Created booking for ${assetnum || 'unassigned vehicle'} — ${customerName}`,
+      summary: `Created booking for ${assetnum || 'unassigned vehicle'} — ${customerName}${parsed.data.claimMasterCredit ? ' (claimed a Limousine credit)' : ''}`,
     }).catch((e) => console.error('[bookings POST] audit failed:', e));
 
     // The job code feeds the Limousine New Job's job card.

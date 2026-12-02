@@ -9,6 +9,7 @@ import {
   cancellationCents, CHARGE_AMOUNT_RE, CHARGE_DESCRIPTION_MAX, CHARGE_TYPES, formatSgd, MAX_CHARGE_LINES, totalCents,
 } from '@/lib/limousineCharges';
 import { isMissingTable } from '@/server/limousineOptions';
+import { jobMasterCredit, setMasterCreditRefund } from '@/server/limousineMasterCredits';
 
 /** Pre-v2 allowlist for booking writes (was login-only). */
 const BOOKING_ROLES = ['super_admin', 'branch_manager', 'cce', 'customer_service'] as const;
@@ -29,6 +30,9 @@ const putSchema = z.object({
   // Job cancellation: the % of the charges still billed (0 / 50 / 100); null =
   // not cancelled; omitted = leave as is.
   cancellation: z.union([z.literal(0), z.literal(50), z.literal(100)]).nullable().optional(),
+  // A cancelled job that claimed a Limousine credit: give the credit back (true) or
+  // count it as used (false). Ignored unless the job is cancelled.
+  refundCredit: z.boolean().optional(),
 });
 
 const MISSING_CANCELLATIONS_TABLE = 'Job cancellation is not set up yet — run scripts/add-limousine-job-cancellations-table.ts';
@@ -60,7 +64,10 @@ export async function GET(
     } catch (error) {
       if (!isMissingTable(error)) throw error;
     }
-    return NextResponse.json({ success: true, data: { lines, cancellation, savedAt: result.recordset[0]?.created_at ?? null } });
+    // A Transfer that claimed a Limousine credit is priced with its base fare waived
+    // (unless the job was cancelled and the credit refunded).
+    const credit = await jobMasterCredit(pool, id);
+    return NextResponse.json({ success: true, data: { lines, cancellation, credit, savedAt: result.recordset[0]?.created_at ?? null } });
   } catch (error) {
     if (isMissingTable(error)) return NextResponse.json({ success: false, error: MISSING_CHARGES_TABLE }, { status: 503 });
     console.error('[booking charges GET] failed:', error);
@@ -81,7 +88,7 @@ export async function PUT(
 
     const parsed = putSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message || 'Invalid charges' }, { status: 400 });
-    const { lines, cancellation } = parsed.data;
+    const { lines, cancellation, refundCredit } = parsed.data;
 
     const pool = await getPool();
     const job = await pool.request()
@@ -123,6 +130,14 @@ export async function PUT(
             throw isMissingTable(error) ? Object.assign(new Error(MISSING_CANCELLATIONS_TABLE), { cancellationsMissing: true }) : error;
           });
         }
+        // No longer cancelled → the job keeps its credit; cancelled → as chosen.
+        const refundError = cancellation === null
+          ? await setMasterCreditRefund(tx, id, false)
+          : refundCredit !== undefined ? await setMasterCreditRefund(tx, id, refundCredit) : null;
+        if (refundError) {
+          await tx.rollback();
+          return NextResponse.json({ success: false, error: refundError }, { status: 409 });
+        }
       }
       await tx.commit();
     } catch (error) {
@@ -137,7 +152,8 @@ export async function PUT(
     logActionAudit(user, {
       action: 'UPDATE', module: 'bookings', recordTable: 'fc_limousine_job_charges', recordId: String(id),
       summary: `Set ${lines.length} charge line(s) on limousine job ${code ? `#${code}` : id} — total ${formatSgd(totalCents(lines))}`
-        + (cancellation !== undefined && cancellation !== null ? ` — job cancelled, ${cancellation}% charged (${formatSgd(cancellationCents(totalCents(lines), cancellation))})` : ''),
+        + (cancellation !== undefined && cancellation !== null ? ` — job cancelled, ${cancellation}% charged (${formatSgd(cancellationCents(totalCents(lines), cancellation))})` : '')
+        + (cancellation !== undefined && cancellation !== null && refundCredit !== undefined ? ` — Limousine credit ${refundCredit ? 'refunded' : 'used'}` : ''),
     }).catch((e) => console.error('[booking charges PUT] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { lines, cancellation: cancellation ?? null } });

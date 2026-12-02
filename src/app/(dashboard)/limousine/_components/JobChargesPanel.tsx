@@ -14,7 +14,7 @@ import {
 import {
   CALCULATED_CHARGE_TYPES, centsToAmount,
   type FareInput, type FareLine, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
-  type AdditionalCharge, calculateChauffeurFare, type ChauffeurRates, ADDITIONAL_CHARGE_CODES,
+  type AdditionalCharge, calculateChauffeurFare, type ChauffeurRates, ADDITIONAL_CHARGE_CODES, waiveBaseFare,
 } from '@/lib/limousineRates';
 import { mergeAccountMasterAdditionalCharges, mergeAccountMasterChauffeurRates, type AccountMasterRatePeriod } from '@/lib/limousineAccountRates';
 import { priceLimousineFare } from '@/lib/limousinePricing';
@@ -23,7 +23,7 @@ import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
 import { GENERAL_RATES_QUERY_KEY } from './GeneralRatesPanel';
 
 interface ChargeDraft extends ChargeLine { key: string }
-interface ChargesResponse { success: boolean; data: { lines: ChargeLine[]; cancellation: CancellationPercent | null } }
+interface ChargesResponse { success: boolean; data: { lines: ChargeLine[]; cancellation: CancellationPercent | null; credit?: { refunded: boolean } | null } }
 
 const CHARGE_TYPE_OPTIONS = CHARGE_TYPES.map((t) => ({ value: t, label: CHARGE_TYPE_LABEL[t] }));
 /** A hand-added line may only take a type the calculation doesn't own (Additional
@@ -43,7 +43,7 @@ export type JobFareFacts = (FareInput & { vehicleType: string; accountId?: strin
 interface RatesResponse { data: { vehicleType: string; values: RateValues }[] }
 interface MasterRatesResponse { success: boolean; data: AccountMasterRatePeriod | null }
 
-/** Job charges panel — opened under an Existing jobs row. The base fare, extra
+/** Job charges panel — opened under an Existing jobs row. The base fare, extra 
  *  locations and midnight surcharge are calculated from the Rates matrix; other
  *  charges (parking, ERP…) are added by hand. Saved with Save charges. */
 /** A chauffeur job's pricing facts: its start → end and the Entering Malaysia Yes/No. */
@@ -96,6 +96,8 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
   const [message, setMessage] = useState('');
   // Job cancellation, as edited: undefined = as saved; null = not cancelled; 0/50/100 = % still charged.
   const [cancelDraft, setCancelDraft] = useState<CancellationPercent | null | undefined>(undefined);
+  // A cancelled job's Limousine credit, as edited: undefined = as saved; true = refund it.
+  const [refundDraft, setRefundDraft] = useState<boolean | undefined>(undefined);
 
   // A Peak Event Period job is priced from the Peak Event rates matrix.
   const rateSet: RateSet = fare?.peakEvent ? 'peak' : 'standard';
@@ -168,8 +170,26 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
   const peakTag = fare?.peakEvent ? ' Peak Event' : '';
   const rateSource = chauffeur ? 'chauffeur rates' : malaysia ? `${fare?.vehicleType ?? ''}${peakTag} and Malaysia Disposal rates` : `${fare?.vehicleType ?? ''}${peakTag} rates`;
 
-  // The job priced from its rates (or why it can't be).
-  const calc: FareResult | null = (() => {
+  const charges = useQuery<ChargesResponse>({
+    queryKey: ['limousine-job-charges', jobId],
+    queryFn: async () => {
+      const res = await fetch(chargesUrl);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || 'Unable to load charges');
+      return json;
+    },
+  });
+  // The job's Limousine credit claim (null = none). Cancelled, it may be refunded.
+  const credit = charges.data?.data.credit ?? null;
+  const savedCancellation = charges.data?.data.cancellation ?? null;
+  const cancellation = cancelDraft === undefined ? savedCancellation : cancelDraft;
+  const savedRefund = savedCancellation !== null && Boolean(credit?.refunded);
+  const refund = cancellation !== null && (refundDraft ?? savedRefund);
+  const creditWaivesFare = Boolean(credit) && !refund;
+
+  // The job priced from its rates (or why it can't be). A Transfer that claimed a
+  // Limousine credit has its base fare waived — unless the credit was refunded.
+  const priced: FareResult | null = (() => {
     // A Chauffeur job: hourly bands from Rates → Chauffeur (+ Entering Malaysia).
     if (chauffeur) {
       if (masterRates.isError) return { ok: false, error: masterRates.error.message };
@@ -196,16 +216,7 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
       malaysia: generalRates.data?.data.malaysia, additional: additional.data?.data,
     });
   })();
-
-  const charges = useQuery<ChargesResponse>({
-    queryKey: ['limousine-job-charges', jobId],
-    queryFn: async () => {
-      const res = await fetch(chargesUrl);
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Unable to load charges');
-      return json;
-    },
-  });
+  const calc: FareResult | null = priced && creditWaivesFare && !chauffeur ? waiveBaseFare(priced) : priced;
 
   // Until edited: the saved lines; with none saved yet, the calculated fare
   // (unsaved — Save charges stores it); failing that, one empty line.
@@ -213,10 +224,9 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
   const showingCalculated = !draft && !saved?.length && calc?.ok === true;
   const lines: ChargeDraft[] = draft
     ?? (saved?.length ? saved.map((l) => ({ ...newDraft(), ...l })) : calc?.ok ? toDrafts(calc.lines) : [newDraft()]);
-  const savedCancellation = charges.data?.data.cancellation ?? null;
-  const cancellation = cancelDraft === undefined ? savedCancellation : cancelDraft;
   const cancellationChanged = cancelDraft !== undefined && cancelDraft !== savedCancellation;
-  const dirty = draft !== null || showingCalculated || cancellationChanged;
+  const refundChanged = Boolean(credit) && refund !== savedRefund;
+  const dirty = draft !== null || showingCalculated || cancellationChanged || refundChanged;
   // Saved charges priced differently from today's calculation (job edited since,
   // or saved under an older rule, e.g. Disposal hours from times only).
   const stale = Boolean(!draft && saved?.length && calc?.ok && !matchesCalculation(saved, calc.lines));
@@ -245,15 +255,21 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
     mutationFn: async () => {
       const res = await fetch(chargesUrl, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lines: filled.map(({ chargeType, description, amount }) => ({ chargeType, description: description.trim(), amount: amount.trim() })), cancellation }),
+        body: JSON.stringify({ lines: filled.map(({ chargeType, description, amount }) => ({ chargeType, description: description.trim(), amount: amount.trim() })), cancellation, ...(credit && cancellation !== null ? { refundCredit: refund } : {}) }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || 'Unable to save charges');
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['limousine-job-charges', jobId] });
+      if (credit) {
+        // A refund changes the Master contract's credit balance.
+        await queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rates-effective'] });
+        await queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rate-period'] });
+      }
       setDraft(null);
       setCancelDraft(undefined);
+      setRefundDraft(undefined);
       setMessage('Charges saved.');
     },
   });
@@ -286,6 +302,24 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
           </div>
         )}
         {cancellation !== null && <span className="text-xs text-neutral-500">of the charges below is billed</span>}
+        {credit && cancellation !== null && (
+          <div className="flex w-full flex-wrap items-center gap-3 border-t border-[var(--color-warm-border)] pt-2">
+            <span id="lj-refund-credit-label" className="text-sm font-semibold text-charcoal">Refund Limousine credit</span>
+            <div role="radiogroup" aria-labelledby="lj-refund-credit-label" className="inline-flex h-8 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+              {[true, false].map((opt, i) => (
+                <button key={String(opt)} type="button" role="radio" aria-checked={refund === opt} onClick={() => { setRefundDraft(opt); setMessage(''); }}
+                  className={`interactive inline-flex items-center px-3 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${refund === opt ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
+                  {opt ? 'Yes' : 'No'}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-neutral-500">
+              {refund
+                ? 'The credit goes back to the Master contract; the base fare is billed — Recalculate to add it.'
+                : 'The credit counts as used; the base fare stays waived.'}
+            </span>
+          </div>
+        )}
       </div>
       {/* Every job — Limousine or Chauffeur, Existing or Completed — can Recalculate. */}
       {(fare || chauffeur) && (

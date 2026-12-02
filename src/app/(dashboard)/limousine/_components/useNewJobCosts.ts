@@ -2,10 +2,10 @@
 
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
-  applyDiscount, calculateFare, withAdditionalItems, type AdditionalCharge, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
+  applyDiscount, calculateFare, waiveBaseFare, withAdditionalItems, type AdditionalCharge, type FareResult, type MalaysiaRates, type RateSet, type RateValues,
 } from '@/lib/limousineRates';
 import {
-  mergeAccountMasterAdditionalCharges, mergeAccountMasterMalaysiaRates, mergeAccountMasterVehicleRates, type AccountMasterRatePeriod,
+  creditsRemaining, mergeAccountMasterAdditionalCharges, mergeAccountMasterMalaysiaRates, mergeAccountMasterVehicleRates, type AccountMasterRatePeriod,
 } from '@/lib/limousineAccountRates';
 import { calculateSubconCost } from '@/lib/limousineSubconCost';
 import type { LimousineSubcon, SubconRateValues } from '@/lib/limousineSubconRates';
@@ -34,12 +34,15 @@ export interface SubconQuote { subcon: LimousineSubcon; cost: FareResult | null 
 /** The New Job's price to the customer (Master contract, else General Rates —
  *  the same rules as Edit Charges) and, for a Farm-Out job, what the picked
  *  subcon charges us. With compareSubcons, every subcon is priced too (subconQuotes)
- *  so they can be compared and one picked. null = still loading or nothing to price yet. */
-export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null, { compareSubcons = false } = {}): {
+ *  so they can be compared and one picked. null = still loading or nothing to price yet.
+ *  With claimCredit, a Transfer's base fare is waived (a Limousine credit pays it). */
+export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null, { compareSubcons = false, claimCredit = false } = {}): {
   charges: FareResult | null;
   subconCost: FareResult | null;
   subconQuotes: SubconQuote[] | null;
   masterContractApplies: boolean;
+  /** Limousine credits left on the Master contract covering the pickup date (0 = none). */
+  creditsLeft: number;
 } {
   const rateSet: RateSet = fare?.peakEvent ? 'peak' : 'standard';
   const accountId = fare?.accountId && UUID_RE.test(fare.accountId) ? fare.accountId : undefined;
@@ -86,6 +89,7 @@ export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null,
     })),
   });
 
+  const creditsLeft = accountId ? creditsRemaining(master.data?.data) : 0;
   const charges: FareResult | null = (() => {
     if (!fare) return null;
     if (!fare.vehicleType.trim()) return { ok: false, error: 'Set a Vehicle Type to price the job.' };
@@ -101,7 +105,8 @@ export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null,
       ? withAdditionalItems(base, items, fare.vehicleType, mergeAccountMasterAdditionalCharges(additional.data!.data, contract?.additionalCharges))
       : base;
     // A Master contract's rates are final — no discount on top.
-    return contract ? priced : applyDiscount(priced, items.discountPercent);
+    if (!contract) return applyDiscount(priced, items.discountPercent);
+    return claimCredit && creditsLeft > 0 && fare.serviceType === 'TRANSFER' ? waiveBaseFare(priced) : priced;
   })();
   /** A Master contract is valid for this account on the pickup date (its rates price the job). */
   const masterContractApplies = Boolean(accountId && master.data?.data);
@@ -125,5 +130,5 @@ export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null,
     });
   })();
 
-  return { charges, subconCost, subconQuotes, masterContractApplies };
+  return { charges, subconCost, subconQuotes, masterContractApplies, creditsLeft };
 }

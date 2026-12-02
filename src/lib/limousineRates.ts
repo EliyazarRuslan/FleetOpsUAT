@@ -106,6 +106,17 @@ export function applyDiscount(fare: FareResult, percent: number | undefined): Fa
   return { ok: true, lines, totalCents: fare.totalCents - off };
 }
 
+/** A Transfer that claimed a Limousine credit: its base fare is prepaid, so the
+ *  Base fare line is S$0 (marked as such). Extra stops, surcharges and items stay. */
+export const LIMOUSINE_CREDIT_TAG = ' — Limousine credit';
+export function waiveBaseFare(fare: FareResult): FareResult {
+  if (!fare.ok) return fare;
+  const lines = fare.lines.map((l) => (l.chargeType === 'BASE_FARE'
+    ? { ...l, cents: 0, description: l.description.endsWith(LIMOUSINE_CREDIT_TAG) ? l.description : `${l.description}${LIMOUSINE_CREDIT_TAG}` }
+    : l));
+  return { ok: true, lines, totalCents: lines.reduce((sum, l) => sum + l.cents, 0) };
+}
+
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** Pickup at 2300–0659hrs. */
