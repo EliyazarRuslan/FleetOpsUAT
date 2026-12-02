@@ -84,6 +84,10 @@ export const JOB_COMPLETED: GuideModule = {
       ],
     },
     {
+      question: 'How do I see only Back-To-Back jobs?',
+      steps: ['Tick Back-To-Back only in the filters.', 'Untick it to see every completed job again.'],
+    },
+    {
       question: 'How do I send the list to finance?',
       steps: ['Set any filters you want.', 'Click Export (.xlsx).'],
       tip: 'The button says "All completed jobs" and exports the full list, not just the filtered rows.',

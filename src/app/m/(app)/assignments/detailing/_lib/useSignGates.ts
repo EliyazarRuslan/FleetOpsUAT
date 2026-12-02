@@ -16,6 +16,17 @@ import { jobFactsOf } from '../_components/condition/jobFacts';
 import { chipSummary } from '../_components/condition/jobConditionView';
 import { gatesOf, queuedSignedSections, stageOfMessage, stageSignStates, type GateContext } from './signGateState';
 import { useJobVoucher, type JobVoucherState } from './useJobVoucher';
+import { useBackToBackPartner } from './useBackToBackPartner';
+import {
+  B_JOB_GATE_KEY,
+  B_JOB_STAGE_KEY,
+  B_JOB_STAGE_LABEL,
+  backToBackLinksOf,
+  withBJobStage,
+  withWaivedStages,
+  type BackToBackLinks,
+} from '@/lib/backToBack/signRules';
+import type { StageSignState } from '@/lib/jobMarking/signGates';
 
 export interface UseSignGatesArgs {
   /** The job card with the page's live visits (they follow Collected / Return this session). */
@@ -46,6 +57,15 @@ export interface UseSignGatesArgs {
 /** Where "go and sign it" leads: the job's voucher, or — none yet — the marking on this page. */
 export type StageLinkTarget = { kind: 'voucher'; voucherId: number } | { kind: 'marking' };
 
+/** A gate stage on ANOTHER job's voucher (Back-To-Back: Vehicle B · In on the B job). */
+export interface ForeignStage {
+  jobId: string;
+  /** The B job's voucher; null = none yet (the link opens the B job instead). */
+  voucherId: number | null;
+  /** The section on that voucher. */
+  sectionKey: string;
+}
+
 export interface SignGates {
   /** Per press, for the action bar; undefined = no gating (off, or a first load still under way). */
   gates: Partial<Record<GateAction, GateResult>> | undefined;
@@ -65,6 +85,8 @@ export interface SignGates {
   refuseFromServer: (message: string) => void;
   /** The stage to link under the page's `error` when that error is a refusal from here; else null. */
   errorStage: (error: string) => string | null;
+  /** Gate stage keys that live on another job's voucher (Back-To-Back), for the stage links. */
+  foreignStages: Readonly<Record<string, ForeignStage>>;
 }
 
 /** What the gates were judged from; 'loading' = a first read still under way (judge nothing yet). */
@@ -128,8 +150,34 @@ interface Refused {
   stage: string | null;
 }
 
+/** The Back-To-Back side of the gates: this job's links and the B job's Customer car · In. */
+interface BackToBackGateInput {
+  links: BackToBackLinks;
+  bStage: StageSignState;
+  bVoucherId: number | null;
+}
+
+/** The single-job gates with the Back-To-Back rules on top (signRules): waived stages, then R's Submit needing B. */
+function gatesWithBackToBack(
+  context: GateContext,
+  kept: boolean,
+  collectsFromCustomer: boolean,
+  b: BackToBackGateInput,
+): Record<GateAction, GateResult> {
+  const own = gatesOf({ ...context, stageState: withWaivedStages(context.stageState, b.links) }, kept, collectsFromCustomer);
+  return Object.fromEntries(
+    (Object.keys(own) as GateAction[]).map((action) => [action, withBJobStage(action, own[action], b.links, b.bStage)]),
+  ) as Record<GateAction, GateResult>;
+}
+
+function foreignStagesOf(b: BackToBackGateInput): Record<string, ForeignStage> {
+  if (!b.links.bJobId) return {};
+  return { [B_JOB_GATE_KEY]: { jobId: b.links.bJobId, voucherId: b.bVoucherId, sectionKey: B_JOB_STAGE_KEY } };
+}
+
 interface AssembleInput {
   a: UseSignGatesArgs;
+  backToBack: BackToBackGateInput;
   /** What was judged; null = no gating (off, or a first read still under way). */
   ready: Judged | null;
   /** The stages a server refusal's labels are looked up in. */
@@ -140,18 +188,19 @@ interface AssembleInput {
 }
 
 /** The hook's answer from what was judged. Ungated presses always run. */
-function assemble({ a, ready, linkStages, voucherId, refused, setRefused }: AssembleInput): SignGates {
+function assemble({ a, backToBack, ready, linkStages, voucherId, refused, setRefused }: AssembleInput): SignGates {
   const shownKept = a.replacement.kept || a.replacement.undecided;
   const gateFor = (action: GateAction, kept?: boolean): GateResult | null => {
     if (!ready) return null;
-    return gatesOf(ready.context, kept === undefined ? shownKept : kept || a.replacement.kept, a.collectsFromCustomer)[action];
+    const keptNow = kept === undefined ? shownKept : kept || a.replacement.kept;
+    return gatesWithBackToBack(ready.context, keptNow, a.collectsFromCustomer, backToBack)[action];
   };
   const refuse = (message: string, stage: string | null) => {
     setRefused({ message, stage });
     a.onRefused(message);
   };
   return {
-    gates: ready ? gatesOf(ready.context, shownKept, a.collectsFromCustomer) : undefined,
+    gates: ready ? gatesWithBackToBack(ready.context, shownKept, a.collectsFromCustomer, backToBack) : undefined,
     stageUnmarked: ready?.stageUnmarked ?? false,
     voucherId,
     linkTarget: ready?.linkTarget ?? null,
@@ -163,6 +212,7 @@ function assemble({ a, ready, linkStages, voucherId, refused, setRefused }: Asse
     },
     refuseFromServer: (message) => refuse(message, stageOfMessage(message, linkStages)),
     errorStage: (error) => (refused?.message === error ? refused.stage : null),
+    foreignStages: foreignStagesOf(backToBack),
   };
 }
 
@@ -189,9 +239,10 @@ function judgeIfOn(qc: QueryClient, a: UseSignGatesArgs, facts: JobFacts | null,
 }
 
 /** The stages of the job's form (the judged one when known), for naming a server refusal's stage. */
-function stagesForLinks(ready: Judged | null, facts: JobFacts | null): JobStage[] {
-  if (ready) return jobStages(ready.context.kind, ready.context.facts);
-  return facts ? jobStages(jobFormKind(facts), facts) : [];
+function stagesForLinks(ready: Judged | null, facts: JobFacts | null, links: BackToBackLinks): JobStage[] {
+  const own = ready ? jobStages(ready.context.kind, ready.context.facts) : facts ? jobStages(jobFormKind(facts), facts) : [];
+  // A server refusal naming "Vehicle B · In" links to the B job's voucher.
+  return links.bJobId ? [...own, { sectionKey: B_JOB_GATE_KEY, label: B_JOB_STAGE_LABEL, moment: 'collection' }] : own;
 }
 
 /**
@@ -209,5 +260,11 @@ export function useSignGates(a: UseSignGatesArgs): SignGates {
   const reads = useGateReads(a);
   const facts = a.card ? jobFactsOf(a.card, a.outcome?.code ?? null) : null;
   const ready = judgeIfOn(qc, a, facts, reads);
-  return assemble({ a, ready, linkStages: stagesForLinks(ready, facts), voucherId: reads.voucherId, refused, setRefused });
+  // Back-To-Back (signRules): R's job also reads the B job's Customer car · In.
+  const links = backToBackLinksOf(a.card);
+  const partner = useBackToBackPartner(links.bJobId, ready !== null, reads.items);
+  const backToBack = { links, bStage: partner.bStage, bVoucherId: partner.voucherId };
+  return assemble({
+    a, backToBack, ready, linkStages: stagesForLinks(ready, facts, links), voucherId: reads.voucherId, refused, setRefused,
+  });
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
+import { hasBackToBackTable } from '@/server/backToBack/schema';
 import { RENTAL_SECTION_SQL_LIST } from '@/lib/rentalState';
 import {
   buildCompletedJobsSql,
@@ -18,6 +19,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const to = url.searchParams.get('to');     // YYYY-MM-DD
     const search = url.searchParams.get('q') || '';
     const pic = url.searchParams.get('pic') || '';
+    const b2bOnly = url.searchParams.get('b2b') === '1';
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
     const pageSize = 30;
     const offset = (page - 1) * pageSize;
@@ -56,6 +58,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (pic) {
       bind('pic', `%${pic}%`);
       dCond.push('j.job_pic LIKE @pic');
+    }
+
+    // Back-To-Back only: the job is the source (R) or the B job of a ledger row.
+    // Ignored while the table is not migrated.
+    if (b2bOnly && (await hasBackToBackTable(pool))) {
+      dCond.push(
+        'EXISTS (SELECT 1 FROM fc_back_to_back b2b WHERE b2b.source_job_id = j.id OR b2b.b_job_id = j.id)',
+      );
     }
 
     // One row per job: CCR claims are aggregated per job (see completedJobsQuery).

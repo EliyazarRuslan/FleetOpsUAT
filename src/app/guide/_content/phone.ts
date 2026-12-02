@@ -120,6 +120,16 @@ export const PHONE_RECIPES: GuideRecipe[] = [
     tip: 'Customer not there? Tick Customer not present, then sign yourself.',
   },
   {
+    question: 'Replacement not there?',
+    steps: [
+      'At the Return check, tap Replacement not available – Back-To-Back job.',
+      'Pick the customer\'s other car and a reason, then confirm.',
+      'Open the other car\'s job. Mark Customer car · In on its voucher and sign.',
+      'Now submit the repaired car\'s job.',
+    ],
+    tip: 'Needs signal. No car in the list? Use the usual options instead.',
+  },
+  {
     question: 'What if I have no signal?',
     steps: ['Keep working. Everything saves on your phone.', 'It sends by itself when you are back online.', 'Open More, then Sync, to see what is waiting.'],
     tip: '"Saved on this phone" means it is safe.',

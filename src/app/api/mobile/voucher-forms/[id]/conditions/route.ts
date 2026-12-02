@@ -52,7 +52,9 @@ export async function GET(
       return [(async () => {
         const condition = conditions.find((c) => c.sectionKey === section.key) ?? null;
         const plate = condition?.vehicleNumber ?? prefill.sections.find((s) => s.sectionKey === section.key)?.vehicleNumber ?? null;
-        const baseline = await baselineFor(spec, id, plate, { callerOnJob: prefill.jobId !== null });
+        const baseline = await baselineFor(
+          spec, id, plate, { callerOnJob: prefill.jobId !== null, handOverVoucherId: prefill.handOverVoucherId },
+        );
         return {
           sectionKey: section.key,
           role: spec.role,

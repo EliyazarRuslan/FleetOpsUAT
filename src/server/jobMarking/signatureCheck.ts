@@ -22,6 +22,7 @@ import { getReadPool, sql } from '@/lib/db';
 import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
 import { formKindOf, jobFormKind, jobStages, voucherTypesOf, type JobFormKind } from '@/lib/jobMarking/jobVoucher';
 import { signGate, type StageSignState } from '@/lib/jobMarking/signGates';
+import { B_JOB_STAGE_KEY, withBJobStage, withWaivedStages, type BackToBackLinks } from '@/lib/backToBack/signRules';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
@@ -31,6 +32,7 @@ import { jobFactsOf } from '@/app/m/(app)/assignments/detailing/_components/cond
 import { deriveVisitFlags } from '@/app/m/(app)/assignments/detailing/_lib/detailingFormFlags';
 import { CUSTODY_APPLY, DETAILING_COLUMNS, mapDetailingRow, VEHICLE_FLEET_JOIN } from '@/server/mobile/detailingCard';
 import { findTemplate, mapRow, type VoucherRow } from '@/server/vehicleVoucherForms/voucherRows';
+import { loadBackToBackLinks } from '@/server/backToBack/signLinks';
 import { findJobVoucher } from './ensureJobVoucher';
 
 export interface SubmitCaller {
@@ -137,6 +139,18 @@ function signedStages(voucher: JobVoucher | null): ReadonlySet<string> | null {
   return voucher ? signedSections(voucher.form) : new Set<string>();
 }
 
+/**
+ * Back-To-Back (progress ruling b): the B job's Customer car · In, read the
+ * same way as this job's stages — signed sections of B's exchange voucher; no
+ * voucher yet = unsigned; a form no longer on the registry = unknown (pass).
+ */
+async function bJobStageState(links: BackToBackLinks): Promise<StageSignState> {
+  if (!links.bJobId) return 'signed';
+  const signed = signedStages(await loadVoucher(links.bJobId, 'exchange'));
+  if (!signed) return 'unknown';
+  return signed.has(B_JOB_STAGE_KEY) ? 'signed' : 'unsigned';
+}
+
 interface CheckInput {
   jobId: string;
   caller: SubmitCaller;
@@ -160,17 +174,21 @@ async function runCheck({ jobId, caller, vehicleOutcome, replacementStaysOut }: 
   if (kind === 'breakdown') return PASS;
   const signed = signedStages(voucher);
   if (!signed) return PASS;
+  const links = await loadBackToBackLinks(jobId);
   const stageState: Record<string, StageSignState> = Object.fromEntries(
     jobStages(kind, job).map((s) => [s.sectionKey, signed.has(s.sectionKey) ? 'signed' : 'unsigned']),
   );
-  const gate = signGate('submit', {
+  const own = signGate('submit', {
     kind,
     job,
     // The pair's answer, or the stays-out choice made at this Submit press (sent with the report).
     replacementKept: currentVisit(card)?.replacementKept === true || replacementStaysOut,
     rentalLeg: job.visit?.rentalLeg ?? null,
-    stageState,
+    // A B job's Replacement · Out is waived (A went out on the parent job).
+    stageState: withWaivedStages(stageState, links),
   });
+  // R's job: the B job's Customer car · In too.
+  const gate = withBJobStage('submit', own, links, await bJobStageState(links));
   if (!gate.reason) return PASS;
   return { ok: false, reason: gate.reason, missing: gate.missing.map((s) => s.label) };
 }

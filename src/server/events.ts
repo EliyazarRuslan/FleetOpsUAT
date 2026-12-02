@@ -45,6 +45,23 @@ export function pushDetailingAdded(data: {
   publish('detailing:added', data);
 }
 
+/** Back-To-Back confirmed on a phone (2026-12-02): R handed back, B collected
+ *  instead, A stays with the customer. Office toast + Needs-you listener. */
+export function pushBackToBackCreated(data: {
+  id: number;
+  sourceJobId: string;
+  bJobId: string;
+  company: string;
+  customerVehicle: string;
+  plannedVehicle: string;
+  actualVehicle: string;
+  reason: string;
+  /** Reason as one line (Other carries its text) — the office toast shows it. */
+  reasonLine?: string;
+}) {
+  publish('backToBack:created', data);
+}
+
 export function pushRunnerUpdate(data: {
   jobId: string;
   token: string;

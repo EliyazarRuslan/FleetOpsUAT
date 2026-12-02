@@ -39,7 +39,9 @@ export type JobActionKind =
   | 'EARLY_JOB_UNTAGGED'
   | 'EARLY_JOB_DEPARTED'
   | 'EARLY_JOB_LATE'
-  | 'EARLY_JOB_RESTORED';
+  | 'EARLY_JOB_RESTORED'
+  /** Back-To-Back (2026-12-02): R handed back, the customer's other car B collected instead. */
+  | 'BACK_TO_BACK';
 
 export interface JobActionEntry {
   jobId: string;
@@ -76,11 +78,15 @@ export async function ensureJobActionsTable(): Promise<void> {
   tableEnsured = true;
 }
 
-/** Insert one history row. Throws — callers decide whether it is fatal. */
-export async function recordJobAction(entry: JobActionEntry): Promise<void> {
+/** Insert one history row. Throws — callers decide whether it is fatal.
+ *  Pass a transaction as `executor` to write it inside that transaction. */
+export async function recordJobAction(
+  entry: JobActionEntry,
+  executor?: { request: () => sql.Request },
+): Promise<void> {
   await ensureJobActionsTable();
-  const pool = await getPool();
-  await pool.request()
+  const target = executor ?? (await getPool());
+  await target.request()
     .input('jobId', sql.VarChar(100), entry.jobId)
     .input('action', sql.VarChar(40), entry.action)
     .input('reason', sql.NVarChar(500), entry.reason)

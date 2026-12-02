@@ -16,13 +16,16 @@ interface Props {
   range: JobDateRange;
   /** Called only with a valid range (From on or before To). */
   onRange: (next: JobDateRange) => void;
+  /** Show only jobs that are part of a Back-To-Back. */
+  backToBack: boolean;
+  onBackToBack: (on: boolean) => void;
 }
 
 /**
  * Search + job-date range. A From later than To shows an error and is not
  * applied, so the list never runs an impossible range.
  */
-export default function JobCompletedFilters({ search, range, onRange }: Props) {
+export default function JobCompletedFilters({ search, range, onRange, backToBack, onBackToBack }: Props) {
   // Only an invalid edit is held locally; a valid one goes straight to the URL.
   const [invalid, setInvalid] = useState<JobDateRange | null>(null);
   const draft = invalid ?? range;
@@ -66,6 +69,19 @@ export default function JobCompletedFilters({ search, range, onRange }: Props) {
         error={error}
         className="w-full sm:w-52"
       />
+      <label
+        htmlFor="job-completed-b2b"
+        className="flex min-h-10 items-center gap-2 self-end text-sm text-ink"
+      >
+        <input
+          id="job-completed-b2b"
+          type="checkbox"
+          checked={backToBack}
+          onChange={(e) => onBackToBack(e.target.checked)}
+          className="size-4 rounded border-neutral-300"
+        />
+        Back-To-Back only
+      </label>
     </search>
   );
 }

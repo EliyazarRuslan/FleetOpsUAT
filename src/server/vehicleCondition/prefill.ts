@@ -71,6 +71,13 @@ export interface PrefillInput {
    * (or swaps) a replacement on the job once it is back.
    */
   signedPlates?: ReadonlyMap<string, string>;
+  /**
+   * Back-To-Back B job (task 4 (c)): sectionKey → plate of the SIGNED stages of
+   * the voucher replacement A was really handed out on (the parent job's). The
+   * B job's replacement stage coming back takes A's plate from there when its
+   * own hand-over stage is not signed (it is waived on a B job).
+   */
+  handOverPlates?: ReadonlyMap<string, string>;
 }
 
 const emailSchema = z.email().max(254);
@@ -153,7 +160,9 @@ function sectionVehicle(
   // The vehicle coming back is the one this voucher handed over, once that stage is signed.
   const handedOver = (spec.baselineFrom ? input.signedPlates?.get(spec.baselineFrom)?.trim() : '') || null;
   if (spec.vehicle === 'REPLACEMENT') {
-    const plate = handedOver || job?.replacementVehicle?.trim() || typedPlate || null;
+    // A B job's replacement went out on the parent job's voucher.
+    const parentHandOver = (spec.baselineFrom ? input.handOverPlates?.get(spec.baselineFrom)?.trim() : '') || null;
+    const plate = handedOver || parentHandOver || job?.replacementVehicle?.trim() || typedPlate || null;
     const live = plate ? input.fleet.get(plateKey(plate))?.model : null;
     // The job's model snapshot only describes the replacement the job names now.
     const snapshot = plateKey(plate) === plateKey(job?.replacementVehicle) ? job?.replacementVehicleModel?.trim() : null;

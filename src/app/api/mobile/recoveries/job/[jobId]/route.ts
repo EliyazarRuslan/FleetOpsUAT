@@ -8,6 +8,7 @@ import {
   CUSTODY_APPLY,
   mapDetailingRow,
 } from '@/server/mobile/detailingCard';
+import { attachBackToBack } from '@/server/backToBack/cardLinks';
 
 /**
  * GET /api/mobile/recoveries/job/[jobId]
@@ -52,7 +53,8 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Recovery job not found' }, { status: 404 });
     }
 
-    const card = mapDetailingRow(row, mobileUser.fullName, mobileUser.email);
+    // Back-To-Back facts (feature switch + source / B job links); never fails the load.
+    const [card] = await attachBackToBack(pool, [mapDetailingRow(row, mobileUser.fullName, mobileUser.email)]);
     return NextResponse.json(
       { success: true, data: card },
       { headers: { 'Cache-Control': 'no-store' } },

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { getMobileToken } from '@/lib/mobile/client';
 import { submitReplacementReadingOrQueue } from '@/lib/offline/vehicleReading';
 import { energyFor } from '@/lib/vehicleReadings';
-import type { DashboardCheck } from '../_components/mileage/DashboardCheckSheet';
+import type { BackToBackChoice, DashboardCheck } from '../_components/mileage/DashboardCheckSheet';
 import type { MarkedReading } from './markedReading';
 import { saveErrorMessage, useMarkedFiling } from './useMarkedFiling';
 import { uploadReadingPhoto } from './uploadDetailingPhotos';
@@ -47,6 +47,16 @@ interface UseReplacementChecksArgs {
   card: ReplacementCardFields;
   /** Mileage and fuel this visit's vehicle-condition marking already holds for the replacement. */
   marked?: MarkedReading | null;
+  /** Back-To-Back: the RETURN sheet's third choice (null / absent = not offered). */
+  backToBack?: BackToBackChoice | null;
+  /** The Back-To-Back sheet is open over the held check: hide this sheet, keep the held action. */
+  sheetHidden?: boolean;
+  /**
+   * Back-To-Back B job: the replacement (A) went out on the parent job and is
+   * with the customer — no HANDOVER check or arrival prompt here. Its RETURN
+   * is still checked on the visit that brings it back.
+   */
+  handedOutElsewhere?: boolean;
 }
 
 /**
@@ -123,7 +133,8 @@ function checksNow(a: UseReplacementChecksArgs, captured: { handoverKm?: number;
   const returnDone = captured.returned ?? a.card.replacementReturnDone ?? false;
   const replacementStaysOut = a.replacementStaysOut || declaredStaysOut;
   const checkpoint: Checkpoint = a.isReadyReturn ? 'RETURN' : 'HANDOVER';
-  const tracked = isReplacementTracked(a);
+  // A B job never hands A over (A went out on the parent job): only its RETURN is checked.
+  const tracked = isReplacementTracked(a) && !(a.handedOutElsewhere === true && checkpoint === 'HANDOVER');
   return {
     handoverKm,
     replacementStaysOut,
@@ -231,7 +242,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
   const activeCheckpoint = pending?.checkpoint ?? checkpoint;
   const sheet = {
     ...checkSheetText(activeCheckpoint, handoverKm, service),
-    isOpen: pending != null,
+    isOpen: pending != null && !a.sheetHidden,
     onClose: () => setPending(null),
     vehicleNumber: a.replacementVehicle,
     energy: energyFor(a.replacementFuelType),
@@ -241,6 +252,8 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     onSubmit: (check: DashboardCheck) => void submit(check),
     // Only the RETURN check can be waived — a handover always needs its reading.
     onSkipReturn: activeCheckpoint === 'RETURN' ? declareReplacementStaysOut : undefined,
+    // Back-To-Back: also a RETURN-only way out (A stays; the customer's other car B comes back).
+    backToBack: activeCheckpoint === 'RETURN' ? a.backToBack ?? undefined : undefined,
   };
 
   return {
@@ -251,5 +264,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     tracked: isReplacementTracked(a),
     replacementStaysOut,
     declareReplacementStaysOut,
+    /** Drop the held action without running it — a Back-To-Back confirm already stamped the Return. */
+    abandonHeld: () => setPending(null),
   };
 }

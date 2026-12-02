@@ -10,7 +10,8 @@ import FailedJobControl from './FailedJobControl';
 import { OpenVoucherLink } from './condition/JobConditionParts';
 import { requestSectionOpen } from '@/components/mobile/kit/sectionNav';
 import { sectionDomId } from '../_lib/sectionStatus';
-import type { StageLinkTarget } from '../_lib/useSignGates';
+import type { ForeignStage, StageLinkTarget } from '../_lib/useSignGates';
+import { BJobLink } from './backToBack/BJobLink';
 import { CollectedChip, CompletedChip, DeliveredChip, DepartChip, ReturnChip, StartChip, SubmitChip } from './FooterActionButtons';
 
 /** Per-action in-flight flags (any one set disables every control). */
@@ -66,18 +67,24 @@ interface DetailingActionBarProps {
   replacementArrival?: ReactNode;
   /** Where a sign refusal sends the CCR (the voucher, or the marking on this page); null = no link. */
   stageLink?: StageLink | null;
+  /** Back-To-Back done on this visit: "Now check Vehicle B". */
+  backToBackNotice?: ReactNode;
 }
 
 export interface StageLink {
   target: StageLinkTarget;
   /** Saves the job form before leaving for the voucher; false = stay. */
   onBeforeLeave?: () => Promise<boolean>;
+  /** Stages on another job's voucher (Back-To-Back: Vehicle B · In), by gate key. */
+  foreign?: Readonly<Record<string, ForeignStage>>;
 }
 
 const VEHICLE_SECTION_ID = sectionDomId('vehicle');
 
 /** "Open voucher" at the stage, or — no voucher yet — "Mark vehicle condition" (the Vehicle section on this page). */
 function StageLinkButton({ link, sectionKey }: { link: StageLink; sectionKey: string }) {
+  const foreign = link.foreign?.[sectionKey];
+  if (foreign) return <BJobLink stage={foreign} onBeforeLeave={link.onBeforeLeave} />;
   if (link.target.kind === 'voucher') {
     return <OpenVoucherLink voucherId={link.target.voucherId} sectionKey={sectionKey} onBeforeLeave={link.onBeforeLeave} />;
   }
@@ -258,7 +265,7 @@ const hasStatus = (plan: NextActionPlan, f: ActionFeedback) =>
  * rest of the state's actions as small chips. Action sets per state come
  * from `deriveNextAction` (which keeps `resolveFooterMode`'s states).
  */
-function DetailingActionBar({ plan, busy, handlers, feedback, openRental, departStatus, replacementArrival, stageLink }: DetailingActionBarProps) {
+function DetailingActionBar({ plan, busy, handlers, feedback, openRental, departStatus, replacementArrival, stageLink, backToBackNotice }: DetailingActionBarProps) {
   const anyBusy = Object.values(busy).some(Boolean);
   const p = plan.primary;
   const pending = p ? busy[PENDING_FLAG[p.kind]] : false;
@@ -292,6 +299,7 @@ function DetailingActionBar({ plan, busy, handlers, feedback, openRental, depart
     >
       {departStatus}
       {replacementArrival}
+      {backToBackNotice}
       <OtherActions plan={plan} busy={busy} anyBusy={anyBusy} handlers={handlers} />
       {plan.failed && <FailedJobControl busy={anyBusy} failing={busy.failing} onFailed={handlers.onFailed} />}
     </StickyActionBar>

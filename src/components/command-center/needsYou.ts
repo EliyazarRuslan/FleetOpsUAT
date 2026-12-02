@@ -16,7 +16,9 @@ export type SlotsMap = Record<string, Array<{
   carriedCount?: number;
 }>>;
 
-export type NeedsYouCategory = 'no-pic' | 'no-replacement' | 'carried';
+/** 'back-to-back' = an OPEN Back-To-Back (replacement A still owed): counted
+ *  from the ledger, not the board — see withBackToBackFlags. */
+export type NeedsYouCategory = 'no-pic' | 'no-replacement' | 'carried' | 'back-to-back';
 
 /** Jobs past the point of needing planner action — same-day COMPLETED rows
  *  stay on the board for review, so status must be checked here. */
@@ -60,11 +62,13 @@ export function computeNeedsYou(slots: SlotsMap) {
  * Use this to dim/hide rows that don't match, or to decorate matching rows.
  */
 export function jobMatchesNeedsYou(
-  job: { jobPic: string | null; replacementVehicle: string | null; replacementDecision?: string | null; jobScope: string | null; status?: string; carriedCount?: number },
+  job: { jobPic: string | null; replacementVehicle: string | null; replacementDecision?: string | null; jobScope: string | null; status?: string; carriedCount?: number; backToBackOpen?: boolean },
   slotKey: string,
   filter: NeedsYouCategory | null | undefined,
 ): boolean {
   if (!filter) return true;
+  // Any status: a source job is Ready To Return or Completed by design.
+  if (filter === 'back-to-back') return job.backToBackOpen === true;
   if (SETTLED_STATUSES.has((job.status || '').toUpperCase())) return false;
   if (filter === 'no-pic') return !job.jobPic || job.jobPic.trim() === '';
   if (filter === 'no-replacement') {
@@ -72,4 +76,17 @@ export function jobMatchesNeedsYou(
   }
   if (filter === 'carried') return (job.carriedCount ?? 0) > 0;
   return true;
+}
+
+/**
+ * Mark the board jobs that are the source or B job of an OPEN Back-To-Back
+ * (`backToBackOpen`), so the 'back-to-back' chip can filter the board. Returns
+ * the same array when no job is marked, so an empty ledger changes nothing.
+ */
+export function withBackToBackFlags<T extends { id: string }>(
+  jobs: T[],
+  openJobIds: ReadonlySet<string>,
+): (T & { backToBackOpen?: boolean })[] {
+  if (openJobIds.size === 0 || !jobs.some((j) => openJobIds.has(j.id))) return jobs;
+  return jobs.map((j) => (openJobIds.has(j.id) ? { ...j, backToBackOpen: true } : j));
 }

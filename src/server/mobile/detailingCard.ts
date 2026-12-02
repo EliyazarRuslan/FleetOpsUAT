@@ -178,6 +178,16 @@ export interface DetailingCard {
   /** Early Job $25 for the caller's visit (spec 2026-10-14); attached by the
    *  active feed, absent elsewhere. */
   earlyJob?: EarlyJobView | null;
+  /** Back-To-Back (2026-12-02): fc_back_to_back exists — the phone may offer it. Absent on older cached cards. */
+  backToBackEnabled?: boolean;
+  /** 'source' = this job started a Back-To-Back; 'b-job' = this job is one's B job (a chained job is both: read the ids). */
+  backToBackRole?: 'source' | 'b-job' | null;
+  /** B job: the job the replacement (A) was handed out on. */
+  backToBackParentJobId?: string | null;
+  /** Source job: the B job its Back-To-Back created. */
+  backToBackBJobId?: string | null;
+  /** This job started a Back-To-Back that is still OPEN (a B job may still chain its own). */
+  hasOpenBackToBack?: boolean;
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;
@@ -260,13 +270,15 @@ export const VEHICLE_FLEET_JOIN = `
  * custody leg for the job. Match on job_id ALONE — a rejection nulls
  * j.replacement_vehicle while the leg is still open, so a plate predicate
  * would hide the leg and strand "Returned HQ". Both open and completed
- * detailing queries append this.
+ * detailing queries append this. A Back-To-Back leg (purpose BACK_TO_BACK:
+ * the customer's other car B, collected on its B job) is not the
+ * replacement's custody, so it never answers here.
  */
 export const CUSTODY_APPLY = `
   OUTER APPLY (
     SELECT TOP 1 c.id, c.in_at, c.notes, c.vehicle_no AS custody_vehicle_no
     FROM fc_vehicle_custody c
-    WHERE c.job_id = j.id
+    WHERE c.job_id = j.id AND ISNULL(c.purpose, '') <> 'BACK_TO_BACK'
     ORDER BY c.out_at DESC
   ) cust`;
 

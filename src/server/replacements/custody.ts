@@ -14,7 +14,7 @@ export interface OpenCustodyParams {
   /** MobileUser.id (cuid string). */
   mobileUserId?: string | null;
   jobId?: string | null;
-  /** REPLACEMENT_DELIVERY (default) | RETURN_HQ | other future legs. */
+  /** REPLACEMENT_DELIVERY (default) | RETURN_HQ | BACK_TO_BACK | other future legs. */
   purpose?: string;
 }
 
@@ -33,7 +33,7 @@ export interface CustodyRow {
 /** Open a custody leg. Idempotent per (vehicle, job, open) — tapping Drive
  *  Out twice returns the existing open row instead of stacking legs. */
 export async function openCustody(
-  pool: ConnectionPool,
+  pool: Pick<ConnectionPool, 'request'>,
   p: OpenCustodyParams,
 ): Promise<{ id: number; existing: boolean }> {
   const vehicleNo = p.vehicleNo.trim().toUpperCase();
@@ -63,9 +63,10 @@ export async function openCustody(
 }
 
 /** Close the open custody leg(s) for a vehicle (optionally scoped to a job).
- *  Returns the number of rows closed (0 = nothing was open). */
+ *  Returns the number of rows closed (0 = nothing was open). A pool or a
+ *  caller's transaction (Back-To-Back close / chain). */
 export async function closeCustody(
-  pool: ConnectionPool,
+  pool: Pick<ConnectionPool, 'request'>,
   p: { vehicleNo: string; jobId?: string | null; notes?: string | null },
 ): Promise<number> {
   const res = await pool.request()

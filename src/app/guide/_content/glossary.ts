@@ -16,6 +16,7 @@ export const GLOSSARY_EXTRA: GuideTerm[] = [
   { term: 'Recovery', meaning: 'Bringing a broken-down or damaged vehicle back, usually by an SRT.' },
   { term: 'Breakdown', meaning: 'A customer vehicle that stopped working on the road. You log it in Recovery & Breakdown.' },
   { term: 'Workshop scope', meaning: 'The work a visit does at a workshop, like Servicing or Tyre change. One job can hold several.' },
+  { term: 'Back-To-Back', meaning: 'The replacement was not there at the Return check, so the CCR collects another car of the same customer. The replacement stays with the company until rescheduled.' },
   { term: 'Open Rental', meaning: 'Starting a rental: the vehicle goes out to the customer.' },
   { term: 'Close Rental', meaning: 'Ending a rental: the vehicle comes back from the customer.' },
 ];

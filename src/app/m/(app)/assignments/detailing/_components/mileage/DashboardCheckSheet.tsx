@@ -11,6 +11,14 @@ import BatteryLevel from './BatteryLevel';
 import DashboardPhotoField from './DashboardPhotoField';
 import { MileageInput, ReadingContext, Step } from './DashboardCheckParts';
 import { useDashboardCheckForm } from './useDashboardCheckForm';
+import { BACK_TO_BACK_ACTION_LABEL } from '@/lib/backToBack/copy';
+
+/** Back-To-Back on the replacement RETURN check: the third way out. */
+export interface BackToBackChoice {
+  /** Why it cannot be chosen now (offline: "Back-To-Back needs signal"); null = it can. */
+  disabledReason: string | null;
+  onChoose: () => void;
+}
 
 /** What the sheet hands back: the reading (API body) and the photo to upload. */
 export interface DashboardCheck {
@@ -42,6 +50,8 @@ interface DashboardCheckSheetProps {
   /** Replacement RETURN only: the CCR brought back just the customer's vehicle
    *  — waives this check for the visit. Absent on every other check. */
   onSkipReturn?: () => void;
+  /** Replacement RETURN only, when Back-To-Back is allowed: "Replacement not available – Back-To-Back job". */
+  backToBack?: BackToBackChoice;
 }
 
 /**
@@ -93,6 +103,15 @@ export default function DashboardCheckSheet(p: DashboardCheckSheetProps) {
       </div>
 
       <div className="flex flex-col gap-6 px-5 py-5">
+        {/* With Back-To-Back offered, both ways out lead the sheet: at phone
+            height the readings would push them below the fold. */}
+        {p.backToBack && (
+          <div className="flex flex-col gap-4 border-b border-dashed border-[var(--color-warm-border)] pb-5">
+            {p.onSkipReturn && <SkipReturnOption onSkip={p.onSkipReturn} busy={p.busy} />}
+            <BackToBackOption choice={p.backToBack} busy={p.busy} />
+          </div>
+        )}
+
         <Step n={1} title="Mileage" done={f.mileageDone}>
           <MileageInput
             value={f.input}
@@ -129,17 +148,52 @@ export default function DashboardCheckSheet(p: DashboardCheckSheetProps) {
           </p>
         )}
 
-        {p.onSkipReturn && (
-          <div className="flex flex-col gap-2 border-t border-dashed border-[var(--color-warm-border)] pt-4">
-            <p className="text-xs leading-relaxed text-neutral-500">
-              Use this when you brought back only the customer&apos;s vehicle. The return check will be asked on the visit that brings the replacement back.
-            </p>
-            <Button type="button" variant="secondary" size="md" onClick={p.onSkipReturn} disabled={p.busy}>
-              Replacement stays with customer
-            </Button>
+        {p.onSkipReturn && !p.backToBack && (
+          <div className="border-t border-dashed border-[var(--color-warm-border)] pt-4">
+            <SkipReturnOption onSkip={p.onSkipReturn} busy={p.busy} />
           </div>
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** Replacement RETURN: the CCR brought back only the customer's vehicle. */
+function SkipReturnOption({ onSkip, busy }: { onSkip: () => void; busy: boolean }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs leading-relaxed text-neutral-500">
+        Use this when you brought back only the customer&apos;s vehicle. The return check will be asked on the visit that brings the replacement back.
+      </p>
+      <Button type="button" variant="secondary" size="md" onClick={onSkip} disabled={busy}>
+        Replacement stays with customer
+      </Button>
+    </div>
+  );
+}
+
+/** The third way out of the RETURN check: collect the customer's other leased car instead. */
+function BackToBackOption({ choice, busy }: { choice: BackToBackChoice; busy: boolean }) {
+  const reasonId = 'back-to-back-choice-reason';
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs leading-relaxed text-neutral-500">
+        Use this when the replacement is not here. You collect the customer&apos;s other leased car instead.
+      </p>
+      <Button
+        type="button"
+        variant="secondary"
+        size="md"
+        className="min-h-11"
+        onClick={choice.onChoose}
+        disabled={busy || choice.disabledReason !== null}
+        aria-describedby={choice.disabledReason ? reasonId : undefined}
+      >
+        {BACK_TO_BACK_ACTION_LABEL}
+      </Button>
+      {choice.disabledReason && (
+        <p id={reasonId} className="text-xs font-medium text-[var(--status-warning-fg)]">{choice.disabledReason}</p>
+      )}
+    </div>
   );
 }

@@ -154,6 +154,8 @@ interface OpenVoucherLinkProps {
   onBeforeLeave?: () => Promise<boolean>;
   /** Land on this stage's card in the editor (a sign gate names it). */
   sectionKey?: string;
+  /** Link text; default "Open voucher". */
+  label?: string;
 }
 
 /**
@@ -161,7 +163,7 @@ interface OpenVoucherLinkProps {
  * the job form is saved, so nothing typed on the job is lost. One press at a
  * time; busy while the save runs.
  */
-export function OpenVoucherLink({ voucherId, onBeforeLeave, sectionKey }: OpenVoucherLinkProps) {
+export function OpenVoucherLink({ voucherId, onBeforeLeave, sectionKey, label = 'Open voucher' }: OpenVoucherLinkProps) {
   const router = useRouter();
   const pathname = usePathname();
   const inFlight = useRef(false);
@@ -192,7 +194,7 @@ export function OpenVoucherLink({ voucherId, onBeforeLeave, sectionKey }: OpenVo
       aria-disabled={leaving || undefined}
       className="interactive inline-flex min-h-11 items-center text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 aria-disabled:opacity-60"
     >
-      {leaving ? 'Saving job…' : 'Open voucher'}
+      {leaving ? 'Saving job…' : label}
     </button>
   );
 }

@@ -43,6 +43,8 @@ import CreateJobModal from './_components/CreateJobModal';
 import EditJobModal from './_components/EditJobModal';
 import ShowWhen from './_components/ShowWhen';
 import OffBoardJobPanel from './_components/OffBoardJobPanel';
+import BackToBackOpenList from './_components/BackToBackOpenList';
+import { useBackToBackBoard } from './_lib/useBackToBack';
 import TableViewManager from '@/components/table-views/TableViewManager';
 import { useSlotTableViews } from './_lib/useSlotTableViews';
 
@@ -126,6 +128,10 @@ function CommandCenterPageInner() {
   // by every slot panel; the run order and per-panel sort stay out of views.
   const slotViews = useSlotTableViews({ permissions: detailingPermissions, enabled: view === 'table', picFilter, setPicFilter });
   const { waitlist, breakdowns, tomorrowIso, tomorrowBoard } = useBoardSideData();
+  // OPEN Back-To-Backs (replacement still owed) — the Needs-you chip counts
+  // them from the ledger, whatever their B job's status, and the chip's
+  // filter marks their source / B jobs on the board.
+  const backToBack = useBackToBackBoard();
 
   // ── Staged inline edits ──────────────────────────────────
   // Buffer field edits locally (shown optimistically) and persist on Save.
@@ -318,7 +324,18 @@ function CommandCenterPageInner() {
         />
       )}
 
-      {detail && <NeedsYouStrip slots={detail.slots} activeFilter={needsYouFilter} onFilter={setNeedsYouFilter} />}
+      {detail && (
+        <NeedsYouStrip
+          slots={detail.slots}
+          activeFilter={needsYouFilter}
+          onFilter={setNeedsYouFilter}
+          backToBackOpen={backToBack.open.length}
+        />
+      )}
+      <ShowWhen when={needsYouFilter === 'back-to-back'}>
+        {/* Opening a job clears the filter, or Ready to Return (where R's job sits) stays hidden. */}
+        <BackToBackOpenList rows={backToBack.open} onOpenJob={() => setNeedsYouFilter(null)} />
+      </ShowWhen>
 
       {/* Traffic: today's Early Jobs (Job Time up to 09:15) — Depart verdicts, restore / untag / re-tag the $25. */}
       <EarlyJobsSection date={date} canDecide={canDo('authorize-early-start')} />
@@ -392,7 +409,7 @@ function CommandCenterPageInner() {
               slot={sm}
               slotIndex={idx}
               date={date}
-              jobs={laneJobs(detail, sm.key)}
+              jobs={backToBack.markLane(laneJobs(detail, sm.key))}
               booked={slotBooked(detail?.slotBooked, sm.key, laneJobs(detail, sm.key).length)}
               ghosts={(detail?.ghosts ?? []).filter((g) => g.slot === sm.key)}
               detail={detail}
@@ -462,7 +479,7 @@ function CommandCenterPageInner() {
               slot={{ key: 'BREAKDOWN', label: 'Breakdown jobs' }}
               slotIndex={timedSlots.length}
               date={date}
-              jobs={laneJobs(detail, 'BREAKDOWN')}
+              jobs={backToBack.markLane(laneJobs(detail, 'BREAKDOWN'))}
               ghosts={[]}
               detail={detail}
               isLoading={isLoading}

@@ -52,6 +52,7 @@ const EXPECTED_MANAGER = [
   'failure-reasons',
   'total-outstanding-jobs',
   'oldest-outstanding-jobs',
+  'back-to-back',
 ];
 
 describe('reports registry', () => {

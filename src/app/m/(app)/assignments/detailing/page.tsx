@@ -70,6 +70,11 @@ import { gateActionOf } from './_lib/nextAction';
 import type { GateAction } from '@/lib/jobMarking/signGates';
 import { SIGNATURES_MISSING_CODE } from '@/lib/offline/conflict409';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
+import { useOnline } from '@/lib/mobile/useOnline';
+import { applyBackToBackConfirmed, useBackToBack } from './_lib/useBackToBack';
+import BackToBackSheet from './_components/backToBack/BackToBackSheet';
+import BackToBackDoneNotice from './_components/backToBack/BackToBackDoneNotice';
+import type { BackToBackConfirmed } from './_components/backToBack/backToBackApi';
 
 // ── Page component ────────────────────────────────────────────────────────────
 
@@ -364,6 +369,10 @@ export default function DetailingFormPage() {
   // What this visit's vehicle-condition marking already holds: a marked vehicle is not asked for a dashboard check again.
   const marked = useMarkedReadings({ card: jobCard, workshopPairs, visit: currentVisitPair, atReturn: isReadyReturn });
 
+  // Back-To-Back: a third way out of the replacement RETURN check (scope + table on the card; needs signal).
+  const online = useOnline();
+  const backToBack = useBackToBack({ card: jobCard && { ...jobCard, workshopPairs }, vehicleOutcome: pickedOutcomeOf(form)?.code ?? null, online });
+
   // Replacement dashboard checks (handover / return) — see useReplacementChecks.
   const {
     guard: guardReplacement,
@@ -372,6 +381,7 @@ export default function DetailingFormPage() {
     sheet: replacementSheet,
     tracked: replacementTracked,
     replacementStaysOut,
+    abandonHeld: abandonHeldReplacementAction,
   } = useReplacementChecks({
     assignmentId,
     replacementVehicle: form.replacementVehicle,
@@ -382,6 +392,10 @@ export default function DetailingFormPage() {
     replacementStaysOut: Boolean(replacementCard.replacementKeptThisVisit),
     card: { ...replacementCard, replacementReadAtStartThisVisit: startVehicle.replacementReadAtStart },
     marked: marked.replacement,
+    backToBack: backToBack.choice,
+    sheetHidden: backToBack.isOpen,
+    // Back-To-Back B job: A went out on the parent job — no HANDOVER / arrival check here.
+    handedOutElsewhere: Boolean(jobCard?.backToBackParentJobId),
   });
 
   // Customer-vehicle check where the vehicle changes hands with the customer: at
@@ -607,6 +621,13 @@ export default function DetailingFormPage() {
       numberOfDetail,
     };
   }
+
+  /** Back-To-Back confirmed — the server already stamped this visit's Return; see applyBackToBackConfirmed. */
+  const onBackToBackConfirmed = (result: BackToBackConfirmed & { plate: string }) =>
+    applyBackToBackConfirmed(result, {
+      abandonHeld: abandonHeldReplacementAction, confirmed: backToBack.confirmed, setVisitReturned, setWorkshopPairs,
+      setReplacementCard, setJobCard, queryClient, assignmentId,
+    });
 
   // Delivered / Collected / Return / Reopen / Failed Job — see useVisitMilestones.
   const milestones = useVisitMilestones({
@@ -1023,7 +1044,12 @@ export default function DetailingFormPage() {
           onFailed: milestones.handleFailedJob,
         }}
         departStatus={<DepartStatus early={early} started={!notStarted} />}
-        stageLink={signGates.linkTarget && { target: signGates.linkTarget, onBeforeLeave: async () => fieldsLocked || handleSave() }}
+        stageLink={signGates.linkTarget && {
+          target: signGates.linkTarget, onBeforeLeave: async () => fieldsLocked || handleSave(), foreign: signGates.foreignStages,
+        }}
+        backToBackNotice={backToBack.done && (
+          <BackToBackDoneNotice done={backToBack.done} onBeforeLeave={async () => fieldsLocked || handleSave()} />
+        )}
         replacementArrival={
           <ReplacementArrivalCheck
             due={!notStarted && !reviewMode && replacementArrival.due}
@@ -1054,6 +1080,19 @@ export default function DetailingFormPage() {
         onSubmit={(check) => void handleStart(check)}
       />
       <DashboardCheckSheet key={replacementSheet.eyebrow} {...replacementSheet} />
+      {backToBack.isOpen && (
+        <BackToBackSheet
+          isOpen
+          onClose={backToBack.close}
+          jobId={assignmentId}
+          customerVehicle={form.vehicleNumber}
+          replacementVehicle={form.replacementVehicle}
+          company={jobCard?.company ?? null}
+          online={online}
+          extraBody={majorClaimStamp}
+          onConfirmed={onBackToBackConfirmed}
+        />
+      )}
       <DashboardCheckSheet key="collected-customer" {...customerSheet} />
     </div>
   );

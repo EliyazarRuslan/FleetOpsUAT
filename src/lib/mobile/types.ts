@@ -176,6 +176,16 @@ export interface DetailingCard {
   visitDelivered?: boolean | null;
   /** Early Job $25 for this CCR's visit — badge, Depart button, locked $25. */
   earlyJob?: EarlyJobView | null;
+  /** Back-To-Back (2026-12-02): fc_back_to_back exists — the phone may offer it. Absent on older cached cards. */
+  backToBackEnabled?: boolean;
+  /** 'source' = this job started a Back-To-Back; 'b-job' = this job is one's B job (a chained job is both: read the ids). */
+  backToBackRole?: 'source' | 'b-job' | null;
+  /** B job: the job the replacement (A) was handed out on. */
+  backToBackParentJobId?: string | null;
+  /** Source job: the B job its Back-To-Back created. */
+  backToBackBJobId?: string | null;
+  /** This job started a Back-To-Back that is still OPEN (a B job may still chain its own). */
+  hasOpenBackToBack?: boolean;
 }
 
 /** One workshop & job scope pair, trimmed for the mobile form display. */

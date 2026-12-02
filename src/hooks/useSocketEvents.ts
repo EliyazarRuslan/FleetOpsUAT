@@ -8,6 +8,7 @@ import { markFresh } from '@/hooks/useFreshJobs';
 import { setSocketStatus } from '@/hooks/useSocketStatus';
 import { MY_APPROVALS_KEY } from '@/app/(dashboard)/my-approvals/_lib/query-keys';
 import { readyReturnToast } from '@/lib/vendorPortal/readyReturnToast';
+import { backToBackCreatedToast } from '@/lib/backToBack/office';
 
 interface DetailingAddedPayload {
   id: string;
@@ -151,6 +152,8 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['early-jobs'] });
       // Open quotation review drawers (vendor amend / ready-return lands as job:updated).
       queryClient.invalidateQueries({ queryKey: ['quotation-context'] });
+      // Back-To-Back chip + job panels (undo / close push job:updated).
+      queryClient.invalidateQueries({ queryKey: ['back-to-back'] });
     });
 
     s.on('workshop:updated', () => {
@@ -167,6 +170,17 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['workshop'] });
       const t = readyReturnToast(payload, rolesKey ? rolesKey.split(',') : []);
       if (t) toast(t.message, 'info', 8000, t.action);
+    });
+
+    // Back-To-Back confirmed on a phone: R returned, B collected instead of
+    // replacement A. Refresh the board, the Needs-you chip and job panels, and
+    // tell the office A needs rescheduling.
+    s.on('backToBack:created', (payload: unknown) => {
+      queryClient.invalidateQueries({ queryKey: ['back-to-back'] });
+      queryClient.invalidateQueries({ queryKey: ['detailing'] });
+      queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
+      const t = backToBackCreatedToast(payload);
+      if (t) toast(t.message, 'warning', 10000, t.action);
     });
 
     s.on('fleet:updated', () => {
@@ -241,6 +255,7 @@ export function useSocketEvents() {
       s.off('job:updated');
       s.off('workshop:updated');
       s.off('workshop:ready-return');
+      s.off('backToBack:created');
       s.off('fleet:updated');
       s.off('detailing:added');
       s.off('runner:update');

@@ -126,6 +126,24 @@ export const commandCenter: GuideModule = {
       ],
     },
     {
+      question: 'How do I see jobs where the replacement was not there?',
+      steps: [
+        'Press the Back-To-Back open chip on the board.',
+        'The list shows every Back-To-Back that is still open.',
+        'Click a row to open the job and its Back-To-Back panel.',
+      ],
+      tip: 'The chip appears only once the office has switched Back-To-Back on.',
+    },
+    {
+      question: 'How do I close or undo a Back-To-Back?',
+      steps: [
+        'Open the job and find its Back-To-Back panel.',
+        'Replacement collected on its own? Press A collected separately.',
+        'Done by mistake? Press Undo.',
+      ],
+      tip: 'Undo only works before the other car\'s job is worked on. It closes by itself when that car goes back and the replacement is collected.',
+    },
+    {
       question: 'How do I find a job from last week?',
       steps: [
         'Type the plate in the search box.',
@@ -141,6 +159,7 @@ export const commandCenter: GuideModule = {
     { term: 'Job PIC', meaning: 'The person in charge of the job. Filter the board by this name.' },
     { term: 'Ready to return', meaning: 'Repaired and waiting to go back to the customer.' },
     { term: 'Wait list', meaning: 'Jobs with no slot yet. Promote them onto a day and slot.' },
+    { term: 'Back-To-Back', meaning: 'The replacement was not there at the Return check, so the CCR collected another car of the same customer instead.' },
     { term: 'Carried forward', meaning: 'A job that moved to the next working day because it was not done.' },
   ],
   watchOut: [
@@ -148,6 +167,7 @@ export const commandCenter: GuideModule = {
     'Today, the 0930 slot closes for promoting at 11:00 and the 1130 slot at 14:00. Late promotes need a reason and the right access.',
     'Field edits save by themselves a moment after you type. If a save fails, a message stays at the bottom until it works.',
     'A full slot sends new jobs to the Wait list. So does the 0930 slot after 11:00 today and the 1130 slot after 14:00. The 1330 slot never closes.',
+    'A job with a Back-To-Back shows a panel. Replacement A stays with the company until it is rescheduled.',
     'Cancel job and Failed both ask for a reason. The reason stays in the job history.',
   ],
 };
