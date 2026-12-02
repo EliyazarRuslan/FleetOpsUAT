@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   // keep old bookmarks / notification links working.
   async redirects() {
     return [
+      // The static guide was replaced by the in-app /guide.
+      { source: '/user-guide.html', destination: '/guide', permanent: false },
       { source: '/m/assignments/breakdown/:id', destination: '/m/assignments/breakdown?id=:id', permanent: false },
       { source: '/m/assignments/detailing/:id', destination: '/m/assignments/detailing?id=:id', permanent: false },
       { source: '/m/recoveries/job/:id', destination: '/m/recoveries/job?id=:id', permanent: false },

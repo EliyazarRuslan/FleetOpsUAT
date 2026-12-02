@@ -64,7 +64,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
               <p className="truncate text-xs text-neutral-600">{user.email}</p>
             </div>
             <a
-              href="/user-guide.html"
+              href="/guide"
               target="_blank"
               rel="noopener noreferrer"
               role="menuitem"
