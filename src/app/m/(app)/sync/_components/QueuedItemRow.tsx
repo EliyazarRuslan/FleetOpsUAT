@@ -7,6 +7,7 @@ import type { QueuedItem } from '@/lib/offline/queue';
 import { describeQueuedItem } from '@/lib/offline/queueDescribe';
 import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
 import { DEPART_KIND } from '@/lib/offline/jobDepart';
+import { SIGNATURES_MISSING_CODE } from '@/lib/offline/conflict409';
 import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import StatusWordBadge from '@/components/mobile/kit/StatusWordBadge';
 import { EVIDENCE_STATUS, WORK_STATUS, photoRecoveryHint, type EvidenceState } from '@/lib/mobile/statusLanguage';
@@ -117,8 +118,18 @@ function isDeadEndConflict(item: QueuedItem): boolean {
     Boolean(item.failed) &&
     item.lastStatus === 409 &&
     Boolean(item.conflictOn409) &&
-    item.kind !== START_KIND
+    item.kind !== START_KIND &&
+    !signaturesMissing(item)
   );
+}
+
+/**
+ * A Submit set aside because voucher stages were unsigned (409
+ * SIGNATURES_MISSING, recorded as `lastCode`): the same body succeeds once
+ * the CCR signs, so it is retryable, unlike other conflicts.
+ */
+function signaturesMissing(item: QueuedItem): boolean {
+  return Boolean(item.failed) && item.lastStatus === 409 && item.lastCode === SIGNATURES_MISSING_CODE;
 }
 
 /**
@@ -223,6 +234,7 @@ function RowStateBadge({ item, liveClaim }: { item: QueuedItem; liveClaim: boole
 
 /** The plain-language next step for this item. */
 function recoveryHint(item: QueuedItem, online: boolean, liveClaim: boolean): string {
+  if (signaturesMissing(item) && !liveClaim) return 'Sign it on the voucher, then tap Retry now.';
   if (item.kind === 'mobile-photo') return photoRecoveryHint(photoEvidenceState(item, liveClaim), item.lastStatus, online);
   return workRecoveryHint(queuedWorkState(item.failed, liveClaim), item.kind, item.lastStatus, online, Boolean(item.needsAttention));
 }

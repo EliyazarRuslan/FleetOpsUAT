@@ -35,3 +35,24 @@ export function fitToWidth(text: string, font: PDFFont, size: number, width: num
   while (cut.length > 0 && font.widthOfTextAtSize(`${cut}${ELLIPSIS}`, size) > width) cut = cut.slice(0, -1);
   return `${cut.trimEnd()}${ELLIPSIS}`;
 }
+
+const NAME_MIN_SIZE = 6.5;
+const NAME_STEP = 0.25;
+
+/**
+ * A printed signature name that fits `width`: shrunk step by step to a floor
+ * (the "Customer not present — signed by …" name is long), cut with an ellipsis
+ * only if even the floor overflows.
+ */
+export function fitSignatureName(
+  text: string,
+  font: PDFFont,
+  size: number,
+  width: number,
+): { text: string; size: number } {
+  const safe = safeLine(text);
+  let fitted = size;
+  while (fitted > NAME_MIN_SIZE && font.widthOfTextAtSize(safe, fitted) > width) fitted -= NAME_STEP;
+  fitted = Math.max(fitted, NAME_MIN_SIZE);
+  return { text: fitToWidth(safe, font, fitted, width), size: fitted };
+}

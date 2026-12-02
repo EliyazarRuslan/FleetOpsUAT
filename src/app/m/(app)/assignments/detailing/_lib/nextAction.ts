@@ -1,4 +1,5 @@
 import { ACTION_EFFECT } from '@/lib/mobile/statusLanguage';
+import type { GateAction, GateResult } from '@/lib/jobMarking/signGates';
 import { resolveFooterMode, type FooterMode, type FooterModeInput } from './submitFooterMode';
 
 /**
@@ -50,6 +51,11 @@ export interface NextActionInput extends FooterModeInput {
   readingRequired: boolean;
   /** Submit parks the job at Workshop (Recovery Form "Sent to workshop"). */
   submitToWorkshop: boolean;
+  /**
+   * Voucher sign gates per press (useSignGates) — set only while job marking
+   * and vehicle condition are on and the job has a voucher; absent = no gating.
+   */
+  signGates?: Partial<Record<GateAction, GateResult>>;
 }
 
 export interface PrimaryPlan {
@@ -61,6 +67,8 @@ export interface PrimaryPlan {
   effect: string | null;
   /** The page is starting the visit by itself (in-flight state, no tap). */
   autoStarting?: boolean;
+  /** Blocked by a sign gate: the first unsigned voucher stage (sectionKey) — the footer links to it. */
+  openVoucherStage?: string;
 }
 
 export interface OtherAction {
@@ -84,6 +92,8 @@ export interface NextActionPlan {
   failed: boolean;
   /** Read-only states: the sentence shown instead of an action. */
   notice: string | null;
+  /** Sign gates on: a soft line when signatures could not be checked (never blocks); absent with gates off. */
+  signNotice?: string | null;
 }
 
 export const SUBMIT_LOCKED_REASON =
@@ -94,6 +104,7 @@ export const JOB_COMPLETED_NOTICE = 'Job completed — this form is read-only.';
 /** Start waits while a live Depart is being saved (uat: never overtakes it). */
 export const START_WAITS_FOR_DEPART_REASON = 'Saving Depart…';
 export const departOpensReason = (opensAt: string): string => `Depart opens at ${opensAt}.`;
+export const SIGN_UNKNOWN_NOTICE = "Couldn't check signatures — check the voucher before you go";
 export const SCOPE_LOCKED_NOTICE =
   'Your visit is done — this form is read-only. The job stays open for the other assigned staff.';
 
@@ -256,7 +267,65 @@ function notStartedPlan(i: NextActionInput): NextActionPlan {
   return { ...base, primary: plan('start', i, startReason), others: departChip(d) };
 }
 
+/**
+ * The sign gate a press answers to; null = not gated. On the Open Rental leg
+ * the scope-completed press is the visit's Submit Job; elsewhere Completed Job is not gated.
+ */
+export function gateActionOf(kind: VisitActionKind, openRental: boolean): GateAction | null {
+  switch (kind) {
+    case 'collected':
+    case 'delivered':
+    case 'return':
+    case 'submit':
+      return kind;
+    case 'scope-completed':
+      return openRental ? 'submit' : null;
+    default:
+      return null;
+  }
+}
+
+function gateOf(kind: VisitActionKind, i: NextActionInput): GateResult | null {
+  const action = gateActionOf(kind, i.openRental);
+  return action ? (i.signGates?.[action] ?? null) : null;
+}
+
+/** An existing disabled reason (or done / auto-start) wins over the sign gate. */
+function gatedPrimary(p: PrimaryPlan, i: NextActionInput): PrimaryPlan {
+  if (p.done || p.disabledReason || p.autoStarting) return p;
+  const gate = gateOf(p.kind, i);
+  if (!gate?.reason) return p;
+  return { ...p, disabledReason: gate.reason, openVoucherStage: gate.missing[0]?.sectionKey };
+}
+
+/** An action already blocked keeps its own block (e.g. Return before Collected). */
+function gatedOther(o: OtherAction, i: NextActionInput): OtherAction {
+  if (o.done || o.blocked) return o;
+  const gate = gateOf(o.kind, i);
+  return gate?.reason ? { ...o, blocked: true, reason: gate.reason } : o;
+}
+
+/** The soft notice: an action still on offer whose stages could not be checked. */
+function signNoticeOf(plan: NextActionPlan, i: NextActionInput): string | null {
+  const offered = [...(plan.primary ? [plan.primary] : []), ...plan.others].filter((a) => !a.done);
+  return offered.some((a) => gateOf(a.kind, i)?.unknown) ? SIGN_UNKNOWN_NOTICE : null;
+}
+
+function withSignGates(plan: NextActionPlan, i: NextActionInput): NextActionPlan {
+  if (!i.signGates) return plan;
+  return {
+    ...plan,
+    primary: plan.primary && gatedPrimary(plan.primary, i),
+    others: plan.others.map((o) => gatedOther(o, i)),
+    signNotice: signNoticeOf(plan, i),
+  };
+}
+
 export function deriveNextAction(i: NextActionInput): NextActionPlan {
+  return withSignGates(planForMode(i), i);
+}
+
+function planForMode(i: NextActionInput): NextActionPlan {
   const mode = resolveFooterMode(i);
   switch (mode) {
     case 'completed-pending':

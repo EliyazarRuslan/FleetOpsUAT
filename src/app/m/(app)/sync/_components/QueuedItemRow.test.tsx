@@ -213,3 +213,39 @@ describe('QueuedItemRow — plain-language recovery for non-photo work', () => {
     expect(screen.getByText('Sign in again, then tap Retry now.')).toBeInTheDocument();
   });
 });
+
+describe('QueuedItemRow — a Submit set aside for unsigned voucher stages (SIGNATURES_MISSING)', () => {
+  const signaturesMissing = (overrides: Partial<QueuedItem> = {}) => makeItem({
+    id: 'crid-1', kind: 'detailing-report', url: '/api/mobile/detailing-reports', method: 'POST',
+    failed: true, lastStatus: 409, lastCode: 'SIGNATURES_MISSING', lastError: 'Customer car · Out not signed', conflictOn409: true,
+    ...overrides,
+  });
+
+  it('offers Retry next to Discard, shows the server reason and what to do — not the dead-end hint', () => {
+    render(<QueuedItemRow item={signaturesMissing()} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByRole('button', { name: /retry/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /discard/i })).toBeInTheDocument();
+    expect(screen.getByText('Customer car · Out not signed')).toBeInTheDocument();
+    expect(screen.getByText('Sign it on the voucher, then tap Retry now.')).toBeInTheDocument();
+    expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+  });
+
+  it('Retry re-queues the item through onRetry', async () => {
+    const onRetry = vi.fn().mockResolvedValue({ sent: 1, failed: 0 });
+    render(<QueuedItemRow item={signaturesMissing()} online={true} onRetry={onRetry} onDiscard={noop} />);
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    await waitFor(() => expect(onRetry).toHaveBeenCalledWith('crid-1'));
+  });
+
+  it('any other 409 conflict on a Submit stays Discard-only', () => {
+    render(<QueuedItemRow item={signaturesMissing({ lastCode: 'JOB_COMPLETED', lastError: 'Conflict — changed elsewhere' })} online={true} onRetry={noop} onDiscard={noop} />);
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Changed elsewhere — delete this copy.')).toBeInTheDocument();
+  });
+
+  it('an item set aside before the code was recorded stays Discard-only', () => {
+    render(<QueuedItemRow item={signaturesMissing({ lastCode: undefined })} online={true} onRetry={noop} onDiscard={noop} />);
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+  });
+});

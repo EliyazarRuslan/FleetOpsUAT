@@ -232,3 +232,52 @@ describe('sw-replay: offline voucher signing', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('sw-replay: 409 SIGNATURES_MISSING on a queued Submit (worker mirror of queue.ts)', () => {
+  const report = {
+    id: 'crid-1', url: '/api/mobile/detailing-reports', method: 'POST',
+    body: { clientReportId: 'crid-1', detailingJobId: 'job-1' },
+    kind: 'detailing-report', createdAt: T0 + 5, conflictOn409: true, scope: 'detailing:job-1',
+  };
+  // Its own id: an earlier test leaves another owner's 'sign-1' in the store (clearQueue is owner-scoped).
+  const pendingSign = { ...sign, id: 'sign-sm', waitsFor: undefined };
+  const MISSING = { code: 'SIGNATURES_MISSING', error: 'Customer car · Out not signed', missing: ['Customer car · Out'] };
+
+  it('waits while a voucher sign is still queued, then lands after it', async () => {
+    const { SIGNATURES_WAITING_QUEUE_MESSAGE } = await import('./conflict409');
+    await enqueue(pendingSign, { requestSync: false });
+    await enqueue(report, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(503)).mockResolvedValueOnce(res(409, MISSING));
+    let { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const kept = (await listQueued()).find((i) => i.id === 'crid-1');
+    expect(kept).toMatchObject({ lastStatus: 409, lastError: SIGNATURES_WAITING_QUEUE_MESSAGE, transientTries: 1 });
+    expect(kept?.failed).toBeUndefined();
+    expect(kept?.retries).toBeUndefined();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(200, { data: {} }));
+    ({ swReplay } = await loadSwReplay());
+    await swReplay.replay();
+    expect(await listQueued()).toEqual([]);
+  });
+
+  it('no sign queued (or it was set aside): set aside with the server\'s reason', async () => {
+    await enqueue({ ...pendingSign, failed: true }, { requestSync: false });
+    await enqueue(report, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, MISSING));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued()).find((i) => i.id === 'crid-1')).toMatchObject({
+      failed: true, lastStatus: 409, lastError: 'Customer car · Out not signed', lastCode: 'SIGNATURES_MISSING',
+    });
+  });
+
+  it('a body with no reason text falls back to the same fixed line as the page', async () => {
+    const { SIGNATURES_MISSING_QUEUE_MESSAGE } = await import('./conflict409');
+    await enqueue(report, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'SIGNATURES_MISSING' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: SIGNATURES_MISSING_QUEUE_MESSAGE });
+  });
+});

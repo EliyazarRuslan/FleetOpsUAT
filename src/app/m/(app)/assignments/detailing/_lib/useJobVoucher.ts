@@ -43,6 +43,14 @@ const GENERIC_MESSAGE = 'Could not start marking. Try again.';
 export const jobVoucherQueryKey = (jobId: string, kind: JobFormKind): readonly unknown[] => ['mobile-job-voucher', jobId, kind];
 
 /**
+ * The refused switch (OTHER_FORM_SIGNED) per job and kind, kept in the query
+ * cache — never fetched — so every instance on the page (the marking block,
+ * the sign gates) sees it, not only the one that asked.
+ */
+const conflictQueryKey = (jobId: string, kind: JobFormKind): readonly unknown[] => ['mobile-job-voucher-conflict', jobId, kind];
+const noConflict = (): string | null => null;
+
+/**
  * GET 404: marking is off on the server, or the caller is not on this job.
  * Kept as a settled value (not an error) so it never retries or refetch-loops.
  */
@@ -94,8 +102,8 @@ export function useJobVoucher(
   const inFlight = useRef<Promise<JobVoucherRef> | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
-  // Kept with the kind it was refused for: picking another outcome clears it.
-  const [refused, setRefused] = useState<{ kind: JobFormKind; message: string } | null>(null);
+  // Kept with the kind it was refused for (in the key): picking another outcome clears it.
+  const refused = useQuery({ queryKey: conflictQueryKey(jobId, kind), queryFn: noConflict, enabled: false, staleTime: Infinity });
 
   const query = useQuery({
     queryKey: jobVoucherQueryKey(jobId, kind),
@@ -125,7 +133,7 @@ export function useJobVoucher(
         ...(card.company ? { company: card.company } : {}),
         formData: buildInitialFormData(template, card, ccrName, new Date(), outcome ?? undefined),
       }).catch((err: unknown) => {
-        if (isFormConflict(err)) setRefused({ kind: runKind, message: err.message });
+        if (isFormConflict(err)) queryClient.setQueryData(conflictQueryKey(card.id, runKind), err.message);
         throw err;
       });
       const ref = toRef(res.voucher);
@@ -177,6 +185,6 @@ export function useJobVoucher(
     [run],
   );
 
-  const conflict = refused && refused.kind === kind ? refused.message : null;
+  const conflict = refused.data ?? null;
   return { state: stateOf(enabled, query), start, prepare, starting, startError, conflict };
 }

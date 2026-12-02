@@ -70,6 +70,13 @@ describe('deriveDetailingSections', () => {
     expect(at({ fieldsLocked: true, readingNeeded: true }).vehicle.status).toBe('needs-input');
   });
 
+  it("Vehicle needs input while the current hand-over's stage has nothing recorded (sign gates on)", () => {
+    expect(at({ stageUnmarked: true }).vehicle.status).toBe('needs-input');
+    // Recorded (or signed): fine for the section — signing is the buttons' job.
+    expect(at({ stageUnmarked: false }).vehicle.status).toBe('complete');
+    expect(at({}).vehicle.status).toBe('complete');
+  });
+
   it('counts photos still on the phone in the summary', () => {
     const s = at({ photos: { saved: 2, onPhone: 1 } });
     expect(s.photos.statusText).toBe('3 photos');

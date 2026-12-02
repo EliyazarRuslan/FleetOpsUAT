@@ -8,6 +8,7 @@ import { earlyJobLock, effectiveClaims, type ClaimEligibilityState } from './cla
 import type { EarlyJobDepart } from './useEarlyJobDepart';
 import { deriveDetailingSections, requiredGaps, requiredHint, type DetailingSectionId, type SectionView } from './sectionStatus';
 import { submitLockedByOutstandingPairs } from './submitFooterMode';
+import type { SignGates } from './useSignGates';
 import type { VehicleOutcomeState } from './vehicleOutcome';
 import { deriveVisitIdentity, type VisitIdentity } from './visitIdentity';
 import type { PickedChecklist } from './pickedChecklist';
@@ -56,6 +57,8 @@ export interface DetailingViewInput {
   early?: Pick<EarlyJobDepart, 'view' | 'departOpen' | 'blocksStart' | 'holdsStart' | 'manualStart'>;
   /** Claim eligibility — an Early Job lock shows the $25 in the claim summary. */
   claimEligibility?: ClaimEligibilityState;
+  /** Voucher sign gates (useSignGates); absent / gates undefined = no gating. */
+  signGates?: Pick<SignGates, 'gates' | 'stageUnmarked'>;
 }
 
 /** The Depart action's inputs while it can still be tapped on an unstarted visit. */
@@ -105,6 +108,7 @@ function planFor(i: DetailingViewInput): NextActionPlan {
     openClose: i.visit.openCloseVisit,
     readingRequired: i.mileageRequired,
     submitToWorkshop: i.outcome.parkedAtWorkshop,
+    signGates: i.signGates?.gates,
   });
 }
 
@@ -143,6 +147,7 @@ export function deriveDetailingView(i: DetailingViewInput): DetailingView {
     fieldsLocked: i.job.fieldsLocked,
     photosLocked: i.job.photosLocked,
     readingNeeded,
+    stageUnmarked: i.signGates?.stageUnmarked ?? false,
     currentKm: i.currentKm,
     expenseErrors: i.expenseErrors,
     outcome: { show: i.outcome.show, value: i.outcome.value, errors: i.outcome.errors },

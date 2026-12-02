@@ -47,17 +47,28 @@ export const JOB_GUIDE: GuideSection[] = [
         text: 'Read the replacement car’s mileage and fuel, take the dashboard photo, then confirm.',
         tap: 'Confirm handover',
       },
-      { title: 'Collect the customer’s car', text: 'When you drive off with the customer’s car, mark it collected.', tap: 'Collected' },
     ],
   },
   {
     heading: 'Voucher & customer',
     steps: [
       {
+        title: 'Mark the car, then sign',
+        text: 'Tap Open voucher. Mark Customer car · In, and Replacement · Out if you hand one over. The customer signs.',
+        tap: 'Open voucher',
+        tip: 'Collected stays locked until it is signed. The button tells you what is missing.',
+      },
+      {
         title: 'Let the customer sign',
-        text: 'Tap Open voucher. Type the customer’s full name, let them sign in the box, then confirm.',
+        text: 'Type the customer’s full name, let them sign in the box, then confirm.',
         tap: 'Confirm signature',
       },
+      {
+        title: 'Customer not there?',
+        text: 'Tick Customer not present on the signature card. The name fills in with your name. Then you sign.',
+        tap: 'Customer not present',
+      },
+      { title: 'Collect the customer’s car', text: 'Signed? When you drive off with the customer’s car, mark it collected.', tap: 'Collected', tip: 'Rental job? Open rental must be signed before Delivered. Close rental is signed before Collected on the Close Rental visit.' },
       {
         title: 'Send them their copy',
         text: 'After signing, send the PDF by Email or WhatsApp. If they don’t want it, tap Skip and choose why.',
@@ -71,11 +82,11 @@ export const JOB_GUIDE: GuideSection[] = [
       { title: 'Finish your part', text: 'Done at the workshop? Mark your visit as done — the job stays open for the next step.', tap: 'Completed Job' },
       {
         title: 'Return the car',
-        text: 'Back with the customer? Read the mileage and fuel once more and confirm the return.',
+        text: 'Back with the customer? On the voucher, mark Customer car · Out and Replacement · In, and sign. Then press Return.',
         tap: 'Return',
-        tip: 'The replacement can stay with the customer — choose “Replacement stays with customer”.',
+        tip: 'The replacement can stay with the customer — choose “Replacement stays with customer”. Then it needs no Replacement · In.',
       },
-      { title: 'Submit the job', text: 'Check everything is filled in, then submit. The job moves to Completed jobs.', tap: 'Submit Job', tip: 'Locked? The office still has to flag Ready To Return.' },
+      { title: 'Submit the job', text: 'Submit Job checks every voucher stage is signed. Then the job moves to Completed jobs.', tap: 'Submit Job', tip: 'Locked? A voucher stage may be unsigned, or the office still has to flag Ready To Return. Tap Open voucher, or Mark vehicle condition if there is no voucher yet.' },
     ],
   },
 ];
@@ -83,6 +94,7 @@ export const JOB_GUIDE: GuideSection[] = [
 export const JOB_GUIDE_TIPS: GuideStep[] = [
   { title: 'No signal? Keep going.', text: 'Everything saves on your phone and sends by itself when you are back online. “Saved on this phone” means it is safe.' },
   { title: 'Something stuck?', text: 'Open More → Sync to see what is waiting and tap Retry now.' },
+  { title: 'Signed with no signal?', text: 'Your signature saves on this phone and counts. Submit Job then waits on Sync until the signature syncs. If it is set aside, tap Retry now.' },
   { title: 'Job didn’t happen?', text: 'Use Failed Job and give the reason, so the office can re-plan it.' },
 ];
 

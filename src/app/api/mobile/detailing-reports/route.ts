@@ -18,6 +18,7 @@ import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } f
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { getDetailingLock } from '@/server/mobile/completionLock';
+import { checkSubmitSignatures } from '@/server/jobMarking/signatureCheck';
 import { createDetailingReport, findDetailingReport, completeDetailingDispatch, type DetailingExecutor } from '@/server/mobile/detailingReportStore';
 import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expenseClaimSplit';
 import { hasVepColumns } from '@/server/mobile/reportVepColumns';
@@ -135,6 +136,16 @@ const reportSchema = z.object({
   /** Which workshop the vehicle went to — required with WORKSHOP. Written
    *  onto the CCR's visit pair + the legacy send_to_workshop mirror. */
   workshopName: z.string().trim().max(255).optional(),
+  /** Sign gates: the replacement stays with the customer, declared at the
+   *  Submit press (the Return check's answer). Read by the signature check
+   *  only — nothing is stored from it here. */
+  replacementStaysOut: z.boolean().optional(),
+  /** Sign gates transition marker: sent by phone bundles that gate on voucher
+   *  signatures (and read a SIGNATURES_MISSING 409). Older cached bundles map
+   *  any 409 to a locked form, so the server check runs only when this is
+   *  true. Remove the marker requirement in a later release, once every phone
+   *  runs a bundle that sends it. */
+  signGates: z.boolean().optional(),
 
   // Photos already uploaded via /api/mobile/photos. App-relative upload paths
   // only — these render as <a href>/<img src> in the CCE dashboard, so
@@ -602,6 +613,25 @@ async function submitReport(
         );
       }
       recoveryKm = data.currentMileage;
+    }
+
+    // Sign gates backstop: the voucher's stages must be signed before Submit
+    // (the phone checks first; this catches a queued or stale submit). After
+    // the replay short-circuit, before any write. Flags off → always passes.
+    // Only for reports carrying the `signGates` transition marker (see schema).
+    const signatures = data.signGates === true
+      ? await checkSubmitSignatures(
+        data.detailingJobId,
+        { email: mobileUser.email, fullName: mobileUser.fullName ?? null },
+        data.vehicleOutcome ?? null,
+        data.replacementStaysOut === true,
+      )
+      : null;
+    if (signatures && !signatures.ok) {
+      return NextResponse.json(
+        { success: false, code: 'SIGNATURES_MISSING', error: signatures.reason, missing: signatures.missing },
+        { status: 409 },
+      );
     }
   }
 

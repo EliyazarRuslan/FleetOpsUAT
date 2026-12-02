@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ACTION_EFFECT } from '@/lib/mobile/statusLanguage';
+import { gateReason, type GateResult, type GateStage } from '@/lib/jobMarking/signGates';
 import {
   JOB_COMPLETED_NOTICE,
   REOPEN_PENDING_NOTICE,
   RETURN_NEEDS_COLLECTED_REASON,
   SCOPE_LOCKED_NOTICE,
+  SIGN_UNKNOWN_NOTICE,
   START_WAITS_FOR_DEPART_REASON,
   SUBMIT_LOCKED_REASON,
   deriveNextAction,
+  gateActionOf,
   type NextActionInput,
 } from './nextAction';
 
@@ -206,3 +209,96 @@ describe('deriveNextAction — Early Job Depart', () => {
   });
 });
 
+
+describe('deriveNextAction — sign gates', () => {
+  const CUST_IN: GateStage = { sectionKey: 'cust-in', label: 'Customer car · In' };
+  const CUST_OUT: GateStage = { sectionKey: 'cust-out', label: 'Customer car · Out' };
+  const OPEN: GateStage = { sectionKey: 'open', label: 'Open rental' };
+  const blocked = (...missing: GateStage[]): GateResult => ({ missing, unknown: false, reason: gateReason(missing) });
+  const clear: GateResult = { missing: [], unknown: false, reason: null };
+  const unknown: GateResult = { missing: [], unknown: true, reason: null };
+  const rr = { isReadyReturn: true, showCollected: true, showReturn: true, showScopeCompleted: true };
+
+  it('blocks Collected until the customer car is signed in, and links to that stage', () => {
+    const p = at({ ...pairVisit, signGates: { collected: blocked(CUST_IN) } });
+    expect(p.primary).toMatchObject({
+      kind: 'collected',
+      disabledReason: 'Customer car · In not signed',
+      openVoucherStage: 'cust-in',
+    });
+    expect(p.signNotice).toBeNull();
+  });
+
+  it('blocks Return on the customer car out', () => {
+    const p = at({ ...rr, collected: true, signGates: { return: blocked(CUST_OUT) } });
+    expect(p.primary).toMatchObject({ kind: 'return', disabledReason: 'Customer car · Out not signed', openVoucherStage: 'cust-out' });
+  });
+
+  it('blocks Submit on every missing stage, first one linked', () => {
+    const p = at({ signGates: { submit: blocked(CUST_IN, CUST_OUT) } });
+    expect(p.primary).toMatchObject({
+      kind: 'submit',
+      disabledReason: 'Sign on the voucher first: Customer car · In, Customer car · Out',
+      openVoucherStage: 'cust-in',
+    });
+  });
+
+  it('a gated chip is blocked with its reason; an existing block keeps its own', () => {
+    const p = at({ ...rr, signGates: { submit: blocked(CUST_IN), return: blocked(CUST_OUT) } });
+    expect(p.others.find((o) => o.kind === 'submit')).toEqual({
+      kind: 'submit', done: false, blocked: true, reason: 'Customer car · In not signed',
+    });
+    // Return waits for Collected first: that reason stays (no sign reason over it).
+    expect(p.others.find((o) => o.kind === 'return')).toEqual({ kind: 'return', done: false, blocked: true });
+    // Working-mode Completed Job is never gated.
+    expect(p.others.find((o) => o.kind === 'scope-completed')).toEqual({ kind: 'scope-completed', done: false, blocked: false });
+  });
+
+  it('an existing disabled reason wins over the sign gate', () => {
+    const p = at({ isReadyReturn: true, showReturn: true, signGates: { return: blocked(CUST_OUT) } });
+    expect(p.primary).toMatchObject({ kind: 'return', disabledReason: RETURN_NEEDS_COLLECTED_REASON });
+    expect(p.primary?.openVoucherStage).toBeUndefined();
+    const locked = at({ ...pairVisit, collected: true, scopeCompleted: true, signGates: { submit: blocked(CUST_IN) } });
+    expect(locked.primary).toMatchObject({ kind: 'submit', disabledReason: SUBMIT_LOCKED_REASON });
+  });
+
+  it('a done action is never gated', () => {
+    const p = at({ closeRental: true, collected: true, signGates: { collected: blocked(CUST_IN) } });
+    expect(p.primary).toMatchObject({ done: true, disabledReason: null });
+    expect(p.primary?.openVoucherStage).toBeUndefined();
+  });
+
+  it("Open Rental: Delivered and the leg's Submit Job are gated; working Completed Job is not", () => {
+    const gates = { delivered: blocked(OPEN), submit: blocked(OPEN) };
+    expect(at({ openRental: true, signGates: gates }).primary).toMatchObject({ kind: 'delivered', disabledReason: 'Open rental not signed' });
+    expect(at({ openRental: true, delivered: true, signGates: gates }).primary).toMatchObject({
+      kind: 'scope-completed', label: 'Submit Job', disabledReason: 'Open rental not signed', openVoucherStage: 'open',
+    });
+    expect(at({ ...pairVisit, collected: true, signGates: gates }).primary).toMatchObject({ kind: 'scope-completed', disabledReason: null });
+  });
+
+  it('unknown signatures never block, but say so softly', () => {
+    const p = at({ ...pairVisit, signGates: { collected: unknown, delivered: clear, submit: clear } });
+    expect(p.primary).toMatchObject({ kind: 'collected', disabledReason: null });
+    expect(p.signNotice).toBe(SIGN_UNKNOWN_NOTICE);
+    expect(SIGN_UNKNOWN_NOTICE).toBe("Couldn't check signatures — check the voucher before you go");
+    // Nothing gated on offer (only Start): no notice.
+    expect(at({ notStarted: true, manualStart: true, signGates: { collected: unknown } }).signNotice).toBeNull();
+  });
+
+  it('without gates the plan is exactly as before', () => {
+    const over = { ...rr, collected: true };
+    expect(at({ ...over, signGates: undefined })).toEqual(at(over));
+    expect(at(over).signNotice).toBeUndefined();
+  });
+
+  it('maps each press to its gate', () => {
+    expect(gateActionOf('collected', false)).toBe('collected');
+    expect(gateActionOf('delivered', false)).toBe('delivered');
+    expect(gateActionOf('return', false)).toBe('return');
+    expect(gateActionOf('submit', false)).toBe('submit');
+    expect(gateActionOf('scope-completed', true)).toBe('submit');
+    expect(gateActionOf('scope-completed', false)).toBeNull();
+    expect(gateActionOf('start', false)).toBeNull();
+  });
+});

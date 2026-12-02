@@ -50,7 +50,7 @@ export const PHONE_TOUR: GuideTourSection[] = [
     steps: [
       { text: 'Tap Job details for the job numbers.', mark: 1, button: 'Job details' },
       { text: 'The bar shows where you are: Start, Collect, Mark visit done.', mark: 2 },
-      { text: 'Tap the gold button for your next step. Here it is Collected.', mark: 3, button: 'Collected' },
+      { text: 'Tap the gold button for your next step. Here it is Collected. It unlocks once the voucher is signed.', mark: 3, button: 'Collected' },
       { text: 'Not finished? Save keeps what you typed.', mark: 4, button: 'Save' },
       { text: 'Done with your part? Mark your visit as done.', mark: 5, button: 'Completed Job' },
     ],
@@ -70,11 +70,13 @@ export const PHONE_TOUR: GuideTourSection[] = [
       ],
     },
     steps: [
-      { text: 'From the job, tap Open voucher. Fill in the checks first.' },
+      { text: 'From the job, tap Open voucher. Mark the car (and the replacement) first: Customer car · In at collection, Customer car · Out at return.' },
       { text: 'Type the customer\'s full name.', mark: 1, button: 'Name in full' },
       { text: 'Hand over the phone. The customer signs in the box. Undo or Clear to retry.', mark: 2 },
       { text: 'Want to see the paper first? Tap Preview PDF.', mark: 4, button: 'Preview PDF' },
       { text: 'Tap Confirm signature. The signature is final.', mark: 3, button: 'Confirm signature' },
+      { text: 'Customer not there? Tick Customer not present, then sign yourself.' },
+      { text: 'Now press Collected or Return. A locked button says what is missing, with an Open voucher link.' },
       { text: 'Then send the customer their copy by Email or WhatsApp.' },
     ],
   },
@@ -114,7 +116,8 @@ export const PHONE_RECIPES: GuideRecipe[] = [
   },
   {
     question: 'How do I get the customer to sign?',
-    steps: ['Open the job and tap Open voucher.', 'Fill in the checks.', 'Type the customer\'s name and let them sign.', 'Tap Confirm signature.'],
+    steps: ['Open the job and tap Open voucher.', 'Mark the car and fill in the checks.', 'Type the customer\'s name and let them sign.', 'Tap Confirm signature.', 'Now press Collected or Return.'],
+    tip: 'Customer not there? Tick Customer not present, then sign yourself.',
   },
   {
     question: 'What if I have no signal?',

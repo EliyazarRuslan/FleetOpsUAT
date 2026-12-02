@@ -292,6 +292,9 @@ const WALKAROUND_INCOMPLETE_QUEUE_MESSAGE = 'Not signed — walk-around photos a
 const STAGE_INCOMPLETE_QUEUE_MESSAGE = 'Some answers in this stage are still missing — open the voucher, complete it and sign again';
 const STAGE_WAITING_QUEUE_MESSAGE = "Waiting for this voucher's answers and readings to sync";
 const FORM_RETIRED_MESSAGE = "This voucher was started on an old form and can't be continued. Start a new one.";
+const SIGNATURES_MISSING_CODE = 'SIGNATURES_MISSING';
+const SIGNATURES_WAITING_QUEUE_MESSAGE = 'Waiting for the voucher signatures to sync';
+const SIGNATURES_MISSING_QUEUE_MESSAGE = 'Not submitted — sign the voucher first';
 const SET_ASIDE_MESSAGE = {
   SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
   WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
@@ -333,16 +336,36 @@ function stageSupplierPending(item, queued) {
     ));
 }
 
-/** 'retry' (not yet — transient), 'wait' (a voucher sign's data still queued — transient), 'adopt' (take the server's id once), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
+/** Mirrors conflict409.ts's signPending: any other queued voucher sign, not set aside. */
+function signPending(item, queued) {
+  return queued.some((other) => other.id !== item.id && !other.failed && other.kind === 'voucher-sign');
+}
+
+/** Mirrors conflict409.ts's needsQueueFor409. */
+function needsQueueFor409(body) {
+  return body.code === 'STAGE_INCOMPLETE' || body.code === SIGNATURES_MISSING_CODE;
+}
+
+/** Mirrors conflict409.ts's setAsideMessage. */
+function setAsideMessage(code, body) {
+  if (code === SIGNATURES_MISSING_CODE) {
+    const reason = typeof body.error === 'string' ? body.error.trim() : '';
+    return reason || SIGNATURES_MISSING_QUEUE_MESSAGE;
+  }
+  return Object.prototype.hasOwnProperty.call(SET_ASIDE_MESSAGE, code) ? SET_ASIDE_MESSAGE[code] : 'Conflict — changed elsewhere';
+}
+
+/** 'retry' (not yet — transient), 'wait' (a voucher sign's data, or a sign a Submit needs, still queued — transient), 'adopt' (take the server's id once), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
 function classify409(item, body, queued) {
   const code = typeof body.code === 'string' ? body.code : '';
   if (RETRYABLE_409_CODES.indexOf(code) !== -1) return { action: 'retry' };
   if (code === 'STAGE_INCOMPLETE' && stageSupplierPending(item, queued || [])) return { action: 'wait', message: STAGE_WAITING_QUEUE_MESSAGE };
+  if (code === SIGNATURES_MISSING_CODE && signPending(item, queued || [])) return { action: 'wait', message: SIGNATURES_WAITING_QUEUE_MESSAGE };
   const existingId = typeof body.existingId === 'string' && body.existingId ? body.existingId : null;
   const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
   if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };
   if (!(item.conflictOn409 || item.url === '/api/mobile/detailing-reports' || item.kind === 'voucher-generate')) return { action: 'drop' };
-  return { action: 'set-aside', message: Object.prototype.hasOwnProperty.call(SET_ASIDE_MESSAGE, code) ? SET_ASIDE_MESSAGE[code] : 'Conflict — changed elsewhere' };
+  return { action: 'set-aside', message: setAsideMessage(code, body) };
 }
 
 function recordAttempt(item, status, error) {
@@ -508,9 +531,9 @@ async function replay() {
         break;
       }
 
-      // Mirrors queue.ts's queueFor409: only a STAGE_INCOMPLETE needs the queue as it is now.
+      // Mirrors queue.ts's queueFor409: only a STAGE_INCOMPLETE or SIGNATURES_MISSING needs the queue as it is now.
       const body409 = res.status === 409 ? await read409Body(res) : null;
-      const queuedNow = body409 && body409.code === 'STAGE_INCOMPLETE'
+      const queuedNow = body409 && needsQueueFor409(body409)
         ? await listItems(queueDb).then((all) => all.filter((item) => item.ownerId === ownerId)).catch(() => items)
         : [];
       const verdict = body409 ? classify409(claimed, body409, queuedNow) : null;
@@ -528,6 +551,8 @@ async function replay() {
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
       } else if (verdict && verdict.action === 'set-aside') {
         const conflictMessage = verdict.message;
+        // Mirrors queue.ts: the conflict's code (QueuedItem.lastCode) so /m/sync can offer Retry on a fixable one.
+        const conflictCode = typeof body409.code === 'string' && body409.code ? { lastCode: body409.code.slice(0, 60) } : {};
         // Mirrors queue.ts's flushQueue: this item opted into optimistic-
         // concurrency semantics — a 409 means someone else changed the
         // record first, not "already applied". Set aside immediately, and
@@ -537,7 +562,7 @@ async function replay() {
           queueDb,
           claimed.id,
           guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) =>
-            withoutClaim(Object.assign({}, recordAttempt(current, 409, conflictMessage), { failed: true })),
+            withoutClaim(Object.assign({}, recordAttempt(current, 409, conflictMessage), conflictCode, { failed: true })),
           ),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
       } else if (res.ok || (verdict && verdict.action === 'drop')) {

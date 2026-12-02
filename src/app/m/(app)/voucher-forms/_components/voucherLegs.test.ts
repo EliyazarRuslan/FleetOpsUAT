@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
-import { activeSectionKey, allOkPatch, headerFacts, okAnswer, plateOf, sectionStage, signatureAnchors, stageLabel, templateProgress } from './voucherLegs';
+import { activeSectionKey, allOkPatch, headerFacts, okAnswer, plateOf, sectionKeyOfHash, sectionStage, signatureAnchors, stageLabel, templateProgress } from './voucherLegs';
 
 const rental: VoucherTemplate = {
   id: 'rental-st-commercial', title: 'ST Rental', shortTitle: 'ST Rental', category: 'RENTAL', vehicleClass: 'COMMERCIAL',
@@ -153,5 +153,17 @@ describe('signatureAnchors', () => {
     const [details, open] = getVoucherTemplate('rental-st-passenger').sections;
     const checklist: VoucherTemplate = { ...rental, sections: [open, { ...details, key: 'tyres' }, { ...details, key: 'kit' }] };
     expect([...signatureAnchors(checklist)]).toEqual([['open', 'kit']]);
+  });
+});
+
+describe('sectionKeyOfHash', () => {
+  it('reads the section key from a stage link hash', () => {
+    expect(sectionKeyOfHash('#voucher-section-cust-in')).toBe('cust-in');
+  });
+
+  it('ignores other and malformed hashes instead of throwing', () => {
+    expect(sectionKeyOfHash('#other')).toBeNull();
+    expect(sectionKeyOfHash('#voucher-section-')).toBeNull();
+    expect(sectionKeyOfHash('#voucher-section-%')).toBeNull();
   });
 });

@@ -63,9 +63,23 @@ export function signatureAnchors(template: VoucherTemplate): Map<string, string>
   return anchors;
 }
 
+const SECTION_ANCHOR_PREFIX = 'voucher-section-';
+
 /** DOM id of a section's card — the header rail scrolls to it. */
 export function sectionAnchorId(sectionKey: string): string {
-  return `voucher-section-${sectionKey}`;
+  return `${SECTION_ANCHOR_PREFIX}${sectionKey}`;
+}
+
+/** The section a URL hash names (`#voucher-section-<key>`, as the job page links), else null. */
+export function sectionKeyOfHash(hash: string): string | null {
+  const prefix = `#${SECTION_ANCHOR_PREFIX}`;
+  if (!hash.startsWith(prefix) || hash.length <= prefix.length) return null;
+  try {
+    return decodeURIComponent(hash.slice(prefix.length));
+  } catch {
+    // A malformed hash (e.g. a lone "%") is not a section — never throw during render.
+    return null;
+  }
 }
 
 export interface HeaderFact { label: string; value: string }

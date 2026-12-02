@@ -86,6 +86,7 @@ export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots
               stage={stageFor?.(entry.sectionKey)}
               signature={signatureBySlot.get(entry.slot.key)}
               pending={pendingSlots.has(entry.slot.key)}
+              ccrName={staffName}
               defaultName={entry.slot.signer === 'STAFF' ? staffName : ''}
               disabled={disabled || blocked}
               onConfirm={(name, blob) => onConfirm(entry, name, blob)}

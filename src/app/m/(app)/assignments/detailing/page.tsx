@@ -65,11 +65,15 @@ import { useConditionPeekLine } from './_components/condition/useConditionPeekLi
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
 import ReplacementArrivalCheck from './_components/mileage/ReplacementArrivalCheck';
 import { useVisitDepart } from './_lib/useEarlyJobDepart';
+import { useSignGates } from './_lib/useSignGates';
+import { gateActionOf } from './_lib/nextAction';
+import type { GateAction } from '@/lib/jobMarking/signGates';
+import { SIGNATURES_MISSING_CODE } from '@/lib/offline/conflict409';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
 // ── Page component ────────────────────────────────────────────────────────────
 
-// react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
+// react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer, react-doctor/no-high-complexity-react-function -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
 export default function DetailingFormPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -367,6 +371,7 @@ export default function DetailingFormPage() {
     arrival: replacementArrival,
     sheet: replacementSheet,
     tracked: replacementTracked,
+    replacementStaysOut,
   } = useReplacementChecks({
     assignmentId,
     replacementVehicle: form.replacementVehicle,
@@ -398,6 +403,25 @@ export default function DetailingFormPage() {
   });
   // Return / Completed Job / Submit: whichever vehicle is still unread gets asked, customer first.
   const guardAllReadings = (action: GuardedAction) => guardCustomer(guardReplacement(action));
+
+  // Voucher stages to sign before Collected / Delivered / Return / Submit (off unless marking is on).
+  const keptNow = replacementStaysOut || currentVisitPair?.replacementKept === true;
+  const signGates = useSignGates({
+    card: jobCard && { ...jobCard, workshopPairs },
+    ccrName: mobileUser?.fullName ?? '',
+    outcome: pickedOutcomeOf(form),
+    locked: fieldsLocked,
+    active: !fieldsLocked,
+    replacement: { kept: keptNow, undecided: replacementTracked && !keptNow && !replacementCard.replacementReturnDone },
+    collectsFromCustomer: customerReading === 'collection',
+    onRefused: setSubmitError,
+  });
+  const signed = signGates.guard;
+  /** Readings first (a Return check may declare the replacement staying out), then the gate again on what was declared. */
+  const signedAfterReadings = (action: GateAction, run: GuardedAction) =>
+    signed(action, guardAllReadings((o) => signed(action, () => run(o), o.replacementStaysOut)()));
+  // On the Open Rental leg Completed Job is the visit's Submit Job (gated); elsewhere it is not gated.
+  const scopeGate = gateActionOf('scope-completed', openRentalVisit);
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
@@ -753,7 +777,7 @@ export default function DetailingFormPage() {
   }
 
   /** Submit behind the replacement handover/return check when one is due. */
-  const submitPress = () => guardAllReadings(() => void handleSubmit())();
+  const submitPress = () => signedAfterReadings('submit', (o) => void handleSubmit(o.replacementStaysOut))();
   function submitGuarded(e: React.FormEvent) {
     e.preventDefault();
     submitPress();
@@ -784,7 +808,8 @@ export default function DetailingFormPage() {
     return true;
   }
 
-  async function handleSubmit() {
+  /** `replacementStaysOut`: the press's stays-out answer (Return check), sent with the report for the server's sign check. */
+  async function handleSubmit(replacementStaysOut: boolean) {
     if (jobLockedForMe) return;
     if (submitting) return;
     const autoOvertimeEnd = closeRecoveryOvertime();
@@ -812,6 +837,7 @@ export default function DetailingFormPage() {
         outcome: vehicleOutcome,
         photoUrls,
         checklistUploaded,
+        replacementStaysOut,
       });
       if (rejectedPhotos.length > 0) {
         console.warn(
@@ -824,6 +850,8 @@ export default function DetailingFormPage() {
         rejected: rejectedPhotos.length, alreadySaved: currentVisitSaved.length + countPhotos(checklist.savedChecklist), hadToken: Boolean(token),
       });
     } catch (err) {
+      // Voucher stages unsigned: say which and link to it — the form stays open to fix it.
+      if (err instanceof MobileApiError && err.code === SIGNATURES_MISSING_CODE) return signGates.refuseFromServer(err.message);
       // 409 = already finished here (e.g. the report was filed on an earlier
       // visit to this page). Lock instead of offering another attempt.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
@@ -895,6 +923,7 @@ export default function DetailingFormPage() {
     checklistPicks: checklist.checklist,
     early,
     claimEligibility,
+    signGates,
   });
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
@@ -976,20 +1005,23 @@ export default function DetailingFormPage() {
         plan={view.plan}
         openRental={openRentalVisit}
         busy={{ saving, submitting, scopeCompleting, starting, departing: early.departing, ...milestones.busy }}
-        feedback={{ submitError, offlineFlash, savedFlash, requiredHint: view.requiredHint }}
+        feedback={{ submitError, offlineFlash, savedFlash, requiredHint: view.requiredHint, errorStage: signGates.errorStage(submitError) }}
         handlers={{
           onReopen: milestones.handleReopen,
           onDepart: early.depart,
           onStart: openStart,
-          onCollected: guardCollected(() => void milestones.handleCollected()),
-          onDelivered: guardReplacementDelivery(() => void milestones.handleDelivered()),
-          onReturn: guardAllReadings((o) => void milestones.handleReturn(o)),
-          onScopeCompleted: guardAllReadings((o) => void handleScopeCompleted(o)),
+          onCollected: signed('collected', guardCollected(() => void milestones.handleCollected())),
+          onDelivered: signed('delivered', guardReplacementDelivery(() => void milestones.handleDelivered())),
+          onReturn: signedAfterReadings('return', (o) => void milestones.handleReturn(o)),
+          onScopeCompleted: scopeGate
+            ? signedAfterReadings(scopeGate, (o) => void handleScopeCompleted(o))
+            : guardAllReadings((o) => void handleScopeCompleted(o)),
           onSubmit: submitPress,
           onSave: handleSave,
           onFailed: milestones.handleFailedJob,
         }}
         departStatus={<DepartStatus early={early} started={!notStarted} />}
+        stageLink={signGates.linkTarget && { target: signGates.linkTarget, onBeforeLeave: async () => fieldsLocked || handleSave() }}
         replacementArrival={
           <ReplacementArrivalCheck
             due={!notStarted && !reviewMode && replacementArrival.due}

@@ -31,6 +31,8 @@ interface StickyActionBarProps {
   status?: ReactNode;
   /** Less-common actions for this state, shown small above the main row. */
   children?: ReactNode;
+  /** A link that goes with the primary's note (e.g. where to fix what blocks it), shown right under it. */
+  noteAction?: ReactNode;
 }
 
 /** Inline explanation under the actions: why the primary is disabled, else what it changes. */
@@ -78,7 +80,7 @@ function PrimaryButton({ action, blocked, describedBy }: { action: StickyPrimary
  * (so it stays reachable when the keyboard opens); the bottom nav under it
  * carries the home-indicator safe area.
  */
-export default function StickyActionBar({ primary, secondary, status, children }: StickyActionBarProps) {
+export default function StickyActionBar({ primary, secondary, status, children, noteAction }: StickyActionBarProps) {
   const noteId = useId();
   const note = primaryNote(primary);
   const hasButtons = Boolean(primary) || Boolean(secondary);
@@ -99,6 +101,7 @@ export default function StickyActionBar({ primary, secondary, status, children }
             {note.text}
           </p>
         )}
+        {noteAction}
         {hasButtons && (
           <div className="flex gap-2">
             {secondary && <SecondaryButton action={secondary} alone={!primary} />}

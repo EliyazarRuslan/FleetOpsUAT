@@ -4,6 +4,7 @@
 // belong to no tab and stay on screen under either.
 import { useState } from 'react';
 import type { VoucherSignature, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import { useHashSectionKey, useScrollToSection } from './useHashSection';
 
 export interface VoucherTab {
   /** Key of the section that starts the group. */
@@ -85,25 +86,33 @@ export interface VoucherTabState {
 
 /**
  * The tab on screen. It opens on the first vehicle with a stage still to sign
- * and then stays where the CCR put it — signing a stage never moves the screen.
+ * — or, opened at a stage (`#voucher-section-<key>`), on that stage's vehicle,
+ * scrolled to it — and then stays where the CCR put it: signing a stage never
+ * moves the screen.
  */
 export function useVoucherTabs(template: VoucherTemplate | null, signatures: readonly VoucherSignature[]): VoucherTabState {
   const tabs = template ? voucherTabs(template) : [];
-  const [chosen, setChosen] = useState<string | null>(null);
-  // Latch the opening tab on the first render that has the voucher.
-  if (chosen === null && template && tabs.length > 0) setChosen(defaultTabKey(template, tabs, signatures));
-  const active = tabs.length === 0 ? null : (chosen ?? tabs[0].key);
+  // The opening tab, latched on the first render that has the voucher.
+  const [opening, setOpening] = useState<string | null>(null);
+  // The CCR's own pick (tab bar or header rail); it overrides the hash.
+  const [picked, setPicked] = useState<string | null>(null);
+  if (opening === null && template && tabs.length > 0) setOpening(defaultTabKey(template, tabs, signatures));
+  const hashKey = useHashSectionKey();
+  const hashTab = hashKey ? tabOfSection(tabs, hashKey) : null;
+  const active = tabs.length === 0 ? null : (picked ?? hashTab ?? opening ?? tabs[0].key);
+  const hidden = (sectionKey: string) => {
+    const tab = tabOfSection(tabs, sectionKey);
+    return tab !== null && tab !== active;
+  };
+  useScrollToSection(hashKey, template !== null && hashKey !== null && !hidden(hashKey));
   return {
     tabs,
     active,
-    select: setChosen,
+    select: setPicked,
     reveal: (sectionKey) => {
       const tab = tabOfSection(tabs, sectionKey);
-      if (tab) setChosen(tab);
+      if (tab) setPicked(tab);
     },
-    isHidden: (sectionKey) => {
-      const tab = tabOfSection(tabs, sectionKey);
-      return tab !== null && tab !== active;
-    },
+    isHidden: hidden,
   };
 }
