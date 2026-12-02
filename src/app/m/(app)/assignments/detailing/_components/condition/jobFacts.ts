@@ -72,7 +72,7 @@ export function jobFactsOf(card: DetailingCard, vehicleOutcome: VehicleOutcomeCo
     replacementVehicle: card.replacementVehicle ?? null,
     replacementDecision: card.replacementDecision ?? null,
     status: card.status ?? null,
-    visit: pair ? { collected: pair.collected, delivered: pair.delivered, returned: pair.returned, rentalLeg: rentalLegOf(flags) } : null,
+    visit: pair ? { collected: pair.collected, delivered: pair.delivered, returned: pair.returned, rentalLeg: rentalLegOf(flags), openClose: flags.openCloseVisit } : null,
     isRecovery: isRecoveryJob(card),
     vehicleOutcome,
   };

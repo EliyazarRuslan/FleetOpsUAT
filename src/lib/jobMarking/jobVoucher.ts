@@ -42,6 +42,12 @@ export interface JobVisit {
   returned: boolean;
   /** The visit's rental leg: an Open Rental delivery, a Close Rental collection, or neither. */
   rentalLeg: 'open' | 'close' | null;
+  /**
+   * An Open-Close trip: one visit delivers the new rental car and takes the
+   * old one back, so both rental stages belong to it (leg stays 'open').
+   * Absent = false.
+   */
+  openClose?: boolean;
 }
 
 /** The job's voucher as the phone needs it. Shared by the server route and the client hook. */

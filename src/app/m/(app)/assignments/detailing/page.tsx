@@ -713,6 +713,8 @@ export default function DetailingFormPage() {
       checklist.commitChecklistUploads(checklistUploaded);
       mirrorScopeCompleted(photoUrls);
     } catch (err) {
+      // Rental stage(s) unsigned (server backstop): say which and link to it, as Submit does.
+      if (err instanceof MobileApiError && err.code === SIGNATURES_MISSING_CODE) return signGates.refuseFromServer(err.message);
       setSubmitError(
         err instanceof MobileApiError
           ? err.message
