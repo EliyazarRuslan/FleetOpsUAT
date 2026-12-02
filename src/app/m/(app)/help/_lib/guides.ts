@@ -68,7 +68,7 @@ export const JOB_GUIDE: GuideSection[] = [
         text: 'Tick Customer not present on the signature card. The name fills in with your name. Then you sign.',
         tap: 'Customer not present',
       },
-      { title: 'Collect the customer’s car', text: 'Signed? When you drive off with the customer’s car, mark it collected.', tap: 'Collected', tip: 'Rental job? Open rental must be signed before Delivered. Close rental is signed before Collected on the Close Rental visit.' },
+      { title: 'Collect the customer’s car', text: 'Signed? When you drive off with the customer’s car, mark it collected.', tap: 'Collected', tip: 'Rental job? Open rental must be signed before Delivered. Close rental is signed before Collected on the Close Rental visit. On an Open-Close trip, sign both before Delivered.' },
       {
         title: 'Send them their copy',
         text: 'After signing, send the PDF by Email or WhatsApp. If they don’t want it, tap Skip and choose why.',

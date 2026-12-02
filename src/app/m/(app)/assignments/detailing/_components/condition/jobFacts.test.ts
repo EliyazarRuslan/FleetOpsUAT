@@ -62,7 +62,7 @@ describe('jobFactsOf', () => {
         pair({ collected: true, delivered: true }),
       ],
     }));
-    expect(facts.visit).toEqual({ collected: true, delivered: true, returned: false, rentalLeg: null });
+    expect(facts.visit).toEqual({ collected: true, delivered: true, returned: false, rentalLeg: null, openClose: false });
   });
 
   it('carries the current visit’s rental leg, as the job form tells them apart', () => {
@@ -75,6 +75,13 @@ describe('jobFactsOf', () => {
     // One trip that delivers and collects is treated as the form treats it: an open-rental visit.
     expect(leg('Open-Close Rental')).toBe('open');
     expect(leg('Servicing')).toBeNull();
+  });
+
+  it('flags an Open-Close trip on the visit (both rental stages belong to it)', () => {
+    const openClose = (scope: string) => jobFactsOf(card({ isOpenRental: true, workshopPairs: [pair({ scope })] })).visit?.openClose;
+    expect(openClose('Open-Close Rental')).toBe(true);
+    expect(openClose('Open Rental')).toBe(false);
+    expect(openClose('Close Rental')).toBe(false);
   });
 
   it('a finished Close Rental visit no longer sets the leg — the next open visit does', () => {

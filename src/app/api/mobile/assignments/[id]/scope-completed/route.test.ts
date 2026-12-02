@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   getMobileUserFromRequest: vi.fn(),
   getPool: vi.fn(),
   autoClaimScopeVisit: vi.fn(),
+  checkSubmitSignatures: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
@@ -18,6 +19,7 @@ vi.mock('@/lib/db', () => ({
   },
 }));
 vi.mock('@/server/detailing/autoClaim', () => ({ autoClaimScopeVisit: m.autoClaimScopeVisit }));
+vi.mock('@/server/jobMarking/signatureCheck', () => ({ checkSubmitSignatures: m.checkSubmitSignatures }));
 vi.mock('@/server/detailingPhotos', () => ({
   mergeChecklistPhotos: vi.fn(),
   mergeDetailingJobPhotoUrls: vi.fn(),
@@ -69,6 +71,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.getMobileUserFromRequest.mockResolvedValue({ id: 'mu-1', email: 'ravi@goldbellcorp.com', fullName: 'Ravi Kumar' });
   m.autoClaimScopeVisit.mockResolvedValue(undefined);
+  m.checkSubmitSignatures.mockResolvedValue({ ok: true });
 });
 
 describe('POST /api/mobile/assignments/[id]/scope-completed — replacement stays with customer', () => {
@@ -118,5 +121,40 @@ describe('POST /api/mobile/assignments/[id]/scope-completed — Action Taken is 
     const res = await POST(req({}), { params });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/Action Taken is required/);
+  });
+});
+
+describe('POST /api/mobile/assignments/[id]/scope-completed — rental leg sign gates', () => {
+  const rental = (scope: string) => [
+    { workshop: '', scope, seq: 1, ccrEmail: 'ravi@goldbellcorp.com', collectedAt: '2026-12-03T01:00:00.000Z', deliveredAt: '2026-12-03T02:00:00.000Z' },
+  ];
+
+  it('409 SIGNATURES_MISSING on an Open-Close trip with the Close stage unsigned; nothing written', async () => {
+    const { pool, calls } = makePool([[{ workshop_scopes: JSON.stringify(rental('Open-Close Rental')) }]]);
+    m.getPool.mockResolvedValue(pool);
+    m.checkSubmitSignatures.mockResolvedValue({ ok: false, reason: 'Close rental not signed', missing: ['Close rental'] });
+    const res = await POST(req({ actionTaken: 'Delivered' }), { params });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'SIGNATURES_MISSING', error: 'Close rental not signed', missing: ['Close rental'] });
+    expect(m.checkSubmitSignatures).toHaveBeenCalledWith('job-1', { email: 'ravi@goldbellcorp.com', fullName: 'Ravi Kumar' }, null, false);
+    expect(calls.some((c) => /UPDATE fc_detailing_jobs/.test(c.sql))).toBe(false);
+    expect(m.autoClaimScopeVisit).not.toHaveBeenCalled();
+  });
+
+  it('an Open Rental visit completes once its stage is signed', async () => {
+    const { pool, calls } = makePool([[{ workshop_scopes: JSON.stringify(rental('Open Rental')) }]]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(req({ actionTaken: 'Delivered' }), { params });
+    expect(res.status).toBe(200);
+    expect(m.checkSubmitSignatures).toHaveBeenCalledTimes(1);
+    expect(savedPairs(calls)[0].completed).toBe(true);
+  });
+
+  it('a non-rental visit is not checked here (unchanged)', async () => {
+    const { pool } = makePool([[{ workshop_scopes: JSON.stringify(SCOPES) }]]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(req({ actionTaken: 'Returned customer vehicle' }), { params });
+    expect(res.status).toBe(200);
+    expect(m.checkSubmitSignatures).not.toHaveBeenCalled();
   });
 });

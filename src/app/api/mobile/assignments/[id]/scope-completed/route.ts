@@ -14,6 +14,7 @@ import { autoClaimScopeVisit, stampMajorJobClaim } from '@/server/detailing/auto
 import { isRecoveryVisitOf } from '@/lib/mobile/actionTakenRule';
 import { isRequired } from '@/lib/formRules/catalog';
 import { loadEffectiveFormRules } from '@/server/formRules/store';
+import { checkSubmitSignatures } from '@/server/jobMarking/signatureCheck';
 
 const bodySchema = z.object({
   // Photos uploaded via /api/mobile/photos for THIS visit — attached to the
@@ -122,6 +123,26 @@ export async function POST(
         { success: false, error: 'Mark the vehicle delivered before submitting the job' },
         { status: 400 },
       );
+    }
+
+    // Sign gates backstop for the rental leg's "Submit Job": the voucher's
+    // rental stage(s) must be signed — Open rental, and Close rental too on an
+    // Open-Close trip. Same rules as the report Submit (signGate 'submit'); the
+    // phone checks first. A live press (never queued), so it is always checked.
+    // Flags off, a completed job, or a read failure → passes.
+    if (currentVisit && rentalVisit) {
+      const signatures = await checkSubmitSignatures(
+        id,
+        { email: mobileUser.email, fullName: mobileUser.fullName ?? null },
+        null,
+        replacementStaysOut,
+      );
+      if (!signatures.ok) {
+        return NextResponse.json(
+          { success: false, code: 'SIGNATURES_MISSING', error: signatures.reason, missing: signatures.missing },
+          { status: 409 },
+        );
+      }
     }
 
     const incomingAction = parsed.data.actionTaken?.trim() ?? '';

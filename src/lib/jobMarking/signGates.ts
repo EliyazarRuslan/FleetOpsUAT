@@ -32,17 +32,23 @@ export interface GateResult {
 
 type Rules = Omit<SignGateInput, 'stageState'>;
 
-/** A rental job's stages by leg: the open leg is its collection-moment stage, the close leg its return-moment one. */
-function rentalStages(stages: readonly JobStage[], leg: Rules['rentalLeg']): JobStage[] {
+/**
+ * A rental job's stages by leg: the open leg is its collection-moment stage,
+ * the close leg its return-moment one. An Open-Close trip (open leg) takes the
+ * old car back on the same visit, so it needs both.
+ */
+function rentalStages(stages: readonly JobStage[], leg: Rules['rentalLeg'], openClose: boolean): JobStage[] {
   if (leg === null) return [];
+  if (leg === 'open' && openClose) return [...stages];
   return stages.filter((s) => s.moment === (leg === 'open' ? 'collection' : 'return'));
 }
 
 function wantedStages(action: GateAction, stages: readonly JobStage[], i: Rules): JobStage[] {
   if (i.kind === 'rental') {
-    if (action === 'collected') return i.rentalLeg === 'close' ? rentalStages(stages, 'close') : [];
-    if (action === 'delivered') return i.rentalLeg === 'open' ? rentalStages(stages, 'open') : [];
-    if (action === 'submit') return rentalStages(stages, i.rentalLeg);
+    const openClose = i.job.visit?.openClose === true;
+    if (action === 'collected') return i.rentalLeg === 'close' ? rentalStages(stages, 'close', false) : [];
+    if (action === 'delivered') return i.rentalLeg === 'open' ? rentalStages(stages, 'open', openClose) : [];
+    if (action === 'submit') return rentalStages(stages, i.rentalLeg, openClose);
     return [];
   }
   const collection = stages.filter((s) => s.moment === 'collection');

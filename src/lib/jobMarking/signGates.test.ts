@@ -61,6 +61,20 @@ describe('requiredStagesFor', () => {
     expect(keys('submit', { ...r, rentalLeg: 'close' })).toEqual(['close']);
     expect(keys('submit', r)).toEqual([]);
   });
+  it('rental Open-Close trip: delivered and submit need open AND close', () => {
+    const visit = { collected: false, delivered: false, returned: false, rentalLeg: 'open' as const, openClose: true };
+    const r = base({ kind: 'rental', job: job({ isOpenRental: true, visit }), rentalLeg: 'open' });
+    expect(keys('delivered', r)).toEqual(['open', 'close']);
+    expect(keys('submit', r)).toEqual(['open', 'close']);
+    expect(keys('collected', r)).toEqual([]);
+    expect(signGate('delivered', { ...r, stageState: { open: 'signed' } }).reason).toBe('Close rental not signed');
+  });
+  it('rental plain Open Rental visit still needs only open', () => {
+    const visit = { collected: false, delivered: false, returned: false, rentalLeg: 'open' as const, openClose: false };
+    const r = base({ kind: 'rental', job: job({ isOpenRental: true, visit }), rentalLeg: 'open' });
+    expect(keys('delivered', r)).toEqual(['open']);
+    expect(keys('submit', r)).toEqual(['open']);
+  });
   it('exchange submit/return ignore a rentalLeg', () => {
     expect(keys('return', base({ rentalLeg: 'close' }))).toEqual(['cust-out', 'repl-in']);
     expect(keys('submit', base({ rentalLeg: 'open' }))).toEqual(['cust-in', 'repl-out', 'cust-out', 'repl-in']);
