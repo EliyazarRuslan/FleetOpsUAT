@@ -39,6 +39,7 @@ import {
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { recoveryMileageError, writeRecoveryMileage } from '@/server/recoveries/recoveryMileage';
 import { MILEAGE_MAX } from '@/lib/mileage';
+import { closeBackToBackOnCompletion } from '@/server/backToBack/close';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -883,6 +884,13 @@ async function submitReport(
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP', 'READY_RETURN'))
         `);
       if (result.rowsAffected[0] !== 1) throw new Error('Job changed before completion; retry');
+      // Back-To-Back B job returned with replacement A collected → close the
+      // ledger row (SWAP) on this same transaction; anything else is a no-op.
+      await closeBackToBackOnCompletion(pool, {
+        jobId: data.detailingJobId,
+        actor: { name: mobileUser.fullName || mobileUser.email, email: mobileUser.email },
+        replacementStaysOut: data.replacementStaysOut === true,
+      });
     };
 
     // Recovery Form "Sent to workshop": the CCR's part is done but the

@@ -18,14 +18,16 @@ interface Filters {
   q: string;
   from: string;
   to: string;
+  b2b: boolean;
   page: number;
 }
 
-async function fetchCompletedJobs({ q, from, to, page }: Filters, signal: AbortSignal): Promise<CompletedJobsPage> {
+async function fetchCompletedJobs({ q, from, to, b2b, page }: Filters, signal: AbortSignal): Promise<CompletedJobsPage> {
   const params = new URLSearchParams({ page: String(page) });
   if (q) params.set('q', q);
   if (from) params.set('from', from);
   if (to) params.set('to', to);
+  if (b2b) params.set('b2b', '1');
   const res = await fetch(`/api/detailing/completed?${params}`, { signal });
   if (!res.ok) throw new Error(`Failed to load completed jobs (HTTP ${res.status})`);
   const json = await res.json();
@@ -33,7 +35,7 @@ async function fetchCompletedJobs({ q, from, to, page }: Filters, signal: AbortS
   return { rows: json.data, total: json.pagination?.total ?? json.data.length };
 }
 
-/** Search, job-date range and page from the query string (?q=&from=&to=&page=). */
+/** Search, job-date range and page from the query string (?q=&from=&to=&b2b=&page=). */
 export function useCompletedJobs() {
   const { params, setParams } = useUrlState();
   const [page, setPage] = usePageParam();
@@ -43,11 +45,13 @@ export function useCompletedJobs() {
   });
   const range: JobDateRange = { from: params.get('from') ?? '', to: params.get('to') ?? '' };
   const setRange = (next: JobDateRange) => setParams({ from: next.from, to: next.to, page: null });
-  const filters: Filters = { q: search.query, ...range, page };
+  const b2b = params.get('b2b') === '1';
+  const setB2b = (on: boolean) => setParams({ b2b: on ? '1' : null, page: null });
+  const filters: Filters = { q: search.query, ...range, b2b, page };
   const query = useQuery({
     queryKey: ['job-completed', filters],
     queryFn: ({ signal }) => fetchCompletedJobs(filters, signal),
     placeholderData: keepPreviousData,
   });
-  return { search, range, setRange, page, setPage, query, filtered: Boolean(search.query || range.from || range.to) };
+  return { search, range, setRange, b2b, setB2b, page, setPage, query, filtered: Boolean(search.query || range.from || range.to || b2b) };
 }

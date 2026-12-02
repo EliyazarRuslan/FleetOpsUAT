@@ -108,11 +108,22 @@ export interface BaselineSection {
  * foreign-job voucher gets {@link limitedBaseline} — typing a plate must not
  * reveal another vehicle's last readings or notes.
  */
+export interface BaselineAccess {
+  callerOnJob: boolean;
+  /**
+   * Back-To-Back B job (task 4 (c)): the voucher replacement A was really
+   * handed out on (the parent job's). A replacement coming back compares with
+   * that voucher's hand-over instead of this one's (waived on a B job).
+   * Absent = this voucher only, as before.
+   */
+  handOverVoucherId?: number | null;
+}
+
 export async function baselineFor(
   spec: SectionConditionSpec,
   voucherId: number,
   vehicleNumber: string | null,
-  access: { callerOnJob: boolean },
+  access: BaselineAccess,
   section?: BaselineSection,
 ): Promise<ConditionDto | null> {
   if (!vehicleNumber) return null;
@@ -121,14 +132,18 @@ export async function baselineFor(
     return visibleBaseline(preopen, voucherId, access);
   }
   if (spec.role !== 'CHECK_IN') return carriedSection(spec, voucherId, vehicleNumber);
+  const replacementBack = Boolean(spec.baselineFrom) && spec.vehicle === 'REPLACEMENT';
+  // Only for the caller's own job (the hand-over voucher is another job's).
+  const handOver = replacementBack && access.callerOnJob ? access.handOverVoucherId ?? null : null;
   const baseline = await findBaseline({
     vehicleNumber,
-    ...(spec.baselineFrom ? { sameVoucher: { voucherId, sectionKey: spec.baselineFrom } } : {}),
+    ...(spec.baselineFrom ? { sameVoucher: { voucherId: handOver ?? voucherId, sectionKey: spec.baselineFrom } } : {}),
     // A replacement is handed over and returned on this one form (exchange), so its return
     // compares only with this voucher's hand-over — never, before that is signed, with the
     // car's record on another voucher (VF-000035 carried VF-000025's marks). A rental close
     // (the customer's own car) may be on another voucher than its open: it keeps the fall back.
-    ...(spec.baselineFrom && spec.vehicle === 'REPLACEMENT' ? { sameVoucherOnly: true } : {}),
+    // A Back-To-Back B job's replacement compares with the parent voucher's hand-over, also that one only.
+    ...(replacementBack ? { sameVoucherOnly: true } : {}),
   });
   return visibleBaseline(baseline, voucherId, access);
 }

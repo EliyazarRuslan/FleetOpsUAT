@@ -59,6 +59,8 @@ export interface DetailingJob {
   latestJobRef?: string | null;
   /** Times the job was auto-carried to a next working day (0 = never). */
   carriedCount?: number;
+  /** Client-only: source or B job of an OPEN Back-To-Back (set by the page for the Needs-you chip). */
+  backToBackOpen?: boolean;
   /** Date the job was FIRST scheduled before any carry-forward (YYYY-MM-DD). */
   carriedFromDate?: string | null;
   photoUrls?: string[];

@@ -24,6 +24,7 @@ vi.mock('@/server/detailingPhotos', () => ({
 }));
 
 import { POST } from './route';
+import { backToBackBPair } from '@/server/backToBack/bJob';
 
 interface Call { sql: string; inputs: Record<string, unknown> }
 
@@ -118,5 +119,30 @@ describe('POST /api/mobile/assignments/[id]/scope-completed — Action Taken is 
     const res = await POST(req({}), { params });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/Action Taken is required/);
+  });
+});
+
+// I2: the Back-To-Back visit pays like ONE return trip (the confirm claimed
+// R's). Finishing B's first visit must not auto-claim a second trip.
+describe('POST /api/mobile/assignments/[id]/scope-completed — Back-To-Back B job', () => {
+  it('completing B’s first visit makes no trip claim', async () => {
+    const bPair = { ...backToBackBPair({
+      sourcePairs: [{ workshop: 'GBS', scope: 'Servicing' }],
+      ccrName: 'Ravi Kumar', ccrEmail: 'ravi@goldbellcorp.com', nowIso: '2026-12-02T02:00:00.000Z',
+    }), seq: 1 };
+    const { pool, calls } = makePool([[{ workshop_scopes: JSON.stringify([bPair]) }]]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(req({}), { params });
+    expect(res.status).toBe(200);
+    expect(savedPairs(calls)[0]).toMatchObject({ completed: true, incentiveClaimedAt: '2026-12-02T02:00:00.000Z' });
+    expect(m.autoClaimScopeVisit).not.toHaveBeenCalled();
+  });
+
+  it('a normal visit still auto-claims its trip (unchanged)', async () => {
+    const { pool } = makePool([[{ workshop_scopes: JSON.stringify(SCOPES) }]]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(req({ actionTaken: 'Returned customer vehicle' }), { params });
+    expect(res.status).toBe(200);
+    expect(m.autoClaimScopeVisit).toHaveBeenCalledTimes(1);
   });
 });

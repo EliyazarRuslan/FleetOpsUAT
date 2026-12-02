@@ -86,6 +86,18 @@ export const JOB_GUIDE: GuideSection[] = [
         tap: 'Return',
         tip: 'The replacement can stay with the customer — choose “Replacement stays with customer”. Then it needs no Replacement · In.',
       },
+      {
+        title: 'Replacement not there?',
+        text: 'At the Return check, tap Replacement not available – Back-To-Back job. Pick the customer’s other car, then a reason. Add a remark or photo if you like.',
+        tap: 'Replacement not available – Back-To-Back job',
+        tip: 'Needs signal. Confirm to hand over the repaired car and collect the other one. The replacement stays with the company until rescheduled. No car in the list? It says “No vehicle available for Back-To-Back”. Use the usual options.',
+      },
+      {
+        title: 'Now check the other car',
+        text: 'Open the other car’s job from your jobs. On its voucher, mark Customer car · In and sign.',
+        tap: 'Open voucher',
+        tip: 'The repaired car’s job can only be submitted once this check is signed.',
+      },
       { title: 'Submit the job', text: 'Submit Job checks every voucher stage is signed. Then the job moves to Completed jobs.', tap: 'Submit Job', tip: 'Locked? A voucher stage may be unsigned, or the office still has to flag Ready To Return. Tap Open voucher, or Mark vehicle condition if there is no voucher yet.' },
     ],
   },

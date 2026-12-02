@@ -67,7 +67,10 @@ export default function JobCompletedWorkspace() {
         }
       />
 
-      <JobCompletedFilters search={list.search} range={list.range} onRange={list.setRange} />
+      <JobCompletedFilters search={list.search} range={list.range} onRange={list.setRange}
+        backToBack={list.b2b}
+        onBackToBack={list.setB2b}
+      />
 
       {query.isError && (
         <ErrorInlineAlert

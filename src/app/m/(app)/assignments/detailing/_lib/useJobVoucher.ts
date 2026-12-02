@@ -54,10 +54,27 @@ const noConflict = (): string | null => null;
  * GET 404: marking is off on the server, or the caller is not on this job.
  * Kept as a settled value (not an error) so it never retries or refetch-loops.
  */
-const NOT_FOR_CALLER = 'not-for-caller' as const;
-type VoucherLookup = JobVoucherRef | null | typeof NOT_FOR_CALLER;
+export const NOT_FOR_CALLER = 'not-for-caller' as const;
+export type VoucherLookup = JobVoucherRef | null | typeof NOT_FOR_CALLER;
 
 const voucherUrl = (jobId: string) => `/api/mobile/assignments/${encodeURIComponent(jobId)}/voucher`;
+
+/**
+ * The job's voucher of one kind, as cached under {@link jobVoucherQueryKey}
+ * (null = none yet; 404 = not for this caller). `locked`: a filed recovery
+ * with no breakdown form shows the exchange form it was marked on.
+ */
+export async function fetchJobVoucherLookup(jobId: string, kind: JobFormKind, locked = false): Promise<VoucherLookup> {
+  try {
+    const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=${kind}`);
+    if (res.voucher || kind !== 'breakdown' || !locked) return res.voucher;
+    const fallback = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=exchange`);
+    return fallback.voucher;
+  } catch (err) {
+    if (err instanceof MobileApiError && err.status === 404) return NOT_FOR_CALLER;
+    throw err;
+  }
+}
 
 function toRef(form: VehicleVoucherForm): JobVoucherRef {
   return { id: form.id, voucherNo: form.voucherNo, voucherType: form.voucherType, status: form.status };
@@ -108,18 +125,7 @@ export function useJobVoucher(
   const query = useQuery({
     queryKey: jobVoucherQueryKey(jobId, kind),
     enabled: enabled && !!card,
-    queryFn: async (): Promise<VoucherLookup> => {
-      try {
-        const res = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=${kind}`);
-        // A filed recovery with no breakdown form shows the exchange form it was marked on.
-        if (res.voucher || kind !== 'breakdown' || !options.locked) return res.voucher;
-        const fallback = await mobileApi.get<{ voucher: JobVoucherRef | null }>(`${voucherUrl(jobId)}?kind=exchange`);
-        return fallback.voucher;
-      } catch (err) {
-        if (err instanceof MobileApiError && err.status === 404) return NOT_FOR_CALLER;
-        throw err;
-      }
-    },
+    queryFn: () => fetchJobVoucherLookup(jobId, kind, options.locked === true),
   });
 
   const run = useCallback(

@@ -15,6 +15,7 @@ import JobDetailHeader from './job-detail/JobDetailHeader';
 import JobDetailsCard from './job-detail/JobDetailsCard';
 import VehicleNotesCard from './job-detail/VehicleNotesCard';
 import RunnerProgressSection from './job-detail/RunnerProgressSection';
+import BackToBackPanel from './job-detail/BackToBackPanel';
 import RecordSection from '@/components/ui/record/RecordSection';
 
 interface JobDetailExpandedProps {
@@ -125,6 +126,10 @@ export default function JobDetailExpanded({
           <ClaimAllowanceCard jobId={j.id} jobLabel={j.latestJobRef ?? j.detailId ?? undefined} />
         </div>
       </div>
+
+      {/* Back-To-Back (R handed back, B collected instead of replacement A) —
+          only on the source job and the B job; renders nothing otherwise. */}
+      <BackToBackPanel jobId={j.id} />
 
       <RunnerProgressSection jobId={j.id} workshopScopes={j.workshopScopes ?? []} latestJobRef={j.latestJobRef} />
 

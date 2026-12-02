@@ -54,7 +54,8 @@ export async function GET(
         const condition = conditions.find((c) => c.sectionKey === section.key) ?? null;
         const plate = condition?.vehicleNumber ?? prefill.sections.find((s) => s.sectionKey === section.key)?.vehicleNumber ?? null;
         const baseline = await baselineFor(
-          spec, id, plate, { callerOnJob: prefill.jobId !== null }, { sectionKey: section.key, category: template.category },
+          spec, id, plate, { callerOnJob: prefill.jobId !== null, handOverVoucherId: prefill.handOverVoucherId },
+          { sectionKey: section.key, category: template.category },
         );
         return {
           sectionKey: section.key,

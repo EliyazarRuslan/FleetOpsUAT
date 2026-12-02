@@ -31,6 +31,7 @@ import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 import { bookedBySlot } from '@/app/(dashboard)/command-center/_lib/boardCounts';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
 import { nextJobRef } from '@/server/detailing/jobRef';
+import { newDetailingJobId } from '@/server/detailing/jobId';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
 import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 import { dispatchedJobPlates } from '@/lib/accidents/dispatchPlates';
@@ -1329,7 +1330,7 @@ export async function POST(request: NextRequest) {
       .query('SELECT ISNULL(MAX(slot_order), 0) + 1 AS next_order FROM fc_detailing_jobs WHERE job_date = @date AND time_slot = @slot');
     const nextOrder = orderResult.recordset[0]?.next_order || 1;
 
-    const id = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
+    const id = newDetailingJobId();
 
     // Job PIC = whoever created the job. The web forms send their own value
     // (the vehicle's Fleet CCE, else the logged-in user), but every other

@@ -3,18 +3,23 @@
 import { computeNeedsYou, type NeedsYouCategory, type SlotsMap } from './needsYou';
 
 /** Existing decision filters integrated into the full-width planner. */
-export default function NeedsYouStrip({ slots, activeFilter, onFilter }: {
+export default function NeedsYouStrip({ slots, activeFilter, onFilter, backToBackOpen = 0 }: {
   slots: SlotsMap;
   activeFilter?: NeedsYouCategory | null;
   onFilter?: (cat: NeedsYouCategory | null) => void;
+  /** OPEN Back-To-Backs (replacement still owed), from the ledger — any B job status. */
+  backToBackOpen?: number;
 }) {
-  const { noPic, noReplacement, carried, total } = computeNeedsYou(slots);
+  const counts = computeNeedsYou(slots);
+  const { noPic, noReplacement, carried } = counts;
+  const total = counts.total + backToBackOpen;
   if (total === 0) return null;
 
   const categories: { key: NeedsYouCategory; count: number; label: string }[] = [
     { key: 'no-pic', count: noPic, label: noPic === 1 ? 'job without CCE' : 'jobs without CCE' },
     { key: 'no-replacement', count: noReplacement, label: noReplacement === 1 ? 'replacement pending' : 'replacements pending' },
     { key: 'carried', count: carried, label: 'carried forward' },
+    { key: 'back-to-back', count: backToBackOpen, label: backToBackOpen === 1 ? 'Back-To-Back open' : 'Back-To-Backs open' },
   ];
 
   const actions = (

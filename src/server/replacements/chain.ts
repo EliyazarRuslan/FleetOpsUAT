@@ -6,6 +6,9 @@ import { coverDays } from './duration';
 
 export type { ChainHop, ChainSummary } from '@/lib/replacementChain';
 
+/** A pool or a transaction — the write helpers below also run inside a caller's transaction. */
+type Executor = Pick<ConnectionPool, 'request'>;
+
 /**
  * Replacement chain helpers — one contract vehicle (root) is covered by a
  * sequence of replacement vehicles over time. fc_replacement_events is the
@@ -36,7 +39,7 @@ export interface RecordAssignmentParams {
   replacedVehicle?: string | null;
   /** Encoded by encodeReplacementReason() — a bare code, or `OTHER: <text>`. */
   reason?: string | null;
-  source: 'POOL' | 'AVAILABILITY' | 'SRT_FORM';
+  source: 'POOL' | 'AVAILABILITY' | 'SRT_FORM' | 'BACK_TO_BACK';
   breakdownCaseId?: string | null;
   assignedBy: string | null;
 }
@@ -48,7 +51,7 @@ export interface OpenCover {
 }
 
 /** Every root a cover vehicle currently holds (open events), oldest first. */
-export async function getOpenCoversOf(pool: ConnectionPool, coveringVehicle: string): Promise<OpenCover[]> {
+export async function getOpenCoversOf(pool: Executor, coveringVehicle: string): Promise<OpenCover[]> {
   const res = await pool.request()
     .input('cover', sql.NVarChar(20), coveringVehicle.trim().toUpperCase())
     .query(`
@@ -237,7 +240,7 @@ export async function releaseCoverEvents(
 
 /** Close the open events for specific roots of a cover — no pool / mirror side effects. */
 export async function closeCoverEvents(
-  pool: ConnectionPool,
+  pool: Executor,
   coveringVehicle: string,
   roots: readonly string[],
   releasedBy: string | null,
@@ -366,7 +369,7 @@ export async function getCoverLoads(
  * braces — the caller normally releases the previous cover explicitly first)
  * then inserts the new active row.
  */
-export async function recordAssignment(pool: ConnectionPool, p: RecordAssignmentParams): Promise<void> {
+export async function recordAssignment(pool: Executor, p: RecordAssignmentParams): Promise<void> {
   const root = p.rootVehicle.trim().toUpperCase();
   const cover = p.coveringVehicle.trim().toUpperCase();
   await pool.request()

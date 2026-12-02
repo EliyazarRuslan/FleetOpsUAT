@@ -2,13 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { pushRunnerUpdate } from '@/server/events';
 import { autoClaimScopeVisit, stampMajorJobClaim } from '@/server/detailing/autoClaim';
-import {
-  normalizeWorkshopScopes,
-  withPairSeqs,
-  type WorkshopScopePair,
-} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { recordReturnProgressEvent, stampVisitReturned, visitCallerOf } from '@/server/detailing/visitReturn';
+import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
 const bodySchema = z.object({
   // The CCR brought back only the customer's vehicle — the replacement stays
@@ -32,15 +28,6 @@ const bodySchema = z.object({
  *
  * Idempotent — a visit already returned succeeds without changes.
  */
-
-/** Match a pair to the caller — email is the stable key; name is the legacy
- *  fallback (mirrors mapDetailingRow in ../../route.ts). */
-function pairIsMine(p: WorkshopScopePair, name: string, email: string): boolean {
-  const pe = (p.ccrEmail ?? '').trim().toLowerCase();
-  return pe
-    ? email !== '' && pe === email
-    : name !== '' && (p.ccr ?? '').trim().toLowerCase() === name;
-}
 
 export async function POST(
   request: NextRequest,
@@ -90,21 +77,16 @@ export async function POST(
     }
 
     // Stamp the caller's current visit — first outstanding pair not yet
-    // returned. Same accepted read-modify-write race as the other per-visit
-    // stamps.
-    const meName = (mobileUser.fullName ?? '').trim().toLowerCase();
-    const meEmail = (mobileUser.email ?? '').trim().toLowerCase();
-    const pairs = normalizeWorkshopScopes(job.workshop_scopes);
+    // returned (shared with the Back-To-Back confirm). Same accepted
+    // read-modify-write race as the other per-visit stamps.
     const now = new Date();
-    const target = pairs.find(
-      (p) =>
-        pairIsMine(p, meName, meEmail) &&
-        p.completed !== true &&
-        p.unsuccessful !== true &&
-        !p.returnedAt,
-    );
+    const stamp = stampVisitReturned(normalizeWorkshopScopes(job.workshop_scopes), visitCallerOf(mobileUser), {
+      by: returnedBy,
+      nowIso: now.toISOString(),
+      replacementKept: replacementStaysOut,
+    });
     // Collected first — returning a vehicle the CCR never took is a mis-tap.
-    if (target && !target.collectedAt) {
+    if (stamp.kind === 'NOT_COLLECTED') {
       return NextResponse.json(
         {
           success: false,
@@ -114,28 +96,19 @@ export async function POST(
         { status: 409 },
       );
     }
-    let returnedScope: string | null = null;
-    let claimVisit = false;
+    const stamped = stamp.kind === 'STAMPED' ? stamp : null;
+    // The Return press ends the CCR's field work on this visit — auto-claim
+    // the trip incentive, once per pair ever (a later scope-completed press
+    // sees the stamp and skips).
+    const claimVisit = stamped?.claimVisit === true;
     // Stable visit number of the returned pair (same numbering as the mobile
     // card's assignedPairSeq / the filed report's visit_seq).
-    const visitSeq = target ? (withPairSeqs(pairs)[pairs.indexOf(target)]?.seq ?? null) : null;
-    if (target) {
-      target.returnedAt = now.toISOString();
-      target.returnedBy = returnedBy;
-      if (replacementStaysOut) {
-        target.replacementKeptAt = now.toISOString();
-        target.replacementKeptBy = returnedBy;
-      }
-      // The Return press ends the CCR's field work on this visit — auto-claim
-      // the trip incentive, once per pair ever (a later scope-completed press
-      // sees the stamp and skips).
-      claimVisit = !target.incentiveClaimedAt;
-      if (claimVisit) target.incentiveClaimedAt = now.toISOString();
-      returnedScope = target.scope || target.workshop || null;
+    const visitSeq = stamped?.visitSeq ?? null;
+    if (stamped) {
       await pool
         .request()
         .input('id', sql.NVarChar(100), id)
-        .input('scopes', sql.NVarChar(sql.MAX), JSON.stringify(pairs))
+        .input('scopes', sql.NVarChar(sql.MAX), JSON.stringify(stamped.pairs))
         .query(
           `UPDATE fc_detailing_jobs SET workshop_scopes = @scopes, updated_at = GETDATE() WHERE id = @id`,
         );
@@ -171,47 +144,18 @@ export async function POST(
 
     // CCE progress timeline event (best-effort) — MOBILE_RETURNED on the job's
     // latest live runner token. Undispatched pool jobs have no token.
-    try {
-      const tokenResult = await pool
-        .request()
-        .input('id', sql.VarChar(100), id)
-        .query<{ token: string }>(`
-          SELECT TOP 1 token
-          FROM fc_runner_tokens
-          WHERE job_id = @id AND revoked_at IS NULL
-          ORDER BY created_at DESC
-        `);
-      const token = tokenResult.recordset[0]?.token ?? null;
-      if (token && target) {
-        await pool
-          .request()
-          .input('token', sql.VarChar(100), token)
-          .input('event_type', sql.VarChar(20), 'MOBILE_RETURNED')
-          .input(
-            'remarks',
-            sql.NVarChar(1000),
-            (returnedScope
-              ? `Vehicle returned: ${returnedScope} — ${returnedBy}`
-              : `Vehicle returned by ${returnedBy}`) +
-              (replacementStaysOut ? ' · Replacement stays with customer' : ''),
-          )
-          .query(`
-            INSERT INTO fc_runner_token_events (
-              token, event_type, status, remarks, photo_url, ip, user_agent, created_at
-            )
-            VALUES (
-              @token, @event_type, NULL, @remarks, NULL, NULL, NULL, GETDATE()
-            )
-          `);
-        pushRunnerUpdate({
-          jobId: id,
-          token,
-          status: 'DELIVERED',
-          createdAt: now.toISOString(),
-        });
-      }
-    } catch (eventErr) {
-      console.error('[mobile return] progress event failed:', eventErr);
+    if (stamped) {
+      const returnedScope = stamped.returnedScope;
+      await recordReturnProgressEvent(pool, {
+        jobId: id,
+        nowIso: now.toISOString(),
+        logTag: 'mobile return',
+        remarks:
+          (returnedScope
+            ? `Vehicle returned: ${returnedScope} — ${returnedBy}`
+            : `Vehicle returned by ${returnedBy}`) +
+          (replacementStaysOut ? ' · Replacement stays with customer' : ''),
+      });
     }
 
     return NextResponse.json({

@@ -88,6 +88,10 @@ export interface WorkshopScopePair {
   replacementKeptAt?: string | null;
   /** Who declared it. */
   replacementKeptBy?: string | null;
+  /** Back-To-Back (2026-12-02): this Returning of Vehicle visit handed the
+   *  customer vehicle back and collected the customer's other car instead —
+   *  the fc_back_to_back row id. Set by the confirm with returnedAt + kept. */
+  backToBackId?: number;
   /** Photos captured on THIS visit (/uploads/ paths) — later visits see
    *  earlier visits' photos read-only on mobile. */
   photos?: string[];
@@ -152,6 +156,8 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.deliveredBy) out.deliveredBy = String(p.deliveredBy);
   if (p?.replacementKeptAt) out.replacementKeptAt = String(p.replacementKeptAt);
   if (p?.replacementKeptBy) out.replacementKeptBy = String(p.replacementKeptBy);
+  const b2b = Number(p?.backToBackId);
+  if (Number.isInteger(b2b) && b2b > 0) out.backToBackId = b2b;
   if (Array.isArray(p?.photos)) {
     const photos = (p.photos as unknown[]).filter((u): u is string => typeof u === 'string');
     if (photos.length) out.photos = photos;

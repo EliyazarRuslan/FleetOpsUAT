@@ -78,7 +78,8 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
     if (!ctx?.vehicleNumber) return fail('No vehicle is known for this section', 422, 'NO_VEHICLE');
 
     const baseline = await baselineFor(
-      spec, id, ctx.vehicleNumber, { callerOnJob: ctx.jobId !== null }, { sectionKey: raw.sectionKey, category: template.category },
+      spec, id, ctx.vehicleNumber, { callerOnJob: ctx.jobId !== null, handOverVoucherId: ctx.handOverVoucherId },
+      { sectionKey: raw.sectionKey, category: template.category },
     );
     const condition = await upsertCondition(
       voucherCallerOf(mobileUser),

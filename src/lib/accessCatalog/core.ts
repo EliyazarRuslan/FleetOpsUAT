@@ -35,6 +35,8 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'manage-slots', label: 'Manage Slot Capacity', sensitive: true },
     { key: 'promote-past-cutoff', label: 'Promote Past Slot Cutoff', sensitive: true },
     { key: 'authorize-early-start', label: 'Early Job $25 (Traffic)', sensitive: true },
+    { key: 'back-to-back-close', label: 'Back-To-Back: Replacement Collected Separately', sensitive: true },
+    { key: 'back-to-back-undo', label: 'Back-To-Back: Undo', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
   // Union of src/app/api/fleet/route.ts EDITABLE_FIELDS (incl. Keys card).

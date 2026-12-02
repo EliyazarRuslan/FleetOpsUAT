@@ -77,6 +77,7 @@ describe('useSocketEvents — job:updated', () => {
     const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
     expect(keys).toContain(JSON.stringify(['early-jobs']));
     expect(keys).not.toContain(JSON.stringify(['early-starts']));
+    expect(keys).toContain(JSON.stringify(['back-to-back']));
   });
 });
 
@@ -154,5 +155,37 @@ describe('useSocketEvents — workshop:ready-return', () => {
     const { rendered } = renderWithClient();
     rendered.unmount();
     expect(fakeSocket.off).toHaveBeenCalledWith('workshop:ready-return');
+  });
+});
+
+describe('useSocketEvents — backToBack:created', () => {
+  beforeEach(() => {
+    handlers.clear();
+    toastMock.mockClear();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { id: 1 } }) })));
+  });
+
+  it('toasts the office with the exact copy and refreshes the chip and board', () => {
+    const { spy } = renderWithClient();
+    spy.mockClear();
+    handlers.get('backToBack:created')?.({
+      id: 77, sourceJobId: 'job-r', bJobId: 'job-b', company: 'Acme Pte Ltd', customerVehicle: 'SNB1234A',
+      plannedVehicle: 'SKA5678B', actualVehicle: 'SKC9012C', reason: 'CUSTOMER_REQUEST', reasonLine: 'Customer request',
+    });
+    expect(toastMock).toHaveBeenCalledWith(
+      'Back-To-Back at Acme Pte Ltd: SNB1234A returned, SKC9012C collected instead of SKA5678B. Reason: Customer request. Replacement SKA5678B needs rescheduling.',
+      'warning',
+      10000,
+      { label: 'View', href: '/command-center?job=job-r' },
+    );
+    const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+    expect(keys).toContain(JSON.stringify(['back-to-back']));
+    expect(keys).toContain(JSON.stringify(['detailing']));
+  });
+
+  it('unsubscribes on unmount', () => {
+    const { rendered } = renderWithClient();
+    rendered.unmount();
+    expect(fakeSocket.off).toHaveBeenCalledWith('backToBack:created');
   });
 });

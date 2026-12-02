@@ -32,3 +32,20 @@ describe('Full-width planner attention filters', () => {
     expect(screen.queryByRole('region', { name: '3 items need attention' })).toBeNull();
   });
 });
+
+describe('Back-To-Back chip', () => {
+  const quiet = { BREAKDOWN: [{ ...slots.BREAKDOWN[0], jobPic: 'Mei', replacementVehicle: 'SKA1', carriedCount: 0 }] };
+
+  it('counts open Back-To-Backs from the ledger even with nothing else to do, and toggles its filter', () => {
+    const onFilter = vi.fn();
+    render(<NeedsYouStrip slots={quiet} backToBackOpen={2} onFilter={onFilter} />);
+    const desktop = within(screen.getByRole('region', { name: '2 items need attention' }));
+    fireEvent.click(desktop.getByRole('button', { name: /2\s*Back-To-Backs open/ }));
+    expect(onFilter).toHaveBeenLastCalledWith('back-to-back');
+  });
+
+  it('hides the chip with none open', () => {
+    render(<NeedsYouStrip slots={quiet} backToBackOpen={0} />);
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+});

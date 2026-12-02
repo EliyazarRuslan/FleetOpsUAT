@@ -19,6 +19,7 @@ import {
   type EffectiveReportRow,
 } from '@/server/mobile/detailingCard';
 import { attachEarlyJobs } from '@/server/claims/earlyJobView';
+import { attachBackToBack } from '@/server/backToBack/cardLinks';
 
 /**
  * GET /api/mobile/assignments
@@ -370,11 +371,13 @@ export async function GET(request: NextRequest) {
     // ── 3. Enrich each card with its job ref from fc_runner_tokens ─────────
     await enrichJobRefs(pool, out);
     stampAssignedDetailNos(out);
-    const cards = await attachEarlyJobs(pool, out, { email: mobileUser.email, name: mobileUser.fullName ?? null })
+    const withEarly = await attachEarlyJobs(pool, out, { email: mobileUser.email, name: mobileUser.fullName ?? null })
       .catch((err) => {
         console.error('[mobile-assignments] early job attach failed:', err);
         return out;
       });
+    // Back-To-Back facts (feature switch + source / B job links); never fails the feed.
+    const cards = await attachBackToBack(pool, withEarly);
 
     return NextResponse.json({ success: true, data: cards }, {
       headers: { 'Cache-Control': 'no-store' },

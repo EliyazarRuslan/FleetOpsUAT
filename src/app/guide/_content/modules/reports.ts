@@ -67,6 +67,11 @@ export const reports: GuideModule = {
       steps: ['Type part of the name into Search reports.', 'Clear the box to see the full list again.'],
     },
     {
+      question: 'How do I see where replacements were not on site?',
+      steps: ['Open the Back-To-Back report under Direct manager.', 'Read it per customer and per reason.', 'Check how long replacements stay pending.'],
+      tip: 'It has data only once Back-To-Back is switched on.',
+    },
+    {
       question: 'Why can I not download?',
       steps: ['The download button is greyed out when your role has no export right.', 'Check the dates too. From must not be after To.', 'Ask an admin for the Reports export permission.'],
     },
