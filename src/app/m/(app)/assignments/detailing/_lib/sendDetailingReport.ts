@@ -2,6 +2,8 @@ import { MobileApiError } from '@/lib/mobile/client';
 import { showReceipt } from '@/lib/mobile/receiptStore';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { anySignPending, SIGNATURES_MISSING_CODE, SIGNATURES_MISSING_QUEUE_MESSAGE } from '@/lib/offline/conflict409';
+import { listQueued } from '@/lib/offline/queue';
 import type { buildReportPayload } from './reportPayload';
 import type { DetailingReceiptBase } from './detailingReceipt';
 import { staysOnPageAfterSubmit, type VehicleOutcomeState } from './vehicleOutcome';
@@ -23,13 +25,31 @@ interface SendDetailingReportArgs {
 }
 
 /**
+ * A voucher sign is still in this phone's queue (not set aside). The phone
+ * counts it as signed, but the server has not seen it: a live Submit would be
+ * refused, so the report queues behind it instead (the queue replays the sign
+ * first, and a Submit refused while a sign is pending waits — conflict409.ts).
+ * An unreadable queue sends live (the server check still runs).
+ */
+async function voucherSignQueued(): Promise<boolean> {
+  try {
+    return anySignPending(await listQueued());
+  } catch (err) {
+    console.warn('[detailing report] could not read the offline queue; sending live', err);
+    return false;
+  }
+}
+
+/**
  * Send the detailing report now, or queue it when offline / the link is dead
  * (clientReportId dedupes server-side; photos were already uploaded, queued,
  * or — if permanently refused — durably parked under Sync). A queued submit
  * navigates away as if it succeeded — it syncs on reconnect. Either way the
- * receipt says honestly which of the two happened.
+ * receipt says honestly which of the two happened. Queued too while a
+ * voucher sign is still queued ({@link voucherSignQueued}).
  */
 export async function sendDetailingReport(a: SendDetailingReportArgs): Promise<void> {
+  const behindSign = await voucherSignQueued();
   const outcome = await submitOrQueue<{ id: string; jobCompleted?: boolean; scopeCompleted?: boolean }>({
     id: a.clientReportId,
     url: '/api/mobile/detailing-reports',
@@ -41,6 +61,7 @@ export async function sendDetailingReport(a: SendDetailingReportArgs): Promise<v
     // background drain would leave the id stuck, and a fresh mount later
     // would dedupe a genuinely new report onto the now-drained one.
     scope: `detailing:${a.assignmentId}`,
+    ...(behindSign ? { forceQueue: true } : {}),
   });
   if (outcome.status === 'queued') {
     showReceipt({ ...a.receipt, submittedAt: Date.now(), work: 'saved-on-phone', job: { completed: false }, showOn: a.homePath });
@@ -48,6 +69,10 @@ export async function sendDetailingReport(a: SendDetailingReportArgs): Promise<v
     return;
   }
   if (outcome.status === 'conflict') {
+    // Voucher stages unsigned: the server's own reason, so the page can say which and link to it.
+    if (outcome.code === SIGNATURES_MISSING_CODE) {
+      throw new MobileApiError(outcome.message || SIGNATURES_MISSING_QUEUE_MESSAGE, 409, SIGNATURES_MISSING_CODE);
+    }
     throw new MobileApiError('Detailing report submission conflict — please retry', 409);
   }
   // Report was actually SENT (not queued) — safe to let the next visit to

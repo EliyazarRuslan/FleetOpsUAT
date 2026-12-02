@@ -17,7 +17,10 @@ const m = vi.hoisted(() => ({
   earlyJobPaysForReport: vi.fn(),
   releaseToVendor: vi.fn(),
   getLinkedWebAccount: vi.fn(),
+  checkSubmitSignatures: vi.fn(),
 }));
+
+vi.mock('@/server/jobMarking/signatureCheck', () => ({ checkSubmitSignatures: m.checkSubmitSignatures }));
 
 vi.mock('@/server/vendorPortal/release', () => ({ releaseToVendor: m.releaseToVendor }));
 vi.mock('@/server/sessionAccount', () => ({ getLinkedWebAccount: m.getLinkedWebAccount }));
@@ -119,6 +122,7 @@ beforeEach(() => {
   m.rollback.mockResolvedValue(undefined);
   m.releaseToVendor.mockResolvedValue({ kind: 'RELEASED', quotationId: 1, vendorId: 'v-1' });
   m.getLinkedWebAccount.mockResolvedValue({ id: 42 });
+  m.checkSubmitSignatures.mockResolvedValue({ ok: true });
 });
 
 describe('POST /api/mobile/detailing-reports', () => {
@@ -925,5 +929,83 @@ describe('Early Job $25 on submit', () => {
       jobId: 'job-1', reason: 'Early Job check failed — $25 held for Traffic',
     }));
     err.mockRestore();
+  });
+});
+
+describe('voucher signatures (sign gates)', () => {
+  const MISSING = {
+    ok: false,
+    reason: 'Sign on the voucher first: Customer car · In, Replacement · Out',
+    missing: ['Customer car · In', 'Replacement · Out'],
+  } as const;
+
+  /** A report from a phone bundle that knows the sign gates (I4 transition marker). */
+  const GATED = { ...PAYLOAD, signGates: true };
+
+  it('files the report when every required stage is signed', async () => {
+    const res = await POST(reportReq({ ...GATED, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }));
+    expect(res.status).toBe(200);
+    expect(m.create).toHaveBeenCalledOnce();
+    expect(m.checkSubmitSignatures).toHaveBeenCalledWith(
+      'job-1',
+      { email: 'ravi@goldbellcorp.com', fullName: 'Ravi Kumar' },
+      'WORKSHOP',
+      false,
+    );
+  });
+
+  it('passes the stays-out choice made at the Submit press to the check (I3)', async () => {
+    await POST(reportReq({ ...GATED, replacementStaysOut: true }));
+    expect(m.checkSubmitSignatures).toHaveBeenCalledWith('job-1', expect.anything(), null, true);
+  });
+
+  it('a report with no signGates marker (an older phone bundle) is not checked and files (I4)', async () => {
+    m.checkSubmitSignatures.mockResolvedValue(MISSING);
+    const res = await POST(reportReq(PAYLOAD));
+    expect(res.status).toBe(200);
+    expect(m.checkSubmitSignatures).not.toHaveBeenCalled();
+    expect(m.create).toHaveBeenCalledOnce();
+  });
+
+  it('409 SIGNATURES_MISSING with the stage labels, and writes nothing', async () => {
+    m.checkSubmitSignatures.mockResolvedValue(MISSING);
+    const res = await POST(reportReq(GATED));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false,
+      code: 'SIGNATURES_MISSING',
+      error: 'Sign on the voucher first: Customer car · In, Replacement · Out',
+      missing: ['Customer car · In', 'Replacement · Out'],
+    });
+    expect(m.create).not.toHaveBeenCalled();
+    expect(m.updateMany).not.toHaveBeenCalled();
+    expect(m.resolveVisitEligibility).not.toHaveBeenCalled();
+    expect(m.accrueIncentiveForJob).not.toHaveBeenCalled();
+  });
+
+  it('checks after the job lock: a completed job still answers JOB_COMPLETED', async () => {
+    m.checkSubmitSignatures.mockResolvedValue(MISSING);
+    m.getDetailingLock.mockResolvedValue({ locked: true, reason: 'This job is already completed.' });
+    const res = await POST(reportReq(GATED));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('JOB_COMPLETED');
+    expect(m.checkSubmitSignatures).not.toHaveBeenCalled();
+  });
+
+  it('an idempotent replay of an accepted clientReportId still answers 200 without re-checking', async () => {
+    m.checkSubmitSignatures.mockResolvedValue(MISSING);
+    m.findFirst.mockResolvedValueOnce({ id: 'rep-1', detailingJobId: 'job-1' });
+    m.getPool.mockResolvedValue(makePool([{ status: 'IN_PROGRESS' }]));
+    const res = await POST(reportReq(GATED));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({ id: 'rep-1', deduped: true });
+    expect(m.checkSubmitSignatures).not.toHaveBeenCalled();
+  });
+
+  it('a report with no job is not checked', async () => {
+    m.checkSubmitSignatures.mockResolvedValue(MISSING);
+    const res = await POST(reportReq({ clientReportId: 'crid-9', vehicleNumber: 'SGP1234A', signGates: true }));
+    expect(res.status).toBe(200);
+    expect(m.checkSubmitSignatures).not.toHaveBeenCalled();
   });
 });

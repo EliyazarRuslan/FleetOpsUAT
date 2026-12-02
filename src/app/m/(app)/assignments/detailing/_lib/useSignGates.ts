@@ -1,0 +1,213 @@
+'use client';
+
+import { useState } from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { jobMarkingEnabledInBrowserBundle } from '@/lib/jobMarking/flag';
+import { currentStageKey, formKindOf, jobFormKind, jobStages, type JobFacts, type JobStage } from '@/lib/jobMarking/jobVoucher';
+import type { GateAction, GateResult } from '@/lib/jobMarking/signGates';
+import type { DetailingCard } from '@/lib/mobile/types';
+import type { QueuedItem } from '@/lib/offline/queue';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import { conditionEnabled } from '@/lib/vehicleCondition/flag';
+import { useVoucherConditions, type VoucherConditions } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
+import { findVoucherTemplate, type PrefillOutcome } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
+import { conditionsLoaded } from '../_components/condition/conditionQueries';
+import { jobFactsOf } from '../_components/condition/jobFacts';
+import { chipSummary } from '../_components/condition/jobConditionView';
+import { gatesOf, queuedSignedSections, stageOfMessage, stageSignStates, type GateContext } from './signGateState';
+import { useJobVoucher, type JobVoucherState } from './useJobVoucher';
+
+export interface UseSignGatesArgs {
+  /** The job card with the page's live visits (they follow Collected / Return this session). */
+  card: DetailingCard | null;
+  ccrName: string;
+  /** The SRT's live Vehicle outcome pick (decides the recovery's form, as in the condition block). */
+  outcome: PrefillOutcome | null;
+  /** The visit is filed — same as the condition block's `locked`. */
+  locked: boolean;
+  /** The caller is working this visit now (started, not filed, not review / viewer). */
+  active: boolean;
+  replacement: {
+    /** The replacement stays with the customer on this visit (card, pair or declared this session). */
+    kept: boolean;
+    /** It may still be declared staying out at the press (the Return check offers it). */
+    undecided: boolean;
+  };
+  /**
+   * This visit takes the car from the customer (`customerReadingPoint` =
+   * 'collection'): only then do Collected / Delivered wait for the collection
+   * stages (rental legs keep their own rules; Submit always checks).
+   */
+  collectsFromCustomer: boolean;
+  /** A refused press: shown where the page shows its action errors. */
+  onRefused: (reason: string) => void;
+}
+
+/** Where "go and sign it" leads: the job's voucher, or — none yet — the marking on this page. */
+export type StageLinkTarget = { kind: 'voucher'; voucherId: number } | { kind: 'marking' };
+
+export interface SignGates {
+  /** Per press, for the action bar; undefined = no gating (off, or a first load still under way). */
+  gates: Partial<Record<GateAction, GateResult>> | undefined;
+  /** The current hand-over's stage has nothing recorded yet — the Vehicle section asks for it. */
+  stageUnmarked: boolean;
+  voucherId: number | null;
+  linkTarget: StageLinkTarget | null;
+  /**
+   * Press-time check: why `action` is refused now, or null. `replacementKept`
+   * = what the press learned (the Return check's stays-out answer); default
+   * = the button's own view.
+   */
+  refusal: (action: GateAction, replacementKept?: boolean) => string | null;
+  /** Wraps a press: re-checks the gate when pressed and refuses it via `onRefused`, else runs it. */
+  guard: (action: GateAction, run: () => void, replacementKept?: boolean) => () => void;
+  /** The server's Submit refusal (409 SIGNATURES_MISSING): shown via `onRefused`, linked to the first stage it names. */
+  refuseFromServer: (message: string) => void;
+  /** The stage to link under the page's `error` when that error is a refusal from here; else null. */
+  errorStage: (error: string) => string | null;
+}
+
+/** What the gates were judged from; 'loading' = a first read still under way (judge nothing yet). */
+interface Judged {
+  context: GateContext;
+  stageUnmarked: boolean;
+  linkTarget: StageLinkTarget | null;
+}
+
+interface JudgeInput {
+  qc: QueryClient;
+  facts: JobFacts;
+  voucherState: JobVoucherState;
+  data: VoucherConditions;
+  items: readonly QueuedItem[];
+}
+
+const keysOf = (stages: readonly JobStage[]) => stages.map((s) => s.sectionKey);
+
+/** The job's voucher is known: judge its stages from the conditions read (a plain first load judges nothing). */
+function judgeVoucher(i: JudgeInput, voucherId: number, voucherType: string): Judged | 'loading' | null {
+  const kind = formKindOf(voucherType);
+  if (!kind) return null;
+  const id = String(voucherId);
+  const loaded = conditionsLoaded(i.qc, id);
+  if (!loaded && !i.data.error && !i.data.paused) return 'loading';
+  const stages = jobStages(kind, i.facts);
+  const queued = queuedSignedSections(i.items, voucherId, findVoucherTemplate(voucherType));
+  const stageState = stageSignStates(keysOf(stages), { loaded, error: i.data.error, sections: i.data.conditions, queued });
+  const current = currentStageKey(stages, i.facts);
+  // A stage the read list does not hold is unknown to the gate — and not "unmarked" either.
+  const listed = loaded && !i.data.error && current !== null && i.data.conditions.has(current);
+  return {
+    context: { kind, facts: i.facts, stageState },
+    stageUnmarked: listed && current !== null && chipSummary(i.data, current).state === 'none',
+    linkTarget: { kind: 'voucher', voucherId },
+  };
+}
+
+/** Gates from the voucher lookup: none yet = nothing signed; unreachable = nothing known. */
+function judge(i: JudgeInput): Judged | 'loading' | null {
+  const s = i.voucherState;
+  if (s.kind === 'off') return null;
+  if (s.kind === 'loading') return 'loading';
+  if (s.kind === 'ready') return judgeVoucher(i, s.voucher.id, s.voucher.voucherType);
+  const kind = jobFormKind(i.facts);
+  const stages = jobStages(kind, i.facts);
+  if (s.kind === 'unreachable') {
+    const stageState = stageSignStates(keysOf(stages), { loaded: false, error: true, sections: new Map(), queued: new Set() });
+    return { context: { kind, facts: i.facts, stageState }, stageUnmarked: false, linkTarget: null };
+  }
+  return {
+    context: { kind, facts: i.facts, stageState: {} },
+    stageUnmarked: currentStageKey(stages, i.facts) !== null,
+    linkTarget: { kind: 'marking' },
+  };
+}
+
+interface Refused {
+  message: string;
+  stage: string | null;
+}
+
+interface AssembleInput {
+  a: UseSignGatesArgs;
+  /** What was judged; null = no gating (off, or a first read still under way). */
+  ready: Judged | null;
+  /** The stages a server refusal's labels are looked up in. */
+  linkStages: readonly JobStage[];
+  voucherId: number | null;
+  refused: Refused | null;
+  setRefused: (r: Refused) => void;
+}
+
+/** The hook's answer from what was judged. Ungated presses always run. */
+function assemble({ a, ready, linkStages, voucherId, refused, setRefused }: AssembleInput): SignGates {
+  const shownKept = a.replacement.kept || a.replacement.undecided;
+  const gateFor = (action: GateAction, kept?: boolean): GateResult | null => {
+    if (!ready) return null;
+    return gatesOf(ready.context, kept === undefined ? shownKept : kept || a.replacement.kept, a.collectsFromCustomer)[action];
+  };
+  const refuse = (message: string, stage: string | null) => {
+    setRefused({ message, stage });
+    a.onRefused(message);
+  };
+  return {
+    gates: ready ? gatesOf(ready.context, shownKept, a.collectsFromCustomer) : undefined,
+    stageUnmarked: ready?.stageUnmarked ?? false,
+    voucherId,
+    linkTarget: ready?.linkTarget ?? null,
+    refusal: (action, kept) => gateFor(action, kept)?.reason ?? null,
+    guard: (action, run, kept) => () => {
+      const gate = gateFor(action, kept);
+      if (gate?.reason) refuse(gate.reason, gate.missing[0]?.sectionKey ?? null);
+      else run();
+    },
+    refuseFromServer: (message) => refuse(message, stageOfMessage(message, linkStages)),
+    errorStage: (error) => (refused?.message === error ? refused.stage : null),
+  };
+}
+
+/** The job's voucher, its conditions and this phone's queue — the same reads as the Vehicle condition block. */
+function useGateReads(a: UseSignGatesArgs) {
+  const { state, conflict } = useJobVoucher(a.card, a.ccrName, a.outcome, { locked: a.locked });
+  const voucher = state.kind === 'ready' ? state.voucher : null;
+  const template = voucher ? findVoucherTemplate(voucher.voucherType) : null;
+  const data = useVoucherConditions(voucher ? String(voucher.id) : '', template);
+  const { items } = useOfflineQueue();
+  return { voucherState: state, voucherId: voucher?.id ?? null, data, items, conflict };
+}
+
+/**
+ * Judge the gates when they apply: flags on, a live visit, a card — and no
+ * refused switch (the other recovery form is already signed or marked, so
+ * this form's voucher can never be made; the server passes it the same way).
+ */
+function judgeIfOn(qc: QueryClient, a: UseSignGatesArgs, facts: JobFacts | null, reads: ReturnType<typeof useGateReads>): Judged | null {
+  const on = jobMarkingEnabledInBrowserBundle() && conditionEnabled() && a.active;
+  if (!on || !facts || reads.conflict) return null;
+  const judged = judge({ qc, facts, voucherState: reads.voucherState, data: reads.data, items: reads.items });
+  return judged === 'loading' ? null : judged;
+}
+
+/** The stages of the job's form (the judged one when known), for naming a server refusal's stage. */
+function stagesForLinks(ready: Judged | null, facts: JobFacts | null): JobStage[] {
+  if (ready) return jobStages(ready.context.kind, ready.context.facts);
+  return facts ? jobStages(jobFormKind(facts), facts) : [];
+}
+
+/**
+ * The job page's voucher sign gates (rules: `@/lib/jobMarking/signGates`),
+ * fed from the job voucher's conditions and this phone's queued signs. Reads
+ * the same queries as the Vehicle condition block (shared cache, no extra
+ * requests). Off — and the page behaves as before — unless job marking and
+ * vehicle condition are on and the visit is live. No voucher yet blocks
+ * (nothing is signed); an unreachable read never blocks (soft notice); a
+ * plain first load judges nothing yet (presses run).
+ */
+export function useSignGates(a: UseSignGatesArgs): SignGates {
+  const qc = useQueryClient();
+  const [refused, setRefused] = useState<Refused | null>(null);
+  const reads = useGateReads(a);
+  const facts = a.card ? jobFactsOf(a.card, a.outcome?.code ?? null) : null;
+  const ready = judgeIfOn(qc, a, facts, reads);
+  return assemble({ a, ready, linkStages: stagesForLinks(ready, facts), voucherId: reads.voucherId, refused, setRefused });
+}

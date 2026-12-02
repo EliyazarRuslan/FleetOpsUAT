@@ -4,7 +4,7 @@ import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { VoucherSignature } from '@/lib/vehicleVouchers/types';
 import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { PREOPEN_BODYWORK_SECTION } from '@/lib/preopen/types';
-import { activeSectionKey, allOkPatch, headerFacts, okAnswer, plateOf, sectionStage, signatureAnchors, stageLabel, templateProgress } from './voucherLegs';
+import { activeSectionKey, allOkPatch, headerFacts, okAnswer, plateOf, sectionKeyOfHash, sectionStage, signatureAnchors, stageLabel, templateProgress } from './voucherLegs';
 
 const rental: VoucherTemplate = {
   id: 'rental-st-commercial', title: 'ST Rental', shortTitle: 'ST Rental', category: 'RENTAL', vehicleClass: 'COMMERCIAL',
@@ -154,5 +154,17 @@ describe('signatureAnchors', () => {
   it('keeps a sign-off after the unsigned sections that follow it (the pre-open check signs once, at the end)', () => {
     const last = PREOPEN_TEMPLATE.sections[PREOPEN_TEMPLATE.sections.length - 1].key;
     expect([...signatureAnchors(PREOPEN_TEMPLATE)]).toEqual([[PREOPEN_BODYWORK_SECTION, last]]);
+  });
+});
+
+describe('sectionKeyOfHash', () => {
+  it('reads the section key from a stage link hash', () => {
+    expect(sectionKeyOfHash('#voucher-section-cust-in')).toBe('cust-in');
+  });
+
+  it('ignores other and malformed hashes instead of throwing', () => {
+    expect(sectionKeyOfHash('#other')).toBeNull();
+    expect(sectionKeyOfHash('#voucher-section-')).toBeNull();
+    expect(sectionKeyOfHash('#voucher-section-%')).toBeNull();
   });
 });

@@ -8,17 +8,19 @@ interface MilestoneChipProps {
   busy: boolean;
   pending: boolean;
   done: boolean;
+  /** Not yet: a voucher stage is unsigned (the bar shows why beneath the chips). */
+  blocked?: boolean;
   onClick: () => void;
 }
 
 /** Delivered — the CCR handed the vehicle to the customer. */
-export function DeliveredChip({ busy, pending, done, onClick }: MilestoneChipProps) {
+export function DeliveredChip({ busy, pending, done, blocked = false, onClick }: MilestoneChipProps) {
   return (
     <MobileButton
       variant="secondary"
       size="chip"
       loading={pending}
-      disabled={busy || done}
+      disabled={busy || done || blocked}
       title={done ? 'Vehicle delivered on this visit' : 'Mark the vehicle as delivered to the customer'}
       className="flex-1"
       onClick={onClick}
@@ -29,13 +31,13 @@ export function DeliveredChip({ busy, pending, done, onClick }: MilestoneChipPro
 }
 
 /** Collected — the CCR physically collected the vehicle for this visit. */
-export function CollectedChip({ busy, pending, done, onClick }: MilestoneChipProps) {
+export function CollectedChip({ busy, pending, done, blocked = false, onClick }: MilestoneChipProps) {
   return (
     <MobileButton
       variant="secondary"
       size="chip"
       loading={pending}
-      disabled={busy || done}
+      disabled={busy || done || blocked}
       title={done ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
       className="flex-1"
       onClick={onClick}
@@ -46,13 +48,13 @@ export function CollectedChip({ busy, pending, done, onClick }: MilestoneChipPro
 }
 
 /** Completed Job — marks only THIS CCR's workshop scope done. */
-export function CompletedChip({ busy, pending, done, onClick }: MilestoneChipProps) {
+export function CompletedChip({ busy, pending, done, blocked = false, onClick }: MilestoneChipProps) {
   return (
     <MobileButton
       variant="secondary"
       size="chip"
       loading={pending}
-      disabled={busy || done}
+      disabled={busy || done || blocked}
       className="flex-1"
       onClick={onClick}
     >
@@ -75,6 +77,7 @@ export function ReturnChip({
   pending,
   done,
   collected,
+  blocked = false,
   onClick,
 }: MilestoneChipProps & { collected: boolean }) {
   return (
@@ -82,7 +85,7 @@ export function ReturnChip({
       variant="secondary"
       size="chip"
       loading={pending}
-      disabled={busy || done || !collected}
+      disabled={busy || done || !collected || blocked}
       title={returnTitle(done, collected)}
       className="flex-1"
       onClick={onClick}
@@ -94,13 +97,13 @@ export function ReturnChip({
 
 /** Submit Job as a secondary chip — Ready To Return keeps it reachable
  *  while Collected / Return lead. */
-export function SubmitChip({ busy, pending, onClick }: Omit<MilestoneChipProps, 'done'>) {
+export function SubmitChip({ busy, pending, blocked = false, onClick }: Omit<MilestoneChipProps, 'done'>) {
   return (
     <MobileButton
       variant="secondary"
       size="chip"
       loading={pending}
-      disabled={busy}
+      disabled={busy || blocked}
       className="flex-1"
       onClick={onClick}
     >

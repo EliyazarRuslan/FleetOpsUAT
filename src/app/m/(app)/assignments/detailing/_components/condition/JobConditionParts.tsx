@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import { jobFormKind, type JobStage } from '@/lib/jobMarking/jobVoucher';
 import { voucherFormRoute } from '@/lib/mobile/routes';
+import { sectionAnchorId } from '@/app/m/(app)/voucher-forms/_components/voucherLegs';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { RentalFamilyId } from '@/lib/vehicleVouchers/families';
 import { jobVoucherQueryKey } from '../../_lib/useJobVoucher';
@@ -151,6 +152,8 @@ interface OpenVoucherLinkProps {
   voucherId: number;
   /** Saves the job form first; resolves false to stay (its own error is shown). */
   onBeforeLeave?: () => Promise<boolean>;
+  /** Land on this stage's card in the editor (a sign gate names it). */
+  sectionKey?: string;
 }
 
 /**
@@ -158,7 +161,7 @@ interface OpenVoucherLinkProps {
  * the job form is saved, so nothing typed on the job is lost. One press at a
  * time; busy while the save runs.
  */
-export function OpenVoucherLink({ voucherId, onBeforeLeave }: OpenVoucherLinkProps) {
+export function OpenVoucherLink({ voucherId, onBeforeLeave, sectionKey }: OpenVoucherLinkProps) {
   const router = useRouter();
   const pathname = usePathname();
   const inFlight = useRef(false);
@@ -171,7 +174,8 @@ export function OpenVoucherLink({ voucherId, onBeforeLeave }: OpenVoucherLinkPro
     try {
       const saved = onBeforeLeave ? await onBeforeLeave() : true;
       // A recovery job opens under the Recovery tab; its voucher returns there.
-      if (saved) router.push(voucherFormRoute(voucherId, { from: pathname.startsWith('/m/recoveries') ? 'recovery' : 'job' }));
+      const route = voucherFormRoute(voucherId, { from: pathname.startsWith('/m/recoveries') ? 'recovery' : 'job' });
+      if (saved) router.push(sectionKey ? `${route}#${sectionAnchorId(sectionKey)}` : route);
     } catch (err) {
       console.error('[job-marking] could not save the job before opening the voucher', err);
     } finally {

@@ -90,6 +90,8 @@ export interface SectionInput {
   photosLocked: boolean;
   /** Start needs a dashboard reading that has not been taken yet. */
   readingNeeded: boolean;
+  /** Sign gates on: the current hand-over's voucher stage has nothing recorded yet. */
+  stageUnmarked?: boolean;
   currentKm: number | null;
   expenseErrors: readonly (string | null)[];
   outcome: { show: boolean; value: VehicleOutcome; errors: Partial<Record<keyof FormState, string>> };
@@ -139,7 +141,7 @@ const OPTIONAL_SECTIONS: ReadonlySet<DetailingSectionId> = new Set(['claim', 'ex
 
 function statusFor(id: DetailingSectionId, i: SectionInput, gaps: readonly RequiredGap[]): SectionStatus {
   if (hasError(id, i)) return 'error';
-  if (id === 'vehicle' && i.readingNeeded) return 'needs-input';
+  if (id === 'vehicle' && (i.readingNeeded || i.stageUnmarked)) return 'needs-input';
   if (id === 'photos' ? i.photosLocked : i.fieldsLocked) return 'locked';
   if (gaps.some((g) => g.section === id)) return 'needs-input';
   return OPTIONAL_SECTIONS.has(id) ? 'optional' : 'complete';

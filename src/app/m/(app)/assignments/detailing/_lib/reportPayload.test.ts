@@ -96,4 +96,14 @@ describe('buildReportPayload', () => {
     expect(p).toMatchObject({ vehicleOutcome: 'OUTSOURCED', towVendor: 'ABC', outsourceType: 'TOWING' });
     expect(buildReportPayload(base)).not.toHaveProperty('outsourceType', expect.anything());
   });
+
+  it('carries the sign-gates marker on every report (I4) — the body is built once, so queued reports carry it too', () => {
+    expect(buildReportPayload(base).signGates).toBe(true);
+  });
+
+  it('carries the stays-out choice made at the Submit press only when declared (I3)', () => {
+    expect(buildReportPayload({ ...base, replacementStaysOut: true }).replacementStaysOut).toBe(true);
+    expect(buildReportPayload({ ...base, replacementStaysOut: false }).replacementStaysOut).toBeUndefined();
+    expect(buildReportPayload(base).replacementStaysOut).toBeUndefined();
+  });
 });

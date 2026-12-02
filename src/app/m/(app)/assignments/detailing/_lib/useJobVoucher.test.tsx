@@ -299,7 +299,8 @@ describe('useJobVoucher — Service Breakdown Form', () => {
     m.post.mockRejectedValue(new MobileApiError('A signed Vehicle Exchange Form is already on this job.', 409, 'OTHER_FORM_SIGNED'));
     const { result, rerender } = setupOutcome(FIXED);
     await act(async () => { await result.current.prepare('service-breakdown').catch(() => undefined); });
-    expect(result.current.conflict).toBe('A signed Vehicle Exchange Form is already on this job.');
+    // Kept in the query cache (shared with the page's other instances): observers hear it on the next tick.
+    await waitFor(() => expect(result.current.conflict).toBe('A signed Vehicle Exchange Form is already on this job.'));
     rerender({ o: null });
     expect(result.current.conflict).toBeNull();
   });

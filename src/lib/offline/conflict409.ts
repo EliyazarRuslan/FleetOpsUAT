@@ -10,7 +10,11 @@
  *                that can still supply the missing answers / readings (the
  *                voucher's draft or a condition save on it) is pending and
  *                not set aside — treated like a 5xx: kept, backed off, no
- *                retry budget spent. Every other item is classified as before.
+ *                retry budget spent. Likewise SIGNATURES_MISSING on a queued
+ *                Submit while any voucher sign is still queued and not set
+ *                aside (it can still land). Every other item is classified as before.
+ *                Ruled: a stuck, unrelated voucher sign (another job's) also
+ *                holds such a Submit waiting, until that sign lands or is set aside.
  *  - `adopt`     ID_CONFLICT with `existingId` on an `adoptExistingIdOnce`
  *                item: rewrite `body.id` to the server's id and retry.
  *  - `set-aside` an optimistic-concurrency conflict (`conflictOn409` items):
@@ -37,6 +41,13 @@ export const STAGE_INCOMPLETE_QUEUE_MESSAGE = 'Some answers in this stage are st
 
 /** A queued sign held back while the voucher's own draft / condition save is still syncing. */
 export const STAGE_WAITING_QUEUE_MESSAGE = "Waiting for this voucher's answers and readings to sync";
+
+/** Sign gates: the server refused a Submit because a voucher stage is unsigned (detailing-reports route). */
+export const SIGNATURES_MISSING_CODE = 'SIGNATURES_MISSING';
+/** A queued Submit held back while a voucher sign is still syncing. */
+export const SIGNATURES_WAITING_QUEUE_MESSAGE = 'Waiting for the voucher signatures to sync';
+/** A queued Submit refused for unsigned stages when the server sent no reason text. */
+export const SIGNATURES_MISSING_QUEUE_MESSAGE = 'Not submitted — sign the voucher first';
 
 const SET_ASIDE_MESSAGE: Readonly<Record<string, string>> = {
   SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
@@ -92,16 +103,46 @@ export function stageSupplierPending(item: QueuedItem, queued: readonly QueuedIt
     ));
 }
 
-/** `queued` = the queue as it is now; read only for STAGE_INCOMPLETE (see {@link stageSupplierPending}). */
+/**
+ * Whether a voucher sign the refused Submit needs may still land: any other
+ * queued `voucher-sign` item not set aside. A queued report does not say which
+ * voucher it is for (its body has the job id, a sign's url the voucher id), so
+ * any pending sign holds it — it replays after the sign either way.
+ */
+export function signPending(item: QueuedItem, queued: readonly QueuedItem[]): boolean {
+  return anySignPending(queued, item.id);
+}
+
+/** Any queued `voucher-sign` not set aside (other than `exceptId`) — the same test {@link signPending} holds a Submit on. */
+export function anySignPending(queued: readonly Pick<QueuedItem, 'id' | 'kind' | 'failed'>[], exceptId?: string): boolean {
+  return queued.some((other) => other.id !== exceptId && !other.failed && other.kind === 'voucher-sign');
+}
+
+/** The queue as it is now is needed to classify this 409 (see {@link stageSupplierPending}, {@link signPending}). */
+export function needsQueueFor409(body: Record<string, unknown>): boolean {
+  return body.code === STAGE_INCOMPLETE_CODE || body.code === SIGNATURES_MISSING_CODE;
+}
+
+/** The set-aside line: the server's reason for a SIGNATURES_MISSING refusal, else the code's fixed line. */
+function setAsideMessage(code: string, body: Record<string, unknown>): string {
+  if (code === SIGNATURES_MISSING_CODE) {
+    const reason = typeof body.error === 'string' ? body.error.trim() : '';
+    return reason || SIGNATURES_MISSING_QUEUE_MESSAGE;
+  }
+  return SET_ASIDE_MESSAGE[code] ?? GENERIC_CONFLICT_MESSAGE;
+}
+
+/** `queued` = the queue as it is now; read only when {@link needsQueueFor409}. */
 export function classify409(item: QueuedItem, body: Record<string, unknown>, queued: readonly QueuedItem[] = []): Conflict409 {
   const code = typeof body.code === 'string' ? body.code : '';
   if (RETRYABLE_409_CODES.has(code)) return { action: 'retry' };
   if (code === STAGE_INCOMPLETE_CODE && stageSupplierPending(item, queued)) return { action: 'wait', message: STAGE_WAITING_QUEUE_MESSAGE };
+  if (code === SIGNATURES_MISSING_CODE && signPending(item, queued)) return { action: 'wait', message: SIGNATURES_WAITING_QUEUE_MESSAGE };
   const existingId = typeof body.existingId === 'string' && body.existingId ? body.existingId : null;
   const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
   if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };
   if (!optsIntoConflicts(item)) return { action: 'drop' };
-  return { action: 'set-aside', message: SET_ASIDE_MESSAGE[code] ?? GENERIC_CONFLICT_MESSAGE };
+  return { action: 'set-aside', message: setAsideMessage(code, body) };
 }
 
 /** How long a queued item may keep hearing SIGNATURE_PENDING before it is set aside. */

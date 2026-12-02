@@ -44,6 +44,8 @@ export interface VoucherConditions {
   enabled: boolean;
   loading: boolean;
   error: boolean;
+  /** The conditions read waits for a connection (offline, nothing read yet or a refetch held). */
+  paused?: boolean;
   conditions: ReadonlyMap<string, ConditionsSection>;
   prefill: ReadonlyMap<string, PrefillSection>;
   drafts: ReadonlyMap<string, LocalDraft>;
@@ -116,6 +118,7 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
     enabled,
     loading: enabled && (conditions.isLoading || prefill.isLoading || drafts.isLoading),
     error: Boolean(conditions.error),
+    paused: enabled && conditions.isPaused,
     conditions: new Map((conditions.data ?? []).map((s) => [s.sectionKey, s])),
     prefill: new Map((prefill.data ?? []).map((s) => [s.sectionKey, s])),
     drafts: new Map(drafts.data?.drafts ?? []),

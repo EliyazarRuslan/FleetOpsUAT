@@ -1,10 +1,14 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACTION_EFFECT } from '@/lib/mobile/statusLanguage';
-import { SUBMIT_LOCKED_REASON, deriveNextAction, type NextActionInput } from '../_lib/nextAction';
-import VisitActionArea, { type ActionBusy, type ActionHandlers } from './DetailingActionBar';
+import { gateReason, type GateResult } from '@/lib/jobMarking/signGates';
+import { SIGN_UNKNOWN_NOTICE, SUBMIT_LOCKED_REASON, deriveNextAction, type NextActionInput } from '../_lib/nextAction';
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: nav.push }), usePathname: () => '/m/assignments/detailing' }));
+import VisitActionArea, { type ActionBusy, type ActionHandlers, type StageLink } from './DetailingActionBar';
 
 afterEach(cleanup);
 
@@ -31,6 +35,9 @@ interface RenderExtra {
   h?: ActionHandlers;
   preOpenBlock?: string | null;
   preOpenWarning?: string | null;
+  stageLink?: StageLink | null;
+  submitError?: string;
+  errorStage?: string | null;
 }
 
 function renderBar(over: Partial<NextActionInput>, extra: RenderExtra = {}) {
@@ -45,8 +52,15 @@ function renderBar(over: Partial<NextActionInput>, extra: RenderExtra = {}) {
       plan={deriveNextAction({ ...input, ...over })}
       busy={idle}
       handlers={h}
-      feedback={{ ...feedback, requiredHint: extra.requiredHint ?? null, ...preOpen }}
+      feedback={{
+        ...feedback,
+        requiredHint: extra.requiredHint ?? null,
+        ...preOpen,
+        submitError: extra.submitError ?? '',
+        errorStage: extra.errorStage ?? null,
+      }}
       openRental={over.openRental ?? false}
+      stageLink={extra.stageLink ?? null}
     />,
   );
   return h;
@@ -137,5 +151,91 @@ describe('VisitActionArea', () => {
     renderBar({ openRental: true }, { preOpenBlock: null, preOpenWarning: null });
     expect(screen.queryByText('Pre-open QC not signed off')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  describe('sign gates', () => {
+    const custIn = { sectionKey: 'cust-in', label: 'Customer car · In' };
+    const blockedGate: GateResult = { missing: [custIn], unknown: false, reason: gateReason([custIn]) };
+    const pairVisit = { submitLocked: true, showCollected: true, showDelivered: true, showScopeCompleted: true };
+
+    it('a gated primary is disabled with the reason and links to the stage on the voucher (saving the job first)', async () => {
+      const onBeforeLeave = vi.fn(async () => true);
+      renderBar({ ...pairVisit, signGates: { collected: blockedGate } }, { stageLink: { target: { kind: 'voucher', voucherId: 9 }, onBeforeLeave } });
+      expect(screen.getByRole('button', { name: 'Collected' })).toBeDisabled();
+      expect(screen.getByText('Customer car · In not signed')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Open voucher' }));
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=9&from=job#voucher-section-cust-in'));
+      expect(onBeforeLeave).toHaveBeenCalled();
+    });
+
+    it('a gated chip is disabled and says why', () => {
+      const h = renderBar({ ...pairVisit, collected: true, signGates: { delivered: blockedGate } });
+      expect(screen.getByRole('button', { name: 'Delivered' })).toBeDisabled();
+      expect(screen.getByText('Customer car · In not signed')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Delivered' }));
+      expect(h.onDelivered).not.toHaveBeenCalled();
+    });
+
+    it('unknown signatures: the action stays enabled with the soft notice', () => {
+      renderBar({ ...pairVisit, signGates: { collected: { missing: [], unknown: true, reason: null } } });
+      expect(screen.getByRole('button', { name: 'Collected' })).toBeEnabled();
+      expect(screen.getByText(SIGN_UNKNOWN_NOTICE)).toBeInTheDocument();
+    });
+
+    it('no Open voucher link without a gate', () => {
+      renderBar(pairVisit, { stageLink: { target: { kind: 'voucher', voucherId: 9 } } });
+      expect(screen.queryByRole('button', { name: 'Open voucher' })).toBeNull();
+    });
+
+    it('no voucher yet: the link goes to the marking on this page', () => {
+      renderBar({ ...pairVisit, signGates: { collected: blockedGate } }, { stageLink: { target: { kind: 'marking' } } });
+      expect(screen.queryByRole('button', { name: 'Open voucher' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Mark vehicle condition' })).toHaveAttribute('href', '#sec-vehicle');
+    });
+
+    it('a refusal at the press (or from the server) shows its alert with the link to the stage', async () => {
+      renderBar(pairVisit, {
+        stageLink: { target: { kind: 'voucher', voucherId: 9 } },
+        submitError: 'Replacement · In not signed',
+        errorStage: 'repl-in',
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('Replacement · In not signed');
+      fireEvent.click(screen.getByRole('button', { name: 'Open voucher' }));
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/m/voucher-forms/detail?id=9&from=job#voucher-section-repl-in'));
+    });
+
+    it('V1: a chip and the primary blocked by the same gate show the reason once (beside the primary)', () => {
+      renderBar({ ...pairVisit, signGates: { collected: blockedGate, delivered: blockedGate } });
+      expect(screen.getByRole('button', { name: 'Collected' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Delivered' })).toBeDisabled();
+      expect(screen.getAllByText('Customer car · In not signed')).toHaveLength(1);
+      // The one line left is the primary's own reason, wired to it.
+      const describedBy = screen.getByRole('button', { name: 'Collected' }).getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(describedBy)).toHaveTextContent('Customer car · In not signed');
+    });
+
+    it('V1: a chip with a different reason keeps its own line', () => {
+      const repl = { sectionKey: 'repl-out', label: 'Replacement · Out' };
+      renderBar({ ...pairVisit, signGates: { collected: blockedGate, delivered: { missing: [repl], unknown: false, reason: gateReason([repl]) } } });
+      expect(screen.getByText('Customer car · In not signed')).toBeInTheDocument();
+      expect(screen.getByText('Replacement · Out not signed')).toBeInTheDocument();
+    });
+
+    it('V2: the Open voucher link sits right under the reason, below the chips and above the buttons', () => {
+      renderBar({ ...pairVisit, signGates: { collected: blockedGate } }, { stageLink: { target: { kind: 'voucher', voucherId: 9 } } });
+      const reason = screen.getByText('Customer car · In not signed');
+      const link = screen.getByRole('button', { name: 'Open voucher' });
+      const chip = screen.getByRole('button', { name: 'Completed Job' });
+      const primary = screen.getByRole('button', { name: 'Collected' });
+      const after = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(after(chip, link)).toBe(true);
+      expect(after(reason, link)).toBe(true);
+      expect(after(link, primary)).toBe(true);
+    });
+
+    it('an ordinary error shows no link', () => {
+      renderBar(pairVisit, { stageLink: { target: { kind: 'voucher', voucherId: 9 } }, submitError: 'Save failed.' });
+      expect(screen.queryByRole('button', { name: 'Open voucher' })).toBeNull();
+    });
   });
 });

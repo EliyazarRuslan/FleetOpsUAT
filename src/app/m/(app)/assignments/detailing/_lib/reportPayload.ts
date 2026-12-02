@@ -82,6 +82,8 @@ export interface ReportPayloadInput {
   checklistUploaded: ChecklistUploads;
   /** Current Mileage typed on the recovery lane (null = not typed / other lanes). */
   currentMileage?: number | null;
+  /** The replacement stays with the customer — declared at the Submit press (sign gates). */
+  replacementStaysOut?: boolean;
 }
 
 /** Vehicle + replacement fields of the report (replacement VEP dropped when none). */
@@ -144,5 +146,9 @@ export function buildReportPayload(i: ReportPayloadInput) {
     photoUrls: i.photoUrls.length > 0 ? [...i.photoUrls] : undefined,
     checklistPhotos: hasChecklist ? i.checklistUploaded : undefined,
     vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
+    replacementStaysOut: i.replacementStaysOut ? true : undefined,
+    // Sign gates transition marker: this bundle reads a SIGNATURES_MISSING 409,
+    // so the server may check signatures (see the detailing-reports route).
+    signGates: true,
   };
 }

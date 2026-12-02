@@ -79,8 +79,7 @@ import { currentOwnerId, ownerFromToken } from '@/lib/mobile/sessionOwner';
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
 import { requestBackgroundSync } from './backgroundSync';
 import { clearStableClientId } from './clientId';
-import { classify409, read409Body, stalledPendingMessage } from './conflict409';
-import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
+import { classify409, needsQueueFor409, read409Body, stalledPendingMessage } from './conflict409';
 import { mileageRejectionFromText, mileageRejectionNotice, type MileageRejection } from '@/lib/mobile/mileageRejection';
 
 export { SECTION_LOCKED_QUEUE_MESSAGE } from './conflict409';
@@ -234,6 +233,13 @@ export interface QueuedItem {
    * absent everywhere else.
    */
   voucherType?: string;
+  /**
+   * The 409 envelope `code` an item was set aside with (a `conflictOn409`
+   * conflict), e.g. SIGNATURES_MISSING. Lets /m/sync tell a conflict the CCR
+   * can fix and retry (sign the voucher) from a dead end. Cleared by
+   * {@link retryQueued}. Mirrored in `public/sw-replay.js`.
+   */
+  lastCode?: string;
 }
 
 /** A predecessor that failed this many times no longer holds its successor back. */
@@ -794,6 +800,7 @@ function resetForRetry(existing: QueuedItem): QueuedItem {
   delete rest.lastAttemptAt;
   delete rest.pendingSince;
   delete rest.needsAttention;
+  delete rest.lastCode;
   // An EXPIRED claim never blocks an explicit user-initiated retry.
   delete rest.claimedUntil;
   return rest;
@@ -1097,11 +1104,12 @@ async function recordPending(claimed: QueuedItem, ownerId: string): Promise<bool
 
 /**
  * The queue as it is now, for a 409 whose meaning depends on what else is
- * still queued (STAGE_INCOMPLETE on a voucher sign — see conflict409.ts); []
- * for every other 409. A read failure falls back to the pass's snapshot.
+ * still queued (STAGE_INCOMPLETE on a voucher sign, SIGNATURES_MISSING on a
+ * Submit — see conflict409.ts); [] for every other 409. A read failure falls
+ * back to the pass's snapshot.
  */
 async function queueFor409(body: Record<string, unknown>, ownerId: string, snapshot: QueuedItem[]): Promise<QueuedItem[]> {
-  if (body.code !== STAGE_INCOMPLETE_CODE) return [];
+  if (!needsQueueFor409(body)) return [];
   return listQueued(ownerId).catch(() => snapshot);
 }
 
@@ -1211,6 +1219,7 @@ export async function flushQueue(
       if (adopted) failed += 1;
     } else if (verdict?.action === 'set-aside') {
       const conflictMessage = verdict.message;
+      const conflictCode = typeof body409?.code === 'string' && body409.code ? { lastCode: body409.code.slice(0, 60) } : {};
       // This item opted into optimistic-concurrency semantics: a 409 means
       // someone else changed the record first, NOT "already applied, safe
       // to drop". Set aside immediately (no bounded-retry budget — retrying
@@ -1220,7 +1229,7 @@ export async function flushQueue(
       const wrote = await updateQueued(
         claimed.id,
         guardStamp(claimed.id, claimed.claimedUntil, (current) =>
-          withoutClaim({ ...withAttempt(current, 409, conflictMessage), failed: true }),
+          withoutClaim({ ...withAttempt(current, 409, conflictMessage), ...conflictCode, failed: true }),
         ),
         ownerId,
       ).catch((err: unknown) => {

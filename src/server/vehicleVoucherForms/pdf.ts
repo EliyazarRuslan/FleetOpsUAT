@@ -52,7 +52,7 @@ import { renderConditionBlock } from './conditionBlock';
 import { buildConditionModel, type ConditionBlockModel } from './conditionModel';
 import { loadPdfPhotos } from './pdfPhotoScale';
 import { drawWatermark } from './pdfWatermark';
-import { detailsStripText, fitToWidth } from './pdfDetailsStrip';
+import { detailsStripText, fitSignatureName, fitToWidth } from './pdfDetailsStrip';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
 const COL_GAP = 16;
@@ -627,8 +627,9 @@ function drawSignatureCard(
   }
 
   const nameY = wellTop - SIG_WELL_H - 13;
-  page.drawText(safeLine(signature?.name || BLANK), {
-    x: x + SIG_PAD, y: nameY, size: 8.5, font: fonts.bold, color: INK,
+  const printed = fitSignatureName(signature?.name || BLANK, fonts.bold, 8.5, SIG_CARD_W - SIG_PAD * 2);
+  page.drawText(printed.text, {
+    x: x + SIG_PAD, y: nameY, size: printed.size, font: fonts.bold, color: INK,
   });
   const stamp = signature ? formatStamp(signature.signedAt) : '';
   if (stamp !== '') {
