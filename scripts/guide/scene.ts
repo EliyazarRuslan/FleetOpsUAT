@@ -57,11 +57,9 @@ export interface ResolvedApi {
 
 export const DEFAULT_ROLES: Role[] = ['super_admin'];
 
-/** Hrefs a role set sees in the sidebar; server-gated entries are never listed. */
+/** Hrefs a role set sees in the sidebar (PROD has no server-gated entries). */
 function navHrefs(roles: Role[]): string[] {
-  return visibleNavItems(NAV_ITEMS, undefined, roles)
-    .filter((i) => !i.serverGated)
-    .map((i) => i.href);
+  return visibleNavItems(NAV_ITEMS, undefined, roles).map((i) => i.href);
 }
 
 /** Routes every scene gets for free (after the scene's own routes). */

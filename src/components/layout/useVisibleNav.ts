@@ -36,17 +36,22 @@ export function useNavAccess() {
  */
 export function useVisibleNav(userRoles: Role[]): NavItem[] {
   const { data } = useNavAccess();
+  return visibleNavItems(NAV_ITEMS, data, userRoles);
+}
+
+/** Pure core of useVisibleNav (see its doc). Shared with the in-app guide's role filter. */
+export function visibleNavItems(items: readonly NavItem[], data: NavAccess | undefined, userRoles: readonly Role[]): NavItem[] {
   const granted = new Set(data?.success ? data.data : []);
 
   if (data?.success && data.mode === 'v2') {
-    return NAV_ITEMS.filter((item) => granted.has(item.href));
+    return items.filter((item) => granted.has(item.href));
   }
 
   // Legacy — and the first paint before /api/me/nav resolves, where the wider
   // legacy union avoids a sidebar that pops items in. Pages are guarded
   // separately (AccessGuard) and every API enforces server-side regardless.
   const held = new Set(userRoles);
-  return NAV_ITEMS.filter(
+  return items.filter(
     (item) => !item.roles || item.roles.some((r) => held.has(r)) || granted.has(item.href),
   );
 }
