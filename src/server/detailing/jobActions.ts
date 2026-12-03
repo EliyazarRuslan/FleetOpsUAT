@@ -41,7 +41,10 @@ export type JobActionKind =
   | 'EARLY_JOB_LATE'
   | 'EARLY_JOB_RESTORED'
   /** Back-To-Back (2026-12-02): R handed back, the customer's other car B collected instead. */
-  | 'BACK_TO_BACK';
+  | 'BACK_TO_BACK'
+  /** Same Trip link (2026-12-03): jobs linked / unlinked as one physical trip. */
+  | 'SAME_TRIP_LINKED'
+  | 'SAME_TRIP_UNLINKED';
 
 export interface JobActionEntry {
   jobId: string;

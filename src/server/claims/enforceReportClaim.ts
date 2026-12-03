@@ -34,9 +34,29 @@ function tripTotalFor(input: ReportClaimInput, majorJobClaim: string | undefined
   return tripAllowanceTotal(input.numberOfDetail ?? 1, tierAmount, PER_DETAIL_ALLOWANCE);
 }
 
-export function enforceReportClaim(input: ReportClaimInput, allowed: ClaimTier | null): ReportClaimResult {
+export interface EnforceOptions {
+  /** Same Trip follower: pays $0 — 0 details, no tier, $0 trip total. */
+  sameTrip?: boolean;
+}
+
+export function enforceReportClaim(
+  input: ReportClaimInput,
+  allowed: ClaimTier | null,
+  opts: EnforceOptions = {},
+): ReportClaimResult {
   const tokens = splitTiers(input.majorJobClaim);
   const governed = tokens.flatMap((t) => (TIER_BY_AMOUNT[t] ? [TIER_BY_AMOUNT[t]] : []));
+  if (opts.sameTrip) {
+    const requested = governed.length
+      ? governed.reduce((a, b) => (TIER_AMOUNTS[b] > TIER_AMOUNTS[a] ? b : a))
+      : null;
+    return {
+      majorJobClaim: undefined,
+      totalTripAllowance: 0,
+      numberOfDetail: 0,
+      adjustment: requested ? { from: requested, to: null } : null,
+    };
+  }
   const ungoverned = tokens.filter((t) => !TIER_BY_AMOUNT[t]); // $32 SRT tier
   const unchanged = (): ReportClaimResult => ({
     ...input, totalTripAllowance: tripTotalFor(input, input.majorJobClaim), adjustment: null,

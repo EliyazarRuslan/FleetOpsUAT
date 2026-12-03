@@ -11,6 +11,7 @@ vi.mock('./visitDay', async (importOriginal) => ({
 }));
 vi.mock('@/server/detailing/jobActions', () => ({ recordJobAction: m.recordJobAction }));
 
+import { __resetSameTripCache } from '@/server/sameTrip/schema';
 import { recordFailedVisit, newFailureEntries } from './failedVisitClaim';
 
 // 08:10 SGT on 2026-09-29.
@@ -105,6 +106,93 @@ describe('recordFailedVisit', () => {
   it('skips when the CCR has no mobile account', async () => {
     m.getPool.mockResolvedValue(pool(() => []));
     expect(await recordFailedVisit(ARGS)).toBe('SKIPPED');
+  });
+});
+
+describe('Same Trip failed visit', () => {
+  beforeEach(() => __resetSameTripCache());
+  const tripAnswers = (tripId: string | null, column = true) => baseAnswers((q) =>
+    /COL_LENGTH/.test(q) ? [{ ready: column ? 1 : 0 }] : /SELECT same_trip_id/.test(q) ? [{ same_trip_id: tripId }] : undefined);
+  const leader = { jobId: 'job-A', seq: 1, at: '2026-09-29T00:20:00.000Z', outcome: 'COMPLETED', startedAt: null, early: false, tripId: 'trip_1', sameTrip: false, runId: 'job-A:1' };
+
+  it('files a $0 / 0-detail row for an unrecorded failed follower, with no $12 even as the 5th visit', async () => {
+    const p = pool(tripAnswers('trip_1'));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([...visitsBefore(3), leader]);
+    expect(await recordFailedVisit(ARGS)).toBe('PAID');
+    expect(reportInsert(p)?.inputs).toMatchObject({ details: 0, total: 0, major: null });
+    expect(p.sent.some((s) => /fc_runner_submissions/.test(s.q))).toBe(false);
+  });
+
+  it('a failed LEAD of a linked trip still pays $2 once', async () => {
+    const p = pool(tripAnswers('trip_1'));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([]);
+    expect(await recordFailedVisit(ARGS)).toBe('PAID');
+    expect(reportInsert(p)?.inputs).toMatchObject({ details: 1, total: 2 });
+  });
+
+  it('a recorded failed follower is also $0', async () => {
+    const p = pool(tripAnswers('trip_1'));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([leader, { ...leader, jobId: 'job-9', seq: 2, outcome: 'FAILED', at: FAILED_AT, sameTrip: true }]);
+    await recordFailedVisit(ARGS);
+    expect(reportInsert(p)?.inputs).toMatchObject({ details: 0, total: 0 });
+  });
+
+  it('passes the failure instant so a pair\'s second same-day failure is judged on its own', async () => {
+    const p = pool(tripAnswers('trip_1'));
+    m.getPool.mockResolvedValue(p);
+    const first = { ...leader, jobId: 'job-9', seq: 2, outcome: 'FAILED', at: '2026-09-29T00:35:00.000Z', sameTrip: true, runId: 'job-A:1' };
+    const second = { ...leader, jobId: 'job-9', seq: 2, outcome: 'FAILED', at: FAILED_AT, sameTrip: false, runId: 'job-9:2:FAILED:x' };
+    m.loadDayVisits.mockResolvedValue([leader, first, second]);
+    await recordFailedVisit(ARGS);
+    expect(reportInsert(p)?.inputs).toMatchObject({ details: 1, total: 2 });
+  });
+
+  it('a failed follower gets the "pays $0" History line (final review 4)', async () => {
+    const p = pool(tripAnswers('trip_1'));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([leader]);
+    expect(await recordFailedVisit(ARGS)).toBe('PAID');
+    expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: 'job-9', action: 'CLAIM_TIER_ADJUSTED', actorEmail: ARGS.ccrEmail, actorName: 'Ravi Kumar',
+      reason: expect.stringContaining('Same trip'),
+    }));
+  });
+
+  it('a failed lead writes no same-trip History line', async () => {
+    const p = pool(tripAnswers('trip_1'));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([]);
+    await recordFailedVisit(ARGS);
+    expect(m.recordJobAction).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'CLAIM_TIER_ADJUSTED' }));
+  });
+
+  it('a linked failure is judged on the failure\'s own SGT day, not today (final review 3)', async () => {
+    const p = pool(tripAnswers('trip_1'));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([]);
+    // 23:30 SGT on 2026-09-28 — a planner tick replayed the next day.
+    await recordFailedVisit({ ...ARGS, failedAt: '2026-09-28T15:30:00.000Z' });
+    expect(m.loadDayVisits).toHaveBeenCalledWith(expect.anything(), { email: ARGS.ccrEmail, name: 'Ravi Kumar' }, '2026-09-28');
+  });
+
+  it('an unlinked failure keeps the pre-feature day lookup (no day argument)', async () => {
+    const p = pool(tripAnswers(null));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([]);
+    await recordFailedVisit({ ...ARGS, failedAt: '2026-09-28T15:30:00.000Z' });
+    expect(m.loadDayVisits.mock.calls[0]).toHaveLength(2);
+    expect(m.recordJobAction).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'CLAIM_TIER_ADJUSTED' }));
+  });
+
+  it('column absent: unchanged $2 even with a leader visit around', async () => {
+    const p = pool(tripAnswers('trip_1', false));
+    m.getPool.mockResolvedValue(p);
+    m.loadDayVisits.mockResolvedValue([leader]);
+    await recordFailedVisit(ARGS);
+    expect(reportInsert(p)?.inputs).toMatchObject({ details: 1, total: 2 });
   });
 });
 

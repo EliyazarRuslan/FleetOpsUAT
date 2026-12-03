@@ -7,6 +7,7 @@ import { getUserFromRequest } from '@/lib/auth';
 import { verifyRunnerAttachment } from '@/server/runnerAttachments';
 import { pushRunnerUpdate } from '@/server/events';
 import { enforceRunnerTier } from '@/server/claims/runnerClaimTier';
+import { isReportVisitFollower, recordSameTripZeroPay } from '@/server/sameTrip/follower';
 
 type TokenRow = {
   token: string;
@@ -120,18 +121,39 @@ export async function POST(
     for (const r of ratesResult.recordset) rates[r.key_name] = Number(r.amount_sgd);
 
     // Same major-claim eligibility as the mobile report: keep, lower or drop.
-    const majorClaimTier = await enforceRunnerTier(pool, {
+    const enforcedTier = await enforceRunnerTier(pool, {
       jobId: tokenRow.job_id,
       requested: c.majorClaimTier ?? null,
       ccrEmail,
       runnerName: tokenRow.runner_name,
     });
 
+    // Same Trip: a later job of a trip already paid that day pays $0 — the
+    // claim still files (never rejected) at 0 details, no tier. Judged like a
+    // filed report: the claimant's own pair (its seq and paid day) when the
+    // visit was recorded, else as a visit completing today.
+    const claimant = { email: ccrEmail?.trim() ?? '', name: tokenRow.runner_name?.trim() || null };
+    const follower = claimant.email || claimant.name
+      ? await isReportVisitFollower(pool, {
+          jobId: tokenRow.job_id, who: claimant, visitSeq: null,
+        }).catch((err) => {
+          console.error('[submit-claim] same trip check failed:', err);
+          return false;
+        })
+      : false;
+    if (follower) {
+      recordSameTripZeroPay({
+        jobId: tokenRow.job_id, actorEmail: ccrEmail, actorName: claimant.name || ccrEmail,
+      });
+    }
+    const majorClaimTier = follower ? null : enforcedTier;
+    const numDetails = follower ? 0 : c.numDetails ?? null;
+
     const perDetailRate = rates['per_detail'] ?? 0;
     const majorAmount =
       majorClaimTier ? rates[tierMap[majorClaimTier]] ?? 0 : 0;
     // A tier pays flat and replaces the per-detail base.
-    const tripAllowance = tripAllowanceTotal(c.numDetails ?? 0, majorAmount, perDetailRate);
+    const tripAllowance = follower ? 0 : tripAllowanceTotal(c.numDetails ?? 0, majorAmount, perDetailRate);
 
     // Insert submission
     const insertReq = pool.request();
@@ -139,7 +161,7 @@ export async function POST(
     insertReq.input('job_id', sql.NVarChar(100), tokenRow.job_id);
     insertReq.input('start_time', sql.VarChar(5), c.startTime ?? null);
     insertReq.input('end_time', sql.VarChar(5), c.endTime ?? null);
-    insertReq.input('num_details', sql.Int, c.numDetails ?? null);
+    insertReq.input('num_details', sql.Int, numDetails);
     insertReq.input('major_tier', sql.VarChar(20), majorClaimTier);
     insertReq.input('major_amount', sql.Decimal(10, 2), majorClaimTier ? majorAmount : null);
     insertReq.input('trip_total', sql.Decimal(10, 2), tripAllowance);

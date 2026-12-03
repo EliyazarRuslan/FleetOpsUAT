@@ -65,7 +65,7 @@ describe('runBackToBackAfterCommit', () => {
     await runBackToBackAfterCommit(confirmed({ majorJobClaim: 'TIER_12', numberOfDetail: 2 }), CALLER);
     expect(m.stampMajorJobClaim).toHaveBeenCalledTimes(1);
     expect(m.stampMajorJobClaim).toHaveBeenCalledWith({
-      jobId: 'job-1', mobileUserId: 'mu-1', email: 'ravi@x.com', majorJobClaim: 'TIER_12', numberOfDetail: 2,
+      jobId: 'job-1', mobileUserId: 'mu-1', email: 'ravi@x.com', majorJobClaim: 'TIER_12', numberOfDetail: 2, visitSeq: 2,
     });
     expect(m.autoClaimScopeVisit.mock.invocationCallOrder[0]).toBeLessThan(m.stampMajorJobClaim.mock.invocationCallOrder[0]);
   });

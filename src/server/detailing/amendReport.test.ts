@@ -10,6 +10,8 @@ const m = vi.hoisted(() => ({
   projectRunnerClaim: vi.fn(),
   logAudit: vi.fn().mockResolvedValue(undefined),
   resolveVisitEligibility: vi.fn(),
+  loadJobTripId: vi.fn(),
+  isFollower: vi.fn(),
 }));
 vi.mock('@/lib/db', () => {
   class Transaction {
@@ -44,6 +46,7 @@ vi.mock('@/server/claims/projectRunnerClaim', async () => {
   return { ...actual, projectRunnerClaim: m.projectRunnerClaim };
 });
 vi.mock('@/server/audit', () => ({ logAudit: m.logAudit }));
+vi.mock('@/server/sameTrip/follower', () => ({ loadJobTripId: m.loadJobTripId, isReportVisitFollower: m.isFollower }));
 vi.mock('@/server/claims/visitEligibility', () => ({ resolveVisitEligibility: m.resolveVisitEligibility }));
 
 import { amendDetailingReport, AmendError, resetColumnCache } from './amendReport';
@@ -113,6 +116,8 @@ describe('amendDetailingReport', () => {
     vi.clearAllMocks();
     resetColumnCache();
     m.projectRunnerClaim.mockResolvedValue({ outcome: 'updated', claimId: 7 });
+    m.loadJobTripId.mockResolvedValue(null);
+    m.isFollower.mockResolvedValue(false);
   });
 
   it('inserts the revision, stamps the target, reprojects and audits — all on one transaction', async () => {
@@ -409,5 +414,76 @@ describe('amendDetailingReport', () => {
     const e = new AmendError('x', 409);
     expect(e.name).toBe('AmendError');
     expect(e.status).toBe(409);
+  });
+
+  describe('Same Trip follower rows', () => {
+    const DATED = { ...TARGET, number_of_detail: 0, total_trip_allowance: 0, detail_date: new Date('2026-12-02T16:00:00.000Z') /* DATE 2026-12-03 as the SGT driver returns it */ };
+    const route = (q: string) => (isTarget(q) ? [DATED] : happyRoute(q));
+
+    it('clamps an amend to 0 details / no tier / $0 (own visit day, SGT fallback), whatever the patch says', async () => {
+      m.loadJobTripId.mockResolvedValue('trip_1');
+      m.isFollower.mockResolvedValue(true);
+      const { pool, calls } = makePool(route);
+      m.getPool.mockResolvedValue(pool);
+      const r = await amendDetailingReport({
+        reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 3, majorJobClaim: '25' }, changeReason: 'fix remarks please',
+      });
+      expect(r.current).toEqual({ numberOfDetail: 0, majorJobClaim: null, totalTripAllowance: 0 });
+      expect(calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!.inputs)
+        .toMatchObject({ number_of_detail: 0, total_trip_allowance: 0, major_job_claim: null });
+      expect(m.isFollower).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        jobId: 'J1', visitSeq: 1, fallbackDayIso: '2026-12-03', who: { email: 'yusni@gb.com', name: 'Yusni' },
+      }));
+    });
+
+    it('a WEB (office) amend is clamped too, and 0 details is accepted as input', async () => {
+      m.loadJobTripId.mockResolvedValue('trip_1');
+      m.isFollower.mockResolvedValue(true);
+      const { pool } = makePool(route);
+      m.getPool.mockResolvedValue(pool);
+      const r = await amendDetailingReport({
+        reportId: 'r1', actor: WEB, patch: { numberOfDetail: 0 }, changeReason: 'retro same-trip link',
+      });
+      expect(r.current.totalTripAllowance).toBe(0);
+    });
+
+    it('a WEB amend matches the CCR by email AND name (name-only visits)', async () => {
+      m.loadJobTripId.mockResolvedValue('trip_1');
+      m.isFollower.mockResolvedValue(true);
+      const { pool } = makePool((q) => (q.includes('FROM mobile_users') ? [{ email: 'yusni@gb.com', full_name: 'Yusni Bin' }] : route(q)));
+      m.getPool.mockResolvedValue(pool);
+      await amendDetailingReport({ reportId: 'r1', actor: WEB, patch: { numberOfDetail: 1 }, changeReason: 'office correction' });
+      expect(m.isFollower).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ who: { email: 'yusni@gb.com', name: 'Yusni Bin' } }));
+    });
+
+    it('a lead row amends normally', async () => {
+      m.loadJobTripId.mockResolvedValue('trip_1');
+      const { pool } = makePool(happyRoute);
+      m.getPool.mockResolvedValue(pool);
+      const r = await amendDetailingReport({
+        reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 2 }, changeReason: 'customer added a second car',
+      });
+      expect(r.current).toMatchObject({ numberOfDetail: 2, totalTripAllowance: 4 });
+    });
+
+    it('unlinked job / column absent: no follower lookup', async () => {
+      const { pool } = makePool(happyRoute);
+      m.getPool.mockResolvedValue(pool);
+      await amendDetailingReport({
+        reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 2 }, changeReason: 'customer added a second car',
+      });
+      expect(m.isFollower).not.toHaveBeenCalled();
+    });
+
+    it('a follower-check failure amends normally (logged)', async () => {
+      m.loadJobTripId.mockRejectedValue(new Error('boom'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { pool } = makePool(happyRoute);
+      m.getPool.mockResolvedValue(pool);
+      const r = await amendDetailingReport({
+        reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 2 }, changeReason: 'customer added a second car',
+      });
+      expect(r.current.numberOfDetail).toBe(2);
+    });
   });
 });

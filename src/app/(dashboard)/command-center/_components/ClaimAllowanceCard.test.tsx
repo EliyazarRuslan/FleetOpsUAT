@@ -58,4 +58,20 @@ describe('ClaimAllowanceCard', () => {
     expect(screen.queryByRole('button', { name: /^Amend/ })).toBeNull();
     expect(m.canDo).toHaveBeenCalledWith('ccr-amend');
   });
+
+  it('notes "Same trip — $0" when this job is a same-trip follower', async () => {
+    m.canDo.mockReturnValue(false);
+    const trip = { tripId: 't', canEdit: false, members: [{ jobId: 'J1', isSelf: true, claims: [{ state: 'SAME_TRIP_ZERO' }] }] };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: url.endsWith('/same-trip') ? trip : [] }),
+    })));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ClaimAllowanceCard jobId="J1" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Same trip — $0')).toBeTruthy();
+  });
 });

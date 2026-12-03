@@ -25,6 +25,9 @@ export interface VisitFacts {
   /** The visit's CCR Start (ISO); null when never started. */
   startedAt: string | null;
   outcome: VisitOutcome;
+  /** A later job of a linked Same Trip: the trip pays once, so no tier. `ordinal`
+   *  is then the Job number of the visit that leads the trip. */
+  sameTrip?: boolean;
 }
 
 function startDate(startedAt: string | null): Date | null {
@@ -43,6 +46,7 @@ export function isOffHoursStart(startedAt: string | null): boolean {
 
 /** The single tier this visit may claim, or null. */
 export function allowedTier(v: VisitFacts): ClaimTier | null {
+  if (v.sameTrip) return null;
   if (v.ordinal < MIN_VISIT_ORDINAL || !isOffHoursStart(v.startedAt)) return null;
   if (v.outcome === 'FAILED') return 'claim12';
   return v.ordinal === MIN_VISIT_ORDINAL ? 'claim25' : 'claim40';
@@ -68,6 +72,7 @@ const hhmm = (d: Date) =>
 
 /** Plain-language reason no tier is allowed; null when one is. */
 export function ineligibleReason(v: VisitFacts): string | null {
+  if (v.sameTrip) return 'Same trip as another job \u2014 the trip pays once.';
   if (v.ordinal === 0) return 'Early Job visit (Job 0) — it pays the Early Job $25, not a visit tier.';
   if (v.ordinal < MIN_VISIT_ORDINAL) {
     return `Unlocks from Job ${MIN_VISIT_ORDINAL} of the day — this is Job ${v.ordinal}.`;

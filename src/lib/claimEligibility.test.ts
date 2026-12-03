@@ -85,3 +85,20 @@ describe('ineligibleReason', () => {
     expect(ineligibleReason({ ordinal: 5, startedAt: sgt('08:00'), outcome: 'COMPLETED' })).toBeNull();
   });
 });
+
+describe('Same Trip follower', () => {
+  const follower = { ordinal: 9, startedAt: sgt('07:00'), outcome: 'COMPLETED' as const, sameTrip: true };
+  it('allows no tier even on a Job 5+ off-hours start', () => {
+    expect(allowedTier(follower)).toBeNull();
+    expect(allowedTier({ ...follower, outcome: 'FAILED' })).toBeNull();
+  });
+  it('explains the trip pays once, before the Job 0 / Job N branches', () => {
+    const msg = 'Same trip as another job \u2014 the trip pays once.';
+    expect(ineligibleReason(follower)).toBe(msg);
+    expect(ineligibleReason({ ...follower, ordinal: 0 })).toBe(msg);
+    expect(ineligibleReason({ ...follower, ordinal: 2 })).toBe(msg);
+  });
+  it('sameTrip false behaves as before', () => {
+    expect(allowedTier({ ...follower, sameTrip: false })).toBe('claim40');
+  });
+});

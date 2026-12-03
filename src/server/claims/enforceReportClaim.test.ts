@@ -37,3 +37,20 @@ describe('enforceReportClaim', () => {
       .toEqual({ majorJobClaim: '12', totalTripAllowance: 12, adjustment: { from: 'claim25', to: 'claim12' } });
   });
 });
+
+describe('Same Trip follower', () => {
+  it('forces 0 details, no tier and a $0 total, recording the dropped tier', () => {
+    expect(
+      enforceReportClaim({ majorJobClaim: '25', numberOfDetail: 3, totalTripAllowance: 25 }, 'claim25', { sameTrip: true }),
+    ).toEqual({ majorJobClaim: undefined, totalTripAllowance: 0, numberOfDetail: 0, adjustment: { from: 'claim25', to: null } });
+  });
+
+  it('records no adjustment when the phone sent no tier, and still zeroes the total', () => {
+    const r = enforceReportClaim({ numberOfDetail: 1 }, null, { sameTrip: true });
+    expect(r).toMatchObject({ totalTripAllowance: 0, numberOfDetail: 0, adjustment: null });
+  });
+
+  it('is unchanged without the option', () => {
+    expect(enforceReportClaim({ majorJobClaim: '25', numberOfDetail: 1, totalTripAllowance: 25 }, 'claim25').totalTripAllowance).toBe(25);
+  });
+});

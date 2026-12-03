@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   accrueIncentiveForJob: vi.fn().mockResolvedValue(undefined),
+  isFollower: vi.fn().mockResolvedValue(false),
+  zeroPay: vi.fn(),
 }));
 vi.mock('@/lib/db', () => {
   const type = (name: string) => () => name;
@@ -12,8 +14,9 @@ vi.mock('@/lib/db', () => {
   };
 });
 vi.mock('@/server/incentives', () => ({ accrueIncentiveForJob: m.accrueIncentiveForJob }));
+vi.mock('@/server/sameTrip/follower', () => ({ isSameTripFollower: m.isFollower, recordSameTripZeroPay: m.zeroPay }));
 
-import { autoClaimScopeVisit, __resetAutoClaimSchemaCache } from './autoClaim';
+import { autoClaimScopeVisit, stampMajorJobClaim, __resetAutoClaimSchemaCache } from './autoClaim';
 
 type Call = { query: string; inputs: Record<string, unknown> };
 
@@ -76,6 +79,7 @@ function routeWith(overrides: { real?: unknown[]; existing?: unknown[]; ready?: 
 describe('autoClaimScopeVisit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    m.isFollower.mockResolvedValue(false);
     __resetAutoClaimSchemaCache();
   });
 
@@ -156,5 +160,98 @@ describe('autoClaimScopeVisit', () => {
     await autoClaimScopeVisit({ ...ARGS, visitSeq: null });
     expect(insertOf(calls)!.inputs).toMatchObject({ seq: null });
     expect(calls.find((c) => isExistingAuto(c.query))!.query).toMatch(/@seq IS NULL AND dr\.visit_seq IS NULL/);
+  });
+});
+
+describe('Same Trip follower', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    __resetAutoClaimSchemaCache();
+  });
+
+  it('still inserts the one auto row per visit, at 0 details and $0', async () => {
+    m.isFollower.mockResolvedValue(true);
+    const { pool, calls } = makePool(routeWith());
+    m.getPool.mockResolvedValue(pool);
+    await autoClaimScopeVisit(ARGS);
+    expect(insertOf(calls)!.inputs).toMatchObject({ seq: 2, job: 'J1', details: 0, rate: 0 });
+    expect(m.isFollower).toHaveBeenCalledWith(pool, expect.objectContaining({ jobId: 'J1', seq: 2, outcome: 'COMPLETED', who: { email: 'c@gb.com', name: null } }));
+    // The claim totals are the SUM of the (zero) rows.
+    expect(calls.some((c) => isTotals(c.query))).toBe(true);
+  });
+
+  it('records the history line and accrues no incentive for a follower (I-1, M-7)', async () => {
+    m.isFollower.mockResolvedValue(true);
+    const { pool } = makePool(routeWith());
+    m.getPool.mockResolvedValue(pool);
+    await autoClaimScopeVisit(ARGS);
+    expect(m.zeroPay).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'J1', actorEmail: 'c@gb.com' }));
+    expect(m.accrueIncentiveForJob).not.toHaveBeenCalled();
+  });
+
+  it('a lead accrues its incentive and writes no follower line', async () => {
+    m.isFollower.mockResolvedValue(false);
+    const { pool } = makePool(routeWith());
+    m.getPool.mockResolvedValue(pool);
+    await autoClaimScopeVisit(ARGS);
+    expect(m.accrueIncentiveForJob).toHaveBeenCalledTimes(1);
+    expect(m.zeroPay).not.toHaveBeenCalled();
+  });
+
+  it('a lead visit is unchanged (1 detail at the per-detail rate)', async () => {
+    m.isFollower.mockResolvedValue(false);
+    const { pool, calls } = makePool(routeWith());
+    m.getPool.mockResolvedValue(pool);
+    await autoClaimScopeVisit(ARGS);
+    expect(insertOf(calls)!.inputs).toMatchObject({ details: 1, rate: 2 });
+  });
+});
+
+describe('stampMajorJobClaim on a Same Trip follower row', () => {
+  it('adds no tier and no detail raise to a 0-detail row', async () => {
+    const { pool, calls } = makePool((q) =>
+      /FROM fc_runner_rates/.test(q) ? [{ key_name: 'per_detail', amount_sgd: 2 }, { key_name: 'major_tier_2', amount_sgd: 25 }]
+        : /FROM fc_runner_submissions/.test(q) ? [{ id: 5, approval_status: 'PENDING', major_claim_amount: null, trip_allowance_total: 0, num_details: 0 }]
+        : /FROM detailing_reports/.test(q) ? [{ id: 'drauto_1', major_job_claim: null, total_trip_allowance: 0, number_of_detail: 0 }]
+        : []);
+    m.getPool.mockResolvedValue(pool);
+    await stampMajorJobClaim({ jobId: 'J1', mobileUserId: 'U1', email: 'c@gb.com', majorJobClaim: '25', numberOfDetail: 3 });
+    expect(calls.some((c) => /UPDATE|INSERT/.test(c.query))).toBe(false);
+  });
+});
+
+describe('stampMajorJobClaim visit-scoped row pick (M-3)', () => {
+  it('stamps only the visit\'s own effective row by visit_seq', async () => {
+    const { pool, calls } = makePool((q) =>
+      isSchemaCheck(q) ? [{ ready: 1 }]
+        : /FROM fc_runner_rates/.test(q) ? [{ key_name: 'per_detail', amount_sgd: 2 }, { key_name: 'major_tier_2', amount_sgd: 25 }]
+        : /FROM fc_runner_submissions/.test(q) ? []
+        : /FROM detailing_reports dr/.test(q) ? [{ id: 'drauto_2', major_job_claim: null, total_trip_allowance: 2, number_of_detail: 1 }]
+        : []);
+    m.getPool.mockResolvedValue(pool);
+    __resetAutoClaimSchemaCache();
+    await stampMajorJobClaim({ jobId: 'J1', mobileUserId: 'U1', email: 'c@gb.com', majorJobClaim: '25', visitSeq: 2 });
+    const pick = calls.find((c) => /FROM detailing_reports dr/.test(c.query))!;
+    expect(pick.inputs).toMatchObject({ seq: 2 });
+    expect(pick.query).toMatch(/dr\.visit_seq = @seq/);
+    expect(pick.query).toMatch(/superseded_at IS NULL/);
+    expect(calls.find((c) => /UPDATE detailing_reports/.test(c.query))!.inputs).toMatchObject({ id: 'drauto_2' });
+  });
+});
+
+describe('stampMajorJobClaim with a null visitSeq keeps the legacy pick (N-2)', () => {
+  it('does not narrow to one visit', async () => {
+    const { pool, calls } = makePool((q) =>
+      isSchemaCheck(q) ? [{ ready: 1 }]
+        : /FROM fc_runner_rates/.test(q) ? [{ key_name: 'per_detail', amount_sgd: 2 }, { key_name: 'major_tier_2', amount_sgd: 25 }]
+        : /FROM fc_runner_submissions/.test(q) ? []
+        : /FROM detailing_reports dr/.test(q) ? [{ id: 'drauto_1', major_job_claim: null, total_trip_allowance: 2, number_of_detail: 1 }]
+        : []);
+    m.getPool.mockResolvedValue(pool);
+    __resetAutoClaimSchemaCache();
+    await stampMajorJobClaim({ jobId: 'J1', mobileUserId: 'U1', email: 'c@gb.com', majorJobClaim: '25', visitSeq: null });
+    const pick = calls.find((c) => /FROM detailing_reports dr/.test(c.query))!;
+    expect(pick.inputs).not.toHaveProperty('seq');
+    expect(pick.query).not.toMatch(/visit_seq/);
   });
 });

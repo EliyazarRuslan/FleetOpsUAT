@@ -107,6 +107,7 @@ export const JOB_GUIDE_TIPS: GuideStep[] = [
   { title: 'No signal? Keep going.', text: 'Everything saves on your phone and sends by itself when you are back online. “Saved on this phone” means it is safe.' },
   { title: 'Something stuck?', text: 'Open More → Sync to see what is waiting and tap Retry now.' },
   { title: 'Signed with no signal?', text: 'Your signature saves on this phone and counts. Submit Job then waits on Sync until the signature syncs. If it is set aside, tap Retry now.' },
+  { title: 'Same trip jobs pay once.', text: 'When the office links jobs that are one trip, the first visit pays and the others show $0.' },
   { title: 'Job didn’t happen?', text: 'Use Failed Job and give the reason, so the office can re-plan it.' },
 ];
 

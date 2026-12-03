@@ -32,6 +32,8 @@ const ACTION_LABEL: Record<string, string> = {
   EARLY_JOB_DEPARTED: 'Departed before 08:30 — Early Job $25 kept',
   EARLY_JOB_LATE: 'Early Job $25 held — late',
   EARLY_JOB_RESTORED: 'Early Job $25 restored',
+  SAME_TRIP_LINKED: 'Linked as same trip',
+  SAME_TRIP_UNLINKED: 'Unlinked from same trip',
   RECOVERY_OUTCOME_FIXED: 'Vehicle outcome: Fixed on site',
   RECOVERY_OUTCOME_WORKSHOP: 'Vehicle outcome: Sent to workshop',
   RECOVERY_OUTCOME_OUTSOURCED: 'Vehicle outcome: Outsourced',

@@ -4,6 +4,7 @@ import { sumTiers } from '@/lib/majorJobClaim';
 import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
+import { isSameTripFollower, recordSameTripZeroPay } from '@/server/sameTrip/follower';
 
 let amendmentSchemaReady: boolean | null = null;
 
@@ -110,7 +111,19 @@ export async function autoClaimScopeVisit(args: {
     .query<{ amount_sgd: number }>(
       "SELECT amount_sgd FROM fc_runner_rates WHERE key_name = 'per_detail' AND active = 1",
     );
-  const perDetail = Number(rateResult.recordset[0]?.amount_sgd ?? 0);
+  const configuredPerDetail = Number(rateResult.recordset[0]?.amount_sgd ?? 0);
+
+  // Same Trip: a later visit of a trip already paid today still gets its one
+  // auto row (the per-visit guards above depend on it) but at 0 details / $0.
+  const follower = await isSameTripFollower(pool, {
+    jobId,
+    who: { email: args.email, name: args.fullName },
+    seq: visitSeq,
+    startedAt: null,
+    outcome: 'COMPLETED',
+  });
+  const perDetail = follower ? 0 : configuredPerDetail;
+  const detailCount = follower ? 0 : 1;
 
   const jobRow = await pool
     .request()
@@ -127,6 +140,7 @@ export async function autoClaimScopeVisit(args: {
     .input('user', sql.NVarChar(100), mobileUserId)
     .input('veh', sql.NVarChar(50), vehicleNumber)
     .input('rate', sql.Decimal(10, 2), perDetail)
+    .input('details', sql.Int, detailCount)
     .input('seq', sql.Int, visitSeq)
     .query(`
       INSERT INTO detailing_reports (
@@ -135,7 +149,7 @@ export async function autoClaimScopeVisit(args: {
         auto_claimed, submitted_at, visit_seq
       ) VALUES (
         @id, @job, @user, @veh,
-        CAST(GETDATE() AS DATE), 1, @rate,
+        CAST(GETDATE() AS DATE), @details, @rate,
         1, GETDATE(), @seq
       )
     `);
@@ -198,6 +212,12 @@ export async function autoClaimScopeVisit(args: {
       `);
   }
 
+  if (follower) {
+    recordSameTripZeroPay({ jobId, actorEmail: args.email, actorName: args.fullName || args.email });
+    // Trip pays once: the follower job earns no per-job incentive either.
+    return;
+  }
+
   // Ledger accrual — idempotent (one incentive per job), never throws.
   await accrueIncentiveForJob({
     jobType: 'DETAILING',
@@ -221,6 +241,8 @@ export async function stampMajorJobClaim(args: {
   email: string;
   majorJobClaim?: string;
   numberOfDetail?: number;
+  /** Stable pair seq of the visit being completed; picks that visit's own row. Null/omitted keeps the legacy "latest row" pick. */
+  visitSeq?: number | null;
 }): Promise<void> {
   const pool = await getPool();
   const rates: Record<string, number> = {};
@@ -253,10 +275,19 @@ export async function stampMajorJobClaim(args: {
   if (existing && existing.approval_status !== 'PENDING') return;
   if (existing && Number(existing.major_claim_amount ?? 0) > 0) return;
 
-  const report = await pool
+  // With a seq, only that visit's own effective (non-superseded, non-failed)
+  // row is stamped — never an older visit's row on the same job.
+  const visitScoped = args.visitSeq != null && (await hasAmendmentSchema(pool));
+  const visitFilter = visitScoped
+    ? `AND ${effectiveReportPredicate('dr')} AND dr.failed_at IS NULL
+       AND ((@seq IS NULL AND dr.visit_seq IS NULL) OR dr.visit_seq = @seq)`
+    : '';
+  const reportReq = pool
     .request()
     .input('job', sql.NVarChar(100), args.jobId)
-    .input('user', sql.NVarChar(100), args.mobileUserId)
+    .input('user', sql.NVarChar(100), args.mobileUserId);
+  if (visitScoped) reportReq.input('seq', sql.Int, args.visitSeq ?? null);
+  const report = await reportReq
     .query<{
       id: string;
       major_job_claim: string | null;
@@ -264,12 +295,15 @@ export async function stampMajorJobClaim(args: {
       number_of_detail: number | null;
     }>(`
       SELECT TOP 1 id, major_job_claim, total_trip_allowance, number_of_detail
-      FROM detailing_reports
-      WHERE detailing_job_id = @job AND mobile_user_id = @user
+      FROM detailing_reports dr
+      WHERE dr.detailing_job_id = @job AND dr.mobile_user_id = @user ${visitFilter}
       ORDER BY CASE WHEN auto_claimed = 1 THEN 0 ELSE 1 END, submitted_at DESC
     `);
   const row = report.recordset[0];
   if (!row) return;
+  // Same Trip follower: its auto row (or form report) was filed at 0 details /
+  // $0 — no tier, no detail raise on top of it.
+  if (row.number_of_detail === 0) return;
 
   // No. of Detail only (no major-job tier) — Completed Job otherwise leaves
   // the auto row at 1 × $2 even when the form showed 3 / $6.
