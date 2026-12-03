@@ -3,6 +3,8 @@
 import Input from '@/components/ui/Input';
 import { joinContacts, MAX_CONTACTS, splitContacts } from '@/lib/contacts';
 
+const TRAILING_SEPARATOR = /[\/,;\n]\s*$/;
+
 interface ContactListInputProps {
   /** Stored string ("9123 / 8123"); the component edits it as rows. */
   value: string;
@@ -32,8 +34,11 @@ export default function ContactListInput({
   disabled,
 }: ContactListInputProps) {
   const rows = splitContacts(value);
-  // Always offer one editable row, even when the stored string is empty.
-  const editable = rows.length === 0 ? [''] : rows;
+  // Always offer one editable row, even when the stored string is empty. A
+  // trailing separator ("9123 / ", from Add) is a blank row the user is about
+  // to type into; splitContacts drops blanks, so restore it here.
+  const pendingBlank = rows.length > 0 && rows.length < MAX_CONTACTS && TRAILING_SEPARATOR.test(value);
+  const editable = rows.length === 0 ? [''] : pendingBlank ? [...rows, ''] : rows;
   const canAdd = editable.length < MAX_CONTACTS && editable[editable.length - 1].trim() !== '';
 
   const update = (idx: number, next: string) => {
