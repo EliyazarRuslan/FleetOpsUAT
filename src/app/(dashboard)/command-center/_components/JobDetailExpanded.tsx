@@ -14,6 +14,7 @@ import ReplacementHistoryModal from '@/components/replacements/ReplacementHistor
 import JobDetailHeader from './job-detail/JobDetailHeader';
 import JobDetailsCard from './job-detail/JobDetailsCard';
 import VehicleNotesCard from './job-detail/VehicleNotesCard';
+import SameTripCard from './job-detail/SameTripCard';
 import RunnerProgressSection from './job-detail/RunnerProgressSection';
 import BackToBackPanel from './job-detail/BackToBackPanel';
 import RecordSection from '@/components/ui/record/RecordSection';
@@ -121,6 +122,9 @@ export default function JobDetailExpanded({
             handleSave={handleSave}
             onShowReplHistory={() => setShowReplHistory(true)}
           />
+          {/* Same trip — jobs that are one trip pay the CCR once; hides itself
+              when the database has no same_trip_id column. */}
+          <SameTripCard jobId={j.id} />
           {/* Claim and allowance — read-only mirror of the mobile form's claim
               section, so Finance can review the claimed amounts on the job. */}
           <ClaimAllowanceCard jobId={j.id} jobLabel={j.latestJobRef ?? j.detailId ?? undefined} />

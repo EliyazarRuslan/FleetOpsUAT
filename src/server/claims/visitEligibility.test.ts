@@ -1,9 +1,10 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: { VarChar: () => 'VarChar', NVarChar: () => 'NVarChar' } }));
 
 import { currentVisitOf, resolveVisitEligibility } from './visitEligibility';
 import { resetEarlyJobSchemaCache } from './earlyJobStore';
+import { __resetSameTripCache } from '@/server/sameTrip/schema';
 
 const WHO = { email: 'ravi@goldbellcorp.com', name: 'Ravi Kumar' };
 
@@ -112,5 +113,71 @@ describe('resolveVisitEligibility — Job 0', () => {
     const job = { id: 'A', workshop_scopes: JSON.stringify([pair(1)]), attended_at: null, early_job: false, detail_id: 'CD-2', time_slot: 'MORNING' };
     const r = await resolveVisitEligibility(pool(job, [early, job]), 'A', WHO);
     expect(r.facts.ordinal).toBe(1);
+  });
+});
+
+describe('resolveVisitEligibility — Same Trip', () => {
+  beforeEach(() => __resetSameTripCache());
+  const now = new Date().toISOString();
+  const pair = (seq: number, extra: Record<string, unknown> = {}) =>
+    ({ seq, workshop: 'W', scope: 'S', ccrEmail: WHO.email, startedAt: now, ...extra });
+
+  function pool(enabled: boolean, job: Record<string, unknown>, dayJobs: Record<string, unknown>[]) {
+    const queries: string[] = [];
+    const p = {
+      request: () => ({
+        input() { return this; },
+        query: async (q: string) => {
+          queries.push(q);
+          if (/COL_LENGTH\('fc_detailing_jobs', 'same_trip_id'\)/.test(q)) return { recordset: [{ ready: enabled ? 1 : 0 }] };
+          if (/COL_LENGTH/.test(q)) return { recordset: [{ ready: 0 }] };
+          // Without the column the real SELECT yields NULL for it.
+          const nullTrip = (r: Record<string, unknown>) => (enabled ? r : { ...r, same_trip_id: null });
+          if (/attended_at/.test(q)) return { recordset: [nullTrip(job)] };
+          return { recordset: dayJobs.map(nullTrip) };
+        },
+      }),
+    } as never;
+    return { p, queries };
+  }
+  const leader = { id: 'OPEN', same_trip_id: 'T1', workshop_scopes: JSON.stringify([pair(1, { completed: true, completedAt: now })]) };
+  const follower = { id: 'CLOSE', same_trip_id: 'T1', attended_at: null, workshop_scopes: JSON.stringify([pair(1)]) };
+
+  it('the second job of a linked trip is sameTrip: no tier, trip reason', async () => {
+    const { p } = pool(true, follower, [leader, follower]);
+    const r = await resolveVisitEligibility(p, 'CLOSE', WHO);
+    expect(r.facts.sameTrip).toBe(true);
+    expect(r.allowed).toBeNull();
+    expect(r.reason).toBe('Same trip as another job — the trip pays once.');
+  });
+
+  it('is unchanged when the column does not exist yet', async () => {
+    const { p, queries } = pool(false, follower, [leader, follower]);
+    const r = await resolveVisitEligibility(p, 'CLOSE', WHO);
+    expect(r.facts.sameTrip).toBeUndefined();
+    expect(r.facts.ordinal).toBe(2);
+    expect(queries.find((q) => /attended_at/.test(q))).toContain('CAST(NULL AS NVARCHAR(100)) AS same_trip_id');
+  });
+
+  it('explicit-visit path carries the job\'s trip: a later job of the trip is sameTrip', async () => {
+    const day = '2026-12-03';
+    const lead = { id: 'OPEN', same_trip_id: 'T1', workshop_scopes: JSON.stringify([pair(1, { completed: true, completedAt: '2026-12-03T02:00:00Z' })]) };
+    const queries: string[] = [];
+    const p = {
+      request: () => ({
+        input() { return this; },
+        query: async (q: string) => {
+          queries.push(q);
+          if (/COL_LENGTH\('fc_detailing_jobs', 'same_trip_id'\)/.test(q)) return { recordset: [{ ready: 1 }] };
+          if (/COL_LENGTH/.test(q)) return { recordset: [{ ready: 0 }] };
+          if (/^\s*SELECT same_trip_id FROM/.test(q)) return { recordset: [{ same_trip_id: 'T1' }] };
+          return { recordset: [lead] };
+        },
+      }),
+    } as never;
+    const r = await resolveVisitEligibility(p, 'CLOSE', WHO, 'COMPLETED', { seq: 1, startedAt: now, dayIso: day });
+    expect(r.facts).toMatchObject({ ordinal: 1, sameTrip: true });
+    expect(r.allowed).toBeNull();
+    expect(queries.some((q) => /^\s*SELECT same_trip_id FROM/.test(q))).toBe(true);
   });
 });

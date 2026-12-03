@@ -136,6 +136,7 @@ export async function POST(
           email: mobileUser.email,
           majorJobClaim: parsed.data.majorJobClaim,
           numberOfDetail: parsed.data.numberOfDetail,
+          visitSeq,
         });
       } catch (claimErr) {
         console.error('[mobile return] major-job claim stamp failed:', claimErr);

@@ -6,6 +6,7 @@ import { useModulePermissions } from '@/hooks/useModulePermissions';
 import type { ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
 import AmendClaimDialog from './AmendClaimDialog';
 import ClaimSubmissionRow from './ClaimSubmissionRow';
+import { useJobSameTrip, SAME_TRIP_UNAVAILABLE } from '../_lib/useSameTrip';
 import EarlyJobClaimNote from './early-jobs/EarlyJobClaimNote';
 
 /**
@@ -47,6 +48,10 @@ export default function ClaimAllowanceCard({
   });
 
   const subs = data?.data ?? [];
+  // Shares the Same trip card's query (no extra fetch): this job's claims set to $0 as a follower.
+  const trip = useJobSameTrip(jobId).data;
+  const sameTripZero = !!trip && trip !== SAME_TRIP_UNAVAILABLE
+    && trip.members.some((m) => m.isSelf && m.claims.some((c) => c.state === 'SAME_TRIP_ZERO'));
 
   return (
     <section className={`cc-card overflow-hidden ${className}`.trim()}>
@@ -63,6 +68,7 @@ export default function ClaimAllowanceCard({
           </svg>
         </span>
         <h4 className="cc-section-title">Claim and allowance</h4>
+        {sameTripZero && <span className="cc-pill" data-tone="muted">Same trip — $0</span>}
         <span className="ml-auto text-xs text-neutral-500">From the phone · read only</span>
       </button>
       {!collapsed && (

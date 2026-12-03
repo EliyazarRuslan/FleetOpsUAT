@@ -18,6 +18,7 @@ import { allowedTier, TIER_AMOUNTS } from '@/lib/claimEligibility';
 import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import type { WorkshopFailure, WorkshopScopePair } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { recordJobAction } from '@/server/detailing/jobActions';
+import { loadJobTripId, recordSameTripZeroPay } from '@/server/sameTrip/follower';
 import { evaluateVisit, loadDayVisits } from './visitDay';
 
 export interface FailedVisit {
@@ -145,8 +146,21 @@ export async function recordFailedVisit(v: FailedVisit): Promise<FailedVisitOutc
     `);
   if (dup.recordset[0]) return 'SKIPPED';
 
-  const visits = await loadDayVisits(pool, { email, name: v.ccrName });
-  const facts = evaluateVisit(visits, { jobId: v.jobId, seq: v.seq, startedAt: v.startedAt }, 'FAILED');
+  // Same Trip: a failed later visit of a trip already paid that day files its
+  // (dedupe-guarding) row at 0 details / $0 and never earns the $12 claim. A
+  // linked failure is judged on the failure's own SGT day (a planner tick can
+  // carry an older instant); unlinked jobs keep the pre-feature lookup.
+  const tripId = await loadJobTripId(pool, v.jobId);
+  const who = { email, name: v.ccrName };
+  const visits = tripId && !Number.isNaN(failedAt.getTime())
+    ? await loadDayVisits(pool, who, sgDateString(failedAt))
+    : await loadDayVisits(pool, who);
+  const facts = evaluateVisit(
+    visits,
+    { jobId: v.jobId, seq: v.seq, startedAt: v.startedAt, at: v.failedAt, ...(tripId ? { tripId } : {}) },
+    'FAILED',
+  );
+  const follower = facts.sameTrip === true;
   const withClaim = allowedTier(facts) === 'claim12';
   const { perDetail, tierOne } = await loadRates();
 
@@ -162,7 +176,8 @@ export async function recordFailedVisit(v: FailedVisit): Promise<FailedVisitOutc
     .input('veh', sql.NVarChar(50), job.recordset[0]?.vehicle_number ?? null)
     .input('day', sql.VarChar(10), sgDateString(failedAt))
     .input('major', sql.NVarChar(50), withClaim ? '12' : null)
-    .input('total', sql.Decimal(10, 2), tripAllowanceTotal(1, withClaim ? tierOne : 0, perDetail))
+    .input('details', sql.Int, follower ? 0 : 1)
+    .input('total', sql.Decimal(10, 2), follower ? 0 : tripAllowanceTotal(1, withClaim ? tierOne : 0, perDetail))
     .input('at', sql.DateTime2, failedAt)
     .input('by', sql.NVarChar(255), v.failedBy.slice(0, 255))
     .input('reason', sql.NVarChar(400), v.reason?.slice(0, 400) ?? null)
@@ -173,11 +188,14 @@ export async function recordFailedVisit(v: FailedVisit): Promise<FailedVisitOutc
         auto_claimed, submitted_at, failed_at, failed_by, failure_reason
       ) VALUES (
         @id, @job, @user, @veh,
-        CAST(@day AS DATE), 1, @major, @total,
+        CAST(@day AS DATE), @details, @major, @total,
         1, GETDATE(), @at, @by, @reason
       )
     `);
 
+  if (follower) {
+    recordSameTripZeroPay({ jobId: v.jobId, actorEmail: user.email, actorName: v.ccrName || user.email });
+  }
   if (!withClaim) return 'PAID';
   const claimed = await upsertTierOneClaim(v.jobId, user, tierOne);
   if (claimed) {

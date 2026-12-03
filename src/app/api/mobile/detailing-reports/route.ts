@@ -28,6 +28,8 @@ import { earlyJobPaysForReport } from '@/server/claims/earlyJobReport';
 import { allowedTierWithEarlyJob } from '@/lib/claims/earlyJobTier';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
+import { isReportVisitFollower, recordSameTripZeroPay } from '@/server/sameTrip/follower';
+import { hasSameTripColumn } from '@/server/sameTrip/schema';
 import { computeClaimTotals } from '@/server/claims/projectRunnerClaim';
 import { recordJobAction } from '@/server/detailing/jobActions';
 import { recordVehicleOutcome } from '@/server/recoveries/vehicleOutcomeHistory';
@@ -408,7 +410,13 @@ export async function POST(request: NextRequest) {
       }
       if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null })
         .catch((error) => console.error('[detailing-reports] geocode failed:', error));
-      if (data.detailingJobId) await accrueIncentiveForJob({
+      if (effects.sameTripFollower && data.detailingJobId) {
+        recordSameTripZeroPay({
+          jobId: data.detailingJobId, actorEmail: mobileUser.email, actorName: mobileUser.fullName || mobileUser.email,
+        });
+      }
+      // Trip pays once: a follower job earns no per-job incentive.
+      if (data.detailingJobId && !effects.sameTripFollower) await accrueIncentiveForJob({
         jobType: 'DETAILING', jobId: data.detailingJobId,
         completerName: mobileUser.fullName || mobileUser.email, role: 'ccr', sourceRef: data.detailingJobId,
       }).catch((error) => console.error('[detailing-reports] incentive accrual failed:', error));
@@ -428,6 +436,8 @@ export async function POST(request: NextRequest) {
 interface SubmitEffects {
   /** parkJobAtWorkshop moved the job to WORKSHOP (Recovery Form "Sent to workshop"). */
   parkedAtWorkshop: boolean;
+  /** The report is a Same Trip follower: $0, no incentive accrual, history line after commit. */
+  sameTripFollower?: boolean;
 }
 
 /** Vendor portal: release the parked job to its workshop vendor (Task 2.8).
@@ -485,10 +495,34 @@ async function applyClaimEligibility(
   data: z.infer<typeof reportSchema>,
   mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
   pool: DetailingExecutor,
+  effects: SubmitEffects,
 ): Promise<z.infer<typeof reportSchema>> {
-  if (!data.majorJobClaim?.trim()) return data;
+  const who = { email: mobileUser.email, name: mobileUser.fullName ?? null };
+  const hasTier = Boolean(data.majorJobClaim?.trim());
+  // Same Trip column absent (or no job): exactly the pre-feature behaviour.
+  const sameTripOn = data.detailingJobId ? await hasSameTripColumn(pool).catch((err) => {
+        console.error('[detailing-reports] same trip column check failed:', err);
+        return false;
+      }) : false;
+  if (!hasTier && !sameTripOn) return data;
+  // A later job of a linked trip pays $0 (spec 2026-12-03), judged on the
+  // visit's own SGT day; never rejects, and a check failure pays normally.
+  const follower = data.detailingJobId && sameTripOn
+    ? await isReportVisitFollower(pool, { jobId: data.detailingJobId, who, visitSeq: data.visitSeq ?? null })
+    : false;
+  if (follower && data.detailingJobId) {
+    effects.sameTripFollower = true;
+    const zero = enforceReportClaim({ majorJobClaim: data.majorJobClaim }, null, { sameTrip: true });
+    return {
+      ...data,
+      majorJobClaim: zero.majorJobClaim,
+      totalTripAllowance: zero.totalTripAllowance,
+      numberOfDetail: zero.numberOfDetail,
+    };
+  }
+  if (!hasTier) return data;
   const eligibility = data.detailingJobId
-    ? await resolveVisitEligibility(pool, data.detailingJobId, { email: mobileUser.email, name: mobileUser.fullName ?? null })
+    ? await resolveVisitEligibility(pool, data.detailingJobId, who)
     : null;
   // Early Job $25 (spec 2026-10-14): a paying Early Job keeps the locked 25
   // the phone sent; a held one is stripped like any ineligible tier.
@@ -638,7 +672,7 @@ async function submitReport(
 
   // Additional Major Job Claim eligibility — keep, lower or drop the tier the
   // CCR sent; the report still files either way (spec 2026-09-29).
-  data = await applyClaimEligibility(data, mobileUser, pool);
+  data = await applyClaimEligibility(data, mobileUser, pool, effects);
 
   // Requires scripts/add-claim-amendments.ts — visitSeq, the amendment
   // columns and the visit-scoped auto-row cleanup are dropped until it has run.
@@ -978,6 +1012,9 @@ async function submitReport(
     // Incentives → Runner Claims for finance approval.
     const hasClaim =
       (data.numberOfDetail ?? 0) > 0 ||
+      // A follower's $0 report still rebuilds the (job, CCR) claim from the
+      // remaining effective rows — the cleanup above removed the AUTO claim.
+      effects.sameTripFollower === true ||
       !!data.majorJobClaim ||
       (data.totalTripAllowance ?? 0) > 0 ||
       overtime != null ||

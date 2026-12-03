@@ -144,6 +144,15 @@ export const commandCenter: GuideModule = {
       tip: 'Undo only works before the other car\'s job is worked on. It closes by itself when that car goes back and the replacement is collected.',
     },
     {
+      question: 'How do I link jobs that are one trip?',
+      steps: [
+        'Open the job and find the Same trip card.',
+        'Press Link job and type the plate of the other job.',
+        'Pick it and confirm. The first visit of the trip pays $2; the others pay $0.',
+      ],
+      tip: 'Use it for one trip with two jobs, such as Open Rental and Close Rental at the same customer. Unlink on the card undoes it, but claims already set to $0 stay $0.',
+    },
+    {
       question: 'How do I find a job from last week?',
       steps: [
         'Type the plate in the search box.',
@@ -160,6 +169,7 @@ export const commandCenter: GuideModule = {
     { term: 'Ready to return', meaning: 'Repaired and waiting to go back to the customer.' },
     { term: 'Wait list', meaning: 'Jobs with no slot yet. Promote them onto a day and slot.' },
     { term: 'Back-To-Back', meaning: 'The replacement was not there at the Return check, so the CCR collected another car of the same customer instead.' },
+    { term: 'Same trip', meaning: 'Jobs that are one physical trip. The CCR is paid once: the first visit pays and counts as a Job, the others pay $0.' },
     { term: 'Carried forward', meaning: 'A job that moved to the next working day because it was not done.' },
   ],
   watchOut: [

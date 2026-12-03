@@ -11,6 +11,8 @@ import {
 import { sumTiers } from '@/server/claims/tiers';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
+import { isReportVisitFollower, loadJobTripId } from '@/server/sameTrip/follower';
+import { sgDateString } from '@/lib/sgTime';
 import { TIER_AMOUNTS } from '@/lib/claimEligibility';
 
 /**
@@ -77,6 +79,7 @@ type TargetRow = {
   major_job_claim: string | null;
   total_trip_allowance: number | null;
   visit_seq: number | null;
+  detail_date: Date | string | null;
   superseded_at: Date | null;
   failed_at: Date | null;
   auto_claimed: number | boolean | null;
@@ -188,7 +191,7 @@ async function loadTarget(
     .input('id', sql.NVarChar(100), reportId)
     .query<TargetRow>(`
       SELECT id, detailing_job_id, mobile_user_id, number_of_detail, major_job_claim,
-             total_trip_allowance, visit_seq, superseded_at, failed_at, auto_claimed
+             total_trip_allowance, visit_seq, detail_date, superseded_at, failed_at, auto_claimed
       FROM detailing_reports WITH (UPDLOCK, ROWLOCK)
       WHERE id = @id
     `);
@@ -239,6 +242,61 @@ async function gateMobileTier(
   return enforceReportClaim({ majorJobClaim: requested ?? undefined }, eligibility.allowed).majorJobClaim ?? null;
 }
 
+/**
+ * Fallback day when the row's visit pair cannot be found: the DATE column.
+ * The driver (useUTC:false, SGT server) hands DATE back as LOCAL midnight, so
+ * a Date is read through sgDateString, never toISOString.
+ */
+function rowDay(target: TargetRow): string | undefined {
+  const d = target.detail_date;
+  if (!d) return undefined;
+  if (d instanceof Date) return Number.isNaN(d.getTime()) ? undefined : sgDateString(d);
+  const m = /^\d{4}-\d{2}-\d{2}/.exec(String(d));
+  return m ? m[0] : undefined;
+}
+
+/** The CCR who filed the row: email AND name, so name-only recorded visits match too. */
+async function resolveCcrIdentity(
+  executor: ClaimExecutor,
+  actor: AmendActor,
+  mobileUserId: string,
+): Promise<{ email: string; name: string | null }> {
+  if (actor.kind === 'MOBILE') return { email: actor.email, name: actor.fullName ?? null };
+  const r = await executor
+    .request()
+    .input('id', sql.NVarChar(100), mobileUserId)
+    .query<{ email: string | null; full_name: string | null }>(
+      'SELECT email, full_name FROM mobile_users WHERE id = @id',
+    );
+  const row = r.recordset[0];
+  if (!row?.email) throw new AmendError('CCR account not found for this report', 409);
+  return { email: row.email, name: row.full_name?.trim() || null };
+}
+
+/** True when the target row's visit is a later visit of an already-paid trip. Never throws. */
+async function isFollowerRow(
+  executor: ClaimExecutor,
+  target: TargetRow & { detailing_job_id: string },
+  actor: AmendActor,
+): Promise<boolean> {
+  try {
+    const tripId = await loadJobTripId(executor, target.detailing_job_id);
+    if (!tripId) return false;
+    const who = await resolveCcrIdentity(executor, actor, target.mobile_user_id);
+    // Day AND instant come from the row's own visit pair (visit_seq, else the
+    // CCR's current pair); the DATE column is only the fallback.
+    return await isReportVisitFollower(executor, {
+      jobId: target.detailing_job_id,
+      who,
+      visitSeq: target.visit_seq,
+      fallbackDayIso: rowDay(target),
+    });
+  } catch (err) {
+    console.error('[amendReport] follower check failed — amending normally:', err);
+    return false;
+  }
+}
+
 /** Trip allowance = tier money flat, else $2 × details, from the active rate card. */
 async function computeFigures(
   executor: ClaimExecutor,
@@ -247,6 +305,11 @@ async function computeFigures(
   actor: AmendActor,
   rates: Record<string, number>,
 ): Promise<ClaimFigures> {
+  // Amend never pays a Same Trip follower: its row is clamped to 0 details /
+  // no tier / $0 whatever the patch says (judged on the row's own visit day).
+  if (await isFollowerRow(executor, target, actor)) {
+    return { numberOfDetail: 0, majorJobClaim: null, totalTripAllowance: 0 };
+  }
   const perDetail = rates.per_detail ?? 0;
   const requested = patch.majorJobClaim === undefined ? target.major_job_claim : patch.majorJobClaim;
   const majorJobClaim = await gateMobileTier(executor, actor, target, requested);
@@ -349,7 +412,7 @@ export async function runAmendment(
   return { target, newId, figures, projection };
 }
 
-export function auditAmendment(input: AmendInput, target: TargetRow, newId: string): void {
+export function auditAmendment(input: AmendInput, target: TargetRow, newId: string, figures?: ClaimFigures): void {
   const { actor } = input;
   const isWeb = actor.kind === 'WEB';
   logAudit({
@@ -362,7 +425,7 @@ export function auditAmendment(input: AmendInput, target: TargetRow, newId: stri
     recordId: target.id,
     fieldName: 'number_of_detail',
     oldValue: String(target.number_of_detail ?? 0),
-    newValue: String(input.patch.numberOfDetail),
+    newValue: String(figures?.numberOfDetail ?? input.patch.numberOfDetail),
     summary: `Amended claim on report ${target.id} → ${newId} (${actor.kind}): ${input.changeReason}`,
   }).catch((e) => console.error(AUDIT_LOG, e));
 }
@@ -387,7 +450,7 @@ export async function amendDetailingReport(input: AmendInput): Promise<AmendResu
   }
 
   const { target, newId, figures, projection } = done;
-  auditAmendment(input, target, newId);
+  auditAmendment(input, target, newId, figures);
   return {
     reportId: newId,
     supersededReportId: target.id,

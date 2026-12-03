@@ -52,6 +52,7 @@ export async function runBackToBackAfterCommit(result: BackToBackConfirmed, call
         email: caller.email,
         majorJobClaim: fx.majorJobClaim ?? undefined,
         numberOfDetail: fx.numberOfDetail ?? undefined,
+        visitSeq: fx.visitSeq,
       }),
     );
   }
