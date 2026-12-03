@@ -8,7 +8,8 @@ import { namesToOptions } from '@/components/ui/form/lookups';
 import { JOB_TIME_OPTIONS } from '../../_lib/constants';
 import type { ScopePairDraft } from '../../_lib/createJobForm';
 import JobTextField from './JobTextField';
-import { CARD_CLS, type FormSectionProps } from './formStyles';
+import type { FormSectionProps } from './formStyles';
+import { sectionStyles } from './sectionStyles';
 
 interface JobDetailsSectionProps extends FormSectionProps {
   /** Master lists: workshops from Settings → Workshops, job scopes from Settings → Job Types. Add job only. */
@@ -25,12 +26,13 @@ function jobTimeOptions(current: string | undefined) {
 }
 
 /** Job details card: job time, detail ID, workshop and job scope rows (Add job), remarks. */
-export default function JobDetailsSection({ form, set, workshops = [], jobTypes = [], scopePairs, setScopePairs, mode = 'create', idPrefix = 'cj' }: JobDetailsSectionProps) {
+export default function JobDetailsSection({ form, set, workshops = [], jobTypes = [], scopePairs, setScopePairs, mode = 'create', idPrefix = 'cj', layout }: JobDetailsSectionProps) {
   const id = (k: string) => `${idPrefix}-${k}`;
+  const cls = sectionStyles(layout);
   return (
-    <section className={CARD_CLS} aria-labelledby={id('sec-job-details')}>
-      <h3 id={id('sec-job-details')} className="crm-heading">Job details</h3>
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <section className={cls.section} aria-labelledby={id('sec-job-details')}>
+      <h3 id={id('sec-job-details')} className={cls.title}>Job details</h3>
+      <div className={`${cls.gridTop} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3`}>
         <Select id={id('jobTime')} label="Job time" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} options={jobTimeOptions(form.jobTime)} />
         <JobTextField id={id('detailId')} label="Detail ID" value={form.detailId} onChange={(v) => set('detailId', v)} />
         {mode === 'create' && scopePairs && setScopePairs ? (
@@ -105,6 +107,7 @@ function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePair
               type="button"
               onClick={() => setScopePairs((prev) => (prev.length >= 10 ? prev : [...prev, { workshop: '', scope: '' }]))}
               disabled={scopePairs.length >= 10}
+              // flat-allow: dashed add-row button
               className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink disabled:opacity-40"
             >
               <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

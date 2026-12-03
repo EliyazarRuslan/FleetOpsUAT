@@ -52,8 +52,8 @@ function Column({ col, collapsed, onToggle, dragOver, setDragOver, dragging, set
         endDrag();
         if (jobId && col.dropKey && sourceKey !== col.dropKey) onMove?.({ jobId, sourceKey, targetKey: col.dropKey });
       }}
-      className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border bg-[var(--color-surface)]/60 transition-colors ${
-        dropActive ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/40' : 'border-neutral-200'
+      className={`flex w-72 shrink-0 flex-col overflow-hidden border-r border-[var(--color-warm-border)] last:border-r-0 bg-[var(--color-surface)]/60 transition-colors ${
+        dropActive ? 'ring-2 ring-inset ring-[var(--color-primary)]/40' : ''
       } ${collapsed ? 'min-h-[44px]' : 'min-h-[200px]'}`}
     >
       <KanbanColumnHead label={col.label} count={col.booked ?? col.jobs.length} maxSlots={col.maxSlots} collapsed={collapsed} onToggle={onToggle} />
@@ -104,7 +104,7 @@ export default function KanbanBoard({
   const [dragging, setDragging] = useState<string | null>(null);
   const toggle = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
   return (
-    <div className={bounded ? 'flex w-max gap-3 p-3' : 'flex gap-3 overflow-x-auto pb-3'}>
+    <div className={bounded ? 'flex w-max' : 'flex overflow-x-auto'}>
       {columns.map((col) => (
         <Column
           key={col.key}

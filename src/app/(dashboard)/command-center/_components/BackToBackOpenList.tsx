@@ -27,12 +27,12 @@ export default function BackToBackOpenList({ rows, onOpenJob }: {
   onOpenJob?: () => void;
 }) {
   return (
-    <section aria-labelledby="b2b-open-heading" className="cc-card p-4">
+    <section aria-labelledby="b2b-open-heading" className="flat-section">
       <h2 id="b2b-open-heading" className="text-sm font-semibold text-ink">Back-To-Back · replacements owed</h2>
       {rows.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-500">No open Back-To-Back.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-[var(--color-warm-border)]">
+        <ul className="flat-rows mt-2">
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
               <div className="min-w-0 flex-1 basis-64">

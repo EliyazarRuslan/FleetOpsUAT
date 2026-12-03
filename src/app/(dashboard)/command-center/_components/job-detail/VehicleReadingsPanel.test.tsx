@@ -48,4 +48,11 @@ describe('VehicleReadingsPanel', () => {
     renderWith([]);
     expect(await screen.findByText('No dashboard checks filed yet.')).toBeTruthy();
   });
+
+  it('draws the checks table without a rounded box (photo thumbnails keep theirs)', async () => {
+    renderWith([row({})]);
+    await screen.findByText(/81,204 km/);
+    expect(document.querySelector('.rounded-lg')).toBeNull();
+    expect(screen.getByRole('link', { name: /Dashboard photo/ }).className).toContain('rounded-md');
+  });
 });

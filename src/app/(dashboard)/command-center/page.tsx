@@ -101,7 +101,7 @@ function CommandCenterPageInner() {
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
-  // Board card "Edit job" → the same Edit job modal the table rows open.
+  // Board tile "Edit job" → the same Edit job modal the table rows open.
   const [boardEditJob, setBoardEditJob] = useState<DetailingJob | null>(null);
   // Saved view lives in localStorage, read via useSyncExternalStore so the
   // server (and first client render) always shows 'table' — no hydration
@@ -173,7 +173,7 @@ function CommandCenterPageInner() {
   const invalidateDetailing = () => queryClient.invalidateQueries({ queryKey: ['detailing'] });
   const toggleCollapse = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
 
-  // KPI card clicks → jump to the matching section (table view only renders
+  // KPI tile clicks → jump to the matching section (table view only renders
   // them): switch view, force the section open, then smooth-scroll to it.
   const [readyReturnOpenSignal, setReadyReturnOpenSignal] = useState(0);
   const [backlogOpenSignal, setBacklogOpenSignal] = useState(0);
@@ -296,7 +296,7 @@ function CommandCenterPageInner() {
   };
 
   return (
-    <Page>
+    <Page layout="flat">
       <PlannerHeader
         date={date}
         setDate={setDate}
@@ -343,7 +343,7 @@ function CommandCenterPageInner() {
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
 
-      <div data-view={view} className="planner-workspace cc-card cc-workspace">
+      <div data-view={view} className="planner-workspace cc-workspace">
       {/* ── SEARCH BAR + INLINE STATUS ── */}
       <SearchToolbar
         tableView={view === 'table'}
@@ -553,6 +553,7 @@ function CommandCenterPageInner() {
           date={date}
           pics={pics}
           initialSlot={createModalSlot}
+          layout="flat"
           onClose={closeCreateModal}
           onCreated={() => { closeCreateModal(); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />

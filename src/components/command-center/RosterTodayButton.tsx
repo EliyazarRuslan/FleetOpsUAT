@@ -55,6 +55,7 @@ export default function RosterTodayButton() {
         type="button"
         onClick={() => setOpen(true)}
         title="Today's breakdown roster"
+        // flat-allow: trigger button
         className="interactive flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-ink transition-colors"
       >
         <CrownIcon className="size-3.5 text-[var(--color-primary-dark)]" />
@@ -117,7 +118,7 @@ function RosterTodayDialog({
 function RosterTodayBody({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
   if (isError) {
     return (
-      <p className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
+      <p className="rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
         Could not load today&apos;s roster.
       </p>
     );
@@ -130,7 +131,7 @@ function RosterTodayBody({ data, isError }: { data: RosterSlotsToday | undefined
     );
   }
   return (
-    <ol className="flex flex-col gap-2" aria-label="Today's slots">
+    <ol className="divide-y divide-[var(--color-warm-border)]" aria-label="Today's slots">
       {ROSTER_SLOTS.map((slot) => (
         <SlotRow key={slot} slot={slot} person={data[SLOT_KEY[slot]]} />
       ))}
@@ -142,10 +143,11 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
   const lead = slot === 1;
   return (
     <li
-      className={`flex items-center gap-3 rounded-md border px-3 py-2 ${
+      // Rows split by rules; the No. 1 SRT keeps its gold tint and gets the selection bar.
+      className={`flex items-center gap-3 px-3 py-2 ${
         lead
-          ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/10'
-          : 'border-[var(--color-warm-border)] bg-surface-raised'
+          ? 'bg-[var(--color-primary)]/10 shadow-[inset_3px_0_0_var(--color-primary)]'
+          : 'bg-surface-raised'
       }`}
     >
       <span

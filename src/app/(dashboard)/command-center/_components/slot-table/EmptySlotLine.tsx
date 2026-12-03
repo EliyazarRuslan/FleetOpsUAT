@@ -16,7 +16,7 @@ interface EmptySlotLineProps {
 /** An empty slot collapses to one header line: title · booked bar · "No jobs" · Add to slot. */
 export default function EmptySlotLine({ slotKey, label, maxSlots, booked = 0, onAdd, headerAction }: EmptySlotLineProps) {
   return (
-    <div className="cc-panel cc-panel-head">
+    <div className="cc-lane cc-panel-head cc-lane-empty">
       <h2 className="cc-panel-title">{label}</h2>
       <SlotCapacityControl slotKey={slotKey} slotLabel={label} count={booked} max={maxSlots} />
       <CapacityChip count={booked} max={maxSlots} />

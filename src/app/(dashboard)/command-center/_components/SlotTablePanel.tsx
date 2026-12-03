@@ -129,7 +129,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
   const rows = filterNeedsYouRows(sortJobs(reorder.ordered, st.sort), sm.key, needsYouFilter);
   if (needsYouFilter && rows.length === 0 && !adding) return null;
   return (
-    <section id={`slot-section-${sm.key}`} aria-label={label} className="cc-panel scroll-mt-20">
+    <section id={`slot-section-${sm.key}`} aria-label={label} className="cc-lane scroll-mt-20">
       <SlotPanelHeader
         slotKey={sm.key}
         label={label}
@@ -149,7 +149,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
           {panelState !== 'table' ? (
             <SlotPanelFallback state={panelState} isFetching={isFetching} refetch={refetch} />
           ) : (
-            <WideTableScroller className="rounded-b-lg" label={`${label} jobs`}>
+            <WideTableScroller label={`${label} jobs`}>
               <SlotMobileList
                 slotKey={sm.key}
                 rows={rows}

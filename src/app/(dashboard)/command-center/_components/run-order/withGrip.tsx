@@ -15,6 +15,7 @@ export function withGrip(
   api: { availability: ReorderAvailability; helpId: string },
   row: RowReorder,
   plate: string,
+  // flat-allow: 'card' is a size variant name, not a class
   size: 'row' | 'card' = 'row',
 ): RowGrip {
   return {

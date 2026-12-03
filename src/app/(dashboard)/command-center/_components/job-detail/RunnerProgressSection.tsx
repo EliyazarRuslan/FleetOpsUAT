@@ -17,13 +17,13 @@ interface RunnerProgressSectionProps {
 export default function RunnerProgressSection({ jobId, workshopScopes, latestJobRef }: RunnerProgressSectionProps) {
   const [runnerCollapsed, setRunnerCollapsed] = useState(true);
   return (
-    <section className="cc-card overflow-hidden">
+    <section className="flat-section">
       <button
         type="button"
         onClick={() => setRunnerCollapsed((c) => !c)}
         aria-expanded={!runnerCollapsed}
         aria-controls={`runner-progress-${jobId}`}
-        className={`interactive flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${runnerCollapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
+        className="interactive flex w-full min-w-0 items-center gap-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
       >
         <span aria-hidden="true" className="cc-chevron">
           <svg className={`size-3.5 transition-transform ${runnerCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -34,7 +34,7 @@ export default function RunnerProgressSection({ jobId, workshopScopes, latestJob
         {latestJobRef && <span className="cc-caption truncate tabular-nums">{latestJobRef}</span>}
       </button>
       {!runnerCollapsed && (
-        <div id={`runner-progress-${jobId}`} className="px-4 py-3">
+        <div id={`runner-progress-${jobId}`} className="pt-3">
           <ScopeProgress jobId={jobId} workshopScopes={workshopScopes} />
         </div>
       )}

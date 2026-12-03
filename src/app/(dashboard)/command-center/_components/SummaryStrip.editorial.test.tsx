@@ -34,4 +34,13 @@ describe('editorial planner summary', () => {
     fireEvent.click(early);
     expect(onTileClick).toHaveBeenCalledWith('0930');
   });
+  it('marks the pressed tiles with flat-selected and leaves the rest alone', () => {
+    const timedSlots = [{ key: '0930', label: '0930 - 1000', maxSlots: 9 }];
+    const detail = { slots: { '0930': [] }, slotBooked: { '0930': 3 } };
+    const { rerender } = render(<SummaryStrip {...base} detail={detail} timedSlots={timedSlots} summary={{ total: 2, completed: 1, picCount: 1 }} selected="0930" onTileClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /0930–1000/ }).classList.contains('flat-selected')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Total Jobs: 2' }).classList.contains('flat-selected')).toBe(false);
+    rerender(<SummaryStrip {...base} detail={detail} timedSlots={timedSlots} summary={{ total: 2, completed: 1, picCount: 1 }} selected={null} onTileClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Total Jobs: 2' }).classList.contains('flat-selected')).toBe(true);
+  });
 });

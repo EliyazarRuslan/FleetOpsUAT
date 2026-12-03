@@ -50,7 +50,7 @@ function ShellFrame({ user, children }: DashboardShellProps) {
         <TopBar user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
         {/* Main and the docked assistant share one row: main shrinks while the panel is open at lg+. */}
         <div className="flex min-h-0 flex-1">
-          <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0">
+          <main className="dashboard-main min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0">
             <AccessGuard userRoles={roles}>{children}</AccessGuard>
           </main>
           {/* Keyed by user: a different user gets fresh conversation state. */}

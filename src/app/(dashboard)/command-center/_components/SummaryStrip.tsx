@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { cn } from '@/lib/utils';
 import { slotBooked } from '../_lib/boardCounts';
 import { slotRangeLabel } from '../_lib/slotLabel';
 import { slotTileFoot } from '../_lib/plannerDisplay';
@@ -47,7 +48,7 @@ function slotTiles(detail: SummaryStripProps['detail'], timedSlots: SummaryStrip
 
 function SummaryTile({ tile, pressed, onClick }: { tile: Tile; pressed: boolean; onClick?: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={pressed} className="cc-tile">
+    <button type="button" onClick={onClick} aria-pressed={pressed} className={cn('cc-tile', pressed && 'flat-selected')}>
       <span className="cc-tile-label">{tile.label}</span>
       <span className="cc-tile-value">{tile.value}</span>
       {tile.foot && <span className="cc-tile-foot" data-tone={tile.foot.tone}>{tile.foot.text}</span>}
@@ -61,7 +62,7 @@ function TotalTile({ summary, pressed, onClick }: { summary: SummaryStripProps['
     ? Math.min(100, Math.max(0, Math.round((summary.completed / summary.total) * 100)))
     : 0;
   return (
-    <button type="button" onClick={onClick} aria-pressed={pressed} className="cc-tile cc-tile-total" aria-label={`Total Jobs: ${summary.total}`} aria-describedby={scopeId}>
+    <button type="button" onClick={onClick} aria-pressed={pressed} className={cn('cc-tile cc-tile-total', pressed && 'flat-selected')} aria-label={`Total Jobs: ${summary.total}`} aria-describedby={scopeId}>
       <span className="cc-tile-label">Total jobs</span>
       <span className="flex flex-wrap items-baseline gap-x-3">
         <span className="cc-tile-value">{summary.total}</span>

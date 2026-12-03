@@ -95,9 +95,9 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
   }
 
   return (
-    <section className="card space-y-3 p-3 sm:p-4" aria-label="Planner calendar">
+    <section aria-label="Planner calendar">
       {/* Month nav + quiet month summary */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--color-warm-border)] pb-3">
+      <div className="flat-toolbar flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -156,6 +156,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
       </div>
 
       {isError && (
+        <div className="flat-band">
         <ErrorInlineAlert
           tone="danger"
           message="Couldn’t load the month."
@@ -170,20 +171,23 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
             </button>
           }
         />
+        </div>
       )}
 
       {!isLoading && !isError && days.length === 0 && (
-        <EmptyState
-          bare
-          className="py-6"
-          title={`No jobs in ${fmtMonthLabel(month)}`}
-          description="Pick a day below to open it on the Board, or page to another month."
-        />
+        <div className="flat-band">
+          <EmptyState
+            bare
+            className="py-6"
+            title={`No jobs in ${fmtMonthLabel(month)}`}
+            description="Pick a day below to open it on the Board, or page to another month."
+          />
+        </div>
       )}
 
-      <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-hidden>
+      <div className="grid grid-cols-7 border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]" aria-hidden>
         {WEEKDAY_LABELS.map((label) => (
-          <span key={label} className="label-th px-1 pb-1 text-center text-xs">
+          <span key={label} className="label-th px-1 py-1.5 text-center text-xs">
             {label.slice(0, 1)}
             <span className="hidden sm:inline">{label.slice(1)}</span>
           </span>
@@ -191,18 +195,22 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
       </div>
 
       {isLoading ? (
-        <output className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-busy="true" aria-label="Loading month">
-          {cells.map((cell) => (
-            <Skeleton key={cell.iso} className="min-h-[52px] rounded-lg sm:min-h-[88px]" />
-          ))}
-        </output>
+        <div className="overflow-hidden">
+          <output className="-mr-px grid grid-cols-7" aria-busy="true" aria-label="Loading month">
+            {cells.map((cell) => (
+              <Skeleton key={cell.iso} className="min-h-[52px] rounded-none border-b border-r border-[var(--color-warm-border)] sm:min-h-[88px]" />
+            ))}
+          </output>
+        </div>
       ) : (
         // The handler lives on the container, not the cells: it only redirects
         // focus between the buttons that already handle their own Enter/Space.
+        // Cells split by 1px rules; the grid overhangs by 1px so the outer edge rules vanish.
+        <div className="overflow-hidden">
         <div
           ref={gridRef}
           onKeyDown={moveRover}
-          className="grid grid-cols-7 gap-1 sm:gap-1.5"
+          className="-mr-px grid grid-cols-7"
         >
           {cells.map((cell) => (
             <CalendarDayCell
@@ -218,9 +226,10 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
             />
           ))}
         </div>
+        </div>
       )}
 
-      <p className="text-xs text-neutral-500">
+      <p className="flat-band text-xs text-neutral-500">
         Bars are {TIMED_SLOT_META.map((sm) => sm.label.slice(0, 4)).join(' · ')} fill against each
         lane’s capacity — gold while there is room, amber at capacity, red over it. A red “open”
         tag marks a past day with jobs still not done. Pick a day to open it on the Board.

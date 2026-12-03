@@ -54,13 +54,14 @@ export default function ClaimAllowanceCard({
     && trip.members.some((m) => m.isSelf && m.claims.some((c) => c.state === 'SAME_TRIP_ZERO'));
 
   return (
-    <section className={`cc-card overflow-hidden ${className}`.trim()}>
+    // flat-allow: this card is shared with the completed-case drawer, where it stays a card; flat CSS strips it on flat pages
+    <section className={`cc-card flat-section overflow-hidden ${className}`.trim()}>
       <button
         type="button"
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={`claim-allowance-${jobId}`}
-        className={`interactive flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
+        className={`flat-toggle interactive flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
       >
         <span aria-hidden="true" className="cc-chevron">
           <svg className={`size-3.5 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -72,14 +73,15 @@ export default function ClaimAllowanceCard({
         <span className="ml-auto text-xs text-neutral-500">From the phone · read only</span>
       </button>
       {!collapsed && (
-        <div id={`claim-allowance-${jobId}`} className="px-4 py-3">
+        <div id={`claim-allowance-${jobId}`} className="flat-toggle-body px-4 py-3">
           {isLoading && <p className="text-sm text-neutral-500">Loading claims…</p>}
           {isError && <p className="text-sm text-[var(--status-danger-fg)]">Failed to load claim submissions.</p>}
           {!isLoading && !isError && subs.length === 0 && (
             <p className="text-sm text-neutral-500">No claim submitted yet — the CCR/SRT files it from the mobile form.</p>
           )}
           {subs.length > 0 && (
-            <div className="divide-y divide-[var(--color-warm-border)] rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
+            // flat-allow: shared with the drawer; flat CSS turns this into plain rows
+            <div className="flat-rows flat-unbox divide-y divide-[var(--color-warm-border)] rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
               {subs.map((s) => (
                 <ClaimSubmissionRow key={s.id} s={s} canAmend={canAmend} onAmend={setAmending} />
               ))}

@@ -100,6 +100,7 @@ export function ReasonPicker({
             onChange={(e) => onReasonNote(e.target.value)}
             placeholder="Say why — e.g. aircon fault on the cover"
             aria-invalid={noteMissing}
+            // flat-allow: text input
             className={`h-8 w-full rounded-md border bg-surface-raised px-2.5 text-xs focus:outline-none focus-visible:ring-2 ${
               noteMissing
                 ? 'border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]/40'

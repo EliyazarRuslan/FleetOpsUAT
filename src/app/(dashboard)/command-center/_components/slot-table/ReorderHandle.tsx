@@ -10,6 +10,7 @@ interface ReorderHandleProps {
   /** id of the panel's screen-reader instructions. */
   helpId: string;
   /** Mobile cards get a full 44px touch target. */
+  // flat-allow: 'card' is a size name, not a class
   size?: 'row' | 'card';
 }
 

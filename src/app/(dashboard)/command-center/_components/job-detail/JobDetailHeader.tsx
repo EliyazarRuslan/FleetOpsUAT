@@ -28,6 +28,7 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
   const vehicleNumber = s(j.vehicleNumber);
   return (
     <RecordHeader
+      className="flat-band mb-0"
       title={vehicleNumber || '—'}
       context={[j.vehicleModel, j.company].map((part) => (isMissing(part, FLEET_MISSING_TOKENS) ? null : s(part)))}
       // Rental state — only for the merged Open / Close Rental lane. Derived

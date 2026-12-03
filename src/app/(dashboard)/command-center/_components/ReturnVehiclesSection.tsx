@@ -53,7 +53,7 @@ export default function ReturnVehiclesSection({ jobs, date, handleSave, expanded
       empty={jobs.length === 0 ? 'Nothing here yet · Press Ready to return on a workshop row and the vehicle appears here' : null}
     >
       <RunOrderA11y api={runOrder} />
-      <WideTableScroller className="rounded-b-lg" label="ready to return vehicles">
+      <WideTableScroller label="ready to return vehicles">
         <table data-reorder-list className="cc-table w-full text-sm">
           <thead>
             <tr>

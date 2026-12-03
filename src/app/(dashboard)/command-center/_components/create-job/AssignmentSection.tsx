@@ -5,7 +5,8 @@ import FormField from '@/components/ui/form/FormField';
 import { jobFieldVisible } from '../../_lib/jobFormFields';
 import type { CcrRosterEntry } from '../../_lib/useCcrRoster';
 import JobTextField from './JobTextField';
-import { CARD_CLS, INPUT_CLS, type FormSectionProps } from './formStyles';
+import { INPUT_CLS, type FormSectionProps } from './formStyles';
+import { sectionStyles } from './sectionStyles';
 
 interface AssignmentSectionProps extends FormSectionProps {
   /** Recovery/Breakdown flow: Job PIC becomes a CCR/SRT roster pick. */
@@ -39,12 +40,13 @@ function JobPicField({ form, set, breakdownFlow, ccrRoster = [], jobPic, idPrefi
 
 /** Assignment card: Job PIC, pick-up/return by, send-to-workshop. Edit shows only what it saves (pick-up and return by). */
 export default function AssignmentSection(props: AssignmentSectionProps) {
-  const { form, set, mode = 'create', idPrefix = 'cj' } = props;
+  const { form, set, mode = 'create', idPrefix = 'cj', layout } = props;
   const show = (k: string) => jobFieldVisible(mode, k);
+  const cls = sectionStyles(layout);
   return (
-    <section className={CARD_CLS} aria-labelledby={`${idPrefix}-sec-assignment`}>
-      <h3 id={`${idPrefix}-sec-assignment`} className="crm-heading">Assignment</h3>
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <section className={cls.section} aria-labelledby={`${idPrefix}-sec-assignment`}>
+      <h3 id={`${idPrefix}-sec-assignment`} className={cls.title}>Assignment</h3>
+      <div className={`${cls.gridTop} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3`}>
         {show('jobPic') && <JobPicField {...props} idPrefix={idPrefix} />}
         {show('pickUpBy') && <JobTextField id={`${idPrefix}-pickUpBy`} label="Pick-up by" value={form.pickUpBy} onChange={(v) => set('pickUpBy', v)} />}
         <JobTextField id={`${idPrefix}-retBy`} label="Return by" value={form.retBy} onChange={(v) => set('retBy', v)} />

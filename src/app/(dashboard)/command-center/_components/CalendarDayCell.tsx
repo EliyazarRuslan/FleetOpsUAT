@@ -35,17 +35,17 @@ interface CalendarDayCellProps {
   onPick: (iso: string) => void;
 }
 
-/** Cell shell classes — selection, weekend tint, today ring, out-of-month fade. */
-function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean, pastOpen: boolean): string {
+/** Cell shell classes — rule-split cell, selection mark, weekend tint, out-of-month fade. */
+function cellClassName(cell: MonthCell, isSelected: boolean, pastOpen: number): string {
   return cn(
-    'interactive flex min-h-[52px] flex-col gap-1 rounded-lg border p-1.5 text-left sm:min-h-[88px] sm:p-2',
-    'transition-colors hover:border-ink/40',
-    isSelected && 'border-ink bg-[var(--color-primary-100)]',
-    !isSelected && (pastOpen
-      ? 'border-[color-mix(in_srgb,var(--color-danger)_45%,transparent)]'
-      : 'border-[var(--color-warm-border)]'),
-    !isSelected && (isWeekendColumn(cell.weekday) ? 'bg-[var(--color-muted-bg)]' : 'bg-surface-raised'),
-    isToday && 'ring-2 ring-[var(--color-primary)] ring-offset-1',
+    // flat-cal-day: flat focus (inset outline) and hover rules for tinted cells.
+    'flat-cal-day interactive flex min-h-[52px] flex-col gap-1 border-b border-r border-[var(--color-warm-border)] p-1.5 text-left sm:min-h-[88px] sm:p-2',
+    'transition-colors hover:bg-[var(--color-muted-bg)]',
+    // The picked day carries the flat selection mark (gold bar + tint); today is the gold day number only.
+    isSelected && 'flat-selected',
+    !isSelected && (isWeekendColumn(cell.weekday) ? 'flat-cal-weekend bg-[var(--color-muted-bg)]' : 'bg-surface-raised'),
+    // A past day with open jobs: inset red mark (a bar, not a box).
+    pastOpen > 0 && 'flat-past-open',
     !cell.inMonth && 'opacity-55',
   );
 }
@@ -86,7 +86,7 @@ export default function CalendarDayCell({
       onClick={() => onPick(cell.iso)}
       aria-label={dayAriaLabel(cell.iso, total, pastOpen)}
       aria-current={isSelected ? 'date' : undefined}
-      className={cellClassName(cell, isToday, isSelected, pastOpen > 0)}
+      className={cellClassName(cell, isSelected, pastOpen)}
     >
       <span className="flex items-baseline justify-between gap-1">
         <span className={dayNumberClassName(cell, isToday)}>

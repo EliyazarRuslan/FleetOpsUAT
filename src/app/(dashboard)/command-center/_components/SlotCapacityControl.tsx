@@ -143,6 +143,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
           open
           aria-label={`${slotLabel} capacity`}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
+          // flat-allow: floating popover shell
           className="z-[70] m-0 rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-left text-ink shadow-xl animate-fade-in"
         >
           <p className="text-xs font-bold text-neutral-500">Jobs per {slotLabel}</p>
@@ -152,6 +153,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               onClick={() => setDraft((v) => Math.max(MIN_CAPACITY, v - 1))}
               disabled={draft <= MIN_CAPACITY}
               aria-label="Decrease capacity"
+              // flat-allow: stepper button
               className="interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink disabled:opacity-40"
             >
               −
@@ -162,6 +164,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               onClick={() => setDraft((v) => Math.min(MAX_CAPACITY, v + 1))}
               disabled={draft >= MAX_CAPACITY}
               aria-label="Increase capacity"
+              // flat-allow: stepper button
               className="interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink disabled:opacity-40"
             >
               +
@@ -176,7 +179,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
           {/* Capacity is one number per lane, not per date — say so before Save. */}
           <p
             role="note"
-            className="mt-2 rounded-md border border-[var(--status-warning-fg)]/30 bg-[var(--status-warning-bg)] px-2 py-1.5 text-xs font-semibold text-[var(--status-warning-fg)]"
+            className="mt-2 rounded-md bg-[var(--status-warning-bg)] px-2 py-1.5 text-xs font-semibold text-[var(--status-warning-fg)]"
           >
             Applies to every day — past, today and future boards all use this capacity.
           </p>

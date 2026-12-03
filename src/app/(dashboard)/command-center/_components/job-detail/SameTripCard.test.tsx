@@ -203,4 +203,12 @@ describe('SameTripCard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'DELETE')?.url).toBe('/api/detailing/job-1/same-trip'));
   });
+
+  it('lists the linked jobs as plain rule-split rows, not a bordered box', async () => {
+    trip = linkedTrip();
+    renderCard();
+    const list = (await screen.findByText('SBB2222B')).closest('ul');
+    expect(list?.classList.contains('flat-rows')).toBe(true);
+    expect(list?.className).not.toMatch(/\b(border|rounded-lg)\b/);
+  });
 });

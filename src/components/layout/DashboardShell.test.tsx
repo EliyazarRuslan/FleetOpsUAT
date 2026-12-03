@@ -35,6 +35,13 @@ afterEach(() => {
 });
 
 describe('DashboardShell assistant layout', () => {
+  it('marks <main> as dashboard-main and keeps its static + padding classes', () => {
+    renderShell();
+    expect(screen.getByRole('main').className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['dashboard-main', 'csp-static-ea8b74a9ced0', 'p-4', 'sm:p-6']),
+    );
+  });
+
   it('docks the panel beside <main> in the same flex row, so main shrinks', () => {
     renderShell();
     const main = screen.getByRole('main');

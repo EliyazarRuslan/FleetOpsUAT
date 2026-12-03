@@ -84,6 +84,7 @@ export default function SlotMobileList(props: SlotMobileListProps) {
             <div className="flex items-stretch">
               {reorder && order && (
                 <div className="flex shrink-0 items-start pl-1 pt-1.5">
+                  {/* flat-allow: size="card" is a prop value, not a class */}
                   <ReorderHandle plate={s(j.vehicleNumber)} reorder={order} disabledReason={disabledReasonOf(reorder.availability)} helpId={reorder.helpId} size="card" />
                 </div>
               )}

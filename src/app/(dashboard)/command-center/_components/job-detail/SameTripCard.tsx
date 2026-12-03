@@ -113,7 +113,7 @@ function LinkedActions({ onLink, onUnlinkThis }: { onLink: () => void; onUnlinkT
 function LinkedMembers({ others, self, canEdit, onUnlink }: { others: Member[]; self: Member | undefined; canEdit: boolean; onUnlink: (jobId: string) => void }) {
   return (
     <>
-      <ul className="divide-y divide-[var(--color-warm-border)] rounded-lg border border-[var(--color-warm-border)]">
+      <ul className="flat-rows">
         {others.map((m) => (
           <MemberRow key={m.jobId} member={m} canEdit={canEdit} onUnlink={() => onUnlink(m.jobId)} />
         ))}
@@ -126,7 +126,7 @@ function LinkedMembers({ others, self, canEdit, onUnlink }: { others: Member[]; 
 function MemberRow({ member: m, canEdit, onUnlink }: { member: Member; canEdit: boolean; onUnlink: () => void }) {
   const plate = m.vehicleNumber ?? '—';
   return (
-    <li className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2">
+    <li className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2">
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
           <span className="font-semibold tabular-nums">{plate}</span>
@@ -178,7 +178,7 @@ function RetroNotice({ retro }: { retro: RetroResult }) {
   const lines = retroNotices(retro);
   if (lines.length === 0) return null;
   return (
-    <div role="status" className="rounded-lg border border-[var(--color-warm-border)] bg-surface px-3 py-2 text-sm text-ink">
+    <div role="status" className="border-y border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-3 py-2 text-sm text-ink">
       <ul className="space-y-1">
         {lines.map((line) => <li key={line}>{line}</li>)}
       </ul>
@@ -204,7 +204,7 @@ function LinkPicker({ jobId, onClose, onLinked }: { jobId: string; onClose: () =
   const rows = search.data ?? [];
 
   return (
-    <div className="space-y-2 rounded-lg border border-[var(--color-warm-border)] p-3">
+    <div className="space-y-2 border-t border-[var(--color-warm-border)] pt-3">
       <div className="flex items-center gap-2">
         <input
           type="search"
@@ -213,7 +213,7 @@ function LinkPicker({ jobId, onClose, onLinked }: { jobId: string; onClose: () =
           placeholder="Search by plate"
           aria-label="Search jobs to link by plate"
           ref={inputRef}
-          className="h-9 min-w-0 flex-1 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+          className="h-9 min-w-0 flex-1 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink" /* flat-allow: input keeps its box */
         />
         <Button variant="ghost" size="dense" onClick={onClose}>Cancel</Button>
       </div>
@@ -223,14 +223,14 @@ function LinkPicker({ jobId, onClose, onLinked }: { jobId: string; onClose: () =
         <p className="text-sm text-neutral-500">No matching jobs.</p>
       )}
       {rows.length > 0 && (
-        <ul className="divide-y divide-[var(--color-warm-border)] rounded-md border border-[var(--color-warm-border)]">
+        <ul className="flat-rows">
           {rows.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
                 onClick={() => { link.reset(); setChosen(c); }}
                 aria-label={`Link ${c.vehicleNumber ?? 'job'}`}
-                className="interactive flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                className="interactive flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
               >
                 <span className="font-semibold tabular-nums text-ink">{c.vehicleNumber ?? '—'}</span>
                 <span className="text-neutral-600">{candidateLine(c)}</span>

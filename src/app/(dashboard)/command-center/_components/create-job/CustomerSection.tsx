@@ -4,15 +4,17 @@ import AddressFields from '../AddressFields';
 import ContactListInput from '@/components/ui/ContactListInput';
 import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import JobTextField from './JobTextField';
-import { CARD_CLS, INPUT_CLS, LABEL_CLS, type FormSectionProps } from './formStyles';
+import { INPUT_CLS, LABEL_CLS, type FormSectionProps } from './formStyles';
+import { sectionStyles } from './sectionStyles';
 
 /** Customer card: company, driver, contact, address, email. Same fields on Add and Edit. */
-export default function CustomerSection({ form, set, idPrefix = 'cj' }: FormSectionProps) {
+export default function CustomerSection({ form, set, idPrefix = 'cj', layout }: FormSectionProps) {
   const id = (k: string) => `${idPrefix}-${k}`;
+  const cls = sectionStyles(layout);
   return (
-    <section className={CARD_CLS} aria-labelledby={id('sec-customer')}>
-      <h3 id={id('sec-customer')} className="crm-heading">Customer</h3>
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <section className={cls.section} aria-labelledby={id('sec-customer')}>
+      <h3 id={id('sec-customer')} className={cls.title}>Customer</h3>
+      <div className={`${cls.gridTop} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3`}>
         {/* Company comes from the customer master; the fleet lookup may fill a
             name that is not on it yet, so an explicit "Use 'x'" row stays. */}
         <LookupCombobox

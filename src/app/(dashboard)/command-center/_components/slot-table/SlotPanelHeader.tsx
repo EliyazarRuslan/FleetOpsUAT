@@ -38,7 +38,7 @@ export function PanelChevron({ collapsed }: { collapsed: boolean }) {
 /** Collapsible slot header: chevron + title, booked bar, Full chip, then the panel actions. */
 export default function SlotPanelHeader({ slotKey, label, count, maxSlots, collapsed, onToggleCollapse, allColumns, onToggleColumns, headerAction, onAdd }: SlotPanelHeaderProps) {
   return (
-    <div className={`cc-panel-head ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}>
+    <div className={`cc-panel-head cc-lane-head ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}>
       <button
         type="button"
         onClick={onToggleCollapse}

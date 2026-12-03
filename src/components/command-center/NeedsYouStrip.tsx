@@ -44,11 +44,11 @@ export default function NeedsYouStrip({ slots, activeFilter, onFilter, backToBac
 
   return (
     <>
-      <section aria-label={`${total} items need attention`} className="planner-review-desktop hidden flex-wrap items-center gap-2">
+      <section aria-label={`${total} items need attention`} className="planner-review-desktop flat-toolbar hidden flex-wrap items-center gap-2">
         <h2 className="mr-1 text-sm font-semibold text-ink">Needs you</h2>
         {actions}
       </section>
-      <details className="planner-review-mobile cc-card p-3">
+      <details className="planner-review-mobile flat-toolbar">
         <summary className="interactive cursor-pointer py-1 text-sm font-semibold text-ink">Needs attention · {total}</summary>
         <div className="mt-2">{actions}</div>
       </details>

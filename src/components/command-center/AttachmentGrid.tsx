@@ -71,6 +71,7 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
                 disabled={removing}
                 aria-label={`Remove attachment ${i + 1}`}
                 title="Remove attachment"
+                // flat-allow: remove badge floating on a photo thumbnail
                 className="interactive absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-inverse text-on-inverse shadow hover:bg-[var(--color-danger)] disabled:cursor-default"
               >
                 <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
@@ -82,6 +83,7 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
               href={url}
               target="_blank"
               rel="noreferrer"
+              // flat-allow: photo thumbnail
               className="block size-16 overflow-hidden rounded-lg border border-neutral-200 hover:ring-2 hover:ring-[var(--color-primary)]"
               aria-label={`Open attachment ${i + 1} in new tab`}
             >

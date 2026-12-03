@@ -75,6 +75,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
         aria-describedby={blocked ? reasonId : undefined}
         onClick={() => rows.act(item, tagged ? 'UNTAG' : 'RETAG')}
         className={cn(
+          // flat-allow: the Early Job switch is a button control
           'interactive inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-2xs font-semibold',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
           'disabled:cursor-not-allowed disabled:opacity-60',

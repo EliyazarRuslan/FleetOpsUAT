@@ -13,8 +13,8 @@ const POINT_LABEL: Record<ReadingView['checkpoint'], string> = {
   RETURN: 'Return',
 };
 
-const TH = 'whitespace-nowrap px-3 py-2 text-left font-semibold';
-const TD = 'px-3 py-2 align-top';
+const TH = 'whitespace-nowrap py-2 pr-3 text-left font-semibold';
+const TD = 'py-2 pr-3 align-top';
 
 function PhotoCell({ r, who, point }: { r: ReadingView; who: string; point: string }) {
   if (!r.photoUrl) return <span className="font-medium text-[var(--status-warning-fg)]">Photo pending</span>;
@@ -23,7 +23,7 @@ function PhotoCell({ r, who, point }: { r: ReadingView; who: string; point: stri
       href={r.photoUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="interactive block size-9 overflow-hidden rounded-md border border-[var(--color-warm-border)]"
+      className="interactive block size-9 overflow-hidden rounded-md border border-[var(--color-warm-border)]" /* flat-allow: photo thumbnail keeps its frame */
       aria-label={`Dashboard photo — ${who} ${point}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- /uploads/ served by the app, arbitrary size; next/image would need every upload host configured */}
@@ -86,15 +86,15 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
   return (
     <div>
       <span className="label-th block">Dashboard checks</span>
-      <div className="mt-1.5 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
-        {isLoading && <p className="px-3 py-2 text-sm text-neutral-500">Loading…</p>}
-        {isError && <p className="px-3 py-2 text-sm text-[var(--status-danger-fg)]">Could not load dashboard checks.</p>}
+      <div className="mt-1.5 overflow-hidden border-y border-[var(--color-warm-border)] bg-surface-raised">
+        {isLoading && <p className="py-2 text-sm text-neutral-500">Loading…</p>}
+        {isError && <p className="py-2 text-sm text-[var(--status-danger-fg)]">Could not load dashboard checks.</p>}
         {!isLoading && !isError && readings.length === 0 && (
-          <p className="px-3 py-2 text-sm text-neutral-500">No dashboard checks filed yet.</p>
+          <p className="py-2 text-sm text-neutral-500">No dashboard checks filed yet.</p>
         )}
         {readings.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] border-collapse text-sm">
+            <table className="flat-tinted-table w-full min-w-[36rem] border-collapse text-sm">
               <thead>
                 <tr className="bg-[var(--color-muted-bg)] text-neutral-700">
                   <th className={TH}>Reading</th>
@@ -113,7 +113,7 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
           </div>
         )}
         {usage && (
-          <p className="border-t border-[var(--color-warm-border)] px-3 py-2 text-sm font-semibold text-ink">
+          <p className="border-t border-[var(--color-warm-border)] py-2 text-sm font-semibold text-ink">
             Replacement on loan: {formatKm(usage.km)} km driven{usage.energy ? ` · ${usage.energy}` : ''}
           </p>
         )}

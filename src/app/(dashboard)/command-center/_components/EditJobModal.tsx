@@ -17,6 +17,7 @@ import ScheduleSection from './create-job/ScheduleSection';
 import CustomerSection from './create-job/CustomerSection';
 import JobDetailsSection from './create-job/JobDetailsSection';
 import AssignmentSection from './create-job/AssignmentSection';
+import { SECTION_CLS, SECTION_TITLE_CLS } from './create-job/sectionStyles';
 
 interface EditJobModalProps {
   job: DetailingJob;
@@ -144,25 +145,26 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
       }
     >
       <form id="edit-job-form" onSubmit={handleSubmit}>
-        <JobFormBody fleetInfo={fleetInfo} plate={plate} error={error}>
-          <VehicleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+        {/* Edit job opens from Command Center only, so it always takes the flat look. */}
+        <JobFormBody fleetInfo={fleetInfo} plate={plate} error={error} layout="flat">
+          <VehicleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
           {scheduleReady
-            ? <ScheduleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+            ? <ScheduleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
             : <ScheduleStatus failed={lane.isError} />}
-          <CustomerSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
-          <JobDetailsSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
-          <AssignmentSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+          <CustomerSection form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
+          <JobDetailsSection form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
+          <AssignmentSection form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
         </JobFormBody>
       </form>
     </Modal>
   );
 }
 
-/** Placeholder card while the job's date/slot load (or if that load fails). */
+/** Placeholder section while the job's date/slot load (or if that load fails). */
 function ScheduleStatus({ failed }: { failed: boolean }) {
   return (
-    <section className="card p-5" aria-label="Schedule">
-      <h3 className="crm-heading">Schedule</h3>
+    <section className={SECTION_CLS} aria-label="Schedule">
+      <h3 className={SECTION_TITLE_CLS}>Schedule</h3>
       <p className="mt-2 text-xs text-neutral-500">
         {failed ? 'Could not load the date and time slot. Reschedule from the job row instead.' : 'Loading date and time slot…'}
       </p>

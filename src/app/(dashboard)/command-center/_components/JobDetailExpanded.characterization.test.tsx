@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({ editable: null as Set<string> | null }));
 vi.mock('@/hooks/useEditableFields', () => ({ useEditableFields: () => m.editable }));
 vi.mock('../_lib/jobActionLog', () => ({ logJobAction: vi.fn(async () => undefined) }));
 vi.mock('./ClaimAllowanceCard', () => ({ default: () => <div data-testid="claim-card" /> }));
+vi.mock('./job-detail/SameTripCard', () => ({ default: () => <div data-testid="same-trip" /> }));
 vi.mock('./JobJourneyTimeline', () => ({ default: () => <div data-testid="journey" /> }));
 vi.mock('./JobHistoryModal', () => ({ default: () => <div role="dialog" aria-label="Job history" /> }));
 vi.mock('@/components/replacements/ReplacementHistoryModal', () => ({ default: ({ initialQuery }: { initialQuery: string }) => <div role="dialog" aria-label="Replacement history">{initialQuery}</div> }));
@@ -142,5 +143,31 @@ describe('JobDetailExpanded — related records', () => {
     expect(screen.getByRole('dialog', { name: 'Job history' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'View replacement history for SGB1234A' }));
     expect(screen.getByRole('dialog', { name: 'Replacement history' }).textContent).toBe('SGB1234A');
+  });
+});
+
+describe('JobDetailExpanded — flat layout', () => {
+  it('splits the body into rule-divided detail columns (stacked until 80rem, then 3fr / 2fr — from CSS)', () => {
+    setup();
+    const cols = screen.getByRole('heading', { name: 'Job details' }).closest('.flat-cols');
+    expect(cols).toBeTruthy();
+    expect(cols?.classList.contains('flat-cols-detail')).toBe(true);
+    expect(cols?.classList.contains('flat-cols-2')).toBe(false);
+    expect(cols?.children).toHaveLength(2);
+  });
+
+  it('keeps the right column order: Vehicle and notes, Same trip, Claim and allowance', () => {
+    setup();
+    const vehicle = screen.getByRole('heading', { name: 'Vehicle and notes' });
+    const sameTrip = screen.getByTestId('same-trip');
+    const claim = screen.getByTestId('claim-card');
+    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(vehicle, sameTrip)).toBe(true);
+    expect(before(sameTrip, claim)).toBe(true);
+  });
+
+  it('has no box wrapper around the detail', () => {
+    setup();
+    expect(document.querySelector('.cc-card, .cc-panel')).toBeNull();
   });
 });
