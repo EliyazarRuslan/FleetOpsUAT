@@ -25,6 +25,14 @@ describe('ScopeProgress — replacement kept by customer', () => {
     expect(chip.className).toContain('text-[var(--status-warning-fg)]');
   });
 
+  it('keeps the box classes for other pages and marks the pair list flat-unbox', () => {
+    const { container } = render(<ScopeProgress jobId="job-1" workshopScopes={[{ workshop: 'GBS', scope: 'Servicing', seq: 1 }]} />);
+    const list = container.querySelector('.flat-unbox');
+    expect(list).toBeTruthy();
+    expect(list?.classList.contains('rounded-lg')).toBe(true);
+    expect(list?.classList.contains('border')).toBe(true);
+  });
+
   it('renders no chip when no pair carries the stamp', () => {
     render(<ScopeProgress jobId="job-1" workshopScopes={[{ workshop: 'GBS', scope: 'Servicing', seq: 1, returnedAt: '2026-10-07T02:10:00.000Z' }]} />);
     expect(screen.queryByText('Repl. kept by customer')).toBeNull();

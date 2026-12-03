@@ -28,6 +28,7 @@ import CustomerSection from './create-job/CustomerSection';
 import ScheduleSection from './create-job/ScheduleSection';
 import JobDetailsSection from './create-job/JobDetailsSection';
 import AssignmentSection from './create-job/AssignmentSection';
+import type { FormLayout } from './create-job/sectionStyles';
 import AccidentHoldDialog from '@/components/accidents/hold/AccidentHoldDialog';
 import { useAccidentHold } from '@/components/accidents/hold/useAccidentHold';
 import { useHoldOverride } from '@/components/accidents/hold/useHoldOverride';
@@ -51,6 +52,9 @@ interface CreateJobModalProps {
   /** Recovery/Breakdown flow: same full form, but the Time Slot is locked to
    *  the Breakdown lane and Job PIC becomes a CCR/SRT roster select. */
   breakdownFlow?: boolean;
+  /** 'flat' on Command Center. The dialog portals outside the page, so the
+   *  caller says which look it takes; unset (Recovery & Breakdown) keeps the cards. */
+  layout?: FormLayout;
 }
 
 /** POST body: the form plus the workshop/scope pairs and their legacy mirrors. */
@@ -96,7 +100,7 @@ async function postJob(payload: Record<string, unknown>): Promise<PreopenState |
 }
 
 /** Full-form modal for adding a job (toolbar Add job; Recovery page's breakdown flow). */
-export default function CreateJobModal({ date, onClose, onCreated, initialSlot, breakdownFlow = false }: CreateJobModalProps) {
+export default function CreateJobModal({ date, onClose, onCreated, initialSlot, breakdownFlow = false, layout }: CreateJobModalProps) {
   const currentUserName = useCurrentUserName();
   const workshops = useWorkshops();
   const [form, setForm] = useState<Record<string, string>>(() => ({
@@ -172,19 +176,20 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
         }
       >
         <form id="create-job-form" onSubmit={handleSubmit}>
-          <JobFormBody fleetInfo={fleetInfo} plate={form.vehicleNumber || ''} error={error}>
-            <VehicleSection form={form} set={set} lookupState={lookupState} onLookup={lookupVehicle} accidentHold={accidentHold} preOpenState={preOpen} />
-            <ScheduleSection form={form} set={set} breakdownFlow={breakdownFlow} />
-            <CustomerSection form={form} set={set} />
+          <JobFormBody fleetInfo={fleetInfo} plate={form.vehicleNumber || ''} error={error} layout={layout}>
+            <VehicleSection form={form} set={set} lookupState={lookupState} onLookup={lookupVehicle} accidentHold={accidentHold} preOpenState={preOpen} layout={layout} />
+            <ScheduleSection form={form} set={set} breakdownFlow={breakdownFlow} layout={layout} />
+            <CustomerSection form={form} set={set} layout={layout} />
             <JobDetailsSection
               form={form}
               set={set}
+              layout={layout}
               workshops={workshops}
               jobTypes={jobTypes}
               scopePairs={scopePairs}
               setScopePairs={setScopePairs}
             />
-            <AssignmentSection form={form} set={set} breakdownFlow={breakdownFlow} ccrRoster={ccrRoster} jobPic={jobPic} />
+            <AssignmentSection form={form} set={set} breakdownFlow={breakdownFlow} ccrRoster={ccrRoster} jobPic={jobPic} layout={layout} />
           </JobFormBody>
         </form>
       </Modal>

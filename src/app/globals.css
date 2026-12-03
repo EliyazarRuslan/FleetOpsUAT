@@ -4,6 +4,8 @@
 @import "./dark.css";
 /* Saved table views: resizable fixed-layout tables (.fc-rt / .fc-cw-N). */
 @import "./table-views.css";
+/* Opt-in flat page layout (Page layout="flat"); every selector is scoped. */
+@import "./flat-layout.css";
 
 @theme {
   /* =====================================================================

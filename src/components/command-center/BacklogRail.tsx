@@ -142,7 +142,7 @@ export default function BacklogRail({
 }: BacklogRailProps) {
   const openJob = onOpenJob ?? onJobClick;
   return (
-    <aside className="space-y-3" aria-label="Backlog — Wait List, Open / Close Rental, Test Drive / Self Drive, Cancelled">
+    <aside className="cc-rail space-y-3" aria-label="Backlog — Wait List, Open / Close Rental, Test Drive / Self Drive, Cancelled">
       <WaitListSection jobs={waitlist} onJobClick={openJob} onPromote={onPromote} onCancel={onCancel} openSignal={openSignal} runOrder={runOrder} />
 
       {/* Open / Close Rental — three lanes the CCE picks. Assigning a

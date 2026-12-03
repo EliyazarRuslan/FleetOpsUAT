@@ -53,8 +53,8 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
   const otherDays = hits.filter((h) => h.jobDate !== currentDate);
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-surface-raised">
-      <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-2">
+    <div className="border-b border-[var(--color-warm-border)] bg-surface-raised">
+      <div className="flat-toolbar flex items-center justify-between">
         <p className="text-sm font-medium text-ink">
           All days · “{q}”
         </p>
@@ -63,11 +63,11 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
         </span>
       </div>
       {isLoading ? (
-        <p className="px-4 py-3 text-sm text-neutral-500" role="status">Searching…</p>
+        <p className="flat-section text-sm text-neutral-500" role="status">Searching…</p>
       ) : hits.length === 0 ? (
         <EmptyState compact bare title="No jobs match on any date" />
       ) : (
-        <ul className="max-h-72 divide-y divide-neutral-100 overflow-y-auto overscroll-contain">
+        <ul className="flat-rows max-h-72 overflow-y-auto overscroll-contain">
           {hits.map((h) => {
             const slotLabel = slotRangeLabel(SLOT_META.find((m) => m.key === h.timeSlot)?.label ?? h.timeSlot ?? '—');
             const isCurrent = h.jobDate === currentDate;
@@ -76,7 +76,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                 <button
                   type="button"
                   onClick={() => onGo(h)}
-                  className={`interactive flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-neutral-50 ${isCurrent ? 'opacity-60' : ''}`}
+                  className={`interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-muted-bg)] sm:px-4 ${isCurrent ? 'opacity-60' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
                   <span className="w-24 shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-ink">{fmtDate(h.jobDate)}</span>
@@ -96,7 +96,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
         </ul>
       )}
       {otherDays.length > 0 && (
-        <p className="border-t border-neutral-100 px-4 py-1.5 text-xs text-neutral-400">
+        <p className="border-t border-[var(--color-warm-border)] px-3 py-1.5 text-xs text-neutral-400 sm:px-4">
           Click a row to jump to that day’s board.
         </p>
       )}

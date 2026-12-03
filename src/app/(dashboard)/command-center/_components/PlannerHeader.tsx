@@ -104,7 +104,7 @@ function ViewSwitch({ view, setView }: { view: PlannerView; setView: (v: Planner
 /** Page title with the day line, and the command bar: date, Job PIC, view, Add job. */
 export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, canCreate = true, isSaving = false, dayTotal }: PlannerHeaderProps) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3">
+    <header className="flat-band flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-1">
         <h1 className="page-title">Command Center</h1>
         <p className="cc-caption">{plannerDayLine(date, dayTotal)}</p>

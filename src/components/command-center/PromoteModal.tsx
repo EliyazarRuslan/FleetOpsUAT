@@ -49,6 +49,7 @@ const fmtCutoff = (mins: number) =>
 /** "31 Jul" for a yyyy-MM-dd date, in Singapore time. */
 const chipLabel = (iso: string) => fmtIsoDayLabel(iso, { day: 'numeric', month: 'short' });
 
+// flat-allow: selectable option button
 const CHOICE_CLS = 'interactive rounded-md border px-3 py-2 text-left text-sm font-semibold transition-colors';
 const choiceStateCls = (on: boolean) =>
   on
@@ -105,7 +106,7 @@ function DatePicker({ date, setDate, todayIso, tomorrowIso }: { date: string; se
 
 function OverrideReason({ slot, value, onChange }: { slot: string; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-warning)]/5 p-3">
+    <div className="border-l-2 border-[var(--color-warning)] bg-[var(--color-warning)]/5 px-3 py-2">
       <p className="mb-2 text-xs font-semibold text-[var(--status-warning-fg)]">
         Cutoff {fmtCutoff(SLOT_CUTOFFS_MIN[slot])} has passed for this slot today.
       </p>

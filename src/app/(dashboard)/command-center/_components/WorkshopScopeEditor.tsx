@@ -394,6 +394,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               onClick={() => handleReadyToReturn(r)}
               title="Ready to return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
+              // flat-allow: button
               className="interactive inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
             >
               Ready to return
@@ -433,6 +434,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         onClick={addRow}
         disabled={rows.length >= MAX_PAIRS || !canEditScopes}
         title={canEditScopes ? undefined : 'Not permitted for your role'}
+        // flat-allow: add-row button
         className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-neutral-700 hover:border-ink hover:text-ink disabled:opacity-40"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

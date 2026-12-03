@@ -31,9 +31,9 @@ interface JobDetailExpandedProps {
 }
 
 /**
- * Full-width expanded job detail (design system v2) — header with the 36px
- * command bar, Job details (3fr) beside Vehicle and notes + Claim and
- * allowance (2fr), CCR/SRT progress and Job journey. Shared by the slot
+ * Full-width expanded job detail (flat layout) — a header band with the 36px
+ * command bar, Job details (3fr) beside Vehicle and notes, Same trip and Claim
+ * and allowance (2fr; stacked below 80rem), CCR/SRT progress and Job journey. Shared by the slot
  * panels and the Ready to return section so both expand identically.
  */
 export default function JobDetailExpanded({
@@ -76,7 +76,7 @@ export default function JobDetailExpanded({
     }
   };
   return (
-    <div className="cc-dense-fields space-y-4 border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] px-4 py-5 sm:px-6">
+    <div className="cc-dense-fields border-t border-[var(--color-warm-border)] bg-surface-raised">
       <JobDetailHeader
         job={j}
         date={date}
@@ -101,11 +101,12 @@ export default function JobDetailExpanded({
         cancelLabel="Keep job"
       />
 
-      {/* Two columns from xl (stacked below — at 1024 the workshop rows and
-          the readings table need the full width), 3fr / 2fr: the left is wider so the workshop rows fit
-          Assign to CCR + Ready to return; the right stacks Vehicle and notes
-          over Claim and allowance. */}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {/* Flat body: stacked with a rule between until 80rem (at 1024 the
+          workshop rows and the readings table need the full width), then
+          3fr / 2fr split by one 1px rule. Left: Job details. Right: Vehicle
+          and notes, Same trip, Claim and allowance — each a section with its
+          own bottom rule. */}
+      <div className="flat-cols flat-cols-detail">
         <JobDetailsCard
           job={j}
           slotKey={slotKey}
@@ -115,7 +116,7 @@ export default function JobDetailExpanded({
           setSendTarget={setSendTarget}
           onShowHistory={() => setShowHistory(true)}
         />
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0">
           <VehicleNotesCard
             job={j}
             canEdit={canEdit}

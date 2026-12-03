@@ -61,11 +61,13 @@ export default function RunnerTimeline({ jobId }: Props) {
 
   if (isError) {
     return (
+      // flat-allow: inline error alert keeps its tint
       <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
         Could not load runner timeline.
         <button
           type="button"
           onClick={() => refetch()}
+          // flat-allow: Retry button
           className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-surface-raised px-1.5 py-0.5 font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
         >
           Retry
@@ -88,7 +90,8 @@ export default function RunnerTimeline({ jobId }: Props) {
   const inactive = sorted.filter((t) => t.revokedAt || isExpired(t.expiresAt));
 
   return (
-    <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface-raised">
+    // flat-allow: shared with recoveries; flat CSS turns this into plain rows
+    <div className="flat-unbox divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface-raised">
       {active.map((t) => (
         <TokenRow key={t.token} token={t} active />
       ))}
@@ -123,7 +126,8 @@ function InactiveGroup({ tokens }: { tokens: RunnerToken[] }) {
 
 function EmptyState() {
   return (
-    <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-center">
+    // flat-allow: shared empty state; flat CSS unboxes it
+    <div className="flat-unbox rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-center">
       <p className="text-sm font-semibold text-neutral-500">No CCR/SRT links sent yet</p>
       <p className="mt-1 text-xs text-neutral-400">
         Press Assign to CCR beside a workshop entry to hand this job to a runner.
@@ -134,7 +138,8 @@ function EmptyState() {
 
 function SkeletonRow() {
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 px-4 py-3">
+    // flat-allow: shared skeleton; flat CSS unboxes it
+    <div className="flat-unbox rounded-lg border border-neutral-200 bg-neutral-50/60 px-4 py-3">
       <div className="h-3 w-40 animate-pulse rounded bg-neutral-200" />
       <div className="mt-2 h-2.5 w-24 animate-pulse rounded bg-neutral-200/80" />
     </div>

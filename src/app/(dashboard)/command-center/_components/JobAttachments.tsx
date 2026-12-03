@@ -161,6 +161,7 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
         aria-label="Add attachments to this job"
         className="sr-only"
       />
+      {/* flat-allow: the add button keeps its dashed frame */}
       <span className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed border-[var(--color-control-border)] bg-surface-raised px-2.5 text-neutral-700 hover:border-ink hover:text-ink">
         {uploading ? (
           <Spinner size="sm" className="size-4" />

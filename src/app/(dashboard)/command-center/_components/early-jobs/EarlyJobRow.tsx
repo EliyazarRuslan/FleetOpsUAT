@@ -12,7 +12,7 @@ interface EarlyJobRowProps {
   canDecide: boolean;
   busy: boolean;
   onAction: (action: EarlyJobAction) => void;
-  /** Hide the job context (already shown by the job card it sits in). */
+  /** Hide the job context (already shown by the job it sits in). */
   compact?: boolean;
 }
 

@@ -97,7 +97,7 @@ export function EarlyJobControls({ item, amount, canDecide, busy, onAction }: Ea
   );
 }
 
-/** State chip plus the Traffic controls (the job card's compact Early Job row). */
+/** State chip plus the Traffic controls (the job panel's compact Early Job row). */
 export default function EarlyJobActions(props: EarlyJobActionsProps) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">

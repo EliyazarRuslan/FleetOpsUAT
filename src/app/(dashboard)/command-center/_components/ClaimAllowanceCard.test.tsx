@@ -74,4 +74,16 @@ describe('ClaimAllowanceCard', () => {
     );
     expect(await screen.findByText('Same trip — $0')).toBeTruthy();
   });
+
+  it('shows the submissions as plain rows on a flat section, keeping the card shell for other pages', async () => {
+    m.canDo.mockReturnValue(false);
+    await open();
+    const rows = screen.getByText('Yusni').closest('.flat-rows');
+    expect(rows).toBeTruthy();
+    expect(rows?.classList.contains('flat-unbox')).toBe(true);
+    expect(rows?.closest('section')?.classList.contains('flat-section')).toBe(true);
+    // The box classes stay on the elements: the recovery-completed drawer is not flat and still needs them.
+    expect(rows?.closest('section')?.classList.contains('cc-card')).toBe(true);
+    expect(rows?.classList.contains('rounded-lg')).toBe(true);
+  });
 });

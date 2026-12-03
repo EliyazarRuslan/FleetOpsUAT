@@ -34,7 +34,7 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={`failed-history-${jobId}`}
-        className="interactive flex items-center gap-1.5 rounded text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+        className="interactive flex items-center gap-1.5 text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
       >
         <svg className={`size-3 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -43,7 +43,7 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
         <span className="rounded-sm bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-xs font-bold text-[var(--status-danger-fg)]">{failures.length}</span>
       </button>
       {open && (
-      <div id={`failed-history-${jobId}`} className="mt-1.5 divide-y divide-[var(--status-danger-border)] rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
+      <div id={`failed-history-${jobId}`} className="mt-1.5 divide-y divide-[var(--status-danger-border)] border-y border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
         {failures.map((f) => (
           <div key={`${f.workshop}-${f.scope}-${f.at}`} className="px-3 py-1.5 text-xs">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">

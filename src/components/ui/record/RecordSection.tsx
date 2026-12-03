@@ -30,9 +30,9 @@ export default function RecordSection({ title, headerAction, anchor = false, cla
     <section
       id={anchor ? sectionAnchorId(title) : undefined}
       aria-labelledby={headingId}
-      className={cn('min-w-0 scroll-mt-20 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised shadow-[var(--shadow-card)]', className)}
+      className={cn('record-section min-w-0 scroll-mt-20 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised shadow-[var(--shadow-card)]', className)}
     >
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-warm-border)] px-4 py-2">
+      <div className="record-section-head flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-warm-border)] px-4 py-2">
         <h4 id={headingId} className="section-title">{title}</h4>
         {headerAction}
       </div>

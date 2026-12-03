@@ -88,7 +88,7 @@ export default function SlaBreachBanner() {
       aria-live="polite"
       aria-label="SLA breach alerts"
       className={cn(
-        'rounded-md border px-4 py-3 shadow-sm',
+        'flat-band',
         hasBreach ? 'chip-danger' : 'chip-warning',
       )}
     >

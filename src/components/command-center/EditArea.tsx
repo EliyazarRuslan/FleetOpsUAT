@@ -41,6 +41,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
+          // flat-allow: read-only field control
           ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-md border border-[var(--color-control-border)] bg-neutral-100 px-3 py-2 text-sm text-neutral-500'
           : 'block cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-xs text-neutral-500'}
       >
@@ -55,6 +56,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         <button
           type="button"
           aria-label={editFieldLabel(field)}
+          // flat-allow: field control
           className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-left text-sm text-neutral-700 hover:border-ink"
           onClick={() => {
             setDraft(value);
@@ -97,6 +99,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         }
       }}
       rows={3}
+      // flat-allow: textarea control
       className="w-full resize-y rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
     />
   );

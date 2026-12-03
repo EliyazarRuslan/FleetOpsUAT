@@ -1,0 +1,399 @@
+/*
+ * Flat page layout: one edge-to-edge sheet, sections split by 1px rules, no
+ * box inside a box. Opt-in via <Page layout="flat"> (data-layout="flat").
+ * Every selector starts with .dashboard-theme and is keyed on the flat root
+ * (or the <main> that holds it) so /m and unswept pages render as before.
+ * Tokens only — no colour literals.
+ *
+ * Import order: globals.css @imports this file BEFORE its own rules, so on a
+ * specificity tie the globals.css rule wins. A flat selector must be at least
+ * one class (or attribute) heavier than the rule it overrides — e.g. the
+ * table-view toolbar below repeats `.cc-workspace[data-view="table"]` to beat
+ * `.cc-workspace[data-view="table"] > .cc-toolbar`. Use :where() to add a
+ * condition without adding weight.
+ */
+
+/* <main> hands its gutter to the page: bands and sections own the padding. */
+.dashboard-theme .dashboard-main:has([data-layout="flat"]) {
+  padding-top: 0;
+  padding-inline: 0;
+  background: var(--color-surface-raised);
+}
+
+/* Docked assistant panel (sibling after <main>): a rule, not a shadow. */
+.dashboard-theme .dashboard-main:has([data-layout="flat"]) ~ aside {
+  box-shadow: none;
+  border-left: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] {
+  background: var(--color-surface-raised);
+  gap: 0;
+}
+
+/* Boxes become rules. */
+.dashboard-theme [data-layout="flat"] .card,
+.dashboard-theme [data-layout="flat"] .cc-card,
+.dashboard-theme [data-layout="flat"] .cc-panel,
+.dashboard-theme [data-layout="flat"] .crm-card,
+.dashboard-theme [data-layout="flat"] .record-section,
+.dashboard-theme [data-layout="flat"] .signature-stats,
+.dashboard-theme [data-layout="flat"] .planner-summary.card {
+  border: 0;
+  border-bottom: 1px solid var(--color-warm-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dashboard-theme [data-layout="flat"] .card:hover,
+.dashboard-theme [data-layout="flat"] .cc-card:hover,
+.dashboard-theme [data-layout="flat"] .cc-panel:hover,
+.dashboard-theme [data-layout="flat"] .crm-card:hover,
+.dashboard-theme [data-layout="flat"] .record-section:hover,
+.dashboard-theme [data-layout="flat"] .signature-stats:hover,
+.dashboard-theme [data-layout="flat"] .planner-summary.card:hover {
+  border-color: var(--color-warm-border);
+  box-shadow: none;
+}
+
+.dashboard-theme [data-layout="flat"] .signature-page-header {
+  padding: 0.75rem 0.75rem;
+  border-bottom: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] .record-section-head {
+  border-bottom: 0;
+  padding-inline: 0.75rem;
+}
+
+.dashboard-theme [data-layout="flat"] .record-section > :not(.record-section-head) {
+  padding-inline: 0.75rem;
+}
+
+.dashboard-theme [data-layout="flat"] .section-title {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--color-neutral-500);
+}
+
+/* Bands, toolbars, sections. */
+.dashboard-theme [data-layout="flat"] .flat-band {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-toolbar {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--color-warm-border);
+  background: var(--color-muted-bg);
+}
+
+.dashboard-theme [data-layout="flat"] .cc-workspace[data-view="table"] > .flat-toolbar {
+  padding: 0.75rem;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-section {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--color-warm-border);
+}
+
+/* Columns split by a shared 1px rule; stacked below md with rules between. */
+.dashboard-theme [data-layout="flat"] .flat-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-cols > * {
+  min-width: 0;
+  border-top: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-cols > :first-child {
+  border-top: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-cols-2 {
+  --flat-cols: 1fr 1fr;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-cols-rail {
+  --flat-cols: minmax(16rem, 0.75fr) 1.65fr;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-rows > * {
+  border-bottom: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-rows > :last-child {
+  border-bottom: 0;
+}
+
+/* Command Center: workspace is a region, not a box; bands own the gutter. */
+.dashboard-theme [data-layout="flat"] .planner-workspace {
+  padding: 0;
+}
+
+/* Calendar / board / search / off-board views: no gaps between stacked panels. */
+.dashboard-theme [data-layout="flat"] .cc-workspace:not([data-view="table"]) > * + * {
+  margin-top: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .cc-workspace[data-view] > .cc-offboard {
+  margin: 0;
+}
+
+/* Lanes: heading band + full-bleed table; consecutive lanes share one rule. */
+.dashboard-theme [data-layout="flat"] .cc-lane {
+  border-bottom: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] .cc-lane-head {
+  padding: 0.75rem;
+  background: var(--color-muted-bg);
+}
+
+.dashboard-theme [data-layout="flat"] .cc-lane-empty {
+  padding: 0.75rem;
+  color: var(--color-neutral-500);
+}
+
+/* Tailwind 4 space-y-* puts margin-block-end on every child but the last, so zero them all. */
+.dashboard-theme [data-layout="flat"] .cc-rail > * {
+  margin-block: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .clip-to-radius {
+  --clip-radius: 0;
+}
+
+/* KPI tiles: one strip, cells split by 1px rules (the grid overhangs by 1px so edge rules vanish). */
+.dashboard-theme [data-layout="flat"] .cc-tiles-wrap {
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] .cc-tiles {
+  gap: 0;
+  margin: 0 -1px -1px 0;
+}
+
+.dashboard-theme [data-layout="flat"] .cc-tile {
+  border: 0;
+  border-right: 1px solid var(--color-warm-border);
+  border-bottom: 1px solid var(--color-warm-border);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--color-surface-raised);
+}
+
+.dashboard-theme [data-layout="flat"] .cc-tile:hover {
+  background: var(--color-muted-bg);
+}
+
+.dashboard-theme [data-layout="flat"] .cc-tile:focus-visible {
+  outline-offset: -2px;
+}
+
+/* An SLA banner is a full-width tinted band, not a rounded box. */
+.dashboard-theme [data-layout="flat"] .flat-band[class*="chip-"] {
+  border-width: 0 0 1px;
+}
+
+/* A toned band keeps its tone's rule (same colour as the chip border). */
+.dashboard-theme [data-layout="flat"] .flat-band.chip-success {
+  border-color: color-mix(in srgb, var(--status-success-fg) 30%, transparent);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-band.chip-warning {
+  border-color: color-mix(in srgb, var(--status-warning-fg) 30%, transparent);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-band.chip-danger {
+  border-color: color-mix(in srgb, var(--status-danger-fg) 30%, transparent);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-band.chip-info {
+  border-color: color-mix(in srgb, var(--status-info-fg) 30%, transparent);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-selected,
+.dashboard-theme [data-layout="flat"] .cc-tile.flat-selected {
+  box-shadow: inset 3px 0 0 var(--color-primary);
+  background: var(--color-primary-100);
+}
+
+/* Table header rows. */
+.dashboard-theme [data-layout="flat"] thead th {
+  background: var(--color-muted-bg);
+}
+
+/* Outer cells take the gutter; a full-width (colspan) cell — the expanded job detail — bleeds edge to edge.
+   :where() keeps the weight of the plain selector so the in-section rules below still win. */
+.dashboard-theme [data-layout="flat"] thead th:first-child:where(:not([colspan])),
+.dashboard-theme [data-layout="flat"] tbody td:first-child:where(:not([colspan])) {
+  padding-inline-start: 0.75rem;
+}
+
+.dashboard-theme [data-layout="flat"] thead th:last-child:where(:not([colspan])),
+.dashboard-theme [data-layout="flat"] tbody td:last-child:where(:not([colspan])) {
+  padding-inline-end: 0.75rem;
+}
+
+/* Job detail: collapsible sections (Claim, CCR/SRT progress) are plain sections, not cards. */
+.dashboard-theme [data-layout="flat"] .flat-section > .flat-toggle {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-section > .flat-toggle-body {
+  padding: 0.75rem 0 0;
+}
+
+/* A bordered list shared with a non-flat page becomes plain rows here. */
+.dashboard-theme [data-layout="flat"] .flat-unbox {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* Tables inside a section sit on the section's gutter, not their own. */
+.dashboard-theme [data-layout="flat"] .flat-section thead th:first-child,
+.dashboard-theme [data-layout="flat"] .flat-section tbody td:first-child,
+.dashboard-theme [data-layout="flat"] .record-section thead th:first-child,
+.dashboard-theme [data-layout="flat"] .record-section tbody td:first-child {
+  padding-inline-start: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-section thead th:last-child,
+.dashboard-theme [data-layout="flat"] .flat-section tbody td:last-child,
+.dashboard-theme [data-layout="flat"] .record-section thead th:last-child,
+.dashboard-theme [data-layout="flat"] .record-section tbody td:last-child {
+  padding-inline-end: 0;
+}
+
+/* A table with a tinted header row keeps a gutter inside the tint on its outer cells. */
+.dashboard-theme [data-layout="flat"] table.flat-tinted-table thead th:first-child,
+.dashboard-theme [data-layout="flat"] table.flat-tinted-table tbody td:first-child {
+  padding-inline-start: 0.75rem;
+}
+
+.dashboard-theme [data-layout="flat"] table.flat-tinted-table thead th:last-child,
+.dashboard-theme [data-layout="flat"] table.flat-tinted-table tbody td:last-child {
+  padding-inline-end: 0.75rem;
+}
+
+/* Calendar: a past day with open jobs keeps its red signal as an inset bar, not a box. */
+.dashboard-theme [data-layout="flat"] .flat-past-open {
+  box-shadow: inset 0 2px 0 var(--color-danger);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-selected.flat-past-open {
+  box-shadow: inset 3px 0 0 var(--color-primary), inset 0 2px 0 var(--color-danger);
+}
+
+/* Calendar day hover: the picked day and weekend columns already sit on a tint, so they darken it. */
+.dashboard-theme [data-layout="flat"] .flat-cal-day.flat-cal-weekend:hover {
+  background: var(--color-neutral-100);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-cal-day.flat-selected:hover {
+  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-primary-100));
+}
+
+/* Calendar keyboard focus: an inset outline survives the inset selection/past-open bars, the
+   neighbouring cells (no gap) and the clipped grid edge — the .interactive outer ring does not. */
+.dashboard-theme [data-layout="flat"] .flat-cal-day:focus-visible {
+  outline: 2px solid var(--color-primary-accessible);
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-cal-day:focus-visible:not(.flat-selected):not(.flat-past-open) {
+  box-shadow: none;
+}
+
+/* Early Job note in the Claim section: an amber band (tint + amber top/bottom rule), not a framed box. */
+.dashboard-theme [data-layout="flat"] .flat-early-note {
+  border-width: 1px 0;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--status-warning-fg) 25%, transparent);
+  border-radius: 0;
+  background: var(--status-warning-bg);
+}
+
+@media (min-width: 40rem) {
+  .dashboard-theme [data-layout="flat"] .signature-page-header,
+  .dashboard-theme [data-layout="flat"] .flat-band,
+  .dashboard-theme [data-layout="flat"] .flat-toolbar,
+  .dashboard-theme [data-layout="flat"] .flat-section,
+  .dashboard-theme [data-layout="flat"] .cc-lane-head,
+  .dashboard-theme [data-layout="flat"] .cc-lane-empty,
+  .dashboard-theme [data-layout="flat"] .record-section-head,
+  .dashboard-theme [data-layout="flat"] .record-section > :not(.record-section-head) {
+    padding-inline: 1rem;
+  }
+
+  .dashboard-theme [data-layout="flat"] .cc-workspace[data-view="table"] > .flat-toolbar {
+    padding-inline: 1rem;
+  }
+
+  .dashboard-theme [data-layout="flat"] thead th:first-child:where(:not([colspan])),
+  .dashboard-theme [data-layout="flat"] tbody td:first-child:where(:not([colspan])) {
+    padding-inline-start: 1rem;
+  }
+
+  .dashboard-theme [data-layout="flat"] thead th:last-child:where(:not([colspan])),
+  .dashboard-theme [data-layout="flat"] tbody td:last-child:where(:not([colspan])) {
+    padding-inline-end: 1rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  .dashboard-theme [data-layout="flat"] .flat-cols {
+    grid-template-columns: var(--flat-cols, 1fr 1fr);
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols > * {
+    border-top: 0;
+    border-left: 1px solid var(--color-warm-border);
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols > :first-child {
+    border-left: 0;
+  }
+
+  /* Job detail stays stacked until 80rem: the workshop rows and the readings table need the full width. */
+  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > * {
+    border-left: 0;
+    border-top: 1px solid var(--color-warm-border);
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > :first-child {
+    border-top: 0;
+  }
+}
+
+@media (min-width: 80rem) {
+  /* Job detail: Job details (3fr) beside Vehicle and notes + Claim (2fr), split by one rule. */
+  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > * {
+    border-top: 0;
+    border-left: 1px solid var(--color-warm-border);
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > :first-child {
+    border-left: 0;
+  }
+}
