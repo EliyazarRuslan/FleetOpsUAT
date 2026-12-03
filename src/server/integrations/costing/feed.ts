@@ -3,12 +3,13 @@ import { parseSheetDate } from '@/lib/format/sheetDate';
 
 /**
  * Read-only feed for the Costing Portal: vehicle availability (with the
- * registration year taken from the fleet listing's registration DATE) and the
- * customer directory.
+ * registration year taken from a registration DATE) and the customer directory.
  *
- * `regYear` is the calendar year of `fc_fleet_listing.reg_date`, never the
- * `reg_year` column: the Maximo importer and sheet uploads fill that column
- * with the manufacture year. Unreadable dates give null.
+ * `regYear` is the calendar year of the availability list's ORD date
+ * (`fc_vehicle_availability.ord_date`), or of `fc_fleet_listing.reg_date` when
+ * the ORD date is unreadable. When both are readable and name different years
+ * it is null. Never the `reg_year` column: the Maximo importer and sheet
+ * uploads fill that column with the manufacture year.
  *
  * The mappers only trim, normalise empties to null and tidy the plate. They
  * never truncate: the portal rejects a feed with an out-of-bounds value, so
@@ -24,7 +25,7 @@ export interface CostingFeedVehicle {
   category: string | null;
   status: string | null;
   makeModel: string | null;
-  /** Year of the registration date; null when FleetOps has no readable registration date. */
+  /** Year of the ORD date, else of the registration date; null when neither is readable or they disagree. */
   regYear: number | null;
   regDate: string | null;
   colour: string | null;
@@ -56,6 +57,7 @@ export interface VehicleRow {
   status: string | null;
   va_make_model: string | null;
   fl_model: string | null;
+  ord_date: string | null;
   reg_date: string | null;
   colour: string | null;
   mileage: string | null;
@@ -78,7 +80,7 @@ const MAX_REG_YEAR = 2100;
 
 const VEHICLES_SQL = `
   SELECT va.vehicle_no, va.source_tab, va.category, va.status,
-         va.make_model AS va_make_model, fl.model AS fl_model, fl.reg_date,
+         va.make_model AS va_make_model, fl.model AS fl_model, va.ord_date, fl.reg_date,
          va.colour, va.mileage, va.contract_end_date, va.date_ready_to_return, va.parking
   FROM fc_vehicle_availability va
   LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = va.vehicle_no
@@ -121,6 +123,14 @@ export function toRegYear(raw: unknown, now: Date): number | null {
   return year !== null && year <= Number(sgYearFormat.format(now)) ? year : null;
 }
 
+/** Year of the ORD date, else of the registration date; null when both are readable and disagree. */
+export function registrationYear(ordDate: unknown, regDate: unknown, now: Date): number | null {
+  const ord = toRegYear(ordDate, now);
+  const reg = toRegYear(regDate, now);
+  if (ord !== null && reg !== null && ord !== reg) return null;
+  return ord ?? reg;
+}
+
 const UNKNOWN_MODEL = 'unknown';
 
 /** Text, with the importer's placeholder "Unknown" treated as absent. */
@@ -143,7 +153,7 @@ export function mapVehicleRow(row: VehicleRow, now: Date): CostingFeedVehicle | 
     category: text(row.category),
     status: text(row.status),
     makeModel: modelText(row.fl_model) ?? modelText(row.va_make_model),
-    regYear: toRegYear(row.reg_date, now),
+    regYear: registrationYear(row.ord_date, row.reg_date, now),
     regDate: text(row.reg_date),
     colour: text(row.colour),
     mileage: text(row.mileage),

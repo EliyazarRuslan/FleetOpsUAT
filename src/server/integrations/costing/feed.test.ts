@@ -1,6 +1,6 @@
 import type { ConnectionPool } from 'mssql';
 import { describe, expect, it, vi } from 'vitest';
-import { loadCostingFeed, mapCustomerRow, mapVehicleRow, toRegYear } from './feed';
+import { loadCostingFeed, mapCustomerRow, mapVehicleRow, registrationYear, toRegYear } from './feed';
 
 const NOW = new Date('2026-11-23T04:00:00Z');
 
@@ -29,11 +29,19 @@ describe('toRegYear (year of the registration date)', () => {
   });
 });
 
+describe('registrationYear (ORD date first, then registration date)', () => {
+  it.each([
+    ['2021-03-01', null, 2021], ['2021-03-01', '', 2021], [null, '2019-07-01', 2019],
+    ['TBC', '2019-07-01', 2019], ['2021-03-01', '15/08/2021', 2021],
+    ['2021-03-01', '2019-07-01', null], [null, null, null], ['TBC', 'n/a', null],
+  ])('ord %j, reg %j -> %j', (ord, reg, expected) => expect(registrationYear(ord, reg, NOW)).toBe(expected));
+});
+
 const map = (row: Parameters<typeof mapVehicleRow>[0]) => mapVehicleRow(row, NOW);
 
 const vehicleBase = {
   vehicle_no: ' snl451c ', source_tab: 'AVAILABLE', category: 'Conti', status: 'Available',
-  va_make_model: 'BMW 318i', fl_model: 'B.M.W. / 318I LCI ALED', reg_date: '2023-05-23',
+  va_make_model: 'BMW 318i', fl_model: 'B.M.W. / 318I LCI ALED', ord_date: null, reg_date: '2023-05-23',
   colour: 'Blue', mileage: '31,200', contract_end_date: null, date_ready_to_return: '', parking: 'TPY',
 };
 
@@ -55,8 +63,14 @@ describe('mapVehicleRow', () => {
   it('keeps inner spaces in the plate (only trims and upper-cases)', () => {
     expect(map({ ...vehicleBase, vehicle_no: ' snb 7018 c ' })?.plate).toBe('SNB 7018 C');
   });
-  it('derives regYear from reg_date only', () => {
+  it('derives regYear from reg_date when there is no ORD date', () => {
     expect(map({ ...vehicleBase, reg_date: '2023-01-10' })?.regYear).toBe(2023);
+  });
+  it('derives regYear from the ORD date when the fleet listing has no registration date', () => {
+    expect(map({ ...vehicleBase, ord_date: '2019-11-28', reg_date: null })).toMatchObject({ regYear: 2019, regDate: null });
+  });
+  it('nulls regYear when the ORD date and registration date name different years', () => {
+    expect(map({ ...vehicleBase, ord_date: '2019-11-28', reg_date: '2023-05-23' })?.regYear).toBeNull();
   });
   it('keeps regDate text but nulls regYear when the date is unreadable', () => {
     expect(map({ ...vehicleBase, reg_date: ' 2019/2020 ' })).toMatchObject({ regDate: '2019/2020', regYear: null });
@@ -80,7 +94,7 @@ describe('mapVehicleRow', () => {
     const blank = '   ';
     expect(map({
       ...vehicleBase, category: blank, status: blank, va_make_model: blank, fl_model: blank,
-      reg_date: blank, colour: blank, mileage: blank, contract_end_date: blank,
+      ord_date: blank, reg_date: blank, colour: blank, mileage: blank, contract_end_date: blank,
       date_ready_to_return: blank, parking: blank,
     })).toEqual({
       plate: 'SNL451C', sourceTab: 'AVAILABLE', category: null, status: null, makeModel: null,
@@ -142,6 +156,7 @@ describe('loadCostingFeed', () => {
       expect(text).not.toMatch(/\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER)\b/i);
     }
     expect(query.mock.calls[0][0]).toContain('fc_vehicle_availability');
+    expect(query.mock.calls[0][0]).toContain('va.ord_date');
     expect(query.mock.calls[1][0]).toContain('fc_customers');
   });
 
