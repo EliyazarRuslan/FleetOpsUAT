@@ -35,6 +35,7 @@ export default function DispatchTriggers({ vehicleNumber, mode, pending, canRetu
             value=""
             ariaLabel={`Dispatch ${vehicleNumber}`}
             disabled={pending}
+            // flat-allow: button
             trigger={<span className="inline-flex min-h-9 items-center rounded-md border border-[var(--color-warm-border)] bg-[var(--color-primary-50)] px-2.5 text-xs font-semibold text-ink">Dispatch</span>}
             options={[
               { value: 'recovery', label: 'Recovery' },

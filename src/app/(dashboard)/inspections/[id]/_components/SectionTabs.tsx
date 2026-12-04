@@ -17,7 +17,7 @@ interface SectionTabsProps {
 /** Desktop section tabs (the shared tab strip). */
 export default function SectionTabs({ sections, activeSection, onSelect }: SectionTabsProps) {
   return (
-    <div className="hidden md:block">
+    <div className="flat-band inspection-tabs-band hidden md:block">
       <Tabs
         items={sections.map((s) => ({ id: s.id, label: s.label, count: s.count }))}
         value={activeSection}

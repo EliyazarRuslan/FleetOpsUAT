@@ -49,7 +49,7 @@ export default function VehicleChecksPage() {
 
   if (permissions.loaded && !permissions.canView) {
     return (
-      <Page>
+      <Page layout="flat">
         <PageHeader title="Vehicle checks" />
         <EmptyState tone="error" title="You can't view vehicle checks" description="Ask an admin for the Vehicle Checks module permission." />
       </Page>
@@ -57,7 +57,7 @@ export default function VehicleChecksPage() {
   }
 
   return (
-    <Page>
+    <Page layout="flat">
       <PageHeader
         title="Vehicle checks"
         description="Check-outs, check-ins and checklists captured on vehicle vouchers — damage, readings and the signed record."

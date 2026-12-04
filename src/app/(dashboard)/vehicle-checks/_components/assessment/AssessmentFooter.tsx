@@ -21,7 +21,7 @@ interface AssessmentFooterProps {
 
 function ConflictBanner({ dirty, onReload }: { dirty: boolean; onReload: () => void }) {
   return (
-    <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-fg)]">
+    <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 chip-danger border-x-0! border-t-0! px-3 py-2 text-sm">
       <span>Someone else changed this assessment.{dirty ? ' Reloading discards your unsaved changes.' : ''}</span>
       <Button variant="command" size="sm" onClick={onReload}>Reload</Button>
     </div>

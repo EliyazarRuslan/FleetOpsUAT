@@ -87,7 +87,7 @@ interface ExpandedDetailProps {
 function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary, load, onReleaseRoot }: ExpandedDetailProps) {
   return (
     <>
-      <div className="mt-4 pt-3 border-t border-neutral-100">
+      <div className="mt-4 pt-3 border-t border-[var(--color-warm-border)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <span className="label-section text-neutral-400">Replacement &amp; rental</span>
@@ -106,6 +106,7 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
                 : canEdit('replacementFor')
                   ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
                   : NO_EDIT_TITLE}
+              // flat-allow: button — warning action
               className="interactive rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--status-warning-border)]"
             >
               Swap replacement
@@ -140,7 +141,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
     <div className="bg-surface-raised px-4 py-4 sm:px-6 sm:py-5">
 
       {/* Remarks (prominent) */}
-      <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
+      <div className="mb-4 border-b border-[var(--color-warm-border)] pb-4">
         <span className="label-section text-neutral-400">Remarks</span>
         <div className="mt-1">
           <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('remarks')} />

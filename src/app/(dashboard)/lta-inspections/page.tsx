@@ -134,7 +134,7 @@ export default function LtaInspectionsPage() {
   const hasFilters = statusFilter !== '' || dueSoonOnly;
 
   return (
-    <Page>
+    <Page layout="flat">
       <PageHeader
         title="LTA Inspections"
         description="Vehicles due for LTA periodic inspection and road-tax renewal"
@@ -158,7 +158,7 @@ export default function LtaInspectionsPage() {
       />
 
       {/* Filter chips */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flat-toolbar flex flex-wrap items-center gap-2">
         <Chip label="All" active={statusFilter === '' && !dueSoonOnly} onClick={() => { setStatusFilter(''); setDueSoonOnly(false); }} />
         {STATUS_OPTIONS.map((o) => (
           <Chip
@@ -227,6 +227,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
       onClick={onClick}
       aria-pressed={active}
       className={cn(
+        // flat-allow: filter chip
         'shrink-0 rounded-md border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
         active
           ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-accessible)]'

@@ -48,6 +48,7 @@ export default function ChoiceDialog<V extends string>({ title, description, cho
             key={c.value}
             type="button"
             onClick={() => onSelect(c.value)}
+            // flat-allow: choice button (dialog control)
             className={cn('interactive flex items-start gap-3 rounded-lg border px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink', TONE[c.tone].card)}
           >
             <span className={cn('mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md', TONE[c.tone].badge)} aria-hidden>{c.icon}</span>

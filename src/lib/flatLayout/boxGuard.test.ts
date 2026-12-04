@@ -12,6 +12,32 @@ describe('findBoxClasses', () => {
     expect(findBoxClasses('{/* flat-allow: input */}\n<input className="rounded-md border" />')).toHaveLength(0);
   });
   it('flags card shadow', () => expect(findBoxClasses('<div className="shadow-[var(--shadow-card)]">')).toHaveLength(1));
+  it.each(['"hover:shadow-md"', '"shadow-md/20"', '"md:shadow-sm"', '"focus:shadow-lg"'])('flags variant/opacity shadow %s', (src) => {
+    expect(findBoxClasses(src)).toHaveLength(1);
+  });
+  it.each(['"!shadow-md"', '"[&>div]:shadow-md"', '"data-[state=open]:shadow-sm"', '"group-hover/x:shadow-md"', '"hover:!shadow-lg"', '"shadow-md!"', '"hover:shadow-md!"'])('flags widened variant prefix %s', (src) => {
+    expect(findBoxClasses(src)).toHaveLength(1);
+  });
+  it.each(['"shadow-none"', '"hover:shadow-none"', '"!shadow-none"', '"[&>div]:shadow-none"', '"data-[state=open]:shadow-none"'])('does not flag %s', (src) => {
+    expect(findBoxClasses(src)).toHaveLength(0);
+  });
+  it('does not flag the word "rate card" in prose', () => {
+    expect(findBoxClasses("const t = `Above the rate card (${x})`;")).toHaveLength(0);
+    expect(findBoxClasses("return { text: 'No rate card price' };")).toHaveLength(0);
+    expect(findBoxClasses('<p>Rate card changed</p>')).toHaveLength(0);
+  });
+  it('flags card inside cn()/clsx()', () => {
+    expect(findBoxClasses("<div className={cn('card', x)}>")).toHaveLength(1);
+    expect(findBoxClasses("<div className={clsx(a, 'card')}>")).toHaveLength(1);
+  });
+  it('flags a borderless rounded tinted box', () => {
+    expect(findBoxClasses('<p className="rounded-lg bg-[var(--status-warning-bg)] px-4">')).toHaveLength(1);
+    expect(findBoxClasses('<p className="bg-amber-50 rounded-md p-2">')).toHaveLength(1);
+  });
+  it('does not flag a tinted pill or a square tinted band', () => {
+    expect(findBoxClasses('<span className="rounded-full bg-[var(--status-warning-bg)] px-2">')).toHaveLength(0);
+    expect(findBoxClasses('<div className="bg-[var(--status-warning-bg)] p-3">')).toHaveLength(0);
+  });
   it('flags cc-card', () => expect(findBoxClasses('<div className="cc-card">')).toHaveLength(1));
   it('skips line comments', () => expect(findBoxClasses('// a rounded-lg border card')).toHaveLength(0));
   it('skips block comment lines', () => expect(findBoxClasses('/* the cc-card shell */')).toHaveLength(0));

@@ -41,7 +41,7 @@ export default function LineEditForm({ line, priceNeededThreshold, onApply, onCa
   const blocked = amount === undefined || (needsReason && reason.trim() === '');
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3">
+    <div className="flex flex-col gap-3 py-2">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
         <Input
           id={`${id}-amount`}

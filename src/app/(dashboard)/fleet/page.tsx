@@ -24,11 +24,11 @@ import MovementTabPanel from '@/components/fleet/tabs/MovementTabPanel';
 import { useMovementLogMoved } from '@/components/fleet/tabs/useMovementLogMoved';
 import { useFleetTabCounts } from '@/components/fleet/tabs/useFleetTabCounts';
 
-/** The list/register tabs, framed in one card. */
+/** The list/register tabs: one flat region under the tab band. */
 function FleetTabPanel({ tab }: { tab: string }) {
   const generic = GENERIC_FLEET_TABS[tab];
   return (
-    <div className="card overflow-hidden p-0">
+    <div className="min-w-0">
       {/* Active fleet listing was merged in: ?tab=fleet-listing lands here with "Assigned only" on. */}
       {tab === 'cce-fleet-listing' && <FleetListingTab key="cce" variant="cce" />}
       {tab === 'idle-vehicle' && <FleetListingTab key="idle" variant="idle" />}
@@ -115,12 +115,14 @@ function FleetPageInner() {
   };
 
   return (
-    <Page>
+    <Page layout="flat">
       <PageHeader
         title="Fleet"
         description="Vehicles, inspections, servicing and compliance across the fleet."
       />
-      <Tabs items={tabItems} value={activeTab} onChange={handleTabChange} ariaLabel="Fleet sections" />
+      <div className="flat-band fleet-tabs-band">
+        <Tabs items={tabItems} value={activeTab} onChange={handleTabChange} ariaLabel="Fleet sections" />
+      </div>
       {activeTab === 'overdue-summary' ? <FleetDashboard /> : <FleetTabPanel tab={activeTab} />}
       <ConfirmDialog
         open={pendingTab !== null}

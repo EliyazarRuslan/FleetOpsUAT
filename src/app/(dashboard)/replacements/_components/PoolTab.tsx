@@ -137,7 +137,7 @@ export default function PoolTab({ view, search, searchControl, statusFilter, rea
       )}
     >
       {showBoard ? (
-        <div className="p-3"><PoolBoard vehicles={pool.vehicles} onOpen={setExpandedId} /></div>
+        <div><PoolBoard vehicles={pool.vehicles} onOpen={setExpandedId} /></div>
       ) : (
         <PoolTableCard
           groups={bands.groups}

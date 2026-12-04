@@ -57,6 +57,7 @@ export default function TabsMoreMenu({ items, value, onChange }: TabsMoreMenuPro
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-current={activeInMenu ? 'true' : undefined}
         onClick={() => setOpen((o) => !o)}
         className={cn(TAB_BASE, activeInMenu ? TAB_ACTIVE : TAB_IDLE)}
       >

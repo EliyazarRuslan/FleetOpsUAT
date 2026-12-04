@@ -98,9 +98,9 @@ export default function DamagesSection({
   }));
 
   return (
-    <section className="card p-5">
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold text-ink">Vehicle damage</h2>
+    <section className="flat-section">
+      <div className="mb-3">
+        <h2 className="section-title">Vehicle damage</h2>
         <p className="mt-0.5 text-xs text-neutral-500">
           {data.damages.length} damage{data.damages.length !== 1 ? 's' : ''} recorded
         </p>
@@ -117,7 +117,7 @@ export default function DamagesSection({
 
         {/* Damage Form (shown after tapping on diagram) */}
         {showForm && isEditable && (
-          <div className="p-4 bg-[var(--status-warning-bg)] rounded-lg border border-[var(--status-warning-border)] space-y-4 animate-fade-in">
+          <div className="chip-warning border-x-0! border-t-0! space-y-4 p-4 animate-fade-in">
             <p className="text-sm font-semibold text-[var(--status-warning-fg)]">
               Mark damage at position ({form.diagram_x.toFixed(2)}, {form.diagram_y.toFixed(2)}) on {form.diagram_view} view
             </p>
@@ -147,6 +147,7 @@ export default function DamagesSection({
                 type="checkbox"
                 checked={form.is_pre_existing}
                 onChange={(e) => setForm(prev => ({ ...prev, is_pre_existing: e.target.checked }))}
+                // flat-allow: checkbox control
                 className="size-5 rounded border-neutral-300 text-primary focus:ring-primary"
               />
               <span className="text-sm font-medium text-neutral-700">Pre-existing damage</span>
@@ -160,10 +161,11 @@ export default function DamagesSection({
 
         {/* Damage List */}
         {data.damages.length > 0 && (
-          <div className="space-y-3">
-            <h4 className="text-sm font-semibold text-neutral-700">Recorded damages</h4>
+          <div>
+            <h4 className="section-title mb-1">Recorded damages</h4>
+            <div className="divide-y divide-[var(--color-warm-border)]">
             {data.damages.map((d, i) => (
-              <div key={d.id} className="flex items-start justify-between p-3 bg-surface-raised border border-neutral-200 rounded-xl">
+              <div key={d.id} className="flex items-start justify-between py-3">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="size-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
@@ -187,6 +189,7 @@ export default function DamagesSection({
                 )}
               </div>
             ))}
+            </div>
           </div>
         )}
       </div>

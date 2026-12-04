@@ -25,8 +25,8 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
   const facts = [['Model', vehicle?.model], ['Customer', vehicle?.company], ['CCE', vehicle?.cceOwner]];
 
   return (
-    <section className="card overflow-hidden">
-      <div className="px-5 py-4">
+    <section>
+      <div className="flat-section">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
@@ -55,7 +55,7 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
 
       {!loading && summary?.accidents && <VehicleAccidentStrip summary={summary.accidents} />}
 
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-[var(--color-warm-border)] px-5 py-2 text-xs text-neutral-500">
+      <div className="flat-section flex flex-wrap items-baseline gap-x-6 gap-y-1 text-xs text-neutral-500">
         {loading ? (
           <Skeleton className="h-3 w-40" />
         ) : (

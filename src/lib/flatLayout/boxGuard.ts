@@ -19,19 +19,30 @@ const BORDER = String.raw`(?<![\w-])border(?!\w|-(?:none|0)(?![\w-]))`;
 // No quote between the two: both sit in the same class string.
 const SAME_STRING = String.raw`[^"'\x60\n]*?`;
 
+// A tinted background: a status token or a Tailwind `-50`/`-100` wash.
+const TINT = String.raw`(?<![\w:-])bg-(?:\[var\(--status-[\w-]+\)\]|(?:red|amber|yellow|orange|green|emerald|blue|sky|rose)-(?:50|100))(?![\w-])`;
+
 const PATTERNS: readonly RegExp[] = [
-  /(?<=["'`\s])card(?=["'`\s])/g,
   /\bcc-card(?![\w-])/g,
   /\bcc-panel(?![\w-])/g,
   /\bcrm-card(?![\w-])/g,
   new RegExp(`${ROUNDED}${SAME_STRING}${BORDER}|${BORDER}${SAME_STRING}${ROUNDED}`, 'g'),
-  /(?<=["'`\s])shadow-(?:xs|sm|md|lg|xl|2xl|\[var\(--shadow-card\)\])(?=["'`\s])/g,
+  // A borderless rounded tinted box (rounded-full pills and badges are not matched by ROUNDED).
+  new RegExp(`${ROUNDED}${SAME_STRING}${TINT}|${TINT}${SAME_STRING}${ROUNDED}`, 'g'),
+  // Also variant-prefixed (hover:shadow-md, md:shadow-sm) and opacity forms (shadow-md/20); shadow-none is not a shadow.
+  /(?<=["'`\s])(?:[^\s"'`:]+:)*!?shadow-(?:xs|sm|md|lg|xl|2xl|\[var\(--shadow-card\)\])(?:\/\d+)?!?(?=["'`\s])/g,
   // A 1px ring used as a frame; a variant-prefixed ring (focus-visible:ring-1) is a focus ring.
   /(?<![\w:-])ring-1(?![\w-])/g,
 ];
 
 // Checked only inside string literals: the bare word also reads as prose in JSX text.
 const IN_STRING_PATTERNS: readonly RegExp[] = [/(?<=^|\s)shadow(?=\s|$)/g];
+
+// `card` as a class token. Only a literal in a class context counts, so prose ("rate card") never matches.
+const CARD_TOKEN = /(?<=^|\s)card(?=\s|$)/g;
+const CLASS_CONTEXT = /(?:\bclassName|\bclass)\s*=\s*\{?\s*$|\b(?:cn|clsx|cx|twMerge|cva)\(\s*(?:[^()]*,\s*)?$/;
+// A literal alone on its line (an argument of a multi-line cn(...) call or a class array).
+const STANDALONE_LITERAL = /^\s*(?:[\w$.]+:\s*)?$/;
 
 // One-line string literals ('…', "…", `…`).
 const STRING_LITERAL = /(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
@@ -41,6 +52,13 @@ const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*(?:\s|\/|$)|\{\/\*)/;
 
 // A complete comment at the start of a line: `{/* … */}` or `/* … */`.
 const LEADING_COMMENT = /^\s*(?:\{\/\*.*?\*\/\}|\/\*.*?\*\/)/;
+
+function isClassContext(before: string, after: string): boolean {
+  if (CLASS_CONTEXT.test(before)) return true;
+  // `cond && 'card'` / `cond ? 'card' : ''` inside a className expression on the same line.
+  if (/(?:\bclassName|\bclass)\s*=\s*\{[^}]*$/.test(before)) return true;
+  return STANDALONE_LITERAL.test(before) && /^\s*[,)]?\s*$/.test(after);
+}
 
 export function findBoxClasses(source: string): string[] {
   const lines = source.split('\n');
@@ -57,6 +75,9 @@ export function findBoxClasses(source: string): string[] {
     for (const lit of code.matchAll(STRING_LITERAL)) {
       for (const re of IN_STRING_PATTERNS) {
         for (const m of lit[2].matchAll(re)) hit.add(m[0]);
+      }
+      if (isClassContext(code.slice(0, lit.index), code.slice((lit.index ?? 0) + lit[0].length))) {
+        for (const m of lit[2].matchAll(CARD_TOKEN)) hit.add(m[0]);
       }
     }
     found.push(...hit);

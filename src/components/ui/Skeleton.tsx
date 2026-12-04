@@ -30,7 +30,7 @@ export function CardSkeleton({ count = 4 }: CardSkeletonProps) {
   return (
     <output className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="card p-4 sm:p-5 space-y-3">
+        <div key={i} className="skeleton-card card p-4 sm:p-5 space-y-3">
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-8 w-16" />
         </div>
@@ -41,7 +41,7 @@ export function CardSkeleton({ count = 4 }: CardSkeletonProps) {
 
 export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: number }) {
   return (
-    <output className="block card overflow-hidden" aria-busy="true" aria-label="Loading">
+    <output className="skeleton-card block card overflow-hidden" aria-busy="true" aria-label="Loading">
       <div className="p-5 border-b border-neutral-100">
         <Skeleton className="h-4 w-40" />
       </div>
@@ -71,7 +71,7 @@ export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: nu
 
 export function SkeletonChart() {
   return (
-    <div className="card p-5">
+    <div className="skeleton-card card p-5">
       <Skeleton className="h-3.5 w-36 mb-5" />
       <Skeleton className="h-60 w-full rounded-xl" />
     </div>

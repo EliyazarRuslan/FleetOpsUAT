@@ -91,6 +91,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   if (existingSignature) {
     return (
+      // flat-allow: signature pad
       <div className="light-surface border border-neutral-200 rounded-lg p-4 bg-[var(--color-white)]">
         <Image src={existingSignature} alt="Signature" width={320} height={128} unoptimized className="max-h-32 mx-auto w-auto h-auto" />
       </div>
@@ -99,6 +100,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   if (disabled) {
     return (
+      // flat-allow: signature pad (locked)
       <div className="border border-dashed border-neutral-300 rounded-lg p-4 bg-neutral-50 text-center text-xs text-neutral-400">
         No signature captured — this inspection is locked.
       </div>
@@ -107,6 +109,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   return (
     <div className="space-y-2">
+      {/* flat-allow: signature pad */}
       <div className="light-surface border-2 border-dashed border-neutral-300 rounded-lg bg-[var(--color-white)] overflow-hidden">
         <canvas
           ref={canvasRef}
@@ -125,6 +128,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
         <button
           type="button"
           onClick={clearCanvas}
+          // flat-allow: Clear button
           className="interactive px-4 py-2 text-sm border border-neutral-300 rounded-md hover:bg-neutral-50 touch-manipulation"
         >
           Clear

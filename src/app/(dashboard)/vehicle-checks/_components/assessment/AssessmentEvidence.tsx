@@ -44,7 +44,7 @@ export default function AssessmentEvidence({ view }: { view: AssessmentView }) {
   const numbers = useMemo(() => markNumbers(view.inputs.marks), [view.inputs.marks]);
   const photos = useMemo(() => checkPhotosOf(view.inputs.photos), [view.inputs.photos]);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col border-b border-[var(--color-warm-border)] lg:border-b-0 lg:border-r lg:pr-6">
       <AssessmentPanel title="New damage" aside={<span className="text-xs tabular-nums text-neutral-500">{marks.length} new</span>}>
         <ReadOnlyDiagram diagramType={view.inputs.diagramType} marks={marks} numbers={numbers} />
         <MarksTable marks={marks} numbers={numbers} />

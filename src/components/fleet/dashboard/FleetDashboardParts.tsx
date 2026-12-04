@@ -11,7 +11,7 @@ import { CspDiv, CspSpan } from '@/components/security/Csp';
 /** Plain section heading with an optional right-aligned action. */
 export function SectionTitle({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <div className="flex items-end justify-between gap-3">
+    <div className="flat-gutter flex items-end justify-between gap-3 pb-2 pt-3">
       <h2 className="section-title">{title}</h2>
       {action}
     </div>
@@ -25,8 +25,8 @@ export function WorklistCard({ title, accent, total, rows, href }: {
 }) {
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised">
-      <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-2.5">
+    <div className="flex min-w-0 flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-3 py-2.5 sm:px-4">
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {total > 0
           ? <StatusBadge tone={accent === 'red' ? 'danger' : 'warning'} size="sm">{total.toLocaleString('en-SG')}</StatusBadge>
@@ -38,7 +38,7 @@ export function WorklistCard({ title, accent, total, rows, href }: {
         <>
           <ul className="divide-y divide-neutral-100">
             {rows.map((r) => (
-              <li key={`${r.plate}-${r.sub}`} className="flex items-center gap-3 px-4 py-2 text-sm">
+              <li key={`${r.plate}-${r.sub}`} className="flex items-center gap-3 px-3 py-2 text-sm sm:px-4">
                 <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{r.plate}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-neutral-500" title={r.sub}>{r.sub}</span>
                 <StatusBadge tone={r.trailTone} size="sm">{r.trail}</StatusBadge>
@@ -46,7 +46,7 @@ export function WorklistCard({ title, accent, total, rows, href }: {
             ))}
           </ul>
           {total > rows.length && (
-            <Link href={href} className="mt-auto block border-t border-neutral-100 px-4 py-2 text-center text-xs font-semibold text-[var(--color-primary-accessible)] transition-colors hover:bg-[var(--status-warning-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+            <Link href={href} className="mt-auto block border-t border-neutral-100 px-3 py-2 sm:px-4 text-center text-xs font-semibold text-[var(--color-primary-accessible)] transition-colors hover:bg-[var(--status-warning-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
               View all {total.toLocaleString('en-SG')} →
             </Link>
           )}
@@ -95,7 +95,7 @@ export function AlertBar({ label, levels }: { label: string; levels: { name: str
 
 function CceBadges({ critical, due }: { critical: number; due: number }) {
   return (
-    <div className="flex w-28 shrink-0 justify-end gap-1.5">
+    <div className="flex min-w-28 shrink-0 justify-end gap-1.5">
       {critical > 0 && <StatusBadge tone="danger" size="sm">{critical} critical</StatusBadge>}
       {due - critical > 0 && <StatusBadge tone="warning" size="sm">{due - critical} due</StatusBadge>}
       {due === 0 && <StatusBadge tone="success" size="sm">OK</StatusBadge>}

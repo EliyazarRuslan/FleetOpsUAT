@@ -63,6 +63,7 @@ export function PhotoGrid({ photos, numbers, captionOf = photoCaption }: PhotoGr
         const caption = captionOf(p, numbers);
         return (
           <li key={p.id} className="flex flex-col gap-1">
+            {/* flat-allow: photo thumbnail keeps its frame */}
             <a href={p.url} target="_blank" rel="noopener noreferrer" className="interactive block aspect-[4/3] overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
               <MediaThumb url={p.url} alt={`${caption} (stamped)`} />
             </a>

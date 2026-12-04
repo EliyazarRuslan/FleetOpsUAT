@@ -11,6 +11,7 @@ interface RangeChipsProps {
 }
 
 const CHIP_BASE =
+  // flat-allow: range chips keep their frame
   'interactive shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium';
 
 /** Preset windows plus a custom from/to popover, both feeding the `since` bound. */
@@ -103,6 +104,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
           <div
             role="group"
             aria-label="Custom date range"
+            // flat-allow: popover shell floats over the page
             className="relative z-30 mt-2 w-64 max-w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised p-4 shadow-lg sm:absolute sm:right-0 sm:top-full"
           >
             <div className="space-y-3">
@@ -115,6 +117,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.from}
                   onChange={(event) => setDraft((previous) => ({ ...previous, from: event.target.value }))}
+                  // flat-allow: date input
                   className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>
@@ -127,6 +130,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.to}
                   onChange={(event) => setDraft((previous) => ({ ...previous, to: event.target.value }))}
+                  // flat-allow: date input
                   className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>

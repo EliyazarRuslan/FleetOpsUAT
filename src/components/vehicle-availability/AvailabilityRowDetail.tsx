@@ -35,16 +35,16 @@ function InfoCell({ label, value, editor }: DetailField) {
   );
 }
 
-/** Card shell; returns null when every field is empty. */
+/** Section (rule under the title); returns null when every field is empty. */
 function DetailCard({ title, fields }: { title: string; fields: DetailField[] }) {
   const visible = fields.filter((f) => f.value?.trim() || f.editor);
   if (visible.length === 0) return null;
   return (
-    <div className="overflow-hidden rounded-lg border border-neutral-200">
-      <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
+    <div className="overflow-hidden">
+      <div className="border-b border-[var(--color-warm-border)] pb-2">
         <h4 className="text-xs font-semibold text-ink">{title}</h4>
       </div>
-      <div className="grid grid-cols-2 gap-3 px-4 py-3">
+      <div className="grid grid-cols-2 gap-3 pt-3">
         {visible.map((f) => (
           <InfoCell key={f.label} label={f.label} value={f.value} editor={f.editor} />
         ))}
@@ -148,7 +148,7 @@ function rentalFields(
 /** Top strip — plate, model, editors / status pill, days out. */
 function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext & { categoryOptions: string[] }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">
+    <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-[var(--color-warm-border)] pb-4">
       <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{row.vehicleNo}</span>
       <span className="text-xs text-neutral-500">
         {[row.makeModel, row.colour].filter(Boolean).join(' · ') || '—'}
@@ -181,11 +181,11 @@ function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext &
 function RemarksCard({ row, onSave, canEdit }: EditorContext) {
   if (onSave) {
     return (
-      <div className="overflow-hidden rounded-lg border border-neutral-200">
-        <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
+      <div className="overflow-hidden">
+        <div className="border-b border-[var(--color-warm-border)] pb-2">
           <h4 className="text-xs font-semibold text-ink">Remarks</h4>
         </div>
-        <div className="px-4 py-3">
+        <div className="pt-3">
           <RemarksArea row={row} value={row.remarks} onSave={onSave} disabled={!canEdit('remarks')} variant="box" />
         </div>
       </div>
@@ -193,11 +193,11 @@ function RemarksCard({ row, onSave, canEdit }: EditorContext) {
   }
   if (!row.remarks?.trim()) return null;
   return (
-    <div className="overflow-hidden rounded-lg border border-neutral-200">
-      <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
+    <div className="overflow-hidden">
+      <div className="border-b border-[var(--color-warm-border)] pb-2">
         <h4 className="text-xs font-semibold text-ink">Remarks</h4>
       </div>
-      <p className="whitespace-pre-wrap break-words px-4 py-3 text-xs text-neutral-700">{row.remarks}</p>
+      <p className="whitespace-pre-wrap break-words pt-3 text-xs text-neutral-700">{row.remarks}</p>
     </div>
   );
 }
@@ -212,14 +212,14 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
   const load = useCoverLoads(coverPlates).get(row.vehicleNo?.trim().toUpperCase() ?? '');
 
   return (
-    <div className="border-b-2 border-t border-neutral-200 bg-surface-raised px-6 py-5">
+    <div className="border-y border-[var(--color-warm-border)] bg-surface-raised px-4 py-4 sm:px-6 sm:py-5">
       <DetailHeader row={row} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <DetailCard title="Vehicle" fields={vehicleFields({ row, onSave, canEdit })} />
           <DetailCard title="Movement" fields={movementFields(row)} />
         </div>
-        <div className="space-y-4">
+        <div className="space-y-4 border-t border-[var(--color-warm-border)] pt-4 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
           <DetailCard title="Rental / Reservation" fields={rentalFields(row, chainRoots, chains, load)} />
           <RemarksCard row={row} onSave={onSave} canEdit={canEdit} />
         </div>

@@ -91,7 +91,7 @@ export default function ChecksResults({ filters, selectedId, onPage, onOpen }: C
   const pageCount = data ? Math.ceil(data.total / data.pageSize) : 0;
 
   return (
-    <section aria-label="Vehicle checks" aria-busy={isLoading} className="card overflow-hidden p-0">
+    <section aria-label="Vehicle checks" aria-busy={isLoading} className="overflow-hidden">
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead className="bg-[var(--color-muted-bg)]">

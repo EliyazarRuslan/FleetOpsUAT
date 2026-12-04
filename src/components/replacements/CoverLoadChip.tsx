@@ -16,6 +16,7 @@ export default function CoverLoadChip({ load }: { load: CoverLoad | undefined })
   return (
     <span
       title={`${load.coveringVehicle} covers ${detail}`}
+      // flat-allow: chip — cover load
       className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-[var(--color-ink)]/30 bg-[var(--color-ink)]/8 px-1.5 py-0.5 text-xs font-semibold text-ink"
     >
       <svg className="size-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">

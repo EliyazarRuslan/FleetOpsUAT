@@ -110,6 +110,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
         aria-expanded={open}
         aria-label={`${label} for ${root} — show cover history`}
         title={`${root} has been covered by ${hopCount} vehicles — click for the trail`}
+        // flat-allow: chip — cover chain
         className="interactive inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-xs font-semibold text-ink hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
       >
         <svg className="size-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
@@ -128,6 +129,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
           open
           aria-label={`Cover history for ${root}`}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
+          // flat-allow: popover — floating dialog shell
           className="z-[70] m-0 rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-left text-ink shadow-xl animate-fade-in"
         >
           <p className="text-xs font-semibold text-ink">

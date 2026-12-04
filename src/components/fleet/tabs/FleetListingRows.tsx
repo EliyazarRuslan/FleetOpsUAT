@@ -126,11 +126,11 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 role="presentation"
               >
                 {/* Operations */}
-                <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                  <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-ink">Operations</h4>
+                <div className="border-t border-[var(--color-warm-border)]">
+                  <div className="py-1.5">
+                    <h4 className="section-title">Operations</h4>
                   </div>
-                  <div className="px-3 py-2 grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2 pb-2">
                     <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
                     <div><span className="text-xs text-neutral-500">Accident To</span><div className="mt-0.5"><EditCell value={s(v.accidentTo)} rowId={v.id} field="accidentTo" onSave={handleSave} /></div></div>
                     <div><span className="text-xs text-neutral-500">Towing Vendor</span><div className="mt-0.5"><EditCell value={s(v.towingVendor)} rowId={v.id} field="towingVendor" onSave={handleSave} /></div></div>
@@ -138,11 +138,11 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                   </div>
                 </div>
                 {/* Servicing */}
-                <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                  <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-ink">Servicing</h4>
+                <div className="border-t border-[var(--color-warm-border)]">
+                  <div className="py-1.5">
+                    <h4 className="section-title">Servicing</h4>
                   </div>
-                  <div className="px-3 py-2 space-y-2">
+                  <div className="space-y-2 pb-2">
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <LastServicingField v={v} />
                       <InfoCell label="Next SVC" value={s(v.nextServicingDate)} />
@@ -154,11 +154,11 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                   </div>
                 </div>
                 {/* Remarks */}
-                <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                  <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-ink">Remarks</h4>
+                <div className="border-t border-[var(--color-warm-border)]">
+                  <div className="py-1.5">
+                    <h4 className="section-title">Remarks</h4>
                   </div>
-                  <div className="px-3 py-2 space-y-2">
+                  <div className="space-y-2 pb-2">
                     <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} disabled={!canEdit('warrantyRemarks')} /></div>
                     <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} disabled={!canEdit('userRemarks')} /></div>
                   </div>

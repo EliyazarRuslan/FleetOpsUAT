@@ -7,7 +7,7 @@ import UtilizationDashboard from './_components/UtilizationDashboard';
 
 export default function UtilizationPage() {
   return (
-    <Page>
+    <Page layout="flat">
       <PageHeader
         title="Vehicle Utilization"
         description="MX daily utilization reconciled per vehicle with FleetOps replacement covers."

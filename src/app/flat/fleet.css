@@ -1,0 +1,103 @@
+/*
+ * Flat Fleet (/fleet): tab band + dashboard sections. Loaded after
+ * command-center.css; same import-order rule (a flat selector must be one
+ * class/attribute heavier than the globals.css rule it overrides).
+ * Tokens only — no colour literals.
+ */
+
+/* The tab strip sits on the band's bottom rule: the active underline meets it. */
+.dashboard-theme [data-layout="flat"] .flat-band.fleet-tabs-band {
+  padding-bottom: 0;
+}
+
+/* A dashboard section: heading row + content, split from the next by one rule. */
+.dashboard-theme [data-layout="flat"] .fleet-dash-section {
+  border-bottom: 1px solid var(--color-warm-border);
+}
+
+/* Cells of one section, split by shared 1px rules (no gaps): stacked below md, 2 columns from md, the full set from xl. */
+.dashboard-theme [data-layout="flat"] .fleet-split {
+  --fleet-cols: repeat(2, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .fleet-split > * {
+  min-width: 0;
+  border-top: 1px solid var(--color-warm-border);
+  border-left: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .fleet-split > :first-child {
+  border-top: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .fleet-split-4 {
+  --fleet-cols: repeat(4, minmax(0, 1fr));
+}
+
+.dashboard-theme [data-layout="flat"] .fleet-split-121 {
+  --fleet-cols: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+}
+
+/* The pool's two figures stay side by side in a narrow cell. */
+.dashboard-theme [data-layout="flat"] .fleet-split .signature-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 48rem) {
+  .dashboard-theme [data-layout="flat"] .fleet-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-theme [data-layout="flat"] .fleet-split > :nth-child(n) {
+    border-top: 0;
+    border-left: 1px solid var(--color-warm-border);
+  }
+
+  .dashboard-theme [data-layout="flat"] .fleet-split > :nth-child(odd) {
+    border-left: 0;
+  }
+
+  .dashboard-theme [data-layout="flat"] .fleet-split > :nth-child(n + 3) {
+    border-top: 1px solid var(--color-warm-border);
+  }
+
+  /* Breakdown: donut | pool on the first row, the wide models chart across the second. */
+  .dashboard-theme [data-layout="flat"] .fleet-split.fleet-split-121 > :nth-child(1) {
+    order: 1;
+  }
+
+  .dashboard-theme [data-layout="flat"] .fleet-split.fleet-split-121 > :nth-child(3) {
+    order: 2;
+    border-top: 0;
+    border-left: 1px solid var(--color-warm-border);
+  }
+
+  .dashboard-theme [data-layout="flat"] .fleet-split.fleet-split-121 > :nth-child(2) {
+    order: 3;
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--color-warm-border);
+    border-left: 0;
+  }
+}
+
+@media (min-width: 80rem) {
+  .dashboard-theme [data-layout="flat"] .fleet-split {
+    grid-template-columns: var(--fleet-cols);
+  }
+
+  .dashboard-theme [data-layout="flat"] .fleet-split > :nth-child(n),
+  .dashboard-theme [data-layout="flat"] .fleet-split.fleet-split-121 > :nth-child(n) {
+    order: 0;
+    grid-column: auto;
+    border-top: 0;
+    border-left: 1px solid var(--color-warm-border);
+  }
+
+  .dashboard-theme [data-layout="flat"] .fleet-split > :first-child,
+  .dashboard-theme [data-layout="flat"] .fleet-split.fleet-split-121 > :first-child {
+    border-left: 0;
+  }
+}

@@ -6,13 +6,22 @@ import { CC_FLAT_FILES } from './commandCenterFlatFiles';
 
 const root = join(__dirname, '../../../..');
 
+// The whole JSX tag: an arrow handler (`=>`) before `layout` must not end the match early.
+const CREATE_JOB_MODAL_FLAT = /<CreateJobModal\b(?:=>|[^>])*?\blayout="flat"/;
+
 describe('flat Command Center', () => {
   it('opts the page into the flat layout', () => {
     expect(readFileSync(join(__dirname, 'page.tsx'), 'utf8')).toContain('layout="flat"');
   });
 
   it('opens the Add job dialog flat (the dialog portals outside the page, so it takes the prop)', () => {
-    expect(readFileSync(join(__dirname, 'page.tsx'), 'utf8')).toMatch(/<CreateJobModal[^>]*layout="flat"/);
+    expect(readFileSync(join(__dirname, 'page.tsx'), 'utf8')).toMatch(CREATE_JOB_MODAL_FLAT);
+  });
+
+  it('reads the whole CreateJobModal tag, not up to the first `>`', () => {
+    const tag = '<CreateJobModal\n  onCreated={(job) => refresh(job)}\n  layout="flat"\n/>';
+    expect(tag).toMatch(CREATE_JOB_MODAL_FLAT);
+    expect('<CreateJobModal onClose={() => {}} />').not.toMatch(CREATE_JOB_MODAL_FLAT);
   });
 
   it('sweeps every Command Center .tsx file by glob, not by a hand list', () => {

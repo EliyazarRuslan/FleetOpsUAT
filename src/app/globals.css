@@ -5,7 +5,13 @@
 /* Saved table views: resizable fixed-layout tables (.fc-rt / .fc-cw-N). */
 @import "./table-views.css";
 /* Opt-in flat page layout (Page layout="flat"); every selector is scoped. */
-@import "./flat-layout.css";
+@import "./flat/primitives.css";
+@import "./flat/command-center.css";
+@import "./flat/fleet.css";
+@import "./flat/vehicle-checks.css";
+@import "./flat/replacements.css";
+@import "./flat/utilization.css";
+@import "./flat/inspections.css";
 
 @theme {
   /* =====================================================================

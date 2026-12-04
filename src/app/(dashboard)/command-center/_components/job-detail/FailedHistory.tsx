@@ -40,6 +40,7 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
         Failed History
+        {/* flat-allow: count chip */}
         <span className="rounded-sm bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-xs font-bold text-[var(--status-danger-fg)]">{failures.length}</span>
       </button>
       {open && (

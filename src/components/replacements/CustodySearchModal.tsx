@@ -148,11 +148,11 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
             description="Nobody has driven this vehicle out via the mobile app."
           />
         ) : (
-          <div className="rounded-xl border border-neutral-200 overflow-hidden">
+          <div className="overflow-hidden border-y border-[var(--color-warm-border)]">
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-neutral-200 bg-neutral-50">
+                  <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
                     <th className="px-3 py-2.5 label-th text-left">Driver</th>
                     <th className="px-3 py-2.5 label-th text-left">Vehicle</th>
                     <th className="px-3 py-2.5 label-th text-left">Out</th>
@@ -172,6 +172,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                         {r.inAt ? (
                           <span className="text-neutral-600 tabular-nums">{fmtDateTime(r.inAt, '—')}</span>
                         ) : (
+                          // flat-allow: status chip
                           <span className="inline-flex items-center gap-1 rounded-sm bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
                             Out now
                           </span>

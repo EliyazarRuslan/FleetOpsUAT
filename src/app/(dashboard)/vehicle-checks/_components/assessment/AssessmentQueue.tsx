@@ -74,7 +74,7 @@ export default function AssessmentQueue({ state, list, canAssess, onState }: Ass
       {isError && !data && <ErrorState what="assessments" error={error} onRetry={refetch} />}
       {!isLoading && data && data.rows.length === 0 && <EmptyState title={empty.title} description={empty.description} />}
       {(isLoading || (data && data.rows.length > 0)) && (
-        <section aria-label="Assessments" aria-busy={isLoading} className="card overflow-hidden p-0">
+        <section aria-label="Assessments" aria-busy={isLoading} className="overflow-hidden">
           <AssessmentList
             rows={data?.rows ?? []}
             loading={isLoading && !data}

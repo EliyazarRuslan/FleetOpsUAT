@@ -9,6 +9,7 @@ import {
   MAX_REASON, MIN_REASON, odometerLine, useCorrectServicing, type ServicingVehicle,
 } from './useCorrectServicing';
 
+// flat-allow: dialog input
 const INPUT = 'h-9 w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm';
 
 function FigureInputs({ mileage, setMileage, date, setDate }: {
@@ -41,6 +42,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
         rows={3}
         maxLength={MAX_REASON}
         placeholder="e.g. Workshop invoice shows 116,000 km on 20 Sep — sheet carried the wrong figure."
+        // flat-allow: dialog input
         className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm"
       />
       <span className={`text-right text-xs tabular-nums ${short ? 'text-neutral-400' : 'text-neutral-500'}`}>
@@ -53,7 +55,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
 /** The server refused the mileage as above the latest odometer; the CCE can override. */
 function ConflictNotice({ message }: { message: string }) {
   return (
-    <div role="alert" className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-cream)] px-3 py-2 text-sm text-[var(--status-warning-fg)]">
+    <div role="alert" className="border-l-2 border-[var(--color-warning)] bg-[var(--color-cream)] px-3 py-2 text-sm text-[var(--status-warning-fg)]">
       {message}
     </div>
   );

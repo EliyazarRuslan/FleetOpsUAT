@@ -74,6 +74,7 @@ export default function ReadOnlyDiagram({ diagramType, marks, numbers }: ReadOnl
         id={`${tabsId}-panel`}
         role="tabpanel"
         aria-labelledby={`${tabsId}-${view}`}
+        // flat-allow: the vehicle diagram keeps its frame
         className="rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3"
       >
         <svg

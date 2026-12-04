@@ -78,23 +78,27 @@ export default function HistoryTimeline({
   }
 
   return (
-    <section className="card overflow-hidden p-5">
-      <div className="control-room-band -mx-5 -mt-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+    <section>
+      <div className="flat-section flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="section-title">Activity history</h2>
-          <p className="band-caption mt-0.5 text-sm text-neutral-500">Newest first</p>
+          <p className="mt-0.5 text-sm text-neutral-500">Newest first</p>
         </div>
         {actions}
       </div>
 
       {loading && <TimelineSkeleton />}
 
-      {!loading && error && <TimelineError error={error} onRetry={onRetry} />}
+      {!loading && error && <div className="flat-section"><TimelineError error={error} onRetry={onRetry} /></div>}
 
-      {!loading && !error && events.length === 0 && (incomplete ? <EmptyState bare className="py-6" title="History is incomplete" description="Some sources could not be loaded. Retry before concluding that no records exist." /> : <TimelineEmpty filtered={filtered} />)}
+      {!loading && !error && events.length === 0 && (
+        <div className="flat-section">
+          {incomplete ? <EmptyState bare className="py-6" title="History is incomplete" description="Some sources could not be loaded. Retry before concluding that no records exist." /> : <TimelineEmpty filtered={filtered} />}
+        </div>
+      )}
 
       {!loading && events.length > 0 && (
-        <div className="mt-5 space-y-6">
+        <div className="flat-section space-y-6">
           {groups.map((group) => (
             <div key={group.key}>
               <h3 className="label-section sticky top-0 z-10 bg-surface-raised/95 py-1 backdrop-blur-sm">{group.label}</h3>
@@ -219,6 +223,7 @@ function PagerButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      // flat-allow: pager button
       className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-raised"
     >
       {loading && <Spinner size="sm" />}
@@ -231,7 +236,7 @@ const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e'];
 
 function TimelineSkeleton() {
   return (
-    <output className="mt-5 block space-y-4" aria-busy="true" aria-label="Loading vehicle history">
+    <output className="flat-section block space-y-4" aria-busy="true" aria-label="Loading vehicle history">
       <Skeleton className="h-3 w-28" />
       {SKELETON_ROWS.map((row) => (
         <div key={row} className="flex gap-4">

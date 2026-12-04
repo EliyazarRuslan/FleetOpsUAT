@@ -227,7 +227,7 @@ export default function InspectionsPage() {
   ];
 
   return (
-    <Page>
+    <Page layout="flat">
       <PageHeader
         title="Inspections"
         actions={
@@ -239,7 +239,7 @@ export default function InspectionsPage() {
       />
 
       {/* Filters */}
-      <div className="space-y-2">
+      <div className="flat-toolbar space-y-2">
         <Input
           aria-label="Search vehicle"
           placeholder="Search vehicle assetnum or reg no…"

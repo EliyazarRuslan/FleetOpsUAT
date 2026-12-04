@@ -33,7 +33,7 @@ export function DegradedSourceBanner({ report }: { report: UtilizationReport }) 
   const detailId = useId();
   if (report.source !== 'fleet-listing-mirror') return null;
   return (
-    <div role="status" className="card border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 px-4 py-2.5 text-sm text-[var(--status-warning-fg)]">
+    <div role="status" className="flat-band chip-warning text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="min-w-0 flex-1">
           <span className="font-semibold">Degraded source:</span> showing the nightly Fleet Listing sync
@@ -41,7 +41,7 @@ export function DegradedSourceBanner({ report }: { report: UtilizationReport }) 
         </p>
         <DisclosureButton open={open} onToggle={() => setOpen((v) => !v)} controls={detailId}>Details</DisclosureButton>
       </div>
-      <p id={detailId} hidden={!open} className="mt-1.5 text-[var(--status-warning-fg)]">
+      <p id={detailId} hidden={!open} className="mt-1.5">
         Live MX (Fabric) mirror unreachable. Grouping falls back to vehicle type, hired-out uses the customer-name
         proxy, and the product filter is unavailable. Daily snapshots pause while degraded so the trend never
         records proxy numbers.
@@ -55,8 +55,8 @@ function ConflictsTable({ conflicts }: { conflicts: UtilizationVehicle[] }) {
   const paged = usePagedRows(conflicts, String(conflicts.length), PAGE_SIZE);
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-[var(--status-warning-border)] bg-surface-raised">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto">
+        <table className="utilization-band-table w-full text-sm">
           <thead className="border-b border-[var(--color-warm-border)]">
             <tr>
               <th scope="col" className={TH}>Vehicle</th>
@@ -88,7 +88,7 @@ export function ConflictsBanner({ conflicts }: { conflicts: UtilizationVehicle[]
   if (conflicts.length === 0) return null;
   const noun = plural(conflicts.length, 'conflict');
   return (
-    <section className="card border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 px-4 py-2.5 text-sm text-[var(--status-warning-fg)]" aria-label="Status conflicts">
+    <section className="flat-band chip-warning text-sm" aria-label="Status conflicts">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="min-w-0 flex-1">
           <span className="font-semibold tabular-nums">{fmtInt(conflicts.length)} {noun}:</span> MX shows hired and FleetOps
@@ -110,7 +110,7 @@ export function UnknownPlatesBanner({ unknownPlates }: { unknownPlates: Utilizat
   if (unknownPlates.length === 0) return null;
   const noun = plural(unknownPlates.length, 'plate');
   return (
-    <div role="status" className="card border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/60 px-4 py-2.5 text-sm text-[var(--status-danger-fg)]">
+    <div role="status" className="flat-band chip-danger text-sm">
       <p>
         <span className="font-semibold tabular-nums">{fmtInt(unknownPlates.length)} FleetOps replacement {noun}</span> not in
         the MX eligible fleet. Excluded from every count; fix the plate or the MX asset record.

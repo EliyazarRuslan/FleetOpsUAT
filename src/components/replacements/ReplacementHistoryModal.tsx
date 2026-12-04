@@ -65,15 +65,16 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
   const people = usePeopleDirectory();
   const total = chain.replacements.length;
   return (
-    <div className="rounded-xl border border-neutral-200 bg-surface-raised overflow-hidden">
+    <div className="overflow-hidden">
       {/* Source header */}
-      <div className="bg-neutral-50 border-b border-neutral-200 px-4 py-3">
+      <div className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="label-section text-neutral-400">Original vehicle</span>
           <span className="font-bold text-sm text-ink">{chain.sourceVehicle}</span>
           {chain.sourceMakeModel && (
             <span className="text-xs text-neutral-500 truncate">· {chain.sourceMakeModel}</span>
           )}
+          {/* flat-allow: count chip */}
           <span className="ml-auto inline-flex items-center gap-1 rounded-sm bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] px-2.5 py-0.5 text-xs font-semibold">
             {total} replacement{total === 1 ? '' : 's'}
           </span>
@@ -115,6 +116,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
                   {ev.isActive && (
+                    // flat-allow: status chip
                     <span className="inline-block rounded-sm bg-[var(--status-success-bg)] text-[var(--status-success-fg)] px-2 py-0.5 text-xs font-semibold">
                       Active
                     </span>
@@ -248,7 +250,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
 
         {/* Summary */}
         {hasQuery && !isLoading && !isError && chains.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-4 py-3">
             <div>
               <p className="label-section text-[var(--status-warning-fg)]">Vehicles tracked</p>
               <p className="text-lg font-bold text-[var(--status-warning-fg)]">{chains.length}</p>
@@ -283,7 +285,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
             description="No original or replacement vehicle, or customer, matching this search has a recorded replacement."
           />
         ) : (
-          <div className="space-y-4">
+          <div className="divide-y divide-[var(--color-warm-border)] border-y border-[var(--color-warm-border)]">
             {chains.map((c) => (
               <ChainCard key={c.sourceVehicle} chain={c} />
             ))}

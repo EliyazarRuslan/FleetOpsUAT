@@ -132,6 +132,7 @@ export default function PlateSearchInput({
         aria-autocomplete="list"
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={cn(
+          // flat-allow: search input
           'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised font-semibold tabular-nums text-ink placeholder:font-normal placeholder:text-neutral-400',
           'transition-shadow focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2',
           hero ? 'h-11 pl-12 pr-4 text-sm' : 'h-11 pl-10 pr-3 text-sm',
@@ -146,6 +147,7 @@ export default function PlateSearchInput({
           id={listId}
           role="listbox"
           aria-label="Matching vehicles"
+          // flat-allow: suggestion popover floats over the page
           className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-xl border border-[var(--color-warm-border)] bg-surface-raised py-1 shadow-lg"
         >
           {suggestions.map((suggestion, index) => (
@@ -179,7 +181,8 @@ export default function PlateSearchInput({
 /** Under the box when the fleet register has no such plate (or suggestions are down). */
 function NoMatchNote({ error }: { error: boolean }) {
   return (
-    <p role="status" className="absolute inset-x-0 top-full z-30 mt-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 py-3 text-xs text-neutral-500">
+    <p role="status" // flat-allow: floating note under the search input
+      className="absolute inset-x-0 top-full z-30 mt-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 py-3 text-xs text-neutral-500">
       {error
         ? 'Suggestions are unavailable. You can still search an exact vehicle number.'
         : <><span className="font-semibold text-ink">Not in fleet register.</span> Press Search to look up its history anyway.</>}

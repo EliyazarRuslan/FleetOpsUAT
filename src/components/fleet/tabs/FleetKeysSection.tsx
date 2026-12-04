@@ -5,6 +5,7 @@ import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField
 import { toDateInput } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
+// flat-allow: input
 const KEY_INPUT = 'block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400';
 const DENIED = 'Not permitted for your role';
 
@@ -61,7 +62,7 @@ export default function FleetKeysSection({ v, onSave, canEdit }: KeysProps) {
   );
 
   return (
-    <RecordSection title="Keys" headerAction={missingToggle}>
+    <RecordSection flat title="Keys" headerAction={missingToggle}>
       <RecordFieldGrid cols={2}>
         <RecordField label="Total Keys">
           <BlurInput {...p} field="keysTotal" label="Total keys" type="number" initial={String(keysTotal ?? '')} />
@@ -70,8 +71,8 @@ export default function FleetKeysSection({ v, onSave, canEdit }: KeysProps) {
           <BlurInput {...p} field="keysHanded" label="Keys handed to customer" type="number" initial={String(keysHanded ?? '')} />
         </RecordField>
         <RecordField label="On Hand">
-          {/* Computed (total − handed) — read-only grey box. */}
-          <span className="flex min-h-8 w-full items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-ink">{onHand}</span>
+          {/* Computed (total − handed) — read-only plain value. */}
+          <span className="flex min-h-8 w-full items-center py-1 tabular-nums text-sm font-semibold text-ink">{onHand}</span>
         </RecordField>
         <RecordField label="Date Pass Key" className="sm:col-start-1">
           <BlurInput {...p} field="datePassKey" label="Date pass key" type="date" initial={toDateInput(v.datePassKey)} />

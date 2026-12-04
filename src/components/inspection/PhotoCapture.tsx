@@ -149,6 +149,7 @@ export default function PhotoCapture({
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs font-medium text-neutral-600 truncate">{label}</span>
+      {/* flat-allow: photo thumbnail slot */}
       <div className="relative aspect-[4/3] rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 overflow-hidden hover:border-primary transition-colors touch-manipulation">
         {preview ? (
           <>
@@ -159,6 +160,7 @@ export default function PhotoCapture({
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
+                  // flat-allow: round control floating over the photo
                   className="absolute bottom-1 left-1 size-7 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
                   aria-label="Enlarge photo"
                   title="Enlarge photo"
@@ -182,6 +184,7 @@ export default function PhotoCapture({
                     <button
                       type="button"
                       onClick={handleDeleteClick}
+                      // flat-allow: round control floating over the photo
                       className="absolute top-1 right-1 size-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
                       aria-label="Delete photo"
                       title="Delete photo"
@@ -202,6 +205,7 @@ export default function PhotoCapture({
                 aria-label="Enlarge photo"
                 title="Enlarge photo"
               >
+                {/* flat-allow: round badge floating over the photo */}
                 <span className="absolute bottom-1 left-1 size-7 bg-black/50 text-white rounded-full flex items-center justify-center shadow-md">
                   <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />

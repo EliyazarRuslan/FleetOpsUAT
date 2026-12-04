@@ -23,6 +23,18 @@ describe('RecordSection', () => {
     expect(screen.getByRole('heading', { name: 'Operations' }).tagName).toBe('H4');
   });
 
+  it('keeps the classic card by default and drops the card for flat', () => {
+    const { container } = render(<RecordSection title="Keys">x</RecordSection>);
+    expect(container.querySelector('section')!.className).toContain('rounded-lg');
+    expect(container.querySelector('section')!.className).toContain('shadow-[var(--shadow-card)]');
+    cleanup();
+    const { container: flat } = render(<RecordSection title="Keys" flat>x</RecordSection>);
+    const cls = flat.querySelector('section')!.className;
+    expect(cls).not.toContain('rounded');
+    expect(cls).not.toContain('shadow');
+    expect(cls).toContain('border-b');
+  });
+
   it('only sets the anchor id when asked (inline expansions render twice)', () => {
     const { container } = render(<RecordSection title="Keys">x</RecordSection>);
     expect(container.querySelector('section')!.id).toBe('');

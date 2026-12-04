@@ -27,6 +27,7 @@ function PassFailToggle({
           disabled={disabled}
           onClick={() => onChange('pass')}
           aria-pressed={value === 'pass'}
+          // flat-allow: pass/fail toggle button
           className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md font-bold transition-colors touch-manipulation border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
             value === 'pass'
               ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)] ring-2 ring-[var(--status-success-border)]'
@@ -43,6 +44,7 @@ function PassFailToggle({
           disabled={disabled}
           onClick={() => onChange('fail')}
           aria-pressed={value === 'fail'}
+          // flat-allow: pass/fail toggle button
           className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md font-bold transition-colors touch-manipulation border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
             value === 'fail'
               ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)] ring-2 ring-[var(--status-danger-border)]'
@@ -69,10 +71,10 @@ export default function ChecklistSection({
   updateField: <K extends keyof InspectionData>(field: K, value: InspectionData[K]) => void;
 }) {
   return (
-    <div className="space-y-4">
-      <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-ink">Condition checks</h2>
-        <div className="divide-y divide-neutral-100">
+    <div>
+      <section className="flat-section">
+        <h2 className="section-title mb-3">Condition checks</h2>
+        <div className="divide-y divide-[var(--color-warm-border)]">
           <PassFailToggle
             label="Exterior Condition"
             value={data.exterior_condition}
@@ -106,8 +108,8 @@ export default function ChecklistSection({
         </div>
       </section>
 
-      <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-ink">Cleanliness &amp; other</h2>
+      <section className="flat-section">
+        <h2 className="section-title mb-3">Cleanliness &amp; other</h2>
         <div className="space-y-5">
           <StarRating
             label="Cleanliness interior"

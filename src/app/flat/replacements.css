@@ -1,0 +1,6 @@
+/* Flat layout — replacements adapters. Scoped .dashboard-theme [data-layout="flat"]. */
+
+/* The tab strip (and view toggle) sit on the band's bottom rule: the active underline meets it. */
+.dashboard-theme [data-layout="flat"] .flat-band.replacements-tabs-band {
+  padding-bottom: 0;
+}

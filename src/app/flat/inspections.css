@@ -1,0 +1,6 @@
+/* Flat layout — inspections adapters. Scoped .dashboard-theme [data-layout="flat"]. */
+
+/* The section tab strip sits on the band's bottom rule: the active underline meets it. */
+.dashboard-theme [data-layout="flat"] .flat-band.inspection-tabs-band {
+  padding-bottom: 0;
+}

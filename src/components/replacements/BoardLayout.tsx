@@ -5,17 +5,17 @@ import type { ReactNode } from 'react';
 /**
  * Read-only kanban board primitives for the Vehicle Availability & Replacement
  * module. Reuses the Command Center KanbanBoard visual language (column shell,
- * charcoal/gold header band matching the table group bands, card treatment) but
+ * tinted header band matching the table group bands, thin-bordered cards) but
  * carries no drag/drop — status mutations have cascade side effects, so a
  * card opens the vehicle's detail panel, where edits happen.
  */
 
 /** Horizontally scrollable column track. */
 export function BoardScroller({ children }: { children: ReactNode }) {
-  return <div className="flex gap-3 overflow-x-auto pb-3">{children}</div>;
+  return <div className="flex overflow-x-auto">{children}</div>;
 }
 
-/** A single status column with a charcoal/gold header band + count. */
+/** A single status column: a tinted group band (label + count pill) over a stacked card list, split from its neighbour by a 1px rule. */
 export function BoardColumn({
   label,
   count,
@@ -26,7 +26,7 @@ export function BoardColumn({
   children: ReactNode;
 }) {
   return (
-    <section className="flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-[var(--color-surface)]/60">
+    <section className="flex w-72 shrink-0 flex-col overflow-hidden border-r border-[var(--color-warm-border)]">
       <div className="flex items-center gap-3 group-band border-t-0 px-4 py-2">
         {/* Status column titles never truncate. */}
         <span className="whitespace-nowrap group-band-label">
@@ -71,6 +71,7 @@ function BoardCardBody({ plate, makeModel, colour, tag, covers, meta }: Omit<Boa
       {(tag?.trim() || covers?.trim()) && (
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {tag?.trim() && (
+            // flat-allow: chip — category tag
             <span className="inline-flex rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-600">
               <span className="mr-1 text-neutral-500">Category</span>{tag}
             </span>
@@ -87,7 +88,8 @@ function BoardCardBody({ plate, makeModel, colour, tag, covers, meta }: Omit<Boa
   );
 }
 
-const CARD_CLASS = 'block w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-left transition-shadow';
+// flat-allow: tile — thin-bordered vehicle tile, no shadow
+const CARD_CLASS = 'block w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-left';
 
 /** A vehicle card; with `onOpen` the whole card opens the detail panel. */
 export function BoardCard({ onOpen, ...body }: BoardCardProps) {
@@ -99,7 +101,7 @@ export function BoardCard({ onOpen, ...body }: BoardCardProps) {
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className={`${CARD_CLASS} interactive hover:border-ink hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]`}
+      className={`${CARD_CLASS} interactive hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]`}
     >
       <BoardCardBody {...body} />
     </button>

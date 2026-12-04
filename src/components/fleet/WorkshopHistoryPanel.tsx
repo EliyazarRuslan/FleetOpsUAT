@@ -72,6 +72,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
             return (
               <li
                 key={j.id}
+                // flat-allow: only callers are the workshop drawer/workspace (unswept; portaled outside any flat root), so the card look stays
                 className={`rounded-lg border p-2.5 ${active ? 'border-[var(--color-primary)]/40 bg-[var(--color-primary-50)]' : 'border-neutral-200 bg-surface-raised'}`}
               >
                 <div className="flex items-start justify-between gap-2">

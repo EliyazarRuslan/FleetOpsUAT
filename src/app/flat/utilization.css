@@ -1,0 +1,37 @@
+/* Flat layout — utilization adapters. Scoped .dashboard-theme [data-layout="flat"]. */
+
+/* A panel keeps its heading on the gutter; a table body runs edge to edge. */
+.dashboard-theme [data-layout="flat"] .flat-section.utilization-panel {
+  padding-inline: 0;
+}
+
+/* A table inside a toned band sits on the band's gutter and keeps the band's tone, not the grey header tint. */
+.dashboard-theme [data-layout="flat"] .utilization-band-table thead th {
+  background: transparent;
+}
+
+.dashboard-theme [data-layout="flat"] .utilization-band-table thead th:first-child,
+.dashboard-theme [data-layout="flat"] .utilization-band-table tbody td:first-child {
+  padding-inline-start: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .utilization-band-table thead th:last-child,
+.dashboard-theme [data-layout="flat"] .utilization-band-table tbody td:last-child {
+  padding-inline-end: 0;
+}
+
+/* Rates and trend stay stacked until 2xl (as before), split by one shared rule. */
+@media (min-width: 48rem) and (max-width: 95.99rem) {
+  .dashboard-theme [data-layout="flat"] .flat-cols.utilization-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols.utilization-cols > * {
+    border-left: 0;
+    border-top: 1px solid var(--color-warm-border);
+  }
+
+  .dashboard-theme [data-layout="flat"] .flat-cols.utilization-cols > :first-child {
+    border-top: 0;
+  }
+}

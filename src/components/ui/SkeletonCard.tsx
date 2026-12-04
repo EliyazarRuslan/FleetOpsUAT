@@ -20,7 +20,7 @@ export default function SkeletonCard({ className, lines = 2 }: SkeletonCardProps
       aria-hidden
       role="presentation"
       className={cn(
-        'rounded-xl border border-neutral-200 bg-surface-raised p-4 space-y-3',
+        'skeleton-card rounded-xl border border-neutral-200 bg-surface-raised p-4 space-y-3',
         className,
       )}
     >

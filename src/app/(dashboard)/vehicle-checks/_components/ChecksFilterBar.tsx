@@ -18,6 +18,7 @@ const ROLE_CHIPS: readonly { key: ConditionRole | ''; label: string }[] = [
   ...CONDITION_ROLES.map((r) => ({ key: r, label: ROLE_LABEL[r] })),
 ];
 
+// flat-allow: filter chips keep their frame
 const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors';
 
 /**
@@ -42,7 +43,7 @@ function FilterForm({ value, onChange }: ChecksFilterBarProps) {
   const hasFilters = Boolean(value.plate || value.agreement || value.from || value.to || value.role || value.newDamage);
 
   return (
-    <form role="search" aria-label="Filter vehicle checks" onSubmit={submit} className="card flex flex-col gap-4 p-5">
+    <form role="search" aria-label="Filter vehicle checks" onSubmit={submit} className="flat-toolbar flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] lg:items-end">
         <Input
           label="Plate"

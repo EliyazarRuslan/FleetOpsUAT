@@ -6,7 +6,7 @@ import type React from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import EmptyState from '@/components/ui/EmptyState';
-import StatCard from '@/components/ui/StatCard';
+import StatStrip from '@/components/ui/stat/StatStrip';
 import { CHART, CAT_PALETTE, seriesColor } from '@/components/charts/chart-tokens';
 import ChartLegend from '@/components/charts/ChartLegend';
 import ChartTooltip from '@/components/charts/ChartTooltip';
@@ -31,7 +31,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const TICK = { fontSize: 12, fill: CHART.text };
-const CARD = 'rounded-xl border border-neutral-200 bg-surface-raised p-4';
+const CELL = 'p-3 sm:p-4';
 const MODEL_SERIES = [{ key: 'count', label: 'Vehicles', color: CHART.charcoal }];
 
 type Charts = DashboardData['charts'];
@@ -51,7 +51,7 @@ function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; su
   const slices = data.map((entry, i) => ({ key: entry.name, label: statusLabel(entry.name), color: STATUS_COLORS[entry.name] || seriesColor(i) }));
   const counts = Object.fromEntries(data.map((entry) => [entry.name, `(${entry.value})`]));
   return (
-    <div className={CARD}>
+    <div className={CELL}>
       <h3 className="mb-3 text-sm font-semibold text-ink">Vehicle status</h3>
       {data.length === 0 ? <EmptyState compact bare title="No status data" /> : (
         <figure role="img" aria-label={summary}>
@@ -73,7 +73,7 @@ function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; su
 /** Horizontal bars with a wide label column so model names stay readable. */
 function TopModels({ data, summary }: { data: Charts['topModels']; summary: string }) {
   return (
-    <div className={`${CARD} md:col-span-2`}>
+    <div className={CELL}>
       <h3 className="mb-3 text-sm font-semibold text-ink">Top 10 vehicle models</h3>
       {data.length === 0 ? <EmptyState compact bare title="No model data" /> : (
         <figure role="img" aria-label={summary}>
@@ -95,14 +95,17 @@ function TopModels({ data, summary }: { data: Charts['topModels']; summary: stri
 function ReplacementPool({ pool }: { pool: Charts['replacementPool'] }) {
   const { vehiclesOut, avgDaysOut } = replacementPoolStats(pool);
   return (
-    <div className={`${CARD} space-y-3`}>
+    <div className={`${CELL} space-y-3`}>
       <h3 className="text-sm font-semibold text-ink">Replacement pool</h3>
       {pool.length === 0 ? <EmptyState compact bare title="No vehicles currently out" /> : (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <StatCard label="Vehicles out" value={vehiclesOut} />
-            <StatCard label="Avg days out" value={avgDaysOut} />
-          </div>
+          <StatStrip
+            hideWhenAllZero={false}
+            items={[
+              { label: 'Vehicles out', value: vehiclesOut },
+              { label: 'Avg days out', value: avgDaysOut },
+            ]}
+          />
           <ul className="divide-y divide-neutral-100 text-sm">
             {pool.map((p) => (
               <li key={p.status} className="flex items-center justify-between gap-3 py-1.5">
@@ -121,9 +124,9 @@ function ReplacementPool({ pool }: { pool: Charts['replacementPool'] }) {
 export default function FleetCompositionSection({ charts }: { charts: Charts }) {
   const { statusSummary, topModelsSummary } = chartSummaries(charts);
   return (
-    <section className="space-y-3">
+    <section className="fleet-dash-section">
       <SectionTitle title="Fleet breakdown" />
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="fleet-split fleet-split-121">
         <StatusDonut data={charts.statusDistribution} summary={statusSummary} />
         <TopModels data={charts.topModels} summary={topModelsSummary} />
         <ReplacementPool pool={charts.replacementPool} />

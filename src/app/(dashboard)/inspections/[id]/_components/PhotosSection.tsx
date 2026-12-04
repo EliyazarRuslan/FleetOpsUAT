@@ -17,9 +17,9 @@ export default function PhotosSection({
   const photoMap = new Map(data.photos.map((p) => [p.photo_type, { url: `/api/files/${p.file_path}`, id: p.id }]));
 
   return (
-    <section className="card p-5">
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold text-ink">Vehicle photos</h2>
+    <section className="flat-section">
+      <div className="mb-3">
+        <h2 className="section-title">Vehicle photos</h2>
         <p className="mt-0.5 text-xs text-neutral-500">
           {data.photos.length} of {PHOTO_SLOTS.length} photos captured
         </p>
