@@ -150,7 +150,7 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
   }
 
   const addTile = canDo('upload-attachment') ? (
-    <label className="inline-block cursor-pointer">
+    <label className="relative inline-block cursor-pointer">
       <input
         ref={inputRef}
         type="file"
