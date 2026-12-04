@@ -42,6 +42,11 @@ describe('DashboardShell assistant layout', () => {
     );
   });
 
+  it('makes <main> the containing block, so hidden file inputs (sr-only) scroll with it, never the window', () => {
+    renderShell();
+    expect(screen.getByRole('main').className.split(/\s+/)).toContain('relative');
+  });
+
   it('docks the panel beside <main> in the same flex row, so main shrinks', () => {
     renderShell();
     const main = screen.getByRole('main');
