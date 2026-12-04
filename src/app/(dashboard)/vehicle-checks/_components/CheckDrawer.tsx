@@ -120,7 +120,7 @@ export default function CheckDrawer({ id, onClose, onOpenCheck }: CheckDrawerPro
       <div className="flex-1 overflow-y-auto">
         {isLoading && <DrawerSkeleton />}
         {isError && <div className="p-6"><ErrorState what="this vehicle check" error={error} onRetry={refetch} /></div>}
-        {data && <CheckDetailBody detail={data} onOpenCheck={onOpenCheck} />}
+        {data && <CheckDetailBody flat detail={data} onOpenCheck={onOpenCheck} />}
       </div>
     </Dialog>
   );

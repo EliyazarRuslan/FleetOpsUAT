@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
+import Page from '@/components/ui/Page';
 import MobileInspectionForm from '@/components/inspection/MobileInspectionForm';
 import ChecklistSection from './_components/ChecklistSection';
 import DamagesSection from './_components/DamagesSection';
@@ -177,13 +178,21 @@ export default function InspectionDetailPage() {
 
   // --- Loading / Error / 404 / Timeout states ---
   if (status !== 'success' || !data) {
-    return <InspectionLoadState status={status} error={error} onRetry={fetchData} />;
+    return (
+      <Page layout="flat">
+        <InspectionLoadState status={status} error={error} onRetry={fetchData} />
+      </Page>
+    );
   }
 
   // Data loaded but contains no meaningful fields — surface a placeholder
   // instead of rendering an empty inspection shell.
   if (isEmptyInspection(data)) {
-    return <InspectionLoadState status="notFound" error="" onRetry={fetchData} emptyRecord />;
+    return (
+      <Page layout="flat">
+        <InspectionLoadState status="notFound" error="" onRetry={fetchData} emptyRecord />
+      </Page>
+    );
   }
 
   const sections = [
@@ -197,7 +206,7 @@ export default function InspectionDetailPage() {
   const isEditable = ['draft', 'in_progress'].includes(data.status);
 
   return (
-    <div className="space-y-4 animate-fade-in max-w-5xl mx-auto">
+    <Page layout="flat">
       {/* Header — stack vertically on mobile so the primary action is always
           reachable without horizontal scroll. Text wraps via flex-wrap and
           min-w-0 to prevent overflow on small screens. */}
@@ -247,6 +256,6 @@ export default function InspectionDetailPage() {
           />
         </MobileInspectionForm>
       </div>
-    </div>
+    </Page>
   );
 }

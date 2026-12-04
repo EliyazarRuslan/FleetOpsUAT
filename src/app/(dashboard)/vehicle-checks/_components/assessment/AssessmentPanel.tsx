@@ -4,10 +4,10 @@ interface AssessmentPanelProps {
   aside?: React.ReactNode;
 }
 
-/** Card section inside the assessment drawer (same shell as the check drawer's sections). */
+/** Rule-split section inside the assessment drawer (same look as the check drawer's sections). */
 export default function AssessmentPanel({ title, children, aside }: AssessmentPanelProps) {
   return (
-    <section className="card flex flex-col gap-3 p-5" aria-label={title}>
+    <section className="flex flex-col gap-3 border-b border-[var(--color-warm-border)] py-4 last:border-b-0" aria-label={title}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="section-title">{title}</h3>
         {aside}

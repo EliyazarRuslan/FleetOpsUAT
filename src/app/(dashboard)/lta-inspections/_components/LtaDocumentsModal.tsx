@@ -52,7 +52,7 @@ async function readEnvelope<T>(res: Response, fallback: string): Promise<T> {
 function DocRow({ doc, onDelete, deleting }: { doc: LtaDocument; onDelete: () => void; deleting: boolean }) {
   const isPdf = doc.mimeType === 'application/pdf';
   return (
-    <li className="flex items-center gap-3 rounded-lg border border-neutral-150 bg-surface-raised px-3 py-2">
+    <li className="flex items-center gap-3 py-2">
       <span className={cn(
         'inline-flex size-9 shrink-0 items-center justify-center rounded-lg',
         isPdf ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]' : 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
@@ -162,7 +162,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
           isEmpty={docs.length === 0}
           empty={{ title: 'No documents attached yet', description: 'Pick a type and choose a file to upload.' }}
         >
-          <ul className="space-y-2">
+          <ul className="divide-y divide-[var(--color-warm-border)]">
             {docs.map((d) => (
               <DocRow key={d.id} doc={d} deleting={remove.isPending} onDelete={() => setPendingDelete(d)} />
             ))}

@@ -34,6 +34,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
           <button
             type="button"
             onClick={onClear}
+            // flat-allow: text button focus radius
             className="interactive rounded-md text-xs font-medium text-neutral-500 hover:text-[var(--color-primary-accessible)]"
           >
             Show all types
@@ -48,6 +49,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
         aria-label="Event type filters"
         className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-x-visible"
       >
+        {/* flat-allow: filter chip keeps its frame */}
         <button type="button" onClick={onClear} aria-pressed={!filtering} className={cn('interactive min-h-11 shrink-0 rounded-md border px-3 text-sm font-semibold', !filtering ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]' : 'border-[var(--color-warm-border)] bg-surface-raised')}>All activity</button>
         {visible.map((type) => {
           const count = counts?.[type] ?? 0;
@@ -63,6 +65,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
               aria-pressed={active}
               onClick={() => onToggle(type)}
               className={cn(
+                // flat-allow: filter chip keeps its frame
                 'interactive flex min-h-11 shrink-0 items-center gap-2 rounded-md border px-3 py-2',
                 active
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]'
@@ -78,6 +81,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
             </button>
           );
         })}
+        {/* flat-allow: text button */}
         <button type="button" aria-expanded={showMore} onClick={() => setShowMore(value => !value)} className="interactive min-h-11 shrink-0 rounded-md px-3 text-xs font-semibold text-neutral-600">{showMore ? 'Fewer filters' : 'More filters'}</button>
       </div>
     </div>

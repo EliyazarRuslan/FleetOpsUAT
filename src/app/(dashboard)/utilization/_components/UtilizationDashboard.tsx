@@ -66,7 +66,7 @@ export default function UtilizationDashboard() {
   }
 
   return (
-    <div className="space-y-5">
+    <div>
       <FilterRow
         products={report.products}
         product={product}
@@ -87,7 +87,7 @@ export default function UtilizationDashboard() {
 
       {/* grid-cols-1 = minmax(0, 1fr): the panels shrink to the page instead of
           their table's min-content width overflowing it. */}
-      <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
+      <div className="flat-cols flat-cols-2 utilization-cols">
         <RatesTable groups={report.groups} totals={report.totals} product={product} />
         <TrendPanel trendDays={trendDays} onTrendDays={setTrendDays} trend={trend.data} />
       </div>

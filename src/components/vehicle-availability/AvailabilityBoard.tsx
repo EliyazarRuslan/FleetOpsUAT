@@ -65,7 +65,7 @@ export default function AvailabilityBoard({ rows, onSave, canEdit }: Availabilit
   const open = openId == null ? undefined : rows.find((r) => r.id === openId);
 
   return (
-    <div className="p-3">
+    <div>
       <BoardScroller>
         {columns.map((col) => (
           <BoardColumn key={col.key || 'none'} label={col.label} count={col.rows.length}>
@@ -86,7 +86,7 @@ export default function AvailabilityBoard({ rows, onSave, canEdit }: Availabilit
       <Modal open={Boolean(open)} onClose={() => setOpenId(null)} variant="drawer" size="lg" padded={false} title={modalTitle('View vehicle', open?.vehicleNo)}>
         {open && (
           <>
-            <div className="border-b border-neutral-100 px-6 py-4">
+            <div className="px-4 py-4 sm:px-6">
               <CaseHeader eyebrow="Availability register" plate={open.vehicleNo} model={open.makeModel} status={<VehicleStatusBadge status={open.status} size="md" />} />
             </div>
             <AvailabilityRowDetail row={open} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />

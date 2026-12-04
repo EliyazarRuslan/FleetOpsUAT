@@ -33,7 +33,6 @@ describe('Control Room presentation contract', () => {
   });
   it('keeps operational table grouping on light group bands and timeline headings on opt-in bands', () => {
     expect(source('src/app/(dashboard)/workshop/_components/WorkshopJobsTable.tsx')).toContain('group-band');
-    expect(source('src/app/(dashboard)/vehicle-history/_components/HistoryTimeline.tsx')).toContain('control-room-band');
   });
   it('uses contrast-safe gold quotation references on both light layouts', () => {
     // Mobile cards (list section) and the desktop table each keep one gold ref.

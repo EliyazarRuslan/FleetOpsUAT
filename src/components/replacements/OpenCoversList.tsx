@@ -25,7 +25,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
   const [status, setStatus] = useState<ReleaseStatus>('Available');
   const isLast = load.roots.length === 1;
   return (
-    <div className="mt-3 rounded-lg border border-[var(--color-warm-border)] bg-neutral-50 p-3">
+    <div className="mt-3 border-t border-[var(--color-warm-border)] pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="label-section text-neutral-400">Currently covering</span>
         <span className="flex items-center gap-1.5 text-xs text-neutral-600">
@@ -52,6 +52,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
               type="button"
               disabled={!canRelease || releasing != null}
               onClick={() => onRelease(r.rootVehicle, status)}
+              // flat-allow: button — release action
               className="interactive rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {releasing === r.rootVehicle ? 'Releasing…' : 'Release'}

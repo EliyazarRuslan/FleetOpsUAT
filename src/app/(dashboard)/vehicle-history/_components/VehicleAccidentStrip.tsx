@@ -24,7 +24,7 @@ export default function VehicleAccidentStrip({ summary }: { summary: VehicleAcci
   ];
 
   return (
-    <section aria-labelledby="vh-accidents-heading" className="border-t border-[var(--color-warm-border)] px-5 py-3">
+    <section aria-labelledby="vh-accidents-heading" className="flat-section">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 id="vh-accidents-heading" className="label-th">Accidents</h3>
         {summary.legacyCases > 0 && (

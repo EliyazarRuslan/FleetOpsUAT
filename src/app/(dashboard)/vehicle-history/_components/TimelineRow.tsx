@@ -71,7 +71,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
         </div>
 
         {expandable && expanded && (
-          <div id={detailId} className="mt-3 rounded-xl bg-[var(--color-muted-bg)] p-4">
+          <div id={detailId} className="mt-3 bg-[var(--color-muted-bg)] p-4">
             {changes.length > 0 && <ChangeList changes={changes} />}
             {metaEntries.length > 0 && (
               <dl className={cn('grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2', changes.length > 0 && 'mt-4')}>
@@ -94,6 +94,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
                         type="button"
                         onClick={() => setLightboxIndex(index)}
                         aria-label={`Enlarge photo ${index + 1} of ${photos.length}${caption ? `, ${caption}` : ''}`}
+                        // flat-allow: photo thumbnail keeps its frame
                         className="group block w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
                       >
                         <span className="block aspect-square w-full transition-transform duration-200 group-hover:scale-[1.03]">

@@ -8,6 +8,7 @@ import type { ColumnDef } from './genericFleetTypes';
 
 type SaveFn = (id: string, key: string, val: string) => void;
 
+// flat-allow: inline editor input
 const EDIT_INPUT = 'w-full rounded border border-[var(--color-primary)] bg-surface-raised px-1 py-0.5 text-sm outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30';
 
 /** Edit affordance: a pencil that appears on row hover / keyboard focus. */

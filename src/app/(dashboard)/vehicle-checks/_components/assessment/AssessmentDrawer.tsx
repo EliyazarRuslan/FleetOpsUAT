@@ -37,7 +37,7 @@ interface BodyProps {
 function ManagerNote({ view }: { view: AssessmentView }) {
   if (!view.options.managerNote || view.status !== 'DRAFT') return null;
   return (
-    <p role="note" className="rounded-lg bg-[var(--status-warning-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
+    <p role="note" className="chip-warning border-x-0! border-t-0! my-3 px-4 py-3 text-sm">
       <span className="font-semibold">Sent back by a manager: </span>{view.options.managerNote}
     </p>
   );
@@ -46,9 +46,9 @@ function ManagerNote({ view }: { view: AssessmentView }) {
 /** Evidence left, pricing right (stacked under lg). */
 function AssessmentBody({ view, draft, preview, dispatch, readOnly, reprice, can }: BodyProps) {
   return (
-    <div className="grid grid-cols-1 gap-4 p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+    <div className="grid grid-cols-1 px-6 py-2 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
       <AssessmentEvidence view={view} />
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col lg:pl-6">
         <ManagerNote view={view} />
         <CustomerMissing view={view} draft={draft} dispatch={dispatch} readOnly={readOnly} />
         <AssessmentControls view={view} draft={draft} dispatch={dispatch} readOnly={readOnly} />

@@ -21,7 +21,7 @@ export default function ManualLineForm({ dispatch, onDone }: ManualLineFormProps
   const ready = label.trim() !== '' && reason.trim() !== '' && amount !== undefined && amount !== null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3">
+    <div className="flex flex-col gap-3 py-2">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
         <Input id={`${id}-label`} label="Description" inputSize="sm" value={label} maxLength={200} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Seat cover replacement" />
         <Input
@@ -36,7 +36,7 @@ export default function ManualLineForm({ dispatch, onDone }: ManualLineFormProps
         />
       </div>
       <Input id={`${id}-reason`} label="Reason (required)" inputSize="sm" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-      <p role="status" className="rounded-md bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning-fg)]">
+      <p role="status" className="chip-warning border-x-0! border-t-0! px-3 py-2 text-xs">
         A manual charge above $0 needs manager approval before the settlement can be signed.
       </p>
       <div className="flex justify-end gap-2">

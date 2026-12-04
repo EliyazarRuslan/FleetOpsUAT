@@ -37,8 +37,8 @@ export interface ReplacementsTabFrameProps {
 }
 
 /**
- * The one layout every Replacements tab uses: stats, then a toolbar card
- * (search · filters · result count · actions · export), then the list card
+ * The one layout every Replacements tab uses (flat): stats, then a toolbar band
+ * (search · filters · result count · actions · export), then the list
  * whose loading / error / empty states come from QueryState, then the pager.
  */
 export default function ReplacementsTabFrame({
@@ -46,10 +46,10 @@ export default function ReplacementsTabFrame({
   query, what = 'vehicles', isEmpty, empty, skeleton, pager, overlays, children,
 }: ReplacementsTabFrameProps) {
   return (
-    <div className="space-y-4">
+    <div className="min-w-0">
       {overlays}
       {stats}
-      <section aria-label="Search and filters" className="card space-y-3 p-3">
+      <section aria-label="Search and filters" className="flat-toolbar space-y-3">
         {search}
         <div className="flex flex-wrap items-center gap-2">
           {filters}
@@ -59,9 +59,9 @@ export default function ReplacementsTabFrame({
         </div>
         {tools}
       </section>
-      <div className="card overflow-hidden">
+      <div className="overflow-hidden">
         {tableTools && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-b border-neutral-100 px-3 py-2">{tableTools}</div>
+          <div className="flat-band flex flex-wrap items-center justify-end gap-2">{tableTools}</div>
         )}
         <QueryState query={query} what={what} isEmpty={isEmpty} empty={empty} skeleton={skeleton} bare>
           {children}

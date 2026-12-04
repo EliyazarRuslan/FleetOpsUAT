@@ -1,5 +1,5 @@
 /*
- * Flat page layout: one edge-to-edge sheet, sections split by 1px rules, no
+ * Flat page layout, generic primitives: one edge-to-edge sheet, sections split by 1px rules, no
  * box inside a box. Opt-in via <Page layout="flat"> (data-layout="flat").
  * Every selector starts with .dashboard-theme and is keyed on the flat root
  * (or the <main> that holds it) so /m and unswept pages render as before.
@@ -37,8 +37,7 @@
 .dashboard-theme [data-layout="flat"] .cc-panel,
 .dashboard-theme [data-layout="flat"] .crm-card,
 .dashboard-theme [data-layout="flat"] .record-section,
-.dashboard-theme [data-layout="flat"] .signature-stats,
-.dashboard-theme [data-layout="flat"] .planner-summary.card {
+.dashboard-theme [data-layout="flat"] .signature-stats {
   border: 0;
   border-bottom: 1px solid var(--color-warm-border);
   border-radius: 0;
@@ -50,8 +49,7 @@
 .dashboard-theme [data-layout="flat"] .cc-panel:hover,
 .dashboard-theme [data-layout="flat"] .crm-card:hover,
 .dashboard-theme [data-layout="flat"] .record-section:hover,
-.dashboard-theme [data-layout="flat"] .signature-stats:hover,
-.dashboard-theme [data-layout="flat"] .planner-summary.card:hover {
+.dashboard-theme [data-layout="flat"] .signature-stats:hover {
   border-color: var(--color-warm-border);
   box-shadow: none;
 }
@@ -85,14 +83,37 @@
   border-bottom: 1px solid var(--color-warm-border);
 }
 
+/* A toned notice (flat-band chip-warning / -danger / -success / -info) is a full-width tinted band, not a rounded box. */
+.dashboard-theme [data-layout="flat"] .flat-band[class*="chip-"] {
+  border-width: 0 0 1px;
+}
+
+/* A toned band keeps its tone's rule (same colour as the chip border). */
+.dashboard-theme [data-layout="flat"] .flat-band.chip-success {
+  border-color: color-mix(in srgb, var(--status-success-fg) 30%, transparent);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-band.chip-warning {
+  border-color: color-mix(in srgb, var(--status-warning-fg) 30%, transparent);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-band.chip-danger {
+  border-color: color-mix(in srgb, var(--status-danger-fg) 30%, transparent);
+}
+
+.dashboard-theme [data-layout="flat"] .flat-band.chip-info {
+  border-color: color-mix(in srgb, var(--status-info-fg) 30%, transparent);
+}
+
+/* The page gutter alone (no vertical padding) for content that owns its own vertical rhythm. */
+.dashboard-theme [data-layout="flat"] .flat-gutter {
+  padding-inline: 0.75rem;
+}
+
 .dashboard-theme [data-layout="flat"] .flat-toolbar {
   padding: 0.75rem;
   border-bottom: 1px solid var(--color-warm-border);
   background: var(--color-muted-bg);
-}
-
-.dashboard-theme [data-layout="flat"] .cc-workspace[data-view="table"] > .flat-toolbar {
-  padding: 0.75rem;
 }
 
 .dashboard-theme [data-layout="flat"] .flat-section {
@@ -132,96 +153,11 @@
   border-bottom: 0;
 }
 
-/* Command Center: workspace is a region, not a box; bands own the gutter. */
-.dashboard-theme [data-layout="flat"] .planner-workspace {
-  padding: 0;
-}
-
-/* Calendar / board / search / off-board views: no gaps between stacked panels. */
-.dashboard-theme [data-layout="flat"] .cc-workspace:not([data-view="table"]) > * + * {
-  margin-top: 0;
-}
-
-.dashboard-theme [data-layout="flat"] .cc-workspace[data-view] > .cc-offboard {
-  margin: 0;
-}
-
-/* Lanes: heading band + full-bleed table; consecutive lanes share one rule. */
-.dashboard-theme [data-layout="flat"] .cc-lane {
-  border-bottom: 1px solid var(--color-warm-border);
-}
-
-.dashboard-theme [data-layout="flat"] .cc-lane-head {
-  padding: 0.75rem;
-  background: var(--color-muted-bg);
-}
-
-.dashboard-theme [data-layout="flat"] .cc-lane-empty {
-  padding: 0.75rem;
-  color: var(--color-neutral-500);
-}
-
-/* Tailwind 4 space-y-* puts margin-block-end on every child but the last, so zero them all. */
-.dashboard-theme [data-layout="flat"] .cc-rail > * {
-  margin-block: 0;
-}
-
 .dashboard-theme [data-layout="flat"] .clip-to-radius {
   --clip-radius: 0;
 }
 
-/* KPI tiles: one strip, cells split by 1px rules (the grid overhangs by 1px so edge rules vanish). */
-.dashboard-theme [data-layout="flat"] .cc-tiles-wrap {
-  overflow: hidden;
-  border-bottom: 1px solid var(--color-warm-border);
-}
-
-.dashboard-theme [data-layout="flat"] .cc-tiles {
-  gap: 0;
-  margin: 0 -1px -1px 0;
-}
-
-.dashboard-theme [data-layout="flat"] .cc-tile {
-  border: 0;
-  border-right: 1px solid var(--color-warm-border);
-  border-bottom: 1px solid var(--color-warm-border);
-  border-radius: 0;
-  box-shadow: none;
-  background: var(--color-surface-raised);
-}
-
-.dashboard-theme [data-layout="flat"] .cc-tile:hover {
-  background: var(--color-muted-bg);
-}
-
-.dashboard-theme [data-layout="flat"] .cc-tile:focus-visible {
-  outline-offset: -2px;
-}
-
-/* An SLA banner is a full-width tinted band, not a rounded box. */
-.dashboard-theme [data-layout="flat"] .flat-band[class*="chip-"] {
-  border-width: 0 0 1px;
-}
-
-/* A toned band keeps its tone's rule (same colour as the chip border). */
-.dashboard-theme [data-layout="flat"] .flat-band.chip-success {
-  border-color: color-mix(in srgb, var(--status-success-fg) 30%, transparent);
-}
-
-.dashboard-theme [data-layout="flat"] .flat-band.chip-warning {
-  border-color: color-mix(in srgb, var(--status-warning-fg) 30%, transparent);
-}
-
-.dashboard-theme [data-layout="flat"] .flat-band.chip-danger {
-  border-color: color-mix(in srgb, var(--status-danger-fg) 30%, transparent);
-}
-
-.dashboard-theme [data-layout="flat"] .flat-band.chip-info {
-  border-color: color-mix(in srgb, var(--status-info-fg) 30%, transparent);
-}
-
-.dashboard-theme [data-layout="flat"] .flat-selected,
-.dashboard-theme [data-layout="flat"] .cc-tile.flat-selected {
+.dashboard-theme [data-layout="flat"] .flat-selected {
   box-shadow: inset 3px 0 0 var(--color-primary);
   background: var(--color-primary-100);
 }
@@ -243,14 +179,13 @@
   padding-inline-end: 0.75rem;
 }
 
-/* Job detail: collapsible sections (Claim, CCR/SRT progress) are plain sections, not cards. */
-.dashboard-theme [data-layout="flat"] .flat-section > .flat-toggle {
-  padding: 0;
-  border-bottom: 0;
+/* A sortable header cell is p-0 with a px-3 button inside: the button's outer padding would double the gutter. */
+.dashboard-theme [data-layout="flat"] thead th:first-child:where(:not([colspan])) > button {
+  padding-inline-start: 0;
 }
 
-.dashboard-theme [data-layout="flat"] .flat-section > .flat-toggle-body {
-  padding: 0.75rem 0 0;
+.dashboard-theme [data-layout="flat"] thead th:last-child:where(:not([colspan])) > button {
+  padding-inline-end: 0;
 }
 
 /* A bordered list shared with a non-flat page becomes plain rows here. */
@@ -287,58 +222,14 @@
   padding-inline-end: 0.75rem;
 }
 
-/* Calendar: a past day with open jobs keeps its red signal as an inset bar, not a box. */
-.dashboard-theme [data-layout="flat"] .flat-past-open {
-  box-shadow: inset 0 2px 0 var(--color-danger);
-}
-
-.dashboard-theme [data-layout="flat"] .flat-selected.flat-past-open {
-  box-shadow: inset 3px 0 0 var(--color-primary), inset 0 2px 0 var(--color-danger);
-}
-
-/* Calendar day hover: the picked day and weekend columns already sit on a tint, so they darken it. */
-.dashboard-theme [data-layout="flat"] .flat-cal-day.flat-cal-weekend:hover {
-  background: var(--color-neutral-100);
-}
-
-.dashboard-theme [data-layout="flat"] .flat-cal-day.flat-selected:hover {
-  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-primary-100));
-}
-
-/* Calendar keyboard focus: an inset outline survives the inset selection/past-open bars, the
-   neighbouring cells (no gap) and the clipped grid edge — the .interactive outer ring does not. */
-.dashboard-theme [data-layout="flat"] .flat-cal-day:focus-visible {
-  outline: 2px solid var(--color-primary-accessible);
-  outline-offset: -2px;
-  border-radius: 0;
-}
-
-.dashboard-theme [data-layout="flat"] .flat-cal-day:focus-visible:not(.flat-selected):not(.flat-past-open) {
-  box-shadow: none;
-}
-
-/* Early Job note in the Claim section: an amber band (tint + amber top/bottom rule), not a framed box. */
-.dashboard-theme [data-layout="flat"] .flat-early-note {
-  border-width: 1px 0;
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--status-warning-fg) 25%, transparent);
-  border-radius: 0;
-  background: var(--status-warning-bg);
-}
-
 @media (min-width: 40rem) {
   .dashboard-theme [data-layout="flat"] .signature-page-header,
   .dashboard-theme [data-layout="flat"] .flat-band,
+  .dashboard-theme [data-layout="flat"] .flat-gutter,
   .dashboard-theme [data-layout="flat"] .flat-toolbar,
   .dashboard-theme [data-layout="flat"] .flat-section,
-  .dashboard-theme [data-layout="flat"] .cc-lane-head,
-  .dashboard-theme [data-layout="flat"] .cc-lane-empty,
   .dashboard-theme [data-layout="flat"] .record-section-head,
   .dashboard-theme [data-layout="flat"] .record-section > :not(.record-section-head) {
-    padding-inline: 1rem;
-  }
-
-  .dashboard-theme [data-layout="flat"] .cc-workspace[data-view="table"] > .flat-toolbar {
     padding-inline: 1rem;
   }
 
@@ -366,34 +257,131 @@
   .dashboard-theme [data-layout="flat"] .flat-cols > :first-child {
     border-left: 0;
   }
+}
 
-  /* Job detail stays stacked until 80rem: the workshop rows and the readings table need the full width. */
-  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail {
-    grid-template-columns: 1fr;
+/* Generic page pieces. Declared after the box-to-rule list above so, at equal weight, they win. */
+
+/* Stat strip: numbers in one strip, cells split by shared 1px rules. */
+.dashboard-theme [data-layout="flat"] .signature-stats {
+  gap: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat {
+  border: 0;
+  border-radius: 0;
+  border-right: 1px solid var(--color-warm-border);
+}
+
+.dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat:last-child {
+  border-right: 0;
+}
+
+/* Cell labels sit on the page gutter (12px, 16px from sm) like the bands, and the gold dash follows. */
+.dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat {
+  padding-inline: 0.75rem;
+}
+
+.dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat:first-child::before {
+  left: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat {
+    padding-inline: 1rem;
   }
 
-  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > * {
-    border-left: 0;
-    border-top: 1px solid var(--color-warm-border);
-  }
-
-  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > :first-child {
-    border-top: 0;
+  .dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat:first-child::before {
+    left: 1rem;
   }
 }
 
-@media (min-width: 80rem) {
-  /* Job detail: Job details (3fr) beside Vehicle and notes + Claim (2fr), split by one rule. */
-  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+/* Pressed filter: the inset bar replaces the ring; the outline sits inside so the bar never hides it. */
+.dashboard-theme [data-layout="flat"] .signature-stat[aria-pressed="true"] {
+  box-shadow: inset 3px 0 0 var(--color-primary);
+  background: var(--color-primary-100);
+}
+
+.dashboard-theme [data-layout="flat"] .signature-stat:focus-visible {
+  outline: 2px solid var(--color-primary-accessible);
+  outline-offset: -2px;
+}
+
+/* Tabs: an underline row, not a pill track. Focus outline unchanged. */
+.dashboard-theme [data-layout="flat"] .flat-tab-track {
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  gap: 0.25rem;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-tab {
+  border-radius: 0;
+  box-shadow: none;
+  border-bottom: 2px solid transparent;
+}
+
+/* Active cue: tabs use aria-selected, the view toggle aria-pressed, the More trigger aria-current. */
+.dashboard-theme [data-layout="flat"] .flat-tab:is([aria-selected="true"], [aria-pressed="true"], [aria-current="true"]) {
+  border-bottom-color: var(--color-primary);
+  background: transparent;
+}
+
+/* The ring from .interactive is a box-shadow the reset above removes; draw an inset outline instead. */
+.dashboard-theme [data-layout="flat"] .flat-tab:focus-visible {
+  outline: 2px solid var(--color-primary-accessible);
+  outline-offset: -2px;
+}
+
+/* Table frames, empty states, skeleton blocks: no box. */
+.dashboard-theme [data-layout="flat"] .flat-table-frame {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dashboard-theme [data-layout="flat"] .flat-table-error {
+  border: 0;
+  border-radius: 0;
+}
+
+.dashboard-theme [data-layout="flat"] .empty-state {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* A skeleton card keeps the bottom rule its loaded .card gets, so loading and loaded match. */
+.dashboard-theme [data-layout="flat"] .skeleton-card {
+  border: 0;
+  border-bottom: 1px solid var(--color-warm-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dashboard-theme [data-layout="flat"] .skeleton-block {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Below sm the strip is two columns (globals gives each cell a bottom rule); rules sit between cells and rows. */
+@media (max-width: 639px) {
+  .dashboard-theme [data-layout="flat"] .signature-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 0;
   }
 
-  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > * {
-    border-top: 0;
-    border-left: 1px solid var(--color-warm-border);
+  .dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat {
+    border-bottom: 1px solid var(--color-warm-border);
   }
 
-  .dashboard-theme [data-layout="flat"] .flat-cols.flat-cols-detail > :first-child {
-    border-left: 0;
+  .dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .dashboard-theme [data-layout="flat"] .signature-stats > .signature-stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    border-right: 0;
   }
 }

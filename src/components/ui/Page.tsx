@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
  * from page to page.
  *
  * `layout="flat"` opts into the flat sheet (edge-to-edge, sections split by
- * 1px rules); styling lives in `flat-layout.css`, keyed on `data-layout`.
+ * 1px rules); styling lives in `src/app/flat/*.css`, keyed on `data-layout`.
  */
 export default function Page({ children, className, layout }: { children: ReactNode; className?: string; layout?: 'flat' }) {
   if (layout === 'flat') {

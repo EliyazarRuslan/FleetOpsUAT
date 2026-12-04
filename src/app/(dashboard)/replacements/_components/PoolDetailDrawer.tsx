@@ -26,7 +26,7 @@ export default function PoolDetailDrawer({ vehicles, row }: { vehicles: readonly
     >
       {v && (
         <>
-          <div className="border-b border-neutral-100 px-6 py-4">
+          <div className="border-b border-[var(--color-warm-border)] px-4 py-4 sm:px-6">
             <CaseHeader
               eyebrow="Replacement pool"
               plate={v.vehicle}

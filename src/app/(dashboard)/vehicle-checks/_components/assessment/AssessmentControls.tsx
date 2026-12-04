@@ -18,6 +18,7 @@ interface ControlsProps {
   readOnly: boolean;
 }
 
+// flat-allow: option chips keep their frame
 const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 const TABLES: readonly { id: PriceTable; label: string }[] = [{ id: 'ASIAN', label: 'Asian' }, { id: 'CONTINENTAL', label: 'Continental' }];
 

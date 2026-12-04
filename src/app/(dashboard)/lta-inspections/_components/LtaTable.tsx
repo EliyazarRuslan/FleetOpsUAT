@@ -34,7 +34,7 @@ interface LtaTableProps {
  */
 export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave, onOpenDocs }: LtaTableProps) {
   return (
-    <div className="card overflow-hidden p-0">
+    <div className="overflow-hidden">
       {/* crm-list-table paints the gold list-page thead band (globals.css) */}
       <div className="crm-list-table overflow-x-auto">
         <table className="w-full border-collapse text-sm">
@@ -150,6 +150,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
               }
             }}
             className={cn(
+              // flat-allow: inline remarks input
               'h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs text-ink',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
             )}

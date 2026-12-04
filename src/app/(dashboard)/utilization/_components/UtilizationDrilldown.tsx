@@ -78,20 +78,22 @@ function AdjustmentsTable({ adjustments }: { adjustments: UtilizationVehicle[] }
   // Decide columns on the whole list so they don't jump while searching.
   const columns = visibleColumns(ADJUSTMENT_COLUMNS, adjustments);
   return (
-    <div className="space-y-3">
-      <SearchInput
-        value={search.input}
-        onChange={(e) => search.onChange(e.target.value)}
-        onClear={search.clear}
-        placeholder="Search plate, subgroup or covered vehicle"
-        aria-label="Search FleetOps adjustments"
-        className="max-w-sm"
-      />
+    <div>
+      <div className="flat-band">
+        <SearchInput
+          value={search.input}
+          onChange={(e) => search.onChange(e.target.value)}
+          onClear={search.clear}
+          placeholder="Search plate, subgroup or covered vehicle"
+          aria-label="Search FleetOps adjustments"
+          className="max-w-sm"
+        />
+      </div>
       {rows.length === 0 ? (
-        <SearchNoMatches noun="vehicles" query={search.input} onClear={search.clear} />
+        <div className="flat-gutter py-3"><SearchNoMatches noun="vehicles" query={search.input} onClear={search.clear} /></div>
       ) : (
-        <div className="max-h-[70dvh] overflow-auto rounded-lg border border-neutral-100">
-          <table className="w-full text-sm">
+        <div className="max-h-[70dvh] overflow-auto">
+          <table className="flat-tinted-table w-full text-sm">
             <thead className="border-b border-[var(--color-warm-border)]">
               <tr>
                 {columns.map((c) => <SortHeader key={c.key} col={c} sort={sort} onSort={onSort} />)}
@@ -107,7 +109,9 @@ function AdjustmentsTable({ adjustments }: { adjustments: UtilizationVehicle[] }
           </table>
         </div>
       )}
-      <Pagination page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} total={paged.total} pageSize={paged.pageSize} noun="vehicle" />
+      <div className="flat-gutter">
+        <Pagination page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} total={paged.total} pageSize={paged.pageSize} noun="vehicle" />
+      </div>
     </div>
   );
 }
@@ -117,9 +121,10 @@ export function AdjustmentsPanel({ adjustments }: { adjustments: UtilizationVehi
     <Panel
       title={`FleetOps adjustments (${fmtInt(adjustments.length)})`}
       sub="Vehicles MX reports as not hired but FleetOps has out with a customer: the exact uplift, plate by plate."
+      bleed
     >
       {adjustments.length === 0 ? (
-        <EmptyState compact bare title="No replacement or short-term vehicles out right now" />
+        <div className="flat-gutter"><EmptyState compact bare title="No replacement or short-term vehicles out right now" /></div>
       ) : (
         <AdjustmentsTable adjustments={adjustments} />
       )}

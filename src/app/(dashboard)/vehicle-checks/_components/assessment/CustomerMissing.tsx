@@ -21,7 +21,7 @@ export default function CustomerMissing({ view, draft, dispatch, readOnly }: Cus
   return (
     <section
       aria-label="Customer missing"
-      className="flex flex-col gap-3 rounded-lg bg-[var(--status-warning-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]"
+      className="chip-warning border-x-0! border-t-0! my-3 flex flex-col gap-3 px-4 py-3 text-sm"
     >
       <p>
         <span className="font-semibold">No customer is linked to this agreement. </span>

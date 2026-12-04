@@ -26,13 +26,19 @@ export interface TrendResponse {
   error?: string;
 }
 
-/** Section shell: standard section heading + optional one-line caption. */
-export function Panel({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+/**
+ * Flat section: heading + optional caption on the gutter, then the body. A
+ * `bleed` body (a table with its own tinted header row) runs edge to edge;
+ * any other body sits on the gutter.
+ */
+export function Panel({ title, sub, bleed = false, children }: { title: string; sub?: string; bleed?: boolean; children: React.ReactNode }) {
   return (
-    <section className="card p-5">
-      <h2 className="section-title">{title}</h2>
-      {sub && <p className="mt-0.5 text-sm text-neutral-500">{sub}</p>}
-      <div className="mt-4">{children}</div>
+    <section className="flat-section utilization-panel">
+      <div className="flat-gutter">
+        <h2 className="section-title">{title}</h2>
+        {sub && <p className="mt-0.5 text-sm text-neutral-500">{sub}</p>}
+      </div>
+      <div className={bleed ? 'mt-3' : 'flat-gutter mt-3'}>{children}</div>
     </section>
   );
 }
@@ -51,7 +57,7 @@ export function FilterRow({
   onRefresh: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flat-toolbar flex flex-wrap items-center gap-3">
       {showProductTabs(products) && (
         <Tabs items={productTabItems(products)} value={product} onChange={onProduct} ariaLabel="Product" className="min-w-0 flex-1" />
       )}
@@ -109,9 +115,9 @@ function RateCells({ g, uplift }: { g: UtilizationGroup; uplift: string }) {
 
 export function RatesTable({ groups, totals, product }: { groups: UtilizationGroup[]; totals: UtilizationGroup; product: string }) {
   return (
-    <Panel title="Utilization by subgroup" sub="Combined = MX hired or FleetOps replacement out, per vehicle.">
+    <Panel title="Utilization by subgroup" sub="Combined = MX hired or FleetOps replacement out, per vehicle." bleed>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="flat-tinted-table w-full text-sm">
           <thead className="border-b border-[var(--color-warm-border)]">
             <tr>
               <th scope="col" className={TH}>Subgroup</th>

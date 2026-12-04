@@ -151,7 +151,7 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,var(--color-surface-raised))] px-6 py-10 text-center"
+      className="flat-table-error flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,var(--color-surface-raised))] px-6 py-10 text-center"
     >
       <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]">
         <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -287,7 +287,7 @@ export default function ResponsiveTable<T>({
             readers don't announce the placeholder rows as real data. */}
         <div
           className={cn(
-            'hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
+            'flat-table-frame hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
             variantClass,
           )}
         >
@@ -345,7 +345,7 @@ export default function ResponsiveTable<T>({
   return (
     <div className={cn('w-full', className)}>
       {/* ── Mobile (<md): card stack ── */}
-      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-surface-raised md:hidden">
+      <div className="flat-table-frame divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-surface-raised md:hidden">
         {data.map((row) => {
           const key = rowKey(row);
           const isExpanded = expandable && expandedKey === key;
@@ -402,7 +402,7 @@ export default function ResponsiveTable<T>({
       {/* ── md+: single table; per-cell visibility drops `hideOnMd` cols at md ── */}
       <div
         className={cn(
-          'hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
+          'flat-table-frame hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
           variantClass,
         )}
       >

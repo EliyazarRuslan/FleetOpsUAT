@@ -32,8 +32,8 @@ export function FleetHealthBand({
 }) {
   const router = useRouter();
   return (
-    <section className="space-y-3" aria-labelledby="fleet-health-heading">
-      <h2 id="fleet-health-heading" className="section-title">Fleet health</h2>
+    <section aria-labelledby="fleet-health-heading">
+      <h2 id="fleet-health-heading" className="flat-gutter section-title pb-2 pt-3">Fleet health</h2>
       <StatStrip
         hideWhenAllZero={false}
         items={[
@@ -53,9 +53,9 @@ function plateOf(r: WorkItem) {
 /* ── Action required worklists ── */
 export function WorklistsSection({ kpis, wl }: { kpis: Kpis; wl: DashboardData['worklists'] }) {
   return (
-    <section className="space-y-3">
+    <section className="fleet-dash-section">
       <SectionTitle title="Action required" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="fleet-split fleet-split-4">
         <WorklistCard
           title="Servicing overdue"
           accent="red"
@@ -119,7 +119,7 @@ function ComplianceBars({ kpis }: { kpis: Kpis }) {
   ];
   const hasData = bars.some((b) => b.levels.some((l) => l.value > 0));
   return (
-    <div className="space-y-4 rounded-xl border border-neutral-200 bg-surface-raised p-4">
+    <div className="space-y-4 p-3 sm:p-4">
       <h3 className="text-sm font-semibold text-ink">Compliance</h3>
       {hasData
         ? bars.map((b) => <AlertBar key={b.label} label={b.label} levels={b.levels} />)
@@ -131,11 +131,10 @@ function ComplianceBars({ kpis }: { kpis: Kpis }) {
 /* ── CCE workload + compliance bars ── */
 export function AccountabilitySection({ kpis, cceWorkload }: { kpis: Kpis; cceWorkload: DashboardData['charts']['cceWorkload'] }) {
   return (
-    <section className="space-y-3">
+    <section className="fleet-dash-section">
       <SectionTitle title="CCE workload and compliance" />
-      {/* items-start: each card sizes to its own content — no stretched blank area. */}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-neutral-200 bg-surface-raised p-4">
+      <div className="flat-cols flat-cols-2">
+        <div className="p-3 sm:p-4">
           <h3 className="mb-3 text-sm font-semibold text-ink">Vehicles per CCE <span className="font-normal text-neutral-500">· ranked by overdue burden</span></h3>
           <CceWorkload rows={cceWorkload} />
         </div>
@@ -149,7 +148,7 @@ export function AccountabilitySection({ kpis, cceWorkload }: { kpis: Kpis; cceWo
 export function AccidentSummarySection({ accidents }: { accidents: Kpis['accidents'] }) {
   const n = accidents.active;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-neutral-200 bg-surface-raised px-4 py-3 text-sm text-neutral-700">
+    <p className="flat-section flex flex-wrap items-center gap-x-2 text-sm text-neutral-700">
       <span>
         <span className="font-semibold tabular-nums text-ink">{n.toLocaleString('en-SG')}</span> active {n === 1 ? 'accident' : 'accidents'}
         {accidents.longStay > 0 && <span className="text-neutral-500"> · {accidents.longStay} over 30 days in workshop</span>}

@@ -38,7 +38,7 @@ function usePersistedView() {
 /** Placeholder shown while a tab switch is in flight, so the old tab never sits there looking current. */
 function TabSwitching() {
   return (
-    <div className="card overflow-hidden" aria-live="polite">
+    <div className="overflow-hidden border-b border-[var(--color-warm-border)]" aria-live="polite">
       <p className="sr-only">Loading tab…</p>
       <LoadingSkeleton />
     </div>
@@ -74,10 +74,10 @@ function CombinedPageInner() {
   const searchControl = <UniversalVehicleSearch value={search} onChange={setSearch} currentTab={tab} onJump={handleTabChange} />;
 
   return (
-    <Page>
+    <Page layout="flat">
       <PageHeader title="Replacements" description="Replacement pool, availability registers and the standby list" />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flat-band replacements-tabs-band flex flex-wrap items-center gap-3">
         <Tabs items={COMBINED_TABS} value={tab} onChange={handleTabChange} ariaLabel="Replacements sections" className="flex-1" />
         {showToggle && <ViewToggle view={view} onChange={setView} />}
       </div>

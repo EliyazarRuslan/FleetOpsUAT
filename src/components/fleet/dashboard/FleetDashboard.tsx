@@ -40,7 +40,7 @@ export default function FleetDashboard() {
   const { assigned, idle, utilPct } = fleetUtilization(d);
 
   return (
-    <div className="space-y-6">
+    <div>
       <FleetHealthBand
         totalVehicles={d.totalVehicles}
         assigned={assigned}

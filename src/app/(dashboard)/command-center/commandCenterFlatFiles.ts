@@ -9,10 +9,7 @@
  * directly above (see src/lib/flatLayout/boxGuard.ts). A whole file that must
  * stay boxed goes in CC_FLAT_EXCLUDED with the reason.
  */
-import { readdirSync } from 'node:fs';
-import { join, sep } from 'node:path';
-
-const ROOT = join(__dirname, '../../../..');
+import { listFlatFiles } from '@/lib/flatLayout/flatFiles';
 
 const SWEPT_DIRS = ['src/app/(dashboard)/command-center', 'src/components/command-center'];
 
@@ -22,12 +19,6 @@ const SWEPT_EXTRA = ['src/components/dashboard/SlaBreachBanner.tsx'];
 /** Files under the swept folders that stay boxed on purpose (none today). */
 export const CC_FLAT_EXCLUDED: readonly string[] = [];
 
-function tsxFiles(dir: string): string[] {
-  return readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' })
-    .filter((f) => f.endsWith('.tsx') && !/\.test\.tsx$/.test(f))
-    .map((f) => `${dir}/${f.split(sep).join('/')}`);
-}
-
-export const CC_FLAT_FILES: string[] = [...SWEPT_DIRS.flatMap(tsxFiles), ...SWEPT_EXTRA]
+export const CC_FLAT_FILES: string[] = [...listFlatFiles(SWEPT_DIRS, [...CC_FLAT_EXCLUDED]), ...SWEPT_EXTRA]
   .filter((f) => !CC_FLAT_EXCLUDED.includes(f))
   .sort();

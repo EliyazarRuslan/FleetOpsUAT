@@ -26,5 +26,5 @@ export default function PageSkeleton({ label, children }: PageSkeletonProps) {
 
 /** A single card-shaped shimmer block; pass the height via `className`. */
 export function SkeletonBlock({ className }: { className: string }) {
-  return <div className={`animate-pulse rounded-2xl bg-surface-raised border border-[var(--color-warm-border)] ${className}`} />;
+  return <div className={`skeleton-block animate-pulse rounded-2xl bg-surface-raised border border-[var(--color-warm-border)] ${className}`} />;
 }

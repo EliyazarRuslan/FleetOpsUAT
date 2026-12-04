@@ -39,6 +39,7 @@ interface DataTableToolbarProps {
 }
 
 const COLUMNS_BUTTON =
+  // flat-allow: button
   'interactive inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 /** Shared toolbar of every Fleet data tab: search · filters · count · columns · export · actions. */
@@ -48,7 +49,7 @@ export default function DataTableToolbar({ search, filters, count, saving, expor
   const hiddenCount = columns?.hidden.size ?? 0;
   return (
     <>
-      <div className="border-b border-neutral-100 px-4 py-2">
+      <div className="flat-toolbar">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput
             aria-label={search.label}
@@ -56,7 +57,7 @@ export default function DataTableToolbar({ search, filters, count, saving, expor
             value={search.value}
             onChange={(e) => search.onChange(e.target.value)}
             onClear={search.onClear}
-            className="sm:max-w-xs sm:flex-1"
+            className="sm:min-w-44 sm:max-w-xs sm:flex-1"
           />
           {filters}
           <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500 sm:ml-auto" aria-live="polite">

@@ -118,6 +118,7 @@ function RosterTodayDialog({
 function RosterTodayBody({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
   if (isError) {
     return (
+      // flat-allow: roster load error note, CC look unchanged
       <p className="rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
         Could not load today&apos;s roster.
       </p>

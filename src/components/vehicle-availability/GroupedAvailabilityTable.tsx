@@ -303,7 +303,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
 
   return (
     <div>
-      <div className="flex items-center justify-end gap-2 border-b border-neutral-100 px-3 py-2">
+      <div className="flat-band flex items-center justify-end gap-2">
         {onSave && <CreateCategoryButton scope={scope} />}
         <CollapseAllButton
           allCollapsed={allCollapsed}

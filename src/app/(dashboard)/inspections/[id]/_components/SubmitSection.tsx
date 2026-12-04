@@ -45,8 +45,8 @@ export default function SubmitSection({
 
   if (!isEditable) {
     return (
-      <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-ink">Inspection submitted</h2>
+      <section className="flat-section">
+        <h2 className="section-title mb-3">Inspection submitted</h2>
         <p className="text-sm font-medium text-neutral-500">
           This inspection has been submitted and is no longer editable.
           Current status:{' '}
@@ -57,15 +57,15 @@ export default function SubmitSection({
   }
 
   return (
-    <section className="card p-5">
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold text-ink">Submit inspection</h2>
+    <section className="flat-section">
+      <div className="mb-3">
+        <h2 className="section-title">Submit inspection</h2>
         <p className="mt-0.5 text-xs text-neutral-500">Review completion status before submitting</p>
       </div>
       <div className="space-y-4">
-        <div className="space-y-2">
+        <div>
           {completionItems.map((item) => (
-            <div key={item.label} className="flex items-center justify-between py-2 border-b border-neutral-100 last:border-0">
+            <div key={item.label} className="flex items-center justify-between py-2 border-b border-[var(--color-warm-border)] last:border-0">
               <span className="text-sm font-medium text-neutral-700">{item.label}</span>
               <div className="flex items-center gap-2">
                 <span className={`text-sm font-semibold ${item.ok ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-warning-fg)]'}`}>
@@ -86,13 +86,13 @@ export default function SubmitSection({
         </div>
 
         {!canSubmit && (
-          <div className="p-3 bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] rounded-lg text-sm font-medium text-[var(--status-warning-fg)]">
+          <div className="chip-warning border-x-0! border-t-0! p-3 text-sm font-medium">
             Please record the mileage reading before submitting.
           </div>
         )}
 
         {submitError && (
-          <div className="p-3 bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-lg text-sm font-medium text-[var(--status-danger-fg)]">
+          <div className="chip-danger border-x-0! border-t-0! p-3 text-sm font-medium">
             {submitError}
           </div>
         )}

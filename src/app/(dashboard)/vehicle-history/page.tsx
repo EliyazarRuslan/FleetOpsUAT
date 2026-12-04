@@ -39,7 +39,7 @@ export default function VehicleHistoryPage() {
 
   if (permissions.loaded && !permissions.canView) {
     return (
-      <Page>
+      <Page layout="flat">
         <PageHeader title="Vehicle History" />
         <EmptyState
           tone="error"
@@ -51,7 +51,7 @@ export default function VehicleHistoryPage() {
   }
 
   return (
-    <Page>
+    <Page layout="flat">
       <PageHeader title="Vehicle History" description="Search a vehicle to view its operational history." />
       <SearchHero onSelect={selectVehicle} vehicle={vehicle} />
       {vehicle ? (
@@ -61,11 +61,12 @@ export default function VehicleHistoryPage() {
       ) : (
         <>
           <RecentSearches onSelect={selectVehicle} />
-          <section aria-labelledby="recent-movements" className="card overflow-hidden p-0">
-            <h2 id="recent-movements" className="section-title px-4 pt-4">Recent vehicle movements</h2>
-            <p className="px-4 pb-2 text-sm text-neutral-500">Select a vehicle to open its full history.</p>
-            <VehicleMovementHistoryTab onSelectVehicle={selectVehicle} />
+          <section aria-labelledby="recent-movements" className="flat-section">
+            <h2 id="recent-movements" className="section-title">Recent vehicle movements</h2>
+            <p className="text-sm text-neutral-500">Select a vehicle to open its full history.</p>
           </section>
+          {/* A sibling of the heading section, not inside it: its toolbar band and table own the gutter. */}
+          <VehicleMovementHistoryTab onSelectVehicle={selectVehicle} />
         </>
       )}
     </Page>

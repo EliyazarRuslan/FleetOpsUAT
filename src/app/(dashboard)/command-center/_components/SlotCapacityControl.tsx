@@ -179,6 +179,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
           {/* Capacity is one number per lane, not per date — say so before Save. */}
           <p
             role="note"
+            // flat-allow: one-line capacity note in a dialog, CC look unchanged
             className="mt-2 rounded-md bg-[var(--status-warning-bg)] px-2 py-1.5 text-xs font-semibold text-[var(--status-warning-fg)]"
           >
             Applies to every day — past, today and future boards all use this capacity.

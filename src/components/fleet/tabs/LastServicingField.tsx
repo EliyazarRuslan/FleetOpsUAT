@@ -45,7 +45,7 @@ export default function LastServicingField({ v }: { v: FleetVehicle }) {
         )}
       </dt>
       <dd className="min-w-0">
-      <div className="mt-0.5 min-h-8 w-full rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600 whitespace-pre-wrap break-words">{value || <MissingValue source={date || km || undefined} />}</div>
+      <div className="mt-1.5 min-h-8 w-full text-sm leading-[1.125rem] text-ink whitespace-pre-wrap break-words">{value || <MissingValue source={date || km || undefined} />}</div>
       {manual && (
         <p className="mt-1 text-xs leading-snug text-neutral-500" data-testid="last-servicing-provenance">
           Corrected by {s(v.lastServicingEditedBy) ? name(s(v.lastServicingEditedBy)) : 'unknown'}

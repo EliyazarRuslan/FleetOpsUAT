@@ -108,15 +108,21 @@ export default function VehicleHistoryView({ vehicleNumber }: VehicleHistoryView
   }
 
   return (
-    <div className="space-y-4">
+    <div>
       <VehicleHeaderCard
         vehicleNumber={vehicleNumber}
         summary={summary}
         loading={summaryQuery.isPending}
       />
 
-      {incomplete && <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--status-warning-fg)]"><p>Incomplete history — unavailable sources: {failedSources.map(type => TYPE_LABEL[type]).join(', ')}. Counts may be understated.</p><button type="button" onClick={() => { void summaryQuery.refetch(); void eventsQuery.refetch(); }} className="interactive min-h-11 rounded-md px-3 font-semibold">Retry sources</button></div>}
-      <div className="card flex flex-wrap items-end gap-x-6 gap-y-3 p-4">
+      {incomplete && (
+        <div role="alert" className="flat-band chip-warning flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p>Incomplete history — unavailable sources: {failedSources.map(type => TYPE_LABEL[type]).join(', ')}. Counts may be understated.</p>
+          {/* flat-allow: retry button */}
+          <button type="button" onClick={() => { void summaryQuery.refetch(); void eventsQuery.refetch(); }} className="interactive min-h-11 rounded-md px-3 font-semibold">Retry sources</button>
+        </div>
+      )}
+      <div className="flat-toolbar flex flex-wrap items-end gap-x-6 gap-y-3">
       <TypeFilterBand
         counts={summary?.counts}
         failedSources={summary?.failedSources}
@@ -129,7 +135,7 @@ export default function VehicleHistoryView({ vehicleNumber }: VehicleHistoryView
       </div>
 
       {downloadError && (
-        <p role="alert" className="rounded-md border border-[var(--color-danger)] bg-surface-raised px-4 py-3 text-sm text-[var(--status-danger-fg)]">
+        <p role="alert" className="flat-band chip-danger text-sm">
           {downloadError}
         </p>
       )}

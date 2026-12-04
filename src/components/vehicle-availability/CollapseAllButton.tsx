@@ -18,6 +18,7 @@ export default function CollapseAllButton({
       type="button"
       onClick={allCollapsed ? onExpandAll : onCollapseAll}
       title="Collapse or expand every group — remembered for your login"
+      // flat-allow: button — toolbar action
       className="interactive inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
     >
       <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>

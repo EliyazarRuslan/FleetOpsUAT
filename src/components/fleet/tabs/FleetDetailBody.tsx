@@ -51,8 +51,8 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
         {/* Sections — one column so the panel never scrolls sideways. Shared
             record pieces: label above value, a confirmed "#N/A" reads as
             missing, dates as "2 Nov 2026"; editors and gates unchanged. */}
-        <div className="space-y-4">
-          <RecordSection title="Operations">
+        <div>
+          <RecordSection flat title="Operations">
             <RecordFieldGrid>
               <EditField {...p} label="Workshop" field="workshop" />
               <EditField {...p} label="Accident To" field="accidentTo" gated={false} />
@@ -61,7 +61,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             </RecordFieldGrid>
           </RecordSection>
 
-          <RecordSection title="Servicing" bodyClassName="space-y-3">
+          <RecordSection flat title="Servicing" bodyClassName="space-y-3">
             <RecordFieldGrid cols={3}>
               <InfoField label="Interval" value={s(v.servicingIntervalMonths) ? `${s(v.servicingIntervalMonths)} mo / ${s(v.servicingIntervalKm)} km` : ''} />
               <LastServicingField v={v} />
@@ -78,7 +78,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             </RecordFieldGrid>
           </RecordSection>
 
-          <RecordSection title="Inspections & Compliance">
+          <RecordSection flat title="Inspections & Compliance">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
               <EditDate label="LTA Open" value={s(v.ltaOpenDate)} rowId={v.id} field="ltaOpenDate" onSave={handleSave} />
               <EditDate label="LTA Due" value={s(v.ltaDueDate)} rowId={v.id} field="ltaDueDate" onSave={handleSave} />
@@ -95,7 +95,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             </RecordFieldGrid>
           </RecordSection>
 
-          <RecordSection title="Registration & Contract">
+          <RecordSection flat title="Registration & Contract">
             <RecordFieldGrid cols={3}>
               <InfoField label="Reg Date" value={v.regDate} kind="date" />
               <InfoField label="Type" value={v.typeOfVehicle} />
@@ -112,7 +112,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
 
           <FleetKeysSection v={v} onSave={handleSave} canEdit={canEdit} />
 
-          <RecordSection title="Remarks">
+          <RecordSection flat title="Remarks">
             <RecordFieldGrid>
               <AreaField {...p} label="Warranty" field="warrantyRemarks" span="full" />
               <AreaField {...p} label="Internal Remarks" field="remarks1" />

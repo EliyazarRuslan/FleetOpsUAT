@@ -36,7 +36,7 @@ export default function InspectionLoadState({ status, error, onRetry, emptyRecor
   if (status === 'loading') {
     return (
       <output
-        className="card mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-6 py-10 text-center"
+        className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-6 py-10 text-center"
         aria-label="Loading inspection"
       >
         <div className="flex size-12 items-center justify-center rounded-full bg-neutral-100">

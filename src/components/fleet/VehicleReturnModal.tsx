@@ -46,6 +46,7 @@ export default function VehicleReturnModal({
           type="date"
           value={returnDate}
           onChange={(e) => setReturnDate(e.target.value)}
+          // flat-allow: input
           className="mt-1 block w-full rounded-md border border-neutral-200 px-3 py-2 text-sm focus:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
         />
       </label>

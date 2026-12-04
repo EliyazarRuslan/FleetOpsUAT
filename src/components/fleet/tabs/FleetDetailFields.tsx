@@ -17,9 +17,9 @@ interface EditFieldProps {
   span?: 'full';
 }
 
-/** Read-only fc_fleet_listing cell: grey box, "#N/A" reads as missing, hidden when empty (as before). */
+/** Read-only fc_fleet_listing cell: plain value, "#N/A" reads as missing, hidden when empty (as before). */
 export function InfoField({ label, value, kind }: { label: string; value: unknown; kind?: 'date' }) {
-  return <RecordField label={label} value={value} kind={kind} readOnlyBox hideWhenMissing missingTokens={FLEET_MISSING_TOKENS} />;
+  return <RecordField label={label} value={value} kind={kind} hideWhenMissing missingTokens={FLEET_MISSING_TOKENS} />;
 }
 
 /** Label above a single-line inline editor. */

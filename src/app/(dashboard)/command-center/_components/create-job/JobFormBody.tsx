@@ -18,6 +18,7 @@ interface JobFormBodyProps {
 export default function JobFormBody({ fleetInfo, plate, error, children, layout }: JobFormBodyProps) {
   const flat = layout === 'flat';
   const alert = error && (
+    // flat-allow: form error note, CC look unchanged
     <p role="alert" className={`${flat ? 'mt-4 ' : ''}rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]`}>{error}</p>
   );
   return (
