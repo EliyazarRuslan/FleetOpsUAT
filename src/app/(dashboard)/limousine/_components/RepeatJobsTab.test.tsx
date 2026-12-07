@@ -56,7 +56,7 @@ describe('RepeatJobsTab', () => {
     vi.setSystemTime(new Date(2026, 10, 20, 10));
     renderTab([job('a', '7P0AAH', 'ACME')]);
     fireEvent.click(screen.getByRole('button', { name: 'Repeat job #7P0AAH' }));
-    const day = (d: number) => screen.getByRole('button', { name: `${d} Nov 2026` });
+    const day = (d: number) => screen.getByRole('button', { name: `${d}-11-2026` });
 
     fireEvent.pointerDown(day(23), { button: 0 });
     fireEvent.pointerEnter(day(24));

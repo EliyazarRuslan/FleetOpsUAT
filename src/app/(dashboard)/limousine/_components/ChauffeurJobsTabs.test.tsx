@@ -25,7 +25,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', fetchMock);
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
@@ -69,6 +69,9 @@ describe('Chauffeur jobs — In-House / Farm-Out', () => {
   });
 
   it('lists a Farm-Out job as Farm-Out Assigned', async () => {
+    // Before the job ends (2 Dec 2026, 1700 SGT) — later it reads Completed.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
     wrap(<ChauffeurJobsTab view="existing" onEdit={() => undefined} />);
     expect(await screen.findByText('Farm-Out Assigned')).toBeTruthy();
   });

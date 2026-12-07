@@ -258,7 +258,7 @@ describe('chauffeur-only pricing', () => {
     expect(r.ok && r.lines).toEqual([{
       chargeType: 'CHAUFFEUR',
       cents: 8 * 8000 + 10000,
-      description: 'Weekend / Public holiday: 8 hrs × S$80/hr = S$640\n10 Oct 2026 0900hrs – 1700hrs (8 hrs)\n\nEntering Malaysia: S$100',
+      description: 'Weekend / Public holiday: 8 hrs × S$80/hr = S$640\n10-10-2026 0900hrs – 1700hrs (8 hrs)\n\nEntering Malaysia: S$100',
     }]);
     expect(calculateChauffeurFare(job, rates, none, { enteringMalaysiaCents: null }))
       .toEqual({ ok: false, error: 'No "Chauffeur Entering Malaysia" charge in General rates → Additional charges.' });
