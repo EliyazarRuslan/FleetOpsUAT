@@ -19,9 +19,9 @@ describe('dropoff time (Disposal)', () => {
   it('shows a multi-day Disposal as a date range on the card and in the time range', () => {
     const card = formatJobCard({ vehicleType: 'V-Class', serviceType: 'DISPOSAL', pickupDate: '2026-09-26', pickupTime: '22:00', dropoffDate: '2026-09-27', dropoffTime: '02:00',
       pickups: [{ locationType: 'NON_AIRPORT', detail: 'A' }], dropoffs: [{ locationType: 'NON_AIRPORT', detail: 'B' }], jobCode: '26092601' }).split('\n');
-    expect(card.slice(1, 3)).toEqual(['Date: 26 Sep 2026 – 27 Sep 2026', 'Time: 2200hrs – 0200hrs']);
-    expect(formatTimeRange('22:00', '02:00', { pickupDate: '2026-09-26', dropoffDate: '2026-09-27' })).toBe('2200hrs – 27 Sep 2026 0200hrs');
-    expect(formatTimeRange('09:00', '13:00', { pickupDate: '2026-10-19', dropoffDate: '2026-10-20', withStartDate: true })).toBe('19 Oct 2026 0900hrs – 20 Oct 2026 1300hrs');
+    expect(card.slice(1, 3)).toEqual(['Date: 26-09-2026 – 27-09-2026', 'Time: 2200hrs – 0200hrs']);
+    expect(formatTimeRange('22:00', '02:00', { pickupDate: '2026-09-26', dropoffDate: '2026-09-27' })).toBe('2200hrs – 27-09-2026 0200hrs');
+    expect(formatTimeRange('09:00', '13:00', { pickupDate: '2026-10-19', dropoffDate: '2026-10-20', withStartDate: true })).toBe('19-10-2026 0900hrs – 20-10-2026 1300hrs');
     // Same day: no dates either way.
     expect(formatTimeRange('09:00', '18:00', { pickupDate: '2026-10-19', dropoffDate: '2026-10-19', withStartDate: true })).toBe('0900hrs – 1800hrs');
     expect(minutesBetween('2026-09-26', '22:00', '2026-09-27', '02:00')).toBe(240);
@@ -47,7 +47,7 @@ describe('Transfer dropoff time', () => {
     expect(transferDropoffDate('2026-10-14', '22:00', '02:00')).toBe('2026-10-15');
     expect(transferDropoffDate('2026-10-14', '09:00', '12:00')).toBe('2026-10-14');
     expect(transferDropoffDate('2026-10-14', '09:00', '09:00')).toBe('2026-10-15');
-    expect(formatTimeRange('22:00', '02:00', { pickupDate: '2026-10-14', dropoffDate: '2026-10-15' })).toBe('2200hrs – 15 Oct 2026 0200hrs');
+    expect(formatTimeRange('22:00', '02:00', { pickupDate: '2026-10-14', dropoffDate: '2026-10-15' })).toBe('2200hrs – 15-10-2026 0200hrs');
   });
   it('takes a Transfer with no DO time as 1 hour; an entered DO time wins', () => {
     expect(effectiveDropoffTime('TRANSFER', '09:15', null)).toBe('10:15');
@@ -245,7 +245,7 @@ describe('job card', () => {
       dropoffs: [{ locationType: 'NON_AIRPORT', detail: '10 Bayfront Ave' }],
       guestName: 'Jane Tan', guestPhone: '+6591234567', jobCode: '30092601',
     });
-    expect(card).toBe(['Alphard Transfer', 'Date: 30 Sep 2026', 'Time: 1405hrs', '', 'PU: SIN T3 SQ321', 'DO: 10 Bayfront Ave', 'Guest: Jane Tan +6591234567', '', '#30092601'].join('\n'));
+    expect(card).toBe(['Alphard Transfer', 'Date: 30-09-2026', 'Time: 1405hrs', '', 'PU: SIN T3 SQ321', 'DO: 10 Bayfront Ave', 'Guest: Jane Tan +6591234567', '', '#30092601'].join('\n'));
   });
   it('prints job notes below the Guest line, keeping extra lines', () => {
     const card = formatJobCard({
@@ -266,7 +266,7 @@ describe('job card', () => {
       pickups: [{ locationType: 'NON_AIRPORT', detail: 'A' }, { locationType: 'NON_AIRPORT', detail: 'B' }],
       dropoffs: [{ locationType: 'AIRPORT', detail: 'SIN · T1 · TR12A' }], jobCode: '05012601',
     });
-    expect(card.split('\n')).toEqual(['Sedan Transfer', 'Date: 5 Jan 2026', 'Time: 0000hrs', '', 'PU1: A', 'PU2: B', 'DO: SIN T1 TR12A', '', '#05012601']);
+    expect(card.split('\n')).toEqual(['Sedan Transfer', 'Date: 05-01-2026', 'Time: 0000hrs', '', 'PU1: A', 'PU2: B', 'DO: SIN T1 TR12A', '', '#05012601']);
   });
   it('has no DO line on a Disposal (no dropoff location), even for an old job that stored one', () => {
     const card = formatJobCard({
@@ -275,7 +275,7 @@ describe('job card', () => {
       dropoffs: [{ locationType: 'NON_AIRPORT', detail: 'B' }], jobCode: 'L05012601',
     });
     expect(card).not.toContain('DO');
-    expect(card.split('\n')).toEqual(['Sedan Disposal', 'Date: 5 Jan 2026', 'Time: 0900hrs – 1800hrs', '', 'PU: A', '', '#L05012601']);
+    expect(card.split('\n')).toEqual(['Sedan Disposal', 'Date: 05-01-2026', 'Time: 0900hrs – 1800hrs', '', 'PU: A', '', '#L05012601']);
   });
 });
 

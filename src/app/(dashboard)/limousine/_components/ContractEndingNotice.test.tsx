@@ -16,7 +16,7 @@ describe('ContractEndingNotice', () => {
     const onView = mount([{ periodId: 'p1', accountId: 'a1', accountName: 'TEST-ACCOUNT-002', from: '2026-11-01', to: '2026-11-30', daysLeft: 5 }]);
     expect(await screen.findByRole('heading', { name: 'Master contract ending soon' })).toBeTruthy();
     const item = screen.getByText('TEST-ACCOUNT-002').closest('li')!;
-    expect(item.textContent).toContain('1 Nov 2026 – 30 Nov 2026');
+    expect(item.textContent).toContain('01-11-2026 – 30-11-2026');
     expect(item.textContent).toContain('5 days left');
     fireEvent.click(screen.getByRole('button', { name: 'View Master Contracts' }));
     expect(onView).toHaveBeenCalled();

@@ -52,7 +52,7 @@ describe('calculateFare', () => {
     expect(calculateFare(disposal({ ...stops, pickupTime: '12:00', dropoffTime: '13:36' }), eClass)).toMatchObject({ ok: true, totalCents: 3 * 9000 });
     const r = calculateFare(disposal({ pickupTime: '23:00', dropoffDate: '2026-09-27', dropoffTime: '03:00', pickups: [place('A'), place('B')], dropoffs: [place('C')] }), eClass);
     expect(r).toMatchObject({ ok: true, totalCents: 4 * 9000 + 2000 + 2500 });
-    expect(r.ok && r.lines[0].description).toBe('Disposal 2300hrs – 27 Sep 2026 0300hrs (4 hrs) → 4 hrs × S$90');
+    expect(r.ok && r.lines[0].description).toBe('Disposal 2300hrs – 27-09-2026 0300hrs (4 hrs) → 4 hrs × S$90');
   });
   it('a multi-day Disposal bills every hour', () => {
     expect(calculateFare(disposal({ pickupTime: '09:00', dropoffDate: '2026-09-27', dropoffTime: '10:30', pickups: [place()], dropoffs: [place()] }), eClass))
@@ -196,14 +196,14 @@ describe('chauffeur-only pricing', () => {
       cents: 72000 + 15125 + 66000,
       description: [
         'Weekday non-midnight: 16 hrs × S$45/hr = S$720',
-        '31 Dec 2026 0700hrs – 2300hrs (16 hrs)',
+        '31-12-2026 0700hrs – 2300hrs (16 hrs)',
         '',
         'Weekday midnight: 2 hrs 45 mins × S$55/hr = S$151.25',
-        '31 Dec 2026 0515hrs – 0700hrs (1 hr 45 mins)',
-        '31 Dec 2026 2300hrs – 1 Jan 2027 0000hrs (1 hr)',
+        '31-12-2026 0515hrs – 0700hrs (1 hr 45 mins)',
+        '31-12-2026 2300hrs – 01-01-2027 0000hrs (1 hr)',
         '',
         'Weekend / Public holiday: 8 hrs 15 mins × S$80/hr = S$660',
-        '1 Jan 2027 0000hrs – 0815hrs (8 hrs 15 mins)',
+        '01-01-2027 0000hrs – 0815hrs (8 hrs 15 mins)',
       ].join('\n'),
     }]);
     expect(r).toMatchObject({ totalCents: 153125 });
@@ -213,8 +213,8 @@ describe('chauffeur-only pricing', () => {
     const r = calculateChauffeurFare(ch({ pickupDate: '2026-10-07', pickupTime: '21:00', dropoffDate: '2026-10-08', dropoffTime: '01:00' }), rates, none);
     expect(r).toMatchObject({ ok: true, totalCents: 2 * 4500 + 6 * 5500 });
     expect(r.ok && r.lines[0].description.split('\n')).toEqual([
-      'Weekday non-midnight: 2 hrs × S$45/hr = S$90', '7 Oct 2026 2100hrs – 2300hrs (2 hrs)', '',
-      'Weekday midnight: 6 hrs × S$55/hr = S$330', '7 Oct 2026 2300hrs – 8 Oct 2026 0500hrs (6 hrs)',
+      'Weekday non-midnight: 2 hrs × S$45/hr = S$90', '07-10-2026 2100hrs – 2300hrs (2 hrs)', '',
+      'Weekday midnight: 6 hrs × S$55/hr = S$330', '07-10-2026 2300hrs – 08-10-2026 0500hrs (6 hrs)',
     ]);
   });
   it('a padding block that starts at 0700 is a day hour', () => {

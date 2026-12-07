@@ -44,8 +44,8 @@ describe('RepeatJobsTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Repeat job #7P0AAH' }));
     // Past dates can't be picked; future ones toggle.
-    expect((screen.getByRole('button', { name: '19 Nov 2026' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '25 Nov 2026' }));
+    expect((screen.getByRole('button', { name: '19-11-2026' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '25-11-2026' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create 1 job' }));
 
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('#7P0AAI'));

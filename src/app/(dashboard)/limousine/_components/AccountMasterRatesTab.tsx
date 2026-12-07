@@ -13,7 +13,7 @@ import CustomerAccountField, { type CustomerAccount } from './CustomerAccountFie
 import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
 import MasterRateDocuments, { masterRateDocumentError, uploadMasterRateDocument } from './MasterRateDocuments';
 import { CHAUFFEUR_RATE_FIELDS, cleanRateFieldInput, RATE_FIELDS, type AdditionalCharge, type RateSet } from '@/lib/limousineRates';
-import { MALAYSIA_DESTINATIONS, MALAYSIA_DESTINATION_LABEL } from '@/lib/limousineTrip';
+import { formatJobDate, formatJobDateOfInstant, MALAYSIA_DESTINATIONS, MALAYSIA_DESTINATION_LABEL } from '@/lib/limousineTrip';
 import { creditsRemaining, emptyAccountMasterRateValues, MASTER_CREDITS_MAX, MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRatePeriod, type AccountMasterRateRow, type AccountMasterRateValues } from '@/lib/limousineAccountRates';
 
 interface AccountListResponse { success: boolean; data: CustomerAccount[] }
@@ -68,8 +68,8 @@ export function MasterCreditClaims({ period }: { period: AccountMasterRatePeriod
           <tbody>{claims.map((claim) => (
             <tr key={claim.bookingId}>
               <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 font-semibold text-charcoal">{claim.jobCode ? `#${claim.jobCode}` : 'Job deleted'}</td>
-              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{claim.pickupDate ?? '—'}</td>
-              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{claim.claimedAt.slice(0, 10)}</td>
+              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{claim.pickupDate ? formatJobDate(claim.pickupDate) : '—'}</td>
+              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{formatJobDateOfInstant(claim.claimedAt)}</td>
               <td className="border-b border-[var(--color-warm-border)] py-1.5">
                 {claim.state === 'USED'
                   ? <StatusBadge status={claim.cancelled ? 'Used — cancelled' : 'Used'} tone="success" size="sm" />
@@ -637,7 +637,7 @@ export default function AccountMasterRatesTab() {
                     value={selectedPeriodId ?? ''} onChange={(event) => choosePeriod(event.target.value)}>
                     <option value="">Select a Master contract period</option>
                     {(periods.data?.data ?? []).map((period) => (
-                      <option key={period.id} value={period.id}>{period.effectiveFrom} – {period.effectiveTo ?? 'Ongoing'}</option>
+                      <option key={period.id} value={period.id}>{formatJobDate(period.effectiveFrom)} – {period.effectiveTo ? formatJobDate(period.effectiveTo) : 'Ongoing'}</option>
                     ))}
                   </select>
                 </div>

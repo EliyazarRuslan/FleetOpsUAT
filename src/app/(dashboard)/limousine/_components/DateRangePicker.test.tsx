@@ -17,11 +17,11 @@ describe('DateRangePicker', () => {
     expect(screen.getByRole('dialog', { name: 'Choose a time range' })).toBeTruthy();
     expect(screen.getByText('September 2026')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '20 Sep 2026' }));
-    fireEvent.click(screen.getByRole('button', { name: '5 Sep 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: '20-09-2026' }));
+    fireEvent.click(screen.getByRole('button', { name: '05-09-2026' }));
     expect(screen.getByTestId('v').textContent).toBe('2026-09-05|2026-09-20');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: /5 Sep 2026 – 20 Sep 2026/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /05-09-2026 – 20-09-2026/ })).toBeTruthy();
   });
 
   it('moves between months and clears back to Any date', () => {

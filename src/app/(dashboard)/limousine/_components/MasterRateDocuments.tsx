@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { formatJobDateOfInstant } from '@/lib/limousineTrip';
 import {
   MASTER_RATE_DOCUMENT_ACCEPT,
   MASTER_RATE_DOCUMENT_MAX_BYTES,
@@ -41,10 +42,7 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatDate(iso: string) {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-SG', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
-}
+const formatDate = formatJobDateOfInstant;
 
 /** Contract files attached to one master-rate period: list, attach, remove. */
 export default function MasterRateDocuments({ accountId, periodId }: { accountId: string; periodId: string }) {

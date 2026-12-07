@@ -57,7 +57,7 @@ describe('chauffeur job charges', () => {
     const r = calculateChauffeurFare(chauffeurFareInput({ jobDate: '2026-10-07', startTime: '21:00', endTime: '01:00' }), rates, none);
     expect(r.ok && r.lines).toEqual([{
       chargeType: 'CHAUFFEUR', cents: 2 * 4500 + 6 * 5500,
-      description: 'Weekday non-midnight: 2 hrs × S$45/hr = S$90\n7 Oct 2026 2100hrs – 2300hrs (2 hrs)\n\nWeekday midnight: 6 hrs × S$55/hr = S$330\n7 Oct 2026 2300hrs – 8 Oct 2026 0500hrs (6 hrs)',
+      description: 'Weekday non-midnight: 2 hrs × S$45/hr = S$90\n7 Oct 2026 2100hrs – 2300hrs (2 hrs)\n\nWeekday midnight: 6 hrs × S$55/hr = S$330\n7 Oct 2026 2300hrs – 08-10-2026 0500hrs (6 hrs)',
     }]);
   });
   it('adds Entering Malaysia from the job’s own Yes/No', () => {

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import Select from '@/components/ui/Select';
+import { formatJobDateTimeOfInstant } from '@/lib/limousineTrip';
 import { matchesRateLogSearch, RATE_LOG_SOURCE_LABEL, RATE_LOG_SOURCES, rateLogSearchTokens, type RateLogEntry, type RateLogSource } from '@/lib/limousineRateLog';
 
 interface RateLogResponse { data: RateLogEntry[]; more: boolean; items: string[] }
@@ -15,9 +16,7 @@ const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 text-left font-
 const TD = 'border border-[var(--color-warm-border)] px-3 py-2 align-top';
 const SOURCE_OPTIONS = [{ value: '', label: 'General and Subcon Rates' }, ...RATE_LOG_SOURCES.map((s) => ({ value: s, label: RATE_LOG_SOURCE_LABEL[s] }))];
 
-const whenText = (iso: string) => new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Singapore', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-}).format(new Date(iso));
+const whenText = formatJobDateTimeOfInstant;
 
 /** The search, applied a moment after typing stops. */
 function useSettled<T>(value: T, ms = 300): T {

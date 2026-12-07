@@ -12,6 +12,7 @@ import {
   type CalendarFilters, type CalendarJob, type DaySegment,
 } from '../_lib/jobCalendar';
 import { shiftYmd } from '@/lib/limousineRepeat';
+import { formatJobDate } from '@/lib/limousineTrip';
 
 type CalendarView = 'month' | 'week';
 
@@ -136,7 +137,7 @@ export default function CalendarTab({ limousineJobs, loading, error, accounts, o
   const days = view === 'month' ? monthWeeks(anchor).flat() : weekDays(anchor);
   const title = view === 'month'
     ? dayLabel(anchor, { month: 'long', year: 'numeric' })
-    : `${dayLabel(days[0], { day: 'numeric', month: 'short' })} – ${dayLabel(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    : `${formatJobDate(days[0])} – ${formatJobDate(days[6])}`;
   const move = (delta: number) => setAnchor((a) => (view === 'month' ? shiftMonth(a, delta) : shiftYmd(a, delta * 7)));
   const openWeek = (ymd: string) => { setAnchor(ymd); setView('week'); };
   const chauffeurById = new Map((chauffeurQuery.data?.data ?? []).map((j) => [`chauffeur-${j.id}`, j]));
@@ -264,7 +265,7 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
             <div key={ymd} aria-current={isToday ? 'date' : undefined} data-today={isToday || undefined}
               className={`grid grid-cols-[8.5rem_minmax(0,1fr)] border-b border-[var(--color-warm-border)] bg-white last:border-b-0 ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="px-3 py-2">
-                <p className={`text-sm font-semibold ${isToday ? 'text-[var(--color-charcoal)]' : 'text-charcoal'}`}>{dayLabel(ymd, { weekday: 'short', day: 'numeric', month: 'short' })}{isToday && <span className="ml-1.5 rounded bg-[var(--color-charcoal)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[var(--tracking-label)] text-white">Today</span>}</p>
+                <p className={`text-sm font-semibold ${isToday ? 'text-[var(--color-charcoal)]' : 'text-charcoal'}`}>{dayLabel(ymd, { weekday: 'short' })} {formatJobDate(ymd)}{isToday && <span className="ml-1.5 rounded bg-[var(--color-charcoal)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[var(--tracking-label)] text-white">Today</span>}</p>
                 <p className="text-xs text-neutral-500">{dayJobs.length ? `${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}` : 'No jobs'}</p>
               </div>
               <div className="border-l border-[var(--color-warm-border)] py-1.5">

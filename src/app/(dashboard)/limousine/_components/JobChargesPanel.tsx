@@ -18,7 +18,7 @@ import {
 } from '@/lib/limousineRates';
 import { mergeAccountMasterAdditionalCharges, mergeAccountMasterChauffeurRates, type AccountMasterRatePeriod } from '@/lib/limousineAccountRates';
 import { priceLimousineFare } from '@/lib/limousinePricing';
-import { noAdditionalItems } from '@/lib/limousineTrip';
+import { formatJobDate, noAdditionalItems } from '@/lib/limousineTrip';
 import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
 import { GENERAL_RATES_QUERY_KEY } from './GeneralRatesPanel';
 
@@ -80,8 +80,8 @@ function matchesCalculation(saved: ChargeLine[], calculated: FareLine[]): boolea
     && ownSaved.every((l, i) => l.chargeType === calculated[i].chargeType && lineCents(l) === calculated[i].cents);
 }
 
-const contractDate = (ymd: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd}T00:00:00Z`));
-/** "1 Nov 2026 – 30 Nov 2026" (or "– Ongoing") — a Master contract is identified by its period. */
+const contractDate = formatJobDate;
+/** "01-11-2026 – 30-11-2026" (or "– Ongoing") — a Master contract is identified by its period. */
 export const contractPeriodText = (from: string, to: string | null) => `${contractDate(from)} – ${to ? contractDate(to) : 'Ongoing'}`;
 
 // A Discount line is calculated as negative cents but stored as a positive amount.

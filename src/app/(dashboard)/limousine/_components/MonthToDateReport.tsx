@@ -5,13 +5,14 @@ import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { CardSkeleton } from '@/components/ui/Skeleton';
+import { formatJobDate } from '@/lib/limousineTrip';
 import { CAR_DAY_LONG_MIN, CAR_DAY_SHORT_MAX, WEEKLY_TARGET_HOURS, type MonthToDate } from '@/lib/limousineMonthToDate';
 
 const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-charcoal';
 const TD = 'border border-[var(--color-warm-border)] px-3 py-2 tabular-nums';
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const sgMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
-const dateText = (ymd: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd}T00:00:00Z`));
+const dateText = formatJobDate;
 const monthText = (ym: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ym}-01T00:00:00Z`));
 
 /** Limousine → Analytics → Month-To-Date: job mix, GBCR driver utilisation

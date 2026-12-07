@@ -118,8 +118,8 @@ export function transferDropoffDate(pickupDate: string, pickupTime: string, drop
   return next.toISOString().slice(0, 10);
 }
 
-/** "1234hrs – 1800hrs"; across days "1234hrs – 27 Sep 2026 0200hrs" (with
- *  `withStartDate`, where no date is shown beside it: "26 Sep 2026 1234hrs – 27 Sep 2026 0200hrs");
+/** "1234hrs – 1800hrs"; across days "1234hrs – 27-09-2026 0200hrs" (with
+ *  `withStartDate`, where no date is shown beside it: "26-09-2026 1234hrs – 27-09-2026 0200hrs");
  *  a legacy overnight dropoff (no later date) reads "(+1 day)". */
 export function formatTimeRange(pickupTime: string, dropoffTime: string | null | undefined, dates?: { pickupDate: string; dropoffDate?: string | null; withStartDate?: boolean }): string {
   if (!dropoffTime) return formatHrs(pickupTime);
@@ -289,14 +289,25 @@ export interface JobCardInput {
   jobCode: string;
 }
 
-// Fixed names — Intl month abbreviations vary by ICU build ("Sep" vs "Sept").
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "2026-09-30" → "30 Sep 2026" (string-parsed, so no timezone shift). */
+/** "2026-09-30" → "30-09-2026" — the Limousine module's date format (string-parsed, so no timezone shift). */
 export function formatJobDate(ymd: string): string {
-  const [y, m, d] = ymd.split('-').map(Number);
-  if (!y || !MONTHS[m - 1] || !d) return ymd;
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : ymd;
+}
+
+const SG_YMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' });
+const SG_HM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** An instant (ISO timestamp) → its Singapore date, "30-09-2026"; '' when unparseable. */
+export function formatJobDateOfInstant(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : formatJobDate(SG_YMD.format(date));
+}
+
+/** An instant (ISO timestamp) → its Singapore date and time, "30-09-2026 14:05"; '' when unparseable. */
+export function formatJobDateTimeOfInstant(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : `${formatJobDate(SG_YMD.format(date))} ${SG_HM.format(date)}`;
 }
 
 /** Stop text on the card — airports as "SIN T3 SQ321", others as typed. */

@@ -33,7 +33,7 @@ describe('RateLogTab', () => {
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('26 Nov 2026, 14:30');
+    expect(rows[0].textContent).toContain('26-11-2026 14:30');
     expect(rows[0].textContent).toContain('Ali Tan');
     expect(rows[0].textContent).toContain('Not set');
     expect(rows[1].textContent).toContain('General Rates - Normal Period - 44-Seater - Transfer Standard');

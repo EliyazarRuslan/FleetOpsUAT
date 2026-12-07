@@ -77,7 +77,7 @@ describe('CalendarTab', () => {
     renderTab([limo({})]);
     await screen.findAllByText('CH0001');
     fireEvent.click(screen.getByRole('radio', { name: 'Weekly' }));
-    expect(screen.getByRole('heading', { name: '23 Nov – 29 Nov 2026' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '23-11-2026 – 29-11-2026' })).toBeTruthy();
 
     const wed = screen.getByRole('list', { name: 'Timeline for Wednesday, 25 November' });
     const bars = within(wed).getAllByRole('listitem');
@@ -195,7 +195,7 @@ describe('CalendarTab', () => {
   it('clicking a day in the month opens that week', async () => {
     renderTab([limo({ startDate: '2026-11-10', endDate: '2026-11-10' })]);
     fireEvent.click(within(await screen.findByRole('gridcell', { name: /10 November/ })).getByRole('button', { name: '10' }));
-    expect(screen.getByRole('heading', { name: '9 Nov – 15 Nov 2026' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '09-11-2026 – 15-11-2026' })).toBeTruthy();
     expect(within(screen.getByRole('list', { name: 'Timeline for Tuesday, 10 November' })).getByText('#7P0AAH')).toBeTruthy();
   });
 });
