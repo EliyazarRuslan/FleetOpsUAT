@@ -43,7 +43,7 @@ export type JobFareFacts = (FareInput & { vehicleType: string; accountId?: strin
 interface RatesResponse { data: { vehicleType: string; values: RateValues }[] }
 interface MasterRatesResponse { success: boolean; data: AccountMasterRatePeriod | null }
 
-/** Job charges panel — opened under an Existing jobs row. The base fare, extra 
+/** Job charges panel — opened under a Jobs list row. The base fare, extra 
  *  locations and midnight surcharge are calculated from the Rates matrix; other
  *  charges (parking, ERP…) are added by hand. Saved with Save charges. */
 /** A chauffeur job's pricing facts: its start → end and the Entering Malaysia Yes/No. */

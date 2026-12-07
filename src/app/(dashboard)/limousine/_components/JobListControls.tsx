@@ -17,6 +17,7 @@ const JOB_STATUS_FILTER_OPTIONS: { value: JobStatusFilter; label: string }[] = [
   { value: 'unassigned', label: 'Unassigned' },
   { value: 'farm-out', label: 'Farm-Out Assigned' },
   { value: 'assigned', label: 'Assigned' },
+  { value: 'completed', label: 'Completed' },
 ];
 
 /** Time range · Status · Company · Job ID · Sort by — the bar over every Limousine / Chauffeur job list. */

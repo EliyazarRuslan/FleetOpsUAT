@@ -27,13 +27,16 @@ import { useChauffeurCosts, type ChauffeurCostFacts } from './useChauffeurCosts'
 import { CHARGE_TYPE_LABEL, totalCents, type ChargeLine } from '@/lib/limousineCharges';
 import { compareCosts, type CostLine } from '@/lib/limousineCostComparison';
 
-/** Limousine page → Chauffeur section: + New Chauffeur Job, Existing jobs,
- *  Completed jobs. A chauffeur service on its own (no vehicle); its charges
+/** Limousine page → Chauffeur section: + New Chauffeur Job, Jobs (open and
+ *  Completed together). A chauffeur service on its own (no vehicle); its charges
  *  come from Rates → Chauffeur. */
-export type ChauffeurJobsView = 'new' | 'edit' | 'existing' | 'completed';
+export type ChauffeurJobsView = 'new' | 'edit' | 'existing';
 
 const QUERY_KEY = ['chauffeur-jobs'];
-const STATUS_LABEL: Record<ChauffeurJobStatus, string> = { UNASSIGNED: 'Unassigned', ASSIGNED: 'Assigned', COMPLETED: 'Completed' };
+export const CHAUFFEUR_JOBS_QUERY_KEY = QUERY_KEY;
+/** Every chauffeur job — shared by the list and the page's header search (same query key, one fetch). */
+export const fetchChauffeurJobs = async (): Promise<{ data: ChauffeurJob[] }> => readJson(await fetch('/api/chauffeur-jobs'));
+export const CHAUFFEUR_STATUS_LABEL: Record<ChauffeurJobStatus, string> = { UNASSIGNED: 'Unassigned', ASSIGNED: 'Assigned', COMPLETED: 'Completed' };
 const STATUS_TONE: Record<ChauffeurJobStatus, 'warning' | 'info' | 'success'> = { UNASSIGNED: 'warning', ASSIGNED: 'info', COMPLETED: 'success' };
 
 async function readJson(response: Response) {
@@ -235,17 +238,24 @@ function ChauffeurJobDetails({ job: j, id }: { job: ChauffeurJob; id: string }) 
   );
 }
 
-/** Existing / Completed chauffeur jobs — one line each (account · date · time span), with Edit Details, Edit Charges and ▾ details. */
-function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing' | 'completed'; onEdit: (job: ChauffeurJob) => void; message?: string; filters: JobListFilters }) {
+/** Chauffeur jobs, open and Completed together — one line each (account · date · time span), with Edit Details, Edit Charges and ▾ details. */
+function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: ChauffeurJob) => void; message?: string; filters: JobListFilters; focus?: { id: string } | null }) {
   const [chargesId, setChargesId] = useState<string | null>(null);
-  const jobs = useQuery<{ data: ChauffeurJob[] }>({ queryKey: QUERY_KEY, queryFn: async () => readJson(await fetch('/api/chauffeur-jobs')) });
+  const jobs = useQuery<{ data: ChauffeurJob[] }>({ queryKey: QUERY_KEY, queryFn: fetchChauffeurJobs });
   // The Limousine accounts — to re-link an edited job's saved account by id.
   const accounts = useQuery<{ data: CustomerAccount[] }>({ queryKey: ['limousine-accounts'], queryFn: async () => readJson(await fetch('/api/limousine/accounts')) });
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // A job opened from the header Job ID search shows its details (each search is a new object, so a repeat reopens it).
+  const [shownFocus, setShownFocus] = useState<{ id: string } | null>(null);
+  if (focus && focus !== shownFocus) {
+    setShownFocus(focus);
+    setExpanded((prev) => new Set(prev).add(focus.id));
+  }
   const toggleDetails = (id: string) => setExpanded((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const companyById = new Map((accounts.data?.data ?? []).map((a) => [a.id, a.account_code ?? a.company_name]));
+  const companyNameById = new Map((accounts.data?.data ?? []).map((a) => [a.id, a.company_name]));
   const now = new Date();
-  const inView = (jobs.data?.data ?? []).filter((j) => (chauffeurJobStatus(j, now) === 'COMPLETED') === (view === 'completed'));
+  const inView = jobs.data?.data ?? [];
   const byId = new Map(inView.map((j) => [j.id, j]));
   // As a Limousine JobRow, so the list filters behave the same on both.
   const rows: JobRow[] = inView.map((j) => ({
@@ -253,8 +263,10 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
     jobCode: j.jobCode,
     // The company only, as on Limousine — the live account's, else from the saved "Person (Company)".
     company: companyById.get(j.accountId) || companyOfCustomerName(j.accountName),
+    companyName: companyNameById.get(j.accountId) ?? companyOfCustomerName(j.accountName),
     date: j.jobDate, time: j.startTime, dropoffTime: j.endTime, dropoffDate: chauffeurEndDate(j.jobDate, j.startTime, j.endTime),
     createdAt: j.createdAt, assigned: chauffeurJobStatus(j, now) !== 'UNASSIGNED',
+    farmOut: j.jobType === 'OUTSOURCE', completed: chauffeurJobStatus(j, now) === 'COMPLETED',
   }));
   const shown = filterJobRows(rows, filters, now);
 
@@ -265,7 +277,7 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
     <>
       {message && <p role="status" className="px-5 pt-3 text-xs text-emerald-700">{message}</p>}
       {inView.length === 0 ? (
-        <EmptyState bare title={view === 'completed' ? 'No completed chauffeur jobs' : 'No chauffeur jobs yet'} description={view === 'completed' ? 'Completed chauffeur jobs will appear here.' : 'New chauffeur jobs appear here after they are created.'} />
+        <EmptyState bare title="No chauffeur jobs yet" description="New chauffeur jobs appear here after they are created." />
       ) : shown.length === 0 ? (
         <EmptyState bare title="No matching jobs" description="Try a different time range, status, company or job ID." />
       ) : (
@@ -282,7 +294,7 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
                   {/* Assigned splits into In-House and Farm-Out, as on Limousine. */}
-                  <StatusBadge status={status === 'ASSIGNED' && j.jobType === 'OUTSOURCE' ? 'Farm-Out Assigned' : STATUS_LABEL[status]} tone={STATUS_TONE[status]} size="sm"
+                  <StatusBadge status={status === 'ASSIGNED' && j.jobType === 'OUTSOURCE' ? 'Farm-Out Assigned' : CHAUFFEUR_STATUS_LABEL[status]} tone={STATUS_TONE[status]} size="sm"
                     className={status === 'ASSIGNED' ? (j.jobType === 'OUTSOURCE' ? 'limousine-status-farm-out' : 'limousine-status-assigned') : status === 'COMPLETED' ? 'limousine-status-completed' : undefined} />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
@@ -305,22 +317,24 @@ function ChauffeurJobList({ view, onEdit, message, filters }: { view: 'existing'
   );
 }
 
-const TITLES: Record<ChauffeurJobsView, string> = { new: 'New Chauffeur Job', edit: 'Edit Chauffeur Job', existing: 'Existing jobs', completed: 'Completed jobs' };
+const TITLES: Record<ChauffeurJobsView, string> = { new: 'New Chauffeur Job', edit: 'Edit Chauffeur Job', existing: 'Jobs' };
 
 /** One Chauffeur panel. The edit job is held by the page (as on Limousine), so an
  *  open edit survives switching tabs: lists call onEdit, the 'edit' view gets
  *  editing + onDone. */
-export default function ChauffeurJobsTab({ view, editing, editingAccount, onEdit, onDone, message, filters, onFiltersChange }: {
+export default function ChauffeurJobsTab({ view, editing, editingAccount, onEdit, onDone, message, filters, onFiltersChange, focus }: {
   view: ChauffeurJobsView;
   editing?: ChauffeurJob; editingAccount?: CustomerAccount | null; onEdit?: (job: ChauffeurJob) => void; onDone?: (message: string) => void; message?: string;
   /** Lists only — the job list filters, held by the page so they survive tab switches. */
   filters?: JobListFilters; onFiltersChange?: (next: JobListFilters) => void;
+  /** Lists only — a job whose details open (from the header Job ID search). */
+  focus?: { id: string } | null;
 }) {
   const headingId = `cj-${view}-heading`;
-  const isList = view === 'existing' || view === 'completed';
+  const isList = view === 'existing';
   const body = view === 'new' ? <div className="p-5"><ChauffeurJobForm /></div>
     : view === 'edit' ? (editing && <div className="p-5"><ChauffeurJobForm editing={editing} editingAccount={editingAccount} onDone={onDone} /></div>)
-    : <ChauffeurJobList view={view} onEdit={(j) => onEdit?.(j)} message={message} filters={filters ?? DEFAULT_JOB_LIST_FILTERS} />;
+    : <ChauffeurJobList onEdit={(j) => onEdit?.(j)} message={message} filters={filters ?? DEFAULT_JOB_LIST_FILTERS} focus={focus} />;
   return (
     <section className="card overflow-hidden p-0" aria-labelledby={headingId}>
       <div className="border-b border-[var(--color-warm-border)] px-5 py-4">

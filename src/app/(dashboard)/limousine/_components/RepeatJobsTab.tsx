@@ -104,7 +104,7 @@ function MultiDateCalendar({ value, onChange, markDate }: { value: readonly stri
   );
 }
 
-/** Limousine → Repeat Jobs: pick a job from the list (filtered as Existing jobs),
+/** Limousine → Repeat Jobs: pick a job from the list (filtered as the Jobs list),
  *  pick dates, and create a copy on each — identical details, charges and subcon
  *  cost, except a copy in another Master contract period is re-priced for it
  *  (custom lines carried forward); a new Job ID each. The CCE checks the charges. */
@@ -117,7 +117,7 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
   statusOf: (job: RepeatSourceJob) => LimousineJobStatus;
   /** Saved end date for a Disposal or timed Transfer, else null. */
   dropoffDateOf: (job: RepeatSourceJob) => string | null;
-  /** The ▾ panel's full job details — the same panel as Existing jobs. */
+  /** The ▾ panel's full job details — the same panel as the Jobs list. */
   renderDetails: (job: RepeatSourceJob, id: string) => ReactNode;
   /** The job's fare facts (as Edit Charges prices it), or null when it can't be priced. */
   fareOf: (job: RepeatSourceJob) => (LimousineFare & { accountId?: string }) | null;

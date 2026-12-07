@@ -1,10 +1,12 @@
-/** Existing / Completed jobs lists — one condensed row per job (company · date · time),
+/** The Jobs lists (open and Completed together) — one condensed row per job (company · date · time),
  *  filtered by date range, status, company and job ID, and sorted. */
 
 export interface JobRow {
   id: string;
   jobCode?: string | null;
   company: string;
+  /** The account's full company name — the Company filter matches it too. */
+  companyName?: string | null;
   /** YYYY-MM-DD */
   date: string;
   /** HH:MM, or null for bookings made without a pickup time */
@@ -19,12 +21,14 @@ export interface JobRow {
   assigned: boolean;
   /** Assigned to a subcon (Job type Farm-Out). */
   farmOut?: boolean;
+  /** The job reads Completed. */
+  completed?: boolean;
 }
 
 /** nearest = job date/time closest to now first; recent = newest created first; company = A–Z. */
 export type JobSort = 'nearest' | 'recent' | 'company';
-/** Status filter — Assigned is in-house only; Farm-Out Assigned is subcon jobs. */
-export type JobStatusFilter = 'all' | 'unassigned' | 'farm-out' | 'assigned';
+/** Status filter — Assigned is in-house only; Farm-Out Assigned is subcon jobs; Completed is its own. */
+export type JobStatusFilter = 'all' | 'unassigned' | 'farm-out' | 'assigned' | 'completed';
 
 /** Time range · Status · Company · Job ID · Sort by — the bar over every job list. */
 export interface JobListFilters {
@@ -40,6 +44,8 @@ export const DEFAULT_JOB_LIST_FILTERS: JobListFilters = { dateFrom: '', dateTo: 
 
 export function jobRowStatusMatches(row: JobRow, filter: JobStatusFilter): boolean {
   if (filter === 'all') return true;
+  if (filter === 'completed') return Boolean(row.completed);
+  if (row.completed) return false;
   if (filter === 'unassigned') return !row.assigned;
   return row.assigned && Boolean(row.farmOut) === (filter === 'farm-out');
 }
@@ -57,10 +63,10 @@ export function jobRowInDateRange(row: JobRow, dateFrom: string, dateTo: string)
 
 export function jobRowMatchesFilters(row: JobRow, f: JobListFilters): boolean {
   const company = f.company.trim().toLowerCase();
-  const jobId = f.jobId.trim().replace(/^#/, '').toLowerCase();
+  const jobId = normalizeJobId(f.jobId);
   return jobRowInDateRange(row, f.dateFrom, f.dateTo)
     && jobRowStatusMatches(row, f.status)
-    && (!company || row.company.toLowerCase().includes(company))
+    && (!company || row.company.toLowerCase().includes(company) || (row.companyName ?? '').toLowerCase().includes(company))
     && (!jobId || (row.jobCode ?? '').toLowerCase().includes(jobId));
 }
 
@@ -81,4 +87,9 @@ export function sortJobRows(rows: readonly JobRow[], sort: JobSort, now: Date = 
 /** Filter, then sort. */
 export function filterJobRows(rows: readonly JobRow[], f: JobListFilters, now: Date = new Date()): JobRow[] {
   return sortJobRows(rows.filter((r) => jobRowMatchesFilters(r, f)), f.sort, now);
+}
+
+/** "#7p0uvt " → "7p0uvt" — a typed job ID, compared case-insensitively. */
+export function normalizeJobId(text: string): string {
+  return text.trim().replace(/^#/, '').toLowerCase();
 }

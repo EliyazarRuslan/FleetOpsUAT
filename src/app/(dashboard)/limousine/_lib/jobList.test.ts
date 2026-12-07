@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   companyOfCustomerName, DEFAULT_JOB_LIST_FILTERS, filterJobRows, jobRowInDateRange, jobRowMatchesFilters,
-  jobRowStatusMatches, sortJobRows, type JobListFilters, type JobRow,
+  jobRowStatusMatches, normalizeJobId, sortJobRows, type JobListFilters, type JobRow,
 } from './jobList';
 
 const row = (over: Partial<JobRow>): JobRow => ({ id: 'x', company: 'Acme', date: '2026-09-30', time: '14:05', createdAt: '2026-09-30T01:00:00Z', assigned: false, ...over });
@@ -30,6 +30,25 @@ describe('jobRowStatusMatches', () => {
     expect(all.filter((r) => jobRowStatusMatches(r, 'unassigned')).map((r) => r.id)).toEqual(['u']);
     expect(all.filter((r) => jobRowStatusMatches(r, 'assigned')).map((r) => r.id)).toEqual(['a']);
     expect(all.filter((r) => jobRowStatusMatches(r, 'farm-out')).map((r) => r.id)).toEqual(['f']);
+  });
+  it('Completed keeps only completed jobs, and the other statuses leave them out', () => {
+    const done = row({ id: 'c', assigned: true, completed: true });
+    const all = [unassigned, inHouse, farmOut, done];
+    expect(all.filter((r) => jobRowStatusMatches(r, 'all')).map((r) => r.id)).toEqual(['u', 'a', 'f', 'c']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'completed')).map((r) => r.id)).toEqual(['c']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'assigned')).map((r) => r.id)).toEqual(['a']);
+  });
+});
+
+describe('header search helpers', () => {
+  it('normalizeJobId drops a leading # and spaces, case ignored', () => {
+    expect(normalizeJobId(' #7P0uvt ')).toBe('7p0uvt');
+  });
+  it('the Company filter matches the account code or the full company name', () => {
+    const r = row({ company: 'TEST-ACCOUNT-003', companyName: 'Acme Pte Ltd' });
+    expect(jobRowMatchesFilters(r, { ...DEFAULT_JOB_LIST_FILTERS, company: 'acme' })).toBe(true);
+    expect(jobRowMatchesFilters(r, { ...DEFAULT_JOB_LIST_FILTERS, company: 'account-003' })).toBe(true);
+    expect(jobRowMatchesFilters(r, { ...DEFAULT_JOB_LIST_FILTERS, company: 'other' })).toBe(false);
   });
 });
 
