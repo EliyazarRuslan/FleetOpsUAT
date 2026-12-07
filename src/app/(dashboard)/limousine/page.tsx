@@ -11,6 +11,8 @@ import { ChauffeurRatesTab, DisposalRatesTab } from './_components/RatesTabs';
 import AccountMasterRatesTab from './_components/AccountMasterRatesTab';
 import SubconRatesTab from './_components/SubconRatesTab';
 import ContractEndingNotice from './_components/ContractEndingNotice';
+import UnassignedJobsNotice from './_components/UnassignedJobsNotice';
+import { unassignedStartingSoon } from './_lib/unassignedSoon';
 import RateLogTab from './_components/RateLogTab';
 import ChauffeurJobsTab, { CHAUFFEUR_JOBS_QUERY_KEY, CHAUFFEUR_STATUS_LABEL, fetchChauffeurJobs } from './_components/ChauffeurJobsTabs';
 import { chauffeurJobStatus, type ChauffeurJob } from '@/lib/chauffeurJobs';
@@ -18,7 +20,7 @@ import HeaderSearchField, { type HeaderSearchOption } from './_components/Header
 import { RATE_TABS_QUERY_KEY } from './_components/RateTabTitle';
 import { RATE_TABS, type RateTabKey } from '@/lib/limousineRates';
 import HoldToConfirmButton from '@/components/ui/HoldToConfirmButton';
-import { LIMOUSINE_STATUS_LABEL, limousineJobStatus, type LimousineJobStatus } from '@/lib/limousineTrip';
+import { LIMOUSINE_STATUS_LABEL, limousineJobStatus, pickupInstant, type LimousineJobStatus } from '@/lib/limousineTrip';
 import { dropoffTimeOf, formatTimeRange, jobCodeOf, limousineJobIdDatePrefix, nextLimousineJobId, transferDropoffDate } from '@/lib/limousineTrip';
 import { MALAYSIA_DESTINATION_LABEL, type MalaysiaDestination } from '@/lib/limousineTrip';
 import { additionalItemsSummary, MAX_CHILD_SEATS, noAdditionalItems, type AdditionalItems } from '@/lib/limousineTrip';
@@ -157,8 +159,8 @@ export default function LimousinePage() {
   // Existing-job rows opened with the ▾ toggle.
   const [expandedJobs, setExpandedJobs] = useState<ReadonlySet<string>>(() => new Set());
 
-  // Chauffeur jobs for the header search (the Chauffeur list shares this query).
-  const chauffeurJobsQuery = useQuery({ queryKey: CHAUFFEUR_JOBS_QUERY_KEY, queryFn: fetchChauffeurJobs });
+  // Chauffeur jobs for the header search and the Unassigned alert (the Chauffeur list shares this query).
+  const chauffeurJobsQuery = useQuery({ queryKey: CHAUFFEUR_JOBS_QUERY_KEY, queryFn: fetchChauffeurJobs, refetchInterval: 60_000 });
   const bookingsQuery = useQuery<BookingResponse>({
     queryKey: ['limousine-jobs'],
     // Picks up the server sweep's stored completions (and other users' edits).
@@ -526,7 +528,7 @@ export default function LimousinePage() {
 
   // Header searches — Company (every job under an account) and Job ID (one job's details).
   const accountById = new Map((accountsQuery.data?.data ?? []).map((a) => [a.id, a]));
-  type SearchJob = { kind: 'limousine' | 'chauffeur'; id: string; jobCode: string; company: string; date: string; statusLabel: string };
+  type SearchJob = { kind: 'limousine' | 'chauffeur'; id: string; jobCode: string; company: string; date: string; statusLabel: string; start: Date | null; unassigned: boolean };
   const searchJobs: SearchJob[] = [
     ...jobs.flatMap((item) => {
       const jobCode = jobCodeOf(item.notes);
@@ -534,12 +536,14 @@ export default function LimousinePage() {
         kind: 'limousine' as const, id: item.id, jobCode,
         company: accountById.get(item.customer_code)?.account_code || companyOfCustomerName(item.customer_name),
         date: String(item.start_date).slice(0, 10), statusLabel: LIMOUSINE_STATUS_LABEL[statusOf(item)],
+        start: pickupInstant(String(item.start_date).slice(0, 10), pickupTimeOf(item.notes) ?? ''), unassigned: statusOf(item) === 'UNASSIGNED',
       }] : [];
     }),
     ...(chauffeurJobsQuery.data?.data ?? []).map((j) => ({
       kind: 'chauffeur' as const, id: j.id, jobCode: j.jobCode,
       company: accountById.get(j.accountId)?.account_code || companyOfCustomerName(j.accountName),
       date: j.jobDate, statusLabel: CHAUFFEUR_STATUS_LABEL[chauffeurJobStatus(j, now)],
+      start: pickupInstant(j.jobDate, j.startTime), unassigned: chauffeurJobStatus(j, now) === 'UNASSIGNED',
     })),
   ];
   const searchJobKey = (j: SearchJob) => `${j.kind}:${j.id}`;
@@ -575,6 +579,11 @@ export default function LimousinePage() {
       ?? searchJobs.find((j) => j.jobCode.toLowerCase() === q)
       ?? (matches.length === 1 ? matches[0] : undefined);
     if (!job) return matches.length ? `${matches.length} jobs match — pick one from the list.` : `No job #${text.replace(/^#/, '').trim()}.`;
+    openJob(job);
+  }
+
+  /** One job in its Jobs list (narrowed to it, other filters cleared, the sort kept), with its details open. */
+  function openJob(job: Pick<SearchJob, 'kind' | 'id' | 'jobCode'>) {
     const narrow = (prev: JobListFilters): JobListFilters => ({ ...DEFAULT_JOB_LIST_FILTERS, sort: prev.sort, jobId: job.jobCode });
     if (job.kind === 'limousine') {
       setExistingFilters(narrow);
@@ -702,6 +711,7 @@ export default function LimousinePage() {
     <div className="limousine-dark readable-scope field-shaded -mx-4 -mt-4 min-h-full space-y-5 p-4 animate-fade-in sm:-mx-6 sm:-mt-6 sm:p-6">
       <h1 className="sr-only">Limousine</h1>
       <ContractEndingNotice onView={() => selectTab('account-master-rates')} />
+      <UnassignedJobsNotice jobs={unassignedStartingSoon(searchJobs, now)} now={now} onOpen={openJob} />
       <div className="card overflow-hidden">
         {/* Two levels: Accounts / Jobs, then that group's sub-tabs. */}
         <div className="flex items-center gap-2 border-b border-[var(--color-warm-border)] px-2 py-2">
