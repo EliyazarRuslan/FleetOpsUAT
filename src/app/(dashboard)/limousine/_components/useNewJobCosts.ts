@@ -31,6 +31,35 @@ export interface SubconRatesResponse { success: boolean; data: LimousineSubcon &
 /** One subcon's price for the job (null cost = still loading). */
 export interface SubconQuote { subcon: LimousineSubcon; cost: FareResult | null }
 
+/** The Master contract valid for an account on a date — one cache entry shared by the
+ *  New Job pricing and the credit check (same key). */
+const masterEffectiveKey = (accountId: string | undefined, date: string | undefined) => ['limousine-account-master-rates-effective', accountId, date] as const;
+const fetchMasterEffective = (accountId: string, date: string) =>
+  readJson<{ data: AccountMasterRatePeriod | null }>(`/api/limousine/accounts/${encodeURIComponent(accountId)}/master-rates?date=${encodeURIComponent(date)}`, 'Unable to load Master contract rates');
+
+export type CreditAvailability =
+  | { state: 'no-date' }
+  | { state: 'loading' }
+  | { state: 'error'; message: string }
+  | { state: 'no-contract' }
+  | { state: 'ready'; creditsLeft: number };
+
+/** Limousine credits for a New Transfer job, from the account and PU date alone —
+ *  so the claim switch shows before the rest of the job is filled in. */
+export function useMasterCreditAvailability(accountId: string | null | undefined, pickupDate: string, enabled: boolean): CreditAvailability {
+  const id = accountId && UUID_RE.test(accountId) ? accountId : undefined;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(pickupDate) ? pickupDate : undefined;
+  const master = useQuery({
+    queryKey: masterEffectiveKey(id, date),
+    queryFn: () => fetchMasterEffective(id!, date!),
+    enabled: Boolean(enabled && id && date),
+  });
+  if (!date) return { state: 'no-date' };
+  if (master.isError) return { state: 'error', message: master.error.message };
+  if (!master.data) return { state: 'loading' };
+  return master.data.data ? { state: 'ready', creditsLeft: creditsRemaining(master.data.data) } : { state: 'no-contract' };
+}
+
 /** The New Job's price to the customer (Master contract, else General Rates —
  *  the same rules as Edit Charges) and, for a Farm-Out job, what the picked
  *  subcon charges us. With compareSubcons, every subcon is priced too (subconQuotes)
@@ -51,8 +80,8 @@ export function useNewJobCosts(fare: NewJobFare | null, subconId: string | null,
   const hasItems = Boolean(items.boosterSeats || items.babySeats || items.outsideCity);
 
   const master = useQuery<{ data: AccountMasterRatePeriod | null }>({
-    queryKey: ['limousine-account-master-rates-effective', accountId, fare?.pickupDate],
-    queryFn: () => readJson(`/api/limousine/accounts/${encodeURIComponent(accountId!)}/master-rates?date=${encodeURIComponent(fare!.pickupDate)}`, 'Unable to load Master contract rates'),
+    queryKey: masterEffectiveKey(accountId, fare?.pickupDate),
+    queryFn: () => fetchMasterEffective(accountId!, fare!.pickupDate),
     enabled: Boolean(fare && accountId),
   });
   const rates = useQuery<{ data: { vehicleType: string; values: RateValues }[] }>({

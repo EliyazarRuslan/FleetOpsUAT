@@ -32,7 +32,7 @@ import NewJobCostSummary from './_components/NewJobCostSummary';
 import SubconQuotes from './_components/SubconQuotes';
 import JobAttachmentsField, { uploadJobDocument } from './_components/JobAttachmentsField';
 import { FarmOutJobCharges } from './_components/JobSubconCost';
-import { useNewJobCosts } from './_components/useNewJobCosts';
+import { useMasterCreditAvailability, useNewJobCosts } from './_components/useNewJobCosts';
 import { assignmentStatusOf, buildNewJob, emptyNewJobAccount, emptyNewJobRoute, newJobFromSaved, type NewJobAccount, type NewJobExtras, type NewJobRoute } from './_lib/newJob';
 import { centsToAmount, type FareResult } from '@/lib/limousineRates';
 import { companyOfCustomerName, filterJobRows, normalizeJobId, type JobRow } from './_lib/jobList';
@@ -267,6 +267,11 @@ export default function LimousinePage() {
   const creditClaimable = !editingJob && newJobRoute.serviceType === 'Transfer';
   const newJobCosts = useNewJobCosts(draftNewJob.ok ? draftNewJob.fare : null, newJobFarmOut ? newJobAccount.subcon?.id || null : null, { compareSubcons: newJobFarmOut, claimCredit: claimCredit && creditClaimable });
   const claimingCredit = claimCredit && creditClaimable && newJobCosts.masterContractApplies && newJobCosts.creditsLeft > 0;
+  // The claim switch shows once Transfer + an account are picked: credits are checked from the account and the first PU Date alone.
+  const creditPickupDate = newJobRoute.steps.find((step) => step.type !== 'Wait')?.pickupDate ?? '';
+  const creditAvailability = useMasterCreditAvailability(newJobAccount.account?.id, creditPickupDate, creditClaimable);
+  const creditsAvailable = creditAvailability.state === 'ready' && creditAvailability.creditsLeft > 0;
+  const claimSwitchOn = claimCredit && creditClaimable && creditsAvailable;
   // A Master contract's rates are final: a discount typed earlier is not saved with the job.
   const newJob = newJobCosts.masterContractApplies && newJobItems.discountPercent
     ? buildNewJob(newJobAccount, newJobRoute, { ...newJobItems, discountPercent: 0 }, editingJob ? editInitial?.extras : undefined)
@@ -466,7 +471,7 @@ export default function LimousinePage() {
         {newJobCosts.masterContractApplies ? (
           <div className="grid gap-1">
             <Input id="lj-discount" className="w-40" label="Discount (%)" value="0" disabled aria-describedby="lj-discount-note" />
-            <p id="lj-discount-note" className="text-xs text-neutral-500">Master contract rates apply — no discount.</p>
+            <p id="lj-discount-note" className="text-xs text-neutral-500">Master Contract in Play</p>
           </div>
         ) : (
           <Input id="lj-discount" className="w-40" label="Discount (%)" type="number" inputMode="decimal" min={0} max={100} step={0.01}
@@ -477,18 +482,21 @@ export default function LimousinePage() {
             }} />
         )}
         <p id="lj-outside-city-description" className="text-xs text-neutral-500 sm:col-span-4">Outside city area: Woodlands, Jurong Island, Shipyards, Tuas, Airbase and Naval Base.</p>
-        {creditClaimable && newJobCosts.masterContractApplies && (
+        {creditClaimable && newJobAccount.account && (
           <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-warm-border)] pt-3 sm:col-span-4">
-            <button type="button" role="switch" aria-checked={claimingCredit} aria-labelledby="lj-claim-credit-label" aria-describedby="lj-claim-credit-note"
-              disabled={newJobCosts.creditsLeft <= 0} onClick={() => setClaimCredit((v) => !v)}
-              className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${claimingCredit ? 'border-[var(--color-primary)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
-              <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${claimingCredit ? 'translate-x-5' : 'translate-x-0.5'}`} />
+            <button type="button" role="switch" aria-checked={claimSwitchOn} aria-labelledby="lj-claim-credit-label" aria-describedby="lj-claim-credit-note"
+              disabled={!creditsAvailable} onClick={() => setClaimCredit((v) => !v)}
+              className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${claimSwitchOn ? 'border-[var(--color-primary)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
+              <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${claimSwitchOn ? 'translate-x-5' : 'translate-x-0.5'}`} />
             </button>
             <span id="lj-claim-credit-label" className="text-sm font-semibold text-charcoal">Claim from Limousine credit</span>
-            <span id="lj-claim-credit-note" className="text-xs text-neutral-500">
-              {newJobCosts.creditsLeft > 0
-                ? `${newJobCosts.creditsLeft} credit${newJobCosts.creditsLeft === 1 ? '' : 's'} left on the Master contract${claimingCredit ? (newJobFarmOut ? ' — the base fare is waived; a farm-out job uses the credit now' : ' — the base fare is waived; the credit is held now and used when the job is completed') : ''}.`
-                : 'No Limousine credits left on the Master contract.'}
+            <span id="lj-claim-credit-note" role="status" className={`text-xs ${creditAvailability.state === 'error' ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
+              {creditAvailability.state === 'no-date' ? 'Set the PU Date (Route Information) to check this account’s Limousine credits.'
+                : creditAvailability.state === 'loading' ? 'Checking the Master contract…'
+                : creditAvailability.state === 'error' ? creditAvailability.message
+                : creditAvailability.state === 'no-contract' ? `No Master contract for this account on ${formatJobDate(creditPickupDate)} — no Limousine credits.`
+                : creditAvailability.creditsLeft <= 0 ? 'No Limousine credits left on the Master contract.'
+                : `${creditAvailability.creditsLeft} Credit${creditAvailability.creditsLeft === 1 ? '' : 's'} left`}
             </span>
           </div>
         )}
