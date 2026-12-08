@@ -1,5 +1,6 @@
 import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
+import { ensureVehicleId } from '@/server/vehicles/vehicleMaster';
 
 type JobRow = {
   vehicle_number: string | null;
@@ -12,70 +13,8 @@ type JobRow = {
   send_to_workshop: string | null;
 };
 
-type FleetListingRow = {
-  model: string | null;
-  vehicle_type: string | null;
-  customer_name: string | null;
-  cce_customer: string | null;
-  backup_cce: string | null;
-};
-
 function trimmed(value: string | null | undefined): string {
   return (value ?? '').trim();
-}
-
-function isUniqueConflict(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'code' in err && (err as { code?: string }).code === 'P2002';
-}
-
-/**
- * breakdown_cases.vehicle_id is a hard FK. A plate that exists only on
- * fc_fleet_listing (or was typed on the job) never got a Prisma vehicle, so
- * replication threw and the job never reached the mobile Recoveries list.
- * Insert the master row the same way scripts/seed-vehicles-from-fleet.ts does.
- */
-async function ensureVehicleId(plate: string, jobModel: string | null): Promise<string> {
-  const existing = await db.vehicle.findFirst({
-    where: { vehicleNumber: plate },
-    select: { id: true },
-  });
-  if (existing) return existing.id;
-
-  const pool = await getReadPool();
-  const listing = await pool
-    .request()
-    .input('plate', sql.NVarChar(50), plate)
-    .query<FleetListingRow>(`
-      SELECT TOP 1 model, vehicle_type, customer_name, cce_customer, backup_cce
-      FROM fc_fleet_listing
-      WHERE LTRIM(RTRIM(vehicle_no)) = @plate
-    `);
-  const row = listing.recordset[0];
-  const model = trimmed(row?.model) || trimmed(jobModel) || 'Unknown';
-
-  try {
-    const created = await db.vehicle.create({
-      data: {
-        vehicleNumber: plate,
-        model: model.slice(0, 255),
-        vehicleType: trimmed(row?.vehicle_type) || null,
-        customerName: trimmed(row?.customer_name) || null,
-        cceOwner: trimmed(row?.cce_customer) || null,
-        backupOwner: trimmed(row?.backup_cce) || null,
-        fleetSource: row ? 'fleet_listing' : 'breakdown_job',
-      },
-      select: { id: true },
-    });
-    return created.id;
-  } catch (err) {
-    if (!isUniqueConflict(err)) throw err;
-    const again = await db.vehicle.findFirst({
-      where: { vehicleNumber: plate },
-      select: { id: true },
-    });
-    if (again) return again.id;
-    throw err;
-  }
 }
 
 /**

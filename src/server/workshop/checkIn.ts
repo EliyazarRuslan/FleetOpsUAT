@@ -11,6 +11,7 @@ import { logActionAudit } from '@/server/audit';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import type { AuthUser } from '@/types/auth';
 import { findActiveWorkshopJob, type ActiveWorkshopJob } from './findActiveWorkshopJob';
+import { findOrCreateListedVehicleId } from '@/server/vehicles/vehicleMaster';
 
 export const WORKSHOP_REPAIR_TYPES = ['SERVICING', 'ACCIDENT_REPAIR', 'LTA_INSPECTION', 'GENERAL_REPAIR', 'BODY_WORK'] as const;
 export type WorkshopRepairType = (typeof WORKSHOP_REPAIR_TYPES)[number];
@@ -35,7 +36,8 @@ type Actor = Pick<AuthUser, 'userId' | 'email' | 'fullName'>;
 /**
  * The vehicle for a plate: the exact match first (unchanged for plates typed
  * as stored), else both sides normalised — spaces removed, upper-case — so
- * "SGX 1234 A" and "sgx1234a" find the same vehicle.
+ * "SGX 1234 A" and "sgx1234a" find the same vehicle; last, a plate known only
+ * to fc_fleet_listing gets its vehicles row created from the listing.
  */
 async function findVehicleByPlate(vehicleNumber: string): Promise<Vehicle | null> {
   const exact = await db.vehicle.findUnique({ where: { vehicleNumber } });
@@ -43,7 +45,11 @@ async function findVehicleByPlate(vehicleNumber: string): Promise<Vehicle | null
   const plate = vehicleNumber.trim().toUpperCase().replace(/\s+/g, '');
   if (!plate) return null;
   const hit = await db.$queryRaw<{ id: string }[]>`SELECT TOP 1 id FROM vehicles WHERE UPPER(REPLACE(vehicle_number, ' ', '')) = ${plate}`;
-  return hit[0] ? db.vehicle.findUnique({ where: { id: hit[0].id } }) : null;
+  if (hit[0]) return db.vehicle.findUnique({ where: { id: hit[0].id } });
+  // A plate added by the fleet import exists only on fc_fleet_listing until
+  // something creates its vehicles row (dual master) — create it here.
+  const listedId = await findOrCreateListedVehicleId(vehicleNumber);
+  return listedId ? db.vehicle.findUnique({ where: { id: listedId } }) : null;
 }
 
 export async function checkInWorkshopJob(user: Actor, input: CheckInInput): Promise<CheckInResult> {

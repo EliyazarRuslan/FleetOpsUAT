@@ -13,7 +13,8 @@
  * After each row upsert, the fields shared with the `vehicles` master
  * (customer_name, model, cce_owner, backup_owner) are best-effort synced so
  * Command Center / Workshop / mobile stay consistent — mirroring the cascade
- * already implemented in PATCH /api/fleet.
+ * already implemented in PATCH /api/fleet — and a plate with no `vehicles`
+ * row yet gets one, copied from its listing row.
  *
  * Stateless: the preview and commit routes both re-parse the uploaded buffer;
  * the client re-sends the file plus the confirmed mapping on commit.
@@ -750,6 +751,31 @@ export async function commitUpload(
       `);
       syncedVehicles = (syncResult.recordset as Array<{ n: number }> | undefined)?.[0]?.n ?? 0;
     }
+
+    // Dual vehicle master: a plate new to the fleet listing also needs its
+    // `vehicles` row, or every Prisma-backed path (mobile recovery create,
+    // workshop check-in, breakdown cases) treats it as unknown. Copied from
+    // the listing rows this upload wrote, same shape as
+    // scripts/seed-vehicles-from-fleet.ts. A plate already in `vehicles`
+    // under another spacing or case is left alone.
+    const createdResult = await new sql.Request(tx).query(`
+      INSERT INTO vehicles (id, vehicle_number, model, vehicle_type, customer_name, cce_owner, backup_owner, fleet_source, created_at, updated_at)
+      SELECT LOWER(CONVERT(varchar(36), NEWID())),
+             LEFT(LTRIM(RTRIM(f.vehicle_no)), 50),
+             LEFT(COALESCE(NULLIF(LTRIM(RTRIM(f.model)), ''), 'Unknown'), 255),
+             LEFT(NULLIF(LTRIM(RTRIM(f.vehicle_type)), ''), 50),
+             LEFT(NULLIF(LTRIM(RTRIM(f.customer_name)), ''), 255),
+             LEFT(NULLIF(LTRIM(RTRIM(f.cce_customer)), ''), 255),
+             LEFT(NULLIF(LTRIM(RTRIM(f.backup_cce)), ''), 255),
+             'fleet_listing', GETDATE(), GETDATE()
+      FROM fc_fleet_listing f
+      INNER JOIN #fleet_upload src ON f.id = src.vehicle_no COLLATE DATABASE_DEFAULT
+      WHERE NULLIF(LTRIM(RTRIM(f.vehicle_no)), '') IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE UPPER(REPLACE(v.vehicle_number, ' ', ''))
+              = UPPER(REPLACE(LTRIM(RTRIM(f.vehicle_no)), ' ', '')) COLLATE DATABASE_DEFAULT);
+      SELECT @@ROWCOUNT AS n;
+    `);
+    syncedVehicles += (createdResult.recordset as Array<{ n: number }> | undefined)?.[0]?.n ?? 0;
 
     await tx.commit();
   } catch (e) {

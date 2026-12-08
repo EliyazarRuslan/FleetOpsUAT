@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   bulkTables: [] as unknown[],
   existingIds: [] as string[],
   keptRows: [] as { id: string }[],
+  createdVehicles: 0,
 }));
 
 vi.mock('@/lib/db', () => {
@@ -29,6 +30,7 @@ vi.mock('@/lib/db', () => {
     query = vi.fn(async (text: string) => {
       m.queries.push(text);
       if (/last_servicing_source = 'MANUAL'/.test(text) && /^\s*SELECT/i.test(text)) return { recordset: m.keptRows };
+      if (/INSERT INTO vehicles/.test(text)) return { recordset: [{ n: m.createdVehicles }] };
       return { recordset: [] };
     });
   }
@@ -65,6 +67,7 @@ beforeEach(() => {
   m.bulkTables.length = 0;
   m.existingIds = ['SGB1234A'];
   m.keptRows = [];
+  m.createdVehicles = 0;
 });
 
 describe('commitUpload — manual last-servicing corrections', () => {
@@ -263,5 +266,30 @@ describe('commitUpload — date cells (day-first, timezone-safe)', () => {
     const result = await commitUpload(buf, mapping, 1);
     expect(result.unparsedDateCount).toBe(60);
     expect(result.unparsedDates).toHaveLength(50);
+  });
+});
+
+describe('commitUpload — vehicles master gets the new plates', () => {
+  const insert = () => m.queries.find((q) => /INSERT INTO vehicles/.test(q));
+
+  it('creates a vehicles row for every uploaded plate that has none, after the MERGE', async () => {
+    m.createdVehicles = 2;
+    const result = await commitUpload(await sheet([['SGB1234A', '', '', 'Civic'], ['GBN3713J', '', '', 'E-Berlingo']]), MAPPING, 1);
+
+    const sqlText = insert();
+    expect(sqlText).toBeDefined();
+    expect(m.queries.indexOf(sqlText!)).toBeGreaterThan(m.queries.indexOf(merge()));
+    // Copied from the listing rows this upload touched, never from other plates.
+    expect(sqlText).toMatch(/FROM fc_fleet_listing f\s+INNER JOIN #fleet_upload src ON f\.id = src\.vehicle_no/);
+    // Same plate written with spaces or another case is the same vehicle.
+    expect(sqlText).toMatch(/NOT EXISTS \(SELECT 1 FROM vehicles v WHERE UPPER\(REPLACE\(v\.vehicle_number, ' ', ''\)\)/);
+    expect(sqlText).toContain("'fleet_listing'");
+    expect(result.syncedVehicles).toBe(2);
+  });
+
+  it('runs the insert even when no shared column is mapped', async () => {
+    const onlyPlate = await writeWorkbook([{ name: 'Fleet', rows: [['Vehicle No'], ['GBN3713J']] }]);
+    await commitUpload(onlyPlate, { 'Vehicle No': 'vehicle_no' }, 1);
+    expect(insert()).toBeDefined();
   });
 });

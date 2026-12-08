@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
-  findUnique: vi.fn(), queryRaw: vi.fn(), findActive: vi.fn(), create: vi.fn(), status: vi.fn(), audit: vi.fn(),
+  findUnique: vi.fn(), queryRaw: vi.fn(), listed: vi.fn(), findActive: vi.fn(), create: vi.fn(), status: vi.fn(), audit: vi.fn(),
 }));
 vi.mock('@/server/db', () => ({
   db: { vehicle: { findUnique: m.findUnique }, workshopJob: { create: m.create }, $queryRaw: m.queryRaw },
@@ -9,6 +9,7 @@ vi.mock('@/server/db', () => ({
 vi.mock('./findActiveWorkshopJob', () => ({ findActiveWorkshopJob: m.findActive }));
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({ changeVehicleStatus: m.status }));
 vi.mock('@/server/audit', () => ({ logActionAudit: m.audit }));
+vi.mock('@/server/vehicles/vehicleMaster', () => ({ findOrCreateListedVehicleId: m.listed }));
 
 import { checkInWorkshopJob } from './checkIn';
 
@@ -22,6 +23,7 @@ beforeEach(() => {
   m.status.mockResolvedValue(undefined);
   m.audit.mockResolvedValue(undefined);
   m.queryRaw.mockResolvedValue([]);
+  m.listed.mockResolvedValue(null);
 });
 
 describe('checkInWorkshopJob plate matching (M5 #10)', () => {
@@ -44,6 +46,16 @@ describe('checkInWorkshopJob plate matching (M5 #10)', () => {
     expect((strings as string[]).join('?')).toContain("UPPER(REPLACE(vehicle_number, ' ', ''))");
     expect(plate).toBe('SGX1234A');
     expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ vehicleId: 'veh-2' }) }));
+  });
+
+  it('a plate only on the fleet listing gets its vehicles row and is checked in', async () => {
+    m.findUnique.mockImplementation(async ({ where }: { where: { vehicleNumber?: string; id?: string } }) =>
+      (where.id === 'veh-new' ? { id: 'veh-new', vehicleNumber: 'GBN3713J' } : null));
+    m.listed.mockResolvedValue('veh-new');
+    const out = await checkInWorkshopJob(user, input('GBN3713J'));
+    expect(out.kind).toBe('CREATED');
+    expect(m.listed).toHaveBeenCalledWith('GBN3713J');
+    expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ vehicleId: 'veh-new' }) }));
   });
 
   it('no match either way → VEHICLE_NOT_FOUND', async () => {
