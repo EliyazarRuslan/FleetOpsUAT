@@ -7,6 +7,9 @@ import {
   sensitiveTables,
   STATIC_SENSITIVE_TABLES,
 } from '@/server/assistantSensitiveTables';
+import { DRAFT_JOBS_TOOL, runDraftJobsTool, type ChatToolContext } from '@/server/aiJobs/draftJobsTool';
+
+export type { ChatToolContext };
 
 /**
  * Read-only tools for the FleetOps assistant (/api/chat). Every tool queries
@@ -47,6 +50,7 @@ export const CHAT_TOOLS: Anthropic.Tool[] = [
       required: ['plate'],
     },
   },
+  DRAFT_JOBS_TOOL,
   {
     name: 'list_tables',
     description:
@@ -337,7 +341,7 @@ function filterSensitiveResult(rows: Record<string, unknown>[]): { rows: Record<
   return { rows: safe, droppedColumns: [...dropped] };
 }
 
-export async function runChatTool(name: string, input: Record<string, unknown>): Promise<string> {
+export async function runChatTool(name: string, input: Record<string, unknown>, ctx?: ChatToolContext): Promise<string> {
   try {
     if (SQL_TOOL_NAMES.has(name) && !assistantSqlToolEnabled()) {
       return JSON.stringify({ error: SQL_TOOLS_DISABLED });
@@ -355,6 +359,9 @@ export async function runChatTool(name: string, input: Record<string, unknown>):
         break;
       case 'lookup_vehicle':
         result = await lookupVehicle(String(input.plate ?? ''));
+        break;
+      case 'draft_jobs':
+        result = await runDraftJobsTool(input, ctx);
         break;
       case 'list_tables':
         result = await listTables();

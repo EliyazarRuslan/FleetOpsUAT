@@ -3,11 +3,17 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { buildRequestTurns } from './requestTurns';
 import { MAX_HISTORY, historyKey, readStored, writeStored, type AssistantTabConfig } from './assistantTabs';
+import type { JobDraftResult } from '@/lib/aiJobs/draftRules';
+import { readStoredDraftState, readStoredDrafts, type DraftRowState } from './jobDrafts/draftRowState';
 
 export interface AssistantMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  /** Job draft card data from the server's draft_jobs result (never from model text). */
+  drafts?: JobDraftResult;
+  /** Per-row create progress for `drafts`, keyed by row key. */
+  draftState?: Record<string, DraftRowState>;
 }
 
 interface ConversationState {
@@ -24,19 +30,25 @@ type Action =
   | { type: 'sent'; message: AssistantMessage }
   | { type: 'replied'; message: AssistantMessage }
   | { type: 'failed'; error: string; canConfigure: boolean }
+  | { type: 'draftRow'; messageId: string; key: string; state: DraftRowState }
+  | { type: 'noted'; message: AssistantMessage }
   | { type: 'cleared' };
 
 export interface AssistantConversation extends ConversationState {
   setDraft: (value: string) => void;
   send: (text: string) => Promise<void>;
   clear: () => void;
+  /** Record one draft row's create progress on its assistant message. */
+  updateDraftRow: (messageId: string, key: string, state: DraftRowState) => void;
+  /** Append a local assistant note (e.g. what the card created); not a server reply. */
+  addNote: (content: string) => void;
 }
 
 function makeMessageId(): string {
   return `m-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function isStoredMessage(v: unknown): v is { id?: unknown; role: AssistantMessage['role']; content: string } {
+function isStoredMessage(v: unknown): v is { id?: unknown; role: AssistantMessage['role']; content: string; drafts?: unknown; draftState?: unknown } {
   if (!v || typeof v !== 'object') return false;
   const m = v as Record<string, unknown>;
   return (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.length > 0;
@@ -53,7 +65,17 @@ export function loadMessages(storageKey: string): AssistantMessage[] {
     return parsed
       .filter(isStoredMessage)
       .slice(-MAX_HISTORY)
-      .map((m) => ({ id: typeof m.id === 'string' ? m.id : makeMessageId(), role: m.role, content: m.content }));
+      .map((m) => {
+        const drafts = m.role === 'assistant' ? readStoredDrafts(m.drafts) : undefined;
+        const draftState = drafts ? readStoredDraftState(m.draftState) : undefined;
+        return {
+          id: typeof m.id === 'string' ? m.id : makeMessageId(),
+          role: m.role,
+          content: m.content,
+          ...(drafts ? { drafts } : {}),
+          ...(draftState ? { draftState } : {}),
+        };
+      });
   } catch {
     return [];
   }
@@ -69,6 +91,15 @@ function reducer(state: ConversationState, action: Action): ConversationState {
       return { ...state, messages: [...state.messages, action.message], isSending: false };
     case 'failed':
       return { ...state, isSending: false, error: action.error, canConfigure: action.canConfigure };
+    case 'draftRow':
+      return {
+        ...state,
+        messages: state.messages.map((m) =>
+          m.id === action.messageId ? { ...m, draftState: { ...m.draftState, [action.key]: action.state } } : m,
+        ),
+      };
+    case 'noted':
+      return { ...state, messages: [...state.messages, action.message] };
     case 'cleared':
       return { ...state, messages: [], error: null, canConfigure: false };
   }
@@ -79,7 +110,7 @@ interface ReplyPayload {
   error?: string;
   code?: string;
   canConfigure?: boolean;
-  data?: { reply?: string };
+  data?: { reply?: string; drafts?: unknown };
 }
 
 /** A failed reply; `canConfigure` only for the server's `ai_not_configured` code. */
@@ -89,7 +120,7 @@ class ReplyError extends Error {
   }
 }
 
-async function requestReply(endpoint: string, history: AssistantMessage[]): Promise<string> {
+async function requestReply(endpoint: string, history: AssistantMessage[]): Promise<{ reply: string; drafts?: JobDraftResult }> {
   // Ids stripped and trimmed to the server caps (20 turns, 24,000 chars, 64 KB, user first).
   const messages = buildRequestTurns(history);
   const res = await fetch(endpoint, {
@@ -109,7 +140,8 @@ async function requestReply(endpoint: string, history: AssistantMessage[]): Prom
   if (!payload.success || typeof payload.data?.reply !== 'string') {
     throw new Error(payload.error ?? 'The assistant could not answer.');
   }
-  return payload.data.reply;
+  const drafts = readStoredDrafts(payload.data.drafts);
+  return drafts ? { reply: payload.data.reply, drafts } : { reply: payload.data.reply };
 }
 
 /** One tab's conversation: history (persisted per tab and user), draft, pending flag and error. */
@@ -139,8 +171,8 @@ export function useAssistantConversation(tab: AssistantTabConfig, userId: number
     const message: AssistantMessage = { id: makeMessageId(), role: 'user', content };
     dispatch({ type: 'sent', message });
     try {
-      const reply = await requestReply(tab.endpoint, [...messages, message]);
-      dispatch({ type: 'replied', message: { id: makeMessageId(), role: 'assistant', content: reply } });
+      const { reply, drafts } = await requestReply(tab.endpoint, [...messages, message]);
+      dispatch({ type: 'replied', message: { id: makeMessageId(), role: 'assistant', content: reply, ...(drafts ? { drafts } : {}) } });
     } catch (err) {
       dispatch({
         type: 'failed',
@@ -154,6 +186,14 @@ export function useAssistantConversation(tab: AssistantTabConfig, userId: number
 
   const setDraft = useCallback((value: string) => dispatch({ type: 'draft', value }), []);
   const clear = useCallback(() => dispatch({ type: 'cleared' }), []);
+  const updateDraftRow = useCallback(
+    (messageId: string, key: string, rowState: DraftRowState) => dispatch({ type: 'draftRow', messageId, key, state: rowState }),
+    [],
+  );
+  const addNote = useCallback(
+    (content: string) => dispatch({ type: 'noted', message: { id: makeMessageId(), role: 'assistant', content } }),
+    [],
+  );
 
-  return { ...state, setDraft, send, clear };
+  return { ...state, setDraft, send, clear, updateDraftRow, addNote };
 }

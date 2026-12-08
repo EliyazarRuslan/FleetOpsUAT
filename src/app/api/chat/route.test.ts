@@ -172,3 +172,39 @@ describe('POST /api/chat request caps', () => {
     expect((await post({ messages: alternating(19) })).status).toBe(200);
   });
 });
+
+describe('POST /api/chat job drafts', () => {
+  const user = { userId: 7, email: 'u@example.com', role: 'cce' };
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue(user);
+    m.resolveAiTarget.mockResolvedValue({ kind: 'ok', target: { source: 'env' } });
+  });
+
+  it('runs the assistant for the logged-in user', async () => {
+    m.runAssistantChat.mockResolvedValue({ reply: 'ok', usage: { input_tokens: 1, output_tokens: 1 } });
+    await post();
+    expect(m.runAssistantChat.mock.calls.at(-1)?.[2]).toEqual({ user });
+  });
+
+  it('returns the drafts next to the reply', async () => {
+    const drafts = { rows: [{ key: 'r0', vehicleNumber: 'SNR995T', status: 'ready' }] };
+    m.runAssistantChat.mockResolvedValue({ reply: 'Card ready', usage: { input_tokens: 1, output_tokens: 1 }, drafts });
+    const body = await (await post()).json();
+    expect(body.data).toMatchObject({ reply: 'Card ready', drafts });
+  });
+
+  it('leaves drafts out when there are none', async () => {
+    m.runAssistantChat.mockResolvedValue({ reply: 'ok', usage: { input_tokens: 1, output_tokens: 1 } });
+    const body = await (await post()).json();
+    expect(body.data).not.toHaveProperty('drafts');
+  });
+
+  it('tells the model how drafting works and never to claim a job was created', async () => {
+    m.runAssistantChat.mockResolvedValue({ reply: 'ok', usage: { input_tokens: 1, output_tokens: 1 } });
+    await post();
+    const system = m.runAssistantChat.mock.calls.at(-1)?.[0].system as string;
+    expect(system).toContain('draft_jobs');
+    expect(system).toMatch(/never say a job was created/i);
+    expect(system).not.toContain('You cannot execute actions');
+  });
+});
