@@ -51,6 +51,34 @@ describe('a job with no replacement vehicle (exchange)', () => {
   });
 });
 
+describe('a return-only job (every visit Returning of Vehicle — SNR995T)', () => {
+  const sig = (slotKey: string) => ({ slotKey, name: 'Tim', url: `/uploads/${slotKey}.png`, signedAt: '2026-12-08T06:00:00Z' });
+  const visits = (...scopes: string[]) => JSON.stringify(scopes.map((scope, i) => ({ workshop: 'ESTEEM (Vicom)', scope, seq: i + 2 })));
+  const exchange = (signatures: object[], over: Partial<VoucherRow> = {}) => {
+    const sigs = signatures as ReturnType<typeof sig>[];
+    return mapRow({
+      ...row, voucher_type: 'exchange-passenger', status: 'DRAFT', job_id: 'job-1', signatures: JSON.stringify(sigs),
+      pdf_url: issuedPdfUrlFor(42, sigs), job_replacement_decision: null,
+      job_scope: 'Returning of Vehicle', job_workshop_scopes: visits('Returning of Vehicle'), ...over,
+    });
+  };
+
+  it('carries returnOnly; not for a job that collected first, nor when the job columns were not read', () => {
+    expect(exchange([]).returnOnly).toBe(true);
+    expect(exchange([], { job_scope: 'Servicing', job_workshop_scopes: visits('Servicing', 'Returning of Vehicle') })).not.toHaveProperty('returnOnly');
+    expect(mapRow({ ...row, job_id: 'job-1' })).not.toHaveProperty('returnOnly');
+  });
+
+  it('both return stages signed on the interim PDF: not current — the final PDF is due', () => {
+    const back = [sig('cust-out-customer'), sig('repl-in-customer')];
+    expect(exchange(back).pdfCurrent).toBe(false);
+    // One of them signed: still waiting, the interim PDF is current.
+    expect(exchange([sig('cust-out-customer')]).pdfCurrent).toBe(true);
+    // A job that collected first still waits for its check-in stages.
+    expect(exchange(back, { job_scope: 'Servicing', job_workshop_scopes: visits('Servicing', 'Returning of Vehicle') }).pdfCurrent).toBe(true);
+  });
+});
+
 describe('parseSignatures — sign-time hash (M1)', () => {
   it('keeps a well-formed sha256 and drops a malformed one', () => {
     const good = 'b'.repeat(64);

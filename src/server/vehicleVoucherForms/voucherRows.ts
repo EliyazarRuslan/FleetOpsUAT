@@ -9,6 +9,8 @@
 import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import { isPreopenTemplateId, lookupTemplate } from '@/lib/vehicleVouchers/catalog';
 import { isNoReplacementDecision, voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
+import { isReturnOnlyJob } from '@/lib/jobMarking/returnOnly';
+import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { pendingSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { findVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import {
@@ -35,16 +37,21 @@ export const SELECT_COLUMNS = '*';
  * The SELECT is the batch's only result set, so `recordset` is the row.
  */
 /**
- * The voucher's job replacement decision, read with the row (alias `v`) so
- * every returned voucher knows whether it leaves out the replacement stages.
+ * The voucher's job scope, visits and replacement decision, read with the row
+ * (alias `v`) so every returned voucher knows which stages its form leaves out
+ * (voucherTemplateOf): the replacement ones (decision None) and the collection
+ * ones (a return-only job).
  */
-export const JOB_REPLACEMENT_COLUMN =
-  '(SELECT TOP 1 j.replacement_decision FROM fc_detailing_jobs j WHERE j.id = v.job_id) AS job_replacement_decision';
+export const JOB_COLUMNS = [
+  '(SELECT TOP 1 j.job_scope FROM fc_detailing_jobs j WHERE j.id = v.job_id) AS job_scope',
+  '(SELECT TOP 1 j.workshop_scopes FROM fc_detailing_jobs j WHERE j.id = v.job_id) AS job_workshop_scopes',
+  '(SELECT TOP 1 j.replacement_decision FROM fc_detailing_jobs j WHERE j.id = v.job_id) AS job_replacement_decision',
+].join(', ');
 
 export const RETURNING = {
   declare: 'DECLARE @out TABLE (id INT NOT NULL);',
   output: 'OUTPUT INSERTED.id INTO @out (id)',
-  select: `SELECT v.*, ${JOB_REPLACEMENT_COLUMN} FROM fc_vehicle_voucher_forms v INNER JOIN @out o ON o.id = v.id;`,
+  select: `SELECT v.*, ${JOB_COLUMNS} FROM fc_vehicle_voucher_forms v INNER JOIN @out o ON o.id = v.id;`,
 } as const;
 
 export interface VoucherRow {
@@ -67,8 +74,11 @@ export interface VoucherRow {
   /** Customer copy stamp (vehicle-condition migration). */
   sent_at?: Date | string | null;
   sent_to?: string | null;
-  /** The job's replacement decision (JOB_REPLACEMENT_COLUMN), when the statement reads it. */
+  /** The job's replacement decision (JOB_COLUMNS), when the statement reads it. */
   job_replacement_decision?: string | null;
+  /** The job's scope and its visits' JSON (JOB_COLUMNS), when the statement reads them. */
+  job_scope?: string | null;
+  job_workshop_scopes?: string | null;
 }
 
 /** "a@x.sg, b@y.sg" → ["a@x.sg", "b@y.sg"]; anything else → []. */
@@ -169,22 +179,31 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
     sentAt: toIso(row.sent_at ?? null),
     sentTo: parseSentTo(row.sent_to),
   };
-  const noReplacement = isNoReplacementDecision(row.job_replacement_decision);
+  const trim = {
+    ...(isNoReplacementDecision(row.job_replacement_decision) ? { noReplacement: true } : {}),
+    ...(returnOnlyRow(row) ? { returnOnly: true } : {}),
+  };
   return {
     ...form,
-    pdfCurrent: pdfIsCurrent(form) && !awaitsFinalPdf(form, noReplacement),
-    ...(noReplacement ? { noReplacement: true } : {}),
+    pdfCurrent: pdfIsCurrent(form) && !awaitsFinalPdf(form, trim),
+    ...trim,
   };
+}
+
+/** The voucher's job only brings a vehicle back (no job, or the columns not read = no). */
+function returnOnlyRow(row: VoucherRow): boolean {
+  if (!row.job_id || (row.job_scope === undefined && row.job_workshop_scopes === undefined)) return false;
+  return isReturnOnlyJob({ jobScope: row.job_scope, visits: normalizeWorkshopScopes(row.job_workshop_scopes ?? null) });
 }
 
 /**
  * A DRAFT with every stage of its form signed is waiting for its final PDF,
  * so its interim one is not current (the phone offers "Issue PDF"). Happens
- * when an exchange form drops its replacement stages after they were pending.
+ * when an exchange form drops stages (replacement / collection) after they were pending.
  */
-function awaitsFinalPdf(form: VehicleVoucherForm, noReplacement: boolean): boolean {
+function awaitsFinalPdf(form: VehicleVoucherForm, trim: Pick<VehicleVoucherForm, 'noReplacement' | 'returnOnly'>): boolean {
   if (form.status !== 'DRAFT' || form.signatures.length === 0) return false;
-  const template = voucherTemplateOf(findTemplate(form.voucherType), { noReplacement });
+  const template = voucherTemplateOf(findTemplate(form.voucherType), trim);
   return template !== null && pendingSignatureSections(template, form.signatures).length === 0;
 }
 

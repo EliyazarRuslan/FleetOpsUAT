@@ -24,7 +24,16 @@ describe('jobFactsOf', () => {
       returnStagesOpen: false,
       isRecovery: false,
       vehicleOutcome: null,
+      returnOnly: false,
     });
+  });
+
+  it('return-only: every visit is Returning of Vehicle (SNR995T) — not a rental, not a job that collected first', () => {
+    const only = (c: Partial<DetailingCard>) => jobFactsOf(card(c)).returnOnly;
+    expect(only({ jobScope: 'Returning of Vehicle', workshopPairs: [pair({ scope: 'Returning of Vehicle', seq: 2 })] })).toBe(true);
+    expect(only({ jobScope: 'Returning of Vehicle' })).toBe(true);
+    expect(only({ workshopPairs: [pair({ scope: 'Servicing', completed: true, mine: false }), pair({ scope: 'Returning of Vehicle', seq: 2 })] })).toBe(false);
+    expect(only({ isOpenRental: true, jobScope: 'Returning of Vehicle', workshopPairs: [pair({ scope: 'Returning of Vehicle' })] })).toBe(false);
   });
 
   it('carries the recovery flag and the SRT’s outcome pick (Service Breakdown Form switch)', () => {

@@ -35,7 +35,7 @@ describe('jobConditionView', () => {
   });
 
   it('the tapped chip wins over the stage for now', () => {
-    const rtr = card({ workshopPairs: [{ workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, photos: [] }] as never });
+    const rtr = card({ workshopPairs: [{ workshop: 'W', scope: 'Servicing', seq: 1, mine: false, completed: true, photos: [] }, { workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, photos: [] }] as never });
     expect(view({ card: rtr, chosenKey: 'cust-out' }).stage?.sectionKey).toBe('cust-out');
     expect(view({ card: rtr, chosenKey: 'nonsense' }).stage?.sectionKey).toBe('cust-in');
   });

@@ -120,11 +120,11 @@ function goOnline() {
   onlineManager.setOnline(true);
 }
 
-// Marked RTR (its collect-back visit is on the job, someone else's), so both stages can be picked.
+// Marked RTR (its collect-back visit is on the job after the collection visit, both someone else's), so both stages can be picked.
 const CARD = {
   id: '77', vehicleNumber: 'SNB1234A', vehicleType: 'Sedan', replacementVehicle: null, replacementDecision: null,
   status: 'IN_PROGRESS', isOpenRental: false,
-  workshopPairs: [{ workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }],
+  workshopPairs: [{ workshop: 'W', scope: 'Servicing', seq: 1, mine: false, completed: true, unsuccessful: false, collected: true, delivered: true, returned: false, photos: [] }, { workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }],
 } as unknown as DetailingCard;
 
 let qc: QueryClient;
