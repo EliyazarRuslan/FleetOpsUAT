@@ -10,6 +10,7 @@ import type { FareInput } from '@/lib/limousineRates';
 
 /** In-House fleet: each car's Vehicle Type, filled in when the car is picked. */
 export const IN_HOUSE_CAR_VEHICLE_TYPES: Readonly<Record<string, string>> = {
+  PD2026C: '13-Seater',
   PD2757B: '13-Seater',
   PD2971Z: '13-Seater',
   SNZ1071K: 'AVF/D9',

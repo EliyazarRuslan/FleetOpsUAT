@@ -28,6 +28,7 @@ describe('stopOf', () => {
 
 describe('vehicleTypeOfCar', () => {
   it('links each In-House car to its Vehicle Type', () => {
+    expect(vehicleTypeOfCar('PD2026C')).toBe('13-Seater');
     expect(vehicleTypeOfCar('PD2757B')).toBe('13-Seater');
     expect(vehicleTypeOfCar('pd2971z')).toBe('13-Seater');
     expect(vehicleTypeOfCar('SNZ 1071K')).toBe('AVF/D9');
