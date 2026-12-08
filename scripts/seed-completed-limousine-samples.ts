@@ -1,8 +1,8 @@
 /**
  * Sample data (on request): one Completed Limousine job (Disposal) and one
  * Completed Chauffeur job, to try Edit Details / Edit Charges on Completed jobs.
- * Codes are issued like the app does (Limousine: YYMMDD + daily sequence in base 32;
- * Chauffeur: C + today's DDMMYY + running number).
+ * Codes are issued like the app does: L (Limousine) or C (Chauffeur) + today's
+ * YYMMDD and daily sequence in base 32.
  * Both are marked "Sample completed job — safe to delete." in their notes.
  *
  * Dry run (inserts inside a transaction, then rolls back — nothing is saved):
@@ -12,9 +12,9 @@
  */
 import { getPool, sql } from '../src/lib/db';
 import {
-  composeBookingNotes, formatJobCodeLine, jobCodeDatePrefix, jobCodeOf, limousineJobIdDatePrefix, nextJobCode, nextLimousineJobId,
+  composeBookingNotes, formatJobCodeLine, jobCodeOf, limousineJobIdDatePrefix, nextLimousineJobId,
 } from '../src/lib/limousineTrip';
-import { CHAUFFEUR_CODE_PREFIX } from '../src/lib/chauffeurJobs';
+import { CHAUFFEUR_CODE_PREFIX, nextChauffeurJobId } from '../src/lib/chauffeurJobs';
 import { limousineHeaderLines } from '../src/server/limousineJobs';
 
 const APPLY = process.argv.includes('--apply');
@@ -42,7 +42,6 @@ async function run() {
     const vehicle = await firstOption(tx, 'VEHICLE', 'SBA1234A');
     const vehicleType = await firstOption(tx, 'VEHICLE_TYPE', 'V-Class');
     const now = new Date();
-    const chauffeurToday = jobCodeDatePrefix(now);
     const limousineToday = limousineJobIdDatePrefix(now);
 
     // ── Limousine: a Disposal on 2 Oct 2026, 0900 – 1800hrs, In house, Completed.
@@ -78,10 +77,9 @@ async function run() {
       EXEC @lock = sp_getapplock @Resource = 'chauffeur-job-code', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
       IF @lock < 0 THROW 50001, 'Could not reserve a job code', 1;
     `);
-    const cPrefix = `${CHAUFFEUR_CODE_PREFIX}${chauffeurToday}`;
-    const cIssued = await new sql.Request(tx).input('like', sql.NVarChar(20), `${cPrefix}%`)
+    const cIssued = await new sql.Request(tx).input('like', sql.NVarChar(20), `${CHAUFFEUR_CODE_PREFIX}______`)
       .query<{ job_code: string }>('SELECT job_code FROM dbo.fc_chauffeur_jobs WHERE job_code LIKE @like');
-    const cCode = nextJobCode(cPrefix, cIssued.recordset.map((r) => r.job_code));
+    const cCode = nextChauffeurJobId(limousineToday, cIssued.recordset.map((r) => r.job_code));
     const cInserted = await new sql.Request(tx)
       .input('job_code', sql.NVarChar(12), cCode)
       .input('account_id', sql.NVarChar(50), a.id)

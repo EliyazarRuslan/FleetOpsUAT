@@ -2,13 +2,20 @@
  *  own: no vehicle and no vehicle rates. Priced from Rates → Chauffeur
  *  (hourly bands, minimum 8 hours) via calculateChauffeurFare. Stored in
  *  fc_chauffeur_jobs; charge lines in fc_chauffeur_job_charges. */
-import { AUTO_COMPLETE_AFTER_MS, pickupInstant, type JobType } from './limousineTrip';
+import { AUTO_COMPLETE_AFTER_MS, nextDailyJobId, pickupInstant, type JobType } from './limousineTrip';
 import type { FareInput } from './limousineRates';
 
-/** Job codes are "C" + creation date (DDMMYY, Singapore) + the day's running
- *  number: C05102601 — the Limousine logic, with a C so the two never mix. */
+/** Job codes follow the Limousine logic with a C: "C" + the creation date
+ *  (YYMMDD, Singapore) and the day's number, packed into six radix-32
+ *  characters — C7P0AAH. Codes issued before (C + DDMMYY + running number,
+ *  C05102601) still read. */
 export const CHAUFFEUR_CODE_PREFIX = 'C';
-export const CHAUFFEUR_CODE_RE = /^C\d{8,9}$/;
+export const CHAUFFEUR_CODE_RE = /^C(?:[0-9A-V]{6}|\d{8,9})$/;
+
+/** The next Chauffeur job code for a YYMMDD date, given the codes already issued. */
+export function nextChauffeurJobId(datePrefix: string, existing: readonly string[]): string {
+  return nextDailyJobId(CHAUFFEUR_CODE_PREFIX, datePrefix, existing);
+}
 export const CHAUFFEUR_LOCATION_MAX = 300;
 export const CHAUFFEUR_NOTES_MAX = 2000;
 

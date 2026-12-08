@@ -205,57 +205,54 @@ export function formatJobTypeLines(
   return lines;
 }
 
-/** Limousine job IDs are YYMMDD plus a three-digit daily sequence, encoded in
- *  radix 32 (0–9, A–V) and padded to six characters. Legacy IDs remain readable. */
+/** Job IDs are a type letter (L Limousine, C Chauffeur) then YYMMDD plus a
+ *  three-digit daily sequence, encoded in radix 32 (0–9, A–V) and padded to six
+ *  characters: "L7P0AAH". Earlier IDs (bare six characters, or L + DDMMYY +
+ *  running number) remain readable. */
 export const LIMOUSINE_CODE_PREFIX = 'L';
-export const JOB_CODE_RE = /^(?:[0-9A-V]{6}|L?\d{8,9})$/;
+export const JOB_CODE_RE = /^L?(?:[0-9A-V]{6}|\d{8,9})$/;
 
 const JOB_ID_RADIX_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
 
-/** "300926" — the job code's date part for `now`, on the Singapore calendar. */
-export function jobCodeDatePrefix(now: Date): string {
- const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', day: '2-digit', month: '2-digit', year: '2-digit' }).formatToParts(now);
- const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
- return `${part('day')}${part('month')}${part('year')}`;
-}
-
-/** "260930" — the limousine job ID date part for `now`, on the Singapore calendar. */
+/** "260930" — the job ID date part (Limousine and Chauffeur) for `now`, on the Singapore calendar. */
 export function limousineJobIdDatePrefix(now: Date): string {
  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: '2-digit', month: '2-digit', day: '2-digit' }).formatToParts(now);
  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
  return `${part('year')}${part('month')}${part('day')}`;
 }
 
-function decodeLimousineJobId(id: string): number | null {
- if (!/^[0-9A-V]{6}$/.test(id)) return null;
- return [...id].reduce((value, character) => value * 32 + JOB_ID_RADIX_ALPHABET.indexOf(character), 0);
+/** The YYMMDD × 1000 + sequence number in a six-character radix-32 body, or null. */
+function decodeDailyJobId(body: string): number | null {
+ if (!/^[0-9A-V]{6}$/.test(body)) return null;
+ return [...body].reduce((value, character) => value * 32 + JOB_ID_RADIX_ALPHABET.indexOf(character), 0);
 }
 
-/** Issue the next six-character ID for a YYMMDD date and existing daily IDs. */
-export function nextLimousineJobId(datePrefix: string, existing: readonly string[]): string {
- if (!/^\d{6}$/.test(datePrefix)) throw new Error('Limousine job ID date must be YYMMDD');
+/** Issue the next `prefix` + six-character ID for a YYMMDD date, given the IDs
+ *  already issued. Only IDs with the same prefix count — plus bare six-character
+ *  ones when `countBare` (Limousine IDs issued before the L), so the day's
+ *  sequence carries on from them. */
+export function nextDailyJobId(prefix: string, datePrefix: string, existing: readonly string[], { countBare = false } = {}): string {
+ if (!/^\d{6}$/.test(datePrefix)) throw new Error('Job ID date must be YYMMDD');
  const targetDate = Number(datePrefix);
  const maxSequence = existing.reduce((max, id) => {
-   const value = decodeLimousineJobId(id);
+   const body = id.startsWith(prefix) && id.length === prefix.length + 6 ? id.slice(prefix.length)
+     : countBare && id.length === 6 ? id : null;
+   const value = body === null ? null : decodeDailyJobId(body);
    if (value === null || Math.floor(value / 1000) !== targetDate) return max;
    const sequence = value % 1000;
    return sequence > max ? sequence : max;
  }, 0);
- if (maxSequence >= 999) throw new Error('Daily limousine job ID limit reached (999)');
+ if (maxSequence >= 999) throw new Error('Daily job ID limit reached (999)');
 
  const value = Number(`${datePrefix}${String(maxSequence + 1).padStart(3, '0')}`);
- const id = value.toString(32).toUpperCase().padStart(6, '0');
- if (id.length !== 6) throw new Error('Limousine job ID exceeded six characters');
- return id;
+ const body = value.toString(32).toUpperCase().padStart(6, '0');
+ if (body.length !== 6) throw new Error('Job ID exceeded six characters');
+ return `${prefix}${body}`;
 }
 
-/** The next code for `prefix`, given the codes already issued with it. */
-export function nextJobCode(prefix: string, existing: readonly string[]): string {
-  const max = existing.reduce((m, code) => {
-    const n = code.startsWith(prefix) ? Number(code.slice(prefix.length)) : NaN;
-    return Number.isInteger(n) && n > m ? n : m;
-  }, 0);
-  return `${prefix}${String(max + 1).padStart(2, '0')}`;
+/** The next Limousine job ID: "L" + six characters ("L7P0AAH"). */
+export function nextLimousineJobId(datePrefix: string, existing: readonly string[]): string {
+ return nextDailyJobId(LIMOUSINE_CODE_PREFIX, datePrefix, existing, { countBare: true });
 }
 
 /** "Job code: 30092601" */
@@ -445,7 +442,7 @@ const DROPOFF_TIME_LINE_RE = /^Dropoff time: (([01]\d|2[0-3]):[0-5]\d)$/;
 const GUEST_NAME_LINE_RE = /^Guest name: (.+)$/;
 const GUEST_PHONE_LINE_RE = /^Guest phone: (\+?[0-9]{7,20})$/;
 const SERVICE_TYPE_LINE_RE = /^Service type: (Disposal|Transfer)$/;
-const JOB_CODE_LINE_RE = /^Job code: ((?:[0-9A-V]{6}|L?\d{8,9}))$/;
+const JOB_CODE_LINE_RE = /^Job code: (L?(?:[0-9A-V]{6}|\d{8,9}))$/;
 const CHAUFFEUR_ONLY_LINE_RE = /^Chauffeur-only: (Yes|No)$/;
 const MALAYSIA_LINE_RE = /^Malaysia disposal: (Johor Bahru|Malacca|Kuala Lumpur|Others)$/;
 const BOOSTER_LINE_RE = /^Booster seats: (\d{1,2})$/;

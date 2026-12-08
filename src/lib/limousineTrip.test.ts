@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   composeBookingNotes, formatAirportDetail, formatGuestLines, formatJobTypeLines, isAirportDetailReady, formatPickupTimeLine, formatStopLines, formatTripLine,
   formatServiceTypeLine, guestOf, jobTypeSummaryOf, pickupTimeOf, sameOptionName, serviceTypeOf, tripLinesOf,
-  formatHrs, formatJobCard, formatJobCodeLine, hhmmToTime, jobCodeDatePrefix, jobCodeOf, nextJobCode, limousineJobIdDatePrefix, nextLimousineJobId, parseLimousineNotes, limousineJobStatus, pickupInstant, isAutoCompleteDue,
+  formatHrs, formatJobCard, formatJobCodeLine, hhmmToTime, jobCodeOf, limousineJobIdDatePrefix, nextLimousineJobId, parseLimousineNotes, limousineJobStatus, pickupInstant, isAutoCompleteDue,
   dropoffTimeOf, formatDropoffTimeLine, formatTimeRange, formatChauffeurOnlyLine, minutesBetween, formatMalaysiaLine, isMalaysiaVehicleType, formatAdditionalItemLines, isLargeCoach, PEAK_EVENT_LINE, LIMOUSINE_CODE_PREFIX, JOB_CODE_RE, transferDropoffDate, effectiveDropoffTime,
 } from './limousineTrip';
 
@@ -200,35 +200,29 @@ describe('pickup time 0000hrs', () => {
 });
 
 describe('job card', () => {
-  it('prefixes the code with the Singapore date (DDMMYY)', () => {
+  it('creates L + six-character radix-32 IDs from Singapore YYMMDD and the daily sequence', () => {
     // 17:30 UTC on 30 Sep is already 1 Oct in Singapore.
-    expect(jobCodeDatePrefix(new Date('2026-09-30T10:00:00Z'))).toBe('300926');
-    expect(jobCodeDatePrefix(new Date('2026-09-30T17:30:00Z'))).toBe('011026');
-  });
-  it('runs the day number from the highest issued code', () => {
-    expect(nextJobCode('300926', [])).toBe('30092601');
-    expect(nextJobCode('300926', ['30092601', '30092603', '29092609'])).toBe('30092604');
-    expect(nextJobCode('300926', ['30092699'])).toBe('300926100');
-  });
-  it('creates six-character radix-32 IDs from Singapore YYMMDD and the daily sequence', () => {
     expect(limousineJobIdDatePrefix(new Date('2026-09-30T10:00:00Z'))).toBe('260930');
     expect(limousineJobIdDatePrefix(new Date('2026-09-30T17:30:00Z'))).toBe('261001');
-    expect(nextLimousineJobId('261106', [])).toBe('7P0AAH');
-    expect(nextLimousineJobId('261106', ['7P0AAH', '7P0AAJ', 'L06112601'])).toBe('7P0AAK');
-    expect(nextLimousineJobId('000101', [])).toBe('0032K9');
-    expect(() => nextLimousineJobId('991231', ['TH9VVV'])).toThrow('Daily limousine job ID limit reached (999)');
-    expect(JOB_CODE_RE.test('7P0AAH')).toBe(true);
-    expect(JOB_CODE_RE.test('L06112601')).toBe(true);
-    expect(JOB_CODE_RE.test('C06112601')).toBe(false);
-    expect(jobCodeOf(formatJobCodeLine('7P0AAH'))).toBe('7P0AAH');
+    expect(LIMOUSINE_CODE_PREFIX).toBe('L');
+    expect(nextLimousineJobId('261106', [])).toBe('L7P0AAH');
+    expect(nextLimousineJobId('261106', ['L7P0AAH', 'L7P0AAJ'])).toBe('L7P0AAK');
+    expect(nextLimousineJobId('000101', [])).toBe('L0032K9');
+    // Another day's IDs and Chauffeur codes don't move the sequence.
+    expect(nextLimousineJobId('261106', ['L7P0B9P', 'C7P0ADJ'])).toBe('L7P0AAH');
+    expect(nextLimousineJobId('261107', ['L7P0AAH'])).toBe('L7P0B9P');
+    expect(() => nextLimousineJobId('991231', ['LTH9VVV'])).toThrow('Daily job ID limit reached (999)');
+    expect(JOB_CODE_RE.test('L7P0AAH')).toBe(true);
+    expect(JOB_CODE_RE.test('C7P0AAH')).toBe(false);
+    expect(jobCodeOf(formatJobCodeLine('L7P0AAH'))).toBe('L7P0AAH');
   });
-  it('Limousine codes start with L (Chauffeur with C); codes saved before the L still read', () => {
-    const prefix = `${LIMOUSINE_CODE_PREFIX}${jobCodeDatePrefix(new Date('2026-10-05T04:00:00Z'))}`;
-    expect(prefix).toBe('L051026');
-    expect(nextJobCode(prefix, ['L05102601', 'L05102602'])).toBe('L05102603');
-    expect(jobCodeOf(composeBookingNotes([formatJobCodeLine('L05102601'), formatServiceTypeLine('TRANSFER')], undefined))).toBe('L05102601');
-    expect(jobCodeOf(composeBookingNotes([formatJobCodeLine('02102601'), formatServiceTypeLine('TRANSFER')], undefined))).toBe('02102601');
-    expect(JOB_CODE_RE.test('L05102601')).toBe(true);
+  it('carries the day on from IDs issued before the L; those, and older L + DDMMYY codes, still read', () => {
+    expect(nextLimousineJobId('261106', ['7P0AAH', '7P0AAJ', 'L06112601'])).toBe('L7P0AAK');
+    expect(nextLimousineJobId('261106', ['7P0AAJ', 'L7P0AAH'])).toBe('L7P0AAK');
+    for (const code of ['7P0AAH', 'L05102601', '02102601']) {
+      expect(JOB_CODE_RE.test(code)).toBe(true);
+      expect(jobCodeOf(composeBookingNotes([formatJobCodeLine(code), formatServiceTypeLine('TRANSFER')], undefined))).toBe(code);
+    }
     expect(JOB_CODE_RE.test('C05102601')).toBe(false);
   });
   it('stores the code in the notes header and reads it back', () => {

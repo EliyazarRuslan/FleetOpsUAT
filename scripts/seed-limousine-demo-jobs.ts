@@ -29,8 +29,7 @@ import { getPool, sql } from '../src/lib/db';
 import { composeBookingNotes, formatJobCodeLine, jobCodeOf, limousineJobIdDatePrefix, nextLimousineJobId, parseLimousineNotes } from '../src/lib/limousineTrip';
 import { noAdditionalItems, transferDropoffDate } from '../src/lib/limousineTrip';
 import { limousineHeaderLines, type LimousineHeaderFields } from '../src/server/limousineJobs';
-import { jobCodeDatePrefix, nextJobCode } from '../src/lib/limousineTrip';
-import { CHAUFFEUR_CODE_PREFIX } from '../src/lib/chauffeurJobs';
+import { CHAUFFEUR_CODE_PREFIX, nextChauffeurJobId } from '../src/lib/chauffeurJobs';
 import { CHAUFFEUR_RATE_FIELDS, emptyRateValues, type RateValues } from '../src/lib/limousineRates';
 import { emptyAccountMasterRateValues, type AccountMasterRateRow } from '../src/lib/limousineAccountRates';
 import { replaceAccountMasterRateValues } from '../src/server/limousineAccountMasterRates';
@@ -272,7 +271,7 @@ async function run() {
 
 const CHAUFFEUR_LOCATIONS = ['Marina Bay Sands — roadshow', 'Changi Business Park client visits', 'Jurong Island plant tour', 'Orchard Road shopping day', 'Sentosa resort — family outing', 'CBD meetings, multiple stops', 'Tuas port inspection'];
 
-/** Chauffeur jobs like POST /api/chauffeur-jobs: C + today's DDMMYY + running no., under the same lock.
+/** Chauffeur jobs like POST /api/chauffeur-jobs: C + today's YYMMDD and daily sequence in base 32, under the same lock.
  *  8–12 hour days (some past midnight); some without a driver; ~1 in 8 entering Malaysia. */
 async function addChauffeurJobs(tx: sql.Transaction, accounts: Account[], drivers: string[], pickDate: (i: number) => string): Promise<string[]> {
   await new sql.Request(tx).query(`
@@ -280,8 +279,8 @@ async function addChauffeurJobs(tx: sql.Transaction, accounts: Account[], driver
     EXEC @lock = sp_getapplock @Resource = 'chauffeur-job-code', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
     IF @lock < 0 THROW 50001, 'Could not reserve a job code', 1;
   `);
-  const prefix = `${CHAUFFEUR_CODE_PREFIX}${jobCodeDatePrefix(new Date())}`;
-  const issued = (await new sql.Request(tx).input('like', sql.NVarChar(20), `${prefix}%`)
+  const datePrefix = limousineJobIdDatePrefix(new Date());
+  const issued = (await new sql.Request(tx).input('like', sql.NVarChar(20), `${CHAUFFEUR_CODE_PREFIX}______`)
     .query<{ job_code: string }>('SELECT job_code FROM dbo.fc_chauffeur_jobs WHERE job_code LIKE @like')).recordset.map((r) => r.job_code);
   const hm = (min: number) => `${hhmm(min).slice(0, 2)}:${hhmm(min).slice(2)}`;
   const lines: string[] = [];
@@ -292,7 +291,7 @@ async function addChauffeurJobs(tx: sql.Transaction, accounts: Account[], driver
     const end = (start + int(8 * 4, 12 * 4) * 15) % (24 * 60);
     const driver = chance(0.75) ? pick(drivers) : '';
     const malaysia = chance(0.12);
-    const jobCode = nextJobCode(prefix, issued);
+    const jobCode = nextChauffeurJobId(datePrefix, issued);
     issued.push(jobCode);
     await new sql.Request(tx)
       .input('job_code', sql.NVarChar(12), jobCode)

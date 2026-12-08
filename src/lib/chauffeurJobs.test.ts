@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { chauffeurAssignee, chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus, CHAUFFEUR_CODE_PREFIX, CHAUFFEUR_CODE_RE } from './chauffeurJobs';
-import { jobCodeDatePrefix, nextJobCode } from './limousineTrip';
+import { chauffeurAssignee, chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus, CHAUFFEUR_CODE_PREFIX, CHAUFFEUR_CODE_RE, nextChauffeurJobId } from './chauffeurJobs';
+import { limousineJobIdDatePrefix, nextLimousineJobId } from './limousineTrip';
 import { calculateChauffeurFare, type ChauffeurRates } from './limousineRates';
 
 const rates: ChauffeurRates = { CHAUFFEUR_DAY: '45.00', CHAUFFEUR_NIGHT: '55.00', CHAUFFEUR_WEEKEND_PH: '80.00' };
 const none = new Set<string>();
 
 describe('chauffeur job codes', () => {
-  it('are C + DDMMYY + the running number (the Limousine logic)', () => {
-    const prefix = `${CHAUFFEUR_CODE_PREFIX}${jobCodeDatePrefix(new Date('2026-10-05T04:00:00Z'))}`;
-    expect(prefix).toBe('C051026');
-    expect(nextJobCode(prefix, [])).toBe('C05102601');
-    expect(nextJobCode(prefix, ['C05102601', 'C05102602'])).toBe('C05102603');
+  it('are C + YYMMDD and the day\'s number in radix 32 (the Limousine logic)', () => {
+    const datePrefix = limousineJobIdDatePrefix(new Date('2026-11-06T04:00:00Z'));
+    expect(CHAUFFEUR_CODE_PREFIX).toBe('C');
+    expect(nextChauffeurJobId(datePrefix, [])).toBe('C7P0AAH');
+    expect(nextChauffeurJobId(datePrefix, ['C7P0AAH', 'C7P0AAJ'])).toBe('C7P0AAK');
+    expect(CHAUFFEUR_CODE_RE.test('C7P0AAH')).toBe(true);
+  });
+  it('keep their own daily number, apart from Limousine IDs', () => {
+    // Limousine IDs (with or without the L) and the older C + DDMMYY codes don't count.
+    expect(nextChauffeurJobId('261106', ['L7P0AAJ', '7P0AAK', 'C06112601'])).toBe('C7P0AAH');
+    expect(nextLimousineJobId('261106', ['C7P0AAJ'])).toBe('L7P0AAH');
+  });
+  it('still read codes issued before (C + DDMMYY + running number)', () => {
     expect(CHAUFFEUR_CODE_RE.test('C05102601')).toBe(true);
     expect(CHAUFFEUR_CODE_RE.test('05102601')).toBe(false);
+    expect(CHAUFFEUR_CODE_RE.test('L7P0AAH')).toBe(false);
   });
 });
 

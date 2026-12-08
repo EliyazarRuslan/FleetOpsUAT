@@ -1,8 +1,8 @@
 /**
  * Idempotent migration: Chauffeur jobs (Limousine page → Chauffeur).
  *
- *   fc_chauffeur_jobs         — one row per chauffeur job: code (C + DDMMYY +
- *                               running no.), date, start / end time, driver,
+ *   fc_chauffeur_jobs         — one row per chauffeur job: code (C + YYMMDD and
+ *                               day's number in base 32), date, start / end time, driver,
  *                               location, Entering Malaysia, notes, status, and
  *                               the cancellation % (NULL = not cancelled).
  *   fc_chauffeur_job_charges  — its charge lines (same shape as the Limousine

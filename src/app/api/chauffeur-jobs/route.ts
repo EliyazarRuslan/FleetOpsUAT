@@ -4,8 +4,8 @@ import { getPool, getReadPool, sql } from '@/lib/db';
 import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
 import { isMissingTable } from '@/server/limousineOptions';
-import { jobCodeDatePrefix, nextJobCode } from '@/lib/limousineTrip';
-import { CHAUFFEUR_CODE_PREFIX } from '@/lib/chauffeurJobs';
+import { limousineJobIdDatePrefix } from '@/lib/limousineTrip';
+import { CHAUFFEUR_CODE_PREFIX, nextChauffeurJobId } from '@/lib/chauffeurJobs';
 import {
   ACCOUNT_NOT_FOUND, bindChauffeurFields, CHAUFFEUR_COLUMNS, CHAUFFEUR_WRITE_ROLES, chauffeurJobSchema, chauffeurSubconName, resolveChauffeurAccount, MISSING_CHAUFFEUR_TABLES, SUBCON_NOT_FOUND, toChauffeurJob, type ChauffeurRow,
 } from '@/server/chauffeurJobs';
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/** POST — create a chauffeur job with the day's next code: C + DDMMYY + running no. */
+/** POST — create a chauffeur job with the day's next code: C + YYMMDD and the day's number in radix 32. */
 export async function POST(request: NextRequest) {
   try {
     const user = await requireModuleAction(request, 'limousine', 'create-job', { legacyRoles: CHAUFFEUR_WRITE_ROLES });
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     if (!accountName) return NextResponse.json({ success: false, error: ACCOUNT_NOT_FOUND }, { status: 400 });
     const subconName = await chauffeurSubconName(pool, d);
     if (subconName === null) return NextResponse.json({ success: false, error: SUBCON_NOT_FOUND }, { status: 400 });
-    const prefix = `${CHAUFFEUR_CODE_PREFIX}${jobCodeDatePrefix(new Date())}`;
+    const datePrefix = limousineJobIdDatePrefix(new Date());
     const tx = new sql.Transaction(pool);
     await tx.begin();
     let row: ChauffeurRow;
@@ -49,9 +49,10 @@ export async function POST(request: NextRequest) {
         EXEC @lock = sp_getapplock @Resource = 'chauffeur-job-code', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
         IF @lock < 0 THROW 50001, 'Could not reserve a job code — try again', 1;
       `);
-      const issued = await new sql.Request(tx).input('like', sql.NVarChar(20), `${prefix}%`)
+      // C + six characters: the day isn't readable in SQL, so read them all and let the helper pick today's.
+      const issued = await new sql.Request(tx).input('like', sql.NVarChar(20), `${CHAUFFEUR_CODE_PREFIX}______`)
         .query<{ job_code: string }>('SELECT job_code FROM dbo.fc_chauffeur_jobs WHERE job_code LIKE @like');
-      const jobCode = nextJobCode(prefix, issued.recordset.map((r) => r.job_code));
+      const jobCode = nextChauffeurJobId(datePrefix, issued.recordset.map((r) => r.job_code));
       const inserted = await bindChauffeurFields(new sql.Request(tx), d, accountName, subconName)
         .input('job_code', sql.NVarChar(12), jobCode)
         .input('created_by', sql.Int, user.userId)
