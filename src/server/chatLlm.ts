@@ -1,6 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type OpenAI from 'openai';
-import { availableChatTools, runChatTool } from '@/server/chatTools';
+import { availableChatTools, runChatTool, type ChatToolContext } from '@/server/chatTools';
+import type { AuthUser } from '@/types/auth';
+import type { JobDraftResult } from '@/lib/aiJobs/draftRules';
 import { anthropicClient, openaiClient, tokenLimit } from '@/server/ai/providerClients';
 import { inspectProviderError } from '@/server/ai/providerErrors';
 import { envTarget } from '@/server/ai/providerResolver';
@@ -9,13 +11,17 @@ import type { AiTarget } from '@/server/ai/types';
 
 const MAX_TOOL_ROUNDS = 8;
 const STREAM_MAX_TOKENS = 1000;
-const TOOL_MAX_TOKENS = 1024;
+/** Room for one draft_jobs call with 20 rows (plus reasoning on models that count it here). */
+const TOOL_MAX_TOKENS = 4096;
 const GENERAL_MAX_TOKENS = 1500;
 const NO_ANSWER = 'Could not produce an answer — try rephrasing.';
 
 export type ChatLlmProvider = 'anthropic' | 'openai';
 type Turn = { role: 'user' | 'assistant'; content: string };
 type Usage = { input_tokens: number; output_tokens: number };
+type AssistantResult = { reply: string; usage: Usage; drafts?: JobDraftResult };
+/** Who the assistant runs for — tools that act on the user's behalf (draft_jobs) need it. */
+export type AssistantRunContext = { user: AuthUser };
 
 /** A failure from the provider itself. The message names the provider and status only — never body text. */
 export class AiProviderCallError extends Error {
@@ -142,11 +148,16 @@ export async function* streamInsightDeltas(
 export async function runAssistantChat(
   args: { system: string; messages: Turn[] },
   target: AiTarget,
-): Promise<{ reply: string; usage: Usage }> {
+  run?: AssistantRunContext,
+): Promise<AssistantResult> {
+  // The last successful draft_jobs result of this turn becomes the card's data.
+  let drafts: JobDraftResult | undefined;
+  const ctx: ChatToolContext | undefined = run ? { user: run.user, onDrafts: (r) => { drafts = r; } } : undefined;
   try {
-    return target.type === 'anthropic'
-      ? await runAnthropicAssistant(args, target)
-      : await runOpenAIAssistant(args, target);
+    const out = target.type === 'anthropic'
+      ? await runAnthropicAssistant(args, target, ctx)
+      : await runOpenAIAssistant(args, target, ctx);
+    return drafts ? { ...out, drafts } : out;
   } catch (err) {
     throw wrapProviderError(err, target);
   }
@@ -189,6 +200,7 @@ export async function runGeneralChat(
 async function runAnthropicAssistant(
   args: { system: string; messages: Turn[] },
   target: AiTarget,
+  ctx: ChatToolContext | undefined,
 ): Promise<{ reply: string; usage: Usage }> {
   const client = anthropicClient(target);
   const convo: Anthropic.MessageParam[] = args.messages.map((m) => ({ role: m.role, content: m.content }));
@@ -206,7 +218,7 @@ async function runAnthropicAssistant(
       toolUses.map(async (tu) => ({
         type: 'tool_result' as const,
         tool_use_id: tu.id,
-        content: await runChatTool(tu.name, (tu.input ?? {}) as Record<string, unknown>),
+        content: await runChatTool(tu.name, (tu.input ?? {}) as Record<string, unknown>, ctx),
       })),
     );
     convo.push({ role: 'assistant', content: response.content });
@@ -230,6 +242,7 @@ async function runAnthropicAssistant(
 async function runOpenAIAssistant(
   args: { system: string; messages: Turn[] },
   target: AiTarget,
+  ctx: ChatToolContext | undefined,
 ): Promise<{ reply: string; usage: Usage }> {
   const client = openaiClient(target);
   const tools = openaiTools();
@@ -268,7 +281,7 @@ async function runOpenAIAssistant(
         } catch {
           parsed = {};
         }
-        return { role: 'tool' as const, tool_call_id: tc.id, content: await runChatTool(tc.function.name, parsed) };
+        return { role: 'tool' as const, tool_call_id: tc.id, content: await runChatTool(tc.function.name, parsed, ctx) };
       }),
     );
     convo.push(...results);

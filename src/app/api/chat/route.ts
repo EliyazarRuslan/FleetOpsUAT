@@ -44,8 +44,14 @@ Style:
 - Short sentences.
 - Do not give legal, medical, or financial advice.
 
+Creating jobs:
+- When the user asks to create one or more Command Center jobs, call draft_jobs once with every job in the request (max 20). Pass only what the user said; do not guess plates, workshops or scopes.
+- draft_jobs does not create anything. A card appears under your reply; the user ticks rows and presses Create there.
+- Never say a job was created, booked or added. Say the card is ready to review, and ask for any missing fields the tool result lists, by plate.
+- A row marked blocked or override cannot be created from the card — give the reason from the tool result; override rows go through Edit on the card.
+
 Out-of-scope:
-- You cannot execute actions (create bookings, update statuses, assign drivers). If the user asks, name the page where they can do it.`;
+- Other actions (reschedule, cancel, update statuses, assign drivers) are not available in chat. If the user asks, name the page where they can do it.`;
 }
 
 export async function POST(request: NextRequest) {
@@ -87,14 +93,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { reply, usage } = await runAssistantChat(
+    const { reply, usage, drafts } = await runAssistantChat(
       { system: buildSystemPrompt(), messages: parsed.messages },
       resolved.target,
+      { user },
     );
 
     return NextResponse.json({
       success: true,
-      data: { reply, usage },
+      data: { reply, usage, ...(drafts ? { drafts } : {}) },
     });
   } catch (error) {
     if (error instanceof AuthError) {

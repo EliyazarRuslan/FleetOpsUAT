@@ -13,8 +13,8 @@ import { useFleetAutofill } from '../_lib/useFleetAutofill';
 import SubmitHint from '@/components/ui/form/SubmitHint';
 import { missingFields } from '@/components/ui/form/missingFields';
 import { createJobChecks } from '../_lib/jobFormFields';
+import { buildPayload, postJob, type PostJobResult, type SavedJobKey } from '../_lib/postJob';
 import {
-  cleanScopePairs,
   hasAnyScope,
   initialCreateSlot,
   isCreateDirty,
@@ -33,14 +33,20 @@ import AccidentHoldDialog from '@/components/accidents/hold/AccidentHoldDialog';
 import { useAccidentHold } from '@/components/accidents/hold/useAccidentHold';
 import { useHoldOverride } from '@/components/accidents/hold/useHoldOverride';
 import { dispatchedJobPlates } from '@/lib/accidents/dispatchPlates';
-import { holdOverrideFields, throwIfHoldConflict } from '@/lib/accidents/holdClient';
+import { holdOverrideFields } from '@/lib/accidents/holdClient';
 
 interface CreateJobModalProps {
   date: string;
   pics: string[];
   onClose: () => void;
-  onCreated: () => void;
+  /** Called after a successful create with what the server reported. */
+  /** `saved` = the plate and date the job was actually saved under (the form may have changed them). */
+  onCreated: (result?: PostJobResult, saved?: SavedJobKey) => void;
   initialSlot?: string;
+  /** Prefilled form fields (assistant job draft → Edit). Keys are the form's own. */
+  initialForm?: Record<string, string>;
+  /** Prefilled workshop/scope rows (assistant job draft → Edit). */
+  initialPairs?: ScopePairDraft[];
   /** Recovery/Breakdown flow: same full form, but the Time Slot is locked to
    *  the Breakdown lane and Job PIC becomes a CCR/SRT roster select. */
   breakdownFlow?: boolean;
@@ -49,44 +55,15 @@ interface CreateJobModalProps {
   layout?: FormLayout;
 }
 
-/** POST body: the form plus the workshop/scope pairs and their legacy mirrors. */
-function buildPayload(form: Record<string, string>, pairs: ScopePairDraft[], jobPic: string, date: string) {
-  const cleanPairs = cleanScopePairs(pairs);
-  return {
-    ...form,
-    ...(jobPic ? { jobPic } : {}),
-    workshopScopes: JSON.stringify(cleanPairs),
-    jobScope: cleanPairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · '),
-    // A hand-typed Send to Workshop wins over the pairs mirror.
-    sendToWorkshop: form.sendToWorkshop?.trim()
-      ? form.sendToWorkshop
-      : cleanPairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · '),
-    // form.date wins; the board date is the fallback for older call sites.
-    date: form.date || date,
-  };
-}
-
-async function postJob(payload: Record<string, unknown>): Promise<void> {
-  const res = await fetch('/api/detailing', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const d = await res.json().catch(() => ({}));
-    throwIfHoldConflict(res, d);
-    throw new Error((d as { error?: string }).error || 'Failed to add the job');
-  }
-}
-
 /** Full-form modal for adding a job (toolbar Add job; Recovery page's breakdown flow). */
-export default function CreateJobModal({ date, onClose, onCreated, initialSlot, breakdownFlow = false, layout }: CreateJobModalProps) {
+export default function CreateJobModal({ date, onClose, onCreated, initialSlot, initialForm, initialPairs, breakdownFlow = false, layout }: CreateJobModalProps) {
   const currentUserName = useCurrentUserName();
   const workshops = useWorkshops();
   const [form, setForm] = useState<Record<string, string>>(() => ({
     timeSlot: initialCreateSlot(breakdownFlow, initialSlot),
     status: 'PENDING',
     date,
+    ...initialForm,
   }));
   // Recovery job types the moment the slot IS Breakdown; suggestions swap live.
   const jobTypes = useJobTypes(scopeCategoryFor(breakdownFlow, form.timeSlot));
@@ -94,7 +71,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   const [error, setError] = useState('');
   const ccrRoster = useCcrRoster(breakdownFlow);
   // Workshop + Job Scope pairs — serialized to workshop_scopes on create.
-  const [scopePairs, setScopePairs] = useState<ScopePairDraft[]>([{ workshop: '', scope: '' }]);
+  const [scopePairs, setScopePairs] = useState<ScopePairDraft[]>(() => (initialPairs?.length ? initialPairs : [{ workshop: '', scope: '' }]));
   const { lookupState, fleetInfo, lookupVehicle } = useFleetAutofill(setForm, breakdownFlow);
   // Booking guard hint — only when this job hands the plate out (Open Rental).
   const accidentHold = useAccidentHold(dispatchedJobPlates(form.timeSlot, form)[0]);
@@ -109,8 +86,9 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
     setSubmitting(true);
     setError('');
     try {
-      await postJob({ ...buildPayload(form, scopePairs, jobPic, date), ...holdOverrideFields(overrideReason) });
-      onCreated();
+      const payload = buildPayload(form, scopePairs, jobPic, date);
+      const result = await postJob({ ...payload, ...holdOverrideFields(overrideReason) });
+      onCreated(result, { vehicleNumber: form.vehicleNumber ?? '', date: payload.date });
     } catch (err) {
       if (!holdFlow.catchHold(err, (reason) => void submit(reason))) {
         setError(err instanceof Error ? err.message : 'Failed to add the job');

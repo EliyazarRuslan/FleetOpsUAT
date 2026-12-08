@@ -6,6 +6,7 @@ import type { AssistantConversation, AssistantMessage } from './useAssistantConv
 import AssistantComposer from './AssistantComposer';
 import { ArrowRightIcon, SparkleIcon } from './AssistantIcons';
 import AiProvidersSettingsLink from '@/components/ai/AiProvidersSettingsLink';
+import JobDraftCard from './jobDrafts/JobDraftCard';
 
 interface AssistantConversationViewProps {
   tab: AssistantTabConfig;
@@ -46,8 +47,9 @@ function EmptyState({ tab, firstName, disabled, onSelect }: {
   );
 }
 
-/** Plain text only: content is a React text child, never HTML (no markdown injection). */
-function MessageItem({ message, assistantName }: { message: AssistantMessage; assistantName: string }) {
+/** Plain text only: content is a React text child, never HTML (no markdown injection).
+ *  A job draft card renders from the message's server `drafts` data, never from the text. */
+function MessageItem({ message, assistantName, conversation, latestDraftId }: { message: AssistantMessage; assistantName: string; conversation: AssistantConversation; latestDraftId: string | null }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -64,6 +66,15 @@ function MessageItem({ message, assistantName }: { message: AssistantMessage; as
         {assistantName}
       </p>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink">{message.content}</p>
+      {message.drafts && (
+        <JobDraftCard
+          drafts={message.drafts}
+          state={message.draftState ?? {}}
+          onRowState={(key, state) => conversation.updateDraftRow(message.id, key, state)}
+          onSummary={conversation.addNote}
+          frozen={message.id !== latestDraftId}
+        />
+      )}
     </div>
   );
 }
@@ -85,6 +96,8 @@ export default function AssistantConversationView({ tab, conversation, firstName
   const { messages, draft, isSending, error, canConfigure, setDraft, send } = conversation;
   const logRef = useRef<HTMLDivElement>(null);
   const assistantName = tab.id === 'general' ? 'General' : 'FleetOps Assistant';
+  // Only the newest draft card can create: a re-draft repeats the rows still open.
+  const latestDraftId = messages.findLast((m) => m.drafts)?.id ?? null;
 
   // DOM sync after commit: keep the newest message in view.
   useEffect(() => {
@@ -105,7 +118,7 @@ export default function AssistantConversationView({ tab, conversation, firstName
         {messages.length === 0 && (
           <EmptyState tab={tab} firstName={firstName} disabled={isSending} onSelect={(p) => void send(p)} />
         )}
-        {messages.map((m) => <MessageItem key={m.id} message={m} assistantName={assistantName} />)}
+        {messages.map((m) => <MessageItem key={m.id} message={m} assistantName={assistantName} conversation={conversation} latestDraftId={latestDraftId} />)}
         {isSending && <Thinking />}
       </div>
       {error && (

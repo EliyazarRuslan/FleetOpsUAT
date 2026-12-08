@@ -12,6 +12,7 @@ vi.mock('@/server/chatTools', () => ({
   runChatTool: vi.fn(async () => '{}'),
 }));
 
+import { runChatTool } from '@/server/chatTools';
 import { AiProviderCallError, configuredChatProvider, runAssistantChat, runGeneralChat, streamInsightDeltas } from './chatLlm';
 import type { AiTarget } from './ai/types';
 
@@ -77,7 +78,7 @@ describe('runAssistantChat request shape', () => {
     const r = await runAssistantChat({ system: 'synthetic system', messages: [{ role: 'user', content: 'hi' }] }, target({ tokenParam: 'max_completion_tokens' }));
     expect(r.reply).toBe('Synthetic answer');
     expect(captured[0].url).toBe('https://api.openai.com/v1/chat/completions');
-    expect(captured[0].body).toMatchObject({ model: 'gpt-test', max_completion_tokens: 1024 });
+    expect(captured[0].body).toMatchObject({ model: 'gpt-test', max_completion_tokens: 4096 });
     expect(captured[0].body.max_tokens).toBeUndefined();
     expect(captured[0].body.reasoning_effort).toBeUndefined();
   });
@@ -85,7 +86,7 @@ describe('runAssistantChat request shape', () => {
   it("adds reasoning_effort 'none' on tool calls when the provider needs it", async () => {
     stubFetch(() => json(completion));
     await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'hi' }] }, target({ toolReasoningEffort: 'none' }));
-    expect(captured[0].body).toMatchObject({ reasoning_effort: 'none', max_tokens: 1024 });
+    expect(captured[0].body).toMatchObject({ reasoning_effort: 'none', max_tokens: 4096 });
   });
 
   it('wraps provider errors without body text or key, and does not retry elsewhere', async () => {
@@ -196,5 +197,52 @@ describe('runGeneralChat (assistant General tab)', () => {
     expect(err).toBeInstanceOf(AiProviderCallError);
     expect((err as Error).message).toBe('AI provider "Synthetic GPT" returned an error (HTTP 400).');
     expect(captured).toHaveLength(1);
+  });
+});
+
+describe('draft_jobs results come back as drafts', () => {
+  const user = { userId: 7, email: 'cce@example.com', role: 'cce', branchId: null } as import('@/types/auth').AuthUser;
+  const rows = { rows: [{ key: 'r0', vehicleNumber: 'SNR995T', status: 'ready' }] };
+  const run = vi.mocked(runChatTool);
+
+  beforeEach(() => {
+    run.mockReset();
+    run.mockImplementation(async (name, _input, ctx) => {
+      if (name === 'draft_jobs') ctx?.onDrafts?.(rows as never);
+      return JSON.stringify(rows);
+    });
+  });
+
+  it('OpenAI-style: returns the last draft_jobs result and passes the user to the tool', async () => {
+    const call = { ...completion, choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 't1', type: 'function', function: { name: 'draft_jobs', arguments: '{"rows":[{"plate":"SNR995T"}]}' } }] } }] };
+    let n = 0;
+    stubFetch(() => json(n++ === 0 ? call : completion));
+    const out = await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'create job SNR995T' }] }, target(), { user });
+    expect(out.drafts).toEqual(rows);
+    expect(run.mock.calls[0][2]?.user).toBe(user);
+  });
+
+  it('Anthropic: returns the last draft_jobs result', async () => {
+    const toolUse = { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'tool_use', id: 'tu1', name: 'draft_jobs', input: { rows: [{ plate: 'SNR995T' }] } }], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
+    const done = { ...toolUse, content: [{ type: 'text', text: 'Card ready' }], stop_reason: 'end_turn' };
+    let n = 0;
+    stubFetch(() => json(n++ === 0 ? toolUse : done));
+    const out = await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'create job SNR995T' }] }, target({ type: 'anthropic', endpoint: 'https://api.anthropic.com' }), { user });
+    expect(out.drafts).toEqual(rows);
+    expect(out.reply).toBe('Card ready');
+  });
+
+  it('a reply with no draft_jobs call carries no drafts', async () => {
+    stubFetch(() => json(completion));
+    const out = await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'Created SNR995T for you' }] }, target(), { user });
+    expect(out.drafts).toBeUndefined();
+  });
+});
+
+describe('tool-loop token budget fits a 20-row draft_jobs call', () => {
+  it('Anthropic tool requests allow 4096 output tokens', async () => {
+    stubFetch(() => json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+    await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'hi' }] }, target({ type: 'anthropic', endpoint: 'https://api.anthropic.com' }));
+    expect(captured[0].body.max_tokens).toBe(4096);
   });
 });
