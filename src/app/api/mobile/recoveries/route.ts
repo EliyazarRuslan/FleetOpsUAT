@@ -9,6 +9,7 @@ import { todaySg } from '@/lib/sgTime';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
+import { findOrCreateListedVehicleId } from '@/server/vehicles/vehicleMaster';
 import { reportedAtIso } from '@/server/sla/recoveryIdle';
 import { ensureHoldColumns } from '@/server/recoveries/breakdownHold';
 import { recordJobAction } from '@/server/detailing/jobActions';
@@ -243,9 +244,11 @@ export async function GET(request: NextRequest) {
  * never the detailing lane. Creating only one of the two would leave the job
  * invisible on one side.
  *
- * The plate is resolved against the Prisma vehicle master up front: the
- * replication step hard-requires it (FK on breakdown_cases.vehicle_id), and
- * failing there would leave a planner row whose case never appears.
+ * The plate is resolved against the Prisma vehicle master up front (created
+ * from fc_fleet_listing when only the listing has it): the replication step
+ * hard-requires it (FK on breakdown_cases.vehicle_id), and failing there
+ * would leave a planner row whose case never appears. A plate in neither
+ * master is refused with 404 VEHICLE_NOT_FOUND.
  */
 
 /** Flag words the old sheet used in the replacement-vehicle column — never a
@@ -339,13 +342,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
     const body = parsed.data;
 
-    // The plate must exist in the Prisma vehicle master before we write
-    // anything — see the header note on replication.
-    const vehicle = await db.vehicle.findFirst({
-      where: { vehicleNumber: body.vehicleNumber },
-      select: { id: true },
-    });
-    if (!vehicle) {
+    // The plate must resolve to a Prisma vehicle before we write anything —
+    // see the header note on replication. A plate only on fc_fleet_listing
+    // (added by the fleet import) gets its vehicles row created here.
+    const vehicleId = await findOrCreateListedVehicleId(body.vehicleNumber);
+    if (!vehicleId) {
       return NextResponse.json(
         {
           success: false,
