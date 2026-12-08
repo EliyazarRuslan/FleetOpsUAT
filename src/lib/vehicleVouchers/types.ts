@@ -244,6 +244,12 @@ export interface VehicleVoucherForm {
    * replacement stages (voucherTemplateOf). Absent = the form as it is.
    */
   noReplacement?: boolean;
+  /**
+   * Derived by the server, never stored: the voucher's job only brings a
+   * vehicle back (every visit is "Returning of Vehicle"), so an exchange form
+   * leaves out its collection stages (voucherTemplateOf). Absent = the form as it is.
+   */
+  returnOnly?: boolean;
   /** Customer copy last emailed (ISO) and to whom — owner/staff only. */
   sentAt?: string | null;
   sentTo?: string[];

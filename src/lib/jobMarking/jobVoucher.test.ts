@@ -195,3 +195,30 @@ describe('stageOpen / closedStageLine', () => {
     expect(closedStageLine(facts({ isOpenRental: true }))).toBe('Opens at Close Rental');
   });
 });
+
+describe('a return-only job (every visit is Returning of Vehicle)', () => {
+  const back = (over: Partial<JobFacts> = {}) =>
+    job({ returnOnly: true, replacementVehicle: 'SPC4839R', ...over });
+
+  it('marks only the return stages: customer car out + replacement in', () => {
+    expect(jobStages('exchange', back()).map((s) => s.sectionKey)).toEqual(['cust-out', 'repl-in']);
+  });
+
+  it('with no replacement: the customer car out only', () => {
+    expect(jobStages('exchange', back({ replacementVehicle: null })).map((s) => s.sectionKey)).toEqual(['cust-out']);
+  });
+
+  it('is at the return moment from the start', () => {
+    expect(currentStageKey(jobStages('exchange', back()), back())).toBe('cust-out');
+  });
+
+  it('a rental job keeps both of its stages', () => {
+    expect(jobStages('rental', back({ isOpenRental: true })).map((s) => s.sectionKey)).toEqual(['open', 'close']);
+  });
+
+  it('any other job keeps its collection stages', () => {
+    expect(jobStages('exchange', job({ replacementVehicle: 'SPC4839R' })).map((s) => s.sectionKey)).toEqual([
+      'cust-in', 'repl-out', 'cust-out', 'repl-in',
+    ]);
+  });
+});

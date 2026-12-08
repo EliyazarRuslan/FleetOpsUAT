@@ -34,6 +34,12 @@ export interface JobFacts {
   isRecovery?: boolean;
   /** The SRT's Vehicle outcome pick on the job form (not yet filed); null = not picked. */
   vehicleOutcome?: VehicleOutcomeCode | null;
+  /**
+   * The job only brings a vehicle back (every visit is "Returning of
+   * Vehicle" — isReturnOnlyJob): its exchange form has no collection stages.
+   * Absent = false.
+   */
+  returnOnly?: boolean;
 }
 
 export interface JobVisit {
@@ -135,11 +141,25 @@ export function exchangeStageKey(vehicle: 'customer' | 'replacement', moment: Jo
   return EXCHANGE_STAGES.find((s) => s.moment === moment && REPLACEMENT_STAGE_KEYS.has(s.sectionKey) === wanted)?.sectionKey ?? CUST_IN;
 }
 
+/**
+ * The stages the CCR marks and signs: a rental's two; an exchange form's four,
+ * less the replacement ones when the job takes no replacement and less the
+ * collection ones on a return-only job.
+ */
 export function jobStages(kind: JobFormKind, job: JobFacts): JobStage[] {
   if (kind === 'breakdown') return [];
   if (kind === 'rental') return [...RENTAL_STAGES];
-  return EXCHANGE_STAGES.filter((s) => jobHasReplacement(job) || !REPLACEMENT_STAGE_KEYS.has(s.sectionKey));
+  return EXCHANGE_STAGES.filter(
+    (s) =>
+      (jobHasReplacement(job) || !REPLACEMENT_STAGE_KEYS.has(s.sectionKey)) &&
+      !(job.returnOnly === true && s.moment === 'collection'),
+  );
 }
+
+/** The exchange form's collection-moment stages (customer car in + replacement out) — left out on a return-only job. */
+export const EXCHANGE_COLLECTION_STAGE_KEYS: ReadonlySet<string> = new Set(
+  EXCHANGE_STAGES.filter((s) => s.moment === 'collection').map((s) => s.sectionKey),
+);
 
 /** A collection stage is always open; a return one once {@link JobFacts.returnStagesOpen}. */
 export function stageOpen(stage: JobStage, job: JobFacts): boolean {
@@ -161,11 +181,12 @@ export function closedStageLine(job: JobFacts): string {
 /**
  * The first stage of the moment the job is at: return once ready/returned,
  * else collection. A rental job's Close Rental visit takes the vehicle back,
- * so it is at the return moment (the close stage) from its start.
+ * so it is at the return moment (the close stage) from its start; so is a
+ * return-only job, which has no collection stage.
  */
 export function currentStageKey(stages: readonly JobStage[], job: JobFacts): string | null {
   const closingRental = jobFormKind(job) === 'rental' && job.visit?.rentalLeg === 'close';
-  const atReturn = closingRental || job.status === 'READY_RETURN' || job.visit?.returned === true;
+  const atReturn = closingRental || job.returnOnly === true || job.status === 'READY_RETURN' || job.visit?.returned === true;
   const moment = atReturn ? 'return' : 'collection';
   return stages.find((s) => s.moment === moment)?.sectionKey ?? null;
 }

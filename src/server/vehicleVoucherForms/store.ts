@@ -10,7 +10,7 @@
  */
 import { getPool, sql } from '@/lib/db';
 import type { VehicleVoucherForm, VoucherFormData } from '@/lib/vehicleVouchers/types';
-import { findTemplate, JOB_REPLACEMENT_COLUMN, mapRow, RETURNING, SELECT_COLUMNS, UPLOAD_PATH, type VoucherRow } from './voucherRows';
+import { findTemplate, JOB_COLUMNS, mapRow, RETURNING, SELECT_COLUMNS, UPLOAD_PATH, type VoucherRow } from './voucherRows';
 
 export { findTemplate, parseFormData, parseSignatures } from './voucherRows';
 export {
@@ -83,7 +83,7 @@ export async function getVoucherFormWithOwner(
     .request()
     .input('id', sql.Int, id)
     .query<VoucherRow>(
-      `SELECT v.*, ${JOB_REPLACEMENT_COLUMN} FROM fc_vehicle_voucher_forms v WHERE v.id = @id`,
+      `SELECT v.*, ${JOB_COLUMNS} FROM fc_vehicle_voucher_forms v WHERE v.id = @id`,
     );
 
   const row = result.recordset[0];

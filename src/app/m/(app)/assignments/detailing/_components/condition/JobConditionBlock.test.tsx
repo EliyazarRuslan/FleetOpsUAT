@@ -122,8 +122,8 @@ import { EMPTY_FORM } from '../../_lib/formDefaults';
 
 const EXCHANGE: JobVoucherRef = { id: 5, voucherNo: 'VF-000005', voucherType: 'exchange-passenger', status: 'DRAFT' };
 
-/** The collect-back visit RTR adds: the job was marked RTR (someone else's leg, so not the caller's visit). */
-const RTR_LEG = [{ workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }];
+/** The collect-back visit RTR adds after the collection visit: the job was marked RTR (someone else's legs, so not the caller's visit). */
+const RTR_LEG = [{ workshop: 'W', scope: 'Servicing', seq: 1, mine: false, completed: true, unsuccessful: false, collected: true, delivered: true, returned: false, photos: [] }, { workshop: 'W', scope: 'Returning of Vehicle', seq: 2, mine: false, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }];
 const rtrCard = (over: Partial<DetailingCard> = {}): DetailingCard => card({ workshopPairs: RTR_LEG as never, ...over });
 
 const card = (over: Partial<DetailingCard> = {}): DetailingCard =>

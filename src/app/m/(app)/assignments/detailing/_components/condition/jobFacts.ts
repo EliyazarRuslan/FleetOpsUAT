@@ -4,6 +4,7 @@ import type { DetailingCard } from '@/lib/mobile/types';
 import type { VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
 import { isCloseRentalScopePair, isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { isReturnVehicleScope } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { isReturnOnlyJob } from '@/lib/jobMarking/returnOnly';
 import { deriveVisitFlags, type VisitFlags } from '../../_lib/detailingFormFlags';
 
 /** The visit's leg as the job form itself tells them apart (an Open-Close trip counts as an open-rental visit there). */
@@ -75,5 +76,7 @@ export function jobFactsOf(card: DetailingCard, vehicleOutcome: VehicleOutcomeCo
     visit: pair ? { collected: pair.collected, delivered: pair.delivered, returned: pair.returned, rentalLeg: rentalLegOf(flags), openClose: flags.openCloseVisit } : null,
     isRecovery: isRecoveryJob(card),
     vehicleOutcome,
+    // A rental job keeps its own two legs.
+    returnOnly: !rental && isReturnOnlyJob({ jobScope: card.jobScope, visits: card.workshopPairs ?? [] }),
   };
 }

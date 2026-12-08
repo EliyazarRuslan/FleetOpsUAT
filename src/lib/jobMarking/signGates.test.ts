@@ -121,3 +121,24 @@ describe('gateReason', () => {
     expect(gateReason([{ label: 'A' }, { label: 'B' }])).toBe('Sign on the voucher first: A, B');
   });
 });
+
+describe('a return-only job (Returning of Vehicle visits only)', () => {
+  const back = base({ job: withRepl({ returnOnly: true }) });
+
+  it('Submit needs the return stages only', () => {
+    expect(keys('submit', back)).toEqual(['cust-out', 'repl-in']);
+  });
+
+  it('Submit with the replacement staying out: customer car out only', () => {
+    expect(keys('submit', { ...back, replacementKept: true })).toEqual(['cust-out']);
+  });
+
+  it('Collected waits for nothing (no collection stage)', () => {
+    expect(keys('collected', back)).toEqual([]);
+  });
+
+  it('signed return stages pass Submit', () => {
+    const gate = signGate('submit', { ...back, stageState: { 'cust-out': 'signed', 'repl-in': 'signed' } });
+    expect(gate.reason).toBeNull();
+  });
+});
