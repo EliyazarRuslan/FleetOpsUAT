@@ -12,7 +12,7 @@ interface RateLogResponse { data: RateLogEntry[]; more: boolean; items: string[]
 
 const PAGE = 200;
 const SUGGESTIONS_MAX = 10;
-const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 text-left font-bold text-charcoal';
+const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 text-left font-bold text-ink';
 const TD = 'border border-[var(--color-warm-border)] px-3 py-2 align-top';
 const SOURCE_OPTIONS = [{ value: '', label: 'General and Subcon Rates' }, ...RATE_LOG_SOURCES.map((s) => ({ value: s, label: RATE_LOG_SOURCE_LABEL[s] }))];
 
@@ -31,8 +31,8 @@ function useSettled<T>(value: T, ms = 300): T {
 /** Item path with its last part (the rate changed) in bold. */
 function ItemPath({ path }: { path: string }) {
   const cut = path.lastIndexOf(' - ');
-  return cut < 0 ? <span className="font-semibold text-charcoal">{path}</span>
-    : <>{path.slice(0, cut + 3)}<span className="font-semibold text-charcoal">{path.slice(cut + 3)}</span></>;
+  return cut < 0 ? <span className="font-semibold text-ink">{path}</span>
+    : <>{path.slice(0, cut + 3)}<span className="font-semibold text-ink">{path.slice(cut + 3)}</span></>;
 }
 
 /** Limousine → Rates → Rate Log: every change to General Rates and Subcon Rates,
@@ -69,17 +69,17 @@ export default function RateLogTab() {
   const rows = log.data?.data ?? [];
 
   return (
-    <section className="limousine-rates card overflow-hidden p-0" aria-labelledby="lj-rate-log-heading">
+    <section className="card overflow-hidden p-0" aria-labelledby="lj-rate-log-heading">
       <div className="border-b border-[var(--color-warm-border)] px-5 py-4">
         <p className="label-th">Rates history</p>
-        <h2 id="lj-rate-log-heading" className="text-lg font-bold text-charcoal">Rate Log</h2>
+        <h2 id="lj-rate-log-heading" className="text-lg font-bold text-ink">Rate Log</h2>
       </div>
 
       <div className="flex flex-wrap items-end gap-3 border-b border-[var(--color-warm-border)] px-5 py-4">
         <div className="relative min-w-[18rem] flex-1">
-          <label htmlFor="lj-rate-log-search" className="mb-1.5 block text-sm font-medium text-charcoal">Search item changed</label>
+          <label htmlFor="lj-rate-log-search" className="mb-1.5 block text-sm font-medium text-ink">Search item changed</label>
           <input id="lj-rate-log-search" type="search" role="combobox" aria-expanded={suggestions.length > 0} aria-controls={listId} aria-autocomplete="list"
-            className="dashboard-control h-9 w-full rounded-md border bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+            className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             placeholder="e.g. General Rates - Normal Period - 44-Seater - Transfer Standard"
             value={query} maxLength={400}
             onChange={(e) => { setQuery(e.target.value); setSuggesting(true); }}
@@ -87,10 +87,10 @@ export default function RateLogTab() {
             onBlur={() => setSuggesting(false)}
             onKeyDown={(e) => { if (e.key === 'Escape') setSuggesting(false); }} />
           {suggestions.length > 0 && (
-            <ul id={listId} role="listbox" aria-label="Logged items" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-[var(--color-primary)] bg-neutral-700 py-1 shadow-lg">
+            <ul id={listId} role="listbox" aria-label="Logged items" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-[var(--color-warm-border)] bg-surface-overlay py-1 shadow-[var(--shadow-overlay)]">
               {suggestions.map((p) => (
                 <li key={p} role="option" aria-selected={false}
-                  className="cursor-pointer px-3 py-1.5 text-sm hover:bg-neutral-600"
+                  className="cursor-pointer px-3 py-1.5 text-sm text-neutral-700 hover:bg-[var(--color-muted-bg)] hover:text-ink"
                   // mousedown, so the pick lands before the field's blur closes the list
                   onMouseDown={(e) => { e.preventDefault(); setQuery(p); setSuggesting(false); }}>
                   {p}
@@ -123,7 +123,7 @@ export default function RateLogTab() {
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <tr key={r.id} className="bg-white">
+                      <tr key={r.id} className="bg-surface-raised">
                         <td className={`${TD} whitespace-nowrap`}>{whenText(r.changedAt)}</td>
                         <td className={TD}>{r.changedBy || '—'}</td>
                         <td className={TD}><ItemPath path={r.path} /></td>

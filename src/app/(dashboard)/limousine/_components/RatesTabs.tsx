@@ -7,7 +7,7 @@ import RateTabTitle from './RateTabTitle';
 
 export function DisposalRatesTab({ label }: { label: string }) {
   return (
-    <section className="limousine-rates card overflow-hidden p-0" aria-labelledby="lj-disposal-rates-heading">
+    <section className="card overflow-hidden p-0" aria-labelledby="lj-disposal-rates-heading">
       <div className="border-b border-[var(--color-warm-border)] px-5 py-4">
         <p className="label-th">Rate tables</p>
         <RateTabTitle tabKey="DISPOSAL" label={label} headingId="lj-disposal-rates-heading" />
@@ -22,7 +22,7 @@ export function DisposalRatesTab({ label }: { label: string }) {
 
 export function ChauffeurRatesTab({ label }: { label: string }) {
   return (
-    <section className="limousine-rates card overflow-hidden p-0" aria-labelledby="lj-chauffeur-rates-heading">
+    <section className="card overflow-hidden p-0" aria-labelledby="lj-chauffeur-rates-heading">
       <div className="border-b border-[var(--color-warm-border)] px-5 py-4">
         <p className="label-th">Rate tables</p>
         <RateTabTitle tabKey="CHAUFFEUR" label={label} headingId="lj-chauffeur-rates-heading" />

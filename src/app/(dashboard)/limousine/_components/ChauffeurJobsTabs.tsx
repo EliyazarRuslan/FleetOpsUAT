@@ -26,6 +26,7 @@ import CostComparisonList from './CostComparisonList';
 import { useChauffeurCosts, type ChauffeurCostFacts } from './useChauffeurCosts';
 import { CHARGE_TYPE_LABEL, totalCents, type ChargeLine } from '@/lib/limousineCharges';
 import { compareCosts, type CostLine } from '@/lib/limousineCostComparison';
+import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
 
 /** Limousine page → Chauffeur section: + New Chauffeur Job, Jobs (open and
  *  Completed together). A chauffeur service on its own (no vehicle); its charges
@@ -37,7 +38,6 @@ export const CHAUFFEUR_JOBS_QUERY_KEY = QUERY_KEY;
 /** Every chauffeur job — shared by the list and the page's header search (same query key, one fetch). */
 export const fetchChauffeurJobs = async (): Promise<{ data: ChauffeurJob[] }> => readJson(await fetch('/api/chauffeur-jobs'));
 export const CHAUFFEUR_STATUS_LABEL: Record<ChauffeurJobStatus, string> = { UNASSIGNED: 'Unassigned', ASSIGNED: 'Assigned', COMPLETED: 'Completed' };
-const STATUS_TONE: Record<ChauffeurJobStatus, 'warning' | 'info' | 'success'> = { UNASSIGNED: 'warning', ASSIGNED: 'info', COMPLETED: 'success' };
 
 async function readJson(response: Response) {
   const data = await response.json().catch(() => ({}));
@@ -116,7 +116,7 @@ function ChauffeurJobForm({ editing, editingAccount, onDone }: {
         <div className="lg:col-span-2 flex flex-wrap items-end justify-between gap-3">
           <div className="flex items-end gap-3">
             <Input id="cj-job-code" className="w-48" label="Job ID" readOnly value={editing.jobCode} />
-            {completed && <span className="pb-2"><StatusBadge status="Completed" tone="success" size="sm" /></span>}
+            {completed && <span className="pb-2"><StatusBadge status="Completed" tone={JOB_STATUS_TONE.COMPLETED} size="sm" /></span>}
           </div>
           <div className="flex gap-2">
             <Button type="submit" disabled={!ready || save.isPending}>{save.isPending ? 'Saving...' : 'Save changes'}</Button>
@@ -132,7 +132,7 @@ function ChauffeurJobForm({ editing, editingAccount, onDone }: {
       {/* Wide screens: the job on the left, Assignment Type + Costs on the right. */}
       <div className="grid content-start gap-3">
         <CustomerAccountField text={form.accountText} onTextChange={(t) => set({ accountText: t })} selected={form.account} onSelect={(a) => set({ account: a })} />
-        {editing && !editingAccount && !form.account && <p className="text-xs text-[var(--color-warning)]">The saved account ({editing.accountName || 'none'}) was not found — select the customer account again.</p>}
+        {editing && !editingAccount && !form.account && <p className="text-xs text-[var(--status-warning-fg)]">The saved account ({editing.accountName || 'none'}) was not found — select the customer account again.</p>}
         <Input id="cj-customer-name" label="Customer name" maxLength={200} autoComplete="off" value={form.customerName} onChange={(e) => set({ customerName: e.target.value })} placeholder="" />
         <Input id="cj-customer-phone" label="Customer phone No." type="tel" inputMode="tel" autoComplete="off" value={form.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} placeholder="" />
         <Input id="cj-date" label="Job date" required type="date" value={form.jobDate} onChange={(e) => set({ jobDate: e.target.value })} />
@@ -149,10 +149,10 @@ function ChauffeurJobForm({ editing, editingAccount, onDone }: {
         <section aria-labelledby="cj-assignment-heading" className="grid content-start gap-3 rounded-lg border border-[var(--color-warm-border)] p-3">
           <div className="grid gap-1.5">
             <h3 id="cj-assignment-heading" className="label-th">Assignment Type</h3>
-            <div role="radiogroup" aria-labelledby="cj-assignment-heading" className="inline-flex h-9 w-fit overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+            <div role="radiogroup" aria-labelledby="cj-assignment-heading" className="inline-flex h-10 w-fit overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
               {ASSIGNMENT_TYPES.map((opt, i) => (
                 <button key={opt.value} type="button" role="radio" aria-checked={form.jobType === opt.value} onClick={() => set({ jobType: opt.value })}
-                  className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${form.jobType === opt.value ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
+                  className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${form.jobType === opt.value ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
                   {opt.label}
                 </button>
               ))}
@@ -164,10 +164,10 @@ function ChauffeurJobForm({ editing, editingAccount, onDone }: {
               : <SubconPicker label="Sub-Con" selected={form.subcon} onSelect={(subcon) => set({ subcon })} />}
             <div className="flex flex-col gap-1.5">
               <span id="cj-malaysia" className="label-th">Chauffeur Entering Malaysia</span>
-              <div role="radiogroup" aria-labelledby="cj-malaysia" className="inline-flex h-9 w-fit overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+              <div role="radiogroup" aria-labelledby="cj-malaysia" className="inline-flex h-10 w-fit overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
                 {[true, false].map((opt, i) => (
                   <button key={String(opt)} type="button" role="radio" aria-checked={form.enteringMalaysia === opt} onClick={() => set({ enteringMalaysia: opt })}
-                    className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${form.enteringMalaysia === opt ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
+                    className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${form.enteringMalaysia === opt ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
                     {opt ? 'Yes' : 'No'}
                   </button>
                 ))}
@@ -186,7 +186,7 @@ function ChauffeurJobForm({ editing, editingAccount, onDone }: {
           <Button type="submit" disabled={!ready || save.isPending}>{save.isPending ? 'Creating...' : 'Create job'}</Button>
         </div>
       )}
-      {(message || error) && <p role="status" className={`lg:col-span-2 text-xs ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error?.message ?? message}</p>}
+      {(message || error) && <p role="status" className={`lg:col-span-2 text-xs ${error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{error?.message ?? message}</p>}
     </form>
   );
 }
@@ -205,10 +205,10 @@ function FarmOutChauffeurCharges({ job: j }: { job: ChauffeurJob }) {
       <JobChargesPanel jobId={j.id} fare={null} chargesUrl={`/api/chauffeur-jobs/${j.id}/charges`} onLinesChange={setLiveLines}
         chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia, accountId: j.accountId }} />
       <section aria-label="Subcon cost" className="mt-2 rounded-lg border border-[var(--color-warm-border)] p-3 text-sm">
-        <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-charcoal)]">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
+        <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
         {!j.subconId ? <p className="text-xs text-neutral-500">Pick a Sub-Con in Edit Details to see the margin.</p>
           : !subconCost || !liveLines ? <p className="text-xs text-neutral-500">Pricing...</p>
-          : !subconCost.ok ? <p className="text-xs text-[var(--color-warning)]">{subconCost.error}</p>
+          : !subconCost.ok ? <p className="text-xs text-[var(--status-warning-fg)]">{subconCost.error}</p>
           : <CostComparisonList comparison={compareCosts(costLines(liveLines), subconCost.lines)} subconName={j.subconName} />}
       </section>
     </>
@@ -231,7 +231,7 @@ function ChauffeurJobDetails({ job: j, id }: { job: ChauffeurJob; id: string }) 
       {details.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="label-th pt-0.5">{label}</dt>
-          <dd className="break-words text-charcoal">{value}</dd>
+          <dd className="break-words text-ink">{value}</dd>
         </div>
       ))}
     </dl>
@@ -275,7 +275,7 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
 
   return (
     <>
-      {message && <p role="status" className="px-5 pt-3 text-xs text-emerald-700">{message}</p>}
+      {message && <p role="status" className="px-5 pt-3 text-xs text-[var(--status-success-fg)]">{message}</p>}
       {inView.length === 0 ? (
         <EmptyState bare title="No chauffeur jobs yet" description="New chauffeur jobs appear here after they are created." />
       ) : shown.length === 0 ? (
@@ -285,6 +285,7 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
           {shown.map((r) => {
             const j = byId.get(r.id)!;
             const status = chauffeurJobStatus(j, now);
+            const kind = jobStatusKind(status, j.jobType === 'OUTSOURCE');
             const chargesOpen = chargesId === j.id;
             const open = expanded.has(j.id);
             const detailsId = `cj-job-details-${j.id}`;
@@ -292,13 +293,12 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
             return (
               <li key={j.id} className="px-5 py-2.5">
                 <div className="flex items-center gap-3">
-                  <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
+                  <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-ink">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
                   {/* Assigned splits into In-House and Farm-Out, as on Limousine. */}
-                  <StatusBadge status={status === 'ASSIGNED' && j.jobType === 'OUTSOURCE' ? 'Farm-Out Assigned' : CHAUFFEUR_STATUS_LABEL[status]} tone={STATUS_TONE[status]} size="sm"
-                    className={status === 'ASSIGNED' ? (j.jobType === 'OUTSOURCE' ? 'limousine-status-farm-out' : 'limousine-status-assigned') : status === 'COMPLETED' ? 'limousine-status-completed' : undefined} />
+                  <StatusBadge status={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : CHAUFFEUR_STATUS_LABEL[status]} tone={JOB_STATUS_TONE[kind]} size="sm" />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
-                  <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(j.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-charcoal hover:text-charcoal">
+                  <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(j.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
                     <svg className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
                   </button>
                 </div>
@@ -339,7 +339,7 @@ export default function ChauffeurJobsTab({ view, editing, editingAccount, onEdit
     <section className="card overflow-hidden p-0" aria-labelledby={headingId}>
       <div className="border-b border-[var(--color-warm-border)] px-5 py-4">
         <p className="label-th">Chauffeur</p>
-        <h2 id={headingId} className="mt-1 text-lg font-semibold text-charcoal">{TITLES[view]}</h2>
+        <h2 id={headingId} className="mt-1 text-lg font-semibold text-ink">{TITLES[view]}</h2>
         {view === 'new' && <p className="mt-1 text-sm text-neutral-500">A chauffeur service on its own — no vehicle. Charged from Rates → Chauffeur (minimum 8 hours).</p>}
         {isList && filters && onFiltersChange && <JobListControls idPrefix={`cj-${view}`} value={filters} onChange={onFiltersChange} />}
       </div>

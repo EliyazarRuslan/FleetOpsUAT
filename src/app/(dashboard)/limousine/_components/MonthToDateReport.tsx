@@ -8,7 +8,7 @@ import { CardSkeleton } from '@/components/ui/Skeleton';
 import { formatJobDate } from '@/lib/limousineTrip';
 import { CAR_DAY_LONG_MIN, CAR_DAY_SHORT_MAX, WEEKLY_TARGET_HOURS, type MonthToDate } from '@/lib/limousineMonthToDate';
 
-const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-charcoal';
+const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-ink';
 const TD = 'border border-[var(--color-warm-border)] px-3 py-2 tabular-nums';
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const sgMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
@@ -39,7 +39,7 @@ export default function MonthToDateReport() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label className="flex items-center gap-2 text-sm font-medium text-neutral-700">
           Month
-          <input type="month" aria-label="Report month" className="rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2 text-charcoal"
+          <input type="month" aria-label="Report month" className="rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2 text-ink"
             value={month} max={thisMonth} onChange={(e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonth(e.target.value); }} />
         </label>
         {d && (
@@ -69,13 +69,13 @@ export default function MonthToDateReport() {
                   </thead>
                   <tbody>
                     {d.jobMix.map((r) => (
-                      <tr key={r.key} className="bg-white">
-                        <th scope="row" className={`${TD} text-left font-medium text-charcoal`}>{r.label}</th>
+                      <tr key={r.key} className="bg-surface-raised">
+                        <th scope="row" className={`${TD} text-left font-medium text-ink`}>{r.label}</th>
                         <td className={`${TD} text-right`}>{r.jobs}</td>
                         <td className={`${TD} text-right`}>{pct(r.percent)}</td>
                       </tr>
                     ))}
-                    <tr className="bg-[var(--color-cream)] font-bold text-charcoal">
+                    <tr className="bg-[var(--color-cream)] font-bold text-ink">
                       <th scope="row" className={`${TD} text-left`}>Grand Total</th>
                       <td className={`${TD} text-right`}>{d.totalJobs}</td>
                       <td className={`${TD} text-right`}>{d.totalJobs ? pct(100) : '—'}</td>
@@ -96,10 +96,10 @@ export default function MonthToDateReport() {
                   </thead>
                   <tbody>
                     {d.drivers.length ? d.drivers.map((r) => (
-                      <tr key={r.name} className="bg-white">
-                        <th scope="row" className={`${TD} text-left font-medium text-charcoal`}>{r.name}</th>
+                      <tr key={r.name} className="bg-surface-raised">
+                        <th scope="row" className={`${TD} text-left font-medium text-ink`}>{r.name}</th>
                         <td className={`${TD} text-right text-neutral-600`}>{r.hours.toFixed(1)}</td>
-                        <td className={`${TD} text-right font-semibold ${r.percent >= 100 ? 'text-[var(--color-success)]' : 'text-charcoal'}`}>{pct(r.percent)}</td>
+                        <td className={`${TD} text-right font-semibold ${r.percent >= 100 ? 'text-[var(--status-success-fg)]' : 'text-ink'}`}>{pct(r.percent)}</td>
                       </tr>
                     )) : <tr><td colSpan={3} className={`${TD} text-neutral-500`}>No drivers yet — add them under New Job → Driver Name.</td></tr>}
                   </tbody>
@@ -124,14 +124,14 @@ export default function MonthToDateReport() {
                   </thead>
                   <tbody>
                     {d.cars.length ? d.cars.map((r) => (
-                      <tr key={r.plate} className="bg-white">
-                        <th scope="row" className={`${TD} text-left font-medium text-charcoal`}>{r.label}</th>
-                        <td className={`${TD} text-right font-semibold text-charcoal`}>{pct(r.percent)}</td>
+                      <tr key={r.plate} className="bg-surface-raised">
+                        <th scope="row" className={`${TD} text-left font-medium text-ink`}>{r.label}</th>
+                        <td className={`${TD} text-right font-semibold text-ink`}>{pct(r.percent)}</td>
                         <td className={`${TD} text-right`}>{r.short}</td>
                         <td className={`${TD} text-right`}>{r.medium}</td>
                         <td className={`${TD} text-right`}>{r.long}</td>
                         <td className={`${TD} text-right`}>{r.workshop || ''}</td>
-                        <td className={`${TD} text-right font-semibold text-charcoal`}>{r.totalDays}</td>
+                        <td className={`${TD} text-right font-semibold text-ink`}>{r.totalDays}</td>
                       </tr>
                     )) : <tr><td colSpan={7} className={`${TD} text-neutral-500`}>No in-house cars yet — add them under New Job → Vehicle.</td></tr>}
                   </tbody>

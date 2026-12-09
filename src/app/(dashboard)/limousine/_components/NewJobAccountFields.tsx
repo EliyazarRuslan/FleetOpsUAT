@@ -10,6 +10,7 @@ import OptionPickerField from './OptionPickerField';
 import { SubconPicker, SUBCONS_QUERY_KEY } from './SubconRatesTab';
 import { sameSubconName, type LimousineSubcon } from '@/lib/limousineSubconRates';
 import { vehicleTypeOfCar, type NewJobAccount, type SavedJobAccountFields } from '../_lib/newJob';
+import { POPOVER_DIVIDER, POPOVER_HEAD, POPOVER_PANEL, popoverOptionClass } from './popoverStyles';
 
 interface AccountContact {
   prefix: string;
@@ -461,7 +462,7 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
     if (activeField !== field) return null;
     const resultsId = `lj-account-${field}-options`;
     if (search.isError) {
-      return <p role="alert" className="mt-1 text-sm text-[var(--color-danger)]">Could not search existing accounts.</p>;
+      return <p role="alert" className="mt-1 text-sm text-[var(--status-danger-fg)]">Could not search existing accounts.</p>;
     }
     if (!showResults) return null;
 
@@ -470,22 +471,22 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
       : matches.flatMap((account) => contactsFor(account).map((contact, index) => ({ account, contact, index })));
 
     if (!suggestions.length) {
-      return <p className="mt-1 text-sm text-[var(--color-warning)]">{field === 'billing' && selectedAccount ? 'No matching billing contacts for this account.' : 'No matching accounts.'}</p>;
+      return <p className="mt-1 text-sm text-[var(--status-warning-fg)]">{field === 'billing' && selectedAccount ? 'No matching billing contacts for this account.' : 'No matching accounts.'}</p>;
     }
 
     if (!suggestionPosition) return null;
 
     return createPortal(
       <div
-        className="max-h-64 overflow-auto rounded-lg border border-[var(--color-primary)] bg-neutral-700 text-white shadow-lg"
-        style={{ position: 'fixed', left: suggestionPosition.left, top: suggestionPosition.top, width: suggestionPosition.width, zIndex: 1000 }}
+        className={`fixed z-[1000] max-h-64 ${POPOVER_PANEL}`}
+        style={{ left: suggestionPosition.left, top: suggestionPosition.top, width: suggestionPosition.width }}
       >
-        <table className="w-full table-fixed border-collapse border-y border-[var(--color-primary)] text-sm">
-          <thead className="sticky top-0 border-b border-[var(--color-primary)] bg-neutral-800 text-left text-white">
+        <table className="w-full table-fixed border-collapse text-sm">
+          <thead className={POPOVER_HEAD}>
             <tr>
-              <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Company Account Code</th>
-              <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Company Name</th>
-              <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Contact Name</th>
+              <th scope="col" className="w-1/3 px-3 py-2 label-th">Company Account Code</th>
+              <th scope="col" className="w-1/3 px-3 py-2 label-th">Company Name</th>
+              <th scope="col" className="w-1/3 px-3 py-2 label-th">Contact Name</th>
             </tr>
           </thead>
           <tbody id={resultsId} role="listbox">
@@ -505,11 +506,11 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
                     chooseAccount(account, contact);
                   }
                 }}
-                className="interactive cursor-pointer border-t border-[var(--color-primary)] text-white hover:bg-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]"
+                className={`interactive cursor-pointer ${POPOVER_DIVIDER} ${popoverOptionClass(false)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink`}
               >
-                <td className="break-words px-3 py-2 !text-xs">{accountCode(account)}</td>
-                <td className="break-words px-3 py-2 !text-xs">{account.company_name || 'Unnamed company'}</td>
-                <td className="break-words px-3 py-2 !text-xs">{contactName(contact) || 'Unnamed contact'}</td>
+                <td className="break-words px-3 py-2 text-xs">{accountCode(account)}</td>
+                <td className="break-words px-3 py-2 text-xs">{account.company_name || 'Unnamed company'}</td>
+                <td className="break-words px-3 py-2 text-xs">{contactName(contact) || 'Unnamed contact'}</td>
               </tr>
             ))}
           </tbody>
@@ -536,7 +537,7 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
           onChange={(event) => updateField(field, event.target.value)}
           onFocus={() => { setActiveContactType(null); setActiveField(field); setSearchText(values[field]); }}
           onBlur={() => setActiveField((current) => current === field ? null : current)}
-          className="dashboard-control h-8 w-full rounded-lg border border-neutral-200 bg-white px-2 !text-xs text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+          className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 !text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
         />
         {renderSuggestions(field)}
       </div>
@@ -628,41 +629,41 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
               setSavedContactType((current) => current === contactType ? null : current);
             }
           }}
-          className="dashboard-control h-8 w-full rounded-lg border border-neutral-200 bg-white px-2 !text-xs text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+          className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 !text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
         />
         {isContactName && contactType && selectedAccount && (
           selectedContactChanged && hasAnyContactDetails ? (
             contactSuggestionPosition ? createPortal(
               <div
-                className="max-h-64 overflow-auto rounded-lg border border-[var(--color-primary)] bg-neutral-700 text-white shadow-lg"
-                style={{ position: 'fixed', left: contactSuggestionPosition.left, top: contactSuggestionPosition.top, width: contactSuggestionPosition.width, zIndex: 1000 }}
+                className={`fixed z-[1000] max-h-64 ${POPOVER_PANEL}`}
+                style={{ left: contactSuggestionPosition.left, top: contactSuggestionPosition.top, width: contactSuggestionPosition.width }}
               >
-                <p className="px-3 py-2 text-sm font-semibold text-white">
+                <p className="px-3 py-2 text-sm font-semibold text-ink">
                   Update this saved {contactType === 'BOOKED_BY' ? 'Booked By' : 'Passenger'} contact?
                 </p>
-                <table className="w-full table-fixed border-collapse border-y border-[var(--color-primary)] text-sm">
-                  <thead className="border-b border-[var(--color-primary)] bg-neutral-700 text-left text-white">
+                <table className="w-full table-fixed border-collapse text-sm">
+                  <thead className={POPOVER_HEAD}>
                     <tr>
-                      <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Contact Name</th>
-                      <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Phone No.</th>
-                      <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Email</th>
+                      <th scope="col" className="w-1/3 px-3 py-2 label-th">Contact Name</th>
+                      <th scope="col" className="w-1/3 px-3 py-2 label-th">Phone No.</th>
+                      <th scope="col" className="w-1/3 px-3 py-2 label-th">Email</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="text-white">
-                      <td className="break-words px-3 py-2 !text-xs">{jobDetails[contactFields!.name].trim() || '—'}</td>
-                      <td className="break-words px-3 py-2 !text-xs">{jobDetails[contactFields!.phone].trim() || '—'}</td>
-                      <td className="break-words px-3 py-2 !text-xs">{jobDetails[contactFields!.email].trim() || '—'}</td>
+                    <tr>
+                      <td className="break-words px-3 py-2 text-xs">{jobDetails[contactFields!.name].trim() || '—'}</td>
+                      <td className="break-words px-3 py-2 text-xs">{jobDetails[contactFields!.phone].trim() || '—'}</td>
+                      <td className="break-words px-3 py-2 text-xs">{jobDetails[contactFields!.email].trim() || '—'}</td>
                     </tr>
                   </tbody>
                 </table>
-                <div className="flex flex-wrap gap-x-4 border-t border-[var(--color-primary)] px-3 py-2 text-white">
+                <div className={`flex flex-wrap gap-x-4 px-3 py-2 ${POPOVER_DIVIDER}`}>
                   <button
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => void updateJobContact(contactType)}
                     disabled={savingContactType === contactType}
-                    className="interactive text-sm font-semibold text-white underline underline-offset-2 disabled:opacity-60"
+                    className="interactive text-sm font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)] disabled:opacity-60"
                   >
                     {savingContactType === contactType ? 'Updating contact…' : 'Update saved contact'}
                   </button>
@@ -670,7 +671,7 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => chooseSaveAsNewContact(contactType)}
-                    className="interactive text-sm font-semibold text-white underline underline-offset-2"
+                    className="interactive text-sm font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
                   >
                     No, save as new
                   </button>
@@ -681,21 +682,21 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
           ) : activeContactType === contactType
             && (!contactTerm || contactTerm.length >= 2) ? (
           contactSuggestionPosition ? createPortal(<div
-            className="max-h-64 overflow-auto rounded-lg border border-[var(--color-primary)] bg-neutral-700 text-white shadow-lg"
-            style={{ position: 'fixed', left: contactSuggestionPosition.left, top: contactSuggestionPosition.top, width: contactSuggestionPosition.width, zIndex: 1000 }}
+            className={`fixed z-[1000] max-h-64 ${POPOVER_PANEL}`}
+            style={{ left: contactSuggestionPosition.left, top: contactSuggestionPosition.top, width: contactSuggestionPosition.width }}
           >
             {contactQuery.isError ? (
-              <p role="alert" className="px-3 py-2 text-sm !text-white">{contactQuery.error.message}</p>
+              <p role="alert" className="px-3 py-2 text-sm text-[var(--status-danger-fg)]">{contactQuery.error.message}</p>
             ) : contactQuery.isFetching ? (
-              <p className="px-3 py-2 text-sm text-white">Searching saved contacts…</p>
+              <p className="px-3 py-2 text-sm text-neutral-500">Searching saved contacts…</p>
             ) : contactQuery.isSuccess && contactMatches.length ? (
               <>
-                <table className="w-full table-fixed border-collapse border-y border-[var(--color-primary)] text-sm">
-                  <thead className="sticky top-0 border-b border-[var(--color-primary)] bg-neutral-800 text-left text-white">
+                <table className="w-full table-fixed border-collapse text-sm">
+                  <thead className={POPOVER_HEAD}>
                     <tr>
-                      <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Contact Name</th>
-                      <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Phone No.</th>
-                      <th scope="col" className="w-1/3 px-3 py-2 label-th !text-2xs !text-white">Email</th>
+                      <th scope="col" className="w-1/3 px-3 py-2 label-th">Contact Name</th>
+                      <th scope="col" className="w-1/3 px-3 py-2 label-th">Phone No.</th>
+                      <th scope="col" className="w-1/3 px-3 py-2 label-th">Email</th>
                     </tr>
                   </thead>
                   <tbody id={contactResultsId} role="listbox">
@@ -715,24 +716,24 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
                             chooseJobContact(contactType, contact);
                           }
                         }}
-                        className="interactive cursor-pointer border-t border-[var(--color-primary)] text-white hover:bg-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]"
+                        className={`interactive cursor-pointer ${POPOVER_DIVIDER} ${popoverOptionClass(false)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink`}
                       >
-                        <td className="break-words px-3 py-2 !text-xs">{contact.fullName}</td>
-                        <td className="break-words px-3 py-2 !text-xs">{contact.phone || '—'}</td>
-                        <td className="break-words px-3 py-2 !text-xs">{contact.email || '—'}</td>
+                        <td className="break-words px-3 py-2 text-xs">{contact.fullName}</td>
+                        <td className="break-words px-3 py-2 text-xs">{contact.phone || '—'}</td>
+                        <td className="break-words px-3 py-2 text-xs">{contact.email || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {showSaveAsNewOption && contactFields && (
-                  <div className="border-t border-[var(--color-primary)] px-3 py-2 text-sm text-white">
+                  <div className={`px-3 py-2 text-sm text-ink ${POPOVER_DIVIDER}`}>
                     <p>No saved contact has this exact name. Save it as a new contact?</p>
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => void saveJobContact(contactType)}
                       disabled={savingContactType === contactType}
-                      className="interactive mt-1 font-semibold text-white underline underline-offset-2 disabled:opacity-60"
+                      className="interactive mt-1 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)] disabled:opacity-60"
                     >
                       {savingContactType === contactType ? 'Saving contact…' : `Save as new ${contactType === 'BOOKED_BY' ? 'Booked By' : 'Passenger'} contact`}
                     </button>
@@ -740,7 +741,7 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
                 )}
               </>
             ) : noContactMatch && contactFields && hasContactDetails ? (
-              <div className="border-t border-[var(--color-primary)] px-3 py-2 text-sm text-white">
+              <div className={`px-3 py-2 text-sm text-ink ${POPOVER_DIVIDER}`}>
                 <p>No saved contact matches “{jobDetails[contactFields.name].trim()}”.</p>
                 <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-0.5 text-xs">
                   <dt>Name</dt><dd className="break-words">{jobDetails[contactFields.name].trim()}</dd>
@@ -752,22 +753,22 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => void saveJobContact(contactType)}
                   disabled={savingContactType === contactType}
-                  className="interactive mt-1 font-semibold text-white underline underline-offset-2 disabled:opacity-60"
+                  className="interactive mt-1 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)] disabled:opacity-60"
                 >
                   {savingContactType === contactType ? 'Saving contact…' : `Save this ${contactType === 'BOOKED_BY' ? 'Booked By' : 'Passenger'} contact to ${selectedAccount.company_name}`}
                 </button>
               </div>
             ) : contactQuery.isSuccess ? (
-              <p className="px-3 py-2 text-sm text-white">No matching saved contacts.</p>
+              <p className="px-3 py-2 text-sm text-neutral-500">No matching saved contacts.</p>
             ) : null}
           </div>, document.body) : null
           ) : null
         )}
         {isContactName && contactType && savedContactType === contactType && (
-          <p role="status" className="text-xs text-[var(--color-success)]">Contact saved.</p>
+          <p role="status" className="text-xs text-[var(--status-success-fg)]">Contact saved.</p>
         )}
         {isContactName && contactType && contactError?.type === contactType && (
-          <p role="alert" className="text-xs text-[var(--color-danger)]">{contactError.message}</p>
+          <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{contactError.message}</p>
         )}
       </div>
     );
@@ -776,20 +777,20 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
   return (
     <div className="grid w-[724px] content-start gap-3">
       <section ref={accountSectionRef} aria-labelledby="lj-account-details-heading" className="h-fit rounded-lg border border-[var(--color-warm-border)] p-3">
-        <h3 id="lj-account-details-heading" className="mb-2 text-xs font-semibold text-charcoal">Account</h3>
+        <h3 id="lj-account-details-heading" className="mb-2 text-xs font-semibold text-ink">Account</h3>
         <div className="grid w-full grid-cols-[1fr_1fr_1.2fr] gap-3 justify-self-start">
           {renderField('account', 'Account number')}
           {renderField('billing', 'Billing Contact')}
           {renderField('company', 'Company Name')}
           <div className="col-span-3 grid grid-cols-1 gap-3 border-t border-[var(--color-warm-border)] pt-3">
             <section aria-labelledby="lj-booked-by-heading" className="grid content-start gap-2">
-              <h3 id="lj-booked-by-heading" className="text-xs !text-xs font-semibold text-charcoal">Booked By Detail</h3>
+              <h3 id="lj-booked-by-heading" className="text-xs !text-xs font-semibold text-ink">Booked By Detail</h3>
               <div className="grid grid-cols-3 gap-3">
                 {BOOKED_BY_FIELDS.map(renderJobDetailField)}
               </div>
             </section>
             <section aria-labelledby="lj-passenger-heading" className="grid content-start gap-2 border-t border-[var(--color-warm-border)] pt-3">
-              <h3 id="lj-passenger-heading" className="text-xs !text-xs font-semibold text-charcoal">Passenger:</h3>
+              <h3 id="lj-passenger-heading" className="text-xs !text-xs font-semibold text-ink">Passenger:</h3>
               <div className="grid grid-cols-3 gap-3">
                 {PASSENGER_FIELDS.map(renderJobDetailField)}
               </div>
@@ -801,9 +802,9 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
       </section>
 
       <section aria-labelledby="lj-assignment-panel-heading" className="grid gap-3 rounded-lg border border-[var(--color-warm-border)] p-3">
-        <h3 id="lj-assignment-panel-heading" className="text-xs font-semibold text-charcoal">Assignment and Vehicle</h3>
+        <h3 id="lj-assignment-panel-heading" className="text-xs font-semibold text-ink">Assignment and Vehicle</h3>
         <div className="grid gap-2">
-          <h4 id="lj-assignment-type-heading" className="text-xs font-semibold text-charcoal">Assignment Type</h4>
+          <h4 id="lj-assignment-type-heading" className="text-xs font-semibold text-ink">Assignment Type</h4>
           <div role="radiogroup" aria-labelledby="lj-assignment-type-heading" className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
             {([
               { value: 'IN_HOUSE', label: 'In-House' },
@@ -815,7 +816,7 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
                 role="radio"
                 aria-checked={assignmentType === option.value}
                 onClick={() => setAssignmentType(option.value)}
-                className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentType === option.value ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
+                className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentType === option.value ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
               >
                 {option.label}
               </button>
@@ -824,7 +825,7 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
         </div>
         {assignmentType === 'IN_HOUSE' ? (
           <div className="grid gap-2">
-            <h4 id="lj-assignment-heading" className="text-xs font-semibold text-charcoal">In-House Details</h4>
+            <h4 id="lj-assignment-heading" className="text-xs font-semibold text-ink">In-House Details</h4>
             <div className="grid grid-cols-3 gap-3">
               <OptionPickerField kind="DRIVER" label="Driver" required={false} value={assignmentDetails.driver} onChange={(driver) => setAssignmentDetails((current) => ({ ...current, driver }))} />
               <OptionPickerField kind="VEHICLE" label="Car" required={false} value={assignmentDetails.car} onChange={(car) => setAssignmentDetails((current) => ({ ...current, car, model: vehicleTypeOfCar(car) ?? current.model }))} />
@@ -838,14 +839,14 @@ export default function NewJobAccountFields({ preJobCharges, farmOutQuotes, atta
                   <input id={`lj-${key}`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={7}
                     value={assignmentDetails[key]}
                     onChange={(event) => { const value = event.target.value.replace(/\D/g, '').slice(0, 7); setAssignmentDetails((current) => ({ ...current, [key]: value })); }}
-                    className="dashboard-control h-8 w-full rounded-lg border border-neutral-200 bg-white px-2 !text-xs text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1" />
+                    className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 !text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1" />
                 </div>
               ))}
             </div>
           </div>
         ) : (
           <div className="grid gap-2">
-            <h4 id="lj-farm-out-heading" className="text-xs font-semibold text-charcoal">Farm-Out Details</h4>
+            <h4 id="lj-farm-out-heading" className="text-xs font-semibold text-ink">Farm-Out Details</h4>
             <div className="grid grid-cols-2 gap-3">
               <SubconPicker compact label="Sub-Con" selected={linkedSubcon} onSelect={setSubcon} />
               <OptionPickerField kind="VEHICLE_TYPE" label="Vehicle Type" required={false} value={assignmentDetails.carType} onChange={(carType) => setAssignmentDetails((current) => ({ ...current, carType }))} />

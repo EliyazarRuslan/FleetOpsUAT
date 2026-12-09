@@ -106,7 +106,7 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
               </a>
               <span className="flex shrink-0 items-center gap-2">
                 <span className="tabular-nums text-neutral-500">{formatSize(document.sizeBytes)}</span>
-                <button type="button" aria-label={`Remove ${document.originalName}`} onClick={() => setRemoving(document)} className="interactive rounded px-1">Remove</button>
+                <button type="button" aria-label={`Remove ${document.originalName}`} onClick={() => setRemoving(document)} className="interactive rounded-md px-1">Remove</button>
               </span>
             </li>
           ))}
@@ -115,13 +115,13 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
               <span className="min-w-0 truncate">{file.name}</span>
               <span className="flex shrink-0 items-center gap-2">
                 <span className="tabular-nums text-neutral-500">{formatSize(file.size)} · uploads on Create job</span>
-                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => onPendingChange(pending.filter((_, i) => i !== index))} className="interactive rounded px-1">Remove</button>
+                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => onPendingChange(pending.filter((_, i) => i !== index))} className="interactive rounded-md px-1">Remove</button>
               </span>
             </li>
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
       <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)}
         loading={remove.isPending} variant="danger" title={`Remove ${removing?.originalName ?? 'attachment'}?`}
         description="The file is detached from this job." confirmLabel="Remove" />

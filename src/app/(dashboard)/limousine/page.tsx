@@ -5,6 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
+import Page from '@/components/ui/Page';
+import PageHeader from '@/components/ui/PageHeader';
+import Tabs from '@/components/ui/tabs';
 import StatusBadge from '@/components/ui/StatusBadge';
 import JobChargesPanel, { type JobFareFacts } from './_components/JobChargesPanel';
 import { ChauffeurRatesTab, DisposalRatesTab } from './_components/RatesTabs';
@@ -40,8 +43,7 @@ import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from '
 import AnalyticsTab from './_components/AnalyticsTab';
 import RepeatJobsTab from './_components/RepeatJobsTab';
 import CalendarTab from './_components/CalendarTab';
-
-const STATUS_TONE: Record<LimousineJobStatus, 'warning' | 'info' | 'success'> = { UNASSIGNED: 'warning', ASSIGNED: 'info', COMPLETED: 'success' };
+import { JOB_STATUS_TONE, jobStatusKind } from './_lib/statusStyle';
 
 interface Booking { id: string; assetnum: string; customer_name: string; customer_code: string; start_date: string; end_date: string; status: string; notes: string | null; created_at: string; }
 interface BookingResponse { success: boolean; data: Booking[]; }
@@ -453,15 +455,15 @@ export default function LimousinePage() {
     );
     return (
       <section aria-labelledby="lj-pre-job-charges-heading" className="grid grid-cols-1 items-center gap-3 rounded-lg border border-[var(--color-warm-border)] p-3 sm:grid-cols-4">
-        <h3 id="lj-pre-job-charges-heading" className="mb-1 text-xs !text-xs font-semibold text-charcoal sm:col-span-4">Pre-Job Charges</h3>
+        <h3 id="lj-pre-job-charges-heading" className="mb-1 text-xs !text-xs font-semibold text-ink sm:col-span-4">Pre-Job Charges</h3>
         {seats('boosterSeats', 'Booster seat')}
         {seats('babySeats', 'Baby seat')}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span id="lj-outside-city" className="label-th">Outside city area</span>
-          <div role="radiogroup" aria-labelledby="lj-outside-city" aria-describedby="lj-outside-city-description" className="inline-flex h-9 w-fit shrink-0 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+          <div role="radiogroup" aria-labelledby="lj-outside-city" aria-describedby="lj-outside-city-description" className="inline-flex h-10 w-fit shrink-0 overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
             {[true, false].map((opt, i) => (
               <button key={String(opt)} type="button" role="radio" aria-checked={items.outsideCity === opt} onClick={() => setItems({ outsideCity: opt })}
-                className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${items.outsideCity === opt ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
+                className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${items.outsideCity === opt ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
                 {opt ? 'Yes' : 'No'}
               </button>
             ))}
@@ -487,10 +489,10 @@ export default function LimousinePage() {
             <button type="button" role="switch" aria-checked={claimSwitchOn} aria-labelledby="lj-claim-credit-label" aria-describedby="lj-claim-credit-note"
               disabled={!creditsAvailable} onClick={() => setClaimCredit((v) => !v)}
               className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${claimSwitchOn ? 'border-[var(--color-primary)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
-              <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${claimSwitchOn ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${claimSwitchOn ? 'translate-x-5' : 'translate-x-0.5'}`} />
             </button>
-            <span id="lj-claim-credit-label" className="text-sm font-semibold text-charcoal">Claim from Limousine credit</span>
-            <span id="lj-claim-credit-note" role="status" className={`text-xs ${creditAvailability.state === 'error' ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
+            <span id="lj-claim-credit-label" className="text-sm font-semibold text-ink">Claim from Limousine credit</span>
+            <span id="lj-claim-credit-note" role="status" className={`text-xs ${creditAvailability.state === 'error' ? 'text-[var(--status-danger-fg)]' : 'text-neutral-500'}`}>
               {creditAvailability.state === 'no-date' ? 'Set the PU Date (Route Information) to check this account’s Limousine credits.'
                 : creditAvailability.state === 'loading' ? 'Checking the Master contract…'
                 : creditAvailability.state === 'error' ? creditAvailability.message
@@ -643,17 +645,16 @@ export default function LimousinePage() {
     return <ul className="divide-y divide-neutral-100">{shown.map((r) => { const item = byId.get(r.id)!; const open = expandedJobs.has(r.id); const detailsId = `lj-job-details-${r.id}`; const chargesOpen = chargesJobId === r.id; const chargesId = `lj-job-charges-${r.id}`; return (
       <li key={r.id} className="px-5 py-2.5">
         <div className="flex items-center gap-3">
-          <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{r.company}</span><span className="text-neutral-500">{r.jobCode ? ` · #${r.jobCode}` : ''} · {formatJobDate(r.date)}{r.time ? ` · ${formatTimeRange(r.time, r.dropoffTime, { pickupDate: r.date, dropoffDate: r.dropoffDate })}` : ''}</span></p>
+          <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-ink">{r.company}</span><span className="text-neutral-500">{r.jobCode ? ` · #${r.jobCode}` : ''} · {formatJobDate(r.date)}{r.time ? ` · ${formatTimeRange(r.time, r.dropoffTime, { pickupDate: r.date, dropoffDate: r.dropoffDate })}` : ''}</span></p>
           {(() => {
             const s = statusOf(item);
-            // Assigned splits into in-house and Farm-Out, each with its own fill.
-            const farmOut = s === 'ASSIGNED' && parseLimousineNotes(item.notes).jobType === 'OUTSOURCE';
-            const fill = s === 'COMPLETED' ? 'limousine-status-completed' : s !== 'ASSIGNED' ? undefined : farmOut ? 'limousine-status-farm-out' : 'limousine-status-assigned';
-            return <StatusBadge status={farmOut ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} tone={STATUS_TONE[s]} size="sm" className={fill} />;
+            // Assigned splits into in-house and Farm-Out, each with its own tone.
+            const kind = jobStatusKind(s, parseLimousineNotes(item.notes).jobType === 'OUTSOURCE');
+            return <StatusBadge status={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} tone={JOB_STATUS_TONE[kind]} size="sm" />;
           })()}
           {isEditableJob(item, statusOf(item)) &&<Button type="button" variant="outline" size="sm" onClick={() => startEditJob(item)}>Edit Details</Button>}
           {tripLinesOf(item.notes).length > 0 && <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} aria-controls={chargesId} onClick={() => setChargesJobId(chargesOpen ? null : r.id)}>Edit Charges</Button>}
-          <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${r.company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleJobDetails(r.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-charcoal hover:text-charcoal">
+          <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${r.company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleJobDetails(r.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
             <svg className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
           </button>
         </div>
@@ -693,7 +694,7 @@ export default function LimousinePage() {
         {details.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="label-th pt-0.5">{label}</dt>
-            <dd className="break-words text-charcoal">{value}</dd>
+            <dd className="break-words text-ink">{value}</dd>
           </div>
         ))}
       </dl>
@@ -716,37 +717,31 @@ export default function LimousinePage() {
   }
 
   return (
-    <div className="limousine-dark readable-scope field-shaded -mx-4 -mt-4 min-h-full space-y-5 p-4 animate-fade-in sm:-mx-6 sm:-mt-6 sm:p-6">
-      <h1 className="sr-only">Limousine</h1>
+    <Page>
+      <PageHeader title="Limousine Services" />
       <ContractEndingNotice onView={() => selectTab('account-master-rates')} />
       <UnassignedJobsNotice jobs={unassignedStartingSoon(searchJobs, now)} now={now} onOpen={openJob} />
-      <div className="card overflow-hidden">
-        {/* Two levels: Accounts / Jobs, then that group's sub-tabs. */}
-        <div className="flex items-center gap-2 border-b border-[var(--color-warm-border)] px-2 py-2">
-        <div role="tablist" aria-label="Limousine sections" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-          {tabGroups.map((group) => <button key={group.id} type="button" role="tab" aria-selected={activeGroup === group.id} onClick={() => selectGroup(group.id)} className={`interactive whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold uppercase tracking-[var(--tracking-label)] transition-colors ${activeGroup === group.id ? 'limousine-selected-tab bg-white text-[var(--color-charcoal)]' : 'text-neutral-300 hover:bg-charcoal-light hover:text-white'}`}>{group.label}</button>)}
-        </div>
-          <HeaderSearchField id="lj-search-company" label="Search company — Enter lists all its jobs" placeholder="Search company" options={companyOptions} onSubmit={showCompanyJobs} />
-          <HeaderSearchField id="lj-search-job-id" label="Search job ID — Enter shows the job" placeholder="Search job ID" className="w-44" options={jobIdOptions} onSubmit={showJobById} />
-        </div>
-        {/* A single-page section (Rates) needs no sub-tab row. */}
-        {(groupTabs.length > 1 || activeGroupDef.add) && <div className="flex items-center gap-2 border-b border-[var(--color-warm-border)] p-2">
-          <div role="tablist" aria-label={activeGroupDef.label} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-            {groupTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => selectTab(tab.id)} className={`interactive whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'limousine-selected-tab bg-white text-[var(--color-charcoal)]' : 'text-neutral-300 hover:bg-charcoal-light hover:text-white'}`}>{tab.label}</button>)}
-          </div>
-          {activeGroupDef.add && (
-            <button type="button" onClick={() => selectTab(activeGroupDef.add!.id)} aria-label={activeGroupDef.add.label} title={activeGroupDef.add.label}
-              aria-pressed={activeTab === activeGroupDef.add.id}
-              className={`interactive inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md border px-3 py-2.5 text-sm font-semibold transition-colors ${activeTab === activeGroupDef.add.id ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'border-[var(--color-warm-border)] bg-white text-charcoal hover:border-[var(--color-primary)] hover:bg-amber-50'}`}>
-              {activeGroupDef.add.label}
-            </button>
-          )}
-        </div>}
-        {activeTab === 'accounts' && <section role="tabpanel" className="p-4" aria-labelledby="existing-accounts-heading">
+      {/* Two levels: the sections, then that section's sub-tabs. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Tabs items={tabGroups.map((group) => ({ id: group.id, label: group.label }))} value={activeGroup} onChange={selectGroup} ariaLabel="Limousine sections" className="flex-1" />
+        <HeaderSearchField id="lj-search-company" label="Search company — Enter lists all its jobs" placeholder="Search company" options={companyOptions} onSubmit={showCompanyJobs} />
+        <HeaderSearchField id="lj-search-job-id" label="Search job ID — Enter shows the job" placeholder="Search job ID" className="w-44" options={jobIdOptions} onSubmit={showJobById} />
+      </div>
+      {/* A single-page section (Analytics, Calendar) needs no sub-tab row. */}
+      {(groupTabs.length > 1 || activeGroupDef.add) && <div className="flex flex-wrap items-center gap-3">
+        <Tabs items={groupTabs} value={activeTab} onChange={selectTab} ariaLabel={activeGroupDef.label} className="flex-1" />
+        {activeGroupDef.add && (
+          <Button type="button" variant={activeTab === activeGroupDef.add.id ? 'primary' : 'outline'} onClick={() => selectTab(activeGroupDef.add!.id)}
+            aria-label={activeGroupDef.add.label} title={activeGroupDef.add.label} aria-pressed={activeTab === activeGroupDef.add.id}>
+            {activeGroupDef.add.label}
+          </Button>
+        )}
+      </div>}
+        {activeTab === 'accounts' && <section role="tabpanel" aria-labelledby="existing-accounts-heading">
           <div className="card overflow-hidden p-0">
             <div className="border-b border-[var(--color-warm-border)] px-5 py-4">
               <p className="label-th">Account directory</p>
-              <h2 id="existing-accounts-heading" className="mt-1 text-lg font-semibold text-charcoal">Accounts</h2>
+              <h2 id="existing-accounts-heading" className="mt-1 text-lg font-semibold text-ink">Accounts</h2>
               <div className="mt-4 max-w-md">
                 <Input
                   id="account-name-filter"
@@ -766,7 +761,7 @@ export default function LimousinePage() {
                     <div key={item.id} className="px-5 py-4">
                       <div className="flex items-center gap-4">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-semibold text-charcoal">{item.company_name || '—'}</p>
+                          <p className="truncate font-semibold text-ink">{item.company_name || '—'}</p>
                           <p className="mt-1 text-sm text-neutral-500">
                             <span>{item.account_code || 'No account code'}</span>
                             <span aria-hidden="true"> · </span>
@@ -778,7 +773,7 @@ export default function LimousinePage() {
                           aria-expanded={expanded}
                           aria-controls={`account-details-${item.id}`}
                           onClick={() => setExpandedAccountId(expanded ? null : item.id)}
-                          className="interactive inline-flex shrink-0 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] px-3 py-2 text-sm font-semibold text-charcoal hover:border-[var(--color-primary)]"
+                          className="interactive inline-flex shrink-0 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] px-3 py-2 text-sm font-semibold text-ink hover:border-[var(--color-primary)]"
                         >
                           {expanded ? 'Hide details' : 'Details'}
                           <svg className={`size-4 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
@@ -788,14 +783,14 @@ export default function LimousinePage() {
                       </div>
                       {expanded && (
                         <dl id={`account-details-${item.id}`} className="mt-4 grid gap-x-4 gap-y-3 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-4 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
-                          <dt className="label-th">Company Name</dt><dd className="break-words text-charcoal">{item.company_name || '—'}</dd>
-                          <dt className="label-th">Account Code</dt><dd className="break-words text-charcoal">{item.account_code || '—'}</dd>
-                          <dt className="label-th">Email</dt><dd className="break-words text-charcoal">{item.email || '—'}</dd>
-                          <dt className="label-th">Phone</dt><dd className="break-words text-charcoal">{item.phone || '—'}</dd>
-                          <dt className="label-th">Street</dt><dd className="break-words text-charcoal">{item.street || '—'}</dd>
-                          <dt className="label-th">ZIP</dt><dd className="break-words text-charcoal">{item.zip || '—'}</dd>
+                          <dt className="label-th">Company Name</dt><dd className="break-words text-ink">{item.company_name || '—'}</dd>
+                          <dt className="label-th">Account Code</dt><dd className="break-words text-ink">{item.account_code || '—'}</dd>
+                          <dt className="label-th">Email</dt><dd className="break-words text-ink">{item.email || '—'}</dd>
+                          <dt className="label-th">Phone</dt><dd className="break-words text-ink">{item.phone || '—'}</dd>
+                          <dt className="label-th">Street</dt><dd className="break-words text-ink">{item.street || '—'}</dd>
+                          <dt className="label-th">ZIP</dt><dd className="break-words text-ink">{item.zip || '—'}</dd>
                           <dt className="label-th">Contacts</dt>
-                          <dd className="space-y-1 break-words text-charcoal">
+                          <dd className="space-y-1 break-words text-ink">
                             {item.contacts.length ? item.contacts.map((person, index) => (
                               <p key={`${person.email}-${person.phone}-${index}`}>
                                 {[person.prefix, person.first_name, person.last_name].filter(Boolean).join(' ') || '—'}
@@ -815,7 +810,7 @@ export default function LimousinePage() {
           </div>
         </section>}
 
-        {(activeTab === 'new-job' || (activeTab === 'edit-job' && editingJob)) && <div role="tabpanel" className="p-4">
+        {(activeTab === 'new-job' || (activeTab === 'edit-job' && editingJob)) && <div role="tabpanel">
         <section
           className="card w-full max-w-full p-5"
           aria-label={editingJob ? undefined : 'Job information'}
@@ -824,10 +819,10 @@ export default function LimousinePage() {
           {editingJob ? (
             <div className="mb-4 space-y-3">
               {/* Delete sits at the top of the edit form, away from Save. */}
-              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="label-th">{editingJob.completed ? 'Completed job' : 'Existing job'}</p><h2 id="new-job-heading" className="mt-1 flex items-center gap-2 text-lg font-semibold text-charcoal">Edit Job{editingJob.completed && <StatusBadge status="Completed" tone="success" size="sm" />}</h2></div><div className="flex flex-wrap gap-2"><Button type="button" disabled={!newJob.ok || createJob.isPending} title={newJob.ok ? undefined : newJob.errors[0]} onClick={() => { setCustomerMessage(''); createJob.mutate(); }}>{createJob.isPending ? 'Saving...' : 'Save changes'}</Button><Button type="button" variant="outline" onClick={() => { const back = editFromCalendar ? 'calendar' : 'existing'; stopEditingJob(); setActiveTab(back); }}>{editFromCalendar ? 'Back to calendar' : 'Back to jobs'}</Button>{/* A Completed job stays Completed — no Unassign / Delete. */}{!editingJob.completed && <><Button type="button" variant="outline" disabled={!editingJob.hasJobType} loading={unassignJob.isPending} title={editingJob.hasJobType ? 'Clear the Job type — the job becomes Unassigned' : 'Already unassigned'} onClick={() => unassignJob.mutate(editingJob.id)}>Unassign</Button><HoldToConfirmButton onConfirm={() => deleteJob.mutate(editingJob.id)} loading={deleteJob.isPending} /></>}</div></div>
-              {(deleteJob.isError || unassignJob.isError) && <p className="text-xs text-red-600">{deleteJob.error?.message ?? unassignJob.error?.message}</p>}
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="label-th">{editingJob.completed ? 'Completed job' : 'Existing job'}</p><h2 id="new-job-heading" className="mt-1 flex items-center gap-2 text-lg font-semibold text-ink">Edit Job{editingJob.completed && <StatusBadge status="Completed" tone="success" size="sm" />}</h2></div><div className="flex flex-wrap gap-2"><Button type="button" disabled={!newJob.ok || createJob.isPending} title={newJob.ok ? undefined : newJob.errors[0]} onClick={() => { setCustomerMessage(''); createJob.mutate(); }}>{createJob.isPending ? 'Saving...' : 'Save changes'}</Button><Button type="button" variant="outline" onClick={() => { const back = editFromCalendar ? 'calendar' : 'existing'; stopEditingJob(); setActiveTab(back); }}>{editFromCalendar ? 'Back to calendar' : 'Back to jobs'}</Button>{/* A Completed job stays Completed — no Unassign / Delete. */}{!editingJob.completed && <><Button type="button" variant="outline" disabled={!editingJob.hasJobType} loading={unassignJob.isPending} title={editingJob.hasJobType ? 'Clear the Job type — the job becomes Unassigned' : 'Already unassigned'} onClick={() => unassignJob.mutate(editingJob.id)}>Unassign</Button><HoldToConfirmButton onConfirm={() => deleteJob.mutate(editingJob.id)} loading={deleteJob.isPending} /></>}</div></div>
+              {(deleteJob.isError || unassignJob.isError) && <p className="text-xs text-[var(--status-danger-fg)]">{deleteJob.error?.message ?? unassignJob.error?.message}</p>}
               {/* Save changes sits up here, so its result shows here too. */}
-              {(createJob.isError || customerMessage) && <p role="status" className={`text-xs ${createJob.isError ? 'text-red-600' : 'text-emerald-700'}`}>{createJob.isError ? createJob.error.message : customerMessage}</p>}
+              {(createJob.isError || customerMessage) && <p role="status" className={`text-xs ${createJob.isError ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{createJob.isError ? createJob.error.message : customerMessage}</p>}
             </div>
           ) : null}
           {/* Create job and Edit Details share one layout; Enter never submits. */}
@@ -836,12 +831,12 @@ export default function LimousinePage() {
                 {/* Left column stretches to the Route's height; Costs fills what's left. */}
                 <div className="flex flex-col gap-3">
                   <section aria-label="Job ID reference" className="rounded-lg border border-[var(--color-warm-border)] p-3">
-                    <label htmlFor="lj-new-job-code" className="mb-1.5 block text-xs font-semibold text-charcoal">Job ID</label>
+                    <label htmlFor="lj-new-job-code" className="mb-1.5 block text-xs font-semibold text-ink">Job ID</label>
                     <Input
                       id="lj-new-job-code"
                       readOnly
                       value={editingJob ? editingJob.jobCode ?? '—' : jobIdPreview.value}
-                      className="!h-[41px]"
+                     
                     />
                   </section>
                   <NewJobAccountFields key={newJobFormKey} initial={editingJob ? editInitial?.account : undefined} preJobCharges={renderAdditionalItems()}
@@ -853,7 +848,7 @@ export default function LimousinePage() {
               <div className="mt-4 grid gap-3">
                 <div className="flex flex-wrap items-center justify-end gap-3">
                   {!newJob.ok && <p className="text-xs text-neutral-500">{newJob.errors[0]}</p>}
-                  {!editingJob && createNewJob.isError && <p role="alert" className="text-xs text-[var(--color-danger)]">{createNewJob.error.message}</p>}
+                  {!editingJob && createNewJob.isError && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{createNewJob.error.message}</p>}
                   {editingJob
                     ? <Button type="button" variant="outline" disabled={!jobCard} aria-expanded={showJobCard} aria-controls="lj-job-card" title={jobCard ? 'Job card of this job (as last saved)' : 'Save the job first'} onClick={() => setShowJobCard((v) => !v)}>{showJobCard ? 'Hide job card' : 'Generate job card'}</Button>
                     : <Button type="button" disabled={!newJob.ok || createNewJob.isPending} onClick={() => createNewJob.mutate()}>{createNewJob.isPending ? 'Creating...' : 'Create job'}</Button>}
@@ -861,7 +856,7 @@ export default function LimousinePage() {
                 {editingJob && jobCard && showJobCard && (
                   <div id="lj-job-card" className="rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-3">
                     <div className="mb-2 flex items-center justify-between gap-3"><p className="label-th">Job card</p><Button type="button" variant="outline" size="sm" onClick={() => void copyJobCard()}>{jobCardCopied ? 'Copied' : 'Copy'}</Button></div>
-                    <pre className="whitespace-pre-wrap break-words font-mono text-sm text-[var(--color-charcoal)]">{jobCard}</pre>
+                    <pre className="whitespace-pre-wrap break-words font-mono text-sm text-ink">{jobCard}</pre>
                   </div>
                 )}
               </div></div>
@@ -869,18 +864,18 @@ export default function LimousinePage() {
         </section>
         </div>}
 
-        {activeTab === 'existing' && <section role="tabpanel" className="p-4" aria-labelledby="existing-jobs-heading"><div className="card overflow-hidden p-0"><div className="border-b border-[var(--color-warm-border)] px-5 py-4"><p className="label-th">Limousine</p><h2 id="existing-jobs-heading" className="mt-1 text-lg font-semibold text-charcoal">Jobs</h2>{jobsMessage && <p role="status" className="mt-1 text-xs text-emerald-700">{jobsMessage}</p>}<JobListControls idPrefix="lj-job" value={existingFilters} onChange={setExistingFilters} /></div>{renderJobList(jobs, existingFilters)}</div></section>}
+        {activeTab === 'existing' && <section role="tabpanel" aria-labelledby="existing-jobs-heading"><div className="card overflow-hidden p-0"><div className="border-b border-[var(--color-warm-border)] px-5 py-4"><p className="label-th">Limousine</p><h2 id="existing-jobs-heading" className="mt-1 text-lg font-semibold text-ink">Jobs</h2>{jobsMessage && <p role="status" className="mt-1 text-xs text-[var(--status-success-fg)]">{jobsMessage}</p>}<JobListControls idPrefix="lj-job" value={existingFilters} onChange={setExistingFilters} /></div>{renderJobList(jobs, existingFilters)}</div></section>}
 
-        <div role="tabpanel" className="p-4" hidden={activeTab !== 'chauffeur-new'}><ChauffeurJobsTab view="new" /></div>
+        <div role="tabpanel" hidden={activeTab !== 'chauffeur-new'}><ChauffeurJobsTab view="new" /></div>
         {/* Likewise an open chauffeur edit (its unsaved changes too) until saved / Back to jobs / deleted. */}
-        {editingChauffeur && <div role="tabpanel" className="p-4" hidden={activeTab !== 'chauffeur-edit'}><ChauffeurJobsTab key={editingChauffeur.id} view="edit" editing={editingChauffeur}
+        {editingChauffeur && <div role="tabpanel" hidden={activeTab !== 'chauffeur-edit'}><ChauffeurJobsTab key={editingChauffeur.id} view="edit" editing={editingChauffeur}
           editingAccount={accountsQuery.data?.data.find((a) => a.id === editingChauffeur.accountId) ?? null} onDone={stopEditingChauffeur} /></div>}
-        {activeTab === 'chauffeur-existing' && <div role="tabpanel" className="p-4"><ChauffeurJobsTab view="existing" onEdit={startEditChauffeur} message={chauffeurListMessage} filters={chauffeurExistingFilters} onFiltersChange={setChauffeurExistingFilters} focus={chauffeurFocus} /></div>}
-        {activeTab === 'rates' && <div role="tabpanel" className="space-y-4 p-4"><DisposalRatesTab label={rateTabLabel('DISPOSAL')} /><ChauffeurRatesTab label={rateTabLabel('CHAUFFEUR')} /></div>}
-        {activeTab === 'subcon-rates' && <div role="tabpanel" className="p-4"><SubconRatesTab /></div>}
-        {activeTab === 'rate-log' && <div role="tabpanel" className="p-4"><RateLogTab /></div>}
-        {activeTab === 'account-master-rates' && <div role="tabpanel" className="p-4"><AccountMasterRatesTab /></div>}
-        {activeTab === 'repeat-jobs' && <div role="tabpanel" className="p-4"><RepeatJobsTab jobs={jobs} loading={bookingsQuery.isLoading} error={bookingsQuery.isError}
+        {activeTab === 'chauffeur-existing' && <div role="tabpanel"><ChauffeurJobsTab view="existing" onEdit={startEditChauffeur} message={chauffeurListMessage} filters={chauffeurExistingFilters} onFiltersChange={setChauffeurExistingFilters} focus={chauffeurFocus} /></div>}
+        {activeTab === 'rates' && <div role="tabpanel" className="space-y-4"><DisposalRatesTab label={rateTabLabel('DISPOSAL')} /><ChauffeurRatesTab label={rateTabLabel('CHAUFFEUR')} /></div>}
+        {activeTab === 'subcon-rates' && <div role="tabpanel"><SubconRatesTab /></div>}
+        {activeTab === 'rate-log' && <div role="tabpanel"><RateLogTab /></div>}
+        {activeTab === 'account-master-rates' && <div role="tabpanel"><AccountMasterRatesTab /></div>}
+        {activeTab === 'repeat-jobs' && <div role="tabpanel"><RepeatJobsTab jobs={jobs} loading={bookingsQuery.isLoading} error={bookingsQuery.isError}
           statusOf={(item) => limousineJobStatus(item.status, item.notes, String(item.start_date).slice(0, 10), now, dropoffDateOf(item))} dropoffDateOf={dropoffDateOf} renderDetails={renderJobDetails} fareOf={fareFactsOf}
           companyOf={(item) => accountsQuery.data?.data.find((a) => a.id === item.customer_code)?.account_code || companyOfCustomerName(item.customer_name)} /></div>}
         {activeTab === 'analytics' && <AnalyticsTab />}
@@ -900,7 +895,6 @@ export default function LimousinePage() {
           accounts={(accountsQuery.data?.data ?? []).map((a) => ({ id: a.id, accountCode: a.account_code ?? '', companyName: a.company_name }))}
           onOpenLimousine={(id) => { const item = jobs.find((b) => b.id === id); if (item) startEditJob(item, { fromCalendar: true }); }}
           onOpenChauffeur={(j) => startEditChauffeur(j, { fromCalendar: true })} />}
-      </div>
-    </div>
+    </Page>
   );
 }

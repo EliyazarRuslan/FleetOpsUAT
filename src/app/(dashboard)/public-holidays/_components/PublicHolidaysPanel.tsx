@@ -11,7 +11,7 @@ import { formatJobDate } from '@/lib/limousineTrip';
 import { HOLIDAY_NAME_MAX, weekdayOf, type PublicHoliday } from '@/lib/publicHolidays';
 
 const QUERY_KEY = ['public-holidays'];
-const TH = 'border border-[var(--color-warm-border)] px-3 py-2 text-left font-bold text-charcoal';
+const TH = 'border border-[var(--color-warm-border)] px-3 py-2 text-left font-bold text-ink';
 const TD = 'border border-[var(--color-warm-border)] px-3 py-2';
 
 async function readJson(response: Response) {
@@ -59,7 +59,7 @@ export default function PublicHolidaysPanel({ canEdit }: { canEdit: boolean }) {
   return (
     <section className="card overflow-hidden p-0" aria-label="Public holidays">
       <div className="border-b border-[var(--color-warm-border)] px-5 py-4">
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-[var(--color-warning)]">
+        <p className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning-fg)]">
           Public Holiday List, add days for future references.
         </p>
         {canEdit && (
@@ -73,7 +73,7 @@ export default function PublicHolidaysPanel({ canEdit }: { canEdit: boolean }) {
         )}
       </div>
 
-      {(message || error) && <p role="status" className={`px-5 pt-3 text-xs ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error?.message ?? message}</p>}
+      {(message || error) && <p role="status" className={`px-5 pt-3 text-xs ${error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{error?.message ?? message}</p>}
 
       {holidays.isLoading ? <p className="px-5 py-8 text-sm text-neutral-500">Loading public holidays...</p>
         : holidays.isError ? <EmptyState bare tone="error" title="Could not load public holidays" description={holidays.error.message} />
@@ -95,10 +95,10 @@ export default function PublicHolidaysPanel({ canEdit }: { canEdit: boolean }) {
                 </thead>
                 <tbody>
                   {shown.map((h) => (
-                    <tr key={h.id} className="bg-white">
-                      <td className={`${TD} whitespace-nowrap font-medium text-charcoal`}>{formatJobDate(h.date)}</td>
+                    <tr key={h.id} className="bg-surface-raised">
+                      <td className={`${TD} whitespace-nowrap font-medium text-ink`}>{formatJobDate(h.date)}</td>
                       <td className={`${TD} text-neutral-600`}>{weekdayOf(h.date)}</td>
-                      <td className={`${TD} text-charcoal`}>{h.name}</td>
+                      <td className={`${TD} text-ink`}>{h.name}</td>
                       {canEdit && (
                         <td className={`${TD} px-2 py-1.5 text-center`}>
                           <Button type="button" variant="outline" size="sm" aria-label={`Delete ${h.name} on ${formatJobDate(h.date)}`} onClick={() => setRemoving(h)}>Delete</Button>

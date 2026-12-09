@@ -31,15 +31,15 @@ export default function ContractEndingNotice({ onView }: { onView: () => void })
         <ul className="space-y-1 text-sm">
           {contracts.map((c) => (
             <li key={c.periodId} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-semibold text-charcoal">{c.accountName}</span>
+              <span className="font-semibold text-ink">{c.accountName}</span>
               <span className="text-neutral-500">{contractPeriodText(c.from, c.to)}</span>
-              <span className={`font-semibold tabular-nums ${c.daysLeft <= 3 ? 'text-[var(--color-danger)]' : 'text-[var(--color-primary)]'}`}>· {daysLeftText(c.daysLeft)}</span>
+              <span className={`font-semibold tabular-nums ${c.daysLeft <= 3 ? 'text-[var(--status-danger-fg)]' : 'text-[var(--color-primary)]'}`}>· {daysLeftText(c.daysLeft)}</span>
             </li>
           ))}
         </ul>
       </div>
       <button type="button" onClick={onView}
-        className="interactive shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-sm font-semibold text-charcoal hover:border-[var(--color-primary)]">
+        className="interactive shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-sm font-semibold text-ink hover:border-[var(--color-primary)]">
         View Master Contracts
       </button>
     </section>

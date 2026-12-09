@@ -2,10 +2,11 @@
 
 import { formatSgd } from '@/lib/limousineCharges';
 import { formatMarginPercent, type CostComparison } from '@/lib/limousineCostComparison';
+import { SUBCON_COST_TEXT, marginTextClass } from '../_lib/statusStyle';
 
 /** "S$50.00" in the subcon colour, bracketed. */
 function SubconAmount({ cents }: { cents: number | null }) {
-  return <span className="limousine-subcon-cost ml-1 tabular-nums">({cents === null ? '—' : formatSgd(cents)})</span>;
+  return <span className={`ml-1 tabular-nums ${SUBCON_COST_TEXT}`}>({cents === null ? '—' : formatSgd(cents)})</span>;
 }
 
 /** Each charge line as "S$60.00 (S$50.00)" — the bracket is what the subcon
@@ -18,7 +19,7 @@ export default function CostComparisonList({ comparison, subconName }: { compari
         {rows.map((row) => (
           <div key={row.key} className="flex items-start justify-between gap-3">
             <dt className="min-w-0 whitespace-pre-line text-neutral-700">{row.description}</dt>
-            <dd className="shrink-0 text-right tabular-nums text-charcoal">
+            <dd className="shrink-0 text-right tabular-nums text-ink">
               {row.chargeCents === null ? '—' : formatSgd(row.chargeCents)}<SubconAmount cents={row.subconCents} />
             </dd>
           </div>
@@ -28,13 +29,13 @@ export default function CostComparisonList({ comparison, subconName }: { compari
         <div className="flex justify-between gap-3">
           <dt>Total</dt><dd className="tabular-nums">{formatSgd(chargeTotalCents)}</dd>
         </div>
-        <div className="limousine-subcon-cost flex justify-between gap-3">
+        <div className={`flex justify-between gap-3 ${SUBCON_COST_TEXT}`}>
           <dt>Subcon total</dt><dd className="tabular-nums">{formatSgd(subconTotalCents)}</dd>
         </div>
-        <div className={`flex justify-between gap-3 ${marginCents < 0 ? 'limousine-margin-negative' : 'limousine-margin'}`}>
+        <div className={`flex justify-between gap-3 ${marginTextClass(marginCents)}`}>
           <dt>Margin</dt><dd className="tabular-nums">{formatSgd(marginCents)}</dd>
         </div>
-        <div className={`flex justify-between gap-3 ${marginCents < 0 ? 'limousine-margin-negative' : 'limousine-margin'}`}>
+        <div className={`flex justify-between gap-3 ${marginTextClass(marginCents)}`}>
           <dt>Margin percentage</dt><dd className="tabular-nums">{formatMarginPercent(marginCents, chargeTotalCents)}</dd>
         </div>
       </dl>

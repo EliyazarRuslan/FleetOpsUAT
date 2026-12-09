@@ -52,7 +52,7 @@ export function MasterCreditClaims({ period }: { period: AccountMasterRatePeriod
   return (
     <section aria-labelledby={`lj-credit-claims-${period.id}`} className="rounded-lg border border-[var(--color-warm-border)] p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 id={`lj-credit-claims-${period.id}`} className="text-sm font-semibold text-charcoal">Limousine Credits claimed</h4>
+        <h4 id={`lj-credit-claims-${period.id}`} className="text-sm font-semibold text-ink">Limousine Credits claimed</h4>
         <p className="text-xs text-neutral-500 tabular-nums">
           {period.credits == null ? `${used} used · ${held} held · no credits set` : `${used} of ${period.credits} used · ${held} held · ${creditsRemaining(period)} left`}
         </p>
@@ -67,7 +67,7 @@ export function MasterCreditClaims({ period }: { period: AccountMasterRatePeriod
           </tr></thead>
           <tbody>{claims.map((claim) => (
             <tr key={claim.bookingId}>
-              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 font-semibold text-charcoal">{claim.jobCode ? `#${claim.jobCode}` : 'Job deleted'}</td>
+              <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 font-semibold text-ink">{claim.jobCode ? `#${claim.jobCode}` : 'Job deleted'}</td>
               <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{claim.pickupDate ? formatJobDate(claim.pickupDate) : '—'}</td>
               <td className="border-b border-[var(--color-warm-border)] py-1.5 pr-3 tabular-nums">{formatJobDateOfInstant(claim.claimedAt)}</td>
               <td className="border-b border-[var(--color-warm-border)] py-1.5">
@@ -85,13 +85,13 @@ export function MasterCreditClaims({ period }: { period: AccountMasterRatePeriod
   );
 }
 
-export const TABLE_INPUT_CLASS = '[&_input]:!rounded-none [&_input]:!border-0 [&_input]:bg-black [&_input]:text-white [&_input]:placeholder:text-white/60';
+export const TABLE_INPUT_CLASS = '[&_input]:!rounded-none [&_input]:!border-0 [&_input]:bg-transparent';
 
 function accountLabel(account: CustomerAccount) {
   return account.account_code || account.company_name || `${account.first_name} ${account.last_name}`.trim() || 'Unnamed account';
 }
 
-/** A dark rate table. With onFollowGeneral it collapses to "Following General
+/** A rate table. With onFollowGeneral it collapses to "Following General
  *  rates"; without it (Subcon Rates) the table is always shown. */
 export function FollowGeneralSection({
   title, followsGeneral = false, onFollowGeneral, children,
@@ -104,22 +104,21 @@ export function FollowGeneralSection({
   const [expanded, setExpanded] = useState(!followsGeneral);
   if (!onFollowGeneral) {
     return (
-      <section className="overflow-hidden rounded-lg border border-[var(--color-primary)] bg-[var(--color-charcoal)] text-white">
-        <div className="border-b border-[var(--color-primary)] px-3 py-2"><h4 className="text-sm font-semibold text-white">{title}</h4></div>
+      <section className="overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised text-ink">
+        <div className="border-b border-[var(--color-warm-border)] px-3 py-2"><h4 className="text-sm font-semibold text-ink">{title}</h4></div>
         {children}
       </section>
     );
   }
   return (
-    <section className="overflow-hidden rounded-lg border border-[var(--color-primary)] bg-[var(--color-charcoal)] text-white">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-primary)] px-3 py-2">
-        <h4 className="text-sm font-semibold text-white">{title}</h4>
+    <section className="overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-warm-border)] px-3 py-2">
+        <h4 className="text-sm font-semibold text-ink">{title}</h4>
         <Button
           type="button"
           size="sm"
           variant="outline"
           aria-expanded={expanded}
-          className="border-[var(--color-primary)] bg-[var(--color-charcoal)] text-white hover:bg-white/10 hover:text-white"
           onClick={() => {
             if (expanded) {
               onFollowGeneral();
@@ -130,7 +129,7 @@ export function FollowGeneralSection({
           }}
         >{expanded ? 'Follow General rates' : 'Extend table'}</Button>
       </div>
-      {expanded ? children : <p className="px-3 py-2 text-sm text-white">Following General rates</p>}
+      {expanded ? children : <p className="px-3 py-2 text-sm text-neutral-500">Following General rates</p>}
     </section>
   );
 }
@@ -161,16 +160,16 @@ export function RateMatrix<K extends string>({
       onFollowGeneral={followGeneral ? () => setRows(matrix.map((row) => ({ ...row, values: emptyValues() }))) : undefined}
     >
       <div className="overflow-x-auto">
-        <table className={`w-full ${fields.length > 6 ? 'min-w-[64rem]' : 'min-w-[52rem]'} border-collapse text-sm text-white`}>
-          <thead><tr className="bg-black">
-            <th className="border border-[var(--color-primary)] px-2 py-2 text-left text-white">{vehicleLabel}</th>
-            {fields.map((field) => <th key={field.key} className="border border-[var(--color-primary)] px-2 py-2 text-white">{field.label}</th>)}
+        <table className={`w-full ${fields.length > 6 ? 'min-w-[64rem]' : 'min-w-[52rem]'} border-collapse text-sm text-ink`}>
+          <thead><tr className="bg-[var(--color-muted-bg)]">
+            <th className="border border-[var(--color-warm-border)] px-2 py-2 text-left text-ink">{vehicleLabel}</th>
+            {fields.map((field) => <th key={field.key} className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">{field.label}</th>)}
           </tr></thead>
           <tbody>{matrix.map((row) => (
-            <tr key={row.vehicleType} className="bg-[var(--color-charcoal)]">
-              <th scope="row" className="border border-[var(--color-primary)] px-2 py-2 text-left font-semibold text-white">{row.vehicleType}</th>
+            <tr key={row.vehicleType} className="bg-surface-raised">
+              <th scope="row" className="border border-[var(--color-warm-border)] px-2 py-2 text-left font-semibold text-ink">{row.vehicleType}</th>
               {fields.map((field) => (
-                <td key={field.key} className="border border-[var(--color-primary)] p-1.5">
+                <td key={field.key} className="border border-[var(--color-warm-border)] p-1.5">
                   <Input
                     aria-label={`${title} ${row.vehicleType} ${field.label}`}
                     inputSize="sm"
@@ -301,25 +300,25 @@ function MasterRateEditor({
           onChange={(event) => onChange({ ...period, effectiveTo: event.target.value || null })} />
       </div>
       {vehicles.isLoading || additional.isLoading ? <p className="text-sm text-neutral-500">Loading rate fields...</p>
-        : vehicles.isError ? <p role="alert" className="text-sm text-[var(--color-danger)]">{vehicles.error.message}</p>
-        : additional.isError ? <p role="alert" className="text-sm text-[var(--color-danger)]">{additional.error.message}</p>
+        : vehicles.isError ? <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{vehicles.error.message}</p>
+        : additional.isError ? <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{additional.error.message}</p>
         : <>
           <RateMatrix title="Normal Period" rows={period.standard} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('standard', rows)} />
           <RateMatrix title="Peak Period" rows={period.peak} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('peak', rows)} />
           <FollowGeneralSection title="Chauffeur rates" followsGeneral={chauffeurFollowsGeneral} onFollowGeneral={followGeneralChauffeurRates}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[36rem] border-collapse text-sm text-white">
-                <thead><tr className="bg-black">
-                  <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-left text-white">Rate</th>
+              <table className="w-full min-w-[36rem] border-collapse text-sm text-ink">
+                <thead><tr className="bg-[var(--color-muted-bg)]">
+                  <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-left text-ink">Rate</th>
                   {CHAUFFEUR_RATE_FIELDS.map((field) => (
-                    <th key={field.key} scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-white">{field.label}</th>
+                    <th key={field.key} scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">{field.label}</th>
                   ))}
                 </tr></thead>
                 <tbody>
-                  <tr className="bg-[var(--color-charcoal)]">
-                    <th scope="row" className="border border-[var(--color-primary)] px-2 py-2 text-left font-semibold text-white">Rate / hour</th>
+                  <tr className="bg-surface-raised">
+                    <th scope="row" className="border border-[var(--color-warm-border)] px-2 py-2 text-left font-semibold text-ink">Rate / hour</th>
                     {CHAUFFEUR_RATE_FIELDS.map((field) => (
-                      <td key={field.key} className="border border-[var(--color-primary)] p-1.5">
+                      <td key={field.key} className="border border-[var(--color-warm-border)] p-1.5">
                         <Input aria-label={`Chauffeur ${field.label} rate per hour`} inputSize="sm" inputMode="decimal"
                           placeholder="General rates" className={TABLE_INPUT_CLASS}
                           value={period.chauffeur[field.key]}
@@ -333,24 +332,24 @@ function MasterRateEditor({
           </FollowGeneralSection>
           <FollowGeneralSection title="Malaysia Disposal" followsGeneral={malaysiaFollowsGeneral} onFollowGeneral={followGeneralMalaysiaRates}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[36rem] border-collapse text-sm text-white">
-                <thead><tr className="bg-black">
-                  <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-left text-white">Destination</th>
-                  <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-white">Minimum booking (hours)</th>
-                  <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-white">Rate / hour</th>
+              <table className="w-full min-w-[36rem] border-collapse text-sm text-ink">
+                <thead><tr className="bg-[var(--color-muted-bg)]">
+                  <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-left text-ink">Destination</th>
+                  <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">Minimum booking (hours)</th>
+                  <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">Rate / hour</th>
                 </tr></thead>
                 <tbody>{MALAYSIA_DESTINATIONS.map((destination) => (
-                  <tr key={destination} className="bg-[var(--color-charcoal)]">
-                    <th scope="row" className="border border-[var(--color-primary)] px-2 py-2 text-left font-semibold text-white">{MALAYSIA_DESTINATION_LABEL[destination]}</th>
-                    <td className="border border-[var(--color-primary)] p-1.5">
+                  <tr key={destination} className="bg-surface-raised">
+                    <th scope="row" className="border border-[var(--color-warm-border)] px-2 py-2 text-left font-semibold text-ink">{MALAYSIA_DESTINATION_LABEL[destination]}</th>
+                    <td className="border border-[var(--color-warm-border)] p-1.5">
                       <Input aria-label={`${MALAYSIA_DESTINATION_LABEL[destination]} minimum booking hours`} inputSize="sm" inputMode="decimal"
-                        placeholder="General rates" className="[&_input]:!rounded-none [&_input]:!border-0 [&_input]:bg-black [&_input]:text-white [&_input]:placeholder:text-white/60"
+                        placeholder="General rates" className={TABLE_INPUT_CLASS}
                         value={period.malaysia[destination].minHours}
                         onChange={(event) => setGeneralRate(`${destination}-hours`, event.target.value.replace(/[^\d.]/g, ''))} />
                     </td>
-                    <td className="border border-[var(--color-primary)] p-1.5">
+                    <td className="border border-[var(--color-warm-border)] p-1.5">
                       <Input aria-label={`${MALAYSIA_DESTINATION_LABEL[destination]} rate per hour`} inputSize="sm" inputMode="decimal"
-                        placeholder="General rates" className="[&_input]:!rounded-none [&_input]:!border-0 [&_input]:bg-black [&_input]:text-white [&_input]:placeholder:text-white/60"
+                        placeholder="General rates" className={TABLE_INPUT_CLASS}
                         value={period.malaysia[destination].rate}
                         onChange={(event) => setGeneralRate(`${destination}-rate`, event.target.value.replace(/[^\d.]/g, ''))} />
                     </td>
@@ -361,19 +360,19 @@ function MasterRateEditor({
           </FollowGeneralSection>
           <FollowGeneralSection title="Additional charges" followsGeneral={additionalFollowsGeneral} onFollowGeneral={followGeneralAdditionalCharges}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[36rem] border-collapse text-sm text-white">
-                <thead><tr className="bg-black">
-                  <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-left text-white">Item</th>
-                  <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-white">General rate</th>
-                  <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-white">Account rate</th>
+              <table className="w-full min-w-[36rem] border-collapse text-sm text-ink">
+                <thead><tr className="bg-[var(--color-muted-bg)]">
+                  <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-left text-ink">Item</th>
+                  <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">General rate</th>
+                  <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">Account rate</th>
                 </tr></thead>
                 <tbody>{additional.data?.data.filter((charge) => charge.code).map((charge) => {
                   const custom = period.additionalCharges.find((item) => item.code === charge.code);
                   return (
-                    <tr key={charge.code} className="bg-[var(--color-charcoal)]">
-                      <th scope="row" className="border border-[var(--color-primary)] px-2 py-2 text-left font-semibold text-white">{charge.item}</th>
-                      <td className="border border-[var(--color-primary)] px-2 py-2 text-center tabular-nums text-white">S${charge.charge}</td>
-                      <td className="border border-[var(--color-primary)] p-1.5">
+                    <tr key={charge.code} className="bg-surface-raised">
+                      <th scope="row" className="border border-[var(--color-warm-border)] px-2 py-2 text-left font-semibold text-ink">{charge.item}</th>
+                      <td className="border border-[var(--color-warm-border)] px-2 py-2 text-center tabular-nums text-ink">S${charge.charge}</td>
+                      <td className="border border-[var(--color-warm-border)] p-1.5">
                         <Input aria-label={`${charge.item} account rate`} inputSize="sm" inputMode="decimal"
                           placeholder="General rates" className={TABLE_INPUT_CLASS} value={custom?.charge ?? ''}
                           onChange={(event) => setAdditional(charge.code!, 'charge', event.target.value.replace(/[^\d.]/g, ''))} />
@@ -389,9 +388,9 @@ function MasterRateEditor({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1"><MasterRateDocuments accountId={accountId} periodId={period.id} /></div>
         <div className="flex flex-col items-end gap-2">
-          {(save.error || save.isSuccess) && <p role="status" className={`text-sm ${save.error ? 'text-[var(--color-danger)]' : 'text-[var(--color-success)]'}`}>{save.error?.message ?? 'Master contract saved.'}</p>}
+          {(save.error || save.isSuccess) && <p role="status" className={`text-sm ${save.error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{save.error?.message ?? 'Master contract saved.'}</p>}
           <HoldToConfirmButton variant="primary" onConfirm={() => save.mutate()} loading={save.isPending}
-            label={save.isPending ? 'Saving...' : 'Hold to save Master contract - 3s'} progressClassName="bg-black/25" />
+            label={save.isPending ? 'Saving...' : 'Hold to save Master contract - 3s'} progressClassName="bg-[var(--color-primary-dark)]" />
         </div>
       </div>
     </div>
@@ -485,10 +484,9 @@ function MasterContractDialog({
       isOpen
       onClose={handleClose}
       size="full"
-      className="!bg-black [&>div:first-child]:!border-[var(--color-primary)] [&>div:last-child]:!border-[var(--color-primary)] [&>div:last-child]:!bg-[var(--color-charcoal)]"
       ariaLabelledBy="lj-new-master-contract-heading"
       blockBackdropClose={create.isPending}
-      header={<h2 id="lj-new-master-contract-heading" className="text-lg font-semibold text-white">Add Master contract</h2>}
+      header={<h2 id="lj-new-master-contract-heading" className="text-lg font-semibold text-ink">Add Master contract</h2>}
       footer={(
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" disabled={create.isPending} onClick={handleClose}>Cancel</Button>
@@ -496,7 +494,7 @@ function MasterContractDialog({
         </div>
       )}
     >
-      <div className="space-y-5 bg-black p-5 text-white [&_label.label-th]:!text-white [&_input]:border-[var(--color-primary)] [&_input]:bg-[var(--color-charcoal)] [&_input]:text-white [&_input]:placeholder:text-white/60">
+      <div className="space-y-5 p-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <CustomerAccountField
@@ -514,36 +512,36 @@ function MasterContractDialog({
           <div className="sm:col-span-2">
             <label htmlFor="lj-new-master-contract-files" className="label-th">Contract documents</label>
             <input id="lj-new-master-contract-files" type="file" multiple accept={MASTER_RATE_DOCUMENT_ACCEPT}
-              className="mt-1 block w-full text-sm text-white file:mr-3 file:rounded-md file:border file:border-[var(--color-primary)] file:bg-[var(--color-charcoal)] file:px-3 file:py-1.5 file:text-sm file:text-white"
+              className="mt-1 block w-full text-sm text-neutral-600 file:mr-3 file:rounded-md file:border file:border-[var(--color-control-border)] file:bg-[var(--color-command-bg)] file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-[var(--color-command-fg)] hover:file:bg-[var(--color-command-hover-bg)]"
               onChange={(event) => setFiles(Array.from(event.target.files ?? []))} />
-            <p className="mt-1 text-xs text-white/70">Optional. PDF, image, Word or Excel, up to 15MB each.</p>
-            {fileErrors.length > 0 && <p role="alert" className="mt-1 text-sm text-[var(--color-danger)]">{fileErrors.join(' ')}</p>}
+            <p className="mt-1 text-xs text-neutral-500">Optional. PDF, image, Word or Excel, up to 15MB each.</p>
+            {fileErrors.length > 0 && <p role="alert" className="mt-1 text-sm text-[var(--status-danger-fg)]">{fileErrors.join(' ')}</p>}
           </div>
         </div>
-        <p className="text-sm text-white">Blank cells follow General Rates.</p>
-        {create.error && <p role="alert" className="text-sm text-[var(--color-danger)]">{create.error.message}</p>}
+        <p className="text-sm text-neutral-600">Blank cells follow General Rates.</p>
+        {create.error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{create.error.message}</p>}
         {vehicles.isLoading ? <p className="text-sm text-neutral-500">Loading vehicle models...</p>
-          : vehicles.isError ? <p role="alert" className="text-sm text-[var(--color-danger)]">{vehicles.error.message}</p>
+          : vehicles.isError ? <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{vehicles.error.message}</p>
           : <>
             <RateMatrix title="Normal Period" rows={rates.standard} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('standard', rows)} />
             <RateMatrix title="Peak Period" rows={rates.peak} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('peak', rows)} />
             <FollowGeneralSection title="Malaysia Disposal" followsGeneral={malaysiaFollowsGeneral} onFollowGeneral={followGeneralMalaysiaRates}>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[36rem] border-collapse text-sm text-white">
-                  <thead><tr className="bg-black">
-                    <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-left text-white">Destination</th>
-                    <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-white">Minimum booking (hours)</th>
-                    <th scope="col" className="border border-[var(--color-primary)] px-2 py-2 text-white">Rate / hour</th>
+                <table className="w-full min-w-[36rem] border-collapse text-sm text-ink">
+                  <thead><tr className="bg-[var(--color-muted-bg)]">
+                    <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-left text-ink">Destination</th>
+                    <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">Minimum booking (hours)</th>
+                    <th scope="col" className="border border-[var(--color-warm-border)] px-2 py-2 text-ink">Rate / hour</th>
                   </tr></thead>
                   <tbody>{MALAYSIA_DESTINATIONS.map((destination) => (
-                    <tr key={destination} className="bg-[var(--color-charcoal)]">
-                      <th scope="row" className="border border-[var(--color-primary)] px-2 py-2 text-left font-semibold text-white">{MALAYSIA_DESTINATION_LABEL[destination]}</th>
-                      <td className="border border-[var(--color-primary)] p-1.5">
+                    <tr key={destination} className="bg-surface-raised">
+                      <th scope="row" className="border border-[var(--color-warm-border)] px-2 py-2 text-left font-semibold text-ink">{MALAYSIA_DESTINATION_LABEL[destination]}</th>
+                      <td className="border border-[var(--color-warm-border)] p-1.5">
                         <Input aria-label={`${MALAYSIA_DESTINATION_LABEL[destination]} minimum booking hours`} inputSize="sm" inputMode="decimal"
                           placeholder="General rates" value={rates.malaysia[destination].minHours}
                           onChange={(event) => setMalaysia(destination, 'minHours', event.target.value.replace(/[^\d.]/g, ''))} />
                       </td>
-                      <td className="border border-[var(--color-primary)] p-1.5">
+                      <td className="border border-[var(--color-warm-border)] p-1.5">
                         <Input aria-label={`${MALAYSIA_DESTINATION_LABEL[destination]} rate per hour`} inputSize="sm" inputMode="decimal"
                           placeholder="General rates" value={rates.malaysia[destination].rate}
                           onChange={(event) => setMalaysia(destination, 'rate', event.target.value.replace(/[^\d.]/g, ''))} />
@@ -610,9 +608,9 @@ export default function AccountMasterRatesTab() {
 
   return (
     <div className="space-y-4">
-      <section className="limousine-rates card space-y-4 p-5" aria-labelledby="lj-account-master-rates-heading">
+      <section className="card space-y-4 p-5" aria-labelledby="lj-account-master-rates-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="lj-account-master-rates-heading" className="text-lg font-semibold text-charcoal">Master Contracts</h2>
+          <h2 id="lj-account-master-rates-heading" className="text-lg font-semibold text-ink">Master Contracts</h2>
           <Button type="button" onClick={() => setShowCreateDialog(true)}>Add Master contract</Button>
         </div>
       </section>
@@ -620,11 +618,11 @@ export default function AccountMasterRatesTab() {
       {accounts.isLoading ? <p className="px-5 py-4 text-sm text-neutral-500">Loading accounts...</p>
         : accounts.isError ? <EmptyState bare tone="error" title="Could not load Master contracts" description={accounts.error.message} />
         : accounts.data?.data.length ? (
-          <section className="limousine-rates card space-y-4 p-4" aria-label="Existing Master contracts">
+          <section className="card space-y-4 p-4" aria-label="Existing Master contracts">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor="account-master-rate-account" className="label-th">Account</label>
-                <select id="account-master-rate-account" className="dashboard-control mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+                <select id="account-master-rate-account" className="dashboard-control mt-1 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
                   value={selectedAccount?.id ?? ''} onChange={(event) => chooseAccount(event.target.value)}>
                   <option value="">Select an account</option>
                   {accounts.data.data.map((account) => <option key={account.id} value={account.id}>{accountLabel(account)}</option>)}
@@ -633,7 +631,7 @@ export default function AccountMasterRatesTab() {
               {selectedAccount && (
                 <div>
                   <label htmlFor="account-master-rate-period" className="label-th">Active period</label>
-                  <select id="account-master-rate-period" className="dashboard-control mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+                  <select id="account-master-rate-period" className="dashboard-control mt-1 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
                     value={selectedPeriodId ?? ''} onChange={(event) => choosePeriod(event.target.value)}>
                     <option value="">Select a Master contract period</option>
                     {(periods.data?.data ?? []).map((period) => (
@@ -646,7 +644,7 @@ export default function AccountMasterRatesTab() {
                 <div>
                   <label htmlFor="account-master-rate-credits" className="label-th">Limousine Credits</label>
                   <input id="account-master-rate-credits" inputMode="numeric" placeholder="0" aria-describedby="account-master-rate-credits-note"
-                    className="dashboard-control mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm tabular-nums text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+                    className="dashboard-control mt-1 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
                     value={editorPeriod.credits == null ? '' : String(editorPeriod.credits)}
                     onChange={(event) => setPeriodDraft({ ...editorPeriod, credits: parseCreditsInput(event.target.value) })} />
                   <p id="account-master-rate-credits-note" className="mt-1 text-xs text-neutral-500 tabular-nums">
@@ -655,11 +653,11 @@ export default function AccountMasterRatesTab() {
                 </div>
               )}
             </div>
-            {createNotice && <p role="alert" className="text-sm text-[var(--color-warning)]">{createNotice}</p>}
+            {createNotice && <p role="alert" className="text-sm text-[var(--status-warning-fg)]">{createNotice}</p>}
             {selectedAccount && periods.isLoading && <p className="text-sm text-neutral-500">Loading rate periods...</p>}
-            {selectedAccount && periods.isError && <p role="alert" className="text-sm text-[var(--color-danger)]">{periods.error.message}</p>}
+            {selectedAccount && periods.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{periods.error.message}</p>}
             {selectedPeriod.isLoading && selectedPeriodId && <p className="text-sm text-neutral-500">Loading period rates...</p>}
-            {selectedPeriod.isError && selectedPeriodId && <p role="alert" className="text-sm text-[var(--color-danger)]">{selectedPeriod.error.message}</p>}
+            {selectedPeriod.isError && selectedPeriodId && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{selectedPeriod.error.message}</p>}
             {editorPeriod && selectedAccount && <MasterRateEditor key={editorPeriod.id} accountId={selectedAccount.id} period={editorPeriod} onChange={setPeriodDraft} />}
           </section>
         ) : <p className="px-5 py-4 text-sm text-neutral-500">No master contracts yet.</p>}

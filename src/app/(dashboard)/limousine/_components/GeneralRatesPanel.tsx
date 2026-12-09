@@ -26,7 +26,7 @@ function perHour(v: string): string {
 
 const HOURS_RE = /^\d{1,3}(\.\d)?$/;
 const hoursValid = (v: string) => v.trim() === '' || HOURS_RE.test(v.trim());
-const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 text-center font-bold text-charcoal';
+const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 text-center font-bold text-ink';
 const TD = 'border border-[var(--color-warm-border)] px-3 py-2 text-center';
 
 function CellInput({ id, label, value, onChange, valid, prefix, suffix }: { id: string; label: string; value: string; onChange: (v: string) => void; valid: boolean; prefix?: string; suffix: string }) {
@@ -36,7 +36,7 @@ function CellInput({ id, label, value, onChange, valid, prefix, suffix }: { id: 
       <div className="flex items-center justify-center gap-1">
         {prefix && <span className="text-xs text-neutral-500" aria-hidden="true">{prefix}</span>}
         <input id={id} inputMode="decimal" autoComplete="off" value={value} placeholder="—" aria-invalid={!valid} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))}
-          className={`dashboard-control h-8 w-24 rounded-md border bg-white px-2 text-right text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal ${valid ? 'border-neutral-200' : 'border-[var(--color-danger)]'}`} />
+          className={`dashboard-control h-8 w-24 rounded-md border bg-surface-raised px-2 text-right text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${valid ? 'border-[var(--color-control-border)]' : 'border-[var(--color-danger)]'}`} />
         <span className="text-xs text-neutral-500" aria-hidden="true">{suffix}</span>
       </div>
     </>
@@ -76,7 +76,7 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
     <section className="space-y-3 border-b border-[var(--color-warm-border)] px-5 py-4" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">{part === 'chauffeur' ? 'Chauffeur Hourly Rates' : 'Malaysia Disposal'}</h3>
+          <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{part === 'chauffeur' ? 'Chauffeur Hourly Rates' : 'Malaysia Disposal'}</h3>
         </div>
         {saved && (draft ? (
           <div className="flex gap-2">
@@ -88,7 +88,7 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
         ))}
       </div>
 
-      {(message || save.isError) && <p role="status" className={`text-xs ${save.isError ? 'text-red-600' : 'text-emerald-700'}`}>{save.error?.message ?? message}</p>}
+      {(message || save.isError) && <p role="status" className={`text-xs ${save.isError ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{save.error?.message ?? message}</p>}
 
       {rates.isLoading ? <p className="text-sm text-neutral-500">Loading rates...</p>
         : rates.isError ? <EmptyState bare tone="error" title="Could not load rates" description={rates.error.message} />
@@ -97,12 +97,12 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
             <table className="w-full min-w-[36rem] border-collapse text-sm">
               <thead><tr className="bg-[var(--color-cream)]">{CHAUFFEUR_RATE_FIELDS.map((f) => <th key={f.key} scope="col" className={TH}>{f.label}</th>)}</tr></thead>
               <tbody>
-                <tr className="bg-white">
+                <tr className="bg-surface-raised">
                   {CHAUFFEUR_RATE_FIELDS.map((f) => (
                     <td key={f.key} className={TD}>
                       {draft
                         ? <CellInput id={`lj-chauffeur-${f.key}`} label={`${f.label} (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.chauffeur[f.key]} valid={isRateValueValid(draft.chauffeur[f.key])} onChange={(v) => setChauffeur(f.key, v)} />
-                        : <span className={values.chauffeur[f.key] ? 'font-semibold text-charcoal' : 'text-neutral-400'}>{perHour(values.chauffeur[f.key])}</span>}
+                        : <span className={values.chauffeur[f.key] ? 'font-semibold text-ink' : 'text-neutral-400'}>{perHour(values.chauffeur[f.key])}</span>}
                     </td>
                   ))}
                 </tr>
@@ -123,17 +123,17 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
                 {MALAYSIA_DESTINATIONS.map((d) => {
                   const row = values.malaysia[d];
                   return (
-                    <tr key={d} className="bg-white">
-                      <th scope="row" className={`${TD} text-left font-semibold text-charcoal`}>{MALAYSIA_DESTINATION_LABEL[d]}</th>
+                    <tr key={d} className="bg-surface-raised">
+                      <th scope="row" className={`${TD} text-left font-semibold text-ink`}>{MALAYSIA_DESTINATION_LABEL[d]}</th>
                       <td className={TD}>
                         {draft
                           ? <CellInput id={`lj-my-${d}-min`} label={`${MALAYSIA_DESTINATION_LABEL[d]} minimum booking (hours)`} suffix="hours" value={draft.malaysia[d].minHours} valid={hoursValid(draft.malaysia[d].minHours)} onChange={(v) => setMalaysia(d, 'minHours', v)} />
-                          : <span className={row.minHours ? 'text-charcoal' : 'text-neutral-400'}>{row.minHours ? `${row.minHours} hours` : '—'}</span>}
+                          : <span className={row.minHours ? 'text-ink' : 'text-neutral-400'}>{row.minHours ? `${row.minHours} hours` : '—'}</span>}
                       </td>
                       <td className={TD}>
                         {draft
                           ? <CellInput id={`lj-my-${d}-rate`} label={`${MALAYSIA_DESTINATION_LABEL[d]} rate (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.malaysia[d].rate} valid={isRateValueValid(draft.malaysia[d].rate)} onChange={(v) => setMalaysia(d, 'rate', v)} />
-                          : <span className={row.rate ? 'font-semibold text-charcoal' : 'text-neutral-400'}>{perHour(row.rate)}</span>}
+                          : <span className={row.rate ? 'font-semibold text-ink' : 'text-neutral-400'}>{perHour(row.rate)}</span>}
                       </td>
                     </tr>
                   );
@@ -142,7 +142,7 @@ export default function GeneralRatesSection({ part }: { part: 'malaysia' | 'chau
             </table>
           </div>
         ))}
-      {draft && !valid && <p className="text-xs text-[var(--color-danger)]">Use SGD amounts with up to 2 decimals.</p>}
+      {draft && !valid && <p className="text-xs text-[var(--status-danger-fg)]">Use SGD amounts with up to 2 decimals.</p>}
     </section>
   );
 }

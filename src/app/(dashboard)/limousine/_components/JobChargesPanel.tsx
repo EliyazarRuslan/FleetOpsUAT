@@ -65,7 +65,7 @@ export default function JobChargesPanel({ jobId, fare, chauffeur, chargesUrl, on
   const headingId = `lj-charges-heading-${jobId}`;
   return (
     <section className="mt-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-3" aria-labelledby={headingId}>
-      <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-charcoal)]">Job charges</h3>
+      <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Job charges</h3>
       {/* Keyed by job so opening another job starts from that job's saved lines. */}
       <ChargeLinesEditor key={jobId} jobId={jobId} fare={fare} chauffeur={chauffeur} chargesUrl={chargesUrl ?? `/api/bookings/${jobId}/charges`} onLinesChange={onLinesChange} />
     </section>
@@ -275,27 +275,27 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
   });
 
   if (charges.isLoading) return <p className="mt-4 text-sm text-neutral-500">Loading charges...</p>;
-  if (charges.isError) return <p className="mt-4 text-sm text-[var(--color-danger)]">{charges.error.message}</p>;
+  if (charges.isError) return <p className="mt-4 text-sm text-[var(--status-danger-fg)]">{charges.error.message}</p>;
 
   return (
     <form className="mt-0.5 space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       {cancellation !== null
-        ? <p className="text-xs font-semibold text-[var(--color-danger)]">Job Cancelled — {cancellation}% of the charges billed.</p>
+        ? <p className="text-xs font-semibold text-[var(--status-danger-fg)]">Job Cancelled — {cancellation}% of the charges billed.</p>
         : <p className="text-xs text-neutral-500">What the ride is charged.</p>}
 
       {/* Job cancellation: a switch, then the share of the charges still billed. */}
-      <div className="flex flex-wrap items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2">
+      <div className="flex flex-wrap items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2">
         <button type="button" role="switch" aria-checked={cancellation !== null} aria-labelledby="lj-cancel-label"
           onClick={() => { setCancelDraft(cancellation === null ? 100 : null); setMessage(''); }}
           className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${cancellation !== null ? 'border-[var(--color-danger)] bg-[var(--color-danger)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
-          <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${cancellation !== null ? 'translate-x-5' : 'translate-x-0.5'}`} />
+          <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${cancellation !== null ? 'translate-x-5' : 'translate-x-0.5'}`} />
         </button>
-        <span id="lj-cancel-label" className="text-sm font-semibold text-charcoal">Job cancellation</span>
+        <span id="lj-cancel-label" className="text-sm font-semibold text-ink">Job cancellation</span>
         {cancellation !== null && (
-          <div role="radiogroup" aria-label="Cancellation charge" className="inline-flex h-8 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+          <div role="radiogroup" aria-label="Cancellation charge" className="inline-flex h-8 overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
             {CANCELLATION_PERCENTS.map((p, i) => (
               <button key={p} type="button" role="radio" aria-checked={cancellation === p} onClick={() => { setCancelDraft(p); setMessage(''); }}
-                className={`interactive inline-flex items-center px-3 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${cancellation === p ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
+                className={`interactive inline-flex items-center px-3 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${cancellation === p ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
                 {p}%
               </button>
             ))}
@@ -304,11 +304,11 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
         {cancellation !== null && <span className="text-xs text-neutral-500">of the charges below is billed</span>}
         {credit && cancellation !== null && (
           <div className="flex w-full flex-wrap items-center gap-3 border-t border-[var(--color-warm-border)] pt-2">
-            <span id="lj-refund-credit-label" className="text-sm font-semibold text-charcoal">Refund Limousine credit</span>
-            <div role="radiogroup" aria-labelledby="lj-refund-credit-label" className="inline-flex h-8 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+            <span id="lj-refund-credit-label" className="text-sm font-semibold text-ink">Refund Limousine credit</span>
+            <div role="radiogroup" aria-labelledby="lj-refund-credit-label" className="inline-flex h-8 overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
               {[true, false].map((opt, i) => (
                 <button key={String(opt)} type="button" role="radio" aria-checked={refund === opt} onClick={() => { setRefundDraft(opt); setMessage(''); }}
-                  className={`interactive inline-flex items-center px-3 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${refund === opt ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
+                  className={`interactive inline-flex items-center px-3 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${refund === opt ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
                   {opt ? 'Yes' : 'No'}
                 </button>
               ))}
@@ -323,19 +323,19 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
       </div>
       {/* Every job — Limousine or Chauffeur, Existing or Completed — can Recalculate. */}
       {(fare || chauffeur) && (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2">
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2">
           <div className="min-w-0 flex-1 space-y-0.5 text-xs text-neutral-600">
             <p>
               {calc === null ? 'Loading rates…'
-                : calc.ok && stale ? <span className="font-medium text-[var(--color-warning)]">The saved charges don’t match the current calculation from the {rateSource} ({formatSgd(calc.totalCents)}). Recalculate to update them.</span>
-                : calc.ok ? <>Calculated from the <span className="font-semibold text-charcoal">{rateSource}</span>: {formatSgd(calc.totalCents)}{showingCalculated ? ' — not saved yet.' : '.'}</>
-                : <span className="text-[var(--color-danger)]">Can’t calculate: {calc.error}</span>}
+                : calc.ok && stale ? <span className="font-medium text-[var(--status-warning-fg)]">The saved charges don’t match the current calculation from the {rateSource} ({formatSgd(calc.totalCents)}). Recalculate to update them.</span>
+                : calc.ok ? <>Calculated from the <span className="font-semibold text-ink">{rateSource}</span>: {formatSgd(calc.totalCents)}{showingCalculated ? ' — not saved yet.' : '.'}</>
+                : <span className="text-[var(--status-danger-fg)]">Can’t calculate: {calc.error}</span>}
             </p>
             {/* Which price list applies: the account's Master contract for the job date, or the general rates. */}
             {calc !== null && !masterRates.isError && (
               <p data-testid="lj-master-contract-line">
                 {activeMaster
-                  ? <>Master contract in use: <span className="font-semibold text-charcoal">{contractPeriodText(activeMaster.effectiveFrom, activeMaster.effectiveTo)}</span></>
+                  ? <>Master contract in use: <span className="font-semibold text-ink">{contractPeriodText(activeMaster.effectiveFrom, activeMaster.effectiveTo)}</span></>
                   : <>No Master contract — {fare?.peakEvent ? 'Peak Event' : 'standard'} rates applied.</>}
               </p>
             )}
@@ -347,7 +347,7 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
         {lines.map((line, i) => {
           const badAmount = line.amount.trim() !== '' && amountToCents(line.amount) === null;
           return (
-            <fieldset key={line.key} className="grid min-w-0 gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white p-3 sm:grid-cols-[12rem_minmax(0,1fr)_9rem_auto] sm:items-start">
+            <fieldset key={line.key} className="grid min-w-0 gap-2 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised p-3 sm:grid-cols-[12rem_minmax(0,1fr)_9rem_auto] sm:items-start">
               <legend className="sr-only">Charge {i + 1}</legend>
               <Select id={`${line.key}-type`} label="Charge" options={chargeTypeOptionsFor(line.chargeType)} value={line.chargeType} onChange={(e) => patch(line.key, { chargeType: e.target.value as ChargeType })} />
               {/* Multi-line: Enter adds a new line (it doesn't save); rows grow with the text. */}
@@ -365,14 +365,14 @@ function ChargeLinesEditor({ jobId, fare, chauffeur, chargesUrl, onLinesChange }
         {cancellation !== null ? (
           <div className="text-right text-sm text-neutral-600">
             <p>Charges <span className="ml-2 text-neutral-500 line-through">{formatSgd(totalCents(filled))}</span></p>
-            <p>Job Cancelled ({cancellation}%) <span className="ml-2 text-lg font-bold text-charcoal">{formatSgd(cancellationCents(totalCents(filled), cancellation))}</span></p>
+            <p>Job Cancelled ({cancellation}%) <span className="ml-2 text-lg font-bold text-ink">{formatSgd(cancellationCents(totalCents(filled), cancellation))}</span></p>
           </div>
         ) : (
-          <p className="text-sm text-neutral-600">Total <span className="ml-2 text-lg font-bold text-charcoal">{formatSgd(totalCents(filled))}</span></p>
+          <p className="text-sm text-neutral-600">Total <span className="ml-2 text-lg font-bold text-ink">{formatSgd(totalCents(filled))}</span></p>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-warm-border)] pt-3">
-        <p role="status" className={`text-xs ${save.isError ? 'text-red-600' : 'text-emerald-700'}`}>{save.isError ? save.error.message : message || (dirty ? 'Unsaved changes' : '')}</p>
+        <p role="status" className={`text-xs ${save.isError ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{save.isError ? save.error.message : message || (dirty ? 'Unsaved changes' : '')}</p>
         <div className="flex gap-2">
           {(draft || cancellationChanged) && <Button type="button" variant="outline" onClick={() => { setDraft(null); setCancelDraft(undefined); setMessage(''); save.reset(); }}>Discard changes</Button>}
           <Button type="submit" disabled={!dirty || !ready || save.isPending}>{save.isPending ? 'Saving...' : 'Save charges'}</Button>

@@ -10,7 +10,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
-/** Popover size, to keep it on screen (it is position: fixed, so no card's overflow clips it). */
+/** Popover size (w-72 / min-h-[21.25rem]), to keep it on screen (it is position: fixed, so no card's overflow clips it). */
 const POP_W = 288;
 const POP_H = 340;
 const GAP = 4;
@@ -95,36 +95,36 @@ export default function DateRangePicker({ id, label = 'Time range', value, onCha
       <span id={`${id}-label`} className="label-th">{label}</span>
       <div className="flex items-center gap-1">
         <button ref={buttonRef} id={id} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={popId} aria-labelledby={`${id}-label ${id}`} onClick={toggle}
-          className="interactive inline-flex h-9 min-w-52 items-center gap-2 rounded-lg border border-[var(--color-field-border)] bg-[var(--color-field-bg)] px-3 text-left text-sm">
+          className="interactive inline-flex h-10 min-w-52 items-center gap-2 rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-left text-sm text-ink">
           <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path strokeLinecap="round" d="M3 10h18M8 3v4M16 3v4" /></svg>
           <span className="truncate">{summary}</span>
         </button>
         {hasRange && <button type="button" aria-label="Clear time range" title="Clear" onClick={() => onChange({ from: '', to: '' })}
-          className="interactive inline-flex size-9 items-center justify-center rounded-lg border border-[var(--color-warm-border)] text-sm">✕</button>}
+          className="interactive inline-flex size-10 items-center justify-center rounded-md border border-[var(--color-control-border)] bg-surface-raised text-sm text-neutral-600 hover:text-ink">✕</button>}
       </div>
       {open && (
-        <div id={popId} role="dialog" aria-label="Choose a time range" style={{ top: pos.top, left: pos.left, width: POP_W, minHeight: POP_H }}
-          className="fixed z-50 rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-surface-raised)] p-3 shadow-lg">
+        <div id={popId} role="dialog" aria-label="Choose a time range" style={{ top: pos.top, left: pos.left }}
+          className="fixed z-50 w-72 min-h-[21.25rem] rounded-lg border border-[var(--color-warm-border)] bg-surface-overlay p-3 shadow-[var(--shadow-overlay)]">
           <div className="mb-2 flex items-center justify-between">
             <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">‹</button>
             <p className="text-sm font-semibold" aria-live="polite">{MONTHS[view.month]} {view.year}</p>
             <button type="button" aria-label="Next month" onClick={() => shift(1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">›</button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 text-center">
-            {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-[11px] font-semibold text-neutral-400">{d}</span>)}
+            {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-2xs font-semibold text-neutral-500">{d}</span>)}
             {monthCells(view.year, view.month).map((day, i) => {
               if (!day) return <span key={`pad-${i}`} />;
               const end = day === lo || day === hi;
               const inside = Boolean(lo && hi && day > lo && day < hi);
               return (
                 <button key={day} type="button" aria-label={formatJobDate(day)} aria-pressed={end || inside} onClick={() => pick(day)}
-                  className={`interactive h-8 rounded-md text-sm ${end ? 'bg-[var(--color-primary)] font-semibold' : inside ? 'bg-[var(--color-limousine-gold-wash-strong)]' : 'hover:bg-[var(--color-muted-bg)]'}`}>
+                  className={`interactive h-8 rounded-md text-sm ${end ? 'bg-[var(--color-primary)] font-semibold text-[var(--color-on-primary)]' : inside ? 'bg-[var(--color-primary-100)]' : 'hover:bg-[var(--color-muted-bg)]'}`}>
                   {Number(day.slice(8))}
                 </button>
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-neutral-400" aria-live="polite">{pending ? `From ${formatJobDate(pending)} — now pick the end date.` : 'Pick the start date.'}</p>
+          <p className="mt-2 text-xs text-neutral-500" aria-live="polite">{pending ? `From ${formatJobDate(pending)} — now pick the end date.` : 'Pick the start date.'}</p>
         </div>
       )}
     </div>

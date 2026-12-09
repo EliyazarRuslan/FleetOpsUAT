@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { POPOVER_DIVIDER, POPOVER_PANEL, popoverOptionClass } from './popoverStyles';
 
 export interface HeaderSearchOption {
   key: string;
@@ -90,30 +91,30 @@ export default function HeaderSearchField({ id, label, placeholder, className = 
           else if (e.key === 'Enter') { e.preventDefault(); submit(active >= 0 ? results[active] ?? null : null); }
           else if (e.key === 'Escape') setOpen(false);
         }}
-        className="dashboard-control h-9 w-full rounded-lg border border-neutral-200 bg-white pl-8 pr-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+        className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised pl-8 pr-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
-      {message && <p id={`${id}-message`} role="alert" className="absolute left-0 right-0 top-full z-10 mt-1 rounded-md bg-neutral-700 px-2 py-1 text-xs text-white shadow">{message}</p>}
+      {message && <p id={`${id}-message`} role="alert" className="absolute left-0 right-0 top-full z-10 mt-1 rounded-md border border-[var(--color-warm-border)] bg-surface-overlay px-2 py-1 text-xs text-ink shadow-[var(--shadow-raised)]">{message}</p>}
       {showList && position && createPortal(
-        <div className="max-h-80 overflow-auto rounded-lg border border-[var(--color-primary)] bg-neutral-700 text-white shadow-lg"
-          style={{ position: 'fixed', left: position.left, top: position.top, width: position.width, zIndex: 1000 }}>
+        <div className={`fixed z-[1000] max-h-80 ${POPOVER_PANEL}`}
+          style={{ left: position.left, top: position.top, width: position.width }}>
           {results.length === 0
-            ? <p className="px-3 py-2 text-xs text-neutral-200">No matches for “{query}”.</p>
+            ? <p className="px-3 py-2 text-xs text-neutral-500">No matches for “{query}”.</p>
             : <>
               <ul id={listId} role="listbox" aria-label={`${label} suggestions`}>
                 {results.map((option, i) => (
                   <li key={option.key} id={`${listId}-${option.key}`} role="option" aria-selected={i === active}
                     onMouseDown={(e) => { e.preventDefault(); submit(option); }}
                     onMouseEnter={() => setActive(i)}
-                    className={`interactive flex cursor-pointer items-center gap-2 border-t border-neutral-600 px-3 py-2 text-xs first:border-t-0 ${i === active ? 'bg-neutral-600' : 'hover:bg-neutral-600'}`}>
+                    className={`interactive flex cursor-pointer items-center gap-2 px-3 py-2 text-xs first:border-t-0 ${POPOVER_DIVIDER} ${popoverOptionClass(i === active)}`}>
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-semibold">{option.primary}</span>
-                      {option.secondary && <span className="text-neutral-300"> · {option.secondary}</span>}
+                      {option.secondary && <span className="text-neutral-500"> · {option.secondary}</span>}
                     </span>
-                    {option.meta && <span className="shrink-0 text-neutral-300">{option.meta}</span>}
+                    {option.meta && <span className="shrink-0 text-neutral-500">{option.meta}</span>}
                   </li>
                 ))}
               </ul>
-              {all.length > results.length && <p className="border-t border-neutral-600 px-3 py-1.5 text-2xs text-neutral-300">{all.length - results.length} more — type more to narrow down.</p>}
+              {all.length > results.length && <p className={`px-3 py-1.5 text-2xs text-neutral-500 ${POPOVER_DIVIDER}`}>{all.length - results.length} more — type more to narrow down.</p>}
             </>}
         </div>,
         document.body,

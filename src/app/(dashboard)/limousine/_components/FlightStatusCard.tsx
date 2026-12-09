@@ -24,16 +24,16 @@ function End({ title, end, emphasis }: { title: string; end: FlightEnd; emphasis
   const best = bestTime(end);
   const where = [end.airport, terminalLabel(end.terminal), end.gate ? `Gate ${end.gate}` : null].filter(Boolean).join(' · ');
   return (
-    <div className={`rounded-lg p-2.5 ${emphasis ? 'bg-[var(--color-limousine-gold-wash-strong)] ring-1 ring-[var(--color-primary)]' : 'bg-neutral-50'}`}>
+    <div className={`rounded-lg p-2.5 ${emphasis ? 'bg-[var(--color-primary-100)] ring-1 ring-[var(--color-primary)]' : 'bg-neutral-50'}`}>
       <p className="label-th">{title}</p>
-      <p className="mt-0.5 text-sm font-semibold text-charcoal">{where || '—'}</p>
+      <p className="mt-0.5 text-sm font-semibold text-ink">{where || '—'}</p>
       {best ? (
-        <p className="text-sm text-charcoal">
+        <p className="text-sm text-ink">
           <span className="font-bold">{best.time}</span> <span className="text-neutral-600">{best.kind}</span>
         </p>
       ) : <p className="text-sm text-neutral-600">Time not published</p>}
       {end.scheduled && best?.kind !== 'Scheduled' && <p className="text-xs text-neutral-600">Scheduled {end.scheduled}</p>}
-      {end.delayMin ? <p className="text-xs font-semibold text-[var(--color-warning)]">{end.delayMin} min late</p> : null}
+      {end.delayMin ? <p className="text-xs font-semibold text-[var(--status-warning-fg)]">{end.delayMin} min late</p> : null}
     </div>
   );
 }
@@ -44,9 +44,9 @@ export default function FlightStatusCard({ data, leg }: { data: FlightStatus; le
   const keyEnd = leg === 'PICKUP' ? data.arrival : data.departure;
   const keyTime = bestTime(keyEnd);
   return (
-    <div className="rounded-lg border border-[var(--color-warm-border)] bg-white p-3" aria-live="polite">
+    <div className="rounded-lg border border-[var(--color-warm-border)] bg-surface-raised p-3" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex min-w-0 flex-1 flex-nowrap items-baseline gap-x-1.5 overflow-x-auto whitespace-nowrap text-sm font-bold text-charcoal">
+        <p className="flex min-w-0 flex-1 flex-nowrap items-baseline gap-x-1.5 overflow-x-auto whitespace-nowrap text-sm font-bold text-ink">
           <span>{data.flight}{data.airline ? <span className="font-normal text-neutral-600"> · {data.airline}</span> : null}</span>
           <span className="font-normal text-neutral-600">· {keyEnd.airport ?? 'Airport unavailable'}</span>
           <span className="font-normal text-neutral-600">· ETA {keyTime?.time ?? '—'}{keyTime ? ` (${keyTime.kind})` : ''}</span>

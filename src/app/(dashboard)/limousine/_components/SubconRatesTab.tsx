@@ -12,6 +12,7 @@ import {
   emptySubconRowValues, SUBCON_NAME_MAX, SUBCON_RATE_FIELDS,
   type LimousineSubcon, type SubconRateFieldKey, type SubconRateValues, type SubconRowValues,
 } from '@/lib/limousineSubconRates';
+import Tabs from '@/components/ui/tabs';
 
 interface SubconListResponse { success: boolean; data: LimousineSubcon[] }
 interface VehicleTypeResponse { success: boolean; data: { id: string; name: string }[] }
@@ -96,24 +97,24 @@ export function SubconPicker({ selected, onSelect, label = 'Subcon', compact = f
           else if (event.key === 'Enter' && open) { event.preventDefault(); choose(activeIndex); }
           else if (event.key === 'Escape') close();
         }}
-        className={`dashboard-control w-full rounded-lg border border-neutral-200 bg-white text-neutral-900 placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1 ${compact ? 'h-8 px-2 !text-xs' : 'mt-1 h-9 px-3 text-sm'}`}
+        className={`dashboard-control w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised text-ink placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 ${compact ? 'h-8 px-2 !text-xs' : 'mt-1 h-10 px-3 text-sm'}`}
       />
       {open && choices.length > 0 && (
-        <ul id={listId} role="listbox" aria-label="Subcons" className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-lg border border-[var(--color-warm-border)] bg-white shadow-lg">
+        <ul id={listId} role="listbox" aria-label="Subcons" className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-md border border-[var(--color-warm-border)] bg-surface-overlay shadow-[var(--shadow-overlay)]">
           {choices.map((subcon, index) => (
             <li key={subcon.id} id={`${listId}-${index}`} role="option"
               aria-selected={index === activeIndex}
               // mousedown, not click — fires before the input's blur closes the list.
               onMouseDown={(event) => { event.preventDefault(); choose(index); }}
               onMouseEnter={() => setActive(index)}
-              className={`cursor-pointer px-3 py-2 text-sm text-charcoal ${index === activeIndex ? 'bg-amber-50' : ''}`}>
+              className={`cursor-pointer px-3 py-2 text-sm text-ink ${index === activeIndex ? 'bg-[var(--color-muted-bg)]' : ''}`}>
               {subcon.name}{selected?.id === subcon.id && <span className="ml-2 text-xs text-neutral-500">(selected)</span>}
             </li>
           ))}
         </ul>
       )}
       {list.isLoading && <p className="mt-1 text-xs text-neutral-500">Loading subcons...</p>}
-      {list.isError && <p role="alert" className="mt-1 text-sm text-[var(--color-danger)]">{list.error.message}</p>}
+      {list.isError && <p role="alert" className="mt-1 text-sm text-[var(--status-danger-fg)]">{list.error.message}</p>}
       {open && query && !choices.length && list.isSuccess && <p className="mt-1 text-xs text-neutral-500">No subcon matches.</p>}
     </div>
   );
@@ -207,7 +208,7 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
         <div role="tablist" aria-label={`${subcon.name} rate periods`} className="flex gap-1 border-b border-[var(--color-warm-border)]">
           {PERIODS.map((p) => (
             <button key={p.id} type="button" role="tab" aria-selected={period === p.id} onClick={() => setPeriod(p.id)}
-              className={`interactive -mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${period === p.id ? 'border-[var(--color-primary)] text-charcoal' : 'border-transparent text-neutral-500 hover:text-charcoal'}`}>
+              className={`interactive -mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${period === p.id ? 'border-[var(--color-primary)] text-ink' : 'border-transparent text-neutral-500 hover:text-ink'}`}>
               {p.label}
             </button>
           ))}
@@ -221,11 +222,11 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
           <Button type="button" variant="outline" onClick={() => { setEditing(true); setMessage(''); }}>Edit Charges</Button>
         )}
       </div>
-      {(message || save.error) && <p role="status" className={`text-xs ${save.error ? 'text-red-600' : 'text-emerald-700'}`}>{save.error?.message ?? message}</p>}
+      {(message || save.error) && <p role="status" className={`text-xs ${save.error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{save.error?.message ?? message}</p>}
 
       <div role="tabpanel" aria-label={`${subcon.name} ${active.label}`} className="grid gap-4">
         <section aria-labelledby={`lj-subcon-${period}-heading`}>
-          <h3 id={`lj-subcon-${period}-heading`} className="pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">{active.label}</h3>
+          <h3 id={`lj-subcon-${period}-heading`} className="pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{active.label}</h3>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[64rem] border-collapse text-sm">
               <thead>
@@ -238,13 +239,13 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
                 {models.map((model) => {
                   const values = rowOf(period, model);
                   return (
-                    <tr key={model} className="bg-white">
-                      <th scope="row" className={`${RATE_TD} px-3 text-left font-semibold text-charcoal`}>{model}</th>
+                    <tr key={model} className="bg-surface-raised">
+                      <th scope="row" className={`${RATE_TD} px-3 text-left font-semibold text-ink`}>{model}</th>
                       {SUBCON_RATE_FIELDS.map((f) => (
                         <td key={f.key} className={`${RATE_TD} text-center`}>
                           {editing
                             ? <RateInput id={`lj-subcon-${period}-${model}-${f.key}`} label={`${active.label} ${model} — ${f.label}`} field={f} value={values[f.key]} onChange={(v) => setCell(model, f.key, v)} />
-                            : <span className={values[f.key] ? 'font-medium text-charcoal' : 'text-neutral-400'}>{cellText(f, values[f.key])}</span>}
+                            : <span className={values[f.key] ? 'font-medium text-ink' : 'text-neutral-400'}>{cellText(f, values[f.key])}</span>}
                         </td>
                       ))}
                     </tr>
@@ -256,7 +257,7 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
         </section>
 
         <section aria-labelledby={`lj-subcon-${period}-malaysia-heading`}>
-          <h3 id={`lj-subcon-${period}-malaysia-heading`} className="pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">Malaysia Disposal — {active.label}</h3>
+          <h3 id={`lj-subcon-${period}-malaysia-heading`} className="pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Malaysia Disposal — {active.label}</h3>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] border-collapse text-sm">
               <thead>
@@ -272,23 +273,23 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
                   const cell = malaysia[destination];
                   const hoursOk = !cell.minHours.trim() || MALAYSIA_HOURS_RE.test(cell.minHours.trim());
                   return (
-                    <tr key={destination} className="bg-white">
-                      <th scope="row" className={`${RATE_TD} px-3 text-left font-semibold text-charcoal`}>{label}</th>
+                    <tr key={destination} className="bg-surface-raised">
+                      <th scope="row" className={`${RATE_TD} px-3 text-left font-semibold text-ink`}>{label}</th>
                       <td className={`${RATE_TD} text-center`}>
                         {editing ? (
                           <div className="flex items-center justify-center gap-1">
                             <label htmlFor={`lj-subcon-${period}-${destination}-hours`} className="sr-only">{`${active.label} ${label} minimum booking hours`}</label>
                             <input id={`lj-subcon-${period}-${destination}-hours`} inputMode="decimal" autoComplete="off" placeholder="—" value={cell.minHours} aria-invalid={!hoursOk}
                               onChange={(e) => setMalaysia(destination, 'minHours', e.target.value.replace(/[^\d.]/g, ''))}
-                              className={`dashboard-control h-8 w-16 rounded-md border bg-white px-2 text-right text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal ${hoursOk ? 'border-neutral-200' : 'border-[var(--color-danger)]'}`} />
+                              className={`dashboard-control h-8 w-16 rounded-md border bg-surface-raised px-2 text-right text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${hoursOk ? 'border-[var(--color-control-border)]' : 'border-[var(--color-danger)]'}`} />
                             <span className="text-xs text-neutral-500" aria-hidden="true">hrs</span>
                           </div>
-                        ) : <span className={cell.minHours ? 'font-medium text-charcoal' : 'text-neutral-400'}>{malaysiaHoursText(cell.minHours)}</span>}
+                        ) : <span className={cell.minHours ? 'font-medium text-ink' : 'text-neutral-400'}>{malaysiaHoursText(cell.minHours)}</span>}
                       </td>
                       <td className={`${RATE_TD} text-center`}>
                         {editing
                           ? <RateInput id={`lj-subcon-${period}-${destination}-rate`} label={`${active.label} ${label} rate per hour`} field={MONEY} value={cell.rate} onChange={(v) => setMalaysia(destination, 'rate', v)} />
-                          : <span className={cell.rate ? 'font-medium text-charcoal' : 'text-neutral-400'}>{cellText(MONEY, cell.rate)}</span>}
+                          : <span className={cell.rate ? 'font-medium text-ink' : 'text-neutral-400'}>{cellText(MONEY, cell.rate)}</span>}
                       </td>
                     </tr>
                   );
@@ -298,7 +299,7 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
           </div>
         </section>
         <section aria-labelledby="lj-subcon-chauffeur-heading">
-          <h3 id="lj-subcon-chauffeur-heading" className="pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">Chauffeur Hourly Rates</h3>
+          <h3 id="lj-subcon-chauffeur-heading" className="pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Chauffeur Hourly Rates</h3>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] border-collapse text-sm">
               <thead>
@@ -307,12 +308,12 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
                 </tr>
               </thead>
               <tbody>
-                <tr className="bg-white">
+                <tr className="bg-surface-raised">
                   {CHAUFFEUR_RATE_FIELDS.map((f) => (
                     <td key={f.key} className={`${RATE_TD} text-center`}>
                       {editing
                         ? <RateInput id={`lj-subcon-chauffeur-${f.key}`} label={`Chauffeur ${f.label} (S$ per hour)`} field={MONEY} value={chauffeur[f.key]} onChange={(v) => setChauffeur(f.key, v)} />
-                        : <span className={chauffeur[f.key] ? 'font-medium text-charcoal' : 'text-neutral-400'}>{chauffeur[f.key] ? `${cellText(MONEY, chauffeur[f.key])} / hour` : cellText(MONEY, '')}</span>}
+                        : <span className={chauffeur[f.key] ? 'font-medium text-ink' : 'text-neutral-400'}>{chauffeur[f.key] ? `${cellText(MONEY, chauffeur[f.key])} / hour` : cellText(MONEY, '')}</span>}
                     </td>
                   ))}
                 </tr>
@@ -320,7 +321,7 @@ function SubconRateEditor({ subcon }: { subcon: LimousineSubcon }) {
             </table>
           </div>
         </section>
-        {editing && !valid && <p className="text-xs text-[var(--color-danger)]">Use SGD amounts with up to 2 decimals, whole hours for Minimum Disposal Hours, and hours with up to 1 decimal for Malaysia minimum booking.</p>}
+        {editing && !valid && <p className="text-xs text-[var(--status-danger-fg)]">Use SGD amounts with up to 2 decimals, whole hours for Minimum Disposal Hours, and hours with up to 1 decimal for Malaysia minimum booking.</p>}
       </div>
     </div>
   );
@@ -338,24 +339,17 @@ export default function SubconRatesTab() {
   const selected = subcons.find((subcon) => subcon.id === selectedId) ?? subcons[0] ?? null;
 
   return (
-    <section className="limousine-rates card space-y-4 p-5" aria-labelledby="lj-subcon-rates-heading">
+    <section className="card space-y-4 p-5" aria-labelledby="lj-subcon-rates-heading">
       <div>
         <p className="label-th">Rate tables</p>
-        <h2 id="lj-subcon-rates-heading" className="mt-1 text-lg font-semibold text-charcoal">Subcon Rates</h2>
+        <h2 id="lj-subcon-rates-heading" className="mt-1 text-lg font-semibold text-ink">Subcon Rates</h2>
       </div>
       {list.isLoading && <p className="text-sm text-neutral-500">Loading subcons...</p>}
-      {list.isError && <p role="alert" className="text-sm text-[var(--color-danger)]">{list.error.message}</p>}
+      {list.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{list.error.message}</p>}
       {list.isSuccess && !selected && <EmptyState bare title="No subcons" description="There are no subcons set up." />}
       {selected && (
         <>
-          <div role="tablist" aria-label="Subcons" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-charcoal)] p-1">
-            {subcons.map((subcon) => (
-              <button key={subcon.id} type="button" role="tab" aria-selected={selected.id === subcon.id} onClick={() => setSelectedId(subcon.id)}
-                className={`interactive whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold uppercase tracking-[var(--tracking-label)] transition-colors ${selected.id === subcon.id ? 'limousine-selected-tab bg-white text-[var(--color-charcoal)]' : 'text-neutral-300 hover:bg-charcoal-light hover:text-white'}`}>
-                {subcon.name}
-              </button>
-            ))}
-          </div>
+          <Tabs items={subcons.map((subcon) => ({ id: subcon.id, label: subcon.name }))} value={selected.id} onChange={setSelectedId} ariaLabel="Subcons" />
           <SubconRateEditor key={selected.id} subcon={selected} />
         </>
       )}

@@ -25,7 +25,7 @@ describe('SubconQuotes', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['Luxury Limo', 'Top Limo', 'Redline Coaches']);
     expect(screen.queryByText(/best margin/i)).toBeNull();
-    expect(within(rows[0]).getByText('S$50.00').className).toContain('limousine-subcon-cost');
+    expect(within(rows[0]).getByText('S$50.00').className).toContain('text-[var(--status-caution-fg)]');
     expect(within(rows[0]).getByText('S$30.00')).toBeTruthy();
     expect(within(rows[0]).getByText('37.5%')).toBeTruthy();
     expect(within(rows[1]).getByText('S$20.00')).toBeTruthy();
@@ -52,7 +52,7 @@ describe('SubconQuotes', () => {
 
   it('flags a negative margin', () => {
     render(<SubconQuotes charges={priced(4000)} quotes={[{ subcon: top, cost: priced(6000) }]} selectedId={null} onSelect={vi.fn()} />);
-    expect(screen.getByText('-S$20.00').className).toContain('limousine-margin-negative');
-    expect(screen.getByText('-50.0%').className).toContain('limousine-margin-negative');
+    expect(screen.getByText('-S$20.00').className).toContain('text-[var(--status-danger-fg)]');
+    expect(screen.getByText('-50.0%').className).toContain('text-[var(--status-danger-fg)]');
   });
 });

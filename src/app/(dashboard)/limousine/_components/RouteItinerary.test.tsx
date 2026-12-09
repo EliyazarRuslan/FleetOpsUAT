@@ -212,13 +212,13 @@ describe('RouteItinerary', () => {
     const unassigned = screen.getByRole('radio', { name: 'Unassigned' });
     const farmOutAssigned = screen.getByRole('radio', { name: 'Farm-Out Assigned' });
     expect(unassigned.getAttribute('aria-checked')).toBe('true');
-    expect(unassigned.className).toContain('bg-[var(--color-danger)]');
+    expect(unassigned.className).toContain('bg-[var(--status-warning-bg)]');
     fireEvent.click(farmOutAssigned);
     expect(farmOutAssigned.getAttribute('aria-checked')).toBe('true');
-    expect(farmOutAssigned.className).toContain('limousine-status-farm-out');
+    expect(farmOutAssigned.className).toContain('bg-[var(--status-info-bg)]');
     const assigned = screen.getByRole('radio', { name: 'Assigned' });
     fireEvent.click(assigned);
-    expect(assigned.className).toContain('limousine-status-assigned');
+    expect(assigned.className).toContain('bg-[var(--status-success-bg)]');
     expect(statuses.filter((status) => status.getAttribute('aria-checked') === 'true')).toHaveLength(1);
 
     const statusHeading = screen.getByRole('heading', { name: 'Status' });

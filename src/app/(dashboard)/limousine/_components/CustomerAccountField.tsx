@@ -65,7 +65,7 @@ export default function CustomerAccountField({
     <div className="relative flex flex-col gap-1.5">
       <label htmlFor="lj-customer" className="label-th">
         Account Code
-        <span className="ml-1 text-[var(--color-danger)]">*</span>
+        <span className="ml-1 text-[var(--status-danger-fg)]">*</span>
       </label>
       <input
         id="lj-customer"
@@ -84,20 +84,20 @@ export default function CustomerAccountField({
         onFocus={() => setOpen(true)}
         onBlur={() => { setOpen(false); setTouched(true); }}
         placeholder="Search account code or contact"
-        className="dashboard-control h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+        className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
 
       {open && !selected && matches.length > 0 && (
-        <ul id="lj-customer-options" role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-[var(--color-warm-border)] bg-white shadow-lg">
+        <ul id="lj-customer-options" role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-[var(--color-warm-border)] bg-surface-overlay shadow-[var(--shadow-overlay)]">
           {matches.map((a) => (
             <li key={a.id} role="option" aria-selected={false}>
               <button
                 type="button"
                 // mousedown, not click — fires before the input's blur closes the list.
                 onMouseDown={(e) => { e.preventDefault(); onSelect(a); onTextChange(accountDisplayName(a)); setOpen(false); }}
-                className="interactive block w-full px-3 py-2 text-left hover:bg-amber-50"
+                className="interactive block w-full px-3 py-2 text-left hover:bg-[var(--color-muted-bg)]"
               >
-                <span className="mb-1 block text-sm font-semibold text-charcoal">{accountDisplayName(a)}</span>
+                <span className="mb-1 block text-sm font-semibold text-ink">{accountDisplayName(a)}</span>
                 <span className="block space-y-1 text-xs text-neutral-600">
                   {peopleForAccount(a).map((person, index) => (
                     <span key={`${person.email}-${index}`} className="block">
@@ -113,7 +113,7 @@ export default function CustomerAccountField({
       )}
 
       {selected && showSelectedAccountDetails && (
-        <div className="mt-1 space-y-1 text-xs text-[var(--color-success)]">
+        <div className="mt-1 space-y-1 text-xs text-[var(--status-success-fg)]">
           <p className="font-semibold">Existing account</p>
           {peopleForAccount(selected).map((person, index) => (
             <p key={`${person.email}-${index}`}>
@@ -123,12 +123,12 @@ export default function CustomerAccountField({
           ))}
         </div>
       )}
-      {unpicked && <p className="text-xs text-[var(--color-warning)]">Select a customer from the list.</p>}
-      {search.isError && <p className="text-xs text-[var(--color-danger)]">Could not search accounts.</p>}
+      {unpicked && <p className="text-xs text-[var(--status-warning-fg)]">Select a customer from the list.</p>}
+      {search.isError && <p className="text-xs text-[var(--status-danger-fg)]">Could not search accounts.</p>}
 
       {notInRecord && (
-        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-          <p id="lj-customer-missing" className="text-sm font-semibold text-charcoal">Account not found.</p>
+        <div role="status" className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3">
+          <p id="lj-customer-missing" className="text-sm font-semibold text-ink">Account not found.</p>
           <p className="mt-0.5 text-sm text-neutral-700">Accounts are read-only. Check the code or contact an administrator to sync it from the upstream source.</p>
         </div>
       )}

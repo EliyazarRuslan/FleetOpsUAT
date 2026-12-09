@@ -40,7 +40,7 @@ const putRates = async (set: RateSet, rows: SaveRow[]) => readJson(await fetch('
 }));
 
 /** Rate table cell classes, shared with Subcon Rates so both read the same. */
-export const RATE_TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-charcoal';
+export const RATE_TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-ink';
 export const RATE_TD = 'border border-[var(--color-warm-border)] px-2 py-1.5';
 const TH = RATE_TH;
 const TD = RATE_TD;
@@ -55,7 +55,7 @@ export function RateInput({ id, label, field, value, onChange }: { id: string; l
       <div className="flex items-center justify-center gap-1">
         {!hours && <span className="text-xs text-neutral-500" aria-hidden="true">S$</span>}
         <input id={id} inputMode={hours ? 'numeric' : 'decimal'} autoComplete="off" value={value} onChange={(e) => onChange(cleanRateFieldInput(field, e.target.value))} placeholder="—" aria-invalid={!ok}
-          className={`dashboard-control h-8 ${hours ? 'w-16' : 'w-24'} rounded-md border bg-white px-2 text-right text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal ${ok ? 'border-neutral-200' : 'border-[var(--color-danger)]'}`} />
+          className={`dashboard-control h-8 ${hours ? 'w-16' : 'w-24'} rounded-md border bg-surface-raised px-2 text-right text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${ok ? 'border-[var(--color-control-border)]' : 'border-[var(--color-danger)]'}`} />
         {hours && <span className="text-xs text-neutral-500" aria-hidden="true">hrs</span>}
       </div>
     </>
@@ -140,7 +140,7 @@ export default function RatesPanel({ title, set = 'standard' }: { title: string;
     <section className="border-b border-[var(--color-warm-border)]" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
         <div>
-          <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">{title}</h3>
+          <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{title}</h3>
         </div>
         {!loading && !loadError && (editing ? (
           <div className="flex gap-2">
@@ -156,7 +156,7 @@ export default function RatesPanel({ title, set = 'standard' }: { title: string;
       </div>
 
       {(message || actionError) && (
-        <p role="status" className={`px-5 pt-3 text-xs ${actionError ? 'text-red-600' : 'text-emerald-700'}`}>{actionError?.message ?? message}</p>
+        <p role="status" className={`px-5 pt-3 text-xs ${actionError ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{actionError?.message ?? message}</p>
       )}
 
       {loading ? <p className="px-5 py-8 text-sm text-neutral-500">Loading rates...</p>
@@ -181,16 +181,16 @@ export default function RatesPanel({ title, set = 'standard' }: { title: string;
                   const values = valuesOf(row);
                   const key = rateKeyOf(row.name);
                   return (
-                    <tr key={row.name} className={changed.includes(row) ? 'bg-[var(--color-limousine-gold-wash)]' : 'bg-white'}>
-                      <th scope="row" className={`${TD} px-3 text-left font-semibold text-charcoal`}>
+                    <tr key={row.name} className={changed.includes(row) ? 'bg-[var(--color-primary-100)]' : 'bg-surface-raised'}>
+                      <th scope="row" className={`${TD} px-3 text-left font-semibold text-ink`}>
                         {row.name}
-                        {!row.optionId && <span className="block text-xs font-medium text-[var(--color-warning)]">No longer in the Vehicle type list</span>}
+                        {!row.optionId && <span className="block text-xs font-medium text-[var(--status-warning-fg)]">No longer in the Vehicle type list</span>}
                       </th>
                       {RATE_FIELDS.map((f) => (
                         <td key={f.key} className={`${TD} text-center`}>
                           {editing
                             ? <RateInput id={`lj-rate-${key}-${f.key}`} label={`${row.name} — ${f.label}`} field={f} value={values[f.key]} onChange={(v) => setCell(row, f.key, v)} />
-                            : <span className={values[f.key] ? 'font-medium text-charcoal' : 'text-neutral-400'}>{cellText(f, values[f.key])}</span>}
+                            : <span className={values[f.key] ? 'font-medium text-ink' : 'text-neutral-400'}>{cellText(f, values[f.key])}</span>}
                         </td>
                       ))}
                       <td className={`${TD} text-center`}>
@@ -201,13 +201,13 @@ export default function RatesPanel({ title, set = 'standard' }: { title: string;
                 })}
 
                 {adding && (
-                  <tr className="bg-[var(--color-limousine-gold-wash)]">
+                  <tr className="bg-[var(--color-primary-100)]">
                     <th scope="row" className={`${TD} px-3 text-left align-top`}>
                       <label htmlFor="lj-rate-new-name" className="sr-only">New vehicle model name</label>
                       <input id="lj-rate-new-name" autoFocus maxLength={OPTION_NAME_MAX} autoComplete="off" value={adding.name} placeholder="e.g. Alphard"
                         onChange={(e) => { setAdding({ ...adding, name: e.target.value }); add.reset(); }} aria-invalid={duplicate}
-                        className={`dashboard-control h-8 w-full min-w-[9rem] rounded-md border bg-white px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal ${duplicate ? 'border-[var(--color-danger)]' : 'border-neutral-200'}`} />
-                      {duplicate && <span className="mt-1 block text-xs font-medium text-[var(--color-danger)]">Already in the table</span>}
+                        className={`dashboard-control h-8 w-full min-w-[9rem] rounded-md border bg-surface-raised px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${duplicate ? 'border-[var(--color-danger)]' : 'border-[var(--color-control-border)]'}`} />
+                      {duplicate && <span className="mt-1 block text-xs font-medium text-[var(--status-danger-fg)]">Already in the table</span>}
                     </th>
                     {RATE_FIELDS.map((f) => (
                       <td key={f.key} className={`${TD} text-center align-top`}>
@@ -224,7 +224,7 @@ export default function RatesPanel({ title, set = 'standard' }: { title: string;
                 )}
               </tbody>
             </table>
-            {editing && !valid && <p className="mt-2 text-xs text-[var(--color-danger)]">Use SGD amounts with up to 2 decimals, and whole hours for Minimum Disposal Hours.</p>}
+            {editing && !valid && <p className="mt-2 text-xs text-[var(--status-danger-fg)]">Use SGD amounts with up to 2 decimals, and whole hours for Minimum Disposal Hours.</p>}
           </div>
         )}
 

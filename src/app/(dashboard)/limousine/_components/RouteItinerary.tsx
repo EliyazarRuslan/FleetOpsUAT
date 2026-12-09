@@ -9,15 +9,16 @@ import {
   ROUTE_LOCATION_TYPES, ROUTE_SERVICE_TYPES as SERVICE_TYPES, ROUTE_STEP_TYPES,
   type AssignmentStatus, type NewJobRoute, type RouteLocationType, type RouteServiceType as ServiceType, type RouteStep, type RouteStepType,
 } from '../_lib/newJob';
+import { jobStatusClass } from '../_lib/statusStyle';
 
 const ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = ['Unassigned', 'Assigned', 'Farm-Out Assigned'];
 /** A Transfer has no Stop or Wait steps. */
 const TRANSFER_STEP_TYPES: readonly RouteStepType[] = ['Pickup', 'Drop-off'];
-/** Fill of the selected status (Assigned / Farm-Out Assigned colours live in globals.css). */
+/** Fill of the selected status — the module's status tones. */
 const SELECTED_STATUS_CLASS: Record<AssignmentStatus, string> = {
-  Unassigned: 'bg-[var(--color-danger)] text-white',
-  Assigned: 'limousine-status-assigned',
-  'Farm-Out Assigned': 'limousine-status-farm-out',
+  Unassigned: jobStatusClass('UNASSIGNED'),
+  Assigned: jobStatusClass('ASSIGNED'),
+  'Farm-Out Assigned': jobStatusClass('FARM_OUT'),
 };
 
 interface AddressSuggestion {
@@ -30,7 +31,7 @@ interface AddressSearchResponse {
   data: AddressSuggestion[];
 }
 
-const inputClass = 'dashboard-control h-8 w-full rounded-lg border border-neutral-200 bg-white px-2 !text-xs text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1';
+const inputClass = 'dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 !text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 const labelClass = 'label-th !text-2xs';
 
 interface RouteItineraryProps {
@@ -187,7 +188,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
   return (
     <div className="grid min-w-0 content-start gap-3">
       <section aria-labelledby="lj-assignment-status-heading" className="grid gap-2 rounded-lg border border-[var(--color-warm-border)] p-3">
-        <h3 id="lj-assignment-status-heading" className="text-xs font-semibold text-charcoal">Status</h3>
+        <h3 id="lj-assignment-status-heading" className="text-xs font-semibold text-ink">Status</h3>
         <div role="radiogroup" aria-labelledby="lj-assignment-status-heading" className="-mt-1 grid grid-cols-3 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
           {ASSIGNMENT_STATUSES.map((status) => (
             <button
@@ -198,7 +199,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
               aria-disabled={Boolean(statusProp) || undefined}
               title={statusProp ? 'Set by Assignment and Vehicle — Assigned once every field is filled' : undefined}
               onClick={() => { if (!statusProp) setAssignmentStatus(status); }}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentStatus === status ? SELECTED_STATUS_CLASS[status] : 'text-neutral-700 hover:bg-neutral-100'}`}
+              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentStatus === status ? SELECTED_STATUS_CLASS[status] : 'text-neutral-700 hover:bg-[var(--color-muted-bg)]'}`}
             >
               {status}
             </button>
@@ -206,7 +207,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
         </div>
       </section>
       <section aria-labelledby="lj-route-service-type-heading" className="grid gap-2 rounded-lg border border-[var(--color-warm-border)] p-3">
-        <h3 id="lj-route-service-type-heading" className="text-xs font-semibold text-charcoal">Service Type</h3>
+        <h3 id="lj-route-service-type-heading" className="text-xs font-semibold text-ink">Service Type</h3>
         <div role="radiogroup" aria-labelledby="lj-route-service-type-heading" className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
           {SERVICE_TYPES.map((option) => (
             <button
@@ -215,7 +216,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
               role="radio"
               aria-checked={serviceType === option}
               onClick={() => setServiceType(option)}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${serviceType === option ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
+              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${serviceType === option ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
             >
               {option}
             </button>
@@ -223,7 +224,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
         </div>
       </section>
       <section aria-labelledby="lj-route-heading" className="grid h-full min-w-0 content-start gap-3 rounded-lg border border-[var(--color-warm-border)] p-3">
-        <h3 id="lj-route-heading" className="text-xs !text-xs font-semibold text-charcoal">Route Information</h3>
+        <h3 id="lj-route-heading" className="text-xs !text-xs font-semibold text-ink">Route Information</h3>
       <div className="grid grid-cols-3 gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="lj-route-pickup-date" className={labelClass}>PU Date</label>
@@ -232,12 +233,12 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="lj-route-pickup-time" className={labelClass}>PU Time</label>
           <input id="lj-route-pickup-time" type="text" inputMode="numeric" autoComplete="off" maxLength={4} required aria-required="true" aria-invalid={Boolean(pickupTime) && !pickupTimeValid} className={inputClass} value={pickupTime} onChange={(event) => setPickupTime(event.target.value.replace(/\D/g, '').slice(0, 4))} />
-          {pickupTime.length === 4 && !pickupTimeValid && <p className="text-2xs text-[var(--color-danger)]">Use 0000–2359</p>}
+          {pickupTime.length === 4 && !pickupTimeValid && <p className="text-2xs text-[var(--status-danger-fg)]">Use 0000–2359</p>}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="lj-route-dropoff-time" className={labelClass}>DO Time</label>
           <input id="lj-route-dropoff-time" type="text" inputMode="numeric" autoComplete="off" maxLength={4} aria-invalid={Boolean(dropoffTime) && !dropoffTimeValid} className={inputClass} value={dropoffTime} onChange={(event) => setDropoffTime(event.target.value.replace(/\D/g, '').slice(0, 4))} />
-          {dropoffTime.length === 4 && !dropoffTimeValid && <p className="text-2xs text-[var(--color-danger)]">Use 0000–2359</p>}
+          {dropoffTime.length === 4 && !dropoffTimeValid && <p className="text-2xs text-[var(--status-danger-fg)]">Use 0000–2359</p>}
         </div>
       </div>
       <fieldset className="grid gap-1.5">
@@ -254,7 +255,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
                 setSearchField(null);
                 setSearchText('');
               }}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${locationType === option ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
+              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${locationType === option ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
             >
               {option}
             </button>
@@ -285,10 +286,10 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
               onBlur={() => setTimeout(() => setSearchField((current) => current === 'postal' ? null : current), 150)}
             />
             {showSuggestions && searchField === 'postal' && (
-              <ul role="listbox" aria-label="Address suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-40 overflow-auto rounded-lg border border-[var(--color-warm-border)] bg-white shadow-lg">
+              <ul role="listbox" aria-label="Address suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-40 overflow-auto rounded-md border border-[var(--color-warm-border)] bg-surface-overlay shadow-[var(--shadow-overlay)]">
                 {suggestions.map((suggestion) => (
                   <li key={`${suggestion.postal}-${suggestion.address}`}>
-                    <button type="button" role="option" aria-selected={false} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseAddress(suggestion)} className="interactive block w-full px-2 py-1.5 text-left !text-xs text-charcoal hover:bg-amber-50">
+                    <button type="button" role="option" aria-selected={false} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseAddress(suggestion)} className="interactive block w-full px-2 py-1.5 text-left !text-xs text-ink hover:bg-[var(--color-muted-bg)]">
                       {suggestion.address}
                     </button>
                   </li>
@@ -311,10 +312,10 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
               onBlur={() => setTimeout(() => setSearchField((current) => current === 'street' ? null : current), 150)}
             />
             {showSuggestions && searchField === 'street' && (
-              <ul role="listbox" aria-label="Address suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-40 overflow-auto rounded-lg border border-[var(--color-warm-border)] bg-white shadow-lg">
+              <ul role="listbox" aria-label="Address suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-40 overflow-auto rounded-md border border-[var(--color-warm-border)] bg-surface-overlay shadow-[var(--shadow-overlay)]">
                 {suggestions.map((suggestion) => (
                   <li key={`${suggestion.postal}-${suggestion.address}`}>
-                    <button type="button" role="option" aria-selected={false} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseAddress(suggestion)} className="interactive block w-full px-2 py-1.5 text-left !text-xs text-charcoal hover:bg-amber-50">
+                    <button type="button" role="option" aria-selected={false} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseAddress(suggestion)} className="interactive block w-full px-2 py-1.5 text-left !text-xs text-ink hover:bg-[var(--color-muted-bg)]">
                       {suggestion.address}
                     </button>
                   </li>
@@ -347,7 +348,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
                       : '—'}
             </output>
             {flightStatus.isError && flightNo === debouncedFlightNo && (
-              <p role="alert" className="text-2xs text-[var(--color-danger)]">{flightStatus.error.message}</p>
+              <p role="alert" className="text-2xs text-[var(--status-danger-fg)]">{flightStatus.error.message}</p>
             )}
           </div>
         </div>
@@ -368,23 +369,23 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
                 role="radio"
                 aria-checked={type === stepType}
                 onClick={() => setType(stepType)}
-                className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${type === stepType ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
+                className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${type === stepType ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
               >
                 {stepType}
               </button>
             ))}
           </div>
-          <button type="button" onClick={createStep} disabled={!canCreate} className="interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-charcoal)] disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={createStep} disabled={!canCreate} className="interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-on-primary)] disabled:cursor-not-allowed disabled:opacity-50">
             Create
           </button>
         </div>
       </fieldset>
-      {addressSearch.isError && <p role="alert" className="text-2xs text-[var(--color-danger)]">{addressSearch.error.message}</p>}
+      {addressSearch.isError && <p role="alert" className="text-2xs text-[var(--status-danger-fg)]">{addressSearch.error.message}</p>}
       <fieldset className="grid min-h-24 content-start gap-2 rounded-lg border border-[var(--color-warm-border)] p-2">
         <legend className={`${labelClass} px-1`}>Route</legend>
         {/* Transfer: the job's schedule once, above the steps. */}
         {transfer && (
-          <p aria-label="Job schedule" className="rounded-lg border border-[var(--color-warm-border)] px-2 py-1.5 text-xs font-semibold text-charcoal">
+          <p aria-label="Job schedule" className="rounded-lg border border-[var(--color-warm-border)] px-2 py-1.5 text-xs font-semibold text-ink">
             {pickupDate && pickupTimeValid
               ? <>PU: {pickupDate} {formatHrs(pickupTime)}{dropoffTime && dropoffTimeValid ? ` · DO: ${formatHrs(dropoffTime)}` : ''}</>
               : <span className="font-normal text-neutral-500">Set the PU Date and PU Time above.</span>}
@@ -395,7 +396,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
             {routeSteps.map((step, index) => (
               <li key={step.id} className="grid grid-cols-[1fr_auto] items-start gap-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-2 text-xs">
                 <div className="grid gap-1">
-                  <h4 className="font-semibold text-charcoal">{index + 1}. {step.type}</h4>
+                  <h4 className="font-semibold text-ink">{index + 1}. {step.type}</h4>
                   {!transfer && <span className="text-neutral-700">PU: {step.pickupDate} {formatHrs(step.pickupTime)}{step.dropoffTime ? ` · DO: ${formatHrs(step.dropoffTime)}` : ''}</span>}
                   <dl className="grid gap-0.5 text-neutral-700">
                     {step.locationType === 'Airport' ? (
@@ -430,7 +431,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
                     </div>
                   </dl>
                 </div>
-                <button type="button" aria-label={`Remove itinerary step ${index + 1}`} onClick={() => setSteps((current) => current.filter((entry) => entry.id !== step.id))} className="interactive rounded px-1 text-neutral-600 hover:text-charcoal">
+                <button type="button" aria-label={`Remove itinerary step ${index + 1}`} onClick={() => setSteps((current) => current.filter((entry) => entry.id !== step.id))} className="interactive rounded-md px-1 text-neutral-600 hover:text-ink">
                   Remove
                 </button>
               </li>

@@ -73,6 +73,7 @@ describe('Chauffeur jobs — In-House / Farm-Out', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
     wrap(<ChauffeurJobsTab view="existing" onEdit={() => undefined} />);
-    expect(await screen.findByText('Farm-Out Assigned')).toBeTruthy();
+    // StatusBadge renders the shared sentence-case label.
+    expect(await screen.findByText('Farm-out assigned')).toBeTruthy();
   });
 });

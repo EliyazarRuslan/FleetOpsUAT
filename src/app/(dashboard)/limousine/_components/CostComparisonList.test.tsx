@@ -16,16 +16,16 @@ describe('CostComparisonList', () => {
 
     const line = screen.getByText('Transfer — standard').nextElementSibling!;
     expect(line.textContent).toBe('S$60.00(S$50.00)');
-    const bracket = line.querySelector('.limousine-subcon-cost')!;
+    const bracket = line.querySelector('[class*="status-caution-fg"]')!;
     expect(bracket.textContent).toBe('(S$50.00)');
 
     expect(screen.getByText('Total').nextElementSibling!.textContent).toBe('S$60.00');
     const subconTotal = screen.getByText('Subcon total');
     expect(subconTotal.nextElementSibling!.textContent).toBe('S$50.00');
-    expect(subconTotal.parentElement!.className).toContain('limousine-subcon-cost');
+    expect(subconTotal.parentElement!.className).toContain('text-[var(--status-caution-fg)]');
     const margin = screen.getByText('Margin');
     expect(margin.nextElementSibling!.textContent).toBe('S$10.00');
-    expect(margin.parentElement!.className).toContain('limousine-margin');
+    expect(margin.parentElement!.className).toContain('text-[var(--status-success-fg)]');
     // S$10 margin over the S$60 Total.
     expect(screen.getByText('Margin percentage').nextElementSibling!.textContent).toBe('16.7%');
     expect(screen.queryByText(/in brackets/)).toBeNull();

@@ -34,7 +34,7 @@ interface JobTypeFieldsProps {
 
 const SEGMENT = 'interactive inline-flex items-center px-4 text-sm font-semibold';
 const segmentClass = (selected: boolean, i: number) =>
-  `${SEGMENT} ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${selected ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`;
+  `${SEGMENT} ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${selected ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`;
 
 /** Job type: In house (Driver Name + Vehicle) XOR Outsource (Source); both carry a Vehicle type. */
 export default function JobTypeFields({ value, onChange, malaysiaVehicleTypes }: JobTypeFieldsProps) {
@@ -45,13 +45,13 @@ export default function JobTypeFields({ value, onChange, malaysiaVehicleTypes }:
   ) : <OptionPickerField kind="VEHICLE_TYPE" value={value.vehicleType} onChange={(v) => onChange({ vehicleType: v })} />;
 
   return (
-    <section aria-labelledby="lj-job-type" className="sm:col-span-2 space-y-3 rounded-xl border-2 border-[var(--color-warm-border)] bg-white p-3">
+    <section aria-labelledby="lj-job-type" className="sm:col-span-2 space-y-3 rounded-lg border-2 border-[var(--color-warm-border)] bg-surface-raised p-3">
       <div className="flex flex-col gap-1.5">
-        <span id="lj-job-type" className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-charcoal)]">
+        <span id="lj-job-type" className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">
           Job type
         </span>
         <span className="text-xs text-neutral-500">Status become Assigned when fully filled.</span>
-        <div role="radiogroup" aria-labelledby="lj-job-type" className="inline-flex h-9 w-fit overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+        <div role="radiogroup" aria-labelledby="lj-job-type" className="inline-flex h-10 w-fit overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
           {JOB_TYPES.map((opt, i) => (
             <button key={opt} type="button" role="radio" aria-checked={value.jobType === opt} onClick={() => onChange({ jobType: opt })} className={segmentClass(value.jobType === opt, i)}>
               {JOB_TYPE_LABEL[opt]}

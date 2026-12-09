@@ -54,7 +54,7 @@ interface TripLegFieldsProps {
   onRemove?: () => void;
 }
 
-const ICON_BTN = 'interactive inline-flex size-6 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-charcoal hover:text-charcoal';
+const ICON_BTN = 'interactive inline-flex size-6 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink';
 
 /** One trip stop (Pickup or Dropoff): Airport XOR Non-airport, then the detail. */
 export default function TripLegFields({ leg, stop, index, onChange, onAdd, onRemove }: TripLegFieldsProps) {
@@ -84,7 +84,7 @@ export default function TripLegFields({ leg, stop, index, onChange, onAdd, onRem
 
   return (
     // min-w-0: a fieldset defaults to min-inline-size: min-content, which lets it overflow its card.
-    <fieldset className="relative grid min-w-0 gap-3 rounded-lg border border-[var(--color-warm-border)] bg-white p-3 pr-16 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start">
+    <fieldset className="relative grid min-w-0 gap-3 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised p-3 pr-16 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start">
       {(onAdd || onRemove) && (
         <div className="absolute right-2 top-2 flex gap-1">
           {onRemove && (
@@ -106,10 +106,10 @@ export default function TripLegFields({ leg, stop, index, onChange, onAdd, onRem
       <div className="flex flex-col gap-1.5">
         <span id={groupId} className="label-th">
           {legLabel}
-          <span className="ml-1 text-[var(--color-danger)]">*</span>
+          <span className="ml-1 text-[var(--status-danger-fg)]">*</span>
         </span>
         {/* Mutually exclusive — a radiogroup, one location type per stop. */}
-        <div role="radiogroup" aria-labelledby={groupId} aria-required="true" className="inline-flex h-9 w-fit overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+        <div role="radiogroup" aria-labelledby={groupId} aria-required="true" className="inline-flex h-10 w-fit overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
           {LOCATION_TYPES.map((opt, i) => {
             const selected = locationType === opt;
             return (
@@ -120,7 +120,7 @@ export default function TripLegFields({ leg, stop, index, onChange, onAdd, onRem
                 aria-checked={selected}
                 // Airport defaults to Changi — most limo airport runs are SIN.
                 onClick={() => onChange({ locationType: opt, ...(opt === 'AIRPORT' && !stop.airportCode ? { airportCode: 'SIN' } : {}) })}
-                className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${selected ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${selected ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
               >
                 {LOCATION_TYPE_LABEL[opt]}
               </button>
@@ -185,12 +185,12 @@ export default function TripLegFields({ leg, stop, index, onChange, onAdd, onRem
           <datalist id={`lj-${stop.id}-terminal-options`}>
             {TERMINAL_SUGGESTIONS.map((t) => <option key={t} value={t} />)}
           </datalist>
-          {flight.isError && <p className="text-xs text-[var(--color-danger)]">{flight.error.message}</p>}
+          {flight.isError && <p className="text-xs text-[var(--status-danger-fg)]">{flight.error.message}</p>}
           {tracked && (
             <>
               <FlightStatusCard data={tracked} leg={leg} />
               {offerTerminal && (
-                <button type="button" onClick={() => onChange({ terminal: suggestedTerminal })} className="interactive text-xs font-semibold text-charcoal underline underline-offset-2">
+                <button type="button" onClick={() => onChange({ terminal: suggestedTerminal })} className="interactive text-xs font-semibold text-ink underline underline-offset-2">
                   Use terminal {suggestedTerminal} from flight data
                 </button>
               )}

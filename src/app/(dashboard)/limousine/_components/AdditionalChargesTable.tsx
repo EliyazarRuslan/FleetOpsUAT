@@ -23,9 +23,9 @@ const money = (v: string) => {
   return c === null ? '—' : `S$${c % 100 ? (c / 100).toFixed(2) : c / 100}`;
 };
 
-const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 text-left font-bold text-charcoal';
+const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 text-left font-bold text-ink';
 const TD = 'border border-[var(--color-warm-border)] px-3 py-2 align-top';
-const FIELD = 'dashboard-control w-full rounded-md border bg-white px-2 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+const FIELD = 'dashboard-control w-full rounded-md border bg-surface-raised px-2 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 /** Additional charges: Item · Charge · Description. scope splits them by tab:
  *  'chauffeur' — the chauffeur rows (code CHAUFFEUR_…; Rates → Chauffeur, edit only);
@@ -68,7 +68,7 @@ export default function AdditionalChargesTable({ scope = 'other' }: { scope?: 'c
 
   const startEdit = (row: AdditionalCharge) => { setDraft({ id: row.id, item: row.item, charge: row.charge, description: row.description }); setMessage(''); save.reset(); };
   const editRow = (d: Draft) => (
-    <tr key={d.id ?? 'new'} className="bg-[var(--color-limousine-gold-wash)]">
+    <tr key={d.id ?? 'new'} className="bg-[var(--color-primary-100)]">
       <td className={TD}>
         <label htmlFor="lj-addl-item" className="sr-only">Item</label>
         <input id="lj-addl-item" autoFocus maxLength={ADDITIONAL_ITEM_MAX} value={d.item} placeholder="e.g. Child seat" onChange={(e) => setDraft({ ...d, item: e.target.value })} className={`${FIELD} border-neutral-200 font-semibold`} />
@@ -99,12 +99,12 @@ export default function AdditionalChargesTable({ scope = 'other' }: { scope?: 'c
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-charcoal">{scope === 'chauffeur' ? 'Chauffeur additional charges' : 'Additional charges'}</h3>
+          <h3 className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{scope === 'chauffeur' ? 'Chauffeur additional charges' : 'Additional charges'}</h3>
           <p className="mt-0.5 text-xs text-neutral-500"></p>
         </div>
         {scope === 'other' && <Button type="button" variant="outline" size="sm" disabled={Boolean(draft) || charges.isLoading || charges.isError} onClick={() => { setDraft({ id: null, item: '', charge: '', description: '' }); setMessage(''); save.reset(); }}>+ Add row</Button>}
       </div>
-      {(message || error) && <p role="status" className={`text-xs ${error ? 'text-red-600' : 'text-emerald-700'}`}>{error?.message ?? message}</p>}
+      {(message || error) && <p role="status" className={`text-xs ${error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{error?.message ?? message}</p>}
 
       {charges.isLoading ? <p className="text-sm text-neutral-500">Loading additional charges...</p>
         : charges.isError ? <EmptyState bare tone="error" title="Could not load additional charges" description={charges.error.message} />
@@ -122,11 +122,11 @@ export default function AdditionalChargesTable({ scope = 'other' }: { scope?: 'c
               </thead>
               <tbody>
                 {rows.map((row) => (draft?.id === row.id ? editRow(draft) : (
-                  <tr key={row.id} className="bg-white">
-                    <td className={`${TD} font-semibold text-charcoal`}>
+                  <tr key={row.id} className="bg-surface-raised">
+                    <td className={`${TD} font-semibold text-ink`}>
                       {row.item}
                     </td>
-                    <td className={`${TD} font-medium text-charcoal`}>{money(row.charge)}</td>
+                    <td className={`${TD} font-medium text-ink`}>{money(row.charge)}</td>
                     <td className={`${TD} text-neutral-700`}>{row.description || <span className="text-neutral-400">—</span>}</td>
                     <td className={`${TD} whitespace-nowrap`}>
                       <div className="flex gap-1">

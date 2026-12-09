@@ -14,6 +14,7 @@ import { filterJobRows, type JobRow } from '../_lib/jobList';
 import { planRepeatCharges } from '../_lib/repeatPricing';
 import type { LimousineFare } from '@/lib/limousinePricing';
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './JobListControls';
+import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
 
 export interface RepeatSourceJob {
   id: string; customer_name: string; customer_code: string; start_date: string; end_date: string; status: string; notes: string | null; created_at: string;
@@ -21,7 +22,6 @@ export interface RepeatSourceJob {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-const STATUS_TONE: Record<LimousineJobStatus, 'warning' | 'info' | 'success'> = { UNASSIGNED: 'warning', ASSIGNED: 'info', COMPLETED: 'success' };
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 const todayYmd = () => { const n = new Date(); return ymd(n.getFullYear(), n.getMonth(), n.getDate()); };
@@ -75,14 +75,14 @@ function MultiDateCalendar({ value, onChange, markDate }: { value: readonly stri
     if (cell && !cell.disabled && cell.dataset.date) apply(cell.dataset.date, drag.current);
   }
   return (
-    <div className="w-full rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-surface-raised)] p-3" role="group" aria-label="Repeat dates">
+    <div className="w-full rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-surface-raised)] p-3" role="group" aria-label="Repeat dates">
       <div className="mb-2 flex items-center justify-between">
         <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">‹</button>
         <p className="text-sm font-semibold" aria-live="polite">{MONTHS[view.month]} {view.year}</p>
         <button type="button" aria-label="Next month" onClick={() => shift(1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">›</button>
       </div>
       <div className="grid touch-none select-none grid-cols-7 gap-0.5 text-center" onPointerMove={dragMove}>
-        {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-[11px] font-semibold text-neutral-400">{d}</span>)}
+        {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-2xs font-semibold text-neutral-400">{d}</span>)}
         {monthCells(view.year, view.month).map((day, i) => {
           if (!day) return <span key={`pad-${i}`} />;
           const on = selected.has(day);
@@ -93,7 +93,7 @@ function MultiDateCalendar({ value, onChange, markDate }: { value: readonly stri
               onPointerEnter={() => { if (drag.current) apply(day, drag.current); }}
               // Pointer presses are handled above; a click with no pointer (detail 0) is the keyboard.
               onClick={(e) => { if (e.detail === 0) apply(day, on ? 'remove' : 'add'); }}
-              className={`interactive h-9 rounded-md text-sm disabled:cursor-not-allowed disabled:opacity-35 ${on ? 'bg-[var(--color-primary)] font-semibold text-[var(--color-charcoal)]' : 'hover:bg-[var(--color-muted-bg)]'} ${day === markDate ? 'ring-1 ring-inset ring-[var(--color-charcoal)]' : ''}`}>
+              className={`interactive h-9 rounded-md text-sm disabled:cursor-not-allowed disabled:opacity-35 ${on ? 'bg-[var(--color-primary)] font-semibold text-[var(--color-on-primary)]' : 'hover:bg-[var(--color-muted-bg)]'} ${day === markDate ? 'ring-1 ring-inset ring-ink' : ''}`}>
               {Number(day.slice(8))}
             </button>
           );
@@ -187,22 +187,21 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
         {shown.map((r) => {
           const item = byId.get(r.id)!;
           const s = statusOf(item);
-          const farmOut = s === 'ASSIGNED' && r.farmOut;
-          const fill = s === 'COMPLETED' ? 'limousine-status-completed' : s !== 'ASSIGNED' ? undefined : farmOut ? 'limousine-status-farm-out' : 'limousine-status-assigned';
+          const kind = jobStatusKind(s, Boolean(r.farmOut));
           const selected = r.id === sourceId;
           const open = expanded.has(r.id);
           const detailsId = `lj-repeat-details-${r.id}`;
           return (
-            <li key={r.id} className={`px-5 py-2.5 ${selected ? 'bg-[var(--color-limousine-gold-wash-strong)]' : ''}`}>
+            <li key={r.id} className={`px-5 py-2.5 ${selected ? 'bg-[var(--color-primary-100)]' : ''}`}>
               <div className="flex items-center gap-3">
-              <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-charcoal">{r.company}</span><span className="text-neutral-500"> · #{r.jobCode} · {formatJobDate(r.date)}{r.time ? ` · ${formatTimeRange(r.time, r.dropoffTime, { pickupDate: r.date, dropoffDate: r.dropoffDate })}` : ''}</span></p>
-              <StatusBadge status={farmOut ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} tone={STATUS_TONE[s]} size="sm" className={fill} />
-              <Button type="button" size="sm" variant="outline" aria-pressed={selected}
-                className={`limousine-repeat-button ${selected ? 'limousine-repeat-selected' : ''}`} aria-label={`Repeat job #${r.jobCode}`} onClick={() => pick(r.id)}>
+              <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-ink">{r.company}</span><span className="text-neutral-500"> · #{r.jobCode} · {formatJobDate(r.date)}{r.time ? ` · ${formatTimeRange(r.time, r.dropoffTime, { pickupDate: r.date, dropoffDate: r.dropoffDate })}` : ''}</span></p>
+              <StatusBadge status={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} tone={JOB_STATUS_TONE[kind]} size="sm" />
+              <Button type="button" size="sm" variant={selected ? 'primary' : 'outline'} aria-pressed={selected}
+                aria-label={`Repeat job #${r.jobCode}`} onClick={() => pick(r.id)}>
                 {selected ? 'Selected' : 'Repeat'}
               </Button>
               <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for #${r.jobCode}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(r.id)}
-                className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-charcoal hover:text-charcoal">
+                className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
                 <svg className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
               </button>
               </div>
@@ -220,8 +219,8 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
     <section className="card overflow-hidden p-0" aria-labelledby="repeat-jobs-heading">
       <div className="border-b border-[var(--color-warm-border)] px-5 py-4">
         <p className="label-th">Limousine</p>
-        <h2 id="repeat-jobs-heading" className="mt-1 text-lg font-semibold text-charcoal">Repeat Jobs</h2>
-        {message && <p role="status" className="mt-1 text-xs text-emerald-700">{message}</p>}
+        <h2 id="repeat-jobs-heading" className="mt-1 text-lg font-semibold text-ink">Repeat Jobs</h2>
+        {message && <p role="status" className="mt-1 text-xs text-[var(--status-success-fg)]">{message}</p>}
         <JobListControls idPrefix="lj-repeat" value={filters} onChange={setFilters} />
       </div>
       <div className="grid lg:grid-cols-3">
@@ -233,14 +232,14 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
               {dates.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Selected dates">
                   {dates.map((d) => (
-                    <li key={d} className="inline-flex items-center gap-1 rounded-full border border-[var(--color-warm-border)] bg-white py-0.5 pl-2.5 pr-1 text-xs font-semibold text-charcoal">
+                    <li key={d} className="inline-flex items-center gap-1 rounded-sm border border-[var(--color-warm-border)] bg-surface-raised py-0.5 pl-2.5 pr-1 text-xs font-semibold text-ink">
                       {formatJobDate(d)}
                       <button type="button" aria-label={`Remove ${formatJobDate(d)}`} onClick={() => setDates(dates.filter((x) => x !== d))} className="interactive inline-flex size-5 items-center justify-center rounded-full hover:bg-[var(--color-muted-bg)]">✕</button>
                     </li>
                   ))}
                 </ul>
               )}
-              {repeat.isError && <p role="alert" className="text-sm text-[var(--color-danger)]">{repeat.error.message}</p>}
+              {repeat.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{repeat.error.message}</p>}
               <div>
                 <Button type="button" disabled={!dates.length || repeat.isPending} loading={repeat.isPending} onClick={() => { setMessage(''); repeat.mutate(); }}>
                   {dates.length ? `Create ${dates.length} job${dates.length === 1 ? '' : 's'}` : 'Pick dates to repeat'}

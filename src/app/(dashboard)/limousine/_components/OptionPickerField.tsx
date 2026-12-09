@@ -69,7 +69,7 @@ export default function OptionPickerField({ kind, value, onChange, label, requir
     <div className="relative flex flex-col gap-1.5">
       <label htmlFor={inputId} className="label-th">
         {label ?? meta.field}
-        {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
+        {required && <span className="ml-1 text-[var(--status-danger-fg)]">*</span>}
       </label>
       <input
         id={inputId}
@@ -85,18 +85,18 @@ export default function OptionPickerField({ kind, value, onChange, label, requir
         onFocus={() => setOpen(true)}
         onBlur={settle}
         placeholder={`Pick or type a ${meta.noun}`}
-        className="dashboard-control h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+        className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
 
       {open && suggestions.length > 0 && (
-        <ul id={`${inputId}-options`} role="listbox" className="absolute left-0 right-0 top-[4.25rem] z-20 max-h-56 overflow-y-auto rounded-lg border border-[var(--color-warm-border)] bg-white shadow-lg">
+        <ul id={`${inputId}-options`} role="listbox" className="absolute left-0 right-0 top-[4.25rem] z-20 max-h-56 overflow-y-auto rounded-md border border-[var(--color-warm-border)] bg-surface-overlay shadow-[var(--shadow-overlay)]">
           {suggestions.map((o) => (
             <li key={o.id} role="option" aria-selected={exact?.id === o.id}>
               <button
                 type="button"
                 // mousedown, not click — fires before the input's blur closes the list.
                 onMouseDown={(e) => { e.preventDefault(); onChange(o.name); setOpen(false); setTouched(true); }}
-                className="interactive block w-full px-3 py-2 text-left text-sm text-charcoal hover:bg-amber-50"
+                className="interactive block w-full px-3 py-2 text-left text-sm text-ink hover:bg-[var(--color-muted-bg)]"
               >
                 {o.name}
               </button>
@@ -105,7 +105,7 @@ export default function OptionPickerField({ kind, value, onChange, label, requir
         </ul>
       )}
 
-      {list.isError && <p className="text-xs text-[var(--color-danger)]">{list.error.message}</p>}
+      {list.isError && <p className="text-xs text-[var(--status-danger-fg)]">{list.error.message}</p>}
       {exact && kind !== 'VEHICLE_TYPE' && (
         <div className="flex items-center justify-start text-xs">
           <HoldToConfirmButton
@@ -113,16 +113,14 @@ export default function OptionPickerField({ kind, value, onChange, label, requir
             loading={remove.isPending}
             durationMs={3000}
             label="Delete from list (hold 3s)"
-            className="!border-[var(--color-primary)] !bg-neutral-600 !text-white hover:!bg-neutral-700"
-            progressClassName="bg-[var(--color-primary)]"
           />
         </div>
       )}
-      {remove.isError && <p className="text-xs text-[var(--color-danger)]">{remove.error.message}</p>}
+      {remove.isError && <p className="text-xs text-[var(--status-danger-fg)]">{remove.error.message}</p>}
 
       {showAddPrompt && (
-        <div role="alertdialog" aria-labelledby={`${inputId}-new`} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-          <p id={`${inputId}-new`} className="text-sm font-semibold text-charcoal">New {meta.noun} detected.</p>
+        <div role="alertdialog" aria-labelledby={`${inputId}-new`} className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3">
+          <p id={`${inputId}-new`} className="text-sm font-semibold text-ink">New {meta.noun} detected.</p>
           <p className="mt-0.5 text-sm text-neutral-700">Add &ldquo;{text}&rdquo; to {meta.list}?</p>
           <div className="mt-2 flex gap-2">
             <Button type="button" size="sm" onClick={() => add.mutate()}>Yes</Button>
@@ -131,7 +129,7 @@ export default function OptionPickerField({ kind, value, onChange, label, requir
         </div>
       )}
       {add.isPending && <p className="text-xs text-neutral-500">Adding to {meta.list}…</p>}
-      {add.isError && <p className="text-xs text-[var(--color-danger)]">{add.error.message}</p>}
+      {add.isError && <p className="text-xs text-[var(--status-danger-fg)]">{add.error.message}</p>}
     </div>
   );
 }

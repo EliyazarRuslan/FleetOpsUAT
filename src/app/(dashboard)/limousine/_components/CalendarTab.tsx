@@ -13,6 +13,9 @@ import {
 } from '../_lib/jobCalendar';
 import { shiftYmd } from '@/lib/limousineRepeat';
 import { formatJobDate } from '@/lib/limousineTrip';
+import { TAB_ACTIVE, TAB_BASE, TAB_IDLE, TAB_TRACK } from '@/components/ui/tabs/tabStyles';
+import { cn } from '@/lib/utils';
+import { CHAUFFEUR_OPEN_CLASS, jobStatusClass, jobStatusKind } from '../_lib/statusStyle';
 
 type CalendarView = 'month' | 'week';
 
@@ -23,24 +26,18 @@ const MONTH_CELL_MAX = 32;
 const LANE_PX = 30;
 const HOUR_TICKS = Array.from({ length: 25 }, (_, h) => h);
 
-/** Fill: Completed light blue (Limousine and Chauffeur); otherwise Chauffeur purple, Limousine Unassigned gold / Assigned green (Farm-Out light green). */
+/** Fill: Completed neutral (Limousine and Chauffeur); otherwise Chauffeur violet, Limousine Unassigned warning / Assigned success (Farm-Out info). */
 function fillOf(job: CalendarJob): string {
-  // limousine-calendar-chip keeps the text black on these pale fills (the dark theme makes text white).
-  return `limousine-calendar-chip ${statusFillOf(job)}`;
-}
-function statusFillOf(job: CalendarJob): string {
-  if (job.status === 'COMPLETED') return 'bg-[var(--color-limousine-completed)]';
-  if (job.kind === 'chauffeur') return 'bg-[var(--color-limousine-chauffeur)]';
-  if (job.status === 'UNASSIGNED') return 'bg-[var(--color-limousine-unassigned)]';
-  return job.farmOut ? 'bg-[var(--color-limousine-farm-out)]' : 'bg-[var(--color-limousine-assigned)]';
+  if (job.kind === 'chauffeur' && job.status !== 'COMPLETED') return CHAUFFEUR_OPEN_CLASS;
+  return jobStatusClass(jobStatusKind(job.status, job.farmOut));
 }
 const STATUS_TEXT: Record<CalendarJob['status'], string> = { UNASSIGNED: 'Unassigned', ASSIGNED: 'Assigned', COMPLETED: 'Completed' };
 const LEGEND: { label: string; className: string }[] = [
-  { label: 'Unassigned', className: 'bg-[var(--color-limousine-unassigned)]' },
-  { label: 'Assigned', className: 'bg-[var(--color-limousine-assigned)]' },
-  { label: 'Farm-Out Assigned', className: 'bg-[var(--color-limousine-farm-out)]' },
-  { label: 'Completed', className: 'bg-[var(--color-limousine-completed)]' },
-  { label: 'Chauffeur job (not completed)', className: 'bg-[var(--color-limousine-chauffeur)]' },
+  { label: 'Unassigned', className: jobStatusClass('UNASSIGNED') },
+  { label: 'Assigned', className: jobStatusClass('ASSIGNED') },
+  { label: 'Farm-Out Assigned', className: jobStatusClass('FARM_OUT') },
+  { label: 'Completed', className: jobStatusClass('COMPLETED') },
+  { label: 'Chauffeur job (not completed)', className: CHAUFFEUR_OPEN_CLASS },
 ];
 
 const codeOf = (job: CalendarJob) => (job.jobCode ? `#${job.jobCode}` : 'No ID');
@@ -76,10 +73,10 @@ function calendarJobOfChauffeur(j: ChauffeurJob, account: CompanySearchAccount |
 
 function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-charcoal)] p-1">
+    <div role="radiogroup" aria-label={label} className={cn('inline-flex items-center gap-1', TAB_TRACK)}>
       {options.map((o) => (
         <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)}
-          className={`interactive rounded-xl px-4 py-2 text-sm font-semibold ${value === o.id ? 'limousine-selected-tab bg-white text-[var(--color-charcoal)]' : 'text-neutral-300 hover:bg-charcoal-light hover:text-white'}`}>
+          className={cn(TAB_BASE, value === o.id ? TAB_ACTIVE : TAB_IDLE)}>
           {o.label}
         </button>
       ))}
@@ -108,7 +105,7 @@ interface Props {
 }
 
 /** Click / Enter on a job opens it in Edit Details. */
-const CHIP_BUTTON = 'interactive w-full cursor-pointer text-inherit hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-charcoal)] disabled:cursor-default disabled:hover:brightness-100';
+const CHIP_BUTTON = 'interactive w-full cursor-pointer text-inherit hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink disabled:cursor-default disabled:hover:brightness-100';
 
 /** Calendar — every Limousine and Chauffeur job by month (Job IDs) or by week (timings on a to-scale day timeline). */
 export default function CalendarTab({ limousineJobs, loading, error, accounts, onOpenLimousine, onOpenChauffeur }: Props) {
@@ -152,7 +149,7 @@ export default function CalendarTab({ limousineJobs, loading, error, accounts, o
   const isLoading = loading || chauffeurQuery.isLoading;
 
   return (
-    <section role="tabpanel" className="space-y-4 p-4" aria-label="Job calendar">
+    <section role="tabpanel" className="space-y-4" aria-label="Job calendar">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label="Calendar view" options={VIEWS} value={view} onChange={setView} />
@@ -167,7 +164,7 @@ export default function CalendarTab({ limousineJobs, loading, error, accounts, o
       <div className="card overflow-hidden p-0">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--color-warm-border)] px-5 py-4">
           <div className="flex flex-wrap items-end gap-4">
-            <h2 aria-live="polite" className="text-lg font-semibold text-charcoal">{title}</h2>
+            <h2 aria-live="polite" className="text-lg font-semibold text-ink">{title}</h2>
             <CompanySearchField id="lj-calendar-company" label="Company" accounts={accounts} value={{ text: filters.companyText, account: accounts.find((a) => a.id === filters.accountId) ?? null }}
               onChange={(v) => setFilters((f) => ({ ...f, companyText: v.text, accountId: v.account?.id ?? null }))} />
             <Select id="lj-calendar-driver" className="w-52" label="Driver" options={driverOptions} value={filters.driver} onChange={(e) => setFilters((f) => ({ ...f, driver: e.target.value }))} />
@@ -176,7 +173,7 @@ export default function CalendarTab({ limousineJobs, loading, error, accounts, o
               onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as CalendarFilters['status'] }))} />
           </div>
           <ul aria-label="Status colours" className="flex flex-wrap gap-3 text-xs text-neutral-600">
-            {LEGEND.map((l) => <li key={l.label} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-3 rounded-sm ${l.className}`} />{l.label}</li>)}
+            {LEGEND.map((l) => <li key={l.label} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-3 rounded-sm border border-[var(--color-warm-border)] ${l.className}`} />{l.label}</li>)}
           </ul>
         </div>
         {isLoading ? <p className="px-5 py-8 text-sm text-neutral-500">Loading jobs...</p>
@@ -205,18 +202,18 @@ function MonthGrid({ days, month, today, jobs, onOpenWeek, onOpenJob }: { days: 
           return (
             <div key={ymd} role="gridcell" aria-current={isToday ? 'date' : undefined} data-today={isToday || undefined}
               aria-label={`${dayLabel(ymd, { weekday: 'long', day: 'numeric', month: 'long' })}: ${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}`}
-              className={`flex min-h-56 flex-col gap-1 border-b border-[var(--color-warm-border)] p-1.5 ${i % 7 ? 'border-l' : ''} ${inMonth ? 'bg-white' : 'bg-[var(--color-cream)]'} ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
+              className={`flex min-h-56 flex-col gap-1 border-b border-[var(--color-warm-border)] p-1.5 ${i % 7 ? 'border-l' : ''} ${inMonth ? 'bg-surface-raised' : 'bg-[var(--color-cream)]'} ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="flex items-center justify-between">
                 <button type="button" onClick={() => onOpenWeek(ymd)} title="Open this week"
-                  className={`interactive inline-flex size-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? 'bg-[var(--color-charcoal)] text-white' : inMonth ? 'text-charcoal hover:bg-neutral-100' : 'text-neutral-400 hover:bg-neutral-100'}`}>
+                  className={`interactive inline-flex size-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? 'bg-inverse text-on-inverse' : inMonth ? 'text-ink hover:bg-neutral-100' : 'text-neutral-400 hover:bg-neutral-100'}`}>
                   {Number(ymd.slice(8))}
                 </button>
-                {dayJobs.length > 0 && <span className="text-[11px] font-medium text-neutral-500">{dayJobs.length}</span>}
+                {dayJobs.length > 0 && <span className="text-2xs font-medium text-neutral-500">{dayJobs.length}</span>}
               </div>
               {/* Four Job IDs a row, each a quarter of the day's width. */}
               <ul className="grid grid-cols-4 gap-0.5">
                 {shown.map((job) => (
-                  <li key={job.id} className={`overflow-hidden truncate rounded-sm px-0.5 py-px text-center font-mono text-xs font-bold leading-5 text-[var(--color-charcoal)] ${fillOf(job)} ${inMonth ? '' : 'opacity-60'}`}>
+                  <li key={job.id} className={`overflow-hidden truncate rounded-sm px-0.5 py-px text-center font-mono text-xs font-bold leading-5 ${fillOf(job)} ${inMonth ? '' : 'opacity-60'}`}>
                     <button type="button" title={`${jobSummary(job)}${job.editable ? ' — click to edit' : ''}`} aria-label={`${job.editable ? 'Edit ' : ''}${jobSummary(job)}`} disabled={!job.editable}
                       onClick={() => onOpenJob(job)} className={`${CHIP_BUTTON} block truncate px-0.5 py-px`}>
                       {job.jobCode ?? '—'}
@@ -225,7 +222,7 @@ function MonthGrid({ days, month, today, jobs, onOpenWeek, onOpenJob }: { days: 
                 ))}
               </ul>
               {dayJobs.length > MONTH_CELL_MAX && (
-                <button type="button" onClick={() => onOpenWeek(ymd)} className="interactive self-start rounded px-1 text-[11px] font-semibold text-neutral-600 hover:text-charcoal">
+                <button type="button" onClick={() => onOpenWeek(ymd)} className="interactive self-start rounded-md px-1 text-2xs font-semibold text-neutral-600 hover:text-ink">
                   +{dayJobs.length - MONTH_CELL_MAX} more
                 </button>
               )}
@@ -249,7 +246,7 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
           <div className="label-th px-3 py-2">Day</div>
           <div className="relative h-8" aria-hidden="true">
             {HOUR_TICKS.filter((h) => h % 2 === 0).map((h) => (
-              <span key={h} className="absolute top-2 -translate-x-1/2 text-[11px] tabular-nums text-neutral-500 first:translate-x-0 last:-translate-x-full" style={{ left: pct(h * 60) }}>
+              <span key={h} className="absolute top-2 -translate-x-1/2 text-2xs tabular-nums text-neutral-500 first:translate-x-0 last:-translate-x-full" style={{ left: pct(h * 60) }}>
                 {String(h).padStart(2, '0')}:00
               </span>
             ))}
@@ -263,9 +260,9 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
           const isToday = ymd === today;
           return (
             <div key={ymd} aria-current={isToday ? 'date' : undefined} data-today={isToday || undefined}
-              className={`grid grid-cols-[8.5rem_minmax(0,1fr)] border-b border-[var(--color-warm-border)] bg-white last:border-b-0 ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
+              className={`grid grid-cols-[8.5rem_minmax(0,1fr)] border-b border-[var(--color-warm-border)] bg-surface-raised last:border-b-0 ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="px-3 py-2">
-                <p className={`text-sm font-semibold ${isToday ? 'text-[var(--color-charcoal)]' : 'text-charcoal'}`}>{dayLabel(ymd, { weekday: 'short' })} {formatJobDate(ymd)}{isToday && <span className="ml-1.5 rounded bg-[var(--color-charcoal)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[var(--tracking-label)] text-white">Today</span>}</p>
+                <p className="text-sm font-semibold text-ink">{dayLabel(ymd, { weekday: 'short' })} {formatJobDate(ymd)}{isToday && <span className="ml-1.5 rounded-sm bg-inverse px-1.5 py-0.5 text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-on-inverse">Today</span>}</p>
                 <p className="text-xs text-neutral-500">{dayJobs.length ? `${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}` : 'No jobs'}</p>
               </div>
               <div className="border-l border-[var(--color-warm-border)] py-1.5">
@@ -276,8 +273,8 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
                   {isToday && <span aria-hidden="true" title={`Now ${formatMinutes(nowMinute)}`} className="absolute inset-y-0 z-10 w-0.5 bg-[var(--color-danger)]" style={{ left: pct(nowMinute) }} />}
                   {lanes.flat().map(({ segment: s, lane }) => (
                     <div key={s.job.id} role="listitem"
-                      className={`absolute overflow-hidden text-[13px] font-bold text-[var(--color-charcoal)] ${fillOf(s.job)} ${s.continuesBefore ? 'rounded-l-none' : 'rounded-l'} ${s.continuesAfter ? 'rounded-r-none' : 'rounded-r'} ${s.openEnded ? 'border border-dashed border-[var(--color-charcoal)]/50' : ''}`}
-                      style={{ left: pct(s.start), width: pct(s.end - s.start), minWidth: 4, top: lane * LANE_PX + 2, height: LANE_PX - 4 }}>
+                      className={`absolute min-w-1 overflow-hidden text-sm font-bold ${fillOf(s.job)} ${s.continuesBefore ? 'rounded-l-none' : 'rounded-l-sm'} ${s.continuesAfter ? 'rounded-r-none' : 'rounded-r-sm'} ${s.openEnded ? 'border border-dashed border-current' : ''}`}
+                      style={{ left: pct(s.start), width: pct(s.end - s.start), top: lane * LANE_PX + 2, height: LANE_PX - 4 }}>
                       <button type="button" title={jobSummary(s.job) + (s.openEnded ? ' (no end time — shown as 1 hour)' : '') + (s.job.editable ? ' — click to edit' : '')} aria-label={`${s.job.editable ? 'Edit ' : ''}${jobSummary(s.job)}`} disabled={!s.job.editable}
                         onClick={() => onOpenJob(s.job)} className={`${CHIP_BUTTON} flex h-full items-center whitespace-nowrap px-1.5 text-left`}>
                         {s.continuesBefore && <span aria-hidden="true" className="mr-0.5">‹</span>}
@@ -291,9 +288,9 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
                 </div>
                 {untimed.length > 0 && (
                   <ul className="mt-1 flex flex-wrap items-center gap-1 px-1" aria-label="Jobs without a time">
-                    <li className="text-[11px] text-neutral-500">Time not set:</li>
+                    <li className="text-2xs text-neutral-500">Time not set:</li>
                     {untimed.map((j) => (
-                      <li key={j.id} className={`overflow-hidden rounded font-mono text-[13px] font-bold text-[var(--color-charcoal)] ${fillOf(j)}`}>
+                      <li key={j.id} className={`overflow-hidden rounded-sm font-mono text-sm font-bold ${fillOf(j)}`}>
                         <button type="button" title={jobSummary(j)} aria-label={`${j.editable ? 'Edit ' : ''}${jobSummary(j)}`} disabled={!j.editable} onClick={() => onOpenJob(j)} className={`${CHIP_BUTTON} block px-1.5 py-0.5`}>{codeOf(j)}</button>
                       </li>
                     ))}

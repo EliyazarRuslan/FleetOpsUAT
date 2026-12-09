@@ -80,8 +80,8 @@ export default function HoldToConfirmButton({
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-75 ease-linear ${progressClassName}`}
-        style={{ width: `${progress}%` }}
+        className={`pointer-events-none absolute inset-0 origin-left transition-transform duration-75 ease-linear ${progressClassName}`}
+        style={{ transform: `scaleX(${progress / 100})` }}
       />
       <span className="relative z-10">{label}</span>
     </Button>

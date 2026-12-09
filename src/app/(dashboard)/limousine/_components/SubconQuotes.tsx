@@ -5,6 +5,7 @@ import { formatMarginPercent } from '@/lib/limousineCostComparison';
 import type { FareResult } from '@/lib/limousineRates';
 import type { LimousineSubcon } from '@/lib/limousineSubconRates';
 import type { SubconQuote } from './useNewJobCosts';
+import { SUBCON_COST_TEXT, jobStatusClass, marginTextClass } from '../_lib/statusStyle';
 
 /** Farm-Out: what Goldbell charges the customer, what each subcon would charge us
  *  for the same job, and the margin — pick a subcon from here. Highest margin first. */
@@ -25,15 +26,15 @@ export default function SubconQuotes({ charges, quotes, selectedId, onSelect, em
   return (
     <section aria-labelledby="lj-subcon-quotes-heading" className="grid gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 id="lj-subcon-quotes-heading" className="text-xs font-semibold text-charcoal">Compare subcons</h4>
+        <h4 id="lj-subcon-quotes-heading" className="text-xs font-semibold text-ink">Compare subcons</h4>
         <p className="text-xs text-neutral-700">
           Goldbell charge{' '}
-          <span className="font-semibold tabular-nums text-charcoal">
+          <span className="font-semibold tabular-nums text-ink">
             {chargeCents !== null ? formatSgd(chargeCents) : charges && !charges.ok ? '—' : '...'}
           </span>
         </p>
       </div>
-      {charges && !charges.ok && <p className="text-xs text-[var(--color-warning)]">{charges.error}</p>}
+      {charges && !charges.ok && <p className="text-xs text-[var(--status-warning-fg)]">{charges.error}</p>}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[28rem] border-collapse text-xs">
           <thead>
@@ -50,21 +51,21 @@ export default function SubconQuotes({ charges, quotes, selectedId, onSelect, em
               const margin = marginOf(quote);
               const selected = quote.subcon.id === selectedId;
               return (
-                <tr key={quote.subcon.id} className={`border-b border-[var(--color-warm-border)] ${selected ? 'bg-[var(--color-limousine-gold-wash-strong)]' : ''}`}>
-                  <th scope="row" className="py-1.5 pr-2 text-left font-semibold text-charcoal">
+                <tr key={quote.subcon.id} className={`border-b border-[var(--color-warm-border)] ${selected ? 'bg-[var(--color-primary-100)]' : ''}`}>
+                  <th scope="row" className="py-1.5 pr-2 text-left font-semibold text-ink">
                     {quote.subcon.name}
                   </th>
                   {quote.cost === null ? (
                     <td colSpan={3} className="py-1.5 pr-2 text-right text-neutral-500">Pricing...</td>
                   ) : !quote.cost.ok ? (
-                    <td colSpan={3} className="py-1.5 pr-2 text-right text-[var(--color-warning)]">{quote.cost.error}</td>
+                    <td colSpan={3} className="py-1.5 pr-2 text-right text-[var(--status-warning-fg)]">{quote.cost.error}</td>
                   ) : (
                     <>
-                      <td className="limousine-subcon-cost py-1.5 pr-2 text-right tabular-nums">{formatSgd(quote.cost.totalCents)}</td>
-                      <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${margin !== null && margin < 0 ? 'limousine-margin-negative' : 'limousine-margin'}`}>
+                      <td className={`py-1.5 pr-2 text-right tabular-nums ${SUBCON_COST_TEXT}`}>{formatSgd(quote.cost.totalCents)}</td>
+                      <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${marginTextClass(margin)}`}>
                         {margin === null ? '—' : formatSgd(margin)}
                       </td>
-                      <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${margin !== null && margin < 0 ? 'limousine-margin-negative' : 'limousine-margin'}`}>
+                      <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${marginTextClass(margin)}`}>
                         {margin === null || chargeCents === null ? '—' : formatMarginPercent(margin, chargeCents)}
                       </td>
                     </>
@@ -73,7 +74,7 @@ export default function SubconQuotes({ charges, quotes, selectedId, onSelect, em
                     <button type="button" aria-pressed={selected} disabled={selected}
                       onClick={() => onSelect(quote.subcon)}
                       aria-label={selected ? `${quote.subcon.name} selected` : `Select ${quote.subcon.name}`}
-                      className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${selected ? 'limousine-status-farm-out' : 'border border-[var(--color-warm-border)] hover:bg-neutral-100'}`}>
+                      className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${selected ? `border border-[var(--status-info-border)] ${jobStatusClass('FARM_OUT')}` : 'border border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]'}`}>
                       {selected ? 'Selected' : 'Select'}
                     </button>
                   </td>

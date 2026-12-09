@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { POPOVER_DIVIDER, POPOVER_HEAD, POPOVER_PANEL, popoverOptionClass } from './popoverStyles';
 
 export interface CompanySearchAccount { id: string; accountCode: string; companyName: string }
 export interface CompanySearchValue { text: string; account: CompanySearchAccount | null }
@@ -78,19 +79,19 @@ export default function CompanySearchField({ id, label, accounts, value, onChang
             else if (e.key === 'Enter' && active >= 0 && suggestions[active]) { e.preventDefault(); choose(suggestions[active]); }
             else if (e.key === 'Escape') setOpen(false);
           }}
-          className="dashboard-control h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+          className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
         />
       </div>
       {showList && (suggestions.length === 0
-        ? <p className="text-xs text-[var(--color-warning)]">No matching accounts.</p>
+        ? <p className="text-xs text-[var(--status-warning-fg)]">No matching accounts.</p>
         : position && createPortal(
-          <div className="max-h-64 overflow-auto rounded-lg border border-[var(--color-primary)] bg-neutral-700 text-white shadow-lg"
-            style={{ position: 'fixed', left: position.left, top: position.top, width: position.width, zIndex: 1000 }}>
-            <table className="w-full table-fixed border-collapse border-y border-[var(--color-primary)] text-sm">
-              <thead className="sticky top-0 border-b border-[var(--color-primary)] bg-neutral-800 text-left text-white">
+          <div className={`fixed z-[1000] max-h-64 ${POPOVER_PANEL}`}
+            style={{ left: position.left, top: position.top, width: position.width }}>
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead className={POPOVER_HEAD}>
                 <tr>
-                  <th scope="col" className="w-2/5 px-3 py-2 label-th !text-2xs !text-white">Company Account Code</th>
-                  <th scope="col" className="w-3/5 px-3 py-2 label-th !text-2xs !text-white">Company Name</th>
+                  <th scope="col" className="w-2/5 px-3 py-2 label-th">Company Account Code</th>
+                  <th scope="col" className="w-3/5 px-3 py-2 label-th">Company Name</th>
                 </tr>
               </thead>
               <tbody id={listId} role="listbox" aria-label={`${label} suggestions`}>
@@ -98,9 +99,9 @@ export default function CompanySearchField({ id, label, accounts, value, onChang
                   <tr key={a.id} id={`${listId}-${a.id}`} role="option" aria-selected={i === active}
                     onMouseDown={(e) => { e.preventDefault(); choose(a); }}
                     onMouseEnter={() => setActive(i)}
-                    className={`interactive cursor-pointer border-t border-[var(--color-primary)] text-white ${i === active ? 'bg-neutral-600' : 'hover:bg-neutral-600'}`}>
-                    <td className="break-words px-3 py-2 !text-xs">{a.accountCode || '—'}</td>
-                    <td className="break-words px-3 py-2 !text-xs">{a.companyName || 'Unnamed company'}</td>
+                    className={`interactive cursor-pointer ${POPOVER_DIVIDER} ${popoverOptionClass(i === active)}`}>
+                    <td className="break-words px-3 py-2 text-xs">{a.accountCode || '—'}</td>
+                    <td className="break-words px-3 py-2 text-xs">{a.companyName || 'Unnamed company'}</td>
                   </tr>
                 ))}
               </tbody>

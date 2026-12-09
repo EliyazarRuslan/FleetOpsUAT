@@ -94,39 +94,38 @@ export default function MasterRateDocuments({ accountId, periodId }: { accountId
   const rows = documents.data?.data ?? [];
 
   return (
-    <section aria-labelledby={headingId} className="max-w-xl overflow-hidden rounded-lg border border-dashed border-white/40 bg-[var(--color-charcoal)] text-white">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-white/25 px-3 py-2">
-        <h4 id={headingId} className="text-sm font-semibold text-white">Contract documents</h4>
+    <section aria-labelledby={headingId} className="max-w-xl overflow-hidden rounded-lg border border-dashed border-[var(--color-control-border)] bg-surface-raised text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[var(--color-warm-border)] px-3 py-2">
+        <h4 id={headingId} className="text-sm font-semibold text-ink">Contract documents</h4>
         <input ref={inputRef} type="file" multiple accept={MASTER_RATE_DOCUMENT_ACCEPT} className="sr-only" tabIndex={-1}
           aria-hidden="true" onChange={(event) => onPick(event.target.files)} />
         <Button type="button" size="sm" variant="outline" disabled={upload.isPending}
-          className="border-white/40 bg-[var(--color-charcoal)] text-white hover:bg-white/10 hover:text-white"
           onClick={() => inputRef.current?.click()}>
           {upload.isPending ? 'Uploading...' : 'Attach file'}
         </Button>
       </div>
-      {documents.isLoading ? <p className="px-3 py-2 text-sm text-white/70">Loading documents...</p>
-        : documents.isError ? <p role="alert" className="px-3 py-2 text-sm text-[var(--color-danger)]">{documents.error.message}</p>
-        : rows.length === 0 ? <p className="px-3 py-2 text-sm text-white/70">No files attached to this period. PDF, image, Word or Excel, up to 15MB.</p>
+      {documents.isLoading ? <p className="px-3 py-2 text-sm text-neutral-500">Loading documents...</p>
+        : documents.isError ? <p role="alert" className="px-3 py-2 text-sm text-[var(--status-danger-fg)]">{documents.error.message}</p>
+        : rows.length === 0 ? <p className="px-3 py-2 text-sm text-neutral-500">No files attached to this period. PDF, image, Word or Excel, up to 15MB.</p>
         : (
-          <ul className="divide-y divide-white/10">
+          <ul className="divide-y divide-[var(--color-warm-border)]">
             {rows.map((document) => (
               <li key={document.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <a href={document.url} target="_blank" rel="noopener noreferrer"
-                  className="min-w-0 truncate font-medium text-[var(--color-primary)] underline-offset-2 hover:underline focus-visible:underline">
+                  className="min-w-0 truncate font-medium text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:underline">
                   {document.originalName}
                 </a>
-                <span className="flex items-center gap-3 text-xs text-white/70">
+                <span className="flex items-center gap-3 text-xs text-neutral-500">
                   <span className="tabular-nums">{formatSize(document.sizeBytes)}</span>
                   <span>{formatDate(document.createdAt)}</span>
-                  <Button type="button" size="sm" variant="ghost" className="text-white hover:bg-white/10 hover:text-white"
+                  <Button type="button" size="sm" variant="ghost"
                     aria-label={`Remove ${document.originalName}`} onClick={() => setRemoving(document)}>Remove</Button>
                 </span>
               </li>
             ))}
           </ul>
         )}
-      {error && <p role="alert" className="border-t border-white/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
+      {error && <p role="alert" className="border-t border-[var(--color-warm-border)] px-3 py-2 text-sm text-[var(--status-danger-fg)]">{error}</p>}
       <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)}
         loading={remove.isPending} variant="danger" title={`Remove ${removing?.originalName ?? 'document'}?`}
         description="The file is detached from this Master contract period." confirmLabel="Remove" />

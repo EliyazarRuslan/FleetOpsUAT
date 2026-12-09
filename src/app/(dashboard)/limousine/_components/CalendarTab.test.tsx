@@ -48,7 +48,7 @@ describe('CalendarTab', () => {
     renderTab([limo({}), limo({ id: 'l2', jobCode: '7P0AAI', startDate: '2026-11-03', endDate: '2026-11-03' })]);
     expect(screen.getByRole('heading', { name: 'November 2026' })).toBeTruthy();
     const day = await screen.findByRole('gridcell', { name: /Wednesday, 25 November: 2 jobs/ });
-    expect(within(day).getByText('CH0001').closest('li')!.className).toContain('bg-[var(--color-limousine-chauffeur)]');
+    expect(within(day).getByText('CH0001').closest('li')!.className).toContain('bg-[var(--status-violet-bg)]');
     expect(within(day).getByText('7P0AAH').closest('li')!.className).not.toContain('chauffeur');
     expect(within(day).getByText('7P0AAH')).toBeTruthy();
     expect(within(screen.getByRole('gridcell', { name: /3 November: 1 job$/ })).getByText('7P0AAI')).toBeTruthy();
@@ -156,12 +156,12 @@ describe('CalendarTab', () => {
     expect(screen.queryByText('CH0001')).toBeNull();
   });
 
-  it('Completed is light blue for Limousine and Chauffeur jobs alike', async () => {
+  it('Completed is neutral for Limousine and Chauffeur jobs alike', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true, data: [{ ...chauffeur, status: 'COMPLETED' }] }), { status: 200 })));
     renderTab([limo({ status: 'COMPLETED' })]);
     const day = await screen.findByRole('gridcell', { name: /Wednesday, 25 November/ });
     for (const code of ['7P0AAH', 'CH0001']) {
-      expect(within(day).getByText(code).closest('li')!.className).toContain('bg-[var(--color-limousine-completed)]');
+      expect(within(day).getByText(code).closest('li')!.className).toContain('bg-[var(--status-neutral-bg)]');
     }
   });
 
