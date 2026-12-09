@@ -9,7 +9,8 @@ import { IN_HOUSE_CAR_VEHICLE_TYPES } from '@/app/(dashboard)/limousine/_lib/new
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM');
 
-const sgToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const SG_YMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' });
+const sgToday = () => SG_YMD.format(new Date());
 
 /** Optional source: an empty list when its table is not set up on this server. */
 async function optional<T>(query: Promise<{ recordset: T[] }>, label: string): Promise<T[]> {

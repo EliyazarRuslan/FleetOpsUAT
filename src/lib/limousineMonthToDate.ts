@@ -202,7 +202,8 @@ export function buildMonthToDate(input: MtdInput): MonthToDate {
     const plate = plateKey(name);
     if (plate && !carNames.has(plate)) carNames.set(plate, cleanName(name));
   }
-  const workingSet = new Set(to ? eachDay(from, to).filter((d) => isWeekday(d) && !input.holidays.includes(d)) : []);
+  const holidaySet = new Set(input.holidays);
+  const workingSet = new Set(to ? eachDay(from, to).filter((d) => isWeekday(d) && !holidaySet.has(d)) : []);
   const carTypes = Object.fromEntries(Object.entries(input.carTypes ?? {}).map(([p, t]) => [plateKey(p), t]));
   const cars = [...carNames.entries()].map(([plate, name]) => {
     const days = carDayHours.get(plate) ?? new Map<string, number>();

@@ -4,7 +4,8 @@ import { getReadPool, sql } from '@/lib/db';
 import { CONTRACT_NOTICE_DAYS, contractDaysLeft, type EndingContract } from '@/lib/limousineContractNotice';
 import { isMissingTable } from '@/server/limousineOptions';
 
-const sgToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const SG_YMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' });
+const sgToday = () => SG_YMD.format(new Date());
 
 type Row = { period_id: string; account_id: string; account_code: string | null; company_name: string | null; first_name: string | null; last_name: string | null; effective_from: string; effective_to: string };
 

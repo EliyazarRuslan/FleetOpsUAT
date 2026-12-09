@@ -215,8 +215,10 @@ export const JOB_CODE_RE = /^L?(?:[0-9A-V]{6}|\d{8,9})$/;
 const JOB_ID_RADIX_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
 
 /** "260930" — the job ID date part (Limousine and Chauffeur) for `now`, on the Singapore calendar. */
+const SG_YYMMDD = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: '2-digit', month: '2-digit', day: '2-digit' });
+
 export function limousineJobIdDatePrefix(now: Date): string {
- const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: '2-digit', month: '2-digit', day: '2-digit' }).formatToParts(now);
+ const parts = SG_YYMMDD.formatToParts(now);
  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
  return `${part('year')}${part('month')}${part('day')}`;
 }

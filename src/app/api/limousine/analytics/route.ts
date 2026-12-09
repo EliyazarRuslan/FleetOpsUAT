@@ -10,6 +10,8 @@ import type { ChauffeurJob } from '@/lib/chauffeurJobs';
 
 type ChauffeurAnalyticsRow = Pick<ChauffeurJob, 'jobDate' | 'startTime' | 'endTime' | 'driverName' | 'status'>;
 
+const MONTH_LONG = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' });
+
 const exportSchema = z.object({
   year: z.number().int().min(2000).max(9999),
   report: z.enum(['drivers', 'cars']),
@@ -49,15 +51,16 @@ function exportSheet(
     : data.drivers.filter((row) => row.source === options.driverView);
   const months = Array.from(new Set(options.months)).sort((a, b) => a - b);
   const names = new Set(options.names);
+  const monthSet = new Set(months);
   const grouped = new Map<string, Map<number, number>>();
   for (const row of source) {
     const month = Number(row.month.slice(5, 7));
-    if (!row.month.startsWith(`${options.year}-`) || !months.includes(month) || !names.has(row.name)) continue;
+    if (!row.month.startsWith(`${options.year}-`) || !monthSet.has(month) || !names.has(row.name)) continue;
     const current = grouped.get(row.name) ?? new Map<number, number>();
     current.set(month, (current.get(month) ?? 0) + row.hours);
     grouped.set(row.name, current);
   }
-  const monthLabels = months.map((month) => new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2020, month - 1, 1))));
+  const monthLabels = months.map((month) => MONTH_LONG.format(new Date(Date.UTC(2020, month - 1, 1))));
   const header = [options.report === 'cars' ? 'Car' : 'Driver', ...monthLabels, 'Total'];
   const body = Array.from(grouped.entries())
     .sort(([a], [b]) => a.localeCompare(b, 'en', { sensitivity: 'base' }))

@@ -29,7 +29,10 @@ const bodySchema = z.object({
   // Re-priced charges for copies that fall in a different Master contract period
   // (the Repeat tab prices them); other copies take the source's charges exactly.
   charges: z.record(dateSchema, z.array(chargeLineSchema).max(MAX_CHARGE_LINES, `At most ${MAX_CHARGE_LINES} charge lines`)).optional(),
-}).refine((b) => Object.keys(b.charges ?? {}).every((d) => b.dates.includes(d)), { message: 'Re-priced charges must be for a picked date' });
+}).refine((b) => {
+  const picked = new Set(b.dates);
+  return Object.keys(b.charges ?? {}).every((d) => picked.has(d));
+}, { message: 'Re-priced charges must be for a picked date' });
 
 interface SourceRow {
   assetnum: string; customer_name: string; customer_code: string; start_date: string; end_date: string;
