@@ -9,8 +9,8 @@ import PublicHolidaysPanel from './_components/PublicHolidaysPanel';
 export default function PublicHolidaysPage() {
   const permissions = useModulePermissions(PUBLIC_HOLIDAYS_MODULE);
   return (
-    <div className="readable-scope space-y-5 animate-fade-in">
-      <PageHeader eyebrow="Admin" title="Public Holidays" description="The company-wide public holiday calendar that the rest of FleetOps refers to." />
+    <div className="space-y-5 animate-fade-in">
+      <PageHeader title="Public Holidays" description="The company-wide public holiday calendar that the rest of FleetOps refers to." />
       <PublicHolidaysPanel canEdit={permissions.canDo('edit')} />
     </div>
   );
