@@ -24,7 +24,8 @@ type GetJson = (url: string) => Promise<{ ok: boolean; status: number; body: { s
 
 const defaultGetJson: GetJson = async (url) => {
   const res = await fetch(url);
-  return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
+  if (!res.ok) return { ok: false, status: res.status, body: await res.json().catch(() => ({})) };
+  return { ok: true, status: res.status, body: await res.json().catch(() => ({})) };
 };
 
 async function load<T>(getJson: GetJson, url: string, what: string): Promise<T> {
@@ -64,14 +65,16 @@ export async function planRepeatCharges(input: {
     isMalaysiaDisposal(fare) ? load<{ malaysia: MalaysiaRates }>(getJson, '/api/limousine/general-rates', 'general rates') : null,
     hasAdditionalItems(fare) ? load<AdditionalCharge[]>(getJson, '/api/limousine/additional-charges', 'additional charges') : null,
   ]);
-  const masterById = new Map<string, AccountMasterRatePeriod | null>();
+  // One independent read per distinct period (keyed by its first moved date), fetched together.
+  const firstDateByPeriod = new Map<string, string>();
   for (const date of moved) {
     const period = masterPeriodOn(periods, date);
-    if (period && !masterById.has(period.id)) {
-      masterById.set(period.id, await load<AccountMasterRatePeriod | null>(getJson,
-        `/api/limousine/accounts/${encodeURIComponent(accountId)}/master-rates?date=${date}`, 'Master contract rates'));
-    }
+    if (period && !firstDateByPeriod.has(period.id)) firstDateByPeriod.set(period.id, date);
   }
+  const masterById = new Map<string, AccountMasterRatePeriod | null>(await Promise.all(
+    [...firstDateByPeriod].map(async ([periodId, date]) => [periodId, await load<AccountMasterRatePeriod | null>(getJson,
+      `/api/limousine/accounts/${encodeURIComponent(accountId)}/master-rates?date=${date}`, 'Master contract rates')] as const),
+  ));
 
   for (const date of moved) {
     const period = masterPeriodOn(periods, date);
