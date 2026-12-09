@@ -5,36 +5,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { formatJobDateOfInstant } from '@/lib/limousineTrip';
+import { MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRateDocument } from '@/lib/limousineAccountRates';
 import {
-  MASTER_RATE_DOCUMENT_ACCEPT,
-  MASTER_RATE_DOCUMENT_MAX_BYTES,
-  MASTER_RATE_DOCUMENT_TYPES,
-  type AccountMasterRateDocument,
-} from '@/lib/limousineAccountRates';
+  documentRequest, inSequence, masterRateDocumentError, masterRateDocumentsUrl as documentsUrl, uploadMasterRateDocument,
+} from '../_lib/documents';
 
 interface DocumentListResponse { success: boolean; data: AccountMasterRateDocument[] }
 
-const documentsUrl = (accountId: string, periodId: string) =>
-  `/api/limousine/accounts/${encodeURIComponent(accountId)}/master-rates/${encodeURIComponent(periodId)}/documents`;
-
-export const masterRateDocumentsKey = (accountId: string, periodId: string) =>
+const masterRateDocumentsKey = (accountId: string, periodId: string) =>
   ['limousine-account-master-rate-documents', accountId, periodId] as const;
-
-/** Client-side check mirroring the server's, so a bad pick fails before upload. */
-export function masterRateDocumentError(file: File): string | null {
-  if (!MASTER_RATE_DOCUMENT_TYPES[file.type]) return `${file.name}: use PDF, image, Word or Excel.`;
-  if (file.size === 0) return `${file.name}: file is empty.`;
-  if (file.size > MASTER_RATE_DOCUMENT_MAX_BYTES) return `${file.name}: larger than 15MB.`;
-  return null;
-}
-
-export async function uploadMasterRateDocument(accountId: string, periodId: string, file: File) {
-  const body = new FormData();
-  body.append('file', file);
-  const response = await fetch(documentsUrl(accountId, periodId), { method: 'POST', body });
-  const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
-  if (!response.ok || result.success !== true) throw new Error(result.error ?? `Could not upload ${file.name}`);
-}
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -55,26 +34,17 @@ export default function MasterRateDocuments({ accountId, periodId }: { accountId
 
   const documents = useQuery<DocumentListResponse>({
     queryKey,
-    queryFn: async () => {
-      const response = await fetch(documentsUrl(accountId, periodId));
-      const result = await response.json().catch(() => ({})) as DocumentListResponse & { error?: string };
-      if (!response.ok || result.success !== true) throw new Error(result.error ?? 'Could not load contract documents');
-      return result;
-    },
+    queryFn: () => documentRequest<DocumentListResponse & { error?: string }>(documentsUrl(accountId, periodId), 'Could not load contract documents'),
   });
 
   const upload = useMutation({
-    mutationFn: async (files: File[]) => {
-      for (const file of files) await uploadMasterRateDocument(accountId, periodId, file);
-    },
+    mutationFn: (files: File[]) => inSequence(files, (file) => uploadMasterRateDocument(accountId, periodId, file)),
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 
   const remove = useMutation({
     mutationFn: async (document: AccountMasterRateDocument) => {
-      const response = await fetch(`${documentsUrl(accountId, periodId)}/${encodeURIComponent(document.id)}`, { method: 'DELETE' });
-      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
-      if (!response.ok || result.success !== true) throw new Error(result.error ?? 'Could not remove document');
+      await documentRequest(`${documentsUrl(accountId, periodId)}/${encodeURIComponent(document.id)}`, 'Could not remove document', { method: 'DELETE' });
     },
     onSuccess: () => setRemoving(null),
     onSettled: () => queryClient.invalidateQueries({ queryKey }),

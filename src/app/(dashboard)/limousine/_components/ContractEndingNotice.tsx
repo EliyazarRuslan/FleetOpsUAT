@@ -2,9 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { daysLeftText, type EndingContract } from '@/lib/limousineContractNotice';
-import { contractPeriodText } from './JobChargesPanel';
-
-export const ENDING_CONTRACTS_QUERY_KEY = ['limousine-master-contracts-ending'] as const;
+import { contractPeriodText } from '../_lib/contractText';
+import { fetchEnvelope, type ApiEnvelope } from '../_lib/limoFetch';
+import { ENDING_CONTRACTS_QUERY_KEY } from '../_lib/queryKeys';
 
 /** Top of the Limousine page: Master contracts ending in under 2 weeks, with the
  *  valid days left. Shows nothing when there are none (or they can't be loaded). */
@@ -12,10 +12,8 @@ export default function ContractEndingNotice({ onView }: { onView: () => void })
   const ending = useQuery<EndingContract[]>({
     queryKey: ENDING_CONTRACTS_QUERY_KEY,
     queryFn: async () => {
-      const res = await fetch('/api/limousine/master-contracts/ending');
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Unable to load ending Master contracts');
-      return json.data;
+      const json = await fetchEnvelope<ApiEnvelope<EndingContract[]>>('/api/limousine/master-contracts/ending', 'Unable to load ending Master contracts');
+      return json.data as EndingContract[];
     },
     staleTime: 5 * 60_000,
   });

@@ -1,6 +1,5 @@
 'use client';
 
-import { ENDING_CONTRACTS_QUERY_KEY } from './ContractEndingNotice';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -10,38 +9,24 @@ import HoldToConfirmButton from '@/components/ui/HoldToConfirmButton';
 import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CustomerAccountField, { type CustomerAccount } from './CustomerAccountField';
-import { ADDITIONAL_CHARGES_QUERY_KEY } from './AdditionalChargesTable';
-import MasterRateDocuments, { masterRateDocumentError, uploadMasterRateDocument } from './MasterRateDocuments';
+import { ADDITIONAL_CHARGES_QUERY_KEY, ENDING_CONTRACTS_QUERY_KEY } from '../_lib/queryKeys';
+import MasterRateDocuments from './MasterRateDocuments';
+import MasterContractPickers, { MasterContractStatus } from './MasterContractPickers';
+import { useMasterContractSelection, type AccountMasterRateSummary, type MasterContractSelection } from './useMasterContractSelection';
+import { parseCreditsInput, singaporeDate } from '../_lib/masterContracts';
+import { masterRateDocumentError, uploadEachKeepingFailures, uploadMasterRateDocument } from '../_lib/documents';
 import { CHAUFFEUR_RATE_FIELDS, cleanRateFieldInput, RATE_FIELDS, type AdditionalCharge, type RateSet } from '@/lib/limousineRates';
 import { formatJobDate, formatJobDateOfInstant, MALAYSIA_DESTINATIONS, MALAYSIA_DESTINATION_LABEL } from '@/lib/limousineTrip';
-import { creditsRemaining, emptyAccountMasterRateValues, MASTER_CREDITS_MAX, MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRatePeriod, type AccountMasterRateRow, type AccountMasterRateValues } from '@/lib/limousineAccountRates';
+import { creditsRemaining, emptyAccountMasterRateValues, MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRatePeriod, type AccountMasterRateRow, type AccountMasterRateValues } from '@/lib/limousineAccountRates';
 
-interface AccountListResponse { success: boolean; data: CustomerAccount[] }
-type AccountMasterRateSummary = Pick<AccountMasterRatePeriod, 'id' | 'effectiveFrom' | 'effectiveTo' | 'updatedAt'>;
-interface PeriodListResponse { success: boolean; data: AccountMasterRateSummary[] }
 interface PeriodResponse { success: boolean; data: AccountMasterRateSummary }
-interface PeriodDetailsResponse { success: boolean; data: AccountMasterRatePeriod }
 interface VehicleTypeResponse { success: boolean; data: { id: string; name: string }[] }
 interface AdditionalChargeResponse { success: boolean; data: AdditionalCharge[] }
-
-function singaporeDate() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
 
 async function readJson<T>(response: Response): Promise<T> {
   const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
   if (!response.ok || result.success !== true) throw new Error(result.error ?? 'Request failed');
   return result as T;
-}
-
-/** Limousine Credits as typed → whole number, '' → null (none). */
-export function parseCreditsInput(value: string): number | null {
-  const digits = value.replace(/\D/g, '').slice(0, String(MASTER_CREDITS_MAX).length);
-  return digits ? Math.min(Number(digits), MASTER_CREDITS_MAX) : null;
 }
 
 /** The Transfer jobs that claimed this contract's Limousine Credits. */
@@ -86,10 +71,6 @@ export function MasterCreditClaims({ period }: { period: AccountMasterRatePeriod
 }
 
 export const TABLE_INPUT_CLASS = '[&_input]:!rounded-none [&_input]:!border-0 [&_input]:bg-transparent';
-
-function accountLabel(account: CustomerAccount) {
-  return account.account_code || account.company_name || `${account.first_name} ${account.last_name}`.trim() || 'Unnamed account';
-}
 
 /** A rate table. With onFollowGeneral it collapses to "Following General
  *  rates"; without it (Subcon Rates) the table is always shown. */
@@ -426,15 +407,9 @@ function MasterContractDialog({
       }));
       // The contract exists now — a failed attachment must not block or duplicate it,
       // so failures are reported for the user to retry from the editor.
-      const failed: string[] = [];
-      for (const file of files) {
-        try {
-          await uploadMasterRateDocument(selectedAccount.id, created.data.id, file);
-        } catch (error) {
-          console.error('[account master rates] contract document upload failed:', error);
-          failed.push(file.name);
-        }
-      }
+      const accountId = selectedAccount.id;
+      const failed = await uploadEachKeepingFailures(files, (file) => uploadMasterRateDocument(accountId, created.data.id, file),
+        '[account master rates] contract document upload failed:');
       return { periodId: created.data.id, failed };
     },
     onSuccess: ({ periodId, failed }) => {
@@ -557,54 +532,23 @@ function MasterContractDialog({
   );
 }
 
+/** Picked account's contract: pickers, status lines, then the rate editor. */
+function MasterContractsPanel({ accounts, selection }: { accounts: CustomerAccount[]; selection: MasterContractSelection }) {
+  const { editorPeriod, selectedAccount } = selection;
+  return (
+    <section className="card space-y-4 p-4" aria-label="Existing Master contracts">
+      <MasterContractPickers accounts={accounts} selection={selection} />
+      <MasterContractStatus selection={selection} />
+      {editorPeriod && selectedAccount && <MasterRateEditor key={editorPeriod.id} accountId={selectedAccount.id} period={editorPeriod} onChange={selection.setPeriodDraft} />}
+    </section>
+  );
+}
+
 export default function AccountMasterRatesTab() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [selectedAccount, setSelectedAccount] = useState<CustomerAccount | null>(null);
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(null);
-  const [periodDraft, setPeriodDraft] = useState<AccountMasterRatePeriod | null>(null);
-  const [createNotice, setCreateNotice] = useState<string | null>(null);
-  const accounts = useQuery<AccountListResponse>({
-    queryKey: ['limousine-accounts', 'master-rates'],
-    queryFn: async () => readJson(await fetch('/api/limousine/accounts?withMasterRates=true')),
-  });
-  const periods = useQuery<PeriodListResponse>({
-    queryKey: ['limousine-account-master-rates', selectedAccount?.id],
-    queryFn: async () => readJson(await fetch(`/api/limousine/accounts/${encodeURIComponent(selectedAccount!.id)}/master-rates`)),
-    enabled: Boolean(selectedAccount),
-  });
-  const selectedPeriod = useQuery<PeriodDetailsResponse>({
-    queryKey: ['limousine-account-master-rate-period', selectedAccount?.id, selectedPeriodId],
-    queryFn: async () => readJson(await fetch(`/api/limousine/accounts/${encodeURIComponent(selectedAccount!.id)}/master-rates/${encodeURIComponent(selectedPeriodId!)}`)),
-    enabled: Boolean(selectedAccount && selectedPeriodId),
-  });
-  const queryClient = useQueryClient();
-
-  function chooseAccount(accountId: string) {
-    setSelectedAccount(accounts.data?.data.find((account) => account.id === accountId) ?? null);
-    setSelectedPeriodId(null);
-    setPeriodDraft(null);
-    setCreateNotice(null);
-  }
-
-  function choosePeriod(periodId: string) {
-    setSelectedPeriodId(periodId);
-    setPeriodDraft(null);
-    setCreateNotice(null);
-  }
-
-  function onContractCreated(account: CustomerAccount, periodId: string, uploadWarning: string | null) {
-    setSelectedAccount(account);
-    setSelectedPeriodId(periodId);
-    setPeriodDraft(null);
-    setCreateNotice(uploadWarning);
-    void Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['limousine-accounts', 'master-rates'] }),
-      queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rates', account.id] }),
-      queryClient.invalidateQueries({ queryKey: ENDING_CONTRACTS_QUERY_KEY }),
-    ]).catch((error: unknown) => console.error('[account master rates] refresh failed:', error));
-  }
-
-  const editorPeriod = periodDraft ?? selectedPeriod.data?.data;
+  const selection = useMasterContractSelection();
+  const { accounts } = selection;
+  const accountList = accounts.data?.data ?? [];
 
   return (
     <div className="space-y-4">
@@ -617,52 +561,10 @@ export default function AccountMasterRatesTab() {
 
       {accounts.isLoading ? <p className="px-5 py-4 text-sm text-neutral-500">Loading accounts...</p>
         : accounts.isError ? <EmptyState bare tone="error" title="Could not load Master contracts" description={accounts.error.message} />
-        : accounts.data?.data.length ? (
-          <section className="card space-y-4 p-4" aria-label="Existing Master contracts">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor="account-master-rate-account" className="label-th">Account</label>
-                <select id="account-master-rate-account" className="dashboard-control mt-1 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
-                  value={selectedAccount?.id ?? ''} onChange={(event) => chooseAccount(event.target.value)}>
-                  <option value="">Select an account</option>
-                  {accounts.data.data.map((account) => <option key={account.id} value={account.id}>{accountLabel(account)}</option>)}
-                </select>
-              </div>
-              {selectedAccount && (
-                <div>
-                  <label htmlFor="account-master-rate-period" className="label-th">Active period</label>
-                  <select id="account-master-rate-period" className="dashboard-control mt-1 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
-                    value={selectedPeriodId ?? ''} onChange={(event) => choosePeriod(event.target.value)}>
-                    <option value="">Select a Master contract period</option>
-                    {(periods.data?.data ?? []).map((period) => (
-                      <option key={period.id} value={period.id}>{formatJobDate(period.effectiveFrom)} – {period.effectiveTo ? formatJobDate(period.effectiveTo) : 'Ongoing'}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              {selectedAccount && editorPeriod && (
-                <div>
-                  <label htmlFor="account-master-rate-credits" className="label-th">Limousine Credits</label>
-                  <input id="account-master-rate-credits" inputMode="numeric" placeholder="0" aria-describedby="account-master-rate-credits-note"
-                    className="dashboard-control mt-1 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-2 text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
-                    value={editorPeriod.credits == null ? '' : String(editorPeriod.credits)}
-                    onChange={(event) => setPeriodDraft({ ...editorPeriod, credits: parseCreditsInput(event.target.value) })} />
-                  <p id="account-master-rate-credits-note" className="mt-1 text-xs text-neutral-500 tabular-nums">
-                    {editorPeriod.creditsUsed ?? 0} used · {editorPeriod.creditsReserved ?? 0} held · {creditsRemaining(editorPeriod)} left. Saved with the Master contract.
-                  </p>
-                </div>
-              )}
-            </div>
-            {createNotice && <p role="alert" className="text-sm text-[var(--status-warning-fg)]">{createNotice}</p>}
-            {selectedAccount && periods.isLoading && <p className="text-sm text-neutral-500">Loading rate periods...</p>}
-            {selectedAccount && periods.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{periods.error.message}</p>}
-            {selectedPeriod.isLoading && selectedPeriodId && <p className="text-sm text-neutral-500">Loading period rates...</p>}
-            {selectedPeriod.isError && selectedPeriodId && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{selectedPeriod.error.message}</p>}
-            {editorPeriod && selectedAccount && <MasterRateEditor key={editorPeriod.id} accountId={selectedAccount.id} period={editorPeriod} onChange={setPeriodDraft} />}
-          </section>
-        ) : <p className="px-5 py-4 text-sm text-neutral-500">No master contracts yet.</p>}
+        : accountList.length ? <MasterContractsPanel accounts={accountList} selection={selection} />
+        : <p className="px-5 py-4 text-sm text-neutral-500">No master contracts yet.</p>}
 
-      {showCreateDialog && <MasterContractDialog onClose={() => setShowCreateDialog(false)} onCreated={onContractCreated} />}
+      {showCreateDialog && <MasterContractDialog onClose={() => setShowCreateDialog(false)} onCreated={selection.onContractCreated} />}
     </div>
   );
 }

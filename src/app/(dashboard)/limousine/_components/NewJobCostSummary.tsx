@@ -3,6 +3,7 @@
 import { formatSgd } from '@/lib/limousineCharges';
 import { compareCosts } from '@/lib/limousineCostComparison';
 import type { FareLine, FareResult } from '@/lib/limousineRates';
+import { withOccurrenceKeys } from '../_lib/occurrenceKeys';
 import CostComparisonList from './CostComparisonList';
 
 function Lines({ title, result, empty }: { title: string; result: FareResult | null; empty: string }) {
@@ -13,8 +14,8 @@ function Lines({ title, result, empty }: { title: string; result: FareResult | n
         : !result.ok ? <p className="text-xs text-[var(--status-warning-fg)]">{result.error}</p>
         : (
           <dl className="grid gap-1 text-xs">
-            {result.lines.map((line: FareLine, index) => (
-              <div key={`${line.chargeType}-${index}`} className="flex items-start justify-between gap-3">
+            {withOccurrenceKeys(result.lines, (line: FareLine) => line.chargeType).map(({ item: line, key }) => (
+              <div key={key} className="flex items-start justify-between gap-3">
                 <dt className="min-w-0 whitespace-pre-line text-neutral-700">{line.description}</dt>
                 <dd className="shrink-0 tabular-nums text-ink">{formatSgd(line.cents)}</dd>
               </div>

@@ -12,6 +12,7 @@ import {
 import { MAX_REPEAT_DATES } from '@/lib/limousineRepeat';
 import { filterJobRows, type JobRow } from '../_lib/jobList';
 import { planRepeatCharges } from '../_lib/repeatPricing';
+import { fetchCheckedJson, jsonInit } from '../_lib/limoFetch';
 import type { LimousineFare } from '@/lib/limousinePricing';
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './JobListControls';
 import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
@@ -144,9 +145,9 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
         sourceId: source.id, fare: fareOf(source), dates,
         sourceStart: String(source.start_date).slice(0, 10), sourceEnd: String(source.end_date).slice(0, 10),
       });
-      const response = await fetch(`/api/bookings/${source.id}/repeat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dates, charges: plan.charges }) });
-      const json = await response.json().catch(() => ({})) as { success?: boolean; error?: string; data?: { jobCode: string; date: string; repriced: boolean }[] };
-      if (!response.ok || !json.data) throw new Error(json.error || 'Unable to repeat job');
+      const json = await fetchCheckedJson<{ success?: boolean; error?: string; data?: { jobCode: string; date: string; repriced: boolean }[] }>(
+        `/api/bookings/${source.id}/repeat`, 'Unable to repeat job', jsonInit('POST', { dates, charges: plan.charges }));
+      if (!json.data) throw new Error(json.error || 'Unable to repeat job');
       return { created: json.data, failed: plan.failed };
     },
     onSuccess: ({ created, failed }) => {

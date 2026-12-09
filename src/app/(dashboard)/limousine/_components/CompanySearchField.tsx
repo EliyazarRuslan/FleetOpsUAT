@@ -14,10 +14,11 @@ const MAX_SUGGESTIONS = 12;
 const norm = (v: string) => v.trim().toLocaleLowerCase();
 
 /** Accounts whose code or company name contains the text. */
-export function matchingAccounts(accounts: CompanySearchAccount[], text: string): CompanySearchAccount[] {
+function matchingAccounts(accounts: CompanySearchAccount[], text: string): CompanySearchAccount[] {
   const q = norm(text);
   if (q.length < MIN_CHARS) return [];
-  return accounts.filter((a) => norm(a.accountCode).includes(q) || norm(a.companyName).includes(q)).slice(0, MAX_SUGGESTIONS);
+  const contains = (field: string) => field.trim().toLocaleLowerCase().includes(q);
+  return accounts.filter((a) => contains(a.accountCode) || contains(a.companyName)).slice(0, MAX_SUGGESTIONS);
 }
 
 /** Company search — type an account code or company name, then pick from the
@@ -94,6 +95,7 @@ export default function CompanySearchField({ id, label, accounts, value, onChang
                   <th scope="col" className="w-3/5 px-3 py-2 label-th">Company Name</th>
                 </tr>
               </thead>
+              {/* react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA combobox: focus stays on the input, options are referenced by aria-activedescendant; table rows keep the two-column layout */}
               <tbody id={listId} role="listbox" aria-label={`${label} suggestions`}>
                 {suggestions.map((a, i) => (
                   <tr key={a.id} id={`${listId}-${a.id}`} role="option" aria-selected={i === active}

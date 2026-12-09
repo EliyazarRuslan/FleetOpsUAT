@@ -15,6 +15,7 @@ import { shiftYmd } from '@/lib/limousineRepeat';
 import { formatJobDate } from '@/lib/limousineTrip';
 import { TAB_ACTIVE, TAB_BASE, TAB_IDLE, TAB_TRACK } from '@/components/ui/tabs/tabStyles';
 import { cn } from '@/lib/utils';
+import { fetchCheckedJson } from '../_lib/limoFetch';
 import { CHAUFFEUR_OPEN_CLASS, jobStatusClass, jobStatusKind } from '../_lib/statusStyle';
 
 type CalendarView = 'month' | 'week';
@@ -47,7 +48,10 @@ const jobSummary = (job: CalendarJob) =>
 
 const ymdFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' });
 const minuteFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dayLabel = (ymd: string, opts: Intl.DateTimeFormatOptions) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-SG', { timeZone: 'UTC', ...opts });
+const weekdayShortFormat = new Intl.DateTimeFormat('en-SG', { timeZone: 'UTC', weekday: 'short' });
+const monthYearFormat = new Intl.DateTimeFormat('en-SG', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+const dayLongFormat = new Intl.DateTimeFormat('en-SG', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+const dayLabel = (ymd: string, format: Intl.DateTimeFormat) => format.format(new Date(`${ymd}T00:00:00Z`));
 
 /** Singapore's date and minute of day, ticking every minute (the "now" line on today's timeline). */
 function useSgNow(): { today: string; minute: number } {
@@ -117,9 +121,8 @@ export default function CalendarTab({ limousineJobs, loading, error, accounts, o
   const chauffeurQuery = useQuery<{ data: ChauffeurJob[] }>({
     queryKey: ['chauffeur-jobs'],
     queryFn: async () => {
-      const response = await fetch('/api/chauffeur-jobs');
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.success === false) throw new Error(data.error || 'Unable to load chauffeur jobs');
+      const data = await fetchCheckedJson<{ success?: boolean; error?: string; data: ChauffeurJob[] }>('/api/chauffeur-jobs', 'Unable to load chauffeur jobs');
+      if (data.success === false) throw new Error(data.error || 'Unable to load chauffeur jobs');
       return data;
     },
   });
@@ -133,7 +136,7 @@ export default function CalendarTab({ limousineJobs, loading, error, accounts, o
 
   const days = view === 'month' ? monthWeeks(anchor).flat() : weekDays(anchor);
   const title = view === 'month'
-    ? dayLabel(anchor, { month: 'long', year: 'numeric' })
+    ? dayLabel(anchor, monthYearFormat)
     : `${formatJobDate(days[0])} – ${formatJobDate(days[6])}`;
   const move = (delta: number) => setAnchor((a) => (view === 'month' ? shiftMonth(a, delta) : shiftYmd(a, delta * 7)));
   const openWeek = (ymd: string) => { setAnchor(ymd); setView('week'); };
@@ -201,7 +204,7 @@ function MonthGrid({ days, month, today, jobs, onOpenWeek, onOpenJob }: { days: 
           const isToday = ymd === today;
           return (
             <div key={ymd} role="gridcell" aria-current={isToday ? 'date' : undefined} data-today={isToday || undefined}
-              aria-label={`${dayLabel(ymd, { weekday: 'long', day: 'numeric', month: 'long' })}: ${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}`}
+              aria-label={`${dayLabel(ymd, dayLongFormat)}: ${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}`}
               className={`flex min-h-56 flex-col gap-1 border-b border-[var(--color-warm-border)] p-1.5 ${i % 7 ? 'border-l' : ''} ${inMonth ? 'bg-surface-raised' : 'bg-[var(--color-cream)]'} ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="flex items-center justify-between">
                 <button type="button" onClick={() => onOpenWeek(ymd)} title="Open this week"
@@ -262,17 +265,17 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
             <div key={ymd} aria-current={isToday ? 'date' : undefined} data-today={isToday || undefined}
               className={`grid grid-cols-[8.5rem_minmax(0,1fr)] border-b border-[var(--color-warm-border)] bg-surface-raised last:border-b-0 ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="px-3 py-2">
-                <p className="text-sm font-semibold text-ink">{dayLabel(ymd, { weekday: 'short' })} {formatJobDate(ymd)}{isToday && <span className="ml-1.5 rounded-sm bg-inverse px-1.5 py-0.5 text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-on-inverse">Today</span>}</p>
+                <p className="text-sm font-semibold text-ink">{dayLabel(ymd, weekdayShortFormat)} {formatJobDate(ymd)}{isToday && <span className="ml-1.5 rounded-sm bg-inverse px-1.5 py-0.5 text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-on-inverse">Today</span>}</p>
                 <p className="text-xs text-neutral-500">{dayJobs.length ? `${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}` : 'No jobs'}</p>
               </div>
               <div className="border-l border-[var(--color-warm-border)] py-1.5">
-                <div role="list" aria-label={`Timeline for ${dayLabel(ymd, { weekday: 'long', day: 'numeric', month: 'long' })}`}
-                  className="relative" style={{ height: Math.max(1, lanes.length) * LANE_PX + 4 }}>
+                <div className="relative" style={{ height: Math.max(1, lanes.length) * LANE_PX + 4 }}>
                   {/* Hour gridlines, stronger every 6 hours */}
                   {HOUR_TICKS.map((h) => <span key={h} aria-hidden="true" className={`absolute inset-y-0 w-px ${h % 6 ? 'bg-neutral-100' : 'bg-neutral-200'}`} style={{ left: pct(h * 60) }} />)}
                   {isToday && <span aria-hidden="true" title={`Now ${formatMinutes(nowMinute)}`} className="absolute inset-y-0 z-10 w-0.5 bg-[var(--color-danger)]" style={{ left: pct(nowMinute) }} />}
+                  <ul aria-label={`Timeline for ${dayLabel(ymd, dayLongFormat)}`} className="absolute inset-0">
                   {lanes.flat().map(({ segment: s, lane }) => (
-                    <div key={s.job.id} role="listitem"
+                    <li key={s.job.id}
                       className={`absolute min-w-1 overflow-hidden text-sm font-bold ${fillOf(s.job)} ${s.continuesBefore ? 'rounded-l-none' : 'rounded-l-sm'} ${s.continuesAfter ? 'rounded-r-none' : 'rounded-r-sm'} ${s.openEnded ? 'border border-dashed border-current' : ''}`}
                       style={{ left: pct(s.start), width: pct(s.end - s.start), top: lane * LANE_PX + 2, height: LANE_PX - 4 }}>
                       <button type="button" title={jobSummary(s.job) + (s.openEnded ? ' (no end time — shown as 1 hour)' : '') + (s.job.editable ? ' — click to edit' : '')} aria-label={`${s.job.editable ? 'Edit ' : ''}${jobSummary(s.job)}`} disabled={!s.job.editable}
@@ -283,8 +286,9 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
                         <span className="ml-1 font-semibold">{s.job.company}</span>
                         {s.continuesAfter && <span aria-hidden="true" className="ml-auto pl-0.5">›</span>}
                       </button>
-                    </div>
+                    </li>
                   ))}
+                  </ul>
                 </div>
                 {untimed.length > 0 && (
                   <ul className="mt-1 flex flex-wrap items-center gap-1 px-1" aria-label="Jobs without a time">

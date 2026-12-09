@@ -1,29 +1,22 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
-import HoldToConfirmButton from '@/components/ui/HoldToConfirmButton';
 import EmptyState from '@/components/ui/EmptyState';
-import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
-import Textarea from '@/components/ui/textarea';
-import { formatJobDate, formatTimeRange, hhmmToTime } from '@/lib/limousineTrip';
-import {
-  CHAUFFEUR_LOCATION_MAX, CHAUFFEUR_NOTES_MAX, chauffeurAssignee, chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus,
-  type ChauffeurJob, type ChauffeurJobStatus,
-} from '@/lib/chauffeurJobs';
-import type { LimousineSubcon } from '@/lib/limousineSubconRates';
+import { formatJobDate } from '@/lib/limousineTrip';
+import { chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus, type ChauffeurJob } from '@/lib/chauffeurJobs';
 import { companyOfCustomerName, filterJobRows, type JobRow } from '../_lib/jobList';
 import JobListControls, { DEFAULT_JOB_LIST_FILTERS, type JobListFilters } from './JobListControls';
-import CustomerAccountField, { accountDisplayName, type CustomerAccount } from './CustomerAccountField';
+import type { CustomerAccount } from './CustomerAccountField';
+import { CHAUFFEUR_STATUS_LABEL, fetchChauffeurJobs } from '../_lib/chauffeurJobsApi';
+import { CHAUFFEUR_JOBS_QUERY_KEY } from '../_lib/queryKeys';
+import { chauffeurSpanOf } from '../_lib/chauffeurJobForm';
 import JobChargesPanel from './JobChargesPanel';
-import OptionPickerField from './OptionPickerField';
-import { SubconPicker } from './SubconRatesTab';
-import SubconQuotes from './SubconQuotes';
-import NewJobCostSummary from './NewJobCostSummary';
+import ChauffeurJobForm from './ChauffeurJobForm';
 import CostComparisonList from './CostComparisonList';
-import { useChauffeurCosts, type ChauffeurCostFacts } from './useChauffeurCosts';
+import { useChauffeurCosts } from './useChauffeurCosts';
 import { CHARGE_TYPE_LABEL, totalCents, type ChargeLine } from '@/lib/limousineCharges';
 import { compareCosts, type CostLine } from '@/lib/limousineCostComparison';
 import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
@@ -33,162 +26,12 @@ import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
  *  come from Rates → Chauffeur. */
 export type ChauffeurJobsView = 'new' | 'edit' | 'existing';
 
-const QUERY_KEY = ['chauffeur-jobs'];
-export const CHAUFFEUR_JOBS_QUERY_KEY = QUERY_KEY;
-/** Every chauffeur job — shared by the list and the page's header search (same query key, one fetch). */
-export const fetchChauffeurJobs = async (): Promise<{ data: ChauffeurJob[] }> => readJson(await fetch('/api/chauffeur-jobs'));
-export const CHAUFFEUR_STATUS_LABEL: Record<ChauffeurJobStatus, string> = { UNASSIGNED: 'Unassigned', ASSIGNED: 'Assigned', COMPLETED: 'Completed' };
+const QUERY_KEY = CHAUFFEUR_JOBS_QUERY_KEY;
 
 async function readJson(response: Response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success === false) throw new Error(data.error || 'Request failed');
   return data;
-}
-
-/** "0900hrs – 1700hrs", or across midnight "2200hrs – 6 Oct 2026 0200hrs". */
-const spanOf = (j: Pick<ChauffeurJob, 'jobDate' | 'startTime' | 'endTime'>) =>
-  formatTimeRange(j.startTime, j.endTime, { pickupDate: j.jobDate, dropoffDate: chauffeurEndDate(j.jobDate, j.startTime, j.endTime) });
-
-type AssignmentType = ChauffeurJob['jobType'];
-const ASSIGNMENT_TYPES: { value: AssignmentType; label: string }[] = [{ value: 'IN_HOUSE', label: 'In-House' }, { value: 'OUTSOURCE', label: 'Farm-Out' }];
-
-interface FormState { accountText: string; account: CustomerAccount | null; customerName: string; customerPhone: string; jobDate: string; startTime: string; endTime: string; jobType: AssignmentType; driverName: string; subcon: LimousineSubcon | null; location: string; enteringMalaysia: boolean; notes: string }
-const emptyForm: FormState = { accountText: '', account: null, customerName: '', customerPhone: '', jobDate: '', startTime: '', endTime: '', jobType: 'IN_HOUSE', driverName: '', subcon: null, location: '', enteringMalaysia: false, notes: '' };
-/** Prefill from a saved job; the account is re-linked by id (null if it no longer exists). */
-const formOf = (j: ChauffeurJob, account: CustomerAccount | null): FormState => ({
-  accountText: account ? accountDisplayName(account) : j.accountName, account, customerName: j.customerName, customerPhone: j.customerPhone,
-  jobDate: j.jobDate, startTime: j.startTime.replace(':', ''), endTime: j.endTime.replace(':', ''),
-  jobType: j.jobType, driverName: j.driverName, subcon: j.subconId ? { id: j.subconId, name: j.subconName } : null, location: j.location, enteringMalaysia: j.enteringMalaysia, notes: j.notes,
-});
-
-/** The New / Edit Chauffeur Job form. */
-function ChauffeurJobForm({ editing, editingAccount, onDone }: {
-  editing?: ChauffeurJob; editingAccount?: CustomerAccount | null; onDone?: (message: string) => void;
-}) {
-  const queryClient = useQueryClient();
-  const [form, setForm] = useState<FormState>(() => (editing ? formOf(editing, editingAccount ?? null) : emptyForm));
-  const [message, setMessage] = useState('');
-  const set = (patch: Partial<FormState>) => { setForm((f) => ({ ...f, ...patch })); setMessage(''); };
-
-  const start = hhmmToTime(form.startTime);
-  const end = hhmmToTime(form.endTime);
-  const sameTime = Boolean(start && end && start === end);
-  const ready = Boolean(form.account && form.jobDate && start && end && !sameTime);
-  const farmOut = form.jobType === 'OUTSOURCE';
-  // Priced as the form is filled: the customer charge and, for Farm-Out, every subcon's cost.
-  const costFacts: ChauffeurCostFacts | null = form.account && form.jobDate && start && end && !sameTime
-    ? { input: chauffeurFareInput({ jobDate: form.jobDate, startTime: start, endTime: end }), accountId: form.account.id, enteringMalaysia: form.enteringMalaysia }
-    : null;
-  const costs = useChauffeurCosts(costFacts, farmOut ? form.subcon?.id ?? null : null, { compareSubcons: farmOut });
-
-  const save = useMutation({
-    mutationFn: async () => readJson(await fetch(editing ? `/api/chauffeur-jobs/${editing.id}` : '/api/chauffeur-jobs', {
-      method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accountId: form.account?.id, customerName: form.customerName, customerPhone: form.customerPhone, jobDate: form.jobDate, startTime: start, endTime: end, jobType: form.jobType, driverName: form.jobType === 'IN_HOUSE' ? form.driverName : '', subconId: form.jobType === 'OUTSOURCE' ? form.subcon?.id ?? '' : '', location: form.location, enteringMalaysia: form.enteringMalaysia, notes: form.notes }),
-    })),
-    onSuccess: async (data: { data: ChauffeurJob }) => {
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      if (editing) { onDone?.(`Saved chauffeur job #${data.data.jobCode}${chauffeurJobStatus(data.data) === 'COMPLETED' ? ' — still Completed' : ''}.`); return; }
-      setForm(emptyForm);
-      setMessage(`Chauffeur job #${data.data.jobCode} created.`);
-    },
-  });
-  const remove = useMutation({
-    mutationFn: async () => readJson(await fetch(`/api/chauffeur-jobs/${editing!.id}`, { method: 'DELETE' })),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: QUERY_KEY }); onDone?.(`Chauffeur job #${editing!.jobCode} deleted.`); },
-  });
-  // Unassign — blank the saved driver; the job reads Unassigned until one is set again.
-  const unassign = useMutation({
-    mutationFn: async () => readJson(await fetch(`/api/chauffeur-jobs/${editing!.id}/unassign`, { method: 'POST' })),
-    onSuccess: async () => {
-      setForm((f) => ({ ...f, driverName: '', subcon: null }));
-      setMessage(`Job unassigned — ${editing?.jobType === 'OUTSOURCE' ? 'subcon' : 'driver'} cleared.`);
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-    },
-  });
-  const error = save.error ?? remove.error ?? unassign.error;
-  // A Completed job can still be edited — it stays Completed (no Unassign / Delete).
-  const completed = Boolean(editing && chauffeurJobStatus(editing) === 'COMPLETED');
-
-  return (
-    <form className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(); }}>
-      {editing && (
-        <div className="lg:col-span-2 flex flex-wrap items-end justify-between gap-3">
-          <div className="flex items-end gap-3">
-            <Input id="cj-job-code" className="w-48" label="Job ID" readOnly value={editing.jobCode} />
-            {completed && <span className="pb-2"><StatusBadge status="Completed" tone={JOB_STATUS_TONE.COMPLETED} size="sm" /></span>}
-          </div>
-          <div className="flex gap-2">
-            <Button type="submit" disabled={!ready || save.isPending}>{save.isPending ? 'Saving...' : 'Save changes'}</Button>
-            <Button type="button" variant="outline" onClick={() => onDone?.('')}>Back to jobs</Button>
-            {!completed && <>
-              <Button type="button" variant="outline" disabled={!chauffeurAssignee(editing) || unassign.isSuccess} loading={unassign.isPending}
-                title={chauffeurAssignee(editing) && !unassign.isSuccess ? `Clear the ${editing.jobType === 'OUTSOURCE' ? 'subcon' : 'driver'} — the job becomes Unassigned` : 'Already unassigned'} onClick={() => unassign.mutate()}>Unassign</Button>
-              <HoldToConfirmButton onConfirm={() => remove.mutate()} loading={remove.isPending} />
-            </>}
-          </div>
-        </div>
-      )}
-      {/* Wide screens: the job on the left, Assignment Type + Costs on the right. */}
-      <div className="grid content-start gap-3">
-        <CustomerAccountField text={form.accountText} onTextChange={(t) => set({ accountText: t })} selected={form.account} onSelect={(a) => set({ account: a })} />
-        {editing && !editingAccount && !form.account && <p className="text-xs text-[var(--status-warning-fg)]">The saved account ({editing.accountName || 'none'}) was not found — select the customer account again.</p>}
-        <Input id="cj-customer-name" label="Customer name" maxLength={200} autoComplete="off" value={form.customerName} onChange={(e) => set({ customerName: e.target.value })} placeholder="" />
-        <Input id="cj-customer-phone" label="Customer phone No." type="tel" inputMode="tel" autoComplete="off" value={form.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} placeholder="" />
-        <Input id="cj-date" label="Job date" required type="date" value={form.jobDate} onChange={(e) => set({ jobDate: e.target.value })} />
-        <Input id="cj-start" label="Start time (24h)" required inputMode="numeric" maxLength={4} autoComplete="off" placeholder="HHMM" value={form.startTime}
-          onChange={(e) => set({ startTime: e.target.value.replace(/\D/g, '').slice(0, 4) })}
-          error={form.startTime.length === 4 && !start ? 'Use 0000–2359' : undefined} />
-        <Input id="cj-end" label="End time (24h)" required inputMode="numeric" maxLength={4} autoComplete="off" placeholder="HHMM" value={form.endTime}
-          onChange={(e) => set({ endTime: e.target.value.replace(/\D/g, '').slice(0, 4) })}
-          error={form.endTime.length === 4 && !end ? 'Use 0000–2359' : sameTime ? 'End time must differ from the start' : undefined}
-          hint={start && end && !sameTime && form.jobDate ? spanOf({ jobDate: form.jobDate, startTime: start, endTime: end }) : 'Earlier than the start = the next day'} />
-        <Input id="cj-location" label="Location" maxLength={CHAUFFEUR_LOCATION_MAX} autoComplete="off" value={form.location} onChange={(e) => set({ location: e.target.value })} placeholder="Reporting location" />
-      </div>
-      <div className="grid content-start gap-3">
-        <section aria-labelledby="cj-assignment-heading" className="grid content-start gap-3 rounded-lg border border-[var(--color-warm-border)] p-3">
-          <div className="grid gap-1.5">
-            <h3 id="cj-assignment-heading" className="label-th">Assignment Type</h3>
-            <div role="radiogroup" aria-labelledby="cj-assignment-heading" className="inline-flex h-10 w-fit overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
-              {ASSIGNMENT_TYPES.map((opt, i) => (
-                <button key={opt.value} type="button" role="radio" aria-checked={form.jobType === opt.value} onClick={() => set({ jobType: opt.value })}
-                  className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${form.jobType === opt.value ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {form.jobType === 'IN_HOUSE'
-              ? <OptionPickerField kind="DRIVER" required={false} value={form.driverName} onChange={(v) => set({ driverName: v })} />
-              : <SubconPicker label="Sub-Con" selected={form.subcon} onSelect={(subcon) => set({ subcon })} />}
-            <div className="flex flex-col gap-1.5">
-              <span id="cj-malaysia" className="label-th">Chauffeur Entering Malaysia</span>
-              <div role="radiogroup" aria-labelledby="cj-malaysia" className="inline-flex h-10 w-fit overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
-                {[true, false].map((opt, i) => (
-                  <button key={String(opt)} type="button" role="radio" aria-checked={form.enteringMalaysia === opt} onClick={() => set({ enteringMalaysia: opt })}
-                    className={`interactive inline-flex items-center px-4 text-sm font-semibold ${i > 0 ? 'border-l border-[var(--color-warm-border)]' : ''} ${form.enteringMalaysia === opt ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
-                    {opt ? 'Yes' : 'No'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          {farmOut && <SubconQuotes charges={costs.charges} quotes={costs.subconQuotes} selectedId={form.subcon?.id ?? null} onSelect={(subcon) => set({ subcon })}
-            emptyText="Add the account, job date, start and end time to compare subcon prices." />}
-        </section>
-        <NewJobCostSummary charges={costs.charges} subconCost={costs.subconCost} farmOut={farmOut} subconName={form.subcon?.name ?? null}
-          emptyText="Add the account, job date, start and end time to price the job." subconEmptyText="Add the job date, start and end time to price the subcon cost." />
-      </div>
-      <div className="lg:col-span-2"><Textarea label="Job notes" rows={3} maxLength={CHAUFFEUR_NOTES_MAX} value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="" /></div>
-      {!editing && (
-        <div className="lg:col-span-2 flex justify-end">
-          <Button type="submit" disabled={!ready || save.isPending}>{save.isPending ? 'Creating...' : 'Create job'}</Button>
-        </div>
-      )}
-      {(message || error) && <p role="status" className={`lg:col-span-2 text-xs ${error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{error?.message ?? message}</p>}
-    </form>
-  );
 }
 
 const costLines = (lines: readonly ChargeLine[]): CostLine[] =>
@@ -198,20 +41,19 @@ const costLines = (lines: readonly ChargeLine[]): CostLine[] =>
  *  against the subcon's cost (from its Chauffeur Hourly Rates) and the margin,
  *  following the charges as they are edited. */
 function FarmOutChauffeurCharges({ job: j }: { job: ChauffeurJob }) {
-  const [liveLines, setLiveLines] = useState<ChargeLine[] | null>(null);
   const { subconCost } = useChauffeurCosts({ input: chauffeurFareInput(j), accountId: j.accountId, enteringMalaysia: j.enteringMalaysia }, j.subconId || null);
   return (
-    <>
-      <JobChargesPanel jobId={j.id} fare={null} chargesUrl={`/api/chauffeur-jobs/${j.id}/charges`} onLinesChange={setLiveLines}
-        chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia, accountId: j.accountId }} />
-      <section aria-label="Subcon cost" className="mt-2 rounded-lg border border-[var(--color-warm-border)] p-3 text-sm">
-        <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
-        {!j.subconId ? <p className="text-xs text-neutral-500">Pick a Sub-Con in Edit Details to see the margin.</p>
-          : !subconCost || !liveLines ? <p className="text-xs text-neutral-500">Pricing...</p>
-          : !subconCost.ok ? <p className="text-xs text-[var(--status-warning-fg)]">{subconCost.error}</p>
-          : <CostComparisonList comparison={compareCosts(costLines(liveLines), subconCost.lines)} subconName={j.subconName} />}
-      </section>
-    </>
+    <JobChargesPanel jobId={j.id} fare={null} chargesUrl={`/api/chauffeur-jobs/${j.id}/charges`}
+      chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia, accountId: j.accountId }}
+      trailing={(liveLines) => (
+        <section aria-label="Subcon cost" className="mt-2 rounded-lg border border-[var(--color-warm-border)] p-3 text-sm">
+          <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
+          {!j.subconId ? <p className="text-xs text-neutral-500">Pick a Sub-Con in Edit Details to see the margin.</p>
+            : !subconCost || !liveLines ? <p className="text-xs text-neutral-500">Pricing...</p>
+            : !subconCost.ok ? <p className="text-xs text-[var(--status-warning-fg)]">{subconCost.error}</p>
+            : <CostComparisonList comparison={compareCosts(costLines(liveLines), subconCost.lines)} subconName={j.subconName} />}
+        </section>
+      )} />
   );
 }
 
@@ -293,7 +135,7 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
             return (
               <li key={j.id} className="px-5 py-2.5">
                 <div className="flex items-center gap-3">
-                  <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-ink">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {spanOf(j)}</span></p>
+                  <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-ink">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {chauffeurSpanOf(j)}</span></p>
                   {/* Assigned splits into In-House and Farm-Out, as on Limousine. */}
                   <StatusBadge status={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : CHAUFFEUR_STATUS_LABEL[status]} tone={JOB_STATUS_TONE[kind]} size="sm" />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>

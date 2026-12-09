@@ -6,14 +6,35 @@ import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 import { formatJobDate } from '@/lib/limousineTrip';
-import { CAR_DAY_LONG_MIN, CAR_DAY_SHORT_MAX, WEEKLY_TARGET_HOURS, type MonthToDate } from '@/lib/limousineMonthToDate';
+import { readCheckedJson, type ApiEnvelope } from '../_lib/limoFetch';
+import { WEEKLY_TARGET_HOURS, type MonthToDate } from '@/lib/limousineMonthToDate';
+import { CarUsageTable, DriverUtilisationTable, JobMixTable } from './MonthToDateTables';
 
-const TH = 'border border-[var(--color-warm-border)] px-3 py-2.5 font-bold text-ink';
-const TD = 'border border-[var(--color-warm-border)] px-3 py-2 tabular-nums';
-const pct = (n: number) => `${n.toFixed(2)}%`;
-const sgMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+const SG_YEAR_MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit' });
+const MONTH_YEAR = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const TARGET_HOURS = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 1 });
+const sgMonth = () => SG_YEAR_MONTH.format(new Date()).slice(0, 7);
 const dateText = formatJobDate;
-const monthText = (ym: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ym}-01T00:00:00Z`));
+const monthText = (ym: string) => MONTH_YEAR.format(new Date(`${ym}-01T00:00:00Z`));
+
+/** The report's basis: the dates covered, working days and the hours target. */
+function MonthToDateBasis({ d, current }: { d: MonthToDate; current: boolean }) {
+  return (
+    <p className="text-sm text-neutral-600" data-testid="lj-mtd-basis">
+      {d.to ? <>
+        {current ? 'Month-to-date' : monthText(d.month)}: {dateText(d.from)} – {dateText(d.to)} · {d.workingDays} working day{d.workingDays === 1 ? '' : 's'} (Mon–Fri, less public holidays)
+        · Target {TARGET_HOURS.format(d.targetHours)} hrs ({WEEKLY_TARGET_HOURS} hrs a week)
+      </> : `${monthText(d.month)} has not started yet.`}
+    </p>
+  );
+}
+
+async function fetchMonthToDate(month: string): Promise<MonthToDate> {
+  const res = await fetch(`/api/limousine/analytics/month-to-date?month=${encodeURIComponent(month)}`);
+  const json = await readCheckedJson<ApiEnvelope<MonthToDate>>(res, `Request failed (${res.status})`);
+  if (!json.success) throw new Error(json.error ?? `Request failed (${res.status})`);
+  return json.data as MonthToDate;
+}
 
 /** Limousine → Analytics → Month-To-Date: job mix, GBCR driver utilisation
  *  (44-hour week, to the current day) and in-house car usage. */
@@ -22,12 +43,7 @@ export default function MonthToDateReport() {
   const [month, setMonth] = useState(thisMonth);
   const query = useQuery<MonthToDate>({
     queryKey: ['limousine-analytics', 'month-to-date', month],
-    queryFn: async () => {
-      const res = await fetch(`/api/limousine/analytics/month-to-date?month=${encodeURIComponent(month)}`);
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `Request failed (${res.status})`);
-      return json.data;
-    },
+    queryFn: () => fetchMonthToDate(month),
     staleTime: 60_000,
     placeholderData: (previous) => previous,
   });
@@ -42,14 +58,7 @@ export default function MonthToDateReport() {
           <input type="month" aria-label="Report month" className="rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2 text-ink"
             value={month} max={thisMonth} onChange={(e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonth(e.target.value); }} />
         </label>
-        {d && (
-          <p className="text-sm text-neutral-600" data-testid="lj-mtd-basis">
-            {d.to ? <>
-              {current ? 'Month-to-date' : monthText(d.month)}: {dateText(d.from)} – {dateText(d.to)} · {d.workingDays} working day{d.workingDays === 1 ? '' : 's'} (Mon–Fri, less public holidays)
-              · Target {d.targetHours.toLocaleString('en-SG', { maximumFractionDigits: 1 })} hrs ({WEEKLY_TARGET_HOURS} hrs a week)
-            </> : `${monthText(d.month)} has not started yet.`}
-          </p>
-        )}
+        {d && <MonthToDateBasis d={d} current={current} />}
       </div>
 
       {query.isPending ? <CardSkeleton count={2} />
@@ -57,90 +66,11 @@ export default function MonthToDateReport() {
         : d && (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
             <div className="space-y-4">
-              <section className="card overflow-hidden p-0">
-                <h2 id="lj-mtd-mix" className="sr-only">Outsource / Inhouse</h2>
-                <table aria-labelledby="lj-mtd-mix" className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-[var(--color-cream)]">
-                      <th scope="col" className={`${TH} text-left`}>Outsource / Inhouse</th>
-                      <th scope="col" className={`${TH} text-right`}>No of Jobs</th>
-                      <th scope="col" className={`${TH} text-right`}>% of Jobs</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.jobMix.map((r) => (
-                      <tr key={r.key} className="bg-surface-raised">
-                        <th scope="row" className={`${TD} text-left font-medium text-ink`}>{r.label}</th>
-                        <td className={`${TD} text-right`}>{r.jobs}</td>
-                        <td className={`${TD} text-right`}>{pct(r.percent)}</td>
-                      </tr>
-                    ))}
-                    <tr className="bg-[var(--color-cream)] font-bold text-ink">
-                      <th scope="row" className={`${TD} text-left`}>Grand Total</th>
-                      <td className={`${TD} text-right`}>{d.totalJobs}</td>
-                      <td className={`${TD} text-right`}>{d.totalJobs ? pct(100) : '—'}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </section>
-
-              <section className="card overflow-hidden p-0">
-                <h2 id="lj-mtd-drivers" className="sr-only">Driver (GBCR)</h2>
-                <table aria-labelledby="lj-mtd-drivers" className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-[var(--color-cream)]">
-                      <th scope="col" className={`${TH} text-left`}>Driver (GBCR)</th>
-                      <th scope="col" className={`${TH} text-right`}>Hours</th>
-                      <th scope="col" className={`${TH} text-right`}>{current ? 'Month-To-Date' : 'Month'}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.drivers.length ? d.drivers.map((r) => (
-                      <tr key={r.name} className="bg-surface-raised">
-                        <th scope="row" className={`${TD} text-left font-medium text-ink`}>{r.name}</th>
-                        <td className={`${TD} text-right text-neutral-600`}>{r.hours.toFixed(1)}</td>
-                        <td className={`${TD} text-right font-semibold ${r.percent >= 100 ? 'text-[var(--status-success-fg)]' : 'text-ink'}`}>{pct(r.percent)}</td>
-                      </tr>
-                    )) : <tr><td colSpan={3} className={`${TD} text-neutral-500`}>No drivers yet — add them under New Job → Driver Name.</td></tr>}
-                  </tbody>
-                </table>
-              </section>
+              <JobMixTable d={d} />
+              <DriverUtilisationTable d={d} current={current} />
             </div>
 
-            <section className="card overflow-hidden p-0">
-              <h2 id="lj-mtd-cars" className="sr-only">Car usage</h2>
-              <div className="overflow-x-auto">
-                <table aria-labelledby="lj-mtd-cars" className="w-full min-w-[40rem] border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-[var(--color-cream)]">
-                      <th scope="col" className={`${TH} text-left`}>Car</th>
-                      <th scope="col" className={`${TH} text-right`}>{current ? 'Month-To-Date' : 'Month'}</th>
-                      <th scope="col" className={`${TH} text-right`}>&lt; {CAR_DAY_SHORT_MAX} Hours</th>
-                      <th scope="col" className={`${TH} text-right`}>{CAR_DAY_SHORT_MAX}–{CAR_DAY_LONG_MIN} Hours</th>
-                      <th scope="col" className={`${TH} text-right`}>&gt; {CAR_DAY_LONG_MIN} Hours</th>
-                      <th scope="col" className={`${TH} text-right`}>Workshop</th>
-                      <th scope="col" className={`${TH} text-right`}>Total Days</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.cars.length ? d.cars.map((r) => (
-                      <tr key={r.plate} className="bg-surface-raised">
-                        <th scope="row" className={`${TD} text-left font-medium text-ink`}>{r.label}</th>
-                        <td className={`${TD} text-right font-semibold text-ink`}>{pct(r.percent)}</td>
-                        <td className={`${TD} text-right`}>{r.short}</td>
-                        <td className={`${TD} text-right`}>{r.medium}</td>
-                        <td className={`${TD} text-right`}>{r.long}</td>
-                        <td className={`${TD} text-right`}>{r.workshop || ''}</td>
-                        <td className={`${TD} text-right font-semibold text-ink`}>{r.totalDays}</td>
-                      </tr>
-                    )) : <tr><td colSpan={7} className={`${TD} text-neutral-500`}>No in-house cars yet — add them under New Job → Vehicle.</td></tr>}
-                  </tbody>
-                </table>
-              </div>
-              <p className="border-t border-[var(--color-warm-border)] px-4 py-2.5 text-xs text-neutral-500">
-                A day counts in one hours band by the car&apos;s total job hours that day. Month-To-Date = days used ÷ working days. Workshop = working days in the workshop with no job.
-              </p>
-            </section>
+            <CarUsageTable d={d} current={current} />
           </div>
         )}
     </div>

@@ -1,22 +1,17 @@
 'use client';
 
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import JobChargesPanel, { type JobFareFacts } from './JobChargesPanel';
 import { CHARGE_TYPE_LABEL, formatSgd, totalCents, type ChargeLine } from '@/lib/limousineCharges';
 import { compareCosts, type CostLine } from '@/lib/limousineCostComparison';
 import CostComparisonList from './CostComparisonList';
 import { SUBCON_COST_TEXT } from '../_lib/statusStyle';
+import { fetchEnvelope } from '../_lib/limoFetch';
 
 interface SubconCostResponse { success: boolean; data: { subconId: string | null; subconName: string; lines: ChargeLine[] } | null }
 interface ChargesResponse { success: boolean; data: { lines: ChargeLine[] } }
 
-async function readJson<T>(url: string, fallback: string): Promise<T> {
-  const response = await fetch(url);
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || !result.success) throw new Error(result.error || fallback);
-  return result as T;
-}
+const readJson = <T,>(url: string, fallback: string): Promise<T> => fetchEnvelope(url, fallback) as Promise<T>;
 
 const costLines = (lines: readonly ChargeLine[]): CostLine[] =>
   lines.map((line) => ({ chargeType: line.chargeType, description: line.description || CHARGE_TYPE_LABEL[line.chargeType], cents: totalCents([line]) }));
@@ -24,13 +19,7 @@ const costLines = (lines: readonly ChargeLine[]): CostLine[] =>
 /** Edit Charges on a Farm-Out job: the charges editor with the subcon comparison
  *  under it, following the charges as they are edited (before Save charges). */
 export function FarmOutJobCharges({ jobId, fare }: { jobId: string; fare: JobFareFacts }) {
-  const [liveLines, setLiveLines] = useState<ChargeLine[] | null>(null);
-  return (
-    <>
-      <JobChargesPanel jobId={jobId} fare={fare} onLinesChange={setLiveLines} />
-      <JobSubconCost jobId={jobId} liveLines={liveLines} />
-    </>
-  );
+  return <JobChargesPanel jobId={jobId} fare={fare} trailing={(liveLines) => <JobSubconCost jobId={jobId} liveLines={liveLines} />} />;
 }
 
 /** Under Edit Charges on a Farm-Out job: the job's charges with the subcon cost

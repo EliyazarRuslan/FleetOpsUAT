@@ -103,8 +103,11 @@ export default function DateRangePicker({ id, label = 'Time range', value, onCha
           className="interactive inline-flex size-10 items-center justify-center rounded-md border border-[var(--color-control-border)] bg-surface-raised text-sm text-neutral-600 hover:text-ink">✕</button>}
       </div>
       {open && (
-        <div id={popId} role="dialog" aria-label="Choose a time range" style={{ top: pos.top, left: pos.left }}
-          className="fixed z-50 w-72 min-h-[21.25rem] rounded-lg border border-[var(--color-warm-border)] bg-surface-overlay p-3 shadow-[var(--shadow-overlay)]">
+        // Native <dialog> rendered NON-modally (`open`, not showModal()) so the
+        // filter bar keeps its context; fixed under the trigger. Escape and
+        // outside-click close it (effect above).
+        <dialog open id={popId} aria-label="Choose a time range" style={{ top: pos.top, left: pos.left }}
+          className="fixed z-50 m-0 w-72 min-h-[21.25rem] rounded-lg border border-[var(--color-warm-border)] bg-surface-overlay p-3 text-ink shadow-[var(--shadow-overlay)]">
           <div className="mb-2 flex items-center justify-between">
             <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">‹</button>
             <p className="text-sm font-semibold" aria-live="polite">{MONTHS[view.month]} {view.year}</p>
@@ -125,7 +128,7 @@ export default function DateRangePicker({ id, label = 'Time range', value, onCha
             })}
           </div>
           <p className="mt-2 text-xs text-neutral-500" aria-live="polite">{pending ? `From ${formatJobDate(pending)} — now pick the end date.` : 'Pick the start date.'}</p>
-        </div>
+        </dialog>
       )}
     </div>
   );

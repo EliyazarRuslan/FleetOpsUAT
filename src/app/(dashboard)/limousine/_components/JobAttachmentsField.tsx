@@ -4,21 +4,11 @@ import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { MASTER_RATE_DOCUMENT_ACCEPT, type AccountMasterRateDocument } from '@/lib/limousineAccountRates';
-import { masterRateDocumentError } from './MasterRateDocuments';
+import { documentRequest, inSequence, jobDocumentsUrl as documentsUrl, masterRateDocumentError, uploadJobDocument } from '../_lib/documents';
 
 interface DocumentListResponse { success: boolean; data: AccountMasterRateDocument[] }
 
-const documentsUrl = (jobId: string) => `/api/bookings/${encodeURIComponent(jobId)}/documents`;
-export const jobDocumentsKey = (jobId: string) => ['limousine-job-documents', jobId] as const;
-
-/** Upload one file to a saved job. */
-export async function uploadJobDocument(jobId: string, file: File) {
-  const body = new FormData();
-  body.append('file', file);
-  const response = await fetch(documentsUrl(jobId), { method: 'POST', body });
-  const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
-  if (!response.ok || result.success !== true) throw new Error(result.error ?? `Could not upload ${file.name}`);
-}
+const jobDocumentsKey = (jobId: string) => ['limousine-job-documents', jobId] as const;
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -47,24 +37,17 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
   const saved = useQuery<DocumentListResponse>({
     queryKey: jobDocumentsKey(jobId ?? ''),
     enabled: Boolean(jobId),
-    queryFn: async () => {
-      const response = await fetch(documentsUrl(jobId!));
-      const result = await response.json().catch(() => ({})) as DocumentListResponse & { error?: string };
-      if (!response.ok || result.success !== true) throw new Error(result.error ?? 'Could not load attachments');
-      return result;
-    },
+    queryFn: () => documentRequest<DocumentListResponse & { error?: string }>(documentsUrl(jobId ?? ''), 'Could not load attachments'),
   });
 
   const upload = useMutation({
-    mutationFn: async (files: File[]) => { for (const file of files) await uploadJobDocument(jobId!, file); },
+    mutationFn: (files: File[]) => inSequence(files, (file) => uploadJobDocument(jobId ?? '', file)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: jobDocumentsKey(jobId ?? '') }),
   });
 
   const remove = useMutation({
     mutationFn: async (document: AccountMasterRateDocument) => {
-      const response = await fetch(`${documentsUrl(jobId!)}?documentId=${encodeURIComponent(document.id)}`, { method: 'DELETE' });
-      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
-      if (!response.ok || result.success !== true) throw new Error(result.error ?? 'Could not remove attachment');
+      await documentRequest(`${documentsUrl(jobId ?? '')}?documentId=${encodeURIComponent(document.id)}`, 'Could not remove attachment', { method: 'DELETE' });
     },
     onSuccess: () => setRemoving(null),
     onSettled: () => queryClient.invalidateQueries({ queryKey: jobDocumentsKey(jobId ?? '') }),
@@ -111,6 +94,7 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
             </li>
           ))}
           {pending.map((file, index) => (
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- positional picked files with no stable identity (two picks may share a name); Remove drops by position
             <li key={`${file.name}-${index}`} className={chipClass}>
               <span className="min-w-0 truncate">{file.name}</span>
               <span className="flex shrink-0 items-center gap-2">

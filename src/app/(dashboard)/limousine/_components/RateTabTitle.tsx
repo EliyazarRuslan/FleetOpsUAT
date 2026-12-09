@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import { RATE_TAB_LABEL_MAX, type RateTabKey } from '@/lib/limousineRates';
+import { fetchEnvelope, jsonInit } from '../_lib/limoFetch';
+import { RATE_TABS_QUERY_KEY } from '../_lib/queryKeys';
+import { focusOnMount } from '../_lib/focusOnMount';
 
-export const RATE_TABS_QUERY_KEY = ['limousine-rate-tabs'];
 
 export default function RateTabTitle({ tabKey, label, headingId }: { tabKey: RateTabKey; label: string; headingId: string }) {
   const queryClient = useQueryClient();
@@ -14,9 +16,7 @@ export default function RateTabTitle({ tabKey, label, headingId }: { tabKey: Rat
 
   const rename = useMutation({
     mutationFn: async () => {
-      const res = await fetch('/api/limousine/rate-tabs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: tabKey, label: value }) });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Unable to rename tab');
+      await fetchEnvelope('/api/limousine/rate-tabs', 'Unable to rename tab', jsonInit('PUT', { key: tabKey, label: value }));
     },
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: RATE_TABS_QUERY_KEY }); setEditing(false); },
   });
@@ -32,7 +32,7 @@ export default function RateTabTitle({ tabKey, label, headingId }: { tabKey: Rat
   return (
     <form className="mt-1 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (value.trim()) rename.mutate(); }}>
       <label htmlFor={`${headingId}-input`} className="sr-only">Tab name</label>
-      <input id={`${headingId}-input`} autoFocus maxLength={RATE_TAB_LABEL_MAX} value={value} onChange={(e) => { setValue(e.target.value); rename.reset(); }}
+      <input id={`${headingId}-input`} ref={focusOnMount} maxLength={RATE_TAB_LABEL_MAX} value={value} onChange={(e) => { setValue(e.target.value); rename.reset(); }}
         onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
         className="dashboard-control h-10 w-64 max-w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-lg font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" />
       <Button type="submit" size="sm" disabled={!value.trim() || rename.isPending}>{rename.isPending ? 'Saving...' : 'Save'}</Button>
