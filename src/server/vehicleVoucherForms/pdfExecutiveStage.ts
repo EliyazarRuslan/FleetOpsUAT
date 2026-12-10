@@ -10,7 +10,7 @@
  */
 import type { PDFImage, PDFPage, RGB } from 'pdf-lib';
 import { fuelLabelFor } from '@/lib/vehicleCondition/compare';
-import { fieldIsFlagged, detailVisible, isAnswered } from '@/lib/vehicleVouchers/stages';
+import { detailVisible, isAnswered } from '@/lib/vehicleVouchers/stages';
 import type { VehicleVoucherForm, VoucherField, VoucherSection } from '@/lib/vehicleVouchers/types';
 import { CONTENT_W, MARGIN, formatStamp, safeLine, type Fonts } from '@/server/pdf/houseStyle';
 import type { ConditionDto } from '@/server/vehicleCondition/rows';
@@ -95,7 +95,8 @@ const PILL_PAD_X = 6;
 const PILL_H = 13;
 const OPT_GAP = 4.5;
 
-interface OptionMark { text: string; chosen: boolean; flagged: boolean; width: number }
+/** Every chosen answer is the same plain charcoal pill (ruling R10, mockup A). */
+interface OptionMark { text: string; chosen: boolean; width: number }
 interface RowLayout { field: VoucherField; labels: string[]; detail: string[]; options: OptionMark[]; optionsW: number; height: number }
 
 function optionMarks(fonts: Fonts, field: VoucherField, chosen: string): OptionMark[] {
@@ -103,7 +104,7 @@ function optionMarks(fonts: Fonts, field: VoucherField, chosen: string): OptionM
     const picked = chosen !== '' && option.toLowerCase() === chosen.toLowerCase();
     const text = safeLine(option);
     const width = picked ? fonts.bold.widthOfTextAtSize(text, OPT_SIZE) + PILL_PAD_X * 2 : fonts.regular.widthOfTextAtSize(text, OPT_SIZE);
-    return { text, chosen: picked, flagged: picked && fieldIsFlagged(field, option), width };
+    return { text, chosen: picked, width };
   });
 }
 
@@ -130,10 +131,6 @@ function drawOptions(page: PDFPage, fonts: Fonts, row: RowLayout, right: number,
     if (option.chosen) {
       drawRoundedBox(page, x, centreY - PILL_H / 2, option.width, PILL_H, { fill: EXEC.charcoal, radius: 3 });
       page.drawText(option.text, { x: x + PILL_PAD_X, y: baseline, size: OPT_SIZE, font: fonts.bold, color: EXEC.white });
-      if (option.flagged) {
-        // A chosen problem answer is underlined too, so it reads on a grey-scale copy.
-        drawRule(page, x + PILL_PAD_X, x + option.width - PILL_PAD_X, baseline - 1.5, 0.6, EXEC.white);
-      }
     } else {
       page.drawText(option.text, { x, y: baseline, size: OPT_SIZE, font: fonts.regular, color: EXEC.faint });
     }

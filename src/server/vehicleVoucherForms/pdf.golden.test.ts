@@ -176,14 +176,14 @@ describe('voucher PDF goldens outside the Executive look', () => {
  * rental type. Checked by eye against mockup A before pinning.
  */
 const EXECUTIVE_GOLDENS: Record<string, string> = {
-  'rental-st-open-passenger': '993022e4ada94013981c9e7d5c0c1d130d89c32c79bbc0c2afe7c856ef78322d',
-  'rental-st-open-commercial': '619be5655cee95bcd4e5a50886731579d4f81684a5a3d6f2b26497a98143ae64',
-  'rental-st-close-passenger': 'f3d6ebbcfe8b9ba83cc251f7d234690c13816a3cfb5d549e3ec143966419711b',
-  'rental-st-close-commercial': '71d348064a53bdf6af8d1d41ef8348376d4f2c025f6e6aeffd2ee8889e498827',
-  'rental-lt-open-passenger': 'c82ad7777f503e2955c8fe6b10dc6480f35406dc1b701a3826c0f79e4dc4fb82',
-  'rental-lt-open-commercial': 'd48047e05dfff02e5ed31687d987b3f98e4110b811a99b6c704e75de69416f0d',
-  'rental-lt-close-passenger': '21192efe074cfdf314ed06e789d92efe40a86c3b6f67910bc47de07fa0d934ce',
-  'rental-lt-close-commercial': '5e613e43027c7df6b63b81c7b163536143d7d12f7c4431661af2d6f263bc1865',
+  'rental-st-open-passenger': '818d470d82ecdf2300d3b2825aeb9fecef8b392ab4793332803061d81d075482',
+  'rental-st-open-commercial': '7ec2a7fa33147e83c69c1a8195f9edb4a605f199050088efb8c6a06c08e71b27',
+  'rental-st-close-passenger': 'f86add6be5c2c05d1a31fa48c925aea0b05549e0fa7d4b7c6dd2ab59b0488683',
+  'rental-st-close-commercial': '1dac27150b01e22866e16a25460d171ffda9875328593d8ac658b4062f47dd8f',
+  'rental-lt-open-passenger': '322b2f3129c47737f896e150b3e5e3f1cd40e5c09e3158cea509ba4450b47fef',
+  'rental-lt-open-commercial': 'a690a28689e7de634f4d67be6491e6fdbf588ace3c48f50a895c74d450cd5923',
+  'rental-lt-close-passenger': '5cfa6eda2a8b00031d745329cced4dc6ac11f29bf4061fd92d68b781f4ca226f',
+  'rental-lt-close-commercial': '159bfcb532a96ce85d328f15c532e459837a2e49612d14a8e7e185fd1b3e1c8f',
 };
 
 describe('voucher PDF goldens (Executive look)', () => {

@@ -166,3 +166,38 @@ describe('Executive content parity (condition block + photos)', () => {
     }
   });
 });
+
+describe('Executive summary strip never cuts a value (fix round 1)', () => {
+  const LONG_HIRER = 'Northbay Logistics International Holdings Pte Ltd';
+  const LONG_MODEL = 'Mercedes-Benz Sprinter 316 CDI 3.5t High Roof Long Wheelbase Panel Van Automatic';
+
+  it('prints a long hirer and a long make / model in full', async () => {
+    const pdf = await renderVoucherPdf(
+      legForm('rental-st-open-passenger', { 'details.hirer': LONG_HIRER, 'details.makeModel': LONG_MODEL }),
+      getVoucherTemplate('rental-st-open-passenger'), async () => PNG_1PX,
+    );
+    const [page1] = await extractPdfShapes(pdf);
+    const runs = page1.runs.map((r) => r.text);
+    // Each value is drawn line by line; joined back it reads in full, never with an ellipsis.
+    const strip = runs.join(' ');
+    expect(strip).toContain(LONG_HIRER);
+    expect(strip).toContain(LONG_MODEL);
+    expect(runs.some((r) => r.endsWith('...') && !r.startsWith('GOLDBELL'))).toBe(false);
+  });
+});
+
+describe('Executive pill (ruling R10: mockup A, no underline)', () => {
+  it('draws no rule under a chosen flagged answer', async () => {
+    const pdf = await renderVoucherPdf(
+      legForm('rental-st-open-passenger', { 'open.digitalCard': 'No', 'open.carJackTools': 'No', 'open.carJackTools.detail': 'wrench' }),
+      getVoucherTemplate('rental-st-open-passenger'), async () => PNG_1PX,
+    );
+    const [page1] = await extractPdfShapes(pdf);
+    const chosenNo = page1.runs.filter((r) => r.text === 'No' && r.bold);
+    expect(chosenNo).toHaveLength(2);
+    for (const run of chosenNo) {
+      const under = page1.strokes.some((s) => s.y1 === s.y2 && run.y - s.y1 > 0 && run.y - s.y1 < 4 && s.x1 >= run.x - 0.01 && s.x1 < run.x + 20);
+      expect(under).toBe(false);
+    }
+  });
+});

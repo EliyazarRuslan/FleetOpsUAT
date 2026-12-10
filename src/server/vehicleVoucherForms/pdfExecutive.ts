@@ -228,24 +228,21 @@ function drawMasthead(ctx: ExecCtx): number {
 
 /* ── Summary strip ─────────────────────────────────────────────────────── */
 
-const CELL_RATIOS = [1.1, 1.6, 1, 1.1] as const;
+/** VEHICLE, MAKE / MODEL, HIRER, HANDED OVER — hirer names run long, so it gets more room than the mockup's 1fr. */
+const CELL_RATIOS = [1, 1.5, 1.3, 1] as const;
 const CELL_PAD_X = 12;
 const CELL_PAD_Y = 10.5;
 const VALUE_SIZE = 9.4;
 const VALUE_LINE_H = 11.5;
-const MAX_VALUE_LINES = 3;
 
 interface CellLine { text: string; size: number; bold: boolean; color: RGB; height: number }
 interface Cell { label: string; lines: CellLine[] }
 
-/** `text` wrapped to `width`, capped at three lines (the last cut with an ellipsis). */
-function valueLines(text: string, font: PDFFont, size: number, width: number, bold: boolean): CellLine[] {
-  const wrapped = wrapText(text || '-', font, size, width);
-  const kept = wrapped.slice(0, MAX_VALUE_LINES);
-  if (wrapped.length > MAX_VALUE_LINES) {
-    kept[MAX_VALUE_LINES - 1] = fitToWidth(`${kept[MAX_VALUE_LINES - 1]} ${wrapped.slice(MAX_VALUE_LINES).join(' ')}`, font, size, width);
-  }
-  return kept.map((line) => ({ text: line, size, bold, color: text ? EXEC.charcoal : EXEC.faint, height: VALUE_LINE_H }));
+/** `text` wrapped to `width` in full — never cut; the strip grows to its tallest cell. */
+function valueLines(text: string, font: PDFFont, size: number, width: number, bold: boolean, lineH = VALUE_LINE_H): CellLine[] {
+  return wrapText(text || '-', font, size, width).map((line) => ({
+    text: line, size, bold, color: text ? EXEC.charcoal : EXEC.faint, height: lineH,
+  }));
 }
 
 function summaryCells(ctx: ExecCtx, widths: number[]): Cell[] {
@@ -269,7 +266,7 @@ function summaryCells(ctx: ExecCtx, widths: number[]): Cell[] {
     ...(time ? [{ text: time, size: 8.25, bold: false, color: EXEC.muted, height: 10 }] : []),
   ];
   return [
-    { label: 'Vehicle', lines: [{ text: fitToWidth(plate || '-', fonts.bold, 14, inner(0)), size: 14, bold: true, color: EXEC.charcoal, height: 15 }] },
+    { label: 'Vehicle', lines: valueLines(plate, fonts.bold, 14, inner(0), true, 15) },
     { label: 'Make / model', lines: valueLines(answer(form, 'details.makeModel'), fonts.bold, VALUE_SIZE - 0.4, inner(1), true) },
     { label: 'Hirer', lines: hirerLines },
     { label: leg === 'close' ? 'Returned' : 'Handed over', lines: when },
