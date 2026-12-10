@@ -42,7 +42,7 @@ export function useMarkingStart(
   };
 
   const proceed = (chosen: RentalFamilyId, asked?: VehicleClass) => {
-    const voucherType = jobVoucherType(chosen, facts, asked);
+    const voucherType = jobVoucherType(chosen, facts, asked, 'open'); // Task 7 picks the leg(s) from visitRentalLegs
     if (voucherType) return startAs(voucherType);
     setFamily(chosen);
     setQuestion('class');

@@ -35,7 +35,7 @@ type Rules = Omit<SignGateInput, 'stageState'>;
 /**
  * A rental job's stages by leg: the open leg is its collection-moment stage,
  * the close leg its return-moment one. An Open-Close trip (open leg) takes the
- * old car back on the same visit, so it needs both.
+ * old car back on the same visit, so Submit needs both; Delivered only the open.
  */
 function rentalStages(stages: readonly JobStage[], leg: Rules['rentalLeg'], openClose: boolean): JobStage[] {
   if (leg === null) return [];
@@ -47,7 +47,7 @@ function wantedStages(action: GateAction, stages: readonly JobStage[], i: Rules)
   if (i.kind === 'rental') {
     const openClose = i.job.visit?.openClose === true;
     if (action === 'collected') return i.rentalLeg === 'close' ? rentalStages(stages, 'close', false) : [];
-    if (action === 'delivered') return i.rentalLeg === 'open' ? rentalStages(stages, 'open', openClose) : [];
+    if (action === 'delivered') return i.rentalLeg === 'open' ? rentalStages(stages, 'open', false) : [];
     if (action === 'submit') return rentalStages(stages, i.rentalLeg, openClose);
     return [];
   }

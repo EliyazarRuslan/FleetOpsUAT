@@ -11,6 +11,8 @@ import {
   jobVoucherType,
   jobVoucherTypeForKind,
   stageOpen,
+  stageVoucherLeg,
+  visitRentalLegs,
   voucherTypesOf,
   type JobFacts,
 } from './jobVoucher';
@@ -90,14 +92,36 @@ describe('jobHasReplacement', () => {
 describe('jobVoucherType', () => {
   it('uses the vehicle class when it is known', () => {
     expect(jobVoucherType('exchange', job({ vehicleType: 'Sedan' }))).toBe('exchange-passenger');
-    expect(jobVoucherType('rental-lt', job({ vehicleType: 'Van' }))).toBe('rental-lt-open-commercial');
+    expect(jobVoucherType('rental-lt', job({ vehicleType: 'Van' }), undefined, 'open')).toBe('rental-lt-open-commercial');
+    expect(jobVoucherType('rental-lt', job({ vehicleType: 'Sedan' }), undefined, 'close')).toBe('rental-lt-close-passenger');
   });
   it('is null when the class cannot be told', () => {
-    expect(jobVoucherType('rental-st', job({ vehicleType: null }))).toBeNull();
+    expect(jobVoucherType('rental-st', job({ vehicleType: null }), undefined, 'open')).toBeNull();
   });
   it('lets the asked class win', () => {
-    expect(jobVoucherType('rental-st', job({ vehicleType: 'Sedan' }), 'COMMERCIAL')).toBe('rental-st-open-commercial');
-    expect(jobVoucherType('rental-st', job(), 'PASSENGER')).toBe('rental-st-open-passenger');
+    expect(jobVoucherType('rental-st', job({ vehicleType: 'Sedan' }), 'COMMERCIAL', 'open')).toBe('rental-st-open-commercial');
+    expect(jobVoucherType('rental-st', job(), 'PASSENGER', 'open')).toBe('rental-st-open-passenger');
+  });
+});
+
+describe('visitRentalLegs', () => {
+  const visit = (rentalLeg: 'open' | 'close' | null, openClose?: boolean) => ({
+    collected: false, delivered: false, returned: false, rentalLeg, openClose,
+  });
+  it('maps the visit to the vouchers it touches', () => {
+    expect(visitRentalLegs(job({ visit: visit('open', true) }))).toEqual(['open', 'close']);
+    expect(visitRentalLegs(job({ visit: visit('open') }))).toEqual(['open']);
+    expect(visitRentalLegs(job({ visit: visit('close') }))).toEqual(['close']);
+    expect(visitRentalLegs(job({ visit: visit(null) }))).toEqual([]);
+    expect(visitRentalLegs(job())).toEqual([]);
+  });
+});
+
+describe('stageVoucherLeg', () => {
+  it('maps rental section keys to legs', () => {
+    expect(stageVoucherLeg('open')).toBe('open');
+    expect(stageVoucherLeg('close')).toBe('close');
+    expect(stageVoucherLeg('cust-in')).toBeNull();
   });
 });
 

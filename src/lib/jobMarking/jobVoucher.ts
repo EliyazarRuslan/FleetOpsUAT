@@ -4,6 +4,7 @@
  */
 import { templateIdFor, vehicleClassOf, type RentalFamilyId } from '@/lib/vehicleVouchers/families';
 import { findVoucherTemplate, VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
+import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import type { VehicleClass, VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { SERVICE_BREAKDOWN_TYPE } from '@/lib/vehicleVouchers/breakdownTemplate';
 import type { VehicleOutcomeCode } from '@/lib/recoveries/vehicleOutcome';
@@ -104,14 +105,32 @@ export function jobHasReplacement(job: JobFacts): boolean {
   return (job.replacementVehicle ?? '').trim() !== '' && job.replacementDecision !== 'NONE';
 }
 
-/** The template id for the job; null means ask Passenger or Commercial. */
+/**
+ * The rental vouchers a visit touches: an Open-Close trip works both, an Open
+ * or Close Rental visit its own leg, any other visit none.
+ */
+export function visitRentalLegs(job: JobFacts): RentalLeg[] {
+  const visit = job.visit;
+  if (!visit || visit.rentalLeg === null) return [];
+  if (visit.rentalLeg === 'open' && visit.openClose === true) return ['open', 'close'];
+  return [visit.rentalLeg];
+}
+
+/** The rental leg whose voucher holds a stage (`open` / `close`); null for any other section. */
+export function stageVoucherLeg(sectionKey: string): RentalLeg | null {
+  if (sectionKey === RENTAL_OPEN) return 'open';
+  if (sectionKey === RENTAL_CLOSE) return 'close';
+  return null;
+}
+
+/** The template id for the job; null means ask Passenger or Commercial. A rental family needs its leg. */
 export function jobVoucherType(
   family: RentalFamilyId,
   job: JobFacts,
   asked?: VehicleClass,
+  leg?: RentalLeg,
 ): VoucherTypeId | null {
-  // Task 6 finishes the leg; until then a rental job starts on its Open leg.
-  return templateIdFor(family, asked ?? vehicleClassOf(job.vehicleType), 'open');
+  return templateIdFor(family, asked ?? vehicleClassOf(job.vehicleType), leg);
 }
 
 export interface JobStage {
