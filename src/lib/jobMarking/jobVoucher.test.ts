@@ -69,7 +69,9 @@ describe('formKindOf', () => {
 describe('voucherTypesOf', () => {
   it("lists each kind's template ids from the registry, and never the pre-open check", () => {
     expect(voucherTypesOf('exchange')).toEqual(['exchange-passenger', 'exchange-commercial']);
-    expect(voucherTypesOf('rental')).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
+    expect(voucherTypesOf('rental')).toEqual(
+      ['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial', 'rental-st-open-passenger', 'rental-st-open-commercial', 'rental-st-close-passenger', 'rental-st-close-commercial', 'rental-lt-open-passenger', 'rental-lt-open-commercial', 'rental-lt-close-passenger', 'rental-lt-close-commercial'],
+    );
     expect(voucherTypesOf('breakdown')).toEqual(['service-breakdown']);
     expect([...voucherTypesOf('exchange'), ...voucherTypesOf('rental')]).not.toContain('pre-open-check');
   });
@@ -88,14 +90,14 @@ describe('jobHasReplacement', () => {
 describe('jobVoucherType', () => {
   it('uses the vehicle class when it is known', () => {
     expect(jobVoucherType('exchange', job({ vehicleType: 'Sedan' }))).toBe('exchange-passenger');
-    expect(jobVoucherType('rental-lt', job({ vehicleType: 'Van' }))).toBe('rental-lt-commercial');
+    expect(jobVoucherType('rental-lt', job({ vehicleType: 'Van' }))).toBe('rental-lt-open-commercial');
   });
   it('is null when the class cannot be told', () => {
     expect(jobVoucherType('rental-st', job({ vehicleType: null }))).toBeNull();
   });
   it('lets the asked class win', () => {
-    expect(jobVoucherType('rental-st', job({ vehicleType: 'Sedan' }), 'COMMERCIAL')).toBe('rental-st-commercial');
-    expect(jobVoucherType('rental-st', job(), 'PASSENGER')).toBe('rental-st-passenger');
+    expect(jobVoucherType('rental-st', job({ vehicleType: 'Sedan' }), 'COMMERCIAL')).toBe('rental-st-open-commercial');
+    expect(jobVoucherType('rental-st', job(), 'PASSENGER')).toBe('rental-st-open-passenger');
   });
 });
 

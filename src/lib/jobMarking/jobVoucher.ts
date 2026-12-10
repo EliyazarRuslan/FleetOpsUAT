@@ -110,7 +110,8 @@ export function jobVoucherType(
   job: JobFacts,
   asked?: VehicleClass,
 ): VoucherTypeId | null {
-  return templateIdFor(family, asked ?? vehicleClassOf(job.vehicleType));
+  // Task 6 finishes the leg; until then a rental job starts on its Open leg.
+  return templateIdFor(family, asked ?? vehicleClassOf(job.vehicleType), 'open');
 }
 
 export interface JobStage {

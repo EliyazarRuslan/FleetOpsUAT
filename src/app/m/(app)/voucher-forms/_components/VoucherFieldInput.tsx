@@ -73,7 +73,7 @@ export default function VoucherFieldInput({
   readOnly = false,
   hint,
 }: VoucherFieldInputProps) {
-  if (readOnly) {
+  if (readOnly || field.readOnly) {
     return (
       <div>
         <FieldLabel field={field} value={value} />

@@ -280,7 +280,7 @@ describe('JobConditionBlock', () => {
     expect(m.startImpl).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Long-term' }));
     expect((await sheetCondition()).dataset.section).toBe('open');
-    expect(m.startImpl).toHaveBeenCalledWith('rental-lt-passenger');
+    expect(m.startImpl).toHaveBeenCalledWith('rental-lt-open-passenger');
   });
 
   it('an unknown vehicle type asks Passenger or Commercial', async () => {

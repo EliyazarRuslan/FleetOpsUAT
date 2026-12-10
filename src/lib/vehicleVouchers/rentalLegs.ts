@@ -1,0 +1,49 @@
+/**
+ * Rental legs — each rental leg (Open, Close) is its own one-leg voucher
+ * (2026-12-10 split). The four two-section ids stay valid for old drafts.
+ *
+ * Client-safe module: pure data, no DB/server imports.
+ */
+
+import type { VehicleClass, VoucherTypeId } from './types';
+
+export type RentalLeg = 'open' | 'close';
+export type RentalTerm = 'st' | 'lt';
+
+/** Details field on a Close voucher holding the VF number of the Open it follows. */
+export const OPEN_VOUCHER_FIELD_KEY = 'openVoucherNo';
+
+export const RENTAL_LEG_TYPE_IDS: readonly VoucherTypeId[] = [
+  'rental-st-open-passenger',
+  'rental-st-open-commercial',
+  'rental-st-close-passenger',
+  'rental-st-close-commercial',
+  'rental-lt-open-passenger',
+  'rental-lt-open-commercial',
+  'rental-lt-close-passenger',
+  'rental-lt-close-commercial',
+];
+
+const LEG_ID = /^rental-(st|lt)-(open|close)-(passenger|commercial)$/;
+const TWO_SECTION_ID = /^rental-(st|lt)-(passenger|commercial)$/;
+
+export function rentalLegTypeId(term: RentalTerm, leg: RentalLeg, vehicleClass: VehicleClass): VoucherTypeId {
+  return `rental-${term}-${leg}-${vehicleClass === 'PASSENGER' ? 'passenger' : 'commercial'}` as VoucherTypeId;
+}
+
+/** The leg a one-leg id covers; null for two-section and non-rental ids. */
+export function rentalLegOf(voucherType: string): RentalLeg | null {
+  const match = LEG_ID.exec(voucherType);
+  return match ? (match[2] as RentalLeg) : null;
+}
+
+/** Short or long term, for one-leg and two-section ids alike; null otherwise. */
+export function rentalTermOf(voucherType: string): RentalTerm | null {
+  const match = LEG_ID.exec(voucherType) ?? TWO_SECTION_ID.exec(voucherType);
+  return match ? (match[1] as RentalTerm) : null;
+}
+
+/** True for the four original Open + Close forms. */
+export function isTwoSectionRentalType(voucherType: string): boolean {
+  return TWO_SECTION_ID.test(voucherType);
+}

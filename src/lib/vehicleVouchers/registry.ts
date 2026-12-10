@@ -38,6 +38,7 @@ import {
   type VoucherTypeId,
 } from './types';
 
+import { OPEN_VOUCHER_FIELD_KEY, rentalLegTypeId, type RentalLeg, type RentalTerm } from './rentalLegs';
 import { TENANT } from '@/lib/tenant';
 
 /* ── Footnotes & acknowledgements (printed copy — keep verbatim) ────────── */
@@ -147,7 +148,32 @@ interface RentalTemplateSpec {
   rows: RentalRows;
 }
 
-const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
+/** The three sections of a rental, built once for both the two-section and one-leg shapes. */
+const rentalSections = (spec: RentalTemplateSpec): Record<'details' | 'open' | 'close', VoucherSection> => ({
+  details: rentalDetails(),
+  open: {
+    key: 'open',
+    title: 'Open rental',
+    subtitle: 'Car handed to hirer',
+    fields: rentalStageFields(OUT, SCREEN_OPEN_ACK.title, spec.rows(spec.vehicleClass)),
+    acknowledgement: OPEN_ACK,
+    screenAcknowledgement: { ...SCREEN_OPEN_ACK },
+    signatures: customerSlot('open', 'hirer', HIRER_SLOT_LABEL),
+    condition: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
+  },
+  close: {
+    key: 'close',
+    title: 'Close rental',
+    subtitle: 'Car returned by hirer',
+    fields: rentalStageFields(IN, SCREEN_CLOSE_ACK.title, spec.rows(spec.vehicleClass)),
+    acknowledgement: CLOSE_ACK,
+    screenAcknowledgement: { ...SCREEN_CLOSE_ACK },
+    signatures: customerSlot('close', 'hirer', HIRER_SLOT_LABEL),
+    condition: { role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' },
+  },
+});
+
+const rentalShell = (spec: RentalTemplateSpec, sections: VoucherSection[]): VoucherTemplate => ({
   id: spec.id,
   title: spec.title,
   shortTitle: spec.shortTitle,
@@ -156,30 +182,40 @@ const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
   legs: 'sequential',
   footnotes: [...RENTAL_FOOTNOTES],
   screenFootnotes: [...RENTAL_SCREEN_FOOTNOTES],
-  sections: [
-    rentalDetails(),
-    {
-      key: 'open',
-      title: 'Open rental',
-      subtitle: 'Car handed to hirer',
-      fields: rentalStageFields(OUT, SCREEN_OPEN_ACK.title, spec.rows(spec.vehicleClass)),
-      acknowledgement: OPEN_ACK,
-      screenAcknowledgement: { ...SCREEN_OPEN_ACK },
-      signatures: customerSlot('open', 'hirer', HIRER_SLOT_LABEL),
-      condition: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
-    },
-    {
-      key: 'close',
-      title: 'Close rental',
-      subtitle: 'Car returned by hirer',
-      fields: rentalStageFields(IN, SCREEN_CLOSE_ACK.title, spec.rows(spec.vehicleClass)),
-      acknowledgement: CLOSE_ACK,
-      screenAcknowledgement: { ...SCREEN_CLOSE_ACK },
-      signatures: customerSlot('close', 'hirer', HIRER_SLOT_LABEL),
-      condition: { role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' },
-    },
-  ],
+  sections,
 });
+
+const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => {
+  const { details, open, close } = rentalSections(spec);
+  return rentalShell(spec, [details, open, close]);
+};
+
+/** A one-leg rental voucher: details plus Open or Close. A Close names the Open it follows. */
+const rentalLegTemplate = (term: RentalTerm, leg: RentalLeg, vehicleClass: VehicleClass): VoucherTemplate => {
+  const spec: RentalTemplateSpec = {
+    id: rentalLegTypeId(term, leg, vehicleClass),
+    title: `${term === 'st' ? 'Short' : 'Long'}-Term Rental Voucher (${leg === 'open' ? 'Open' : 'Close'}) — ${
+      vehicleClass === 'PASSENGER' ? 'Passenger' : 'Commercial'
+    } Vehicle`,
+    shortTitle: `${term.toUpperCase()} ${leg === 'open' ? 'Open' : 'Close'} · ${
+      vehicleClass === 'PASSENGER' ? 'Passenger' : 'Commercial'
+    }`,
+    vehicleClass,
+    rows: term === 'st' ? shortTermRows : longTermRows,
+  };
+  const sections = rentalSections(spec);
+  const details =
+    leg === 'close'
+      ? {
+          ...sections.details,
+          fields: [
+            ...sections.details.fields,
+            textField(OPEN_VOUCHER_FIELD_KEY, 'Open voucher', { readOnly: true }),
+          ],
+        }
+      : sections.details;
+  return rentalShell(spec, [details, sections[leg]]);
+};
 
 /* ── Vehicle exchange ──────────────────────────────────────────────────── */
 
@@ -285,6 +321,12 @@ const exchangeTemplate = (
 
 /* ── The registry ──────────────────────────────────────────────────────── */
 
+const RENTAL_LEG_TEMPLATES: readonly VoucherTemplate[] = (['st', 'lt'] as const).flatMap((term) =>
+  (['open', 'close'] as const).flatMap((leg) =>
+    (['PASSENGER', 'COMMERCIAL'] as const).map((cls) => rentalLegTemplate(term, leg, cls)),
+  ),
+);
+
 export const VOUCHER_TEMPLATES: readonly VoucherTemplate[] = [
   rentalTemplate({
     id: 'rental-st-passenger',
@@ -316,6 +358,7 @@ export const VOUCHER_TEMPLATES: readonly VoucherTemplate[] = [
   }),
   exchangeTemplate('exchange-passenger', 'Vehicle Exchange Form — Passenger Vehicle', 'Exchange · Passenger', 'PASSENGER'),
   exchangeTemplate('exchange-commercial', 'Vehicle Exchange Form — Commercial Vehicle', 'Exchange · Commercial', 'COMMERCIAL'),
+  ...RENTAL_LEG_TEMPLATES,
   SERVICE_BREAKDOWN_TEMPLATE,
 ];
 

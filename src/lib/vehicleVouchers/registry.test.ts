@@ -5,6 +5,7 @@ import {
   voucherFieldValueKey, withDamageBillingFields,
 } from './registry';
 import { RETIRED_VOUCHER_TYPES, VOUCHER_TYPE_IDS } from './types';
+import { RENTAL_LEG_TYPE_IDS, rentalLegOf, rentalTermOf } from './rentalLegs';
 
 const keys = (id: string, section: string) =>
   getVoucherTemplate(id).sections.find((s) => s.key === section)!.fields.map((f) => f.key);
@@ -18,9 +19,12 @@ describe('registry', () => {
     expect(VOUCHER_TEMPLATES.map((t) => t.id)).toEqual([
       'rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger',
       'rental-lt-commercial', 'exchange-passenger', 'exchange-commercial',
+      'rental-st-open-passenger', 'rental-st-open-commercial', 'rental-st-close-passenger',
+      'rental-st-close-commercial', 'rental-lt-open-passenger', 'rental-lt-open-commercial',
+      'rental-lt-close-passenger', 'rental-lt-close-commercial',
       'service-breakdown',
     ]);
-    expect(VOUCHER_TYPE_IDS).toEqual(VOUCHER_TEMPLATES.map((t) => t.id));
+    expect([...VOUCHER_TYPE_IDS].sort()).toEqual(VOUCHER_TEMPLATES.map((t) => t.id).sort());
   });
 
   it('knows the nine removed ids as old forms and never resolves them', () => {
@@ -216,6 +220,8 @@ describe('registry invariants', () => {
 
   it('baselineFrom always names a section in the same template', () => {
     for (const t of VOUCHER_TEMPLATES) {
+      // A one-leg Close points at the Open voucher it follows, not at a section of its own.
+      if (rentalLegOf(t.id) === 'close') continue;
       const sectionKeys = new Set(t.sections.map((s) => s.key));
       for (const s of t.sections) if (s.condition?.baselineFrom) expect(sectionKeys.has(s.condition.baselineFrom)).toBe(true);
     }
@@ -247,5 +253,48 @@ describe('withDamageBillingFields (warning lights, damage billing)', () => {
 
   it('on: exchange templates are untouched', () => {
     for (const t of VOUCHER_TEMPLATES.filter((x) => x.category !== 'RENTAL')) expect(withDamageBillingFields(t, true)).toBe(t);
+  });
+});
+
+describe('one-leg rental templates', () => {
+  const cases = RENTAL_LEG_TYPE_IDS.map((id) => {
+    const term = rentalTermOf(id)!;
+    const leg = rentalLegOf(id)!;
+    const cls = id.endsWith('passenger') ? 'passenger' : 'commercial';
+    return { id, term, leg, cls, twoSection: `rental-${term}-${cls}` };
+  });
+
+  it.each(cases)('$id has details + its leg only', ({ id, term, leg, cls, twoSection }) => {
+    const t = getVoucherTemplate(id);
+    const full = getVoucherTemplate(twoSection);
+    expect(t.category).toBe('RENTAL');
+    expect(t.sections.map((s) => s.key)).toEqual(['details', leg]);
+    const mine = t.sections.find((s) => s.key === leg)!;
+    const theirs = full.sections.find((s) => s.key === leg)!;
+    expect(mine.fields).toEqual(theirs.fields);
+    expect(mine.acknowledgement).toEqual(theirs.acknowledgement);
+    expect(mine.signatures).toEqual(theirs.signatures);
+    expect(t.title).toBe(
+      `${term === 'st' ? 'Short' : 'Long'}-Term Rental Voucher (${leg === 'open' ? 'Open' : 'Close'}) — ${
+        cls === 'passenger' ? 'Passenger' : 'Commercial'
+      } Vehicle`,
+    );
+    expect(t.shortTitle).toBe(
+      `${term.toUpperCase()} ${leg === 'open' ? 'Open' : 'Close'} · ${cls === 'passenger' ? 'Passenger' : 'Commercial'}`,
+    );
+    const link = t.sections[0].fields.find((f) => f.key === 'openVoucherNo');
+    if (leg === 'close') {
+      expect(link).toMatchObject({ label: 'Open voucher', readOnly: true });
+      expect(link?.required).toBeFalsy();
+      expect(mine.condition).toEqual({ role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' });
+    } else {
+      expect(link).toBeUndefined();
+    }
+  });
+
+  it('keeps the four two-section templates', () => {
+    for (const id of ['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']) {
+      expect(getVoucherTemplate(id).sections.map((s) => s.key)).toEqual(['details', 'open', 'close']);
+    }
   });
 });

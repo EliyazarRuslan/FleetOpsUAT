@@ -36,7 +36,7 @@ describe('useNewVoucher — a create that fails', () => {
     expect(result.current.error).toBe('Could not start the voucher. Try again.');
     expect(result.current.creating).toBe(false);
     expect(onCreated).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('rental-st-passenger'), boom);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('rental-st-open-passenger'), boom);
   });
 
   it('a server refusal shows the server’s words', async () => {

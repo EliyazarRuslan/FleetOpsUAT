@@ -204,9 +204,11 @@ describe('findJobVoucher', () => {
 
     m.readInputs.length = 0;
     await findJobVoucher('JOB-1', 'rental');
-    expect(m.readQuery.mock.calls[1][0]).toMatch(/voucher_type IN \(@type0, @type1, @type2, @type3\)/);
+    expect(m.readQuery.mock.calls[1][0]).toMatch(/voucher_type IN \(@type0, @type1, @type2, @type3, @type4, @type5, @type6, @type7, @type8, @type9, @type10, @type11\)/);
     const types = m.readInputs.slice(1).map(([, value]) => value);
-    expect(types).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
+    expect(types).toEqual(
+      ['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial', 'rental-st-open-passenger', 'rental-st-open-commercial', 'rental-st-close-passenger', 'rental-st-close-commercial', 'rental-lt-open-passenger', 'rental-lt-open-commercial', 'rental-lt-close-passenger', 'rental-lt-close-commercial'],
+    );
     expect(types).not.toContain('pre-open-check');
   });
 });

@@ -81,7 +81,7 @@ describe('A — three forms in the picker', () => {
   it('a job whose vehicle is a passenger car creates the passenger form without asking', async () => {
     renderPage();
     await pickJob(await pickForm('Long-Term Rental'), /^SNB1234A/);
-    expect(postedType()).toBe('rental-lt-passenger');
+    expect(postedType()).toBe('rental-lt-open-passenger');
     expect(screen.queryByRole('heading', { name: 'Passenger or commercial?' })).toBeNull();
     expect(m.push).toHaveBeenCalledWith(expect.stringContaining('99'));
   });
@@ -90,7 +90,7 @@ describe('A — three forms in the picker', () => {
     m.jobs = [job({ vehicleType: 'PANEL VAN' })];
     renderPage();
     await pickJob(await pickForm('Long-Term Rental'), /^SNB1234A/);
-    expect(postedType()).toBe('rental-lt-commercial');
+    expect(postedType()).toBe('rental-lt-open-commercial');
   });
 
   it('a job whose vehicle type is unknown asks once, and the answer decides the form', async () => {
@@ -112,7 +112,7 @@ describe('A — three forms in the picker', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Passenger' }));
     });
-    expect(postedType()).toBe('rental-st-passenger');
+    expect(postedType()).toBe('rental-st-open-passenger');
   });
 
   it('Back from the question returns to the three forms without creating anything', async () => {

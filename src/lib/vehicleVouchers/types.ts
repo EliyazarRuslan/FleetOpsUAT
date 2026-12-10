@@ -22,6 +22,15 @@ export type VoucherTypeId =
   | 'rental-lt-commercial'
   | 'exchange-passenger'
   | 'exchange-commercial'
+  /** One-leg rental vouchers (2026-12-10 split): Open and Close are separate forms. */
+  | 'rental-st-open-passenger'
+  | 'rental-st-open-commercial'
+  | 'rental-st-close-passenger'
+  | 'rental-st-close-commercial'
+  | 'rental-lt-open-passenger'
+  | 'rental-lt-open-commercial'
+  | 'rental-lt-close-passenger'
+  | 'rental-lt-close-commercial'
   /** Service Breakdown Form — recovery fixed on site / outsourced; opened from the job only. */
   | 'service-breakdown'
   /** Pre-open readiness check (Phase 2E). Deliberately NOT in VOUCHER_TYPE_IDS /
@@ -35,6 +44,14 @@ export const VOUCHER_TYPE_IDS: readonly VoucherTypeId[] = [
   'rental-lt-commercial',
   'exchange-passenger',
   'exchange-commercial',
+  'rental-st-open-passenger',
+  'rental-st-open-commercial',
+  'rental-st-close-passenger',
+  'rental-st-close-commercial',
+  'rental-lt-open-passenger',
+  'rental-lt-open-commercial',
+  'rental-lt-close-passenger',
+  'rental-lt-close-commercial',
   'service-breakdown',
 ];
 
@@ -135,6 +152,8 @@ export interface VoucherField {
   detailOn?: 'flagged';
   /** The answer "All OK" fills; null = the CCR must choose (e.g. key count). */
   ok?: string | null;
+  /** Shown but never edited on the phone (e.g. a link the server fills in). */
+  readOnly?: true;
 }
 
 /* ── Signatures ────────────────────────────────────────────────────────── */

@@ -50,7 +50,9 @@ describe('answer rules (flagged choices)', () => {
 
 describe('registry-derived checklist rules', () => {
   it('rental vouchers only; answer sets come from the registry flagged / options', () => {
-    expect(RENTAL_VOUCHER_TYPES).toEqual(['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial']);
+    expect(RENTAL_VOUCHER_TYPES).toEqual(
+      ['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial', 'rental-st-open-passenger', 'rental-st-open-commercial', 'rental-st-close-passenger', 'rental-st-close-commercial', 'rental-lt-open-passenger', 'rental-lt-open-commercial', 'rental-lt-close-passenger', 'rental-lt-close-commercial'],
+    );
     expect(MISSING_ANSWERS.spareTyre).toEqual(['No']);
     expect(MISSING_ANSWERS.floorMats).toEqual(['Missing']);
     expect(MISSING_ANSWERS.remoteKeySet).toEqual(['Missing']);

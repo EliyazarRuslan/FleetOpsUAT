@@ -65,7 +65,7 @@ export function useNewVoucher(ccrName: string, onCreated: (voucherId: number) =>
   function pickJob(card: DetailingCard | null) {
     if (!family) return;
     // A form with one template (pre-open) never asks Passenger or Commercial.
-    const typeId = templateIdFor(family.id, vehicleClassOf(card?.vehicleType));
+    const typeId = templateIdFor(family.id, vehicleClassOf(card?.vehicleType), 'open');
     if (typeId) {
       void create(typeId, card);
       return;
@@ -89,7 +89,7 @@ export function useNewVoucher(ccrName: string, onCreated: (voucherId: number) =>
     pickFamily: setFamily,
     pickJob,
     pickClass: (vehicleClass) => {
-      if (family && question) void create(voucherTypeFor(family.id, vehicleClass), question.card);
+      if (family && question) void create(voucherTypeFor(family.id, vehicleClass, 'open'), question.card);
     },
     reset,
   };

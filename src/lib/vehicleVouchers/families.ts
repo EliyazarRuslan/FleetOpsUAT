@@ -14,6 +14,7 @@
 import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 import { diagramTypeFor } from '@/lib/vehicleCondition/diagrams';
 import type { DiagramType } from '@/lib/vehicleCondition/types';
+import { rentalLegTypeId, type RentalLeg } from './rentalLegs';
 import type { VehicleClass, VoucherTypeId } from './types';
 
 /** The three forms every CCR is offered. */
@@ -53,18 +54,32 @@ const TYPE_IDS: Record<RentalFamilyId, Record<VehicleClass, VoucherTypeId>> = {
   exchange: { PASSENGER: 'exchange-passenger', COMMERCIAL: 'exchange-commercial' },
 };
 
-/** The template id a new voucher of `family` gets for a vehicle of `vehicleClass`. */
-export function voucherTypeFor(family: VoucherFamilyId, vehicleClass: VehicleClass): VoucherTypeId {
-  return family === 'pre-open' ? PREOPEN_VOUCHER_TYPE : TYPE_IDS[family][vehicleClass];
+const NEEDS_LEG = 'A rental form needs its leg (open or close)';
+
+/** The template id a new voucher of `family` gets for a vehicle of `vehicleClass`. A rental needs its leg. */
+export function voucherTypeFor(
+  family: VoucherFamilyId,
+  vehicleClass: VehicleClass,
+  leg?: RentalLeg,
+): VoucherTypeId {
+  if (family === 'pre-open') return PREOPEN_VOUCHER_TYPE;
+  if (family === 'exchange') return TYPE_IDS[family][vehicleClass];
+  if (!leg) throw new Error(NEEDS_LEG);
+  return rentalLegTypeId(family === 'rental-st' ? 'st' : 'lt', leg, vehicleClass);
 }
 
 /**
  * The template id when the vehicle class is known or the form has a single
  * template (pre-open); null means the phone must ask Passenger or Commercial.
  */
-export function templateIdFor(family: VoucherFamilyId, vehicleClass: VehicleClass | null): VoucherTypeId | null {
+export function templateIdFor(
+  family: VoucherFamilyId,
+  vehicleClass: VehicleClass | null,
+  leg?: RentalLeg,
+): VoucherTypeId | null {
   if (family === 'pre-open') return PREOPEN_VOUCHER_TYPE;
-  return vehicleClass ? TYPE_IDS[family][vehicleClass] : null;
+  if ((family === 'rental-st' || family === 'rental-lt') && !leg) throw new Error(NEEDS_LEG);
+  return vehicleClass ? voucherTypeFor(family, vehicleClass, leg) : null;
 }
 
 /** Body outline → vehicle class. The generic outline (bus, motorcycle, unknown) has none. */
