@@ -5,6 +5,8 @@ import { findTemplate } from '@/server/vehicleVoucherForms/voucherRows';
 const m = vi.hoisted(() => ({
   jobRow: null as Record<string, unknown> | null,
   voucherRow: null as Record<string, unknown> | null,
+  /** Per-id voucher rows (a rental job reads one voucher per leg); wins over voucherRow. */
+  voucherRowsById: {} as Record<number, Record<string, unknown>>,
   partnerRows: [] as Record<string, unknown>[],
   queryError: null as Error | null,
   queries: [] as string[],
@@ -15,13 +17,18 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({
   getReadPool: async () => ({
     request: () => {
+      const own: Record<string, unknown> = {};
       const req = {
-        input(name: string, _type: unknown, value: unknown) { m.inputs.push([name, value]); return req; },
+        input(name: string, _type: unknown, value: unknown) { m.inputs.push([name, value]); own[name] = value; return req; },
         async query(text: string) {
           m.queries.push(text);
           if (m.queryError) throw m.queryError;
           if (text.includes('FROM fc_detailing_jobs j')) return { recordset: m.jobRow ? [m.jobRow] : [] };
-          if (text.includes('FROM fc_vehicle_voucher_forms v')) return { recordset: m.voucherRow ? [m.voucherRow] : [] };
+          if (text.includes('FROM fc_vehicle_voucher_forms v')) {
+            const byId = m.voucherRowsById[own.id as number];
+            const row = byId ?? m.voucherRow;
+            return { recordset: row ? [row] : [] };
+          }
           if (text.includes('has_work')) return { recordset: m.partnerRows };
           return { recordset: [] };
         },
@@ -39,6 +46,8 @@ const CALLER = { email: 'ravi@goldbellcorp.com', fullName: 'Ravi Kumar' };
 const EXCHANGE_TYPE = voucherTypesOf('exchange')[0];
 const RENTAL_TYPE = voucherTypesOf('rental')[0];
 const BREAKDOWN_TYPE = voucherTypesOf('breakdown')[0];
+const OPEN_TYPE = 'rental-st-open-passenger';
+const CLOSE_TYPE = 'rental-st-close-passenger';
 
 /** The caller's one open visit, plus overrides (collectedAt, replacementKeptAt, scope…). */
 function myVisit(extra: Record<string, unknown> = {}) {
@@ -76,6 +85,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.jobRow = exchangeJob();
   m.voucherRow = null;
+  m.voucherRowsById = {};
   m.partnerRows = [];
   m.queryError = null;
   m.queries = [];
@@ -180,13 +190,65 @@ describe('checkSubmitSignatures', () => {
       expect(await checkSubmitSignatures('job-1', CALLER, null)).toEqual({
         ok: false, reason: 'Close rental not signed', missing: ['Close rental'],
       });
-      expect(m.findJobVoucher).toHaveBeenCalledWith('job-1', 'rental');
+      expect(m.findJobVoucher).toHaveBeenCalledWith('job-1', 'rental', 'close');
     });
 
     it('open-rental visit passes once Open rental is signed', async () => {
       m.jobRow = exchangeJob({ job_type: 'Open Rental', job_scope: 'Open Rental', replacement_vehicle: null }, [myVisit({ scope: 'Open Rental' })]);
       voucher(RENTAL_TYPE, ['open']);
       expect(await checkSubmitSignatures('job-1', CALLER, null)).toEqual({ ok: true });
+    });
+
+    describe('Open-Close trip across two vouchers', () => {
+      const openCloseJob = () => {
+        m.jobRow = exchangeJob({ job_type: 'Open Rental', job_scope: 'Open-Close Rental', replacement_vehicle: null }, [myVisit({ scope: 'Open-Close Rental' })]);
+      };
+      /** A one-section voucher row with the given id, signed on its section. */
+      const legRow = (id: number, type: string, signedKeys: string[]) => ({
+        id, voucher_type: type, status: 'DRAFT', job_id: 'job-1',
+        signatures: JSON.stringify(signaturesFor(type, signedKeys)), section_locks: null,
+      });
+      const ref = (id: number, type: string) => ({ id, voucherNo: `VF-00000${id}`, voucherType: type, status: 'DRAFT' });
+
+      it('Open signed on voucher A, Close signed on voucher B → passes', async () => {
+        openCloseJob();
+        m.findJobVoucher.mockImplementation(async (_j: string, _k: string, leg: string) => (leg === 'open' ? ref(7, OPEN_TYPE) : ref(8, CLOSE_TYPE)));
+        m.voucherRowsById = { 7: legRow(7, OPEN_TYPE, ['open']), 8: legRow(8, CLOSE_TYPE, ['close']) };
+        expect(await checkSubmitSignatures('job-1', CALLER, null)).toEqual({ ok: true });
+        expect(m.findJobVoucher).toHaveBeenCalledWith('job-1', 'rental', 'open');
+        expect(m.findJobVoucher).toHaveBeenCalledWith('job-1', 'rental', 'close');
+      });
+
+      it('no Close voucher → refused for Close rental only', async () => {
+        openCloseJob();
+        m.findJobVoucher.mockImplementation(async (_j: string, _k: string, leg: string) => (leg === 'open' ? ref(7, OPEN_TYPE) : null));
+        m.voucherRowsById = { 7: legRow(7, OPEN_TYPE, ['open']) };
+        expect(await checkSubmitSignatures('job-1', CALLER, null)).toEqual({
+          ok: false, reason: 'Close rental not signed', missing: ['Close rental'],
+        });
+      });
+
+      it('Close voucher unsigned → refused even though Open is signed', async () => {
+        openCloseJob();
+        m.findJobVoucher.mockImplementation(async (_j: string, _k: string, leg: string) => (leg === 'open' ? ref(7, OPEN_TYPE) : ref(8, CLOSE_TYPE)));
+        m.voucherRowsById = { 7: legRow(7, OPEN_TYPE, ['open']), 8: legRow(8, CLOSE_TYPE, []) };
+        expect(await checkSubmitSignatures('job-1', CALLER, null)).toMatchObject({ ok: false, missing: ['Close rental'] });
+      });
+
+      it('one two-section voucher serves both legs and is read once', async () => {
+        openCloseJob();
+        m.findJobVoucher.mockResolvedValue(ref(7, RENTAL_TYPE));
+        m.voucherRowsById = { 7: legRow(7, RENTAL_TYPE, ['open', 'close']) };
+        expect(await checkSubmitSignatures('job-1', CALLER, null)).toEqual({ ok: true });
+        expect(m.queries.filter((q) => q.includes('FROM fc_vehicle_voucher_forms v'))).toHaveLength(1);
+      });
+
+      it('two-section voucher with only Open signed → Close rental missing', async () => {
+        openCloseJob();
+        m.findJobVoucher.mockResolvedValue(ref(7, RENTAL_TYPE));
+        m.voucherRowsById = { 7: legRow(7, RENTAL_TYPE, ['open']) };
+        expect(await checkSubmitSignatures('job-1', CALLER, null)).toMatchObject({ ok: false, missing: ['Close rental'] });
+      });
     });
   });
 
@@ -234,7 +296,7 @@ describe('checkSubmitSignatures', () => {
       expect(await checkSubmitSignatures('job-1', CALLER, null)).toEqual({
         ok: false, reason: 'Open rental not signed', missing: ['Open rental'],
       });
-      expect(m.findJobVoucher).toHaveBeenCalledWith('job-1', 'rental');
+      expect(m.findJobVoucher).toHaveBeenCalledWith('job-1', 'rental', 'open');
     });
 
     it('a recovery sent to a workshop (exchange form) is refused', async () => {

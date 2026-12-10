@@ -20,7 +20,8 @@
  */
 import { getReadPool, sql } from '@/lib/db';
 import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
-import { formKindOf, jobFormKind, jobStages, voucherTypesOf, type JobFormKind } from '@/lib/jobMarking/jobVoucher';
+import { formKindOf, jobFormKind, jobStages, visitRentalLegs, voucherTypesOf, type JobFormKind } from '@/lib/jobMarking/jobVoucher';
+import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import { signGate, type StageSignState } from '@/lib/jobMarking/signGates';
 import { B_JOB_STAGE_KEY, withBJobStage, withWaivedStages, type BackToBackLinks } from '@/lib/backToBack/signRules';
 import type { DetailingCard } from '@/lib/mobile/types';
@@ -73,15 +74,19 @@ interface JobVoucher {
  * The job's voucher — the same one the phone marks (findJobVoucher by the
  * job's kind) — with its signatures and locks, and the kind of form it is on.
  */
-async function loadVoucher(jobId: string, jobKind: JobFormKind): Promise<JobVoucher | null> {
-  const ref = await findJobVoucher(jobId, jobKind);
+async function loadVoucher(jobId: string, jobKind: JobFormKind, leg?: RentalLeg): Promise<JobVoucher | null> {
+  const ref = leg ? await findJobVoucher(jobId, jobKind, leg) : await findJobVoucher(jobId, jobKind);
   if (!ref) return null;
+  return readVoucher(ref.id, ref.voucherType, jobKind);
+}
+
+async function readVoucher(id: number, voucherType: string, jobKind: JobFormKind): Promise<JobVoucher | null> {
   const pool = await getReadPool();
   const result = await pool.request()
-    .input('id', sql.Int, ref.id)
+    .input('id', sql.Int, id)
     .query<VoucherRow>('SELECT v.* FROM fc_vehicle_voucher_forms v WHERE v.id = @id');
   const row = result.recordset[0];
-  return row ? { form: mapRow(row), kind: formKindOf(ref.voucherType) ?? jobKind } : null;
+  return row ? { form: mapRow(row), kind: formKindOf(voucherType) ?? jobKind } : null;
 }
 
 /** The form a recovery switches away from (as `ensureJobVoucher`): an exchange job's partner is the Service Breakdown Form. */
@@ -140,6 +145,27 @@ function signedStages(voucher: JobVoucher | null): ReadonlySet<string> | null {
 }
 
 /**
+ * A rental visit's signed stages, each leg read from the voucher that serves
+ * it (its own one-section voucher, else the two-section voucher on the job —
+ * read once if both legs resolve to it). A leg with no voucher is unsigned;
+ * null (pass) when a leg's voucher is on a removed form.
+ */
+async function signedRentalStages(jobId: string, legs: readonly RentalLeg[]): Promise<ReadonlySet<string> | null> {
+  const refs = await Promise.all(legs.map((leg) => findJobVoucher(jobId, 'rental', leg)));
+  const loaded = new Map<number, Promise<JobVoucher | null>>();
+  const signed = new Set<string>();
+  for (const [i, leg] of legs.entries()) {
+    const ref = refs[i];
+    if (!ref) continue;
+    if (!loaded.has(ref.id)) loaded.set(ref.id, readVoucher(ref.id, ref.voucherType, 'rental'));
+    const sections = signedStages(await loaded.get(ref.id)!);
+    if (!sections) return null;
+    if (sections.has(leg)) signed.add(leg);
+  }
+  return signed;
+}
+
+/**
  * Back-To-Back (progress ruling b): the B job's Customer car · In, read the
  * same way as this job's stages — signed sections of B's exchange voucher; no
  * voucher yet = unsigned; a form no longer on the registry = unknown (pass).
@@ -164,15 +190,23 @@ async function runCheck({ jobId, caller, vehicleOutcome, replacementStaysOut }: 
   const job = jobFactsOf(card, vehicleOutcome);
   const jobKind = jobFormKind(job);
   if (jobKind === 'breakdown') return PASS;
-  const voucher = await loadVoucher(jobId, jobKind);
-  // Only a recovery can switch between the exchange form and the Service
-  // Breakdown Form, so only a recovery gets the partner-form pass.
-  if (!voucher && job.isRecovery === true && (await partnerHoldsWork(jobId, jobKind))) return PASS;
-  // The voucher's form decides, as on the phone: a breakdown form has no stages.
-  // No voucher yet: the job's own kind, nothing signed.
-  const kind = voucher?.kind ?? jobKind;
-  if (kind === 'breakdown') return PASS;
-  const signed = signedStages(voucher);
+  const legs = jobKind === 'rental' ? visitRentalLegs(job) : [];
+  // A rental visit reads each leg's own voucher; any other job reads the one voucher.
+  let kind: JobFormKind = jobKind;
+  let signed: ReadonlySet<string> | null;
+  if (legs.length > 0) {
+    signed = await signedRentalStages(jobId, legs);
+  } else {
+    const voucher = await loadVoucher(jobId, jobKind);
+    // Only a recovery can switch between the exchange form and the Service
+    // Breakdown Form, so only a recovery gets the partner-form pass.
+    if (!voucher && job.isRecovery === true && (await partnerHoldsWork(jobId, jobKind))) return PASS;
+    // The voucher's form decides, as on the phone: a breakdown form has no stages.
+    // No voucher yet: the job's own kind, nothing signed.
+    kind = voucher?.kind ?? jobKind;
+    if (kind === 'breakdown') return PASS;
+    signed = signedStages(voucher);
+  }
   if (!signed) return PASS;
   const links = await loadBackToBackLinks(jobId);
   const stageState: Record<string, StageSignState> = Object.fromEntries(
