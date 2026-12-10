@@ -34,8 +34,9 @@ import { issueVoucher } from './issue';
 
 const template = getVoucherTemplate('rental-st-passenger');
 
-const form = (formData: VehicleVoucherForm['formData']): VehicleVoucherForm => ({
-  id: 7, voucherNo: 'VF-000007', voucherType: 'rental-st-passenger', status: 'DRAFT', jobId: null,
+const LOCK = { close: '2026-12-10T10:00:00' };
+const form = (formData: VehicleVoucherForm['formData'], sectionLocks: Record<string, string> = {}): VehicleVoucherForm => ({
+  sectionLocks, id: 7, voucherNo: 'VF-000007', voucherType: 'rental-st-passenger', status: 'DRAFT', jobId: null,
   vehicleNumber: 'SNB4821K', company: null, formData,
   signatures: [{ slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig.png', signedAt: '2026-12-01T09:00:00' }],
   pdfUrl: null, createdByName: null, createdAt: '2026-12-01T08:00:00', updatedAt: null, signedAt: null,
@@ -53,7 +54,7 @@ beforeEach(() => {
 
 describe('issueVoucher — an old two-section voucher closed on another voucher', () => {
   it('counts the close part as done: the PDF is final and the voucher is finalised', async () => {
-    const out = await issue(form({ 'close.closedOn': 'VF-000200' }));
+    const out = await issue(form({ 'close.closedOn': 'VF-000200' }, LOCK));
     expect(out).toMatchObject({ kind: 'issued', final: true });
     expect(m.finalize).toHaveBeenCalledTimes(1);
     expect(m.interim).not.toHaveBeenCalled();
@@ -67,8 +68,15 @@ describe('issueVoucher — an old two-section voucher closed on another voucher'
     expect([...m.render.mock.calls[0][5].pendingSections]).toEqual(['close']);
   });
 
+  it('closedOn without the close lock (a client-forged key) leaves close pending: not final', async () => {
+    const out = await issue(form({ 'close.closedOn': 'VF-000200' }));
+    expect(out).toMatchObject({ kind: 'issued', final: false });
+    expect(m.finalize).not.toHaveBeenCalled();
+    expect([...m.render.mock.calls[0][5].pendingSections]).toEqual(['close']);
+  });
+
   it('a blank closedOn does not count', async () => {
-    const out = await issue(form({ 'close.closedOn': '  ' }));
+    const out = await issue(form({ 'close.closedOn': '  ' }, LOCK));
     expect(out).toMatchObject({ final: false });
   });
 });

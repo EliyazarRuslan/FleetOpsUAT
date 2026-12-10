@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   findVoucherTemplate: vi.fn(),
   query: vi.fn(),
+  input: vi.fn(),
   schema: vi.fn(async () => false),
 }));
 
@@ -73,7 +74,7 @@ beforeEach(() => {
   m.schema.mockResolvedValue(false);
   m.query.mockResolvedValue({ recordset: [ROW] });
   m.getPool.mockResolvedValue({
-    request: () => ({ input: vi.fn().mockReturnThis(), query: m.query }),
+    request: () => ({ input: m.input.mockReturnThis(), query: m.query }),
   });
 });
 
@@ -156,6 +157,18 @@ describe('createVoucherForm', () => {
     expect(m.query.mock.calls[0][0]).toContain('INSERT INTO fc_vehicle_voucher_forms');
     // Trigger-safe: id INTO a table variable, then the row re-selected in the same batch.
     expect(m.query.mock.calls[0][0]).toMatch(/OUTPUT INSERTED\.id INTO @out[\s\S]*SELECT v\.\*, [^;]*job_replacement_decision FROM fc_vehicle_voucher_forms v INNER JOIN @out/);
+  });
+});
+
+describe('createVoucherForm — server-only keys', () => {
+  it('drops a client-supplied close.closedOn before the insert', async () => {
+    await createVoucherForm({
+      voucherType: 'rental-st-passenger',
+      formData: { 'main.name': 'Tan', 'close.closedOn': 'VF-000200' },
+      createdBy: { id: 'mu-1', name: 'CCR Tan' },
+    });
+    const stored = m.input.mock.calls.find((c) => c[0] === 'form_data')?.[2] as string;
+    expect(JSON.parse(stored)).toEqual({ 'main.name': 'Tan' });
   });
 });
 

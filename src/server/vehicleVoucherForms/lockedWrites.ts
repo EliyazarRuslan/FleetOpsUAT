@@ -17,6 +17,7 @@
  * Side effects (audit rows) fire only after commit and never fail the write.
  */
 import { getPool, sql } from '@/lib/db';
+import { stripServerOnlyKeys } from '@/lib/vehicleVouchers/rentalLegs';
 import {
   lockedSectionsFor,
   lockedSectionChanges,
@@ -291,9 +292,11 @@ export type FormSaveMode = 'autosave' | 'strict';
  */
 export async function updateVoucherFormDataGuarded(
   id: number,
-  formData: VoucherFormData,
+  clientFormData: VoucherFormData,
   mode: FormSaveMode = 'autosave',
 ): Promise<GuardedUpdateResult> {
+  // Server-only keys (close.closedOn) never come from a client; a stored one survives via its locked section.
+  const formData = stripServerOnlyKeys(clientFormData);
   if (!(await hasVehicleConditionSchema(await getPool()))) {
     const form = await replaceFormDataUnguarded(id, formData);
     return form ? { status: 'ok', form, droppedSections: [] } : { status: 'not-draft' };

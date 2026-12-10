@@ -9,6 +9,7 @@
  * callers can answer 409 without a separate read-then-write race.
  */
 import { getPool, sql } from '@/lib/db';
+import { stripServerOnlyKeys } from '@/lib/vehicleVouchers/rentalLegs';
 import type { VehicleVoucherForm, VoucherFormData } from '@/lib/vehicleVouchers/types';
 import { findTemplate, JOB_COLUMNS, mapRow, RETURNING, SELECT_COLUMNS, UPLOAD_PATH, type VoucherRow } from './voucherRows';
 
@@ -45,7 +46,7 @@ export async function createVoucherForm(
     .input('job_id', sql.NVarChar(100), input.jobId ?? null)
     .input('vehicle_number', sql.NVarChar(50), input.vehicleNumber ?? null)
     .input('company', sql.NVarChar(255), input.company ?? null)
-    .input('form_data', sql.NVarChar(sql.MAX), JSON.stringify(input.formData))
+    .input('form_data', sql.NVarChar(sql.MAX), JSON.stringify(stripServerOnlyKeys(input.formData)))
     .input('created_by_mobile_user', sql.NVarChar(100), input.createdBy.id)
     .input('created_by_name', sql.NVarChar(200), input.createdBy.name ?? null)
     .query<VoucherRow>(`

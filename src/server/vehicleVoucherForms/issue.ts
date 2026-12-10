@@ -141,11 +141,13 @@ export async function draftPdfIsStale(form: VehicleVoucherForm): Promise<boolean
 
 /**
  * Sections still waiting on a signature. An old two-section rental voucher
- * closed on another voucher (`close.closedOn`) counts its close part as done.
+ * closed on another voucher counts its close part as done — only when the
+ * server wrote both `close.closedOn` and the `close` section lock together.
  */
 function pendingStagesOf(form: VehicleVoucherForm, template: VoucherTemplate): string[] {
   const pending = pendingStageKeys(template, form.signatures);
-  return closedOnOf(form.formData ?? {}) === null ? pending : pending.filter((key) => key !== 'close');
+  const closedElsewhere = closedOnOf(form.formData ?? {}) !== null && Object.hasOwn(form.sectionLocks ?? {}, 'close');
+  return !closedElsewhere ? pending : pending.filter((key) => key !== 'close');
 }
 
 /** Every required slot of the template. */

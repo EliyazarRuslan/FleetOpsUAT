@@ -16,6 +16,14 @@ export const OPEN_VOUCHER_FIELD_KEY = 'openVoucherNo';
 /** Form key an old two-section voucher carries once its car was closed on another voucher. */
 export const CLOSED_ON_FIELD_KEY = 'close.closedOn';
 
+/** Keys only the server writes: a client-supplied copy is dropped on every write path. */
+export const SERVER_ONLY_FORM_KEYS: readonly string[] = [CLOSED_ON_FIELD_KEY];
+
+/** `formData` without the server-only keys (a new object; the input is untouched). */
+export function stripServerOnlyKeys<T extends Readonly<Record<string, unknown>>>(formData: T): T {
+  return Object.fromEntries(Object.entries(formData).filter(([key]) => !SERVER_ONLY_FORM_KEYS.includes(key))) as T;
+}
+
 /** The voucher number an old two-section voucher was closed on, or null. */
 export function closedOnOf(formData: Readonly<Record<string, unknown>>): string | null {
   const value = formData[CLOSED_ON_FIELD_KEY];

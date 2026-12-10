@@ -212,6 +212,22 @@ describe('updateVoucherFormDataGuarded — cleanliness write-through (damage bil
   });
 });
 
+describe('updateVoucherFormDataGuarded — server-only keys', () => {
+  it('a client PATCH carrying close.closedOn does not persist it', async () => {
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'No', 'close.closedOn': 'VF-000200' });
+    expect(String(m.voucher?.form_data)).not.toContain('closedOn');
+  });
+
+  it('a stored closedOn (server-written, close locked) survives a client save', async () => {
+    m.voucher = voucher({
+      form_data: JSON.stringify({ 'close.closedOn': 'VF-000200' }),
+      section_locks: JSON.stringify({ close: '2026-12-10T10:00:00' }),
+    });
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'No', 'close.closedOn': 'VF-999999' });
+    expect(JSON.parse(String(m.voucher?.form_data))['close.closedOn']).toBe('VF-000200');
+  });
+});
+
 describe('addSignature — per-leg lock', () => {
   it('locks the rental Open leg when its required hirer slot is signed (fixes the editable baseline)', async () => {
     const form = await addSignature(7, SIG('open-hirer'), ACTOR);
