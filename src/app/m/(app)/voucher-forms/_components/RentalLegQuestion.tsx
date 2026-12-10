@@ -3,9 +3,8 @@
 import { useId, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { isValidVehiclePlate, VEHICLE_PLATE_MESSAGE } from '@/lib/vehiclePlate';
+import { isValidVehiclePlate, normalizeVehiclePlate, VEHICLE_PLATE_MESSAGE } from '@/lib/vehiclePlate';
 import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
-import { compactPlate } from '@/app/m/(app)/assignments/detailing/_components/condition/legStart';
 
 interface RentalLegQuestionProps {
   onPick: (leg: RentalLeg, plate?: string) => void;
@@ -25,9 +24,9 @@ export default function RentalLegQuestion({ onPick }: RentalLegQuestionProps) {
   const plateId = useId();
   const [closing, setClosing] = useState(false);
   const [typed, setTyped] = useState('');
-  const valid = isValidVehiclePlate(compactPlate(typed));
+  const valid = isValidVehiclePlate(normalizeVehiclePlate(typed));
   const commit = () => {
-    if (valid) onPick('close', compactPlate(typed));
+    if (valid) onPick('close', normalizeVehiclePlate(typed));
   };
   return (
     <section aria-labelledby="rental-leg-question" className="card animate-voucher-rise p-4">

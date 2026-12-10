@@ -164,6 +164,17 @@ describe('POST /voucher for a Close leg', () => {
     expect((await res.json()).error).toBe("Enter the car's plate first");
     expect(m.ensure).not.toHaveBeenCalled();
   });
+  it('400 with the shared plate message for a plate that is not one (I1)', async () => {
+    const res = await POST(post({ ...closeBody, vehicleNumber: 'not a plate' }), ctx());
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Enter a valid vehicle plate, e.g. SBA1234A');
+    expect(m.ensure).not.toHaveBeenCalled();
+  });
+  it('a hyphenated plate is accepted and stored normalised (I1)', async () => {
+    m.ensure.mockResolvedValue({ voucher: { ...voucher, id: 8, voucherType: 'rental-st-close-passenger' }, created: true });
+    expect((await POST(post({ ...closeBody, vehicleNumber: ' spc-9289u ' }), ctx())).status).toBe(201);
+    expect(m.ensure).toHaveBeenCalledWith(expect.objectContaining({ vehicleNumber: 'SPC9289U' }));
+  });
   it('409 OPEN_VOUCHER_UNSIGNED with the Open voucher number', async () => {
     m.ensure.mockResolvedValue({ openUnsigned: { voucherNo: 'VF-000123' } });
     const res = await POST(post(closeBody), ctx());

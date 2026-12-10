@@ -7,11 +7,6 @@ import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import { openVoucherUnsignedMessage } from '@/lib/vehicleVouchers/retired';
 import type { OpenLink } from '@/server/rentalVouchers/openLink';
 
-/** A plate as the registers store it: no spaces, upper case (the server compares the same shape). */
-export function compactPlate(raw: string | null | undefined): string {
-  return (raw ?? '').replace(/\s+/g, '').toUpperCase();
-}
-
 /**
  * The card as the Close of an Open-Close trip sees it: the car coming back
  * (`plate`, typed by the CCR) — not the job's car going out, whose model and

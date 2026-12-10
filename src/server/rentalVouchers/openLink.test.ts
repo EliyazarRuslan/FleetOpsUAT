@@ -38,6 +38,11 @@ describe('normalisePlate', () => {
   it('trims, strips whitespace and upper-cases', () => {
     expect(normalisePlate(' spc 9289u ')).toBe('SPC9289U');
   });
+
+  it('strips hyphens too — the same shape as the shared plate normaliser (I2)', () => {
+    expect(normalisePlate('sba-1234a')).toBe('SBA1234A');
+    expect(normalisePlate(' S B A - 1234 A ')).toBe('SBA1234A');
+  });
 });
 
 describe('findOpenForClose', () => {
@@ -47,6 +52,11 @@ describe('findOpenForClose', () => {
 
   it('binds the normalised plate', async () => {
     await findOpenForClose(' spc 9289u ');
+    expect(m.inputs).toContainEqual(['plate', 'SPC9289U']);
+  });
+
+  it('binds a hyphenated plate without its hyphen (I2)', async () => {
+    await findOpenForClose('SPC-9289U');
     expect(m.inputs).toContainEqual(['plate', 'SPC9289U']);
   });
 
@@ -117,7 +127,8 @@ describe('findOpenForClose', () => {
     await findOpenForClose(' spc 9289u ', { excludeVoucherId: 3 });
     const [candidateSql, closeSql] = m.texts;
     for (const text of [candidateSql, closeSql]) {
-      expect(text).toContain("UPPER(REPLACE(vehicle_number, ' ', '')) = @plate");
+      // Stored plates compare without spaces or hyphens, upper-cased (I2).
+      expect(text).toContain("UPPER(REPLACE(REPLACE(vehicle_number, ' ', ''), '-', '')) = @plate");
       expect(text).toContain("status IN ('DRAFT', 'SIGNED')");
       expect(text).toContain('id <> @exclude');
       expect(text).toMatch(/voucher_type IN \(@\w+(, @\w+)*\)/);

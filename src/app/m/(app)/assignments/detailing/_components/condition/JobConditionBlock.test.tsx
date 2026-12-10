@@ -930,6 +930,54 @@ describe('JobConditionBlocks — one block per rental leg', () => {
     );
   });
 
+  describe('the car coming back field (I1)', () => {
+    const closeField = () => within(sections()[1]).getByLabelText(/Car coming back/);
+    const useButton = () => within(sections()[1]).getByRole<HTMLButtonElement>('button', { name: 'Use this plate' });
+    const askedPlate = () => m.options.filter((o) => o.leg === 'close').at(-1)?.plate ?? '';
+
+    it('leaving the box does not use the plate — only the button or Enter does', async () => {
+      blocks(rentalCard('Open-Close Rental'));
+      fireEvent.change(closeField(), { target: { value: 'SPC9289U' } });
+      fireEvent.blur(closeField());
+      expect(askedPlate()).toBe('');
+      expect(within(sections()[1]).queryByRole('button', { name: 'Mark damage' })).toBeNull();
+      fireEvent.keyDown(closeField(), { key: 'Enter' });
+      await waitFor(() => expect(askedPlate()).toBe('SPC9289U'));
+    });
+
+    it('a hyphenated plate is accepted and used normalised', async () => {
+      blocks(rentalCard('Open-Close Rental'));
+      fireEvent.change(closeField(), { target: { value: 'sba-1234a' } });
+      expect(useButton().disabled).toBe(false);
+      fireEvent.click(useButton());
+      await waitFor(() => expect(askedPlate()).toBe('SBA1234A'));
+    });
+
+    it('something that is not a plate keeps the button off and says why', () => {
+      blocks(rentalCard('Open-Close Rental'));
+      fireEvent.change(closeField(), { target: { value: 'not a plate' } });
+      expect(useButton().disabled).toBe(true);
+      expect(within(sections()[1]).getByText('Enter a valid vehicle plate, e.g. SBA1234A')).toBeTruthy();
+      fireEvent.keyDown(closeField(), { key: 'Enter' });
+      expect(askedPlate()).toBe('');
+    });
+  });
+
+  it('a Close-only visit on a job with no vehicle number asks for the car coming back (M5)', async () => {
+    blocks(rentalCard('Close Rental', { vehicleNumber: null }));
+    const close = screen.getByRole('region');
+    expect(within(close).queryByRole('button', { name: 'Mark damage' })).toBeNull();
+    fireEvent.change(within(close).getByLabelText(/Car coming back/), { target: { value: 'SPC9289U' } });
+    fireEvent.click(within(close).getByRole('button', { name: 'Use this plate' }));
+    await waitFor(() => expect(m.options.at(-1)).toMatchObject({ leg: 'close', plate: 'SPC9289U' }));
+    expect(within(screen.getByRole('region')).getByRole('button', { name: 'Mark damage' })).toBeTruthy();
+  });
+
+  it('a Close-only visit on a job with a vehicle number asks nothing (the job’s car)', () => {
+    blocks(rentalCard('Close Rental'));
+    expect(screen.queryByLabelText(/Car coming back/)).toBeNull();
+  });
+
   it('a job on an old two-section voucher keeps one block with both stages', () => {
     const twoSection = { kind: 'ready', voucher: { ...EXCHANGE, voucherType: 'rental-lt-passenger' } };
     m.legs = { open: { initial: twoSection }, close: { initial: twoSection } };

@@ -17,6 +17,7 @@ import { OPEN_VOUCHER_UNSIGNED_CODE, openVoucherUnsignedMessage } from '@/lib/ve
 import { isCloseLegType, prepareCloseCreation } from '@/server/rentalVouchers/closeCreation';
 import { closeTwoSectionVoucher } from '@/server/rentalVouchers/closeTwoSection';
 import { normalisePlate } from '@/server/rentalVouchers/openLink';
+import { closePlateOf } from '@/server/rentalVouchers/closePlate';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
@@ -84,11 +85,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return conditionRequiredResponse();
     }
 
-    const closing = isCloseLegType(parsed.data.voucherType);
-    const plate = (parsed.data.vehicleNumber ?? '').trim();
-    if (closing && plate === '') {
-      return NextResponse.json({ success: false, error: "Enter the car's plate first" }, { status: 400 });
+    // A Close is about the car coming back: a real plate, kept in the shared shape.
+    const closePlate = isCloseLegType(parsed.data.voucherType) ? closePlateOf(parsed.data.vehicleNumber) : null;
+    if (closePlate && !closePlate.ok) {
+      return NextResponse.json({ success: false, error: closePlate.error }, { status: 400 });
     }
+    const closing = closePlate !== null;
+    const plate = closePlate?.ok ? closePlate.plate : (parsed.data.vehicleNumber ?? '').trim();
+    const vehicleNumber = closePlate?.ok ? closePlate.plate : parsed.data.vehicleNumber ?? null;
 
     // Live-flow safety: a reassigned / closed job must not block the CCR at
     // the vehicle. The voucher is still created, just without the job link,
@@ -118,13 +122,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
     const startData = prep?.ok ? prep.formData : parsed.data.formData;
     const formData = jobId && template
-      ? await withJobFacts(await getReadPool(), template, jobId, startData, parsed.data.vehicleNumber ?? null)
+      ? await withJobFacts(await getReadPool(), template, jobId, startData, vehicleNumber)
       : startData;
 
     const form = await createVoucherForm({
       voucherType: parsed.data.voucherType,
       jobId,
-      vehicleNumber: parsed.data.vehicleNumber ?? null,
+      vehicleNumber,
       company: parsed.data.company ?? null,
       formData,
       createdBy: { id: mobileUser.id, name: mobileUser.fullName ?? mobileUser.email },

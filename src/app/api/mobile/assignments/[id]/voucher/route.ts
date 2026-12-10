@@ -8,6 +8,7 @@ import { normalisePlate, findOpenForClose, type OpenLink } from '@/server/rental
 import { isCloseLegType } from '@/server/rentalVouchers/closeCreation';
 import { closeTwoSectionVoucher } from '@/server/rentalVouchers/closeTwoSection';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { closePlateOf } from '@/server/rentalVouchers/closePlate';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
@@ -118,7 +119,9 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
     if (JSON.stringify(formData).length > MAX_FORM_DATA_JSON) return fail('Form data too large', 400);
     // A form with a damage drawing needs vehicle condition switched on; the
     // Service Breakdown Form has none.
-    if (isCloseLegType(voucherType) && !(vehicleNumber ?? '').trim()) return fail("Enter the car's plate first", 400);
+    // A Close is about the car coming back: a real plate, kept in the shared shape.
+    const closePlate = isCloseLegType(voucherType) ? closePlateOf(vehicleNumber) : null;
+    if (closePlate && !closePlate.ok) return fail(closePlate.error, 400);
     const needsCondition = template.sections.some((section) => section.condition);
     if (needsCondition && (!conditionEnabled() || !(await hasVehicleConditionSchema(await getReadPool())))) {
       return conditionRequiredResponse();
@@ -127,7 +130,7 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
     const result = await ensureJobVoucher({
       jobId: g.jobId,
       voucherType: template.id,
-      vehicleNumber: vehicleNumber ?? null,
+      vehicleNumber: closePlate?.ok ? closePlate.plate : vehicleNumber ?? null,
       company: company ?? null,
       formData,
       createdBy: { id: g.user.id, name: g.user.fullName ?? g.user.email },

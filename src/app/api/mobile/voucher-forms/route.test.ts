@@ -149,6 +149,20 @@ describe('POST /api/mobile/voucher-forms — Close leg', () => {
     expect(m.createVoucherForm).not.toHaveBeenCalled();
   });
 
+  it('400 with the shared plate message for a plate that is not one; nothing created (I1)', async () => {
+    const res = await POST(jsonReq(url, { ...closeBody, vehicleNumber: 'not a plate' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Enter a valid vehicle plate, e.g. SBA1234A');
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('a hyphenated plate is accepted; the Close is checked and stored under the normalised plate (I1)', async () => {
+    close.prepare.mockResolvedValue({ ok: true, link: { kind: 'none' }, formData: {} });
+    expect((await POST(jsonReq(url, { ...closeBody, vehicleNumber: 'spc-9289u' }))).status).toBe(201);
+    expect(close.prepare).toHaveBeenCalledWith('SPC9289U', expect.anything());
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ vehicleNumber: 'SPC9289U' }));
+  });
+
   it('409 OPEN_VOUCHER_UNSIGNED naming the Open voucher; nothing created', async () => {
     close.prepare.mockResolvedValue({ ok: false, voucherNo: 'VF-000123' });
     const res = await POST(jsonReq(url, closeBody));
@@ -159,7 +173,7 @@ describe('POST /api/mobile/voucher-forms — Close leg', () => {
       code: 'OPEN_VOUCHER_UNSIGNED',
       openVoucherNo: 'VF-000123',
     });
-    expect(close.prepare).toHaveBeenCalledWith('spc 9289u', { 'details.hirer': 'Tan' });
+    expect(close.prepare).toHaveBeenCalledWith('SPC9289U', { 'details.hirer': 'Tan' });
     expect(m.createVoucherForm).not.toHaveBeenCalled();
   });
 

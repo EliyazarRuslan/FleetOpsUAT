@@ -6,8 +6,8 @@ import type { DetailingCard } from '@/lib/mobile/types';
 import { lookupTemplate } from '@/lib/vehicleVouchers/catalog';
 import { templateIdFor, vehicleClassOf, voucherTypeFor, type VoucherFamily } from '@/lib/vehicleVouchers/families';
 import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
-import { isValidVehiclePlate } from '@/lib/vehiclePlate';
-import { cardForCarComingBack, compactPlate } from '@/app/m/(app)/assignments/detailing/_components/condition/legStart';
+import { isValidVehiclePlate, normalizeVehiclePlate } from '@/lib/vehiclePlate';
+import { cardForCarComingBack } from '@/app/m/(app)/assignments/detailing/_components/condition/legStart';
 import type { VehicleClass, VehicleVoucherForm, VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { buildInitialFormData } from './formHelpers';
 
@@ -101,7 +101,7 @@ export function useNewVoucher(ccrName: string, onCreated: (voucherId: number) =>
   }
 
   function pickLeg(next: RentalLeg, typed = '') {
-    const compact = compactPlate(typed);
+    const compact = normalizeVehiclePlate(typed);
     if (next === 'close' && !isValidVehiclePlate(compact)) return;
     setPlate(next === 'close' ? compact : '');
     setLeg(next);

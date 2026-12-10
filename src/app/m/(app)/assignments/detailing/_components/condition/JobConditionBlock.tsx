@@ -11,7 +11,8 @@ import { CarComingBackField, ConditionUnreachable } from './JobConditionParts';
 import JobConditionReady from './JobConditionReady';
 import BreakdownFormBlock from './BreakdownFormBlock';
 import { jobFactsOf } from './jobFacts';
-import { cardForCarComingBack, compactPlate, legStartOf, legTitle } from './legStart';
+import { normalizeVehiclePlate } from '@/lib/vehiclePlate';
+import { cardForCarComingBack, legStartOf, legTitle } from './legStart';
 
 interface JobConditionBlockProps {
   card: DetailingCard;
@@ -49,10 +50,14 @@ const onTwoSectionVoucher = (state: JobVoucherState): boolean =>
 const shownByOpenBlock = (leg: RentalLeg | undefined, facts: JobFacts, state: JobVoucherState): boolean =>
   leg === 'close' && visitRentalLegs(facts).includes('open') && onTwoSectionVoucher(state);
 
-/** The block's voucher; on an Open-Close trip's Close, the car coming back that it is about (typed). */
+/**
+ * The block's voucher; on a Close whose car the job does not name — an
+ * Open-Close trip's (the job names the car going out), or a job with no
+ * vehicle number — the car coming back that it is about (typed).
+ */
 function useBlockVoucher({ card, ccrName, viewerOnly, vehicleOutcome = null, locked = false, leg }: JobConditionBlockProps) {
   const facts = jobFactsOf(card, vehicleOutcome?.code ?? null);
-  const asksPlate = leg === 'close' && facts.visit?.openClose === true;
+  const asksPlate = leg === 'close' && (facts.visit?.openClose === true || !card.vehicleNumber?.trim());
   const [typedPlate, setTypedPlate] = useState('');
   const plate = asksPlate ? { plate: typedPlate } : {};
   const voucher = useJobVoucher(card, ccrName, vehicleOutcome, { locked, leg, ...plate });
@@ -70,7 +75,7 @@ function legReadyProps(p: JobConditionBlockProps, b: BlockVoucher, title: string
     card: asksPlate ? cardForCarComingBack(p.card, typedPlate) : p.card,
     leg: p.leg,
     title,
-    legStart: legStartOf(p.leg, voucher.link, asksPlate ? typedPlate : compactPlate(p.card.vehicleNumber), asksPlate),
+    legStart: legStartOf(p.leg, voucher.link, asksPlate ? typedPlate : normalizeVehiclePlate(p.card.vehicleNumber ?? ''), asksPlate),
     beforeStart: editable ? <CarComingBackField plate={typedPlate} onUse={b.setTypedPlate} busy={voucher.starting} /> : null,
   };
 }

@@ -11,7 +11,8 @@ import type { VehicleVoucherForm, VoucherTypeId } from '@/lib/vehicleVouchers/ty
 import type { OpenLink } from '@/server/rentalVouchers/openLink';
 import { buildInitialFormData, findVoucherTemplate, type PrefillOutcome } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
 import { jobFactsOf } from '../_components/condition/jobFacts';
-import { cardForCarComingBack, compactPlate } from '../_components/condition/legStart';
+import { normalizeVehiclePlate } from '@/lib/vehiclePlate';
+import { cardForCarComingBack } from '../_components/condition/legStart';
 
 export type JobVoucherState =
   | { kind: 'off' }
@@ -40,7 +41,7 @@ export interface JobVoucherOptions {
   locked?: boolean;
   /** A rental job: the one leg (Open / Close) whose voucher this is. Ignored on any other job. */
   leg?: RentalLeg;
-  /** A Close leg: the car coming back, as typed (an Open-Close trip); absent = the job's vehicle. */
+  /** A Close leg: the car coming back, as typed (an Open-Close trip, or a job with no vehicle number); absent = the job's vehicle. */
   plate?: string;
 }
 
@@ -153,7 +154,7 @@ const kindOf = (card: DetailingCard | null, outcome: PrefillOutcome | null): Job
 /** The leg a lookup is for — only a rental job has legs — and a Close's car coming back. */
 function legOf(kind: JobFormKind, options: JobVoucherOptions): { leg: RentalLeg | undefined; plate: string } {
   const leg = kind === 'rental' ? options.leg : undefined;
-  return { leg, plate: leg === 'close' ? compactPlate(options.plate) : '' };
+  return { leg, plate: leg === 'close' ? normalizeVehiclePlate(options.plate ?? '') : '' };
 }
 
 /** A started voucher answers every lookup of its leg (whatever plate each was asked for), keeping each one's link. */

@@ -14,7 +14,7 @@ import type { DetailingCard } from '@/lib/mobile/types';
 import type { RentalFamilyId } from '@/lib/vehicleVouchers/families';
 import { jobVoucherQueryKey } from '../../_lib/useJobVoucher';
 import { jobFactsOf } from './jobFacts';
-import { compactPlate } from './legStart';
+import { isValidVehiclePlate, normalizeVehiclePlate, VEHICLE_PLATE_MESSAGE } from '@/lib/vehiclePlate';
 import type { StageState, StageSummary } from './jobConditionSummary';
 
 const STATE_TONE: Record<StageState, StatusTone> = {
@@ -154,22 +154,26 @@ export function RentalTermQuestion({ busy, onPick }: { busy: boolean; onPick: (f
 interface CarComingBackProps {
   /** The plate in use ('' = none yet). */
   plate: string;
-  /** A new plate, compacted (no spaces, upper case); '' clears it. */
+  /** A new, valid plate, normalised (no spaces or hyphens, upper case). */
   onUse: (plate: string) => void;
   busy: boolean;
 }
 
 /**
- * An Open-Close trip's Close is about the car the CCR takes back, which the
- * job does not name: its plate is asked before the Close voucher starts. Used
- * on Enter, on leaving the box, or with the button — never on every keystroke
- * (each plate is a lookup of that car's Open voucher).
+ * A Close whose car the job does not name (an Open-Close trip's, or a job
+ * with no vehicle number) is about the car the CCR takes back: its plate is
+ * asked before the Close voucher starts. Checked like the Voucher Forms page's
+ * (the shared plate rule) and used only on Enter or with the button — never
+ * on every keystroke or on leaving the box (each plate is a lookup of that
+ * car's Open voucher, and a half-typed plate must not start a Close).
  */
 export function CarComingBackField({ plate, onUse, busy }: CarComingBackProps) {
   const id = useId();
   const [typed, setTyped] = useState(plate);
+  const next = normalizeVehiclePlate(typed);
+  const valid = isValidVehiclePlate(next);
   const commit = () => {
-    const next = compactPlate(typed);
+    if (!valid || busy) return;
     setTyped(next);
     if (next !== plate) onUse(next);
   };
@@ -184,9 +188,8 @@ export function CarComingBackField({ plate, onUse, busy }: CarComingBackProps) {
         autoCapitalize="characters"
         autoComplete="off"
         placeholder="Plate of the car you take back"
-        hint="Needed before its Close voucher can start."
+        hint={typed !== '' && !valid ? VEHICLE_PLATE_MESSAGE : 'Needed before its Close voucher can start.'}
         onChange={(e) => setTyped(e.target.value)}
-        onBlur={commit}
         onKeyDown={(e) => {
           // Enter uses the plate; it must not submit the job form around it.
           if (e.key !== 'Enter') return;
@@ -194,7 +197,7 @@ export function CarComingBackField({ plate, onUse, busy }: CarComingBackProps) {
           commit();
         }}
       />
-      <Button type="button" variant="command" onClick={commit} disabled={busy || compactPlate(typed) === ''} className="self-start">
+      <Button type="button" variant="command" onClick={commit} disabled={busy || !valid} className="self-start">
         Use this plate
       </Button>
     </div>

@@ -7,6 +7,7 @@
  * skipped; the newest of the rest wins.
  */
 import { getReadPool } from '@/lib/db';
+import { normalizeVehiclePlate } from '@/lib/vehiclePlate';
 import {
   OPEN_VOUCHER_FIELD_KEY,
   RENTAL_LEG_TYPE_IDS,
@@ -38,10 +39,16 @@ function twoSectionIds(): string[] {
   return RENTAL_LEG_TYPE_IDS.map((id) => id.replace(/-(open|close)-/, '-')).filter((id, i, all) => all.indexOf(id) === i);
 }
 
-/** Trim, drop all whitespace, upper-case — the same shape the SQL compares against. */
+/**
+ * The shared plate shape (no spaces or hyphens, upper case) — the same shape
+ * {@link PLATE_SQL} gives the stored plates it compares against.
+ */
 export function normalisePlate(raw: string): string {
-  return raw.replace(/\s+/g, '').toUpperCase();
+  return normalizeVehiclePlate(raw);
 }
+
+/** A stored plate in the {@link normalisePlate} shape. */
+const PLATE_SQL = "UPPER(REPLACE(REPLACE(vehicle_number, ' ', ''), '-', ''))";
 
 function placeholders(prefix: string, ids: readonly string[]): { list: string; params: [string, string][] } {
   const params = ids.map((id, i): [string, string] => [`${prefix}${i}`, id]);
@@ -87,7 +94,7 @@ export async function findOpenForClose(plate: string, opts: { excludeVoucherId?:
   const candidates = await selectRows(
     candidateRequest,
     `SELECT TOP ${CANDIDATE_LIMIT} * FROM fc_vehicle_voucher_forms
-     WHERE UPPER(REPLACE(vehicle_number, ' ', '')) = @plate
+     WHERE ${PLATE_SQL} = @plate
        AND status IN ('DRAFT', 'SIGNED') AND id <> @exclude
        AND voucher_type IN (${candidateTypes.list})
      ORDER BY id DESC`,
@@ -102,7 +109,7 @@ export async function findOpenForClose(plate: string, opts: { excludeVoucherId?:
   const closes = await selectRows(
     closeRequest,
     `SELECT TOP ${CLOSE_LIMIT} id, form_data FROM fc_vehicle_voucher_forms
-     WHERE UPPER(REPLACE(vehicle_number, ' ', '')) = @plate
+     WHERE ${PLATE_SQL} = @plate
        AND status IN ('DRAFT', 'SIGNED') AND id <> @exclude
        AND voucher_type IN (${closeTypes.list})
      ORDER BY id DESC`,

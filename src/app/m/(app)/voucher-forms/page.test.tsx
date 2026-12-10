@@ -183,6 +183,15 @@ describe('B — Open or Close for a rental', () => {
     expect(go).toBeEnabled();
   });
 
+  it('Close accepts a hyphenated plate and posts it normalised (I2)', async () => {
+    renderPage();
+    await pickJob(await pickForm('Short-Term Rental', 'close', 'sba-5678k'), /^No job — fill manually/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Passenger' }));
+    });
+    expect((m.post.mock.calls[0][1] as { vehicleNumber?: string }).vehicleNumber).toBe('SBA5678K');
+  });
+
   it('Close creates the Close template for the typed plate (not the job’s car)', async () => {
     renderPage();
     await pickJob(await pickForm('Short-Term Rental', 'close', 'sba 5678 k'), /^No job — fill manually/);
