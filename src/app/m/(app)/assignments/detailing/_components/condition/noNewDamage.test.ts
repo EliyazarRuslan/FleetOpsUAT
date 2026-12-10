@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ApiMark, ConditionsSection, LocalDraft, PrefillSection } from '@/app/m/(app)/voucher-forms/_components/condition/conditionApi';
 import type { PrefillReading } from '@/app/m/(app)/voucher-forms/_components/condition/readingsModel';
 import { uuid } from '@/app/m/(app)/voucher-forms/_components/condition/conditionTestUtils';
+import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { buildPrefill } from '@/server/vehicleCondition/prefill';
 import { noNewDamagePayload } from './noNewDamage';
 
 const NOW = new Date('2026-11-20T02:30:00.000Z');
@@ -79,5 +81,29 @@ describe('noNewDamagePayload', () => {
   it('null without fuel or battery', () => {
     expect(payloadOf({ prefill: prefill({ ...COLLECTED, fuelEighths: null }) })).toBeNull();
     expect(payloadOf({ prefill: prefill({ ...COLLECTED, energy: 'EV', fuelEighths: null, batteryPct: null }) })).toBeNull();
+  });
+
+  describe('Close of the car coming back on an Open-Close trip (R1)', () => {
+    // Job SNB1111A goes out; the CCR's Start reading was saved with SNB1111A.
+    const start = { role: 'USER' as const, checkpoint: 'START' as const, visitSeq: 1, vehicleNo: 'SNB1111A', odometer: 41_000, energy: 'FUEL' as const, fuelEighths: 6, batteryPct: null, capturedAt: '2026-12-10T01:00:00.000Z' };
+    const closePrefill = (voucherPlate: string): PrefillSection | null => buildPrefill({
+      template: getVoucherTemplate('rental-st-close-passenger'),
+      voucherVehicleNumber: voucherPlate,
+      job: { vehicleNumber: 'SNB1111A', vehicleModel: 'Altis', replacementVehicle: null, replacementVehicleModel: null, userEmail: null },
+      fleet: new Map(), agreements: new Map(), readings: [start],
+    }).find((s) => s.sectionKey === 'close') ?? null;
+    const closeSection = section({ sectionKey: 'close' });
+
+    it('Close of SNB2222B: no reading is prefilled, so one tap does not save the outgoing car’s odometer (sheet opens)', () => {
+      const pre = closePrefill('SNB2222B');
+      expect(pre?.readings).toBeNull();
+      expect(payloadOf({ section: closeSection, prefill: pre })).toBeNull();
+    });
+
+    it('Close of the job’s own car keeps its reading', () => {
+      const pre = closePrefill('SNB1111A');
+      expect(pre?.readings).toMatchObject({ odometer: 41_000 });
+      expect(payloadOf({ section: closeSection, prefill: pre })).toMatchObject({ odometerKm: 41_000, fuelEighths: 6 });
+    });
   });
 });

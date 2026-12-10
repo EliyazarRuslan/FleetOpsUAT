@@ -99,6 +99,9 @@ export const plateKey = (p: string | null | undefined): string => (p ?? '').trim
  *   CHECKLIST · PRIMARY                 → USER START, then COLLECTED
  *   CHECK_IN  · REPLACEMENT             → REPLACEMENT RETURN
  *   CHECK_IN  · PRIMARY                 → newest USER reading of any checkpoint
+ * A reading saved with another plate than the section's is never taken (R1: on
+ * an Open-Close trip the Start reading is the outgoing car's, not the Close's);
+ * readings saved without a plate, or a section with none, are not filtered.
  */
 const PREFERENCE: Record<string, readonly ReadingCheckpoint[] | 'LATEST'> = {
   'CHECK_OUT:REPLACEMENT': ['HANDOVER', 'START'],
@@ -109,9 +112,14 @@ const PREFERENCE: Record<string, readonly ReadingCheckpoint[] | 'LATEST'> = {
   'CHECK_IN:PRIMARY': 'LATEST',
 };
 
-export function selectReading(spec: SectionConditionSpec, readings: readonly LatestReading[]): PrefillReading | null {
+export function selectReading(
+  spec: SectionConditionSpec, readings: readonly LatestReading[], plate: string | null = null,
+): PrefillReading | null {
   const role: ReadingRole = spec.vehicle === 'REPLACEMENT' ? 'REPLACEMENT' : 'USER';
-  const mine = readings.filter((r) => r.role === role);
+  const sectionPlate = normalizeVehiclePlate(plate ?? '');
+  const otherCar = (r: LatestReading): boolean =>
+    sectionPlate !== '' && Boolean(r.vehicleNo?.trim()) && normalizeVehiclePlate(r.vehicleNo ?? '') !== sectionPlate;
+  const mine = readings.filter((r) => r.role === role && !otherCar(r));
   const pref = PREFERENCE[`${spec.role}:${spec.vehicle}`];
   const hit = pref === 'LATEST'
     ? mine.toSorted((a, b) => b.capturedAt.localeCompare(a.capturedAt))[0]
@@ -234,7 +242,7 @@ export function buildPrefill(input: PrefillInput): SectionPrefill[] {
       chassisNo: null,
       agreementNo: agreement?.agreementNo?.trim() || null,
       customerEmail,
-      readings: selectReading(spec, input.readings),
+      readings: selectReading(spec, input.readings, plate),
     }];
   });
 }

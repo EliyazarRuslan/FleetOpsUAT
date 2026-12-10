@@ -3,8 +3,8 @@ import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import type { LatestReading } from '@/server/vehicleReadings/latest';
 import { buildPrefill, platesBySection, platesFor, typedPlatesFor, selectReading, validEmail, type PrefillInput, type PrefillJob } from './prefill';
 
-const r = (role: LatestReading['role'], checkpoint: LatestReading['checkpoint'], capturedAt: string, odometer = 100): LatestReading => ({
-  role, checkpoint, visitSeq: 1, odometer, energy: 'FUEL', fuelEighths: 4, batteryPct: null, capturedAt,
+const r = (role: LatestReading['role'], checkpoint: LatestReading['checkpoint'], capturedAt: string, odometer = 100, vehicleNo: string | null = null): LatestReading => ({
+  role, checkpoint, visitSeq: 1, vehicleNo, odometer, energy: 'FUEL', fuelEighths: 4, batteryPct: null, capturedAt,
 });
 
 const JOB: PrefillJob = {
@@ -74,6 +74,15 @@ describe('selectReading', () => {
 
   it('CHECKLIST primary behaves like CHECK_OUT', () => {
     expect(km({ role: 'CHECKLIST', vehicle: 'PRIMARY' })).toBe(1);
+  });
+
+  it('drops a reading saved with another plate than the section is about; same plate or no plate stays', () => {
+    const spec = { role: 'CHECK_IN', vehicle: 'PRIMARY' } as const;
+    const other = r('USER', 'START', '2026-10-21T01:00:00Z', 7, 'SNB1111A');
+    expect(selectReading(spec, [other], 'SNB2222B')).toBeNull();
+    expect(selectReading(spec, [other], ' snb-1111a ')?.odometer).toBe(7);
+    expect(selectReading(spec, [other], null)?.odometer).toBe(7);
+    expect(selectReading(spec, [...all, other], 'SNB2222B')?.odometer).toBe(2);
   });
 
   it('null with no readings; strips role/visit from the result', () => {
@@ -247,6 +256,29 @@ describe('buildPrefill — a one-leg Close of another car (Open-Close trip, C1)'
 
   it('platesFor looks up the Close’s own car', () => {
     expect(platesFor(closeLeg, 'SNB2222B', tripJob)).toContain('SNB2222B');
+  });
+
+  describe('dashboard reading (R1): only a reading of the car this Close is about', () => {
+    // The Start reading was saved with the job's car (the outgoing SNB1111A).
+    const outgoingStart = r('USER', 'START', '2026-12-10T01:00:00Z', 41_000, 'SNB1111A');
+
+    it('a Close of SNB2222B on the SNB1111A job gets no reading from the outgoing car', () => {
+      expect(closeOf({ readings: [outgoingStart] })?.readings).toBeNull();
+    });
+
+    it('a reading saved with the car coming back is used', () => {
+      const back = r('USER', 'RETURN', '2026-12-10T02:00:00Z', 52_000, 'snb 2222-b');
+      expect(closeOf({ readings: [outgoingStart, back] })?.readings).toMatchObject({ checkpoint: 'RETURN', odometer: 52_000 });
+    });
+
+    it('a Close of the job’s own car keeps the job reading (plates compared normalised)', () => {
+      expect(closeOf({ voucherVehicleNumber: 'snb1111a', readings: [outgoingStart] })?.readings).toMatchObject({ odometer: 41_000 });
+    });
+
+    it('a reading saved without a plate is unchanged (legacy rows)', () => {
+      const legacy = r('USER', 'START', '2026-12-10T01:00:00Z', 39_000, null);
+      expect(closeOf({ readings: [legacy] })?.readings).toMatchObject({ odometer: 39_000 });
+    });
   });
 
   it('an Open leg still follows the job', () => {
