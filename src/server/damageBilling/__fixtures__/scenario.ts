@@ -42,7 +42,7 @@ export interface ScenarioOptions {
   customer?: Row | null;
   rates?: readonly Row[];
   /** Another voucher row (e.g. the Open a one-leg Close links to), served by its id. */
-  linkedVoucher?: { id: number; type: string; formData: Record<string, unknown> };
+  linkedVoucher?: { id: number; type: string; formData: Record<string, unknown>; status?: string };
 }
 
 export const DB_RATES: Row[] = DEFAULT_RATES.map((r) => ({
@@ -62,13 +62,16 @@ export function scenario(o: ScenarioOptions = {}): void {
   onSql(/FROM fc_vehicle_condition_photos p WHERE p\.condition_id/, (inputs) =>
     inputs.condition_id === COND_IN ? (o.photos ?? []) : []);
   const own = {
-    id: 42, voucher_type: o.voucherType ?? 'rental-st-passenger', company: 'ACME PTE LTD',
+    id: 42, voucher_type: o.voucherType ?? 'rental-st-passenger', status: 'SIGNED', company: 'ACME PTE LTD',
     form_data: JSON.stringify(o.formData ?? {}),
   };
   const linked = o.linkedVoucher;
   onSql(/FROM fc_vehicle_voucher_forms WHERE id = @id/, (inputs) => {
     if (linked && inputs.id === linked.id) {
-      return [{ id: linked.id, voucher_type: linked.type, company: 'ACME PTE LTD', form_data: JSON.stringify(linked.formData) }];
+      return [{
+        id: linked.id, voucher_type: linked.type, status: linked.status ?? 'SIGNED', company: 'ACME PTE LTD',
+        form_data: JSON.stringify(linked.formData),
+      }];
     }
     return inputs.id === own.id ? [own] : [];
   });

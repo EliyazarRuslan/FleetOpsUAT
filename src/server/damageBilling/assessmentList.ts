@@ -18,7 +18,7 @@ import { WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON } from '@/lib/vehicleVouche
 import { OPEN_VOUCHER_FIELD_KEY, RENTAL_LEG_TYPE_IDS, rentalLegOf } from '@/lib/vehicleVouchers/rentalLegs';
 import { VOUCHER_NO_PREFIX } from '@/lib/vehicleVouchers/types';
 import { intOrNull, iso, rows, strOrNull, type Row } from '@/server/vendorPortal/sqlRows';
-import { CLOSE_SECTION_KEY, KEY_COUNT_DROPS, KEY_COUNT_ITEM, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
+import { CLOSE_SECTION_KEY, KEY_COUNT_DROPS, LIVE_VOUCHER_STATUSES, KEY_COUNT_ITEM, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
 import { DamageBillingError } from './errors';
 import { hasDamageBillingSchema } from './schema';
 
@@ -69,6 +69,12 @@ function jsonPath(fieldKey: string, sectionKey: string = CLOSE_SECTION_KEY): str
 const DETAILS_SECTION_KEY = 'details';
 const CLOSE_LEG_TYPE_IDS = RENTAL_LEG_TYPE_IDS.filter((id) => rentalLegOf(id) === 'close');
 if (!/^[A-Z]+-$/.test(VOUCHER_NO_PREFIX)) throw new Error(`Bad voucher number prefix: ${VOUCHER_NO_PREFIX}`);
+
+/** Statuses a linked Open joins in (constants; a VOID Open is no Open, D3). */
+const LIVE_STATUS_SQL = LIVE_VOUCHER_STATUSES.map((st) => {
+  if (!/^[A-Z]+$/.test(st)) throw new Error(`Bad voucher status: ${st}`);
+  return `'${st}'`;
+}).join(', ');
 
 const jv = (fieldKey: string, sectionKey?: string) => `JSON_VALUE(j.fd, ${jsonPath(fieldKey, sectionKey)})`;
 /** An Open-leg answer: the linked Open voucher's (one-leg Close), else the voucher's own (two-section). */
@@ -128,7 +134,7 @@ function fromSql({ types, closeTypes, missing }: Bound): string {
   CROSS APPLY (SELECT LTRIM(RTRIM(${jv(OPEN_VOUCHER_FIELD_KEY, DETAILS_SECTION_KEY)})) AS open_no) lk
   LEFT JOIN fc_vehicle_voucher_forms ov
     ON v.voucher_type IN (${closeTypes}) AND lk.open_no LIKE '${VOUCHER_NO_PREFIX}[0-9]%'
-    AND ov.id = TRY_CAST(SUBSTRING(lk.open_no, ${VOUCHER_NO_PREFIX.length + 1}, 20) AS INT) AND ov.voucher_type IN (${types})
+    AND ov.id = TRY_CAST(SUBSTRING(lk.open_no, ${VOUCHER_NO_PREFIX.length + 1}, 20) AS INT) AND ov.voucher_type IN (${types}) AND ov.status IN (${LIVE_STATUS_SQL})
   CROSS APPLY (SELECT CASE WHEN ISJSON(ov.form_data) = 1 THEN ov.form_data END AS fd) oj
   OUTER APPLY (SELECT COUNT(*) AS new_marks FROM fc_vehicle_condition_marks m
                WHERE m.condition_id = c.id AND m.status = 'NEW') mk

@@ -71,6 +71,8 @@ describe('listToAssess', () => {
       expect(call.sql).toMatch(
         /LEFT JOIN fc_vehicle_voucher_forms ov\s+ON v\.voucher_type IN \(@cl0, @cl1, @cl2, @cl3\) AND lk\.open_no LIKE 'VF-\[0-9\]%'\s+AND ov\.id = TRY_CAST\(SUBSTRING\(lk\.open_no, 4, 20\) AS INT\) AND ov\.voucher_type IN \(@vt0,/,
       );
+      // A voided Open is no Open (D3): only a live linked voucher joins; the statuses are constants.
+      expect(call.sql).toMatch(/AND ov\.voucher_type IN \([^)]*\) AND ov\.status IN \('DRAFT', 'SIGNED'\)\s+CROSS APPLY/);
       expect(call.sql).toContain('CROSS APPLY (SELECT CASE WHEN ISJSON(ov.form_data) = 1 THEN ov.form_data END AS fd) oj');
       // Open answers: the linked voucher first, the voucher's own open.* (two-section) otherwise.
       expect(call.sql).toContain(

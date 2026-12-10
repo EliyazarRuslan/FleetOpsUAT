@@ -201,10 +201,15 @@ const readingsOf = (c: ConditionDetailDto) => ({
 
 async function readVoucher(exec: Exec, voucherId: number) {
   const r = rows(await exec().input('id', sql.Int, voucherId).query(
-    'SELECT id, voucher_type, company, form_data FROM fc_vehicle_voucher_forms WHERE id = @id',
+    'SELECT id, voucher_type, status, company, form_data FROM fc_vehicle_voucher_forms WHERE id = @id',
   ))[0];
-  return r ? { type: String(r.voucher_type ?? ''), company: trimmedOrNull(r.company), data: parseFormData(r.form_data) } : null;
+  return r ? {
+    type: String(r.voucher_type ?? ''), status: String(r.status ?? ''), company: trimmedOrNull(r.company), data: parseFormData(r.form_data),
+  } : null;
 }
+
+/** A linked Open in one of these states supplies Open answers; a VOID one is no Open (D3). */
+export const LIVE_VOUCHER_STATUSES: readonly string[] = ['DRAFT', 'SIGNED'];
 
 interface OpenAnswers { section: VoucherSection | null; data: VoucherFormData }
 
@@ -212,13 +217,14 @@ interface OpenAnswers { section: VoucherSection | null; data: VoucherFormData }
  * The Open leg's section + answers for a Close voucher: its own `open` section
  * on a two-section voucher; for a one-leg Close, the linked Open voucher's
  * (a one-leg Open or an old two-section voucher — both answer under `open.*`).
- * No link, "No open voucher on record", an unreadable number, a missing row or
- * a voucher without an Open leg → no Open answers (D3: never bills).
+ * No link, "No open voucher on record", an unreadable number, a missing row, a
+ * voided voucher or one without an Open leg → no Open answers (D3: never bills).
  */
 async function openAnswersFor(exec: Exec, voucher: { type: string; data: VoucherFormData }): Promise<OpenAnswers> {
   if (rentalLegOf(voucher.type) !== 'close') return { section: openSectionOf(voucher.type), data: voucher.data };
   const linkedId = voucherIdFromNo(voucher.data[OPEN_VOUCHER_FORM_KEY]);
-  const linked = linkedId === null ? null : await readVoucher(exec, linkedId);
+  const read = linkedId === null ? null : await readVoucher(exec, linkedId);
+  const linked = read && LIVE_VOUCHER_STATUSES.includes(read.status) ? read : null;
   const section = linked ? openSectionOf(linked.type) : null;
   return section && linked ? { section, data: linked.data } : { section: null, data: {} };
 }

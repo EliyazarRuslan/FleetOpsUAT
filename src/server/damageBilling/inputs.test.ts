@@ -235,6 +235,22 @@ describe('loadAssessmentInputs', () => {
       expect(voucherReads()).not.toContain(77);
     });
 
+    it('a linked Open that was voided counts as no Open: spare tyre Yes -> No does not bill (D3)', async () => {
+      scenario({
+        voucherType: 'rental-st-close-passenger', formData: { ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000077' },
+        linkedVoucher: { id: 77, type: 'rental-st-open-passenger', formData: OPEN_ANSWERS, status: 'VOID' },
+      });
+      expect((await load()).checklist.missingItems).toEqual([]);
+    });
+
+    it.each(['DRAFT', 'SIGNED'])('a linked %s Open still supplies the Open answers', async (status) => {
+      scenario({
+        voucherType: 'rental-st-close-passenger', formData: { ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000077' },
+        linkedVoucher: { id: 77, type: 'rental-st-open-passenger', formData: OPEN_ANSWERS, status },
+      });
+      expect(sorted((await load()).checklist.missingItems)).toEqual(['remoteKeySet', 'spareTyre']);
+    });
+
     it('a link to a voucher that is not an Open leg (e.g. another Close) gives no Open answers', async () => {
       scenario({
         voucherType: 'rental-st-close-passenger', formData: { ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000078' },
