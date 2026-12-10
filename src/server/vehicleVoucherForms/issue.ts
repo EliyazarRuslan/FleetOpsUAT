@@ -12,6 +12,7 @@
  * earlier attempt that stopped before `pdf_url` was written) is reused, never
  * overwritten.
  */
+import { closedOnOf } from '@/lib/vehicleVouchers/rentalLegs';
 import { completedSignatureSections, pendingSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { readingsMissingAtIssueMessage, STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
 import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
@@ -136,6 +137,15 @@ export async function draftPdfIsStale(form: VehicleVoucherForm): Promise<boolean
   if (draftPdfIsBehind(form)) return true;
   const photoKey = voucherPhotoKey(await voucherPhotosFor(form.jobId));
   return form.pdfUrl !== `/uploads/voucher-forms/${form.id}/${issueFileName(form.id, form.signatures, { photoKey })}`;
+}
+
+/**
+ * Sections still waiting on a signature. An old two-section rental voucher
+ * closed on another voucher (`close.closedOn`) counts its close part as done.
+ */
+function pendingStagesOf(form: VehicleVoucherForm, template: VoucherTemplate): string[] {
+  const pending = pendingStageKeys(template, form.signatures);
+  return closedOnOf(form.formData ?? {}) === null ? pending : pending.filter((key) => key !== 'close');
 }
 
 /** Every required slot of the template. */
@@ -281,7 +291,7 @@ async function issueOnce(args: IssueVoucherArgs, mayRetry: boolean): Promise<Iss
   const refused = await refusal(args, template);
   if (refused) return refused;
 
-  const pending = pendingStageKeys(template, form.signatures);
+  const pending = pendingStagesOf(form, template);
   const final = pending.length === 0;
   // The photos are read before the name is chosen: an interim PDF is named by
   // its signatures AND the photos it prints, so one taken after a stage was

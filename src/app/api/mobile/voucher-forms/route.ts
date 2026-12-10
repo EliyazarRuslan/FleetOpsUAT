@@ -15,6 +15,7 @@ import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { conditionRequiredResponse } from '@/server/vehicleVoucherForms/oldForms';
 import { OPEN_VOUCHER_UNSIGNED_CODE, openVoucherUnsignedMessage } from '@/lib/vehicleVouchers/retired';
 import { isCloseLegType, prepareCloseCreation } from '@/server/rentalVouchers/closeCreation';
+import { closeTwoSectionVoucher } from '@/server/rentalVouchers/closeTwoSection';
 import { normalisePlate } from '@/server/rentalVouchers/openLink';
 
 /**
@@ -128,7 +129,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       createdBy: { id: mobileUser.id, name: mobileUser.fullName ?? mobileUser.email },
     });
 
-    // prep.link (a Close just created): link.twoSection marks an old two-section Open — Task 5 closes it here.
+    // A Close that follows an old two-section Open finalises that voucher ("Closed on …"); never fails the create.
+    if (prep?.ok && prep.link.kind === 'signed' && prep.link.twoSection) {
+      try {
+        await closeTwoSectionVoucher(prep.link.voucherId, form.voucherNo, { id: mobileUser.id, name: mobileUser.fullName ?? mobileUser.email });
+      } catch (error) {
+        console.error(`[voucher-forms POST] closing old voucher ${prep.link.voucherNo} on ${form.voucherNo} failed:`, error);
+      }
+    }
     return NextResponse.json({ success: true, data: form }, { status: 201 });
   } catch (error) {
     console.error('[voucher-forms POST] failed:', error);

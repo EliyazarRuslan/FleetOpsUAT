@@ -25,6 +25,8 @@ vi.mock('@/server/rentalVouchers/closeCreation', async (orig) => ({
   ...(await orig<typeof import('@/server/rentalVouchers/closeCreation')>()),
   prepareCloseCreation: close.prepare,
 }));
+const closeTwo = vi.hoisted(() => ({ fn: vi.fn() }));
+vi.mock('@/server/rentalVouchers/closeTwoSection', () => ({ closeTwoSectionVoucher: closeTwo.fn }));
 const access = vi.hoisted(() => ({ callerJobAccess: vi.fn(), getReadPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({ getReadPool: access.getReadPool }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: access.callerJobAccess }));
@@ -170,6 +172,33 @@ describe('POST /api/mobile/voucher-forms — Close leg', () => {
     expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({
       formData: { 'details.hirer': 'Tan', 'details.openVoucherNo': 'No open voucher on record' },
     }));
+  });
+
+  describe('closing an old two-section voucher', () => {
+    const twoSection = {
+      ok: true, formData: {}, link: { kind: 'signed', voucherId: 55, voucherNo: 'VF-000055', term: 'st', twoSection: true },
+    };
+    it('finalises the old voucher with the new Close number and the caller', async () => {
+      close.prepare.mockResolvedValue(twoSection);
+      closeTwo.fn.mockResolvedValue(undefined);
+      const res = await POST(jsonReq(url, closeBody));
+      expect(res.status).toBe(201);
+      expect(closeTwo.fn).toHaveBeenCalledWith(55, DRAFT.voucherNo, { id: 'mu-1', name: 'CCR Tan' });
+    });
+    it('a failure is logged and the Close is still created (201)', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      close.prepare.mockResolvedValue(twoSection);
+      closeTwo.fn.mockRejectedValue(new Error('pdf down'));
+      const res = await POST(jsonReq(url, closeBody));
+      expect(res.status).toBe(201);
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+    it('is not called for a single-leg Open link', async () => {
+      close.prepare.mockResolvedValue({ ok: true, formData: {}, link: { ...twoSection.link, twoSection: false } });
+      await POST(jsonReq(url, closeBody));
+      expect(closeTwo.fn).not.toHaveBeenCalled();
+    });
   });
 
   it('a two-section id is created as before, with no Open check', async () => {

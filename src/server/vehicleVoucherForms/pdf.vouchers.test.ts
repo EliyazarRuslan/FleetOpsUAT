@@ -422,3 +422,14 @@ describe('Service Breakdown Form PDF', () => {
     expect(low).not.toContain('condition photos');
   });
 });
+
+describe('old two-section voucher closed on another voucher', () => {
+  it('prints Closed on {VF-no} instead of Pending for the close part', async () => {
+    const form = formFor('rental-st-passenger', { 'details.hirer': 'Tan Ah Kow', 'close.closedOn': 'VF-000200' }, ['open-hirer']);
+    const pages = await extractPdfPages(await renderVoucherPdf(form, getVoucherTemplate(form.voucherType), async () => PNG_1PX));
+    const text = pages.join(' ').replace(/\s+/g, ' ');
+    expect(text).toContain('Closed on VF-000200');
+    expect(text).not.toContain(norm(PENDING_STAGE_TEXT));
+    expect(text).not.toContain(norm(CLOSE_ACK));
+  });
+});

@@ -13,6 +13,15 @@ export type RentalTerm = 'st' | 'lt';
 /** Details field on a Close voucher holding the VF number of the Open it follows. */
 export const OPEN_VOUCHER_FIELD_KEY = 'openVoucherNo';
 
+/** Form key an old two-section voucher carries once its car was closed on another voucher. */
+export const CLOSED_ON_FIELD_KEY = 'close.closedOn';
+
+/** The voucher number an old two-section voucher was closed on, or null. */
+export function closedOnOf(formData: Readonly<Record<string, unknown>>): string | null {
+  const value = formData[CLOSED_ON_FIELD_KEY];
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
 export const RENTAL_LEG_TYPE_IDS: readonly VoucherTypeId[] = [
   'rental-st-open-passenger',
   'rental-st-open-commercial',

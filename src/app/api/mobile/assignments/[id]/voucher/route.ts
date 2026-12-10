@@ -6,6 +6,7 @@ import { JOB_FORM_KINDS } from '@/lib/jobMarking/jobVoucher';
 import { OPEN_VOUCHER_UNSIGNED_CODE, openVoucherUnsignedMessage } from '@/lib/vehicleVouchers/retired';
 import { normalisePlate, findOpenForClose, type OpenLink } from '@/server/rentalVouchers/openLink';
 import { isCloseLegType } from '@/server/rentalVouchers/closeCreation';
+import { closeTwoSectionVoucher } from '@/server/rentalVouchers/closeTwoSection';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
@@ -157,8 +158,15 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
         { status: 409 },
       );
     }
-    // result.link (a Close just created): link.twoSection marks an old two-section Open — Task 5 closes it here.
-    const { voucher, created } = result;
+    const { voucher, created, link } = result;
+    // A Close that follows an old two-section Open finalises that voucher ("Closed on …"); never fails the create.
+    if (created && link?.kind === 'signed' && link.twoSection) {
+      try {
+        await closeTwoSectionVoucher(link.voucherId, voucher.voucherNo, { id: g.user.id, name: g.user.fullName ?? g.user.email });
+      } catch (error) {
+        console.error(`[job-voucher POST] closing old voucher ${link.voucherNo} on ${voucher.voucherNo} failed:`, error);
+      }
+    }
     return NextResponse.json({ success: true, data: { voucher, created } }, { status: created ? 201 : 200 });
   } catch (error) {
     if (error instanceof JobVoucherBusyError) return fail('Busy — try again in a moment', 503, 'BUSY');

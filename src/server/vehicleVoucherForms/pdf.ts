@@ -18,6 +18,7 @@
  */
 import fs from 'node:fs/promises';
 import { isVideoUrl } from '@/lib/mediaKind';
+import { closedOnOf } from '@/lib/vehicleVouchers/rentalLegs';
 import path from 'node:path';
 import { fileStorageRoot, runtimeRoot } from '@/lib/runtimeRoots';
 import {
@@ -754,8 +755,12 @@ function isPendingSection(ctx: Ctx, section: VoucherSection): boolean {
 }
 
 function renderPendingLine(ctx: Ctx): void {
+  renderNoteLine(ctx, PENDING_STAGE_TEXT);
+}
+
+function renderNoteLine(ctx: Ctx, text: string): void {
   ensureSpace(ctx, 14);
-  ctx.page.drawText(safeLine(PENDING_STAGE_TEXT), {
+  ctx.page.drawText(safeLine(text), {
     x: MARGIN + 4, y: ctx.y - 8, size: 8.5, font: ctx.fonts.regular, color: MUTED,
   });
   ctx.y -= 22;
@@ -768,6 +773,11 @@ async function renderSection(
   loadImage: VoucherImageLoader,
 ): Promise<void> {
   renderSectionBar(ctx, section.title, index, { group: section.group, subtitle: section.subtitle });
+  const closedOn = section.key === 'close' ? closedOnOf(ctx.form.formData) : null;
+  if (closedOn !== null) {
+    renderNoteLine(ctx, `${CLOSED_ON_TEXT} ${closedOn}`);
+    return;
+  }
   if (isPendingSection(ctx, section)) {
     renderPendingLine(ctx);
     return;
@@ -1003,6 +1013,7 @@ export async function defaultVoucherImageLoader(url: string): Promise<Buffer | n
 
 /** Printed under the bar of a stage that has not been signed yet. */
 export const PENDING_STAGE_TEXT = 'Pending — not yet completed';
+export const CLOSED_ON_TEXT = 'Closed on';
 /** Stamped across every page of a preview shown before the customer signs. */
 export const DRAFT_WATERMARK = 'DRAFT — NOT SIGNED';
 

@@ -42,6 +42,9 @@ vi.mock('@/server/jobMarking/ensureJobVoucher', () => ({
   JobVoucherBusyError: m.JobVoucherBusyError,
 }));
 
+const closeTwo = vi.hoisted(() => ({ fn: vi.fn() }));
+vi.mock('@/server/rentalVouchers/closeTwoSection', () => ({ closeTwoSectionVoucher: closeTwo.fn }));
+
 import { GET, POST } from './route';
 
 const ctx = (id = 'job-1') => ({ params: Promise.resolve({ id }) });
@@ -180,6 +183,31 @@ describe('POST /voucher for a Close leg', () => {
     expect(res.status).toBe(201);
     expect(m.ensure).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'rental-st-close-passenger', vehicleNumber: 'SPC9289U' }));
     expect((await res.json()).data.voucher.id).toBe(8);
+  });
+  describe('closing an old two-section voucher', () => {
+    const closeVoucher = { ...voucher, id: 8, voucherNo: 'VF-000008', voucherType: 'rental-st-close-passenger' };
+    const link = { kind: 'signed', voucherId: 55, voucherNo: 'VF-000055', term: 'st', twoSection: true };
+    it('finalises the old voucher with the new Close number and the caller', async () => {
+      m.ensure.mockResolvedValue({ voucher: closeVoucher, created: true, link });
+      closeTwo.fn.mockResolvedValue(undefined);
+      const res = await POST(post(closeBody), ctx());
+      expect(res.status).toBe(201);
+      expect(closeTwo.fn).toHaveBeenCalledWith(55, 'VF-000008', { id: 'u1', name: 'Ali' });
+    });
+    it('a failure is logged and the Close is still created (201)', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      m.ensure.mockResolvedValue({ voucher: closeVoucher, created: true, link });
+      closeTwo.fn.mockRejectedValue(new Error('pdf down'));
+      const res = await POST(post(closeBody), ctx());
+      expect(res.status).toBe(201);
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+    it('not called when the Close already existed (not created now)', async () => {
+      m.ensure.mockResolvedValue({ voucher: closeVoucher, created: false, link });
+      await POST(post(closeBody), ctx());
+      expect(closeTwo.fn).not.toHaveBeenCalled();
+    });
   });
   it('a two-section id is still created as today, with no plate needed', async () => {
     const res = await POST(post({ voucherType: 'rental-st-passenger', formData: {} }), ctx());
