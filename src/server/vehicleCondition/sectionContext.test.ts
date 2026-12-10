@@ -108,3 +108,13 @@ describe('resolveSectionContext', () => {
     expect(m.signed).not.toHaveBeenCalled();
   });
 });
+
+describe('resolveSectionContext — a one-leg Close of another car (C1)', () => {
+  it('the car coming back (the voucher’s own plate) beats the job’s car going out', async () => {
+    m.fleet.mockResolvedValue(new Map([['SNB2222B', { vehicleType: 'SEDAN', model: 'Corolla Altis' }], ['SNB4821K', { vehicleType: 'VAN', model: 'Hiace' }]]));
+    m.agreements.mockResolvedValue(new Map([['SNB2222B', { agreementNo: 'AG-BACK', customerEmail: null }], ['SNB4821K', { agreementNo: 'AG-OUT', customerEmail: null }]]));
+    const closeLeg = getVoucherTemplate('rental-st-close-passenger');
+    const ctx = await resolveSectionContext(POOL, closeLeg, { jobId: 'job-1', vehicleNumber: 'SNB2222B' }, 'close', USER, 2);
+    expect(ctx).toMatchObject({ vehicleNumber: 'SNB2222B', diagramType: 'CAR', agreementNo: 'AG-BACK', jobId: 'job-1' });
+  });
+});

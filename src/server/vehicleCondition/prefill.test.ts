@@ -208,3 +208,49 @@ describe('platesBySection', () => {
     expect(platesBySection(t, typedPlatesFor(t, { 'cust-in.regNo': 'SAA1A' }))).toMatchObject({ 'repl-out': null, 'repl-in': null });
   });
 });
+
+describe('buildPrefill — a one-leg Close of another car (Open-Close trip, C1)', () => {
+  // The job delivers SNB1111A (its Vehicle No.); the CCR takes SNB2222B back on this Close voucher.
+  const closeLeg = getVoucherTemplate('rental-st-close-commercial');
+  const tripJob: PrefillJob = { ...JOB, vehicleNumber: 'SNB1111A', vehicleModel: 'Toyota Hiace', replacementVehicle: null, replacementVehicleModel: null };
+  const tripInput = (over: Partial<PrefillInput> = {}): PrefillInput => input({
+    template: closeLeg,
+    job: tripJob,
+    voucherVehicleNumber: 'SNB2222B',
+    fleet: new Map([
+      ['SNB1111A', { vehicleType: 'VAN', model: 'Hiace (fleet)' }],
+      ['SNB2222B', { vehicleType: 'SEDAN', model: 'Corolla Altis' }],
+    ]),
+    agreements: new Map([
+      ['SNB1111A', { agreementNo: 'AG-OUT', customerEmail: null }],
+      ['SNB2222B', { agreementNo: 'AG-BACK', customerEmail: null }],
+    ]),
+    ...over,
+  });
+  const closeOf = (over: Partial<PrefillInput> = {}) => buildPrefill(tripInput(over)).find((s) => s.sectionKey === 'close');
+
+  it('the Close is about its own car: plate, model, diagram and agreement of SNB2222B, not the job car', () => {
+    expect(closeOf()).toMatchObject({
+      vehicleNumber: 'SNB2222B', vehicleModel: 'Corolla Altis', diagramType: 'CAR', agreementNo: 'AG-BACK',
+    });
+  });
+
+  it('no fleet row for the car coming back → no model (never the job car’s)', () => {
+    expect(closeOf({ fleet: new Map() })).toMatchObject({ vehicleNumber: 'SNB2222B', vehicleModel: null });
+  });
+
+  it('a Close of the job’s own car is unchanged (job plate and model)', () => {
+    expect(closeOf({ voucherVehicleNumber: 'snb1111a' })).toMatchObject({
+      vehicleNumber: 'SNB1111A', vehicleModel: 'Toyota Hiace', diagramType: 'VAN', agreementNo: 'AG-OUT',
+    });
+  });
+
+  it('platesFor looks up the Close’s own car', () => {
+    expect(platesFor(closeLeg, 'SNB2222B', tripJob)).toContain('SNB2222B');
+  });
+
+  it('an Open leg still follows the job', () => {
+    const open = buildPrefill(tripInput({ template: getVoucherTemplate('rental-st-open-commercial') })).find((s) => s.sectionKey === 'open');
+    expect(open).toMatchObject({ vehicleNumber: 'SNB1111A', vehicleModel: 'Toyota Hiace' });
+  });
+});

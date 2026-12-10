@@ -6,6 +6,8 @@ import { z } from 'zod';
 import type { DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import { diagramTypeFor } from '@/lib/vehicleCondition/diagrams';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import { rentalLegOf } from '@/lib/vehicleVouchers/rentalLegs';
+import { normalizeVehiclePlate } from '@/lib/vehiclePlate';
 import type { ReadingCheckpoint, ReadingRole } from '@/lib/vehicleReadings';
 import type { LatestReading } from '@/server/vehicleReadings/latest';
 
@@ -168,10 +170,29 @@ function sectionVehicle(
     const snapshot = plateKey(plate) === plateKey(job?.replacementVehicle) ? job?.replacementVehicleModel?.trim() : null;
     return { plate, model: live?.trim() || snapshot || null };
   }
-  const plate = handedOver || job?.vehicleNumber?.trim() || input.voucherVehicleNumber?.trim() || typedPlate || null;
+  const plate = handedOver || primaryPlateOf(input.template, input.voucherVehicleNumber, job) || typedPlate || null;
   const fleetModel = plate ? input.fleet.get(plateKey(plate))?.model : null;
-  return { plate, model: job?.vehicleModel?.trim() || fleetModel?.trim() || null };
+  // The job's model snapshot only describes the job's own car.
+  const jobCar = !job?.vehicleNumber?.trim() || samePlate(plate, job.vehicleNumber);
+  return { plate, model: (jobCar ? job?.vehicleModel?.trim() : null) || fleetModel?.trim() || null };
 }
+
+/**
+ * The customer's car a voucher is about: the job's vehicle, else the voucher's
+ * own plate. A one-leg Close is the other way round — on an Open-Close trip
+ * the job names the car going out, while the Close is about the car coming
+ * back, whose plate the voucher holds (rental voucher split, C1).
+ */
+function primaryPlateOf(template: VoucherTemplate, voucherVehicleNumber: string | null, job: PrefillJob | null): string | null {
+  const own = voucherVehicleNumber?.trim() || null;
+  const jobs = job?.vehicleNumber?.trim() || null;
+  const closesOtherCar = rentalLegOf(template.id) === 'close' && own !== null && !samePlate(own, jobs);
+  return closesOtherCar ? own : jobs || own;
+}
+
+/** Two plates name the same car once spaces, hyphens and case are set aside. */
+const samePlate = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  normalizeVehiclePlate(a ?? '') === normalizeVehiclePlate(b ?? '');
 
 /** Plates the loaders must look up (fleet + agreements), de-duplicated. */
 export function platesFor(
@@ -180,7 +201,7 @@ export function platesFor(
   signedPlates?: ReadonlyMap<string, string>,
 ): string[] {
   const out = new Set<string>();
-  const primary = plateKey(job?.vehicleNumber || voucherVehicleNumber);
+  const primary = plateKey(primaryPlateOf(template, voucherVehicleNumber, job));
   if (primary) out.add(primary);
   for (const p of [...(typedPlates?.values() ?? []), ...(signedPlates?.values() ?? [])]) if (plateKey(p)) out.add(plateKey(p));
   const wantsReplacement = template.sections.some((s) => s.condition?.vehicle === 'REPLACEMENT');
@@ -190,7 +211,7 @@ export function platesFor(
 }
 
 export function buildPrefill(input: PrefillInput): SectionPrefill[] {
-  const primaryPlate = plateKey(input.job?.vehicleNumber || input.voucherVehicleNumber);
+  const primaryPlate = plateKey(primaryPlateOf(input.template, input.voucherVehicleNumber, input.job));
   const primaryAgreement = input.agreements.get(primaryPlate);
   const typedBySection = platesBySection(input.template, input.typedPlates ?? new Map());
   return input.template.sections.flatMap((section) => {

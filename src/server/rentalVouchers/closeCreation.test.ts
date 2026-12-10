@@ -78,4 +78,16 @@ describe('prepareCloseCreation', () => {
     const out = await prepareCloseCreation('SPC9289U', {});
     expect(out).toMatchObject({ ok: true, formData: { [`close.${rowKey}`]: 'OK', 'details.openVoucherNo': 'VF-000009' } });
   });
+
+  it('signed Open: its hirer and make / model fill the Close’s blank details (C1), never what is there', async () => {
+    m.link.mockResolvedValue({ kind: 'signed', voucherId: 7, voucherNo: 'VF-000007', term: 'st', twoSection: false });
+    m.rows.set(7, {
+      voucher_type: 'rental-st-open-passenger',
+      form_data: JSON.stringify({ 'details.hirer': 'Acme Pte Ltd', 'details.makeModel': 'Corolla Altis', 'details.vehicleRegNo': 'SNB2222B' }),
+    });
+    const blank = await prepareCloseCreation('SNB2222B', { 'details.hirer': '', 'details.vehicleRegNo': 'SNB2222B' });
+    expect(blank).toMatchObject({ ok: true, formData: { 'details.hirer': 'Acme Pte Ltd', 'details.makeModel': 'Corolla Altis', 'details.vehicleRegNo': 'SNB2222B' } });
+    const typed = await prepareCloseCreation('SNB2222B', { 'details.hirer': 'Tan', 'details.makeModel': 'Typed model' });
+    expect(typed).toMatchObject({ ok: true, formData: { 'details.hirer': 'Tan', 'details.makeModel': 'Typed model' } });
+  });
 });

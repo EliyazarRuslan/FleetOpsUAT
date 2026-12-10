@@ -101,7 +101,7 @@ async function findDraft(jobId: string, voucherType: string): Promise<VehicleVou
 async function createWithFacts(input: EnsureJobVoucherInput): Promise<VehicleVoucherForm> {
   const template = findTemplate(input.voucherType);
   if (!template) throw new Error(`Unknown voucher type: ${input.voucherType}`);
-  const formData = await withJobFacts(await getReadPool(), template, input.jobId, input.formData);
+  const formData = await withJobFacts(await getReadPool(), template, input.jobId, input.formData, input.vehicleNumber);
   return createVoucherForm({
     voucherType: input.voucherType,
     jobId: input.jobId,

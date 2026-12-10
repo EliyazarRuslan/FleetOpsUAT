@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
-import { fillFromJobFacts } from './jobFill';
+
+const q = vi.hoisted(() => ({ job: vi.fn(), customers: vi.fn(), fleet: vi.fn() }));
+vi.mock('@/server/vehicleCondition/prefillQueries', () => ({
+  loadPrefillJob: q.job, loadAgreementCustomers: q.customers, loadFleetInfo: q.fleet,
+}));
+
+import { fillFromJobFacts, withJobFacts } from './jobFill';
 
 const rental = getVoucherTemplate('rental-st-passenger');
 const exchange = getVoucherTemplate('exchange-passenger');
@@ -30,5 +36,35 @@ describe('fillFromJobFacts', () => {
     const modelKeys = Object.keys(out).filter((k) => out[k] === 'Toyota Altis');
     expect(modelKeys.length).toBeGreaterThan(0);
     expect(modelKeys.every((k) => k.startsWith('cust-'))).toBe(true);
+  });
+});
+
+describe('withJobFacts — a voucher about another car than the job’s (C1)', () => {
+  const closeLeg = getVoucherTemplate('rental-st-close-passenger');
+  const POOL = {} as never;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // The job delivers SNB1111A; the Close takes SNB2222B back.
+    q.job.mockResolvedValue({ vehicleNumber: 'SNB1111A', vehicleModel: 'Toyota Hiace', replacementVehicle: null, replacementVehicleModel: null, userEmail: null });
+    q.customers.mockImplementation(async (_p: unknown, plates: string[]) => new Map(plates.map((p) => [p, `Hirer of ${p}`])));
+    q.fleet.mockImplementation(async (_p: unknown, plates: string[]) => new Map(plates.map((p) => [p, { vehicleType: 'SEDAN', model: `Model of ${p}` }])));
+  });
+
+  it('fills from the voucher’s own car, never the job car’s make / model', async () => {
+    const out = await withJobFacts(POOL, closeLeg, 'job-1', { 'details.vehicleRegNo': 'SNB2222B' }, 'snb-2222b');
+    expect(out['details.makeModel']).toBe('Model of SNB2222B');
+    expect(out['details.hirer']).toBe('Hirer of SNB2222B');
+    expect(q.customers).toHaveBeenCalledWith(POOL, ['SNB2222B']);
+  });
+
+  it('the job’s own car (same plate, any spacing) fills from the job as before', async () => {
+    const out = await withJobFacts(POOL, closeLeg, 'job-1', {}, ' snb 1111a ');
+    expect(out['details.makeModel']).toBe('Toyota Hiace');
+    expect(out['details.hirer']).toBe('Hirer of SNB1111A');
+  });
+
+  it('no voucher plate given → the job’s car, as before', async () => {
+    const out = await withJobFacts(POOL, closeLeg, 'job-1', {});
+    expect(out['details.makeModel']).toBe('Toyota Hiace');
   });
 });

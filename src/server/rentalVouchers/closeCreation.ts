@@ -10,7 +10,8 @@
 import { getReadPool, sql } from '@/lib/db';
 import { OPEN_VOUCHER_FIELD_KEY, rentalLegOf } from '@/lib/vehicleVouchers/rentalLegs';
 import { voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
-import type { VoucherFormData } from '@/lib/vehicleVouchers/types';
+import { isAnswered } from '@/lib/vehicleVouchers/stages';
+import type { PrefillKey, VoucherFormData, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { carryRowsBetween } from '@/app/m/(app)/voucher-forms/_components/stageAutofill';
 import { findOpenForClose, type OpenLink } from '@/server/rentalVouchers/openLink';
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
@@ -39,15 +40,30 @@ async function readOpenRow(voucherId: number): Promise<Pick<VoucherRow, 'voucher
 /** The Close form paired with an Open voucher's form: the same template for a two-section voucher, else the Close leg of the same term and class. */
 const closeTypeFor = (openType: string): string => (rentalLegOf(openType) === 'open' ? openType.replace('-open-', '-close-') : openType);
 
-/** The signed Open's checklist answers, for the Close's blank rows. Empty when either form is unreadable. */
+/** Details the Close takes from the Open of the same car: who hired it and what it is (never its plate). */
+const CARRIED_DETAILS: readonly PrefillKey[] = ['hirerName', 'vehicleModel'];
+
+/** The Open's hirer and make / model on the Close's blank details (C1): the car's own, not the job's. */
+function carriedDetails(openTemplate: VoucherTemplate, openData: VoucherFormData, formData: VoucherFormData): VoucherFormData {
+  const fields = openTemplate.sections.find((s) => s.key === 'details')?.fields ?? [];
+  const keys = fields.filter((f) => f.prefill && CARRIED_DETAILS.includes(f.prefill)).map((f) => voucherFieldValueKey('details', f.key));
+  return Object.fromEntries(keys.filter((key) => isAnswered(openData[key]) && !isAnswered(formData[key])).map((key) => [key, openData[key]]));
+}
+
+/** The signed Open's checklist answers and details, for the Close's blank rows. Empty when either form is unreadable. */
 async function carriedAnswers(voucherId: number, formData: VoucherFormData): Promise<VoucherFormData> {
   const open = await readOpenRow(voucherId);
   if (!open) return {};
-  const openSection = findTemplate(open.voucher_type)?.sections.find((s) => s.key === 'open');
+  const openTemplate = findTemplate(open.voucher_type);
+  const openSection = openTemplate?.sections.find((s) => s.key === 'open');
   const closeSection = findTemplate(closeTypeFor(open.voucher_type))?.sections.find((s) => s.key === 'close');
-  if (!openSection || !closeSection) return {};
+  if (!openTemplate || !openSection || !closeSection) return {};
+  const openData = parseFormData(open.form_data);
   // Open's answers come from the Open voucher's data; rows already in `formData` are never overwritten.
-  return carryRowsBetween(openSection, closeSection, { ...parseFormData(open.form_data), ...formData });
+  return {
+    ...carriedDetails(openTemplate, openData, formData),
+    ...carryRowsBetween(openSection, closeSection, { ...openData, ...formData }),
+  };
 }
 
 /**

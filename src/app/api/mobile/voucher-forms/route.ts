@@ -102,11 +102,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
     const template = findTemplate(parsed.data.voucherType);
-    const factsFormData = jobId && template
-      ? await withJobFacts(await getReadPool(), template, jobId, parsed.data.formData)
-      : parsed.data.formData;
-    // A Close follows the car's Open: refused while that Open is unsigned.
-    const prep = closing ? await prepareCloseCreation(plate, factsFormData) : null;
+    // A Close follows the car's Open: refused while that Open is unsigned. It
+    // runs first so the Open's details (the car's own) win over the job's.
+    const prep = closing ? await prepareCloseCreation(plate, parsed.data.formData) : null;
     if (prep && !prep.ok) {
       return NextResponse.json(
         {
@@ -118,7 +116,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 409 },
       );
     }
-    const formData = prep?.ok ? prep.formData : factsFormData;
+    const startData = prep?.ok ? prep.formData : parsed.data.formData;
+    const formData = jobId && template
+      ? await withJobFacts(await getReadPool(), template, jobId, startData, parsed.data.vehicleNumber ?? null)
+      : startData;
 
     const form = await createVoucherForm({
       voucherType: parsed.data.voucherType,
