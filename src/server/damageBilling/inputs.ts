@@ -5,9 +5,11 @@
 // Sources: the condition + marks + photos and its baseline (vehicle condition
 // readers, compareWith for fuel / EV / km), the Close voucher's form_data
 // (cleanliness, missing keys / accessories — present on the Open leg AND
-// missing on the Close leg, both read from the same voucher's form_data —
-// and warning lights; present/missing read from the template registry), fc_fleet_listing.model → price table, and
-// the agreement → customer code + name.
+// missing on the Close leg — and warning lights; present/missing read from the
+// template registry), fc_fleet_listing.model → price table, and the agreement →
+// customer code + name. The Open leg's answers are the same voucher's `open.*`
+// on an old two-section voucher; a one-leg Close takes them from the Open
+// voucher it links to (`details.openVoucherNo`) — no link, no Open answers.
 import { sql } from '@/lib/db';
 import { priceTableForVehicle, type VehiclePriceTableGuess } from '@/lib/damageBilling/brands';
 import { conditionCleanlinessFrom } from '@/lib/damageBilling/cleanliness';
@@ -16,7 +18,8 @@ import { MISSING_ITEM_RATE_CODES } from '@/lib/damageBilling/engineTypes';
 import {
   findVoucherTemplate, VOUCHER_TEMPLATES, voucherFieldValueKey, WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON, withDamageBillingFields,
 } from '@/lib/vehicleVouchers/registry';
-import type { VoucherField, VoucherFormData, VoucherSection, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import { OPEN_VOUCHER_FORM_KEY, rentalLegOf } from '@/lib/vehicleVouchers/rentalLegs';
+import { voucherIdFromNo, type VoucherField, type VoucherFormData, type VoucherSection, type VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import type { CompareResult } from '@/lib/vehicleCondition/compare';
 import type { DiagramType, EnergyKind } from '@/lib/vehicleCondition/types';
 import { compareWith } from '@/server/vehicleCondition/api';
@@ -127,12 +130,14 @@ export const openSectionOf = (voucherType: string): VoucherSection | null => sec
  */
 export function checklistFrom(
   section: VoucherSection, data: VoucherFormData, conditionCleanliness: string | null, openSection: VoucherSection | null,
+  /** Where the Open answers live: this voucher (two-section, the default) or the Open a one-leg Close follows. */
+  openData: VoucherFormData = data,
 ): EngineChecklist {
   const missingItems = MISSING_ITEM_KEYS.filter((key) => {
     const field = section.fields.find((f) => f.key === key);
     const openField = openSection?.fields.find((f) => f.key === key);
     if (field === undefined || openField === undefined) return false;
-    const openValue = data[voucherFieldValueKey(openSection!.key, key)];
+    const openValue = openData[voucherFieldValueKey(openSection!.key, key)];
     const closeValue = data[voucherFieldValueKey(section.key, key)];
     if (isPresentAnswer(openField, openValue) && isMissingAnswer(field, closeValue)) return true;
     // Keys are counted: Qty 2 at open and Qty 1 at close is a missing key (one line per item).
@@ -201,6 +206,23 @@ async function readVoucher(exec: Exec, voucherId: number) {
   return r ? { type: String(r.voucher_type ?? ''), company: trimmedOrNull(r.company), data: parseFormData(r.form_data) } : null;
 }
 
+interface OpenAnswers { section: VoucherSection | null; data: VoucherFormData }
+
+/**
+ * The Open leg's section + answers for a Close voucher: its own `open` section
+ * on a two-section voucher; for a one-leg Close, the linked Open voucher's
+ * (a one-leg Open or an old two-section voucher — both answer under `open.*`).
+ * No link, "No open voucher on record", an unreadable number, a missing row or
+ * a voucher without an Open leg → no Open answers (D3: never bills).
+ */
+async function openAnswersFor(exec: Exec, voucher: { type: string; data: VoucherFormData }): Promise<OpenAnswers> {
+  if (rentalLegOf(voucher.type) !== 'close') return { section: openSectionOf(voucher.type), data: voucher.data };
+  const linkedId = voucherIdFromNo(voucher.data[OPEN_VOUCHER_FORM_KEY]);
+  const linked = linkedId === null ? null : await readVoucher(exec, linkedId);
+  const section = linked ? openSectionOf(linked.type) : null;
+  return section && linked ? { section, data: linked.data } : { section: null, data: {} };
+}
+
 async function readFleetModel(exec: Exec, plate: string): Promise<string | null> {
   const r = rows(await exec().input('plate', sql.NVarChar(50), plate).query(
     `SELECT TOP 1 fl.model FROM fc_fleet_listing fl WHERE ${PLATE_NORM_SQL('fl.vehicle_no')} = @plate`,
@@ -245,10 +267,11 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
   assertAssessable(detail, section);
   const formData = voucher?.data ?? {};
   const agreementNo = detail.agreementNo ?? headerValue(formData, 'agreementNo');
-  const [baselineRaw, fleetModel, customer] = await Promise.all([
+  const [baselineRaw, fleetModel, customer, openAnswers] = await Promise.all([
     detail.baselineConditionId ? readConditionDetail(exec, detail.baselineConditionId) : Promise.resolve(null),
     readFleetModel(exec, detail.vehicleNumber),
     readCustomer(exec, agreementNo),
+    openAnswersFor(exec, voucher!),
   ]);
   // Same baseline view as the vehicle checks drawer: resolved marks drop out.
   const baseline = baselineRaw ? { ...baselineRaw, marks: baselineRaw.marks.filter((m) => m.status !== 'RESOLVED') } : null;
@@ -279,7 +302,7 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
       energy: detail.energy,
     },
     compareDetail,
-    checklist: checklistFrom(section!, formData, detail.cleanliness, openSectionOf(voucher!.type)),
+    checklist: checklistFrom(section!, formData, detail.cleanliness, openAnswers.section, openAnswers.data),
     vehicle: { ...priceTableForVehicle(model, detail.diagramType), model },
     agreementNo,
     customerCode: customer.code,

@@ -7,12 +7,16 @@
 // only with a check-out baseline row, as the engine's hasBaseline), dirty
 // (condition column or the Close voucher's cleanliness = NO), a missing key /
 // accessory, or warning lights ON. Mileage needs a typed allowance, so it
-// never puts a check-in on the list by itself.
+// never puts a check-in on the list by itself. Open-leg answers (missing-item
+// hints) come from the Open voucher a one-leg Close links to, else from the
+// voucher's own `open.*` (old two-section vouchers) — mirrors inputs.ts.
 import { sql } from '@/lib/db';
 import type { AssessmentListFilter } from '@/lib/damageBilling/assessmentSchemas';
 import { EV_RETURN_TARGET_PCT } from '@/lib/damageBilling/evShortfall';
 import type { AssessmentStatus } from '@/lib/damageBilling/types';
 import { WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON } from '@/lib/vehicleVouchers/registry';
+import { OPEN_VOUCHER_FIELD_KEY, RENTAL_LEG_TYPE_IDS, rentalLegOf } from '@/lib/vehicleVouchers/rentalLegs';
+import { VOUCHER_NO_PREFIX } from '@/lib/vehicleVouchers/types';
 import { intOrNull, iso, rows, strOrNull, type Row } from '@/server/vendorPortal/sqlRows';
 import { CLOSE_SECTION_KEY, KEY_COUNT_DROPS, KEY_COUNT_ITEM, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
 import { DamageBillingError } from './errors';
@@ -62,9 +66,16 @@ function jsonPath(fieldKey: string, sectionKey: string = CLOSE_SECTION_KEY): str
   return `'$."${sectionKey}.${fieldKey}"'`;
 }
 
-const jv = (fieldKey: string, sectionKey?: string) => `JSON_VALUE(j.fd, ${jsonPath(fieldKey, sectionKey)})`;
+const DETAILS_SECTION_KEY = 'details';
+const CLOSE_LEG_TYPE_IDS = RENTAL_LEG_TYPE_IDS.filter((id) => rentalLegOf(id) === 'close');
+if (!/^[A-Z]+-$/.test(VOUCHER_NO_PREFIX)) throw new Error(`Bad voucher number prefix: ${VOUCHER_NO_PREFIX}`);
 
-interface Bound { types: string; missing: string; bind: (req: sql.Request) => void }
+const jv = (fieldKey: string, sectionKey?: string) => `JSON_VALUE(j.fd, ${jsonPath(fieldKey, sectionKey)})`;
+/** An Open-leg answer: the linked Open voucher's (one-leg Close), else the voucher's own (two-section). */
+const openJv = (fieldKey: string) =>
+  `COALESCE(JSON_VALUE(oj.fd, ${jsonPath(fieldKey, OPEN_SECTION_KEY)}), ${jv(fieldKey, OPEN_SECTION_KEY)})`;
+
+interface Bound { types: string; closeTypes: string; missing: string; bind: (req: sql.Request) => void }
 
 /** Voucher types + missing answers as bound parameters. */
 function boundLists(): Bound {
@@ -72,6 +83,10 @@ function boundLists(): Bound {
   const types = RENTAL_VOUCHER_TYPES.map((t, i) => {
     binds.push((r) => r.input(`vt${i}`, sql.VarChar(50), t));
     return `@vt${i}`;
+  });
+  const closeTypes = CLOSE_LEG_TYPE_IDS.map((t, i) => {
+    binds.push((r) => r.input(`cl${i}`, sql.VarChar(50), t));
+    return `@cl${i}`;
   });
   // D3: an item hints only when Open recorded it present AND Close records it missing.
   const missing = Object.entries(MISSING_ANSWERS)
@@ -85,30 +100,36 @@ function boundLists(): Bound {
         binds.push((r) => r.input(`pi${k}_${i}`, sql.VarChar(20), a));
         return `@pi${k}_${i}`;
       });
-      return `(${jv(key)} IN (${missingParams.join(', ')}) AND ${jv(key, OPEN_SECTION_KEY)} IN (${presentParams.join(', ')}))`;
+      return `(${jv(key)} IN (${missingParams.join(', ')}) AND ${openJv(key)} IN (${presentParams.join(', ')}))`;
     });
   // Key count: Qty 2 at open and Qty 1 at close is a missing key (values from the registry, bound).
   const drops = KEY_COUNT_DROPS.map(([open, close], k) => {
     binds.push((r) => r.input(`kd${k}_o`, sql.VarChar(20), open), (r) => r.input(`kd${k}_c`, sql.VarChar(20), close));
-    return `(${jv(KEY_COUNT_ITEM, OPEN_SECTION_KEY)} = @kd${k}_o AND ${jv(KEY_COUNT_ITEM)} = @kd${k}_c)`;
+    return `(${openJv(KEY_COUNT_ITEM)} = @kd${k}_o AND ${jv(KEY_COUNT_ITEM)} = @kd${k}_c)`;
   });
   missing.push(...drops);
   binds.push((r) => r.input('lights_on', sql.VarChar(10), WARNING_LIGHTS_ON));
   binds.push((r) => r.input('ev_target', sql.Int, EV_RETURN_TARGET_PCT));
   return {
     types: types.join(', '),
+    closeTypes: closeTypes.join(', '),
     missing: missing.length ? missing.join(' OR ') : '1 = 0',
     bind: (req) => binds.forEach((b) => b(req)),
   };
 }
 
-function fromSql({ types, missing }: Bound): string {
+function fromSql({ types, closeTypes, missing }: Bound): string {
   return `
   FROM fc_vehicle_conditions c
   JOIN fc_vehicle_voucher_forms v ON v.id = c.voucher_id
   LEFT JOIN fc_vehicle_conditions b ON b.id = c.baseline_condition_id
   LEFT JOIN fc_damage_assessments a ON a.condition_id = c.id
   CROSS APPLY (SELECT CASE WHEN ISJSON(v.form_data) = 1 THEN v.form_data END AS fd) j
+  CROSS APPLY (SELECT LTRIM(RTRIM(${jv(OPEN_VOUCHER_FIELD_KEY, DETAILS_SECTION_KEY)})) AS open_no) lk
+  LEFT JOIN fc_vehicle_voucher_forms ov
+    ON v.voucher_type IN (${closeTypes}) AND lk.open_no LIKE '${VOUCHER_NO_PREFIX}[0-9]%'
+    AND ov.id = TRY_CAST(SUBSTRING(lk.open_no, ${VOUCHER_NO_PREFIX.length + 1}, 20) AS INT) AND ov.voucher_type IN (${types})
+  CROSS APPLY (SELECT CASE WHEN ISJSON(ov.form_data) = 1 THEN ov.form_data END AS fd) oj
   OUTER APPLY (SELECT COUNT(*) AS new_marks FROM fc_vehicle_condition_marks m
                WHERE m.condition_id = c.id AND m.status = 'NEW') mk
   CROSS APPLY (SELECT

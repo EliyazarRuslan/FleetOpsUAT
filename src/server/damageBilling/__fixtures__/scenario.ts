@@ -41,6 +41,8 @@ export interface ScenarioOptions {
   model?: string | null;
   customer?: Row | null;
   rates?: readonly Row[];
+  /** Another voucher row (e.g. the Open a one-leg Close links to), served by its id. */
+  linkedVoucher?: { id: number; type: string; formData: Record<string, unknown> };
 }
 
 export const DB_RATES: Row[] = DEFAULT_RATES.map((r) => ({
@@ -59,10 +61,17 @@ export function scenario(o: ScenarioOptions = {}): void {
     inputs.condition_id === COND_IN ? (o.marks ?? []) : []);
   onSql(/FROM fc_vehicle_condition_photos p WHERE p\.condition_id/, (inputs) =>
     inputs.condition_id === COND_IN ? (o.photos ?? []) : []);
-  onSql(/FROM fc_vehicle_voucher_forms WHERE id = @id/, [{
+  const own = {
     id: 42, voucher_type: o.voucherType ?? 'rental-st-passenger', company: 'ACME PTE LTD',
     form_data: JSON.stringify(o.formData ?? {}),
-  }]);
+  };
+  const linked = o.linkedVoucher;
+  onSql(/FROM fc_vehicle_voucher_forms WHERE id = @id/, (inputs) => {
+    if (linked && inputs.id === linked.id) {
+      return [{ id: linked.id, voucher_type: linked.type, company: 'ACME PTE LTD', form_data: JSON.stringify(linked.formData) }];
+    }
+    return inputs.id === own.id ? [own] : [];
+  });
   onSql(/FROM fc_fleet_listing/, o.model === null ? [] : [{ model: o.model ?? 'TOYOTA COROLLA ALTIS' }]);
   onSql(/FROM fc_agreements a LEFT JOIN fc_customers/, o.customer === null ? [] : [o.customer ?? { customer_code: 'C001', customer_name: 'Acme Pte Ltd' }]);
   onSql(/FROM fc_damage_rates ORDER BY/, [...(o.rates ?? DB_RATES)]);

@@ -30,7 +30,7 @@ describe('listToAssess', () => {
     expect(call.sql).toMatch(/ORDER BY c\.locked_at DESC, c\.id DESC/);
     expect(call.sql).toContain(`JSON_VALUE(j.fd, '$."close.remoteKeySet"') IN (`);
     // D3: the hint needs the Open leg to have recorded the item present.
-    expect(call.sql).toContain(`JSON_VALUE(j.fd, '$."open.remoteKeySet"') IN (@pi`);
+    expect(call.sql).toContain(`JSON_VALUE(j.fd, '$."open.remoteKeySet"')) IN (@pi`);
     expect(call.sql).toContain('ISJSON(v.form_data) = 1');
     expect(call.inputs).toMatchObject({ offset: ASSESS_PAGE_SIZE, page_size: ASSESS_PAGE_SIZE, lights_on: 'ON', vt0: RENTAL_VOUCHER_TYPES[0] });
     expect(out).toMatchObject({ total: 61, page: 2, counts: { toAssess: 61, needsManager: 2, open: 5 } });
@@ -57,8 +57,33 @@ describe('listToAssess', () => {
     onSql(COUNTS, [{ to_assess: 0, needs_manager: 0, open: 0, open_count: 0 }]);
     await listToAssess(P, { filter: 'to-assess', page: 1 });
     const call = callsMatching(LIST)[0];
-    expect(call.sql).toMatch(/JSON_VALUE\(j\.fd, '\$\."open\.remoteKeySet"'\) = @kd0_o AND JSON_VALUE\(j\.fd, '\$\."close\.remoteKeySet"'\) = @kd0_c/);
+    expect(call.sql).toMatch(/JSON_VALUE\(j\.fd, '\$\."open\.remoteKeySet"'\)\) = @kd0_o AND JSON_VALUE\(j\.fd, '\$\."close\.remoteKeySet"'\) = @kd0_c/);
     expect(call.inputs).toMatchObject({ kd0_o: 'Qty 2', kd0_c: 'Qty 1' });
+  });
+
+  it('a one-leg Close reads its Open answers from the linked Open voucher (D1): join + COALESCE, values bound', async () => {
+    onSql(LIST, []);
+    onSql(COUNTS, [{ to_assess: 0, needs_manager: 0, open: 0, open_count: 0 }]);
+    await listToAssess(P, { filter: 'to-assess', page: 1 });
+    for (const call of [callsMatching(LIST)[0], callsMatching(COUNTS)[0]]) {
+      // The link (details.openVoucherNo = 'VF-000123') back to a row id, only on a one-leg Close.
+      expect(call.sql).toContain(`CROSS APPLY (SELECT LTRIM(RTRIM(JSON_VALUE(j.fd, '$."details.openVoucherNo"'))) AS open_no) lk`);
+      expect(call.sql).toMatch(
+        /LEFT JOIN fc_vehicle_voucher_forms ov\s+ON v\.voucher_type IN \(@cl0, @cl1, @cl2, @cl3\) AND lk\.open_no LIKE 'VF-\[0-9\]%'\s+AND ov\.id = TRY_CAST\(SUBSTRING\(lk\.open_no, 4, 20\) AS INT\) AND ov\.voucher_type IN \(@vt0,/,
+      );
+      expect(call.sql).toContain('CROSS APPLY (SELECT CASE WHEN ISJSON(ov.form_data) = 1 THEN ov.form_data END AS fd) oj');
+      // Open answers: the linked voucher first, the voucher's own open.* (two-section) otherwise.
+      expect(call.sql).toContain(
+        `COALESCE(JSON_VALUE(oj.fd, '$."open.remoteKeySet"'), JSON_VALUE(j.fd, '$."open.remoteKeySet"')) IN (@pi`,
+      );
+      expect(call.sql).toMatch(
+        /COALESCE\(JSON_VALUE\(oj\.fd, '\$\."open\.remoteKeySet"'\), JSON_VALUE\(j\.fd, '\$\."open\.remoteKeySet"'\)\) = @kd0_o AND JSON_VALUE\(j\.fd, '\$\."close\.remoteKeySet"'\) = @kd0_c/,
+      );
+      expect(call.sql).not.toMatch(/'VF-0/);
+      expect(call.inputs).toMatchObject({
+        cl0: 'rental-st-close-passenger', cl1: 'rental-st-close-commercial', cl2: 'rental-lt-close-passenger', cl3: 'rental-lt-close-commercial',
+      });
+    }
   });
 
   it.each([

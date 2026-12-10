@@ -7,6 +7,7 @@ import {
   rentalLegTypeId,
   rentalTermOf,
 } from './rentalLegs';
+import { voucherIdFromNo, voucherNoFromId } from './types';
 
 describe('rentalLegTypeId', () => {
   it('builds the one-leg ids', () => {
@@ -48,4 +49,15 @@ describe('isTwoSectionRentalType', () => {
 
 it('names the Open link field', () => {
   expect(OPEN_VOUCHER_FIELD_KEY).toBe('openVoucherNo');
+});
+
+describe('voucherIdFromNo (the Close -> Open link back to a row id)', () => {
+  it.each([
+    ['VF-000077', 77], [' VF-000123 ', 123], ['vf-000005', 5], [voucherNoFromId(1234567), 1234567],
+  ])('%j -> %s', (no, id) => expect(voucherIdFromNo(no)).toBe(id));
+
+  it.each([
+    ['No open voucher on record'], ['VF-'], ['VF-abc'], ['VF-12a'], ['VF-000000'], ['VF--5'], [''], [null], [undefined], [77],
+    ['VF-99999999999'],
+  ])('%j -> null', (no) => expect(voucherIdFromNo(no)).toBeNull());
 });

@@ -194,6 +194,66 @@ describe('loadAssessmentInputs', () => {
     expect(callsMatching(/fc_preopen_/)).toHaveLength(0);
   });
 
+  describe('one-leg Close: Open answers come from the linked Open voucher (D1)', () => {
+    const CLOSE_ANSWERS = { 'close.spareTyre': 'No', 'close.remoteKeySet': 'Qty 1', 'close.cleanliness': 'Yes' };
+    const OPEN_ANSWERS = { 'open.spareTyre': 'Yes', 'open.remoteKeySet': 'Qty 2' };
+    const voucherReads = () => callsMatching(/FROM fc_vehicle_voucher_forms WHERE id = @id/).map((c) => c.inputs.id);
+    const sorted = (items: readonly string[]) => [...items].sort();
+
+    it('linked to a one-leg Open: spare tyre Yes -> No and keys Qty 2 -> Qty 1 both bill', async () => {
+      const formData = { ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000077' };
+      scenario({
+        voucherType: 'rental-st-close-passenger', formData,
+        linkedVoucher: { id: 77, type: 'rental-st-open-passenger', formData: OPEN_ANSWERS },
+      });
+      const out = await load();
+      expect(sorted(out.checklist.missingItems)).toEqual(['remoteKeySet', 'spareTyre']);
+      expect(out.checklist.cleanliness).toBe('CLEAN');
+      expect(voucherReads()).toEqual([42, 77]); // the link is a bound id, never interpolated
+      expect(formData).toEqual({ ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000077' });
+    });
+
+    it('linked to a legacy two-section rental voucher: its open.* answers count the same', async () => {
+      scenario({
+        voucherType: 'rental-lt-close-passenger', formData: { ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000123' },
+        linkedVoucher: { id: 123, type: 'rental-lt-passenger', formData: { ...OPEN_ANSWERS, 'close.spareTyre': 'Yes' } },
+      });
+      expect(sorted((await load()).checklist.missingItems)).toEqual(['remoteKeySet', 'spareTyre']);
+    });
+
+    it.each([
+      ['No open voucher on record'],
+      ['VF-abc'],
+      ['VF-000999'], // no such row
+      [''],
+    ])('link %j -> no Open answers -> nothing bills as missing (D3)', async (link) => {
+      scenario({
+        voucherType: 'rental-st-close-passenger', formData: { ...CLOSE_ANSWERS, 'details.openVoucherNo': link },
+        linkedVoucher: { id: 77, type: 'rental-st-open-passenger', formData: OPEN_ANSWERS },
+      });
+      expect((await load()).checklist.missingItems).toEqual([]);
+      expect(voucherReads()).not.toContain(77);
+    });
+
+    it('a link to a voucher that is not an Open leg (e.g. another Close) gives no Open answers', async () => {
+      scenario({
+        voucherType: 'rental-st-close-passenger', formData: { ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000078' },
+        linkedVoucher: { id: 78, type: 'rental-st-close-passenger', formData: OPEN_ANSWERS },
+      });
+      expect((await load()).checklist.missingItems).toEqual([]);
+    });
+
+    it('a two-section voucher keeps reading its own open.* answers and reads no other voucher', async () => {
+      scenario({
+        voucherType: 'rental-st-passenger',
+        formData: { ...OPEN_ANSWERS, ...CLOSE_ANSWERS, 'details.openVoucherNo': 'VF-000077' },
+        linkedVoucher: { id: 77, type: 'rental-st-open-passenger', formData: {} },
+      });
+      expect(sorted((await load()).checklist.missingItems)).toEqual(['remoteKeySet', 'spareTyre']);
+      expect(voucherReads()).toEqual([42]);
+    });
+  });
+
   it('NOT_FOUND / NOT_ASSESSABLE', async () => {
     scenario({ cond: null });
     expect(await code(load())).toBe('NOT_FOUND');

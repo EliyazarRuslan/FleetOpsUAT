@@ -278,6 +278,18 @@ export interface VehicleVoucherForm {
   sentTo?: string[];
 }
 
+/** Prefix of every voucher number (`VF-000123`). */
+export const VOUCHER_NO_PREFIX = 'VF-';
+
 export function voucherNoFromId(id: number): string {
-  return `VF-${String(id).padStart(6, '0')}`;
+  return `${VOUCHER_NO_PREFIX}${String(id).padStart(6, '0')}`;
+}
+
+const VOUCHER_NO = /^VF-(\d{1,10})$/i;
+
+/** The row id a voucher number ({@link voucherNoFromId}) stands for; null for anything else. */
+export function voucherIdFromNo(voucherNo: unknown): number | null {
+  const match = typeof voucherNo === 'string' ? VOUCHER_NO.exec(voucherNo.trim()) : null;
+  const id = match ? Number(match[1]) : 0;
+  return id > 0 && id <= 2_147_483_647 ? id : null;
 }
