@@ -119,6 +119,9 @@ export async function findOpenForClose(plate: string, opts: { excludeVoucherId?:
   const voucherNo = voucherNoFromId(open.id);
   if (!isSignedOpen(open)) return { kind: 'unsigned', voucherId: open.id, voucherNo };
   const term = rentalTermOf(open.voucher_type);
-  if (!term) return { kind: 'none' };
+  if (!term) {
+    console.error('[open-link] Open voucher with no rental term:', open.voucher_type);
+    return { kind: 'none' };
+  }
   return { kind: 'signed', voucherId: open.id, voucherNo, term, twoSection: isTwoSectionRentalType(open.voucher_type) };
 }

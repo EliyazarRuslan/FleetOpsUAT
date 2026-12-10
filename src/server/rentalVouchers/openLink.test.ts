@@ -106,4 +106,28 @@ describe('findOpenForClose', () => {
     await findOpenForClose('SPC9289U', { excludeVoucherId: 99 });
     expect(m.inputs.filter(([n, v]) => n === 'exclude' && v === 99)).toHaveLength(2);
   });
+
+  it('the newest not-yet-closed candidate decides, even when an older one is signed', async () => {
+    m.candidates = [row(12, 'rental-st-open-passenger'), row(5, 'rental-st-open-passenger', { status: 'SIGNED' })];
+    expect(await findOpenForClose('SPC9289U')).toEqual({ kind: 'unsigned', voucherId: 12, voucherNo: 'VF-000012' });
+  });
+
+  it('pins the query predicates', async () => {
+    m.candidates = [row(1, 'rental-st-open-passenger')];
+    await findOpenForClose(' spc 9289u ', { excludeVoucherId: 3 });
+    const [candidateSql, closeSql] = m.texts;
+    for (const text of [candidateSql, closeSql]) {
+      expect(text).toContain("UPPER(REPLACE(vehicle_number, ' ', '')) = @plate");
+      expect(text).toContain("status IN ('DRAFT', 'SIGNED')");
+      expect(text).toContain('id <> @exclude');
+      expect(text).toMatch(/voucher_type IN \(@\w+(, @\w+)*\)/);
+    }
+    expect(candidateSql).toContain('@ct0, @ct1');
+    expect(candidateSql).toContain('@ct7');
+    expect(closeSql).toContain('@cl0, @cl1, @cl2, @cl3');
+    expect(m.inputs).toContainEqual(['plate', 'SPC9289U']);
+    expect(m.inputs).toContainEqual(['exclude', 3]);
+    expect(m.inputs).toContainEqual(['ct0', 'rental-st-open-passenger']);
+    expect(m.inputs).toContainEqual(['cl0', 'rental-st-close-passenger']);
+  });
 });
