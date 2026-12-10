@@ -13,6 +13,9 @@ import { listSharedVoucherForms, mergeVoucherLists } from '@/server/vehicleVouch
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { conditionRequiredResponse } from '@/server/vehicleVoucherForms/oldForms';
+import { OPEN_VOUCHER_UNSIGNED_CODE, openVoucherUnsignedMessage } from '@/lib/vehicleVouchers/retired';
+import { isCloseLegType, prepareCloseCreation } from '@/server/rentalVouchers/closeCreation';
+import { normalisePlate } from '@/server/rentalVouchers/openLink';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
@@ -80,6 +83,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return conditionRequiredResponse();
     }
 
+    const closing = isCloseLegType(parsed.data.voucherType);
+    const plate = (parsed.data.vehicleNumber ?? '').trim();
+    if (closing && plate === '') {
+      return NextResponse.json({ success: false, error: "Enter the car's plate first" }, { status: 400 });
+    }
+
     // Live-flow safety: a reassigned / closed job must not block the CCR at
     // the vehicle. The voucher is still created, just without the job link,
     // so prefill and conditions treat it as a manual voucher.
@@ -92,9 +101,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
     const template = findTemplate(parsed.data.voucherType);
-    const formData = jobId && template
+    const factsFormData = jobId && template
       ? await withJobFacts(await getReadPool(), template, jobId, parsed.data.formData)
       : parsed.data.formData;
+    // A Close follows the car's Open: refused while that Open is unsigned.
+    const prep = closing ? await prepareCloseCreation(plate, factsFormData) : null;
+    if (prep && !prep.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: openVoucherUnsignedMessage(prep.voucherNo, normalisePlate(plate)),
+          code: OPEN_VOUCHER_UNSIGNED_CODE,
+          openVoucherNo: prep.voucherNo,
+        },
+        { status: 409 },
+      );
+    }
+    const formData = prep?.ok ? prep.formData : factsFormData;
 
     const form = await createVoucherForm({
       voucherType: parsed.data.voucherType,
@@ -105,6 +128,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       createdBy: { id: mobileUser.id, name: mobileUser.fullName ?? mobileUser.email },
     });
 
+    // prep.link (a Close just created): link.twoSection marks an old two-section Open — Task 5 closes it here.
     return NextResponse.json({ success: true, data: form }, { status: 201 });
   } catch (error) {
     console.error('[voucher-forms POST] failed:', error);

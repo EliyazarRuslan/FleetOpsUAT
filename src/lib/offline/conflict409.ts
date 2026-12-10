@@ -24,7 +24,7 @@
  * Reads the body from a clone, so the caller can still read the original.
  */
 import { STAGE_INCOMPLETE_CODE } from '@/lib/vehicleVouchers/stages';
-import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE } from '@/lib/vehicleVouchers/retired';
+import { FORM_RETIRED_CODE, FORM_RETIRED_MESSAGE, OPEN_VOUCHER_UNSIGNED_CODE } from '@/lib/vehicleVouchers/retired';
 import type { QueuedItem } from './queue';
 
 /** 409 codes that mean "not yet" rather than "no". */
@@ -123,11 +123,14 @@ export function needsQueueFor409(body: Record<string, unknown>): boolean {
   return body.code === STAGE_INCOMPLETE_CODE || body.code === SIGNATURES_MISSING_CODE;
 }
 
-/** The set-aside line: the server's reason for a SIGNATURES_MISSING refusal, else the code's fixed line. */
+/** A queued Close voucher refused because the car's Open is unsigned, when the server sent no reason text. */
+export const OPEN_VOUCHER_UNSIGNED_QUEUE_MESSAGE = "The car's Open voucher isn't signed yet. Ask the office to void it if it was abandoned.";
+
+/** The set-aside line: the server's reason for a SIGNATURES_MISSING / OPEN_VOUCHER_UNSIGNED refusal, else the code's fixed line. */
 function setAsideMessage(code: string, body: Record<string, unknown>): string {
-  if (code === SIGNATURES_MISSING_CODE) {
+  if (code === SIGNATURES_MISSING_CODE || code === OPEN_VOUCHER_UNSIGNED_CODE) {
     const reason = typeof body.error === 'string' ? body.error.trim() : '';
-    return reason || SIGNATURES_MISSING_QUEUE_MESSAGE;
+    return reason || (code === OPEN_VOUCHER_UNSIGNED_CODE ? OPEN_VOUCHER_UNSIGNED_QUEUE_MESSAGE : SIGNATURES_MISSING_QUEUE_MESSAGE);
   }
   return SET_ASIDE_MESSAGE[code] ?? GENERIC_CONFLICT_MESSAGE;
 }

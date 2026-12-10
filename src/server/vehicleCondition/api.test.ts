@@ -32,6 +32,25 @@ beforeEach(() => {
   vi.unstubAllEnvs();
 });
 
+describe('baselineFor — a Close leg voucher (rental voucher split)', () => {
+  // A one-leg Close has no `open` section of its own: the own-voucher lookup finds nothing and the
+  // plate's newest locked CHECK_OUT — the Open voucher it follows — is the baseline (fallback not disabled).
+  const CLOSE_SECTION = { sectionKey: 'close', category: 'RENTAL' } as const;
+
+  it('resolves to the linked Open voucher’s locked CHECK_OUT for the same plate', async () => {
+    m.findBaseline.mockResolvedValue(dto({ voucherId: 77, sectionKey: 'open', vehicleNumber: 'SNB1' }));
+    const b = await baselineFor(CHECK_IN, 90, 'SNB1', { callerOnJob: true }, CLOSE_SECTION);
+    expect(m.findBaseline).toHaveBeenCalledWith({ vehicleNumber: 'SNB1', sameVoucher: { voucherId: 90, sectionKey: 'open' } });
+    expect(b).toMatchObject({ voucherId: 77, sectionKey: 'open', role: 'CHECK_OUT', vehicleNumber: 'SNB1', odometerKm: 7777 });
+  });
+
+  it('a Close on another job’s Open shows the limited view only', async () => {
+    m.findBaseline.mockResolvedValue(dto({ voucherId: 77 }));
+    const b = await baselineFor(CHECK_IN, 90, 'SNB1', { callerOnJob: false }, CLOSE_SECTION);
+    expect(b?.odometerKm).toBeNull();
+  });
+});
+
 describe('baselineFor — cross-voucher access (spec §7, review M2)', () => {
   it('same voucher: full baseline regardless of job access', async () => {
     m.findBaseline.mockResolvedValue(dto({ voucherId: 42 }));

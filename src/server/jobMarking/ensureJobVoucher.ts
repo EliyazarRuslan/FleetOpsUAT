@@ -7,9 +7,12 @@
  */
 import { getLockPool, getPool, getReadPool, sql } from '@/lib/db';
 import { formKindOf, voucherTypesOf, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import { isTwoSectionRentalType, rentalLegOf, type RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import { voucherNoFromId, type VehicleVoucherForm, type VoucherFormData, type VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { logAudit } from '@/server/audit';
 import { isBusy } from '@/server/vehicleCondition/txn';
+import { isCloseLegType, prepareCloseCreation } from '@/server/rentalVouchers/closeCreation';
+import type { OpenLink } from '@/server/rentalVouchers/openLink';
 import { withJobFacts } from '@/server/vehicleVoucherForms/jobFill';
 import { createVoucherForm, findTemplate, voidUnsignedDraft } from '@/server/vehicleVoucherForms/store';
 import { mapRow, SELECT_COLUMNS, type VoucherRow } from '@/server/vehicleVoucherForms/voucherRows';
@@ -34,15 +37,10 @@ export class JobVoucherBusyError extends Error {
   }
 }
 
-/**
- * The job's newest usable voucher of one kind of form (exchange or rental):
- * DRAFT first, else the newest SIGNED. VOID is never returned, nor a voucher
- * on any other form — a pre-open check, the other kind, a retired form.
- */
-export async function findJobVoucher(jobId: string, kind: JobFormKind): Promise<JobVoucherRef | null> {
+async function newestLive(jobId: string, types: readonly string[]): Promise<JobVoucherRef | null> {
+  if (types.length === 0) return null;
   const pool = await getReadPool();
-  // The kind's template ids are registry constants, each bound as its own parameter.
-  const types = voucherTypesOf(kind);
+  // The ids are registry constants, each bound as its own parameter.
   const request = types.reduce(
     (req, type, i) => req.input(`type${i}`, sql.NVarChar(40), type),
     pool.request().input('jobId', sql.NVarChar(100), jobId),
@@ -55,6 +53,21 @@ export async function findJobVoucher(jobId: string, kind: JobFormKind): Promise<
   const row = result.recordset[0];
   if (!row) return null;
   return { id: row.id, voucherNo: voucherNoFromId(row.id), voucherType: row.voucher_type, status: row.status };
+}
+
+/**
+ * The job's newest usable voucher of one kind of form (exchange or rental):
+ * DRAFT first, else the newest SIGNED. VOID is never returned, nor a voucher
+ * on any other form — a pre-open check, the other kind, a retired form.
+ *
+ * A rental asked for one leg gets that leg's own voucher; failing that, a live
+ * two-section (old) voucher on the job, which serves both legs.
+ */
+export async function findJobVoucher(jobId: string, kind: JobFormKind, leg?: RentalLeg): Promise<JobVoucherRef | null> {
+  const types = voucherTypesOf(kind);
+  if (kind !== 'rental' || !leg) return newestLive(jobId, types);
+  const own = await newestLive(jobId, types.filter((type) => rentalLegOf(type) === leg));
+  return own ?? newestLive(jobId, types.filter(isTwoSectionRentalType));
 }
 
 async function takeJobLock(tx: sql.Transaction, jobId: string): Promise<void> {
@@ -137,7 +150,16 @@ export interface JobVoucherConflict {
   conflict: { signedKind: JobFormKind; title: string; reason: 'signed' | 'marked' };
 }
 
-export type EnsureJobVoucherResult = { voucher: VehicleVoucherForm; created: boolean } | JobVoucherConflict;
+/** A Close refused: the car's Open voucher is not signed yet. */
+export interface OpenVoucherUnsigned {
+  openUnsigned: { voucherNo: string };
+}
+
+/** `link` is set when a Close voucher was just created — what it follows. */
+export type EnsureJobVoucherResult =
+  | { voucher: VehicleVoucherForm; created: boolean; link?: OpenLink }
+  | JobVoucherConflict
+  | OpenVoucherUnsigned;
 
 type PartnerRow = { id: number; status: string; signatures: string | null; has_work?: number | boolean | null };
 
@@ -200,6 +222,15 @@ async function switchAwayFromPartner(input: EnsureJobVoucherInput): Promise<JobV
   return null;
 }
 
+/** Creates the voucher; a Close first checks the car's Open (unsigned refuses) and follows it. */
+async function createNew(input: EnsureJobVoucherInput): Promise<EnsureJobVoucherResult> {
+  if (!isCloseLegType(input.voucherType)) return { voucher: await createWithFacts(input), created: true };
+  const prep = await prepareCloseCreation(input.vehicleNumber ?? '', input.formData);
+  if (!prep.ok) return { openUnsigned: { voucherNo: prep.voucherNo } };
+  const voucher = await createWithFacts({ ...input, formData: prep.formData });
+  return { voucher, created: true, link: prep.link };
+}
+
 /**
  * Returns the job's DRAFT voucher of this form, creating it if there is none;
  * or the conflict when the job's other recovery form is already signed.
@@ -214,9 +245,8 @@ export async function ensureJobVoucher(input: EnsureJobVoucherInput): Promise<En
       return conflict;
     }
     const existing = await findDraft(input.jobId, input.voucherType);
-    const outcome = existing
-      ? { voucher: existing, created: false }
-      : { voucher: await createWithFacts(input), created: true };
+    // The Open link is read inside the job lock, so two phones closing at once see the same Open.
+    const outcome: EnsureJobVoucherResult = existing ? { voucher: existing, created: false } : await createNew(input);
     await tx.commit();
     return outcome;
   } catch (error) {

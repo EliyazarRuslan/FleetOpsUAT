@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   withJobFacts: vi.fn(),
   readQuery: vi.fn(),
   readInputs: [] as [string, unknown][],
+  prepare: vi.fn(),
 }));
 
 vi.mock('@/lib/db', () => {
@@ -69,6 +70,10 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
   voidUnsignedDraft: m.voidUnsignedDraft,
 }));
 vi.mock('@/server/vehicleVoucherForms/jobFill', () => ({ withJobFacts: m.withJobFacts }));
+vi.mock('@/server/rentalVouchers/closeCreation', async (orig) => ({
+  ...(await orig<typeof import('@/server/rentalVouchers/closeCreation')>()),
+  prepareCloseCreation: m.prepare,
+}));
 vi.mock('@/server/audit', () => ({ logAudit: m.audit }));
 
 import { ensureJobVoucher, findJobVoucher, JobVoucherBusyError } from './ensureJobVoucher';
@@ -179,7 +184,68 @@ describe('ensureJobVoucher', () => {
   });
 });
 
+describe('ensureJobVoucher for a Close leg', () => {
+  const CLOSE = { ...INPUT, voucherType: 'rental-st-close-passenger' as const };
+  const link = { kind: 'signed', voucherId: 7, voucherNo: 'VF-000007', term: 'st', twoSection: false };
+
+  it('checks the Open inside the job lock, then creates with the prepared data and returns the link', async () => {
+    m.prepare.mockImplementation(async (_plate: string, fd: object) => {
+      m.calls.push('prepare');
+      return { ok: true, link, formData: { ...fd, 'details.openVoucherNo': 'VF-000007' } };
+    });
+    const out = await ensureJobVoucher(CLOSE);
+    expect(m.calls).toEqual(['applock', 'select', 'prepare', 'insert']);
+    expect(m.prepare).toHaveBeenCalledWith('SBA1234X', { a: 1 });
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({
+      formData: { a: 1, filled: true, 'details.openVoucherNo': 'VF-000007' },
+    }));
+    expect(out).toMatchObject({ created: true, link });
+  });
+
+  it('an unsigned Open creates nothing and answers the refusal', async () => {
+    m.prepare.mockResolvedValue({ ok: false, voucherNo: 'VF-000123' });
+    expect(await ensureJobVoucher(CLOSE)).toEqual({ openUnsigned: { voucherNo: 'VF-000123' } });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+    expect(m.commit).toHaveBeenCalled();
+  });
+
+  it('an existing Close draft is returned without looking at the Open again', async () => {
+    m.draftRows = [row({ voucher_type: 'rental-st-close-passenger' })];
+    expect(await ensureJobVoucher(CLOSE)).toMatchObject({ created: false });
+    expect(m.prepare).not.toHaveBeenCalled();
+  });
+
+  it('an Open leg or exchange voucher never reads the Open link', async () => {
+    await ensureJobVoucher({ ...INPUT, voucherType: 'rental-st-open-passenger' });
+    expect(m.prepare).not.toHaveBeenCalled();
+  });
+});
+
 describe('findJobVoucher', () => {
+  it('a leg asks only its own four ids, then falls back to the two-section ids', async () => {
+    m.readQuery.mockResolvedValue({ recordset: [] });
+    expect(await findJobVoucher('JOB-1', 'rental', 'close')).toBeNull();
+    const typesOf = () => m.readInputs.filter(([name]) => name.startsWith('type')).map(([, v]) => v);
+    expect(m.readQuery).toHaveBeenCalledTimes(2);
+    expect(typesOf()).toEqual([
+      'rental-st-close-passenger', 'rental-st-close-commercial', 'rental-lt-close-passenger', 'rental-lt-close-commercial',
+      'rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial',
+    ]);
+  });
+
+  it('a leg voucher wins over the two-section fallback, which is then not read', async () => {
+    m.readQuery.mockResolvedValueOnce({ recordset: [row({ id: 4, voucher_type: 'rental-st-open-passenger' })] });
+    expect(await findJobVoucher('JOB-1', 'rental', 'open')).toMatchObject({ id: 4, voucherType: 'rental-st-open-passenger' });
+    expect(m.readQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('a two-section voucher serves a leg that has none of its own', async () => {
+    m.readQuery
+      .mockResolvedValueOnce({ recordset: [] })
+      .mockResolvedValueOnce({ recordset: [row({ id: 6 })] });
+    expect(await findJobVoucher('JOB-1', 'rental', 'close')).toMatchObject({ id: 6, voucherType: 'rental-st-passenger' });
+  });
+
   it('prefers DRAFT over a newer SIGNED and never returns VOID', async () => {
     m.readQuery.mockResolvedValueOnce({ recordset: [row({ id: 3 }), row({ id: 8, status: 'SIGNED' })] });
     const out = await findJobVoucher('JOB-1', 'rental');

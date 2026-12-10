@@ -14,12 +14,23 @@ const m = vi.hoisted(() => {
     template: vi.fn(),
     conditionOn: vi.fn(() => true),
     hasSchema: vi.fn(async () => true),
+    findOpen: vi.fn(),
+    jobRow: vi.fn(),
   };
 });
 
 vi.mock('@/lib/jobMarking/flag', () => ({ jobMarkingEnabled: m.enabled }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
-vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})) }));
+vi.mock('@/lib/db', () => ({
+  sql: { NVarChar: () => 'nvarchar' },
+  getReadPool: vi.fn(async () => ({
+    request: () => ({ input() { return this; }, query: async () => ({ recordset: m.jobRow() }) }),
+  })),
+}));
+vi.mock('@/server/rentalVouchers/openLink', async (orig) => ({
+  ...(await orig<typeof import('@/server/rentalVouchers/openLink')>()),
+  findOpenForClose: m.findOpen,
+}));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: m.access }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.rate }));
 vi.mock('@/lib/vehicleCondition/flag', () => ({ conditionEnabled: m.conditionOn }));
@@ -51,12 +62,16 @@ beforeEach(() => {
   m.rate.mockResolvedValue({ allowed: true, resetIn: 1000 });
   m.template.mockImplementation((t: string) => {
     if (t === 'rental-st-passenger') return { id: t, sections: [{ key: 'open', condition: { role: 'CHECK_OUT' } }] };
+    if (t === 'rental-st-close-passenger') return { id: t, sections: [{ key: 'close', condition: { role: 'CHECK_IN' } }] };
+    if (t === 'rental-st-open-passenger') return { id: t, sections: [{ key: 'open', condition: { role: 'CHECK_OUT' } }] };
     if (t === 'service-breakdown') return { id: t, sections: [{ key: 'breakdown' }, { key: 'signoff' }] };
     return null;
   });
   m.conditionOn.mockReturnValue(true);
   m.hasSchema.mockResolvedValue(true);
   m.find.mockResolvedValue(null);
+  m.findOpen.mockResolvedValue({ kind: 'none' });
+  m.jobRow.mockReturnValue([{ vehicle_number: 'spc 9289u' }]);
   m.ensure.mockResolvedValue({ voucher, created: true });
 });
 
@@ -104,6 +119,71 @@ describe('GET /voucher', () => {
     expect(m.find).toHaveBeenCalledWith('job-1', 'exchange');
     await GET(get('?kind=breakdown'), ctx());
     expect(m.find).toHaveBeenCalledWith('job-1', 'breakdown');
+  });
+});
+
+describe('GET /voucher with a leg', () => {
+  it('leg=open asks for that leg and answers no link', async () => {
+    m.find.mockResolvedValue(voucher);
+    const body = await (await GET(get('?kind=rental&leg=open'), ctx())).json();
+    expect(m.find).toHaveBeenCalledWith('job-1', 'rental', 'open');
+    expect(body.data).toEqual({ voucher });
+    expect(m.findOpen).not.toHaveBeenCalled();
+  });
+  it('leg=close answers the link for the typed plate', async () => {
+    const link = { kind: 'signed', voucherId: 7, voucherNo: 'VF-000007', term: 'st', twoSection: false };
+    m.findOpen.mockResolvedValue(link);
+    const body = await (await GET(get('?kind=rental&leg=close&plate=spc%209289u'), ctx())).json();
+    expect(m.find).toHaveBeenCalledWith('job-1', 'rental', 'close');
+    expect(m.findOpen).toHaveBeenCalledWith('SPC9289U');
+    expect(body.data.link).toEqual(link);
+  });
+  it('leg=close defaults the plate to the job vehicle', async () => {
+    await GET(get('?kind=rental&leg=close'), ctx());
+    expect(m.findOpen).toHaveBeenCalledWith('SPC9289U');
+  });
+  it('leg=close with no plate anywhere answers no link', async () => {
+    m.jobRow.mockReturnValue([{ vehicle_number: null }]);
+    const body = await (await GET(get('?kind=rental&leg=close'), ctx())).json();
+    expect(body.data).toEqual({ voucher: null });
+  });
+  it('a bad leg, or a leg on another kind, is 400', async () => {
+    expect((await GET(get('?kind=rental&leg=x'), ctx())).status).toBe(400);
+    expect((await GET(get('?kind=exchange&leg=open'), ctx())).status).toBe(400);
+  });
+});
+
+describe('POST /voucher for a Close leg', () => {
+  const closeBody = { voucherType: 'rental-st-close-passenger', vehicleNumber: 'SPC9289U', formData: {} };
+  it('400 without the car plate', async () => {
+    const res = await POST(post({ ...closeBody, vehicleNumber: ' ' }), ctx());
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Enter the car's plate first");
+    expect(m.ensure).not.toHaveBeenCalled();
+  });
+  it('409 OPEN_VOUCHER_UNSIGNED with the Open voucher number', async () => {
+    m.ensure.mockResolvedValue({ openUnsigned: { voucherNo: 'VF-000123' } });
+    const res = await POST(post(closeBody), ctx());
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false,
+      error: "Open voucher VF-000123 for SPC9289U isn't signed yet. Ask the office to void it if it was abandoned.",
+      code: 'OPEN_VOUCHER_UNSIGNED',
+      openVoucherNo: 'VF-000123',
+    });
+  });
+  it('creates a second voucher on a reopened job whose Open leg is already signed', async () => {
+    m.find.mockResolvedValue({ ...voucher, voucherType: 'rental-st-open-passenger', status: 'SIGNED' });
+    const closeVoucher = { ...voucher, id: 8, voucherType: 'rental-st-close-passenger' };
+    m.ensure.mockResolvedValue({ voucher: closeVoucher, created: true });
+    const res = await POST(post(closeBody), ctx());
+    expect(res.status).toBe(201);
+    expect(m.ensure).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'rental-st-close-passenger', vehicleNumber: 'SPC9289U' }));
+    expect((await res.json()).data.voucher.id).toBe(8);
+  });
+  it('a two-section id is still created as today, with no plate needed', async () => {
+    const res = await POST(post({ voucherType: 'rental-st-passenger', formData: {} }), ctx());
+    expect(res.status).toBe(201);
   });
 });
 

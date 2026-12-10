@@ -295,6 +295,8 @@ const FORM_RETIRED_MESSAGE = "This voucher was started on an old form and can't 
 const SIGNATURES_MISSING_CODE = 'SIGNATURES_MISSING';
 const SIGNATURES_WAITING_QUEUE_MESSAGE = 'Waiting for the voucher signatures to sync';
 const SIGNATURES_MISSING_QUEUE_MESSAGE = 'Not submitted — sign the voucher first';
+const OPEN_VOUCHER_UNSIGNED_CODE = 'OPEN_VOUCHER_UNSIGNED';
+const OPEN_VOUCHER_UNSIGNED_QUEUE_MESSAGE = "The car's Open voucher isn't signed yet. Ask the office to void it if it was abandoned.";
 const SET_ASIDE_MESSAGE = {
   SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
   WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
@@ -348,9 +350,9 @@ function needsQueueFor409(body) {
 
 /** Mirrors conflict409.ts's setAsideMessage. */
 function setAsideMessage(code, body) {
-  if (code === SIGNATURES_MISSING_CODE) {
+  if (code === SIGNATURES_MISSING_CODE || code === OPEN_VOUCHER_UNSIGNED_CODE) {
     const reason = typeof body.error === 'string' ? body.error.trim() : '';
-    return reason || SIGNATURES_MISSING_QUEUE_MESSAGE;
+    return reason || (code === OPEN_VOUCHER_UNSIGNED_CODE ? OPEN_VOUCHER_UNSIGNED_QUEUE_MESSAGE : SIGNATURES_MISSING_QUEUE_MESSAGE);
   }
   return Object.prototype.hasOwnProperty.call(SET_ASIDE_MESSAGE, code) ? SET_ASIDE_MESSAGE[code] : 'Conflict — changed elsewhere';
 }

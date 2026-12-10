@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getReadPool } from '@/lib/db';
+import { getReadPool, sql } from '@/lib/db';
 import { jobMarkingEnabled } from '@/lib/jobMarking/flag';
 import { JOB_FORM_KINDS } from '@/lib/jobMarking/jobVoucher';
+import { OPEN_VOUCHER_UNSIGNED_CODE, openVoucherUnsignedMessage } from '@/lib/vehicleVouchers/retired';
+import { normalisePlate, findOpenForClose, type OpenLink } from '@/server/rentalVouchers/openLink';
+import { isCloseLegType } from '@/server/rentalVouchers/closeCreation';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
@@ -15,7 +18,8 @@ import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucher
 import { findTemplate } from '@/server/vehicleVoucherForms/store';
 
 /**
- * GET  /api/mobile/assignments/[id]/voucher?kind=exchange|rental — the job's voucher of that kind of form, or null.
+ * GET  /api/mobile/assignments/[id]/voucher?kind=exchange|rental[&leg=open|close[&plate=]] — the job's voucher of that kind of form, or null.
+ *   A rental `leg=close` also answers `link` — the Open voucher of the car (the plate, else the job's vehicle) it would follow.
  * POST /api/mobile/assignments/[id]/voucher — find or create it (201 / 200).
  *
  * Job marking opens the job's own voucher from the job card. The job id is
@@ -24,6 +28,8 @@ import { findTemplate } from '@/server/vehicleVoucherForms/store';
  */
 const jobIdSchema = z.string().min(1).max(100);
 const kindSchema = z.enum(JOB_FORM_KINDS);
+const legSchema = z.enum(['open', 'close']);
+const plateSchema = z.string().trim().min(1).max(50);
 const bodySchema = createVoucherSchema.omit({ jobId: true });
 const POST_LIMIT = { max: 30, windowMs: 15 * 60 * 1000 } as const;
 
@@ -59,14 +65,36 @@ async function gate(request: NextRequest, params: Params['params'], rateLimit: b
   return { ok: true, jobId: id.data, user };
 }
 
+/** What a Close would follow: the typed plate, else the job's vehicle number; none when neither is known. */
+async function closeLinkFor(jobId: string, typedPlate: string | null): Promise<OpenLink | null> {
+  const typed = plateSchema.safeParse(typedPlate ?? '');
+  const plate = typed.success ? typed.data : await jobVehicleNumber(jobId);
+  return plate ? findOpenForClose(normalisePlate(plate)) : null;
+}
+
+async function jobVehicleNumber(jobId: string): Promise<string | null> {
+  const pool = await getReadPool();
+  const result = await pool.request().input('jobId', sql.NVarChar(100), jobId)
+    .query<{ vehicle_number: string | null }>('SELECT TOP 1 vehicle_number FROM fc_detailing_jobs WHERE id = @jobId');
+  return result.recordset[0]?.vehicle_number?.trim() || null;
+}
+
 export async function GET(request: NextRequest, { params }: Params): Promise<NextResponse> {
   try {
     const g = await gate(request, params, false);
     if (!g.ok) return g.response;
     const kind = kindSchema.safeParse(request.nextUrl.searchParams.get('kind'));
     if (!kind.success) return fail('kind must be exchange, rental or breakdown', 400);
-    const voucher = await findJobVoucher(g.jobId, kind.data);
-    return NextResponse.json({ success: true, data: { voucher } });
+    const legParam = request.nextUrl.searchParams.get('leg');
+    if (legParam === null) {
+      return NextResponse.json({ success: true, data: { voucher: await findJobVoucher(g.jobId, kind.data) } });
+    }
+    const leg = legSchema.safeParse(legParam);
+    if (!leg.success || kind.data !== 'rental') return fail('leg must be open or close, for a rental', 400);
+    const voucher = await findJobVoucher(g.jobId, kind.data, leg.data);
+    if (leg.data !== 'close') return NextResponse.json({ success: true, data: { voucher } });
+    const link = await closeLinkFor(g.jobId, request.nextUrl.searchParams.get('plate'));
+    return NextResponse.json({ success: true, data: { voucher, ...(link ? { link } : {}) } });
   } catch (error) {
     console.error('[job-voucher GET] failed:', error);
     return fail('Failed to load voucher', 500);
@@ -89,6 +117,7 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
     if (JSON.stringify(formData).length > MAX_FORM_DATA_JSON) return fail('Form data too large', 400);
     // A form with a damage drawing needs vehicle condition switched on; the
     // Service Breakdown Form has none.
+    if (isCloseLegType(voucherType) && !(vehicleNumber ?? '').trim()) return fail("Enter the car's plate first", 400);
     const needsCondition = template.sections.some((section) => section.condition);
     if (needsCondition && (!conditionEnabled() || !(await hasVehicleConditionSchema(await getReadPool())))) {
       return conditionRequiredResponse();
@@ -116,6 +145,19 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
         { status: 409 },
       );
     }
+    if ('openUnsigned' in result) {
+      const { voucherNo } = result.openUnsigned;
+      return NextResponse.json(
+        {
+          success: false,
+          error: openVoucherUnsignedMessage(voucherNo, normalisePlate(vehicleNumber ?? '')),
+          code: OPEN_VOUCHER_UNSIGNED_CODE,
+          openVoucherNo: voucherNo,
+        },
+        { status: 409 },
+      );
+    }
+    // result.link (a Close just created): link.twoSection marks an old two-section Open — Task 5 closes it here.
     const { voucher, created } = result;
     return NextResponse.json({ success: true, data: { voucher, created } }, { status: created ? 201 : 200 });
   } catch (error) {

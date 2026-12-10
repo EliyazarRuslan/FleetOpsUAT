@@ -80,14 +80,18 @@ function copyRow(field: VoucherField, from: string, to: string, data: VoucherFor
   return copyDetail ? { [target]: source, [detailKeyOf(to, field.key)]: detail } : { [target]: source };
 }
 
+/** The checklist rows `to` shares with `from`, each carried onto blank `to` keys from `from`'s answers. */
+export function carryRowsBetween(from: VoucherSection, to: VoucherSection, data: VoucherFormData): FieldPatch {
+  const shared = to.fields.filter((f) => isChecklistRow(f) && from.fields.some((b) => b.key === f.key && isChecklistRow(b)));
+  return Object.assign({}, ...shared.map((f) => copyRow(f, from.key, to.key, data))) as FieldPatch;
+}
+
 /** B — Open's checklist answers for the blank rows of a rental stage that checks back in against it. */
 export function carryOverPatch(template: VoucherTemplate, section: VoucherSection, data: VoucherFormData): FieldPatch {
   const baselineKey = section.condition?.baselineFrom;
   if (template.category !== 'RENTAL' || !baselineKey) return {};
   const baseline = template.sections.find((s) => s.key === baselineKey);
-  if (!baseline) return {};
-  const shared = section.fields.filter((f) => isChecklistRow(f) && baseline.fields.some((b) => b.key === f.key && isChecklistRow(b)));
-  return Object.assign({}, ...shared.map((f) => copyRow(f, baseline.key, section.key, data))) as FieldPatch;
+  return baseline ? carryRowsBetween(baseline, section, data) : {};
 }
 
 /** A rental's first signing stage — the one stamped when it becomes active (Open). */

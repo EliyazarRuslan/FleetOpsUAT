@@ -224,6 +224,17 @@ describe('sw-replay: offline voucher signing', () => {
     ]);
   });
 
+  it('OPEN_VOUCHER_UNSIGNED is set aside with the server’s reason, never retried (worker mirror)', async () => {
+    const { openVoucherUnsignedMessage } = await import('@/lib/vehicleVouchers/retired');
+    const error = openVoucherUnsignedMessage('VF-000123', 'SPC9289U');
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(409, { code: 'OPEN_VOUCHER_UNSIGNED', error }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued()).map((i) => [i.id, i.failed, i.lastError])).toEqual([['sign-1', true, error]]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('another user’s unsent signature items are never sent by this session', async () => {
     await enqueue({ ...sign, waitsFor: undefined, ownerId: 'someone-else' }, { requestSync: false });
     const fetchMock = vi.spyOn(globalThis, 'fetch');

@@ -20,6 +20,11 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/mobile-auth', () => ({
   getMobileUserFromRequest: m.getMobileUserFromRequest,
 }));
+const close = vi.hoisted(() => ({ prepare: vi.fn() }));
+vi.mock('@/server/rentalVouchers/closeCreation', async (orig) => ({
+  ...(await orig<typeof import('@/server/rentalVouchers/closeCreation')>()),
+  prepareCloseCreation: close.prepare,
+}));
 const access = vi.hoisted(() => ({ callerJobAccess: vi.fn(), getReadPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({ getReadPool: access.getReadPool }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: access.callerJobAccess }));
@@ -129,6 +134,49 @@ beforeEach(() => {
   m.mkdir.mockResolvedValue(undefined);
   m.writeFile.mockResolvedValue(undefined);
   m.unlink.mockResolvedValue(undefined);
+});
+
+describe('POST /api/mobile/voucher-forms — Close leg', () => {
+  const url = 'http://x/api/mobile/voucher-forms';
+  const closeBody = { voucherType: 'rental-st-close-passenger', vehicleNumber: 'spc 9289u', formData: { 'details.hirer': 'Tan' } };
+
+  it('400 without the car plate; nothing created', async () => {
+    const res = await POST(jsonReq(url, { ...closeBody, vehicleNumber: '  ' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Enter the car's plate first");
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('409 OPEN_VOUCHER_UNSIGNED naming the Open voucher; nothing created', async () => {
+    close.prepare.mockResolvedValue({ ok: false, voucherNo: 'VF-000123' });
+    const res = await POST(jsonReq(url, closeBody));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false,
+      error: "Open voucher VF-000123 for SPC9289U isn't signed yet. Ask the office to void it if it was abandoned.",
+      code: 'OPEN_VOUCHER_UNSIGNED',
+      openVoucherNo: 'VF-000123',
+    });
+    expect(close.prepare).toHaveBeenCalledWith('spc 9289u', { 'details.hirer': 'Tan' });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('creates with the prepared form data (the Open link) when the Open is signed or absent', async () => {
+    close.prepare.mockResolvedValue({
+      ok: true, link: { kind: 'none' }, formData: { 'details.hirer': 'Tan', 'details.openVoucherNo': 'No open voucher on record' },
+    });
+    const res = await POST(jsonReq(url, closeBody));
+    expect(res.status).toBe(201);
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({
+      formData: { 'details.hirer': 'Tan', 'details.openVoucherNo': 'No open voucher on record' },
+    }));
+  });
+
+  it('a two-section id is created as before, with no Open check', async () => {
+    const res = await POST(jsonReq(url, { voucherType: 'rental-st-passenger', formData: {} }));
+    expect(res.status).toBe(201);
+    expect(close.prepare).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/mobile/voucher-forms', () => {
