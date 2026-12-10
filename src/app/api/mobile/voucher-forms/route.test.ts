@@ -156,6 +156,12 @@ describe('POST /api/mobile/voucher-forms — Close leg', () => {
     expect(m.createVoucherForm).not.toHaveBeenCalled();
   });
 
+  it('no job to vouch for it: a job-style number like TBA is still refused (R2)', async () => {
+    const res = await POST(jsonReq(url, { ...closeBody, vehicleNumber: 'TBA' }));
+    expect(res.status).toBe(400);
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
   it('a hyphenated plate is accepted; the Close is checked and stored under the normalised plate (I1)', async () => {
     close.prepare.mockResolvedValue({ ok: true, link: { kind: 'none' }, formData: {} });
     expect((await POST(jsonReq(url, { ...closeBody, vehicleNumber: 'spc-9289u' }))).status).toBe(201);

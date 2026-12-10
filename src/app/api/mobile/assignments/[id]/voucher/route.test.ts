@@ -220,6 +220,39 @@ describe('POST /voucher for a Close leg', () => {
       expect(closeTwo.fn).not.toHaveBeenCalled();
     });
   });
+  describe("the job's own vehicle number is not pattern-checked (R2)", () => {
+    const closeVoucher = { ...voucher, id: 8, voucherType: 'rental-st-close-passenger' };
+    it.each([
+      ['TBA', 'TBA', 'TBA'],
+      ['SBA1234A/SBB5678B', ' sba1234a/sbb5678b ', 'SBA1234A/SBB5678B'],
+      ['SH 12345', 'sh-12345', 'SH12345'],
+    ])('job %j: a Close-only visit posting %j is created, stored as %j', async (jobPlate, posted, stored) => {
+      m.jobRow.mockReturnValue([{ vehicle_number: jobPlate }]);
+      m.ensure.mockResolvedValue({ voucher: closeVoucher, created: true });
+      const res = await POST(post({ ...closeBody, vehicleNumber: posted }), ctx());
+      expect(res.status).toBe(201);
+      expect(m.ensure).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'rental-st-close-passenger', vehicleNumber: stored }));
+    });
+    it('a typed plate that differs from the job and is not a plate is still 400', async () => {
+      m.jobRow.mockReturnValue([{ vehicle_number: 'TBA' }]);
+      const res = await POST(post({ ...closeBody, vehicleNumber: 'TBB' }), ctx());
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe('Enter a valid vehicle plate, e.g. SBA1234A');
+      expect(m.ensure).not.toHaveBeenCalled();
+    });
+    it('a blank plate is still asked for, whatever the job holds', async () => {
+      m.jobRow.mockReturnValue([{ vehicle_number: 'TBA' }]);
+      const res = await POST(post({ ...closeBody, vehicleNumber: '' }), ctx());
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("Enter the car's plate first");
+    });
+    it('a typed valid plate of another car on a TBA job is accepted (Open-Close trip)', async () => {
+      m.jobRow.mockReturnValue([{ vehicle_number: 'TBA' }]);
+      m.ensure.mockResolvedValue({ voucher: closeVoucher, created: true });
+      expect((await POST(post({ ...closeBody, vehicleNumber: 'snb 2222-b' }), ctx())).status).toBe(201);
+      expect(m.ensure).toHaveBeenCalledWith(expect.objectContaining({ vehicleNumber: 'SNB2222B' }));
+    });
+  });
   it('a two-section id is still created as today, with no plate needed', async () => {
     const res = await POST(post({ voucherType: 'rental-st-passenger', formData: {} }), ctx());
     expect(res.status).toBe(201);

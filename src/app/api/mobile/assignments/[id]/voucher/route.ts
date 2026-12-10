@@ -119,8 +119,9 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
     if (JSON.stringify(formData).length > MAX_FORM_DATA_JSON) return fail('Form data too large', 400);
     // A form with a damage drawing needs vehicle condition switched on; the
     // Service Breakdown Form has none.
-    // A Close is about the car coming back: a real plate, kept in the shared shape.
-    const closePlate = isCloseLegType(voucherType) ? closePlateOf(vehicleNumber) : null;
+    // A Close is about the car coming back, kept in the shared shape: the job's
+    // own vehicle number as it is, any other plate must be a real one (R2).
+    const closePlate = isCloseLegType(voucherType) ? closePlateOf(vehicleNumber, await jobVehicleNumber(g.jobId)) : null;
     if (closePlate && !closePlate.ok) return fail(closePlate.error, 400);
     const needsCondition = template.sections.some((section) => section.condition);
     if (needsCondition && (!conditionEnabled() || !(await hasVehicleConditionSchema(await getReadPool())))) {
