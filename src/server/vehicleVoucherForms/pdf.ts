@@ -12,6 +12,11 @@
  * Option fields still print the whole scale with the chosen value emphasised,
  * which is what the CCR circles on the paper original.
  *
+ * The one-leg rental vouchers print in the Executive look instead
+ * (pdfExecutive.ts / pdfExecutiveStage.ts, 2026-12-10): thin branches below
+ * hand the masthead, stage body, section headings and footer to those files;
+ * the condition block and the photo sheet are drawn here for both looks.
+ *
  * No DB. Signature and photo bytes come from an injected loader so the renderer
  * stays testable; the default resolves app-relative `/uploads/…` paths off disk
  * (see {@link defaultVoucherImageLoader}).
@@ -31,11 +36,8 @@ import {
   type RGB,
 } from 'pdf-lib';
 import {
-  EV_LEVELS,
-  FUEL_LEVELS,
   type VehicleVoucherForm,
   type VoucherField,
-  type VoucherFieldValue,
   type VoucherSection,
   type VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
@@ -54,6 +56,9 @@ import { buildConditionModel, type ConditionBlockModel } from './conditionModel'
 import { loadPdfPhotos } from './pdfPhotoScale';
 import { drawWatermark } from './pdfWatermark';
 import { detailsStripText, fitSignatureName, fitToWidth } from './pdfDetailsStrip';
+import { isChecklistRow, isOptionField, optionsFor, valueText } from './pdfFieldValues';
+import { drawExecutiveHeader, renderExecutiveFooters, isExecutiveLook } from './pdfExecutive';
+import { renderExecHeading, renderExecutiveSection, stageReadingsOf, type StageReadings } from './pdfExecutiveStage';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
 const COL_GAP = 16;
@@ -181,36 +186,8 @@ function drawLines(
 
 /* ── Values ────────────────────────────────────────────────────────────── */
 
-function valueText(value: VoucherFieldValue | undefined): string {
-  if (value === undefined || value === null) return '';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  return String(value);
-}
-
-function optionsFor(field: VoucherField): readonly string[] {
-  if (field.kind === 'fuel') return FUEL_LEVELS;
-  if (field.kind === 'ev') return EV_LEVELS;
-  if (field.kind === 'checkbox') return ['Yes', 'No'];
-  return field.options ?? [];
-}
-
 /** Placeholder inside an unfilled field box — the boxes carry the "fill me" cue. */
 const BLANK = '-';
-
-function isOptionField(field: VoucherField): boolean {
-  return (
-    field.kind === 'select' ||
-    field.kind === 'selectDetail' ||
-    field.kind === 'fuel' ||
-    field.kind === 'ev' ||
-    field.kind === 'checkbox'
-  );
-}
-
-/** Checklist rows: the kinds whose problem choices are listed in `flagged`. */
-function isChecklistRow(field: VoucherField): boolean {
-  return field.kind === 'select' || field.kind === 'selectDetail';
-}
 
 /**
  * Every printed option, the chosen one in black and the rest light gray — the
@@ -271,6 +248,10 @@ interface Ctx {
   conditionImages: ReadonlyMap<string, PDFImage>;
   /** Section keys printed as one "pending" line instead of their content. */
   pendingSections: ReadonlySet<string>;
+  /** Executive look (pdfExecutive.ts) instead of the house style. */
+  executive: boolean;
+  /** Each stage's odometer / fuel from its condition (Executive readings box). */
+  readings: ReadonlyMap<string, StageReadings>;
 }
 
 function drawBrandMark(
@@ -377,6 +358,10 @@ function drawDetailsStrip(ctx: Ctx, top: number): number {
 }
 
 function drawHeader(ctx: Ctx, continuation: boolean): void {
+  if (ctx.executive) {
+    drawExecutiveHeader(ctx, continuation);
+    return;
+  }
   const height = continuation ? HEADER_CONT_H : HEADER_H;
 
   ctx.page.drawRectangle({
@@ -703,6 +688,11 @@ function renderSectionBar(
   index: number,
   extras: { group?: string; subtitle?: string } = {},
 ): void {
+  if (ctx.executive) {
+    renderExecHeading(ctx, (needed) => ensureSpace(ctx, needed), title, extras.subtitle);
+    ctx.y -= 14;
+    return;
+  }
   // The heading and the bar after it move together: never a heading alone at a page foot.
   ensureSpace(ctx, SECTION_BAR_H + 30 + (extras.group ? GROUP_HEADING_H : 0));
   if (extras.group) renderGroupHeading(ctx, extras.group);
@@ -772,6 +762,10 @@ async function renderSection(
   index: number,
   loadImage: VoucherImageLoader,
 ): Promise<void> {
+  if (ctx.executive) {
+    await renderExecutiveStage(ctx, section, loadImage);
+    return;
+  }
   renderSectionBar(ctx, section.title, index, { group: section.group, subtitle: section.subtitle });
   const closedOn = section.key === 'close' ? closedOnOf(ctx.form.formData) : null;
   if (closedOn !== null) {
@@ -813,6 +807,30 @@ async function renderSection(
   if (section.acknowledgement) renderAcknowledgement(ctx, section.acknowledgement);
   await renderSignatures(ctx, section, loadImage);
   ctx.y -= 6;
+}
+
+/**
+ * Executive look: a slot-less section (Details) is printed in the summary
+ * strip; a stage goes through pdfExecutiveStage.ts, which calls back here for
+ * the pending line and the unchanged condition block.
+ */
+async function renderExecutiveStage(ctx: Ctx, section: VoucherSection, loadImage: VoucherImageLoader): Promise<void> {
+  if (section.signatures.length === 0) return;
+  const bySlot = new Map(ctx.form.signatures.map((s) => [s.slotKey, s]));
+  const condition = ctx.conditionModels.get(section.key);
+  await renderExecutiveSection(ctx, section, ctx.readings.get(section.key) ?? null, {
+    ensureSpace: (needed) => ensureSpace(ctx, needed),
+    signatureImage: async (slotKey) => {
+      const signature = bySlot.get(slotKey);
+      const bytes = signature ? await loadImage(signature.url).catch(() => null) : null;
+      return bytes ? embedImage(ctx.doc, bytes, `signature ${slotKey}`) : null;
+    },
+    renderCondition: () => {
+      if (condition) renderConditionBlock(ctx, condition, { ensureSpace: (needed) => ensureSpace(ctx, needed), images: ctx.conditionImages });
+    },
+    pending: isPendingSection(ctx, section),
+    renderPending: () => renderPendingLine(ctx),
+  });
 }
 
 /* ── Job photos ────────────────────────────────────────────────────────── */
@@ -1093,6 +1111,8 @@ export async function renderVoucherPdf(
   const ctx: Ctx = {
     doc, page: first, pages: [first], y: 0, fonts, template, form: printed, logo, conditionModels, conditionImages,
     pendingSections: options.pendingSections ?? new Set<string>(),
+    executive: isExecutiveLook(template),
+    readings: stageReadingsOf(conditionOpts.conditions ?? []),
   };
   drawHeader(ctx, false);
 
@@ -1105,7 +1125,8 @@ export async function renderVoucherPdf(
   const photoUrls = new Set([...labelledPhotos.map((photo) => photo.url), ...jobPhotoUrls]);
   renderJobPhotos(ctx, photos, photoUrls.size, template.sections.length + 1);
   renderFootnotes(ctx, template.footnotes);
-  renderPageNumbers(ctx.pages, fonts);
+  if (ctx.executive) renderExecutiveFooters(ctx.pages, fonts, printed);
+  else renderPageNumbers(ctx.pages, fonts);
   const { watermark } = options;
   if (watermark) for (const page of ctx.pages) drawWatermark(page, fonts.bold, watermark);
 
