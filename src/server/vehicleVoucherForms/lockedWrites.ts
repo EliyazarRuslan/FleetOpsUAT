@@ -17,7 +17,7 @@
  * Side effects (audit rows) fire only after commit and never fail the write.
  */
 import { getPool, sql } from '@/lib/db';
-import { stripServerOnlyKeys } from '@/lib/vehicleVouchers/rentalLegs';
+import { stripServerOnlyKeys, withStoredOpenLink } from '@/lib/vehicleVouchers/rentalLegs';
 import {
   lockedSectionsFor,
   lockedSectionChanges,
@@ -296,9 +296,10 @@ export async function updateVoucherFormDataGuarded(
   mode: FormSaveMode = 'autosave',
 ): Promise<GuardedUpdateResult> {
   // Server-only keys (close.closedOn) never come from a client; a stored one survives via its locked section.
-  const formData = stripServerOnlyKeys(clientFormData);
+  const stripped = stripServerOnlyKeys(clientFormData);
   if (!(await hasVehicleConditionSchema(await getPool()))) {
-    const form = await replaceFormDataUnguarded(id, formData);
+    // No Close leg exists here: creating one needs the vehicle-condition schema (both create routes).
+    const form = await replaceFormDataUnguarded(id, stripped);
     return form ? { status: 'ok', form, droppedSections: [] } : { status: 'not-draft' };
   }
   return inConditionTransaction(async (tx) => {
@@ -307,6 +308,8 @@ export async function updateVoucherFormDataGuarded(
     if (!row) return { status: 'not-draft' } as const;
     const form = mapRow(row);
     if (form.status !== 'DRAFT') return { status: 'not-draft' } as const;
+    // A Close's link to its Open is the server's (set at create); the client's copy is ignored.
+    const formData = withStoredOpenLink(form.voucherType, form.formData, stripped);
     const locks = form.sectionLocks ?? {};
     const changed = lockedSectionChanges(form.formData, formData, locks);
     if (changed.length > 0 && mode === 'strict') return { status: 'section-locked', sections: changed } as const;

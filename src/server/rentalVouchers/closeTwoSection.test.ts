@@ -78,10 +78,23 @@ describe('closeTwoSectionVoucher', () => {
   });
 
   it('does nothing more when the guarded update matched no row', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     m.query.mockResolvedValue({ rowsAffected: [0] });
     await closeTwoSectionVoucher(7, 'VF-000200', by);
     expect(m.audit).not.toHaveBeenCalled();
     expect(m.issue).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('a skipped finalise (guarded update matched no row) is logged with the voucher and the Close number (I3)', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    m.query.mockResolvedValue({ rowsAffected: [0] });
+    await closeTwoSectionVoucher(7, 'VF-000200', by);
+    expect(error).toHaveBeenCalledTimes(1);
+    const logged = error.mock.calls[0].map(String).join(' ');
+    expect(logged).toContain('7');
+    expect(logged).toContain('VF-000200');
+    error.mockRestore();
   });
 
   it('logs an issue the final PDF was refused for', async () => {

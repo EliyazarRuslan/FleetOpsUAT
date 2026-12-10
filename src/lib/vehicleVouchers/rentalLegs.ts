@@ -24,6 +24,24 @@ export function stripServerOnlyKeys<T extends Readonly<Record<string, unknown>>>
   return Object.fromEntries(Object.entries(formData).filter(([key]) => !SERVER_ONLY_FORM_KEYS.includes(key))) as T;
 }
 
+/** Form key of a Close's link to its Open (values key on `${section}.${field}`). */
+export const OPEN_VOUCHER_FORM_KEY = `details.${OPEN_VOUCHER_FIELD_KEY}`;
+
+/**
+ * A save of a one-leg Close keeps the Open link the server stored when the
+ * voucher was created — a client copy is never taken (changed, blanked or left
+ * out alike): erasing it would let that Open be linked by another Close. Any
+ * other form's data is returned as is. A new object; the inputs are untouched.
+ */
+export function withStoredOpenLink<T extends Readonly<Record<string, unknown>>>(
+  voucherType: string, stored: Readonly<Record<string, unknown>>, incoming: T,
+): T {
+  if (rentalLegOf(voucherType) !== 'close') return incoming;
+  const rest = Object.fromEntries(Object.entries(incoming).filter(([key]) => key !== OPEN_VOUCHER_FORM_KEY));
+  const kept = stored[OPEN_VOUCHER_FORM_KEY];
+  return (kept === undefined ? rest : { ...rest, [OPEN_VOUCHER_FORM_KEY]: kept }) as T;
+}
+
 /** The voucher number an old two-section voucher was closed on, or null. */
 export function closedOnOf(formData: Readonly<Record<string, unknown>>): string | null {
   const value = formData[CLOSED_ON_FIELD_KEY];

@@ -228,6 +228,47 @@ describe('updateVoucherFormDataGuarded — server-only keys', () => {
   });
 });
 
+describe('updateVoucherFormDataGuarded — the Open a Close follows is server-kept (M1)', () => {
+  const closeLeg = (formData: Record<string, unknown>, extra: R = {}) => voucher({
+    voucher_type: 'rental-st-close-passenger', form_data: JSON.stringify(formData), ...extra,
+  });
+  const stored = () => JSON.parse(String(m.voucher?.form_data)) as Record<string, unknown>;
+
+  it('a PATCH changing details.openVoucherNo keeps the stored link', async () => {
+    m.voucher = closeLeg({ 'details.openVoucherNo': 'VF-000123', 'details.hirer': 'Tan' });
+    const r = await updateVoucherFormDataGuarded(7, { 'details.openVoucherNo': 'VF-000999', 'details.hirer': 'Lim' });
+    expect(r.status).toBe('ok');
+    expect(stored()).toMatchObject({ 'details.openVoucherNo': 'VF-000123', 'details.hirer': 'Lim' });
+  });
+
+  it('a PATCH erasing it (key left out, or blank) keeps the stored link — the Open cannot be linked again', async () => {
+    m.voucher = closeLeg({ 'details.openVoucherNo': 'VF-000123' });
+    await updateVoucherFormDataGuarded(7, { 'details.hirer': 'Lim' });
+    expect(stored()['details.openVoucherNo']).toBe('VF-000123');
+    await updateVoucherFormDataGuarded(7, { 'details.hirer': 'Lim', 'details.openVoucherNo': '' });
+    expect(stored()['details.openVoucherNo']).toBe('VF-000123');
+  });
+
+  it('a strict save carrying a changed link is not refused for it once details are locked', async () => {
+    m.voucher = closeLeg({ 'details.openVoucherNo': 'VF-000123', 'details.hirer': 'Tan' }, { section_locks: JSON.stringify({ details: 'x' }) });
+    const r = await updateVoucherFormDataGuarded(7, { 'details.hirer': 'Tan', 'details.openVoucherNo': 'VF-000999' }, 'strict');
+    expect(r.status).toBe('ok');
+    expect(stored()['details.openVoucherNo']).toBe('VF-000123');
+  });
+
+  it('a Close with no stored link never takes one from a client', async () => {
+    m.voucher = closeLeg({ 'details.hirer': 'Tan' });
+    await updateVoucherFormDataGuarded(7, { 'details.hirer': 'Tan', 'details.openVoucherNo': 'VF-000999' });
+    expect(stored()).not.toHaveProperty(['details.openVoucherNo']);
+  });
+
+  it('other forms are untouched (an Open leg keeps what the client sends)', async () => {
+    m.voucher = voucher({ voucher_type: 'rental-st-open-passenger', form_data: '{}' });
+    await updateVoucherFormDataGuarded(7, { 'details.hirer': 'Tan' });
+    expect(stored()).toEqual({ 'details.hirer': 'Tan' });
+  });
+});
+
 describe('addSignature — per-leg lock', () => {
   it('locks the rental Open leg when its required hirer slot is signed (fixes the editable baseline)', async () => {
     const form = await addSignature(7, SIG('open-hirer'), ACTOR);

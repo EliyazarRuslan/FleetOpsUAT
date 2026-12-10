@@ -59,7 +59,11 @@ export async function closeTwoSectionVoucher(voucherId: number, closedOnVoucherN
     .input('closed_on', sql.NVarChar(40), closedOnVoucherNo)
     .input('signatures', sql.NVarChar(sql.MAX), found.signaturesText)
     .query(MARK_CLOSED_SQL);
-  if (!(result.rowsAffected ?? []).some((n) => n > 0)) return;
+  if (!(result.rowsAffected ?? []).some((n) => n > 0)) {
+    // Signed, locked or left DRAFT between the read and the write: traceable, never fatal to the Close.
+    console.error(`[rental-voucher] voucher ${voucherId} not marked closed on ${closedOnVoucherNo}: the guarded update matched no row`);
+    return;
+  }
   auditClosedElsewhere(voucherId, closedOnVoucherNo, by);
 
   const marked = await getVoucherFormWithOwner(voucherId);
