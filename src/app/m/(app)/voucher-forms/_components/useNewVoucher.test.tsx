@@ -17,6 +17,7 @@ async function createManual() {
   const onCreated = vi.fn();
   const { result } = renderHook(() => useNewVoucher('Tan Ah Kow', onCreated));
   act(() => result.current.pickFamily(rentalSt));
+  act(() => result.current.pickLeg('open'));
   act(() => result.current.pickJob(null));
   await act(async () => result.current.pickClass('PASSENGER'));
   return { result, onCreated };

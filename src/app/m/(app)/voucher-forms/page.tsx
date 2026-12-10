@@ -17,6 +17,7 @@ import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 import TemplatePicker from './_components/TemplatePicker';
 import JobPickerSheet from './_components/JobPickerSheet';
 import VehicleClassQuestion from './_components/VehicleClassQuestion';
+import RentalLegQuestion from './_components/RentalLegQuestion';
 import { useNewVoucher, type NewVoucherFlow } from './_components/useNewVoucher';
 import VoucherFormRow from './_components/VoucherFormRow';
 import { splitVoucherForms } from './_components/voucherList';
@@ -102,7 +103,7 @@ function VoucherList({ data, isLoading, isError, error, online, dataUpdatedAt, o
 /** New voucher: the three forms, then the job sheet, then — only if the vehicle can't tell — Passenger or Commercial. */
 function NewVoucherScreen({ flow, onExit }: { flow: NewVoucherFlow; onExit: () => void }) {
   const { family, question } = flow;
-  const asking = family !== null && question !== null;
+  const asking = family !== null && (question !== null || flow.askingLeg);
   return (
     <div className="flex flex-1 flex-col bg-[var(--color-surface)]">
       <MobileHeader
@@ -117,7 +118,9 @@ function NewVoucherScreen({ flow, onExit }: { flow: NewVoucherFlow; onExit: () =
         }
       />
       <div className="flex-1 p-4 pb-8">
-        {asking ? (
+        {flow.askingLeg ? (
+          <RentalLegQuestion onPick={flow.pickLeg} />
+        ) : asking && question ? (
           <VehicleClassQuestion
             manual={question.card === null}
             busy={flow.creating}
@@ -129,7 +132,7 @@ function NewVoucherScreen({ flow, onExit }: { flow: NewVoucherFlow; onExit: () =
         )}
       </div>
 
-      {family && !question && (
+      {family && !question && !flow.askingLeg && (
         <JobPickerSheet formLabel={family.label} busy={flow.creating} error={flow.error} onPick={flow.pickJob} onClose={flow.reset} />
       )}
     </div>
