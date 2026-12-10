@@ -3,7 +3,17 @@
 import { useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { jobMarkingEnabledInBrowserBundle } from '@/lib/jobMarking/flag';
-import { currentStageKey, formKindOf, jobFormKind, jobStages, type JobFacts, type JobStage } from '@/lib/jobMarking/jobVoucher';
+import {
+  currentStageKey,
+  formKindOf,
+  jobFormKind,
+  jobStages,
+  stageVoucherLeg,
+  visitRentalLegs,
+  type JobFacts,
+  type JobStage,
+} from '@/lib/jobMarking/jobVoucher';
+import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import type { GateAction, GateResult } from '@/lib/jobMarking/signGates';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { QueuedItem } from '@/lib/offline/queue';
@@ -102,6 +112,15 @@ interface JudgeInput {
   voucherState: JobVoucherState;
   data: VoucherConditions;
   items: readonly QueuedItem[];
+}
+
+/** One voucher's reads: the job's one voucher, or one rental leg's (`leg`). */
+interface VoucherReads {
+  leg: RentalLeg | undefined;
+  voucherState: JobVoucherState;
+  voucherId: number | null;
+  data: VoucherConditions;
+  conflict: string | null;
 }
 
 const keysOf = (stages: readonly JobStage[]) => stages.map((s) => s.sectionKey);
@@ -216,14 +235,56 @@ function assemble({ a, backToBack, ready, linkStages, voucherId, refused, setRef
   };
 }
 
-/** The job's voucher, its conditions and this phone's queue — the same reads as the Vehicle condition block. */
-function useGateReads(a: UseSignGatesArgs) {
-  const { state, conflict } = useJobVoucher(a.card, a.ccrName, a.outcome, { locked: a.locked });
+/** One voucher and its conditions — `card` null = not needed (nothing is asked). */
+function useVoucherReads(a: UseSignGatesArgs, card: DetailingCard | null, leg: RentalLeg | undefined): VoucherReads {
+  const { state, conflict } = useJobVoucher(card, a.ccrName, a.outcome, { locked: a.locked, leg });
   const voucher = state.kind === 'ready' ? state.voucher : null;
   const template = voucher ? findVoucherTemplate(voucher.voucherType) : null;
   const data = useVoucherConditions(voucher ? String(voucher.id) : '', template);
+  return { leg, voucherState: state, voucherId: voucher?.id ?? null, data, conflict };
+}
+
+/** The rental legs the caller's visit works (each on its own voucher); none on any other job. */
+function legsOf(card: DetailingCard | null, outcome: PrefillOutcome | null): RentalLeg[] {
+  const facts = card ? jobFactsOf(card, outcome?.code ?? null) : null;
+  return facts && jobFormKind(facts) === 'rental' ? visitRentalLegs(facts) : [];
+}
+
+/**
+ * The job's voucher — on a rental visit, each leg's — its conditions and this
+ * phone's queue: the same reads as the Vehicle condition blocks.
+ */
+function useGateReads(a: UseSignGatesArgs) {
+  const legs = legsOf(a.card, a.outcome);
+  const first = useVoucherReads(a, a.card, legs[0]);
+  // Always called (hook order); asks nothing unless the visit works a second leg.
+  const second = useVoucherReads(a, legs.length > 1 ? a.card : null, legs[1]);
   const { items } = useOfflineQueue();
-  return { voucherState: state, voucherId: voucher?.id ?? null, data, items, conflict };
+  const vouchers = legs.length > 1 ? [first, second] : [first];
+  return { vouchers, voucherId: first.voucherId, items, conflict: first.conflict };
+}
+
+/** A leg's reads judge only that leg's stage; the job's one voucher judges them all. */
+const ownsStage = (leg: RentalLeg | undefined, sectionKey: string): boolean => !leg || stageVoucherLeg(sectionKey) === leg;
+
+const sameTarget = (a: StageLinkTarget | null, b: StageLinkTarget | null): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Each voucher's judgement, one context: the stages by key from the voucher
+ * holding them. The current stage's voucher says whether it is unmarked; a
+ * refusal links to the one voucher — or, two vouchers, to the marking on this
+ * page, where both blocks are.
+ */
+function mergeJudged(facts: JobFacts, parts: readonly { leg: RentalLeg | undefined; judged: Judged }[]): Judged {
+  const [head] = parts;
+  const stageState = Object.fromEntries(
+    parts.flatMap(({ leg, judged }) => Object.entries(judged.context.stageState).filter(([key]) => ownsStage(leg, key))),
+  );
+  const current = currentStageKey(jobStages(head.judged.context.kind, facts), facts);
+  const owner = parts.find((p) => current !== null && ownsStage(p.leg, current)) ?? head;
+  const targets = parts.map((p) => p.judged.linkTarget);
+  const linkTarget = targets.every((t) => sameTarget(t, targets[0])) ? targets[0] : { kind: 'marking' as const };
+  return { context: { ...head.judged.context, stageState }, stageUnmarked: owner.judged.stageUnmarked, linkTarget };
 }
 
 /**
@@ -234,8 +295,14 @@ function useGateReads(a: UseSignGatesArgs) {
 function judgeIfOn(qc: QueryClient, a: UseSignGatesArgs, facts: JobFacts | null, reads: ReturnType<typeof useGateReads>): Judged | null {
   const on = jobMarkingEnabledInBrowserBundle() && conditionEnabled() && a.active;
   if (!on || !facts || reads.conflict) return null;
-  const judged = judge({ qc, facts, voucherState: reads.voucherState, data: reads.data, items: reads.items });
-  return judged === 'loading' ? null : judged;
+  const parts: { leg: RentalLeg | undefined; judged: Judged }[] = [];
+  for (const v of reads.vouchers) {
+    const judged = judge({ qc, facts, voucherState: v.voucherState, data: v.data, items: reads.items });
+    // Off, or a first read still under way, on any voucher: judge nothing yet.
+    if (judged === null || judged === 'loading') return null;
+    parts.push({ leg: v.leg, judged });
+  }
+  return mergeJudged(facts, parts);
 }
 
 /** The stages of the job's form (the judged one when known), for naming a server refusal's stage. */

@@ -353,3 +353,47 @@ describe('useSignGates — final fix wave', () => {
     expect(result.current.gates.refusal('submit')).toBeNull();
   });
 });
+
+describe('useSignGates — an Open-Close trip on two rental vouchers', () => {
+  const TRIP = {
+    ...CARD,
+    isOpenRental: true,
+    workshopPairs: [{ workshop: '', scope: 'Open-Close Rental', seq: 1, mine: true, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }],
+  } as unknown as DetailingCard;
+  const OPEN_V = { id: 21, voucherNo: 'VF-000021', voucherType: 'rental-st-open-passenger', status: 'DRAFT' };
+  const CLOSE_V = { id: 22, voucherNo: 'VF-000022', voucherType: 'rental-st-close-passenger', status: 'DRAFT' };
+
+  function route(close: typeof CLOSE_V | null, closeSigned: boolean) {
+    m.get.mockImplementation((url: string) => {
+      if (url.includes('leg=open')) return Promise.resolve({ voucher: OPEN_V });
+      if (url.includes('leg=close')) return Promise.resolve({ voucher: close, link: { kind: 'none' } });
+      if (url.endsWith('/21/conditions')) return Promise.resolve({ sections: [section('open', { locked: true })] });
+      if (url.endsWith('/22/conditions')) return Promise.resolve({ sections: [section('close', { locked: closeSigned })] });
+      if (url.endsWith('/prefill')) return Promise.resolve({ sections: [] });
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+  }
+
+  it('reads each leg from its own voucher: Open signed on one, Close signed on the other → Submit is clear', async () => {
+    route(CLOSE_V, true);
+    const { result } = setup({ card: TRIP, collectsFromCustomer: false });
+    await waitFor(() => expect(result.current.gates?.submit).toEqual({ missing: [], unknown: false, reason: null }));
+    expect(result.current.gates?.delivered?.reason).toBeNull();
+  });
+
+  it('Delivered needs only the Open; Submit waits for the Close', async () => {
+    route(CLOSE_V, false);
+    const { result } = setup({ card: TRIP, collectsFromCustomer: false });
+    await waitFor(() => expect(result.current.gates?.submit?.reason).toBe('Close rental not signed'));
+    expect(result.current.gates?.delivered?.reason).toBeNull();
+    // Two vouchers: a refusal leads to the marking on this page, where both blocks are.
+    expect(result.current.linkTarget).toEqual({ kind: 'marking' });
+  });
+
+  it('no Close voucher yet: the close stage is unsigned', async () => {
+    route(null, false);
+    const { result } = setup({ card: TRIP, collectsFromCustomer: false });
+    await waitFor(() => expect(result.current.gates?.submit?.missing.map((s) => s.sectionKey)).toEqual(['close']));
+    expect(result.current.gates?.delivered?.reason).toBeNull();
+  });
+});

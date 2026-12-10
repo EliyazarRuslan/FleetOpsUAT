@@ -6,9 +6,12 @@ import { isOfflineError, mobileApi, MobileApiError } from '@/lib/mobile/client';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { jobMarkingEnabledInBrowserBundle } from '@/lib/jobMarking/flag';
 import { jobFormKind, type JobFormKind, type JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
+import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import type { VehicleVoucherForm, VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import type { OpenLink } from '@/server/rentalVouchers/openLink';
 import { buildInitialFormData, findVoucherTemplate, type PrefillOutcome } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
 import { jobFactsOf } from '../_components/condition/jobFacts';
+import { cardForCarComingBack, compactPlate } from '../_components/condition/legStart';
 
 export type JobVoucherState =
   | { kind: 'off' }
@@ -28,6 +31,17 @@ export interface UseJobVoucher {
   startError: string;
   /** The job's other recovery form is signed, so this one cannot be opened; null otherwise. */
   conflict: string | null;
+  /** A rental Close leg: the Open voucher of its car, as the server found it; null otherwise (or not read yet). */
+  link: OpenLink | null;
+}
+
+export interface JobVoucherOptions {
+  /** The visit is filed — show the form the job really has (exchange when it has no breakdown form). */
+  locked?: boolean;
+  /** A rental job: the one leg (Open / Close) whose voucher this is. Ignored on any other job. */
+  leg?: RentalLeg;
+  /** A Close leg: the car coming back, as typed (an Open-Close trip); absent = the job's vehicle. */
+  plate?: string;
 }
 
 /** The server refused the switch: the other recovery form is already signed. */
@@ -39,8 +53,16 @@ const BUSY_MESSAGE = 'Someone else is starting this just now. Try again.';
 const UNKNOWN_FORM_MESSAGE = 'This form is not available. Ask the office.';
 const GENERIC_MESSAGE = 'Could not start marking. Try again.';
 
-/** One entry per job and kind of form: a voucher of one kind never answers for the other. */
-export const jobVoucherQueryKey = (jobId: string, kind: JobFormKind): readonly unknown[] => ['mobile-job-voucher', jobId, kind];
+/**
+ * One entry per job and kind of form: a voucher of one kind never answers for
+ * the other. A rental leg has its own entries, one per plate its Close was
+ * asked for ('' = the job's vehicle) — {@link jobVoucherLegKey} holds them all.
+ */
+export const jobVoucherQueryKey = (jobId: string, kind: JobFormKind, leg?: RentalLeg, plate = ''): readonly unknown[] =>
+  kind === 'rental' && leg ? ['mobile-job-voucher', jobId, kind, leg, plate] : ['mobile-job-voucher', jobId, kind];
+
+/** Every entry of one rental leg of a job, whatever plate it was asked for. */
+export const jobVoucherLegKey = (jobId: string, leg: RentalLeg): readonly unknown[] => ['mobile-job-voucher', jobId, 'rental', leg];
 
 /**
  * The refused switch (OTHER_FORM_SIGNED) per job and kind, kept in the query
@@ -56,6 +78,21 @@ const noConflict = (): string | null => null;
  */
 export const NOT_FOR_CALLER = 'not-for-caller' as const;
 export type VoucherLookup = JobVoucherRef | null | typeof NOT_FOR_CALLER;
+
+/** A rental leg's answer: its voucher, and (a Close) the Open voucher its car would follow. */
+export interface LegLookup {
+  voucher: JobVoucherRef | null;
+  link: OpenLink | null;
+}
+type CachedLookup = VoucherLookup | LegLookup;
+
+const isLegLookup = (data: unknown): data is LegLookup => typeof data === 'object' && data !== null && 'link' in data;
+
+/** The voucher in a cached answer of either shape (undefined = not read yet). */
+export function voucherOfLookup(data: unknown): VoucherLookup | undefined {
+  if (isLegLookup(data)) return data.voucher;
+  return data as VoucherLookup | undefined;
+}
 
 const voucherUrl = (jobId: string) => `/api/mobile/assignments/${encodeURIComponent(jobId)}/voucher`;
 
@@ -76,6 +113,18 @@ export async function fetchJobVoucherLookup(jobId: string, kind: JobFormKind, lo
   }
 }
 
+/** One rental leg's voucher (and a Close's Open link), as cached under {@link jobVoucherQueryKey} with that leg. */
+async function fetchLegLookup(jobId: string, leg: RentalLeg, plate: string): Promise<LegLookup | typeof NOT_FOR_CALLER> {
+  const params = new URLSearchParams({ kind: 'rental', leg, ...(plate ? { plate } : {}) });
+  try {
+    const res = await mobileApi.get<{ voucher: JobVoucherRef | null; link?: OpenLink }>(`${voucherUrl(jobId)}?${params.toString()}`);
+    return { voucher: res.voucher, link: res.link ?? null };
+  } catch (err) {
+    if (err instanceof MobileApiError && err.status === 404) return NOT_FOR_CALLER;
+    throw err;
+  }
+}
+
 function toRef(form: VehicleVoucherForm): JobVoucherRef {
   return { id: form.id, voucherNo: form.voucherNo, voucherType: form.voucherType, status: form.status };
 }
@@ -88,10 +137,11 @@ function startFailure(err: unknown): string {
   return GENERIC_MESSAGE;
 }
 
-function stateOf(enabled: boolean, query: { data?: VoucherLookup; isError: boolean; isPaused: boolean }): JobVoucherState {
-  if (!enabled || query.data === NOT_FOR_CALLER) return { kind: 'off' };
-  if (query.data) return { kind: 'ready', voucher: query.data };
-  if (query.data === null) return { kind: 'none' };
+function stateOf(enabled: boolean, query: { data?: CachedLookup; isError: boolean; isPaused: boolean }): JobVoucherState {
+  const voucher = voucherOfLookup(query.data);
+  if (!enabled || voucher === NOT_FOR_CALLER) return { kind: 'off' };
+  if (voucher) return { kind: 'ready', voucher };
+  if (voucher === null) return { kind: 'none' };
   // Paused = the read failed with no connection and waits for one: nothing to show until then.
   return query.isError || query.isPaused ? { kind: 'unreachable' } : { kind: 'loading' };
 }
@@ -100,32 +150,52 @@ function stateOf(enabled: boolean, query: { data?: VoucherLookup; isError: boole
 const kindOf = (card: DetailingCard | null, outcome: PrefillOutcome | null): JobFormKind =>
   card ? jobFormKind(jobFactsOf(card, outcome?.code ?? null)) : 'exchange';
 
+/** The leg a lookup is for — only a rental job has legs — and a Close's car coming back. */
+function legOf(kind: JobFormKind, options: JobVoucherOptions): { leg: RentalLeg | undefined; plate: string } {
+  const leg = kind === 'rental' ? options.leg : undefined;
+  return { leg, plate: leg === 'close' ? compactPlate(options.plate) : '' };
+}
+
+/** A started voucher answers every lookup of its leg (whatever plate each was asked for), keeping each one's link. */
+function storeStarted(queryClient: ReturnType<typeof useQueryClient>, startedKey: readonly unknown[], legKey: readonly unknown[] | null, ref: JobVoucherRef) {
+  if (!legKey) {
+    queryClient.setQueryData(startedKey, ref);
+    return;
+  }
+  const withRef = (old: unknown): LegLookup => ({ voucher: ref, link: isLegLookup(old) ? old.link : null });
+  queryClient.setQueryData(startedKey, withRef);
+  queryClient.setQueriesData({ queryKey: legKey }, withRef);
+}
+
 /**
  * The job's voucher (marking is drawn on it), and the first-tap find-or-create.
  * `outcome` is the SRT's live Vehicle outcome pick: on a recovery it decides
- * between the exchange form and the Service Breakdown Form.
+ * between the exchange form and the Service Breakdown Form. On a rental job
+ * `options.leg` picks the Open or the Close voucher; a Close also answers the
+ * Open voucher its car follows (`link`).
  */
 export function useJobVoucher(
   card: DetailingCard | null,
   ccrName: string,
   outcome: PrefillOutcome | null = null,
-  /** `locked`: the visit is filed — show the form the job really has (exchange when it has no breakdown form). */
-  options: { locked?: boolean } = {},
+  options: JobVoucherOptions = {},
 ): UseJobVoucher {
   const queryClient = useQueryClient();
   const enabled = jobMarkingEnabledInBrowserBundle();
   const jobId = card?.id ?? '';
   const kind = kindOf(card, outcome);
+  const { locked = false, leg: askedLeg, plate: typedPlate } = options;
+  const { leg, plate } = legOf(kind, { leg: askedLeg, plate: typedPlate });
   const inFlight = useRef<Promise<JobVoucherRef> | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
   // Kept with the kind it was refused for (in the key): picking another outcome clears it.
   const refused = useQuery({ queryKey: conflictQueryKey(jobId, kind), queryFn: noConflict, enabled: false, staleTime: Infinity });
 
-  const query = useQuery({
-    queryKey: jobVoucherQueryKey(jobId, kind),
+  const query = useQuery<CachedLookup>({
+    queryKey: jobVoucherQueryKey(jobId, kind, leg, plate),
     enabled: enabled && !!card,
-    queryFn: () => fetchJobVoucherLookup(jobId, kind, options.locked === true),
+    queryFn: () => (leg ? fetchLegLookup(jobId, leg, plate) : fetchJobVoucherLookup(jobId, kind, locked)),
   });
 
   const run = useCallback(
@@ -133,20 +203,24 @@ export function useJobVoucher(
       const template = findVoucherTemplate(voucherType);
       if (!card || !template) throw new Error(UNKNOWN_FORM_MESSAGE);
       const runKind = kindOf(card, outcome);
+      const target = legOf(runKind, { leg: askedLeg, plate: typedPlate });
+      // An Open-Close trip's Close is about the car coming back, not the job's car.
+      const subject = target.plate ? cardForCarComingBack(card, target.plate) : card;
       const res = await mobileApi.post<{ voucher: VehicleVoucherForm; created: boolean }>(voucherUrl(card.id), {
         voucherType: template.id,
-        ...(card.vehicleNumber ? { vehicleNumber: card.vehicleNumber } : {}),
+        ...(subject.vehicleNumber ? { vehicleNumber: subject.vehicleNumber } : {}),
         ...(card.company ? { company: card.company } : {}),
-        formData: buildInitialFormData(template, card, ccrName, new Date(), outcome ?? undefined),
+        formData: buildInitialFormData(template, subject, ccrName, new Date(), outcome ?? undefined),
       }).catch((err: unknown) => {
         if (isFormConflict(err)) queryClient.setQueryData(conflictQueryKey(card.id, runKind), err.message);
         throw err;
       });
       const ref = toRef(res.voucher);
-      const startedKey = jobVoucherQueryKey(card.id, runKind);
+      const startedKey = jobVoucherQueryKey(card.id, runKind, target.leg, target.plate);
+      const legKey = target.leg ? jobVoucherLegKey(card.id, target.leg) : null;
       // A read asked before the voucher existed must not answer "none" over it.
-      await queryClient.cancelQueries({ queryKey: startedKey });
-      queryClient.setQueryData(startedKey, ref);
+      await queryClient.cancelQueries({ queryKey: legKey ?? startedKey });
+      storeStarted(queryClient, startedKey, legKey, ref);
       // Opening one recovery form voided the other's draft: its cached answer is old.
       await queryClient.invalidateQueries({
         queryKey: ['mobile-job-voucher', card.id],
@@ -154,7 +228,7 @@ export function useJobVoucher(
       });
       return ref;
     },
-    [card, ccrName, queryClient, outcome],
+    [card, ccrName, queryClient, outcome, askedLeg, typedPlate],
   );
 
   const start = useCallback(
@@ -192,5 +266,6 @@ export function useJobVoucher(
   );
 
   const conflict = refused.data ?? null;
-  return { state: stateOf(enabled, query), start, prepare, starting, startError, conflict };
+  const link = isLegLookup(query.data) ? query.data.link : null;
+  return { state: stateOf(enabled, query), start, prepare, starting, startError, conflict, link };
 }

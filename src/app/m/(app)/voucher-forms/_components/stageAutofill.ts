@@ -25,6 +25,7 @@
 
 import { WARNING_LIGHTS_FIELD_KEY, voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
 import { sectionKeyOfField } from '@/lib/vehicleVouchers/sectionLocks';
+import { OPEN_VOUCHER_FIELD_KEY, rentalLegOf } from '@/lib/vehicleVouchers/rentalLegs';
 import { isAnswered } from '@/lib/vehicleVouchers/stages';
 import type {
   VoucherField,
@@ -200,15 +201,25 @@ export function fillableStage(ctx: StageFillContext | undefined, editable: boole
   return key !== null && !ctx.signedLegs.has(key) ? key : null;
 }
 
+/** A one-leg Close copied Open's answers at creation only when it follows an Open voucher (its VF number is on it). */
+function followsOpenVoucher(template: VoucherTemplate, data: VoucherFormData | undefined): boolean {
+  if (rentalLegOf(template.id) !== 'close') return true;
+  const link = data?.[voucherFieldValueKey('details', OPEN_VOUCHER_FIELD_KEY)];
+  return typeof link === 'string' && link.startsWith('VF-');
+}
+
 /**
  * The stage that shows {@link COPIED_FROM_OPEN_NOTE}: the active, unsigned
  * rental stage that checks back in against an earlier one (Close, once Open is
- * signed) — on every visit, not only the one that made the copy.
+ * signed) — on every visit, not only the one that made the copy. A one-leg
+ * Close shows it only when it follows an open voucher (`data` holds the link).
  */
-export function copyNoteStage(ctx: StageFillContext | undefined, editable: boolean): string | null {
+export function copyNoteStage(ctx: StageFillContext | undefined, editable: boolean, data?: VoucherFormData): string | null {
   const key = fillableStage(ctx, editable);
-  const section = key ? ctx?.template?.sections.find((s) => s.key === key) : undefined;
-  return section && ctx?.template?.category === 'RENTAL' && section.condition?.baselineFrom ? section.key : null;
+  const template = ctx?.template;
+  const section = key ? template?.sections.find((s) => s.key === key) : undefined;
+  if (!template || !section || template.category !== 'RENTAL' || !section.condition?.baselineFrom) return null;
+  return followsOpenVoucher(template, data) ? section.key : null;
 }
 
 /** {@link activationFill} for the editor's context. */

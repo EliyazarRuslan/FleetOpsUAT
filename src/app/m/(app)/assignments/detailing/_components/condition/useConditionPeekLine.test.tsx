@@ -88,3 +88,17 @@ describe('useConditionPeekLine', () => {
     expect(qc.getQueryCache().find({ queryKey: CONDITIONS_KEY })).toBeUndefined();
   });
 });
+
+describe('useConditionPeekLine — a rental leg on its own voucher', () => {
+  const CLOSE_VISIT = [{ workshop: '', scope: 'Close Rental', seq: 1, mine: true, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }];
+  const RENTAL = { ...CARD, isOpenRental: true, workshopPairs: CLOSE_VISIT } as unknown as DetailingCard;
+  const CLOSE_V = { id: 5, voucherNo: 'VF-000005', voucherType: 'rental-st-close-passenger', status: 'DRAFT' };
+
+  it("reads the Close leg's voucher, whatever plate it was asked for", () => {
+    expect(line(RENTAL).result.current).toBeNull();
+    qc.setQueryData(['mobile-job-voucher', '77', 'rental', 'close', ''], { voucher: CLOSE_V, link: null });
+    qc.setQueryData(CONDITIONS_KEY, [stage('close', [mark('a', 'NEW')])]);
+    expect(line(RENTAL).result.current).toMatch(/^Vehicle condition · /);
+    expect(line(RENTAL).result.current).not.toBe('Vehicle condition · Not recorded');
+  });
+});

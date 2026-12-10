@@ -184,6 +184,27 @@ describe('copyNoteStage — where the "Copied from Open" note shows', () => {
     expect(copyNoteStage(ctx(), false)).toBeNull();
     expect(copyNoteStage(undefined, true)).toBeNull();
   });
+
+  // Review Focus 5: a one-leg Close copies Open's answers only when it follows a signed Open (server-side, at creation).
+  describe('a one-leg Close voucher', () => {
+    const close = getVoucherTemplate('rental-lt-close-commercial');
+    const closeCtx = { template: close, signatures: [], signedLegs: new Set<string>() };
+
+    it('shows the note when it follows an open voucher', () => {
+      expect(copyNoteStage(closeCtx, true, { 'details.openVoucherNo': 'VF-000123' })).toBe('close');
+    });
+
+    it('shows no note with no open voucher on record, or no link at all', () => {
+      expect(copyNoteStage(closeCtx, true, { 'details.openVoucherNo': 'No open voucher on record' })).toBeNull();
+      expect(copyNoteStage(closeCtx, true, {})).toBeNull();
+      expect(copyNoteStage(closeCtx, true)).toBeNull();
+    });
+
+    it('a one-leg Open never shows it', () => {
+      const open = getVoucherTemplate('rental-lt-open-commercial');
+      expect(copyNoteStage({ template: open, signatures: [], signedLegs: new Set() }, true, { 'details.openVoucherNo': 'VF-000123' })).toBeNull();
+    });
+  });
 });
 
 describe('§11 — the staff name follows the CCR doing the stage', () => {

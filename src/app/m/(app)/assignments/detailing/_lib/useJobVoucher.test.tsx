@@ -360,3 +360,68 @@ describe('useJobVoucher — a filed recovery shows the form it really has', () =
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
   });
 });
+
+describe('useJobVoucher — one rental leg', () => {
+  const RENTAL = { ...CARD, isOpenRental: true } as unknown as DetailingCard;
+  const CLOSE_REF = { id: 12, voucherNo: 'VF-000012', voucherType: 'rental-lt-close-passenger', status: 'DRAFT' };
+  const SIGNED_LINK = { kind: 'signed', voucherId: 3, voucherNo: 'VF-000003', term: 'lt', twoSection: false };
+
+  function setupLeg(options: { leg?: 'open' | 'close'; plate?: string }, card: DetailingCard = RENTAL) {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(() => useJobVoucher(card, 'Tan Ah Kow', null, options), { wrapper });
+  }
+
+  it('asks for the leg, with the typed plate compacted, and keys the answer on both', async () => {
+    m.get.mockResolvedValue({ voucher: null, link: SIGNED_LINK });
+    const { result } = setupLeg({ leg: 'close', plate: ' spc 9289u ' });
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
+    expect(m.get).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher?kind=rental&leg=close&plate=SPC9289U');
+    expect(result.current.link).toEqual(SIGNED_LINK);
+    expect(qc.getQueryState(['mobile-job-voucher', '77', 'rental', 'close', 'SPC9289U'])).toBeDefined();
+    expect(jobVoucherQueryKey('77', 'rental', 'open')).toEqual(['mobile-job-voucher', '77', 'rental', 'open', '']);
+  });
+
+  it('no link answered (an Open leg) reads as null', async () => {
+    m.get.mockResolvedValue({ voucher: null });
+    const { result } = setupLeg({ leg: 'open' });
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
+    expect(m.get).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher?kind=rental&leg=open');
+    expect(result.current.link).toBeNull();
+  });
+
+  it('a leg means nothing on a job that is not a rental', async () => {
+    const { result } = setupLeg({ leg: 'close', plate: 'SPC9289U' }, CARD);
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'none' }));
+    expect(m.get).toHaveBeenCalledWith('/api/mobile/assignments/77/voucher?kind=exchange');
+    expect(result.current.link).toBeNull();
+  });
+
+  it('starts the Close on the car coming back, and every reader of that leg sees it', async () => {
+    m.get.mockResolvedValue({ voucher: null, link: SIGNED_LINK });
+    m.post.mockResolvedValue({ voucher: { ...FORM, ...CLOSE_REF }, created: true });
+    const { result } = setupLeg({ leg: 'close', plate: 'spc9289u' });
+    await waitFor(() => expect(result.current.state.kind).toBe('none'));
+    // The sign gates read the same leg with no plate typed.
+    qc.setQueryData(['mobile-job-voucher', '77', 'rental', 'close', ''], { voucher: null, link: null });
+    await act(async () => {
+      await result.current.start('rental-lt-close-passenger');
+    });
+    const body = m.post.mock.calls[0][1] as { vehicleNumber: string; formData: Record<string, string> };
+    expect(body.vehicleNumber).toBe('SPC9289U');
+    expect(Object.values(body.formData)).not.toContain('SNB1234A');
+    expect(result.current.state).toEqual({ kind: 'ready', voucher: CLOSE_REF });
+    expect(result.current.link).toEqual(SIGNED_LINK);
+    expect(qc.getQueryData(['mobile-job-voucher', '77', 'rental', 'close', ''])).toEqual({ voucher: CLOSE_REF, link: null });
+  });
+
+  it('a Close with no plate typed is made for the job vehicle', async () => {
+    m.post.mockResolvedValue({ voucher: { ...FORM, ...CLOSE_REF }, created: true });
+    const { result } = setupLeg({ leg: 'close' });
+    await waitFor(() => expect(result.current.state.kind).toBe('none'));
+    await act(async () => {
+      await result.current.start('rental-lt-close-passenger');
+    });
+    expect(m.post.mock.calls[0][1]).toMatchObject({ vehicleNumber: 'SNB1234A' });
+  });
+});

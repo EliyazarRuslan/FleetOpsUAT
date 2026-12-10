@@ -28,6 +28,9 @@ const m = vi.hoisted(() => ({
   saveConfirm: vi.fn(),
   conflict: null as string | null,
   kinds: [] as (string | null)[],
+  /** Per rental leg: the voucher state and Open link each leg's lookup answers. */
+  legs: {} as Record<string, { initial?: { kind: string; voucher?: unknown }; link?: unknown }>,
+  options: [] as { leg?: string; plate?: string }[],
 }));
 
 // "No new damage" reads the stage fresh from the server, then PUTs it live.
@@ -71,9 +74,11 @@ vi.mock('../../_lib/useJobVoucher', async () => {
   const { useState } = await import('react');
   return {
     jobVoucherQueryKey: (jobId: string, kind: string) => ['mobile-job-voucher', jobId, kind],
-    useJobVoucher: (_card: unknown, _name: string, outcome?: { code: string } | null) => {
+    useJobVoucher: (_card: unknown, _name: string, outcome?: { code: string } | null, options: { leg?: string; plate?: string } = {}) => {
       m.kinds.push(outcome?.code ?? null);
-      const [state, setState] = useState(m.enabled ? m.initial : { kind: 'off' });
+      m.options.push(options);
+      const leg = options.leg ? m.legs[options.leg] : undefined;
+      const [state, setState] = useState(m.enabled ? (leg?.initial ?? m.initial) : { kind: 'off' });
       const [startError, setStartError] = useState('');
       const start = async (voucherType: string) => {
         setStartError('');
@@ -86,7 +91,7 @@ vi.mock('../../_lib/useJobVoucher', async () => {
           throw err;
         }
       };
-      return { state, start, prepare: start, starting: false, startError, conflict: m.conflict };
+      return { state, start, prepare: start, starting: false, startError, conflict: m.conflict, link: leg?.link ?? null };
     },
   };
 });
@@ -116,7 +121,7 @@ vi.mock('@/app/m/(app)/voucher-forms/_components/condition/SectionCondition', ()
   ),
 }));
 
-import JobConditionBlock from './JobConditionBlock';
+import JobConditionBlock, { JobConditionBlocks } from './JobConditionBlock';
 import VehicleSection from '../VehicleSection';
 import { EMPTY_FORM } from '../../_lib/formDefaults';
 
@@ -166,6 +171,8 @@ beforeEach(() => {
   m.prefill = new Map();
   m.drafts = new Map();
   m.startImpl.mockResolvedValue(EXCHANGE);
+  m.legs = {};
+  m.options = [];
   m.idb = new Map();
   m.saveConfirm.mockResolvedValue(undefined);
 });
@@ -840,4 +847,94 @@ describe('JobConditionBlock — Service Breakdown Form', () => {
     expect(screen.queryByRole('button', { name: 'Start the form' })).toBeNull();
   });
 
+});
+
+describe('JobConditionBlocks — one block per rental leg', () => {
+  const visit = (scope: string) => [{ workshop: '', scope, seq: 1, mine: true, completed: false, unsuccessful: false, collected: false, delivered: false, returned: false, photos: [] }];
+  const rentalCard = (scope: string, over: Partial<DetailingCard> = {}) => card({ isOpenRental: true, workshopPairs: visit(scope) as never, ...over });
+  const blocks = (c: DetailingCard) => wrap(<JobConditionBlocks card={c} ccrName="Tan Ah Kow" viewerOnly={false} />);
+  const sections = () => screen.getAllByRole('region');
+  const REFUSAL = "Open voucher VF-000123 for SNB1234A isn't signed yet. Ask the office to void it if it was abandoned.";
+
+  it('an Open-Close trip shows an Open rental block and a Close rental block, each with its own stage', () => {
+    blocks(rentalCard('Open-Close Rental'));
+    expect(sections().map((s) => within(s).getByRole('heading').textContent)).toEqual(['Open rental', 'Close rental']);
+    expect(within(sections()[0]).getAllByRole('button', { name: /rental/ }).map((b) => b.textContent)).toEqual(['Open rentalNot recorded']);
+    expect(within(sections()[1]).getAllByRole('button', { name: /rental/ }).map((b) => b.textContent)).toEqual(['Close rentalNot recorded']);
+    expect(m.options.map((o) => o.leg)).toEqual(expect.arrayContaining(['open', 'close']));
+  });
+
+  it('a job that is not a rental keeps its one block', () => {
+    blocks(card());
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Vehicle condition']);
+    expect(m.options.every((o) => o.leg === undefined)).toBe(true);
+  });
+
+  it("a Close whose car's Open voucher is unsigned says so and offers no Start", () => {
+    m.legs = { close: { link: { kind: 'unsigned', voucherId: 123, voucherNo: 'VF-000123' } } };
+    blocks(rentalCard('Close Rental'));
+    expect(screen.getByRole('alert').textContent).toBe(REFUSAL);
+    expect(screen.queryByRole('button', { name: 'Mark damage' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'No new damage' })).toBeNull();
+  });
+
+  it('a Close that follows a signed Open takes its term — nothing is asked', async () => {
+    m.legs = { close: { link: { kind: 'signed', voucherId: 3, voucherNo: 'VF-000003', term: 'lt', twoSection: false } } };
+    m.startImpl.mockResolvedValue({ ...EXCHANGE, voucherType: 'rental-lt-close-passenger' });
+    blocks(rentalCard('Close Rental'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    expect((await sheetCondition()).dataset.section).toBe('close');
+    expect(m.startImpl).toHaveBeenCalledWith('rental-lt-close-passenger');
+    expect(screen.queryByRole('heading', { name: 'Short-term or long-term rental?' })).toBeNull();
+  });
+
+  it('a Close with no Open on record asks Short- or Long-term as today', async () => {
+    m.legs = { close: { link: { kind: 'none' } } };
+    m.startImpl.mockResolvedValue({ ...EXCHANGE, voucherType: 'rental-st-close-passenger' });
+    blocks(rentalCard('Close Rental'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark damage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Short-term' }));
+    await sheetCondition();
+    expect(m.startImpl).toHaveBeenCalledWith('rental-st-close-passenger');
+  });
+
+  it('the Open block asks Short- or Long-term and starts an Open voucher', async () => {
+    m.startImpl.mockResolvedValue({ ...EXCHANGE, voucherType: 'rental-st-open-passenger' });
+    blocks(rentalCard('Open-Close Rental'));
+    fireEvent.click(within(sections()[0]).getByRole('button', { name: 'Mark damage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Short-term' }));
+    await sheetCondition();
+    expect(m.startImpl).toHaveBeenCalledWith('rental-st-open-passenger');
+  });
+
+  it('on an Open-Close trip the Close asks for the car coming back before anything starts', async () => {
+    blocks(rentalCard('Open-Close Rental'));
+    const close = sections()[1];
+    expect(within(close).queryByRole('button', { name: 'Mark damage' })).toBeNull();
+    const plate = within(close).getByLabelText(/Car coming back/);
+    fireEvent.change(plate, { target: { value: 'spc 9289u' } });
+    fireEvent.click(within(close).getByRole('button', { name: 'Use this plate' }));
+    await waitFor(() => expect(m.options.at(-1)).toMatchObject({ leg: 'close', plate: 'SPC9289U' }));
+    expect(within(sections()[1]).getByRole('button', { name: 'Mark damage' })).toBeTruthy();
+  });
+
+  it('the refusal on an Open-Close trip names the car coming back', async () => {
+    m.legs = { close: { link: { kind: 'unsigned', voucherId: 123, voucherNo: 'VF-000123' } } };
+    blocks(rentalCard('Open-Close Rental'));
+    // Before a plate is typed the job's own car (going out) is not what the Close follows: no refusal yet.
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(within(sections()[1]).getByLabelText(/Car coming back/), { target: { value: 'SPC9289U' } });
+    fireEvent.click(within(sections()[1]).getByRole('button', { name: 'Use this plate' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Open voucher VF-000123 for SPC9289U isn't signed yet. Ask the office to void it if it was abandoned.",
+    );
+  });
+
+  it('a job on an old two-section voucher keeps one block with both stages', () => {
+    const twoSection = { kind: 'ready', voucher: { ...EXCHANGE, voucherType: 'rental-lt-passenger' } };
+    m.legs = { open: { initial: twoSection }, close: { initial: twoSection } };
+    blocks(rentalCard('Open-Close Rental'));
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Vehicle condition']);
+    expect(chips().map((b) => b.textContent?.startsWith('Open rental') || b.textContent?.startsWith('Close rental'))).toEqual([true, true]);
+  });
 });

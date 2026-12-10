@@ -319,7 +319,7 @@ export function useVoucherDraft(
   // answers, never the clock) — only after any newer offline copy was adopted,
   // never on a signed leg — saved like a typed answer, but not an edit (no stamp).
   const fillKey = fillableStage(stages, isDraft && ready);
-  const copyNoteFor = copyNoteStage(stages, isDraft);
+  const copyNoteFor = copyNoteStage(stages, isDraft, view);
   const fillActiveStage = useEffectEvent(() => {
     const fill = stageFillFor(stages, view);
     if (fill) applyChanges(fill.values);

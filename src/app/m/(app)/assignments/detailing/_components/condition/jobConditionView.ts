@@ -7,12 +7,14 @@ import {
   jobStages,
   REPLACEMENT_STAGE_KEYS,
   stageOpen,
+  stageVoucherLeg,
   type JobFacts,
   type JobStage,
   type JobVoucherRef,
 } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
 import type { DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
+import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import type { MarkView } from '@/app/m/(app)/voucher-forms/_components/condition/markModel';
 import type { VoucherConditions } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
@@ -28,6 +30,8 @@ export interface JobConditionInput {
   viewerOnly: boolean;
   /** The chip the driver tapped, if any. */
   chosenKey: string | null;
+  /** A rental leg's own block: before its voucher, only that leg's stage. */
+  leg?: RentalLeg;
 }
 
 export interface JobConditionView {
@@ -52,10 +56,14 @@ export interface JobConditionView {
   offersNoNewDamage: boolean;
 }
 
-/** Before a voucher: the job's stages. After: those its form (always of the job's kind) has a condition block for. */
-function stagesFor(voucher: JobVoucherRef | null, template: VoucherTemplate | null, facts: JobFacts): JobStage[] {
+/**
+ * Before a voucher: the job's stages (a leg's block: that leg's). After: those
+ * its form (always of the job's kind) has a condition block for — one stage on
+ * a one-leg rental voucher, both on an old two-section one.
+ */
+function stagesFor(voucher: JobVoucherRef | null, template: VoucherTemplate | null, facts: JobFacts, leg?: RentalLeg): JobStage[] {
   const stages = jobStages(jobFormKind(facts), facts);
-  if (!voucher) return stages;
+  if (!voucher) return leg ? stages.filter((s) => stageVoucherLeg(s.sectionKey) === leg) : stages;
   return stages.filter((s) => template?.sections.some((t) => t.key === s.sectionKey && t.condition));
 }
 
@@ -115,8 +123,8 @@ export function stageDrawing(data: VoucherConditions, sectionKey: string): Stage
 }
 
 export function jobConditionView(input: JobConditionInput): JobConditionView {
-  const { card, facts, voucher, template, data, viewerOnly, chosenKey } = input;
-  const stages = stagesFor(voucher, template, facts);
+  const { card, facts, voucher, template, data, viewerOnly, chosenKey, leg } = input;
+  const stages = stagesFor(voucher, template, facts, leg);
   const closedKeys = closedStageKeys(stages, facts, data);
   const open = stages.filter((s) => !closedKeys.has(s.sectionKey));
   const nowKey = currentStageKey(stages, facts);

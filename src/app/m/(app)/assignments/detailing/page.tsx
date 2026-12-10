@@ -59,7 +59,7 @@ import { deriveDetailingView } from './_lib/detailingView';
 import VisitActionArea from './_components/DetailingActionBar';
 import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
-import JobConditionBlock from './_components/condition/JobConditionBlock';
+import { JobConditionBlocks } from './_components/condition/JobConditionBlock';
 import { useMarkedReadings } from './_components/condition/useMarkedReadings';
 import { useConditionPeekLine } from './_components/condition/useConditionPeekLine';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
@@ -991,7 +991,7 @@ export default function DetailingFormPage() {
             // Live pairs, so "the stage for now" follows Collected / Return this session.
             // Open voucher saves the job first; read-only fields have nothing to save.
             condition: jobCard && (
-              <JobConditionBlock
+              <JobConditionBlocks
                 card={{ ...jobCard, workshopPairs }}
                 ccrName={mobileUser?.fullName ?? ''}
                 viewerOnly={jobFlags.viewerOnly}

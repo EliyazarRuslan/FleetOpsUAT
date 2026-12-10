@@ -29,6 +29,13 @@ describe('preparedVoucherType', () => {
     expect(preparedVoucherType(card(true), facts({ isOpenRental: true }))).toBeNull();
   });
 
+  it('never makes a rental leg ahead — an Open asks its term, a Close checks the car\'s Open at the tap', () => {
+    const visit = (rentalLeg: 'open' | 'close', openClose = false) => ({ collected: false, delivered: false, returned: false, rentalLeg, openClose });
+    expect(preparedVoucherType(card(true), facts({ isOpenRental: true, visit: visit('open') }))).toBeNull();
+    expect(preparedVoucherType(card(true), facts({ isOpenRental: true, visit: visit('close') }))).toBeNull();
+    expect(preparedVoucherType(card(true), facts({ isOpenRental: true, visit: visit('open', true) }))).toBeNull();
+  });
+
   it('waits for the first tap when the vehicle type cannot tell Passenger or Commercial', () => {
     expect(preparedVoucherType(card(true), facts({ vehicleType: null }))).toBeNull();
   });

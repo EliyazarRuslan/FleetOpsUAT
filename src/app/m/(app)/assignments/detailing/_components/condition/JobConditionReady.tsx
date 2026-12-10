@@ -1,13 +1,15 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { JobVoucherRef } from '@/lib/jobMarking/jobVoucher';
 import type { DetailingCard } from '@/lib/mobile/types';
+import type { RentalLeg } from '@/lib/vehicleVouchers/rentalLegs';
 import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
 import { findVoucherTemplate } from '@/app/m/(app)/voucher-forms/_components/formHelpers';
 import { useVoucherConditions, type VoucherConditions } from '@/app/m/(app)/voucher-forms/_components/condition/useVoucherConditions';
 import { jobFactsOf } from './jobFacts';
-import { jobConditionView, stageChipSummary, stageDrawing } from './jobConditionView';
+import { jobConditionView, stageChipSummary, stageDrawing, type JobConditionView } from './jobConditionView';
+import type { LegStart } from './legStart';
 import MarkingActions from './JobConditionActions';
 import { ConditionHeading, StageChips } from './JobConditionParts';
 import JobConditionSheet from './JobConditionSheet';
@@ -28,6 +30,30 @@ export interface JobConditionReadyProps {
   start: (voucherType: VoucherTypeId) => Promise<JobVoucherRef>;
   starting: boolean;
   startError: string;
+  /** A rental leg's own block: its stage only, its own voucher. */
+  leg?: RentalLeg;
+  /** The heading; default "Vehicle condition". */
+  title?: string;
+  /** What holds the leg's first voucher back, and a term already known (see legStartOf). */
+  legStart?: LegStart;
+  /** Asked before the first voucher (an Open-Close trip's car coming back); shown above the buttons. */
+  beforeStart?: ReactNode;
+}
+
+const NO_HOLD: LegStart = { hold: null, term: null };
+
+interface ActionGate {
+  showButton: boolean;
+  showNothingNew: boolean;
+  /** The alert under the buttons: why the leg cannot start, else the last press's refusal. */
+  refusal: string | null;
+}
+
+/** A held leg (no plate yet / its Open unsigned) offers nothing to start; a voucher already made is never held. */
+function actionGate(view: JobConditionView, voucher: JobVoucherRef | null, legStart: LegStart, sheetRefusal: string | null): ActionGate {
+  const hold = voucher ? null : legStart.hold;
+  if (!hold) return { showButton: view.showButton, showNothingNew: view.offersNoNewDamage, refusal: sheetRefusal };
+  return { showButton: false, showNothingNew: false, refusal: hold.kind === 'refused' ? hold.message : sheetRefusal };
 }
 
 /** The block's data as the chips, the buttons and the sheet read it: the sheet's queued copy counts as the stage's phone draft. */
@@ -41,7 +67,9 @@ function withSheet(data: VoucherConditions, sheet: MarkingSheet): VoucherConditi
  * stages as chips, Mark damage opening the voucher's own marking card in a
  * sheet, and No new damage.
  */
-export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, headingId, voucher, start, starting, startError }: JobConditionReadyProps) {
+export default function JobConditionReady(props: JobConditionReadyProps) {
+  const { card, viewerOnly, onBeforeLeave, headingId, voucher, start, starting, startError, leg, title, beforeStart } = props;
+  const legStart = props.legStart ?? NO_HOLD;
   const opener = useRef<HTMLButtonElement>(null);
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const voucherId = voucher ? String(voucher.id) : '';
@@ -50,8 +78,9 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
   const sheet = useMarkingSheet(voucherId, () => opener.current?.focus());
   const data = withSheet(useVoucherConditions(voucherId, template), sheet);
   const facts = jobFactsOf(card);
-  const view = jobConditionView({ card, facts, voucher, template, data, viewerOnly, chosenKey });
+  const view = jobConditionView({ card, facts, voucher, template, data, viewerOnly, chosenKey, leg });
   const { stage } = view;
+  const gate = actionGate(view, voucher, legStart, sheet.sectionKey === stage?.sectionKey ? sheet.refusal : null);
 
   const openSheet = (on: JobVoucherRef, sectionKey: string) => {
     setChosenKey(sectionKey);
@@ -60,7 +89,7 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
   const noNew = useNoNewDamage(openSheet);
   const flow = useMarkingStart(facts, start, (started) => {
     if (!noNew.afterStart(started) && stage) openSheet(started, stage.sectionKey);
-  });
+  }, { leg, term: legStart.term });
   const markDamage = () => {
     noNew.forget();
     if (voucher && stage) openSheet(voucher, stage.sectionKey);
@@ -75,7 +104,7 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 border-t border-[var(--color-warm-border)] pt-4">
-      <ConditionHeading id={headingId} />
+      <ConditionHeading id={headingId} title={title} />
       {view.stages.length > 0 && (
         <StageChips
           stages={view.stages}
@@ -89,15 +118,16 @@ export default function JobConditionReady({ card, viewerOnly, onBeforeLeave, hea
         />
       )}
       {stage && <JobConditionThumb {...stageDrawing(data, stage.sectionKey)} />}
+      {beforeStart}
       <MarkingActions
         opener={opener}
-        showButton={view.showButton}
+        showButton={gate.showButton}
         readOnly={view.readOnly}
         starting={starting}
         opening={sheet.opening}
-        refusal={sheet.sectionKey === stage?.sectionKey ? sheet.refusal : null}
+        refusal={gate.refusal}
         onPress={markDamage}
-        nothingNew={{ show: view.offersNoNewDamage, busy: noNew.busy, note: noNew.note, onPress: recordNothingNew }}
+        nothingNew={{ show: gate.showNothingNew, busy: noNew.busy, note: noNew.note, onPress: recordNothingNew }}
         voucherId={voucher?.id ?? null}
         startError={startError}
         flow={flow}

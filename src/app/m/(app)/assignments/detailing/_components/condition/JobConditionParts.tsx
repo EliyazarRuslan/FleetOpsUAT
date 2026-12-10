@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import { jobFormKind, type JobStage } from '@/lib/jobMarking/jobVoucher';
 import { voucherFormRoute } from '@/lib/mobile/routes';
@@ -13,6 +14,7 @@ import type { DetailingCard } from '@/lib/mobile/types';
 import type { RentalFamilyId } from '@/lib/vehicleVouchers/families';
 import { jobVoucherQueryKey } from '../../_lib/useJobVoucher';
 import { jobFactsOf } from './jobFacts';
+import { compactPlate } from './legStart';
 import type { StageState, StageSummary } from './jobConditionSummary';
 
 const STATE_TONE: Record<StageState, StatusTone> = {
@@ -22,16 +24,17 @@ const STATE_TONE: Record<StageState, StatusTone> = {
   unknown: 'neutral',
 };
 
-export function ConditionHeading({ id }: { id: string }) {
+/** The block's heading: "Vehicle condition", or a rental leg's own block ("Open rental" / "Close rental"). */
+export function ConditionHeading({ id, title = 'Vehicle condition' }: { id: string; title?: string }) {
   return (
     <h4 id={id} className="m-0 text-mobile-caption font-semibold text-neutral-700">
-      Vehicle condition
+      {title}
     </h4>
   );
 }
 
 /** "Could not load" — never blocks the rest of the Vehicle section. Try again reads the job's voucher again. */
-export function ConditionUnreachable({ card, headingId }: { card: DetailingCard; headingId: string }) {
+export function ConditionUnreachable({ card, headingId, title }: { card: DetailingCard; headingId: string; title?: string }) {
   const queryClient = useQueryClient();
   const retry = () =>
     void queryClient
@@ -39,7 +42,7 @@ export function ConditionUnreachable({ card, headingId }: { card: DetailingCard;
       .catch((err: unknown) => console.error('[job-marking] voucher refetch failed', err));
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2 border-t border-[var(--color-warm-border)] pt-4">
-      <ConditionHeading id={headingId} />
+      <ConditionHeading id={headingId} title={title} />
       <p className="m-0 text-mobile-support text-neutral-600">Could not load vehicle condition. Check your connection.</p>
       <Button type="button" variant="command" onClick={retry} className="self-start">Try again</Button>
     </section>
@@ -145,6 +148,56 @@ export function RentalTermQuestion({ busy, onPick }: { busy: boolean; onPick: (f
         ))}
       </div>
     </section>
+  );
+}
+
+interface CarComingBackProps {
+  /** The plate in use ('' = none yet). */
+  plate: string;
+  /** A new plate, compacted (no spaces, upper case); '' clears it. */
+  onUse: (plate: string) => void;
+  busy: boolean;
+}
+
+/**
+ * An Open-Close trip's Close is about the car the CCR takes back, which the
+ * job does not name: its plate is asked before the Close voucher starts. Used
+ * on Enter, on leaving the box, or with the button — never on every keystroke
+ * (each plate is a lookup of that car's Open voucher).
+ */
+export function CarComingBackField({ plate, onUse, busy }: CarComingBackProps) {
+  const id = useId();
+  const [typed, setTyped] = useState(plate);
+  const commit = () => {
+    const next = compactPlate(typed);
+    setTyped(next);
+    if (next !== plate) onUse(next);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <Input
+        id={id}
+        label="Car coming back"
+        required
+        inputSize="lg"
+        value={typed}
+        autoCapitalize="characters"
+        autoComplete="off"
+        placeholder="Plate of the car you take back"
+        hint="Needed before its Close voucher can start."
+        onChange={(e) => setTyped(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          // Enter uses the plate; it must not submit the job form around it.
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          commit();
+        }}
+      />
+      <Button type="button" variant="command" onClick={commit} disabled={busy || compactPlate(typed) === ''} className="self-start">
+        Use this plate
+      </Button>
+    </div>
   );
 }
 
