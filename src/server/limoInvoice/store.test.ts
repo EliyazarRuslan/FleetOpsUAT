@@ -53,7 +53,9 @@ describe('insertQueued', () => {
       mx_customer: "C0000'430", expected_pretax: 487.5, requested_by: 12, mode: 'live',
     });
     // The mode it was queued in travels with the row: only a sender in that mode takes it.
-    expect(flat(call.sql)).toContain('requested_by, gateway_mode) SELECT');
+    expect(flat(call.sql)).toContain('requested_by, gateway_mode, next_attempt_at) SELECT');
+    // Due the moment it is queued: same clock as the claim, not the column default.
+    expect(flat(call.sql)).toContain('@requested_by, @mode, SYSDATETIME() WHERE NOT EXISTS');
     expect(JSON.parse(call.inputs.request_json as string)).toEqual(queued.request);
     // Values never reach the SQL text.
     expect(call.sql).not.toContain("C0000'430");
@@ -72,6 +74,7 @@ describe('requeueInvoice', () => {
     expect(q).toContain("SET status = 'QUEUED', gateway_mode = @mode, attempts = 0");
     expect(q).toContain("WHERE job_kind = @kind AND job_id = @job_id AND external_ref = @external_ref AND (status = 'FAILED' OR (@replace_mock = 1 AND gateway_mode = 'mock'))");
     expect(q).toContain('request_json = @request_json');
+    expect(q).toContain('next_attempt_at = SYSDATETIME(), locked_until = NULL');
     expect(last().inputs).toMatchObject({ replace_mock: false, external_ref: 'L7P0AAH', mode: 'live' });
   });
 
@@ -94,16 +97,16 @@ describe('claimNext', () => {
     m.rows = [{ id: '7', external_ref: 'L7P0AAH', request_json: '{}', attempts: 1 }];
     expect(await claimNext(executor, 210, 'live')).toEqual(m.rows[0]);
     const q = flat(last().sql);
-    expect(q).toContain("due.status = 'QUEUED' AND due.gateway_mode = @mode AND due.next_attempt_at <= GETDATE()");
+    expect(q).toContain("due.status = 'QUEUED' AND due.gateway_mode = @mode AND due.next_attempt_at <= SYSDATETIME()");
     expect(q).toContain('ORDER BY due.next_attempt_at, due.id');
-    expect(q).toContain('locked_until = DATEADD(SECOND, @lease, GETDATE()), attempts = t.attempts + 1');
+    expect(q).toContain('locked_until = DATEADD(SECOND, @lease, SYSDATETIME()), attempts = t.attempts + 1');
     expect(last().inputs).toEqual({ lease: 210, mode: 'live' });
   });
 
   it('claims nothing while any invoice is out with a sender — sends are serial across processes', async () => {
     await claimNext(executor, 210, 'mock');
     const q = flat(last().sql);
-    expect(q).toContain("AND NOT EXISTS ( SELECT 1 FROM dbo.fc_limousine_mx_invoices AS busy WITH (TABLOCKX) WHERE busy.status = 'QUEUED' AND busy.locked_until > GETDATE() )");
+    expect(q).toContain("AND NOT EXISTS ( SELECT 1 FROM dbo.fc_limousine_mx_invoices AS busy WITH (TABLOCKX) WHERE busy.status = 'QUEUED' AND busy.locked_until > SYSDATETIME() )");
     // Every reference takes the table lock, so check + claim is one step.
     expect(q.match(/WITH \(TABLOCKX\)/g)).toHaveLength(3);
   });
@@ -137,7 +140,7 @@ describe('outcome writers', () => {
   it('markRetry releases the lease and schedules the next attempt', async () => {
     await markRetry(executor, '7', 'TIMEOUT', 'x'.repeat(1500), 300);
     const call = last();
-    expect(flat(call.sql)).toContain('next_attempt_at = DATEADD(SECOND, @delay, GETDATE()), locked_until = NULL');
+    expect(flat(call.sql)).toContain('next_attempt_at = DATEADD(SECOND, @delay, SYSDATETIME()), locked_until = NULL');
     expect(call.inputs).toMatchObject({ code: 'TIMEOUT', delay: 300 });
     expect((call.inputs.error as string).length).toBe(1000);
   });
@@ -215,5 +218,21 @@ describe('findMxCustomerName', () => {
     expect(await findMxCustomerName(executor, null)).toBeNull();
     expect(m.calls).toHaveLength(0);
     expect(await findMxCustomerName(executor, 'C00000430')).toBeNull();
+  });
+});
+
+describe('queue clock', () => {
+  // GETDATE() is DATETIME (1/300 s). Stored in these DATETIME2 columns it rounds
+  // up for one tick in three, and `column <= GETDATE()` is then false in the same
+  // tick: a row queued and claimed back to back was not due. Seen on SQL Server.
+  it('reads and writes the due time and the lease with one clock', async () => {
+    await insertQueued(executor, queued);
+    await requeueInvoice(executor, queued);
+    await claimNext(executor, 180, 'live');
+    await markRetry(executor, '7', 'TIMEOUT', 'x', 300);
+    for (const call of m.calls) {
+      const clocked = flat(call.sql).match(/(next_attempt_at|locked_until)\s*(=|<=|>)\s*(DATEADD\(SECOND, @\w+, )?GETDATE\(\)/g);
+      expect(clocked).toBeNull();
+    }
   });
 });

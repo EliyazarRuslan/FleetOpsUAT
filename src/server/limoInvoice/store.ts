@@ -103,14 +103,19 @@ function bindSnapshot(req: sql.Request, q: QueuedInvoice): sql.Request {
     .input('mode', sql.VarChar(4), q.mode);
 }
 
+/* Queue clock: next_attempt_at and locked_until are DATETIME2 and are written
+ * and compared with SYSDATETIME() only. GETDATE() is DATETIME (1/300 s): stored
+ * in DATETIME2 it rounds up for one tick in three, and `column <= GETDATE()` is
+ * then false within that tick — a row queued and claimed back to back was not due. */
+
 /** Queue a job's invoice; false when the job already has one (one invoice per job). */
 export async function insertQueued(executor: Executor, q: QueuedInvoice): Promise<boolean> {
   const r = await bindSnapshot(executor.request(), q)
     .input('job_code', sql.NVarChar(20), q.jobCode)
     .input('account_id', sql.NVarChar(50), q.accountId)
     .query(`
-      INSERT INTO ${TABLE} (job_kind, job_id, job_code, external_ref, account_id, mx_customer, request_json, expected_pretax, requested_by, gateway_mode)
-      SELECT @kind, @job_id, @job_code, @external_ref, @account_id, @mx_customer, @request_json, @expected_pretax, @requested_by, @mode
+      INSERT INTO ${TABLE} (job_kind, job_id, job_code, external_ref, account_id, mx_customer, request_json, expected_pretax, requested_by, gateway_mode, next_attempt_at)
+      SELECT @kind, @job_id, @job_code, @external_ref, @account_id, @mx_customer, @request_json, @expected_pretax, @requested_by, @mode, SYSDATETIME()
       WHERE NOT EXISTS (SELECT 1 FROM ${TABLE} WITH (UPDLOCK, HOLDLOCK) WHERE job_kind = @kind AND job_id = @job_id)
     `);
   return (r.rowsAffected[0] ?? 0) > 0;
@@ -124,7 +129,7 @@ export async function requeueInvoice(executor: Executor, q: QueuedInvoice, repla
     .input('replace_mock', sql.Bit, replaceMock)
     .query(`
       UPDATE ${TABLE}
-      SET status = 'QUEUED', gateway_mode = @mode, attempts = 0, next_attempt_at = GETDATE(), locked_until = NULL,
+      SET status = 'QUEUED', gateway_mode = @mode, attempts = 0, next_attempt_at = SYSDATETIME(), locked_until = NULL,
           last_error_code = NULL, last_error = NULL,
           mx_sales_order = NULL, mx_agreement = NULL, mx_invoice = NULL, mx_invoice_status = NULL,
           mx_pretax = NULL, mx_gst = NULL, mx_total = NULL, amount_matches = NULL, sent_at = NULL,
@@ -150,17 +155,17 @@ export async function claimNext(executor: Executor, leaseSeconds: number, mode: 
     .input('mode', sql.VarChar(4), mode)
     .query<ClaimedInvoice>(`
       UPDATE t
-      SET locked_until = DATEADD(SECOND, @lease, GETDATE()), attempts = t.attempts + 1, updated_at = GETDATE()
+      SET locked_until = DATEADD(SECOND, @lease, SYSDATETIME()), attempts = t.attempts + 1, updated_at = GETDATE()
       OUTPUT inserted.id, inserted.external_ref, inserted.request_json, inserted.attempts
       FROM ${TABLE} AS t WITH (TABLOCKX)
       WHERE t.id = (
           SELECT TOP (1) due.id FROM ${TABLE} AS due WITH (TABLOCKX)
-          WHERE due.status = 'QUEUED' AND due.gateway_mode = @mode AND due.next_attempt_at <= GETDATE()
+          WHERE due.status = 'QUEUED' AND due.gateway_mode = @mode AND due.next_attempt_at <= SYSDATETIME()
           ORDER BY due.next_attempt_at, due.id
         )
         AND NOT EXISTS (
           SELECT 1 FROM ${TABLE} AS busy WITH (TABLOCKX)
-          WHERE busy.status = 'QUEUED' AND busy.locked_until > GETDATE()
+          WHERE busy.status = 'QUEUED' AND busy.locked_until > SYSDATETIME()
         )
     `);
   return r.recordset[0] ?? null;
@@ -206,7 +211,7 @@ export async function markRetry(executor: Executor, id: string | number, code: s
     .input('delay', sql.Int, delaySeconds)
     .query(`
       UPDATE ${TABLE}
-      SET next_attempt_at = DATEADD(SECOND, @delay, GETDATE()), locked_until = NULL,
+      SET next_attempt_at = DATEADD(SECOND, @delay, SYSDATETIME()), locked_until = NULL,
           last_error_code = @code, last_error = @error, updated_at = GETDATE()
       WHERE id = @id AND status = 'QUEUED'
     `);
