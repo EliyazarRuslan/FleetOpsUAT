@@ -294,14 +294,10 @@ interface FieldRun { choices: boolean; fields: VoucherField[] }
 
 /** The section's values and choices as runs in the form's own order (notes print after, with the readings). */
 function fieldRuns(section: VoucherSection): FieldRun[] {
-  return section.fields
-    .filter((field) => field.kind !== 'textarea')
-    .reduce<FieldRun[]>((runs, field) => {
-      const choices = isChecklistRow(field);
-      const last = runs[runs.length - 1];
-      if (last && last.choices === choices) return [...runs.slice(0, -1), { choices, fields: [...last.fields, field] }];
-      return [...runs, { choices, fields: [field] }];
-    }, []);
+  const fields = section.fields.filter((field) => field.kind !== 'textarea');
+  // A run starts at the first field and wherever a field is the other kind than the one before it.
+  const starts = fields.flatMap((field, i) => (i === 0 || isChecklistRow(field) !== isChecklistRow(fields[i - 1]) ? [i] : []));
+  return starts.map((start, n) => ({ choices: isChecklistRow(fields[start]), fields: fields.slice(start, starts[n + 1] ?? fields.length) }));
 }
 
 /** A section that is not a checklist: values four to a row and each choice on its own row, in the form's order. */
