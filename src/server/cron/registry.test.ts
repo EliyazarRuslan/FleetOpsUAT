@@ -17,6 +17,14 @@ describe('maximo cron entries', () => {
     expect(job?.description.endsWith('Runs only while Maximo sync is switched on.')).toBe(true);
   });
 
+  it('limousine_mx_invoice is registered, every minute', () => {
+    const job = byKey('limousine_mx_invoice');
+    expect(job?.envVar).toBe('LIMOUSINE_MX_INVOICE_CRON');
+    expect(job?.tzEnvVar).toBe('LIMOUSINE_MX_INVOICE_CRON_TZ');
+    expect(job?.defaultSchedule).toBe('* * * * *');
+    expect(job?.label.length).toBeGreaterThan(0);
+  });
+
   it('keys stay unique', () => {
     expect(new Set(CRON_JOBS.map((j) => j.key)).size).toBe(CRON_JOBS.length);
   });

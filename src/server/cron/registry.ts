@@ -102,6 +102,15 @@ export const CRON_JOBS: CronJobMeta[] = [
     tzEnvVar: 'LIMOUSINE_AUTO_COMPLETE_CRON_TZ',
     defaultSchedule: '* * * * *',
   },
+  {
+    key: 'limousine_mx_invoice',
+    label: 'Limousine Invoice Sender',
+    description:
+      'Sends queued Limousine and Chauffeur job invoices to Maximo, one at a time, and stores the invoice number returned. Failed sends are retried with a growing wait. Runs only while Maximo invoicing is switched on.',
+    envVar: 'LIMOUSINE_MX_INVOICE_CRON',
+    tzEnvVar: 'LIMOUSINE_MX_INVOICE_CRON_TZ',
+    defaultSchedule: '* * * * *',
+  },
 ];
 
 export type CronConfigSource = 'database' | 'env' | 'default';

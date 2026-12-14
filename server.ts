@@ -24,6 +24,7 @@ import { runMaximoSync } from './src/server/maximo/runSync';
 import { runMaximoReconcile } from './src/server/maximo/reconcile';
 import { runMaximoStatusPoll } from './src/server/maximo/statusPoll';
 import { runLimousineAutoComplete } from './src/server/limousineAutoComplete';
+import { runLimoInvoiceSender } from './src/server/limoInvoice/runSender';
 
 initSocketServer();
 console.log('[server] Socket.io server started');
@@ -161,6 +162,16 @@ startCronScheduler({
       if (res.errors.length) console.error(`[limousine-auto-complete-cron] errors: ${res.errors.join('; ')}`);
     } catch (e) {
       console.error('[limousine-auto-complete-cron] failed:', e);
+    }
+  },
+
+  // Every minute: queued Limousine / Chauffeur invoices → Maximo, one at a time.
+  // Returns at once while LIMO_MX_INVOICE_MODE is off and never throws.
+  limousine_mx_invoice: async () => {
+    const t0 = Date.now();
+    const res = await runLimoInvoiceSender();
+    if (res.sent || res.retried || res.failed) {
+      console.log(`[limo-mx-invoice-cron] sent ${res.sent} • retried ${res.retried} • failed ${res.failed} in ${Date.now() - t0}ms`);
     }
   },
 });
