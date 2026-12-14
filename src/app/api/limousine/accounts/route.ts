@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, sql } from '@/lib/db';
+import { isMissingTable } from '@/server/limousineOptions';
+import { listAccountMxCustomers } from '@/server/limoInvoice/store';
 
 interface AccountContact {
   prefix: string;
@@ -25,6 +27,16 @@ interface AccountRow {
   account_email: string;
   billing_term: number;
   created_at: string;
+}
+
+/** account id → Maximo customer number; empty until scripts/add-limousine-mx-invoices.ts has run. */
+async function mxCustomersByAccount(pool: Awaited<ReturnType<typeof getReadPool>>): Promise<Map<string, string>> {
+  try {
+    return await listAccountMxCustomers(pool);
+  } catch (error) {
+    if (isMissingTable(error)) return new Map();
+    throw error;
+  }
 }
 
 async function withContacts(pool: Awaited<ReturnType<typeof getReadPool>>, accounts: AccountRow[]) {
@@ -135,7 +147,11 @@ export async function GET(request: NextRequest) {
           ORDER BY created_at DESC
         `);
 
-    return NextResponse.json({ success: true, data: await withContacts(pool, result.recordset) });
+    const [accounts, mxCustomers] = await Promise.all([withContacts(pool, result.recordset), mxCustomersByAccount(pool)]);
+    return NextResponse.json({
+      success: true,
+      data: accounts.map((account) => ({ ...account, mx_customer: mxCustomers.get(account.id.toLowerCase()) ?? null })),
+    });
   } catch (error) {
     console.error('[limousine accounts GET]', error);
     return NextResponse.json({ success: false, error: 'Failed to load limousine accounts' }, { status: 500 });

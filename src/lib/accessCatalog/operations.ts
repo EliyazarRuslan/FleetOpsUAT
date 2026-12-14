@@ -140,6 +140,7 @@ export const OPERATIONS_MODULES: AccessModule[] = [
     { key: 'complete', label: 'Complete' }, { key: 'cancel', label: 'Cancel', sensitive: true },
     { key: 'edit', label: 'Edit job' }, { key: 'delete', label: 'Delete job', sensitive: true },
     { key: 'charges', label: 'Edit job charges' },
+    { key: 'invoice', label: 'Create Maximo invoice', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
   { module: 'limousine', label: 'Limousine', group: 'operations', navHref: '/limousine', fields: [
@@ -153,6 +154,7 @@ export const OPERATIONS_MODULES: AccessModule[] = [
     { key: 'create-account', label: 'Create Account' },
     { key: 'create-job', label: 'Create Job' },
     { key: 'rates', label: 'Edit Rates' },
+    { key: 'mx-customer', label: 'Edit Maximo customer number', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
   // Management Dashboard — one module per tab so Access Control can grant a
