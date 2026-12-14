@@ -25,6 +25,8 @@ export interface LimousineAccount extends CustomerAccount {
   postal_code: string;
   cellular_phone: string;
   persons_in_charge: AccountPersonInCharge[];
+  /** The Maximo customer number this account's jobs are invoiced to (FleetOps-held; null until typed in). */
+  mx_customer?: string | null;
 }
 
 type StoredJob = Pick<Booking, 'status' | 'notes' | 'start_date' | 'end_date'>;

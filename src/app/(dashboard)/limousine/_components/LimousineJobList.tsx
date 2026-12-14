@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -8,6 +9,8 @@ import { bookingStatusOf, fareFactsOf, isEditableJob, jobRowsOf, type Booking, t
 import { filterJobRows, type JobRow } from '../_lib/jobList';
 import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
 import JobChargesPanel from './JobChargesPanel';
+import JobInvoiceButton from './JobInvoiceButton';
+import JobInvoicePanel from './JobInvoicePanel';
 import type { JobListFilters } from './JobListControls';
 import { FarmOutJobCharges } from './JobSubconCost';
 import LimousineJobDetails from './LimousineJobDetails';
@@ -34,6 +37,8 @@ function JobRowItem({ row: r, item, now, view }: { row: JobRow; item: Booking; n
   const detailsId = `lj-job-details-${r.id}`;
   const chargesOpen = view.chargesJobId === r.id;
   const chargesId = `lj-job-charges-${r.id}`;
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const invoiceId = `lj-job-invoice-${r.id}`;
   const farmOut = parseLimousineNotes(item.notes).jobType === 'OUTSOURCE';
   const time = r.time ? ` · ${formatTimeRange(r.time, r.dropoffTime, { pickupDate: r.date, dropoffDate: r.dropoffDate })}` : '';
   return (
@@ -43,6 +48,7 @@ function JobRowItem({ row: r, item, now, view }: { row: JobRow; item: Booking; n
         <JobStatus item={item} now={now} />
         {isEditableJob(item, bookingStatusOf(item, now)) && <Button type="button" variant="outline" size="sm" onClick={() => view.onEdit(item)}>Edit Details</Button>}
         {tripLinesOf(item.notes).length > 0 && <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} aria-controls={chargesId} onClick={() => view.onCharges(chargesOpen ? null : r.id)}>Edit Charges</Button>}
+        <JobInvoiceButton kind="LIMOUSINE" jobId={r.id} completed={Boolean(r.completed)} open={invoiceOpen} controls={invoiceId} onToggle={() => setInvoiceOpen((was) => !was)} />
         <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${r.company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => view.onToggle(r.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
           <svg className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
         </button>
@@ -51,6 +57,7 @@ function JobRowItem({ row: r, item, now, view }: { row: JobRow; item: Booking; n
       {chargesOpen && <div id={chargesId}>{farmOut
         ? <FarmOutJobCharges jobId={r.id} fare={fareFactsOf(item)} />
         : <JobChargesPanel jobId={r.id} fare={fareFactsOf(item)} />}</div>}
+      {invoiceOpen && <JobInvoicePanel kind="LIMOUSINE" jobId={r.id} id={invoiceId} />}
     </li>
   );
 }

@@ -4,6 +4,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
 import type { LimousineAccount } from '../_lib/limousineBookings';
 import { withOccurrenceKeys } from '../_lib/occurrenceKeys';
+import AccountMxCustomerField from './AccountMxCustomerField';
 
 const personName = (p: LimousineAccount['contacts'][number]) => [p.prefix, p.first_name, p.last_name].filter(Boolean).join(' ');
 
@@ -13,6 +14,7 @@ function AccountDetails({ item }: { item: LimousineAccount }) {
     <dl id={`account-details-${item.id}`} className="mt-4 grid gap-x-4 gap-y-3 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-4 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
       <dt className="label-th">Company Name</dt><dd className="break-words text-ink">{item.company_name || '—'}</dd>
       <dt className="label-th">Account Code</dt><dd className="break-words text-ink">{item.account_code || '—'}</dd>
+      <dt className="label-th">Maximo customer no.</dt><dd><AccountMxCustomerField accountId={item.id} saved={item.mx_customer ?? null} /></dd>
       <dt className="label-th">Email</dt><dd className="break-words text-ink">{item.email || '—'}</dd>
       <dt className="label-th">Phone</dt><dd className="break-words text-ink">{item.phone || '—'}</dd>
       <dt className="label-th">Street</dt><dd className="break-words text-ink">{item.street || '—'}</dd>

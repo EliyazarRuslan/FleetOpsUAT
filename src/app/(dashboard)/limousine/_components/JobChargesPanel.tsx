@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import { isChargeLineReady, MAX_CHARGE_LINES, type CancellationPercent, type ChargeLine } from '@/lib/limousineCharges';
 import { fetchEnvelope, jsonInit } from '../_lib/limoFetch';
+import { MX_INVOICE_PREVIEW_KEY, MX_INVOICES_QUERY_KEY } from '../_lib/mxInvoices';
 import {
   chargeRateNeeds, priceJobCharges, rateSourceText,
   type ChargeQueries, type ChargeRateNeeds, type ChauffeurFareFacts, type JobFareFacts,
@@ -90,6 +91,9 @@ function useSaveCharges(jobId: string, chargesUrl: string, hasCredit: boolean, o
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['limousine-job-charges', jobId] });
+      // An open Maximo invoice panel shows these charges: it must not keep the old total.
+      await queryClient.invalidateQueries({ queryKey: [MX_INVOICE_PREVIEW_KEY] });
+      await queryClient.invalidateQueries({ queryKey: MX_INVOICES_QUERY_KEY });
       if (hasCredit) {
         // A refund changes the Master contract's credit balance.
         await queryClient.invalidateQueries({ queryKey: ['limousine-account-master-rates-effective'] });

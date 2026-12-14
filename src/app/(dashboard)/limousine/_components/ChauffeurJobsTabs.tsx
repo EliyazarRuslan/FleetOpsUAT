@@ -14,6 +14,8 @@ import { CHAUFFEUR_STATUS_LABEL, fetchChauffeurJobs } from '../_lib/chauffeurJob
 import { CHAUFFEUR_JOBS_QUERY_KEY } from '../_lib/queryKeys';
 import { chauffeurSpanOf } from '../_lib/chauffeurJobForm';
 import JobChargesPanel from './JobChargesPanel';
+import JobInvoiceButton from './JobInvoiceButton';
+import JobInvoicePanel from './JobInvoicePanel';
 import ChauffeurJobForm from './ChauffeurJobForm';
 import CostComparisonList from './CostComparisonList';
 import { useChauffeurCosts } from './useChauffeurCosts';
@@ -83,6 +85,8 @@ function ChauffeurJobDetails({ job: j, id }: { job: ChauffeurJob; id: string }) 
 /** Chauffeur jobs, open and Completed together — one line each (account · date · time span), with Edit Details, Edit Charges and ▾ details. */
 function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: ChauffeurJob) => void; message?: string; filters: JobListFilters; focus?: { id: string } | null }) {
   const [chargesId, setChargesId] = useState<string | null>(null);
+  // The row whose Maximo invoice panel is open (one at a time).
+  const [invoiceJobId, setInvoiceJobId] = useState<string | null>(null);
   const jobs = useQuery<{ data: ChauffeurJob[] }>({ queryKey: QUERY_KEY, queryFn: fetchChauffeurJobs });
   // The Limousine accounts — to re-link an edited job's saved account by id.
   const accounts = useQuery<{ data: CustomerAccount[] }>({ queryKey: ['limousine-accounts'], queryFn: async () => readJson(await fetch('/api/limousine/accounts')) });
@@ -131,6 +135,8 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
             const chargesOpen = chargesId === j.id;
             const open = expanded.has(j.id);
             const detailsId = `cj-job-details-${j.id}`;
+            const invoiceOpen = invoiceJobId === j.id;
+            const invoicePanelId = `cj-job-invoice-${j.id}`;
             const company = r.company || '—';
             return (
               <li key={j.id} className="px-5 py-2.5">
@@ -140,6 +146,7 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
                   <StatusBadge status={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : CHAUFFEUR_STATUS_LABEL[status]} tone={JOB_STATUS_TONE[kind]} size="sm" />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
+                  <JobInvoiceButton kind="CHAUFFEUR" jobId={j.id} completed={status === 'COMPLETED'} open={invoiceOpen} controls={invoicePanelId} onToggle={() => setInvoiceJobId(invoiceOpen ? null : j.id)} />
                   <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(j.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
                     <svg className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
                   </button>
@@ -150,6 +157,7 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
                   <JobChargesPanel jobId={j.id} fare={null} chargesUrl={`/api/chauffeur-jobs/${j.id}/charges`}
                     chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia, accountId: j.accountId }} />
                 )}
+                {invoiceOpen && <JobInvoicePanel kind="CHAUFFEUR" jobId={j.id} id={invoicePanelId} />}
               </li>
             );
           })}
