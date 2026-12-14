@@ -5,8 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import type { InvoiceJobKind, InvoiceSummary } from '@/lib/limoInvoice/types';
 import {
-  createMxInvoice, fetchInvoicePreview, formatMoney, formatSentAt, MX_INVOICES_QUERY_KEY, mxInvoicePreviewKey, panelStateOf, standingInvoice,
-  type InvoicePreviewData,
+  createMxInvoice, fetchInvoicePreview, formatMoney, formatSentAt, MX_INVOICES_QUERY_KEY, mxInvoicePreviewKey, panelStateOf, retryWaitOf,
+  sendMxInvoiceNow, standingInvoice, type InvoicePreviewData, type RetryWait,
 } from '../_lib/mxInvoices';
 import { withOccurrenceKeys } from '../_lib/occurrenceKeys';
 
@@ -94,15 +94,33 @@ function CreateControls({ label, total, customer, pending, onCreate }: { label: 
   );
 }
 
+interface SendNow { pending: boolean; error: string | null; run: () => void }
+
+/** Between tries: when the next one goes by itself, and the button that sends it at once. */
+function RetryWaitNote({ wait, sendNow }: { wait: RetryWait; sendNow: SendNow }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p className={NOTE}>
+        The next try goes by itself in {wait.nextTry}.
+        {wait.sendNowIn && <> You can send it now in {wait.sendNowIn} — Maximo may still be working on the last try.</>}
+      </p>
+      {wait.canSendNow && <Button type="button" variant="outline" onClick={sendNow.run} disabled={sendNow.pending}>{sendNow.pending ? 'Sending...' : 'Send now'}</Button>}
+    </div>
+  );
+}
+
 /** The invoice is queued: what is on its way, and anything that holds it up. */
-function SendingInvoice({ invoice, preview }: { invoice: InvoiceSummary; preview: InvoicePreviewData }) {
+function SendingInvoice({ invoice, preview, sendNow }: { invoice: InvoiceSummary; preview: InvoicePreviewData; sendNow: SendNow }) {
+  const wait = retryWaitOf(preview, invoice);
   return (
     <div className="space-y-2">
-      <p role="status" className="text-sm font-semibold text-ink">{preview.unavailable ? 'Waiting to be sent' : 'Sending to Maximo'} — {formatMoney(invoice.expectedPreTax)} before GST, customer {invoice.mxCustomer}.</p>
-      {preview.unavailable
-        ? <p role="alert" className={WARNING}>{preview.unavailable} It is sent once that is fixed.</p>
-        : <p className={NOTE}>Usually under two minutes. The invoice number appears here by itself.</p>}
+      <p role="status" className="text-sm font-semibold text-ink">{preview.unavailable || wait ? 'Waiting to be sent' : 'Sending to Maximo'} — {formatMoney(invoice.expectedPreTax)} before GST, customer {invoice.mxCustomer}.</p>
+      {preview.unavailable && <p role="alert" className={WARNING}>{preview.unavailable} It is sent once that is fixed.</p>}
+      {!preview.unavailable && !wait && <p className={NOTE}>Usually under two minutes. The invoice number appears here by itself.</p>}
       {invoice.lastError && <p className={WARNING}>Attempt {invoice.attempts} did not go through ({invoice.lastError}). FleetOps will try again.</p>}
+      {wait && <RetryWaitNote wait={wait} sendNow={sendNow} />}
+      {/* Only while it still waits: once it has gone (or failed), the refusal is history. */}
+      {wait && sendNow.error && <p role="alert" className={DANGER}>{sendNow.error}</p>}
       {preview.chargesChanged && (
         <p role="alert" className={WARNING}>
           The job charges changed after this invoice was requested: now {formatMoney(preview.total)}. It is being sent with {formatMoney(invoice.expectedPreTax)} — correct the invoice in Maximo once it is created.
@@ -153,11 +171,11 @@ function DraftActions({ preview, label, pending, error, onCreate }: { preview: I
   );
 }
 
-function PanelBody({ preview, pending, error, onCreate }: { preview: InvoicePreviewData; pending: boolean; error: string | null; onCreate: () => void }) {
+function PanelBody({ preview, pending, error, onCreate, sendNow }: { preview: InvoicePreviewData; pending: boolean; error: string | null; onCreate: () => void; sendNow: SendNow }) {
   const state = panelStateOf(preview);
   const invoice = standingInvoice(preview);
   if (state === 'sent' && invoice) return <SentInvoice invoice={invoice} chargesChanged={preview.chargesChanged} currentTotal={preview.total} />;
-  if (state === 'sending' && invoice) return <SendingInvoice invoice={invoice} preview={preview} />;
+  if (state === 'sending' && invoice) return <SendingInvoice invoice={invoice} preview={preview} sendNow={sendNow} />;
   const failed = state === 'failed' ? invoice : null;
   return (
     <div className="space-y-3">
@@ -178,21 +196,24 @@ export default function JobInvoicePanel({ kind, jobId, id }: { kind: InvoiceJobK
     // While the invoice is on its way, look again every few seconds.
     refetchInterval: (query) => (query.state.data?.invoice?.status === 'QUEUED' ? 5_000 : false),
   });
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: mxInvoicePreviewKey(kind, jobId) });
+    await queryClient.invalidateQueries({ queryKey: MX_INVOICES_QUERY_KEY });
+  };
   const create = useMutation({
     // The total on screen at the moment of confirming goes with the request.
     mutationFn: (total: string) => createMxInvoice(kind, jobId, total),
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: mxInvoicePreviewKey(kind, jobId) });
-      await queryClient.invalidateQueries({ queryKey: MX_INVOICES_QUERY_KEY });
-    },
+    onSettled: refresh,
   });
+  const hurry = useMutation({ mutationFn: () => sendMxInvoiceNow(kind, jobId), onSettled: refresh });
+  const sendNow: SendNow = { pending: hurry.isPending, error: hurry.isError ? hurry.error.message : null, run: () => hurry.mutate() };
   const headingId = `${id}-heading`;
   return (
     <section id={id} aria-labelledby={headingId} className="mt-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-3">
       <h3 id={headingId} className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Maximo invoice</h3>
       {preview.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{preview.error.message}</p>}
       {preview.isLoading && <p className="text-sm text-neutral-500">Loading invoice...</p>}
-      {preview.data && <PanelBody preview={preview.data} pending={create.isPending} error={create.isError ? create.error.message : null} onCreate={() => preview.data && create.mutate(preview.data.total)} />}
+      {preview.data && <PanelBody preview={preview.data} pending={create.isPending} error={create.isError ? create.error.message : null} onCreate={() => preview.data && create.mutate(preview.data.total)} sendNow={sendNow} />}
     </section>
   );
 }

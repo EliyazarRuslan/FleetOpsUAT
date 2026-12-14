@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   requeueInvoice: vi.fn(),
   hasSchema: vi.fn(),
   findMxCustomerName: vi.fn(),
+  sendQueuedNow: vi.fn(),
 }));
 
 vi.mock('@/lib/db', () => ({ getPool: async () => ({ pool: 'write' }), getReadPool: async () => ({ pool: 'read' }) }));
@@ -20,9 +21,10 @@ vi.mock('./store', async (importOriginal) => ({
   insertQueued: m.insertQueued,
   requeueInvoice: m.requeueInvoice,
   findMxCustomerName: m.findMxCustomerName,
+  sendQueuedNow: m.sendQueuedNow,
 }));
 
-import { INVOICING_NOT_CONFIGURED, INVOICING_OFF, previewInvoice, requestInvoice } from './service';
+import { INVOICING_NOT_CONFIGURED, INVOICING_OFF, previewInvoice, requestInvoice, sendInvoiceNow } from './service';
 
 const JOB_ID = '6f1c2f7e-5b0a-4d53-9a53-1f0a8f3f2b11';
 
@@ -56,6 +58,7 @@ beforeEach(() => {
   m.insertQueued.mockResolvedValue(true);
   m.requeueInvoice.mockResolvedValue(true);
   m.findMxCustomerName.mockResolvedValue('Example Mobility Pte Ltd');
+  m.sendQueuedNow.mockResolvedValue(true);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -255,5 +258,65 @@ describe('previewInvoice', () => {
     expect(await previewInvoice('LIMOUSINE', JOB_ID)).toBeNull();
     m.hasSchema.mockResolvedValue(false);
     expect((await previewInvoice('LIMOUSINE', JOB_ID))?.unavailable).toBe('not set up');
+  });
+});
+
+describe('sendInvoiceNow', () => {
+  const waiting = (patch: Partial<InvoiceRow> = {}) => row({ attempts: 4, last_error: 'Could not reach Maximo: fetch failed', retry_in_seconds: 1620, send_now_in_seconds: 0, ...patch });
+
+  it('makes the waiting invoice due now, in the server mode', async () => {
+    m.findInvoice.mockResolvedValue(waiting());
+    const result = await sendInvoiceNow('LIMOUSINE', JOB_ID);
+
+    expect(result).toMatchObject({ ok: true, hurried: true, invoice: { jobId: JOB_ID, status: 'QUEUED', attempts: 4, retryInSeconds: null, sendNowInSeconds: null } });
+    expect(m.sendQueuedNow).toHaveBeenCalledWith({ pool: 'write' }, 'LIMOUSINE', JOB_ID, 'live');
+    // It moves the try forward and nothing else: the request that was confirmed is sent as it is.
+    expect(m.requeueInvoice).not.toHaveBeenCalled();
+    expect(m.insertQueued).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['off', INVOICING_OFF],
+    ['live', INVOICING_NOT_CONFIGURED],
+  ])('refuses while invoices cannot be sent from this server (%s)', async (mode, message) => {
+    vi.stubEnv('LIMO_MX_INVOICE_MODE', mode);
+    vi.stubEnv('LIMO_MX_INVOICE_URL', '');
+    expect(await sendInvoiceNow('LIMOUSINE', JOB_ID)).toEqual({ ok: false, status: 503, error: message });
+    expect(m.findInvoice).not.toHaveBeenCalled();
+    expect(m.sendQueuedNow).not.toHaveBeenCalled();
+  });
+
+  it('refuses before the tables exist', async () => {
+    m.hasSchema.mockResolvedValue(false);
+    expect(await sendInvoiceNow('LIMOUSINE', JOB_ID)).toEqual({ ok: false, status: 503, error: 'not set up' });
+    expect(m.sendQueuedNow).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a job with no invoice', async () => {
+    m.findInvoice.mockResolvedValue(null);
+    expect(await sendInvoiceNow('LIMOUSINE', JOB_ID)).toEqual({ ok: false, status: 404, error: 'This job has no invoice.' });
+    expect(m.sendQueuedNow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['already invoiced', { status: 'SENT', mx_invoice: 'CXI00191502' }, 'This job is already invoiced — CXI00191502.'],
+    ['failed', { status: 'FAILED' }, 'This invoice failed — open it and use Send again.'],
+    ['queued in another mode', waiting({ gateway_mode: 'mock' }), 'This invoice was queued in test mode, and this server sends to Maximo. Create the invoice again to replace it.'],
+    ['still settling in Maximo', waiting({ send_now_in_seconds: 140 }), 'Maximo may still be working on the last try. Wait a few minutes, then send it now.'],
+  ] as const)('refuses an invoice that is %s, and changes nothing', async (_name, patch, error) => {
+    m.findInvoice.mockResolvedValue(row(patch));
+    expect(await sendInvoiceNow('LIMOUSINE', JOB_ID)).toEqual({ ok: false, status: 409, error });
+    expect(m.sendQueuedNow).not.toHaveBeenCalled();
+  });
+
+  it('is content when the invoice is already on its way (a second click, or the sender got there first)', async () => {
+    m.findInvoice.mockResolvedValue(row({ attempts: 4, last_error: 'x' }));
+    expect(await sendInvoiceNow('LIMOUSINE', JOB_ID)).toMatchObject({ ok: true, hurried: false, invoice: { status: 'QUEUED' } });
+    expect(m.sendQueuedNow).not.toHaveBeenCalled();
+
+    // Waiting when read, taken by the sender before the update: nothing was hurried.
+    m.findInvoice.mockResolvedValue(waiting());
+    m.sendQueuedNow.mockResolvedValue(false);
+    expect(await sendInvoiceNow('LIMOUSINE', JOB_ID)).toMatchObject({ ok: true, hurried: false });
   });
 });

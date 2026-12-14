@@ -30,6 +30,11 @@ export const MX_MAX_LINES = 50;
 export const MX_HEADER_DESCRIPTION_MAX = 100;
 export const MX_LINE_DESCRIPTION_MAX = 500;
 
+/** After a try that may have left Maximo still working on the call (a timeout,
+ *  a lost connection), no repeat goes out sooner than this: the script answers
+ *  a repeat with the same invoice only once the first run has finished. */
+export const MX_SETTLE_SECONDS = 300;
+
 export interface MxInvoiceLine {
   type: MxFeeType;
   description: string;
@@ -81,4 +86,8 @@ export interface InvoiceSummary {
   sentAt: string | null;
   /** Made in mock mode: a test row, nothing was sent to Maximo. */
   test: boolean;
+  /** Seconds until the next automatic try, for an invoice waiting after a failed one; else null. */
+  retryInSeconds: number | null;
+  /** For an invoice waiting on a retry: seconds until "Send now" is allowed (0 = now); else null. */
+  sendNowInSeconds: number | null;
 }

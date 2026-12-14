@@ -1,7 +1,7 @@
 // fc_limousine_mx_invoices / fc_limousine_account_mx_customers — every SQL
 // statement of the Limousine → Maximo invoice. All values are bound parameters.
 import { sql } from '@/lib/db';
-import type { InvoiceJobKind, InvoiceStatus, InvoiceSummary, MxInvoiceRequest, MxInvoiceResult } from '@/lib/limoInvoice/types';
+import { MX_SETTLE_SECONDS, type InvoiceJobKind, type InvoiceStatus, type InvoiceSummary, type MxInvoiceRequest, type MxInvoiceResult } from '@/lib/limoInvoice/types';
 
 type Executor = { request: () => sql.Request };
 
@@ -32,11 +32,28 @@ export interface InvoiceRow {
   sent_at: Date | null;
   /** The mode the row was queued in (and is sent in). */
   gateway_mode: InvoiceGatewayMode | null;
+  /** Worked out by the query, on the database clock — see RETRY_WAIT_COLUMNS. */
+  retry_in_seconds?: number | null;
+  send_now_in_seconds?: number | null;
 }
+
+/** A queued invoice that failed a try and waits for the next one (not one out with a sender). */
+const WAITING_ON_RETRY = `status = 'QUEUED' AND last_error_code IS NOT NULL AND next_attempt_at > SYSDATETIME()
+  AND (locked_until IS NULL OR locked_until <= SYSDATETIME())`;
+
+/** The last try (updated_at, written when it failed) has had MX_SETTLE_SECONDS
+ *  to finish in Maximo. One rule, read by the screens and enforced by sendQueuedNow. */
+const SETTLED = `updated_at <= DATEADD(SECOND, -${MX_SETTLE_SECONDS}, SYSDATETIME())`;
+const SETTLE_LEFT = `${MX_SETTLE_SECONDS} - DATEDIFF(SECOND, updated_at, SYSDATETIME())`;
+
+/** How long until the next automatic try, and until "Send now" is allowed (0 =
+ *  now, never 0 before SETTLED). Counted here so the screens never compare clocks. */
+const RETRY_WAIT_COLUMNS = `CASE WHEN ${WAITING_ON_RETRY} THEN DATEDIFF(SECOND, SYSDATETIME(), next_attempt_at) END AS retry_in_seconds,
+  CASE WHEN ${WAITING_ON_RETRY} THEN IIF(${SETTLED}, 0, IIF(${SETTLE_LEFT} < 1, 1, ${SETTLE_LEFT})) END AS send_now_in_seconds`;
 
 const SUMMARY_COLUMNS = `id, job_kind, CAST(job_id AS VARCHAR(36)) AS job_id, job_code, external_ref, mx_customer, expected_pretax,
   status, attempts, last_error, mx_sales_order, mx_invoice, mx_invoice_status, mx_pretax, mx_gst, mx_total, amount_matches,
-  requested_at, sent_at, gateway_mode`;
+  requested_at, sent_at, gateway_mode, ${RETRY_WAIT_COLUMNS}`;
 
 const money = (value: number | null): string | null => (value === null || value === undefined ? null : Number(value).toFixed(2));
 
@@ -60,6 +77,8 @@ export function toInvoiceSummary(row: InvoiceRow): InvoiceSummary {
     requestedAt: new Date(row.requested_at).toISOString(),
     sentAt: row.sent_at ? new Date(row.sent_at).toISOString() : null,
     test: row.gateway_mode === 'mock',
+    retryInSeconds: row.retry_in_seconds ?? null,
+    sendNowInSeconds: row.send_now_in_seconds ?? null,
   };
 }
 
@@ -137,6 +156,26 @@ export async function requeueInvoice(executor: Executor, q: QueuedInvoice, repla
           requested_by = @requested_by, requested_at = GETDATE(), updated_at = GETDATE()
       WHERE job_kind = @kind AND job_id = @job_id AND external_ref = @external_ref
         AND (status = 'FAILED' OR (@replace_mock = 1 AND gateway_mode = 'mock'))
+    `);
+  return (r.rowsAffected[0] ?? 0) > 0;
+}
+
+/** "Send now": make an invoice that waits on a retry due at once, for the sender's
+ *  next tick. Only one queued in this server's mode, not out with a sender, and
+ *  whose last try has had MX_SETTLE_SECONDS to finish in Maximo. The tries made
+ *  and the saved request are untouched. False when nothing matched. */
+export async function sendQueuedNow(executor: Executor, kind: InvoiceJobKind, jobId: string, mode: InvoiceGatewayMode): Promise<boolean> {
+  const r = await executor.request()
+    .input('kind', sql.VarChar(10), kind)
+    .input('job_id', sql.UniqueIdentifier, jobId)
+    .input('mode', sql.VarChar(4), mode)
+    .input('settle', sql.Int, MX_SETTLE_SECONDS)
+    .query(`
+      UPDATE ${TABLE}
+      SET next_attempt_at = SYSDATETIME()
+      WHERE job_kind = @kind AND job_id = @job_id AND status = 'QUEUED' AND gateway_mode = @mode AND last_error_code IS NOT NULL
+        AND next_attempt_at > SYSDATETIME() AND (locked_until IS NULL OR locked_until <= SYSDATETIME())
+        AND updated_at <= DATEADD(SECOND, -@settle, SYSDATETIME())
     `);
   return (r.rowsAffected[0] ?? 0) > 0;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InvoiceSummary } from '@/lib/limoInvoice/types';
-import { formatMoney, formatSentAt, invoiceBadgeOf, invoiceKey, invoiceRefetchMs, invoicesByJob, panelStateOf, standingInvoice, type InvoicePreviewData } from './mxInvoices';
+import { formatMoney, formatSentAt, invoiceBadgeOf, invoiceKey, invoiceRefetchMs, invoicesByJob, panelStateOf, retryWaitOf, standingInvoice, waitText, type InvoicePreviewData } from './mxInvoices';
 
 const JOB_ID = '6f1c2f7e-5b0a-4d53-9a53-1f0a8f3f2b11';
 
@@ -8,6 +8,7 @@ const invoice = (patch: Partial<InvoiceSummary> = {}): InvoiceSummary => ({
   kind: 'LIMOUSINE', jobId: JOB_ID, jobCode: 'L7P0AAH', status: 'SENT', mxCustomer: 'C00000430', expectedPreTax: '487.50',
   invoiceNo: 'CXI00191502', salesOrder: 'SO1228317', invoiceStatus: 'REVIEWED', preTax: '487.50', gst: '43.88', total: '531.38',
   amountMatches: true, attempts: 1, lastError: null, requestedAt: '2026-12-14T03:00:00.000Z', sentAt: '2026-12-14T03:01:00.000Z', test: false,
+  retryInSeconds: null, sendNowInSeconds: null,
   ...patch,
 });
 
@@ -99,5 +100,52 @@ describe('a test row made in mock mode', () => {
   it('a real invoice always counts', () => {
     expect(panelStateOf(preview({ mode: 'mock', invoice: invoice() }))).toBe('sent');
     expect(panelStateOf(preview({ mode: 'off', invoice: invoice(), unavailable: 'off' }))).toBe('sent');
+  });
+});
+
+describe('waitText', () => {
+  it.each([
+    [0, 'less than a minute'],
+    [59, 'less than a minute'],
+    [60, 'about 1 minute'],
+    [61, 'about 2 minutes'],
+    [1620, 'about 27 minutes'],
+    [3600, 'about 60 minutes'],
+  ])('%i seconds reads "%s"', (seconds, text) => {
+    expect(waitText(seconds)).toBe(text);
+  });
+});
+
+describe('retryWaitOf', () => {
+  const queued = (patch: Partial<InvoiceSummary> = {}) => invoice({ status: 'QUEUED', invoiceNo: null, attempts: 4, lastError: 'Could not reach Maximo: fetch failed', ...patch });
+
+  it('is nothing for an invoice that is not waiting on a retry', () => {
+    expect(retryWaitOf(preview(), queued())).toBeNull();
+    expect(retryWaitOf(preview(), invoice())).toBeNull();
+  });
+
+  it('offers Send now once the last try has settled', () => {
+    expect(retryWaitOf(preview(), queued({ retryInSeconds: 1620, sendNowInSeconds: 0 }))).toEqual({ nextTry: 'about 27 minutes', canSendNow: true, sendNowIn: null });
+  });
+
+  it('says how long until Send now, while Maximo may still be working on the last try', () => {
+    expect(retryWaitOf(preview(), queued({ retryInSeconds: 3500, sendNowInSeconds: 200 }))).toEqual({ nextTry: 'about 59 minutes', canSendNow: false, sendNowIn: 'about 4 minutes' });
+  });
+
+  it('says nothing about Send now when the automatic try comes first anyway', () => {
+    expect(retryWaitOf(preview(), queued({ retryInSeconds: 40, sendNowInSeconds: 280 }))).toEqual({ nextTry: 'less than a minute', canSendNow: false, sendNowIn: null });
+    expect(retryWaitOf(preview(), queued({ retryInSeconds: 280, sendNowInSeconds: 280 }))).toEqual({ nextTry: 'about 5 minutes', canSendNow: false, sendNowIn: null });
+  });
+
+  it('is nothing for an invoice that is no longer queued, whatever it carries', () => {
+    expect(retryWaitOf(preview(), invoice({ status: 'FAILED', retryInSeconds: 100, sendNowInSeconds: 0 }))).toBeNull();
+  });
+
+  it('never offers Send now while this server cannot send at all', () => {
+    const settling = retryWaitOf(preview({ unavailable: 'switched off' }), queued({ retryInSeconds: 3500, sendNowInSeconds: 200 }));
+    expect(settling).toEqual({ nextTry: 'about 59 minutes', canSendNow: false, sendNowIn: null });
+
+    const wait = retryWaitOf(preview({ unavailable: 'Maximo invoicing is switched off on this server.' }), queued({ retryInSeconds: 1620, sendNowInSeconds: 0 }));
+    expect(wait).toEqual({ nextTry: 'about 27 minutes', canSendNow: false, sendNowIn: null });
   });
 });

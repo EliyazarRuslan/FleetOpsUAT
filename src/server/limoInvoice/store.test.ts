@@ -18,8 +18,9 @@ vi.mock('@/lib/db', () => ({
 
 import {
   claimNext, findAccountMxCustomer, findInvoice, findMxCustomerName, insertQueued, listAccountMxCustomers, markFailed, markRetry, markSent,
-  requeueInvoice, saveAccountMxCustomer, toInvoiceSummary, type InvoiceRow, type QueuedInvoice,
+  requeueInvoice, saveAccountMxCustomer, sendQueuedNow, toInvoiceSummary, type InvoiceRow, type QueuedInvoice,
 } from './store';
+import { MX_SETTLE_SECONDS } from '@/lib/limoInvoice/types';
 
 const executor = {
   request() {
@@ -176,12 +177,56 @@ describe('findInvoice / toInvoiceSummary', () => {
       kind: 'LIMOUSINE', jobId: JOB_ID, jobCode: 'L7P0AAH', status: 'SENT', mxCustomer: 'C00000430', expectedPreTax: '487.50',
       invoiceNo: 'CXI00191502', salesOrder: 'SO1', invoiceStatus: 'REVIEWED', preTax: '487.50', gst: '43.88', total: '531.38',
       amountMatches: true, attempts: 1, lastError: null, requestedAt: '2026-12-14T03:00:00.000Z', sentAt: '2026-12-14T03:01:00.000Z', test: false,
+      retryInSeconds: null, sendNowInSeconds: null,
     });
+  });
+
+  it('carries how long a queued invoice waits for its next try, and when it may be sent now', () => {
+    const waiting = toInvoiceSummary({ ...row, status: 'QUEUED', retry_in_seconds: 1620, send_now_in_seconds: 0 });
+    expect(waiting).toMatchObject({ retryInSeconds: 1620, sendNowInSeconds: 0 });
+    expect(toInvoiceSummary({ ...row, retry_in_seconds: null, send_now_in_seconds: null })).toMatchObject({ retryInSeconds: null, sendNowInSeconds: null });
+  });
+
+  it('works the two waits out on the database clock, for a row waiting on a retry only', async () => {
+    await findInvoice(executor, 'LIMOUSINE', JOB_ID);
+    const q = flat(last().sql);
+    const waiting = "status = 'QUEUED' AND last_error_code IS NOT NULL AND next_attempt_at > SYSDATETIME() AND (locked_until IS NULL OR locked_until <= SYSDATETIME())";
+    expect(q).toContain(`CASE WHEN ${waiting} THEN DATEDIFF(SECOND, SYSDATETIME(), next_attempt_at) END AS retry_in_seconds`);
+    // Settled is judged exactly as sendQueuedNow judges it, so the button is never offered a moment early.
+    const settled = `updated_at <= DATEADD(SECOND, -${MX_SETTLE_SECONDS}, SYSDATETIME())`;
+    const left = `${MX_SETTLE_SECONDS} - DATEDIFF(SECOND, updated_at, SYSDATETIME())`;
+    expect(q).toContain(`CASE WHEN ${waiting} THEN IIF(${settled}, 0, IIF(${left} < 1, 1, ${left})) END AS send_now_in_seconds`);
   });
 
   it('keeps unknowns null for a queued row', () => {
     const summary = toInvoiceSummary({ ...row, status: 'QUEUED', mx_invoice: null, mx_pretax: null, mx_gst: null, mx_total: null, amount_matches: null, sent_at: null });
     expect(summary).toMatchObject({ invoiceNo: null, preTax: null, total: null, amountMatches: null, sentAt: null });
+  });
+});
+
+describe('sendQueuedNow', () => {
+  it('makes an invoice that waits on a retry due now, only once its last try has settled', async () => {
+    expect(await sendQueuedNow(executor, 'LIMOUSINE', JOB_ID, 'live')).toBe(true);
+    const q = flat(last().sql);
+    expect(q).toContain('SET next_attempt_at = SYSDATETIME() WHERE');
+    expect(q).toContain("WHERE job_kind = @kind AND job_id = @job_id AND status = 'QUEUED' AND gateway_mode = @mode AND last_error_code IS NOT NULL");
+    expect(q).toContain('AND next_attempt_at > SYSDATETIME() AND (locked_until IS NULL OR locked_until <= SYSDATETIME())');
+    // Maximo may still be working on the try that timed out: a repeat before it has finished could make a second invoice.
+    expect(q).toContain('AND updated_at <= DATEADD(SECOND, -@settle, SYSDATETIME())');
+    expect(last().inputs).toEqual({ kind: 'LIMOUSINE', job_id: JOB_ID, mode: 'live', settle: MX_SETTLE_SECONDS });
+  });
+
+  it('keeps the tries made so far and the time of the last one', async () => {
+    await sendQueuedNow(executor, 'LIMOUSINE', JOB_ID, 'live');
+    const set = flat(last().sql).split(' WHERE ')[0];
+    expect(set).not.toContain('attempts');
+    expect(set).not.toContain('updated_at');
+    expect(set).not.toContain('last_error');
+  });
+
+  it('reports false when the invoice is not waiting on a retry', async () => {
+    m.affected = 0;
+    expect(await sendQueuedNow(executor, 'LIMOUSINE', JOB_ID, 'live')).toBe(false);
   });
 });
 
@@ -230,6 +275,8 @@ describe('queue clock', () => {
     await requeueInvoice(executor, queued);
     await claimNext(executor, 180, 'live');
     await markRetry(executor, '7', 'TIMEOUT', 'x', 300);
+    await sendQueuedNow(executor, 'LIMOUSINE', JOB_ID, 'live');
+    await findInvoice(executor, 'LIMOUSINE', JOB_ID);
     for (const call of m.calls) {
       const clocked = flat(call.sql).match(/(next_attempt_at|locked_until)\s*(=|<=|>)\s*(DATEADD\(SECOND, @\w+, )?GETDATE\(\)/g);
       expect(clocked).toBeNull();

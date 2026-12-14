@@ -9,7 +9,7 @@
 // already created for the reference.
 import { z } from 'zod';
 import { getPool } from '@/lib/db';
-import type { MxInvoiceRequest } from '@/lib/limoInvoice/types';
+import { MX_SETTLE_SECONDS, type MxInvoiceRequest } from '@/lib/limoInvoice/types';
 import { limoInvoiceEndpoint, limoInvoiceMode, type LimoInvoiceEndpoint } from './config';
 import { mockSend, sendToMaximo, type GatewayResult } from './gateway';
 import { hasLimoInvoiceSchema } from './schema';
@@ -22,7 +22,7 @@ export const RETRY_DELAYS_SECONDS = [60, 300, 900, 3600] as const;
 /** After a failure that may have left Maximo still working on the call, wait at
  *  least this long: the script only answers a repeat with the same invoice once
  *  the first run has finished. */
-export const UNSETTLED_MIN_DELAY_SECONDS = 300;
+export const UNSETTLED_MIN_DELAY_SECONDS = MX_SETTLE_SECONDS;
 const UNSETTLED_CODES: ReadonlySet<string> = new Set(['TIMEOUT', 'NETWORK', 'BAD_RESPONSE']);
 /** Added to the call timeout so a lease always outlasts the attempt it covers. */
 const LEASE_MARGIN_SECONDS = 120;

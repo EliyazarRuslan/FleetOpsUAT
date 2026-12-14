@@ -15,7 +15,8 @@ vi.mock('./schema', () => ({ hasLimoInvoiceSchema: m.hasSchema }));
 vi.mock('./store', () => ({ claimNext: m.claimNext, markSent: m.markSent, markRetry: m.markRetry, markFailed: m.markFailed }));
 vi.mock('./gateway', async (importOriginal) => ({ ...(await importOriginal<typeof import('./gateway')>()), sendToMaximo: m.sendToMaximo }));
 
-import { MAX_ATTEMPTS, MAX_PER_TICK, retryDelaySeconds, runLimoInvoiceSender } from './runSender';
+import { MX_SETTLE_SECONDS } from '@/lib/limoInvoice/types';
+import { MAX_ATTEMPTS, MAX_PER_TICK, retryDelaySeconds, runLimoInvoiceSender, UNSETTLED_MIN_DELAY_SECONDS } from './runSender';
 
 const REQUEST = {
   externalRef: 'L7P0AAH', customer: 'C00000430', costCentre: '015', description: 'BEING CHARGES',
@@ -205,5 +206,9 @@ describe('retryDelaySeconds', () => {
 
   it('retries a number collision after a minute: Maximo answered, nothing is in flight', () => {
     expect(retryDelaySeconds(1, 'NUMBER_COLLISION')).toBe(60);
+  });
+
+  it('shares its settling time with "Send now", which may not go sooner', () => {
+    expect(UNSETTLED_MIN_DELAY_SECONDS).toBe(MX_SETTLE_SECONDS);
   });
 });

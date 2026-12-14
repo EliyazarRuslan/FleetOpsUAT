@@ -71,6 +71,36 @@ export function panelStateOf(preview: InvoicePreviewData): InvoicePanelState {
   return preview.blockers.length ? 'blocked' : 'ready';
 }
 
+/** A wait in words — "less than a minute", "about 27 minutes". */
+export function waitText(seconds: number): string {
+  const minutes = Math.ceil(seconds / 60);
+  if (seconds < 60) return 'less than a minute';
+  return `about ${minutes} minute${minutes === 1 ? '' : 's'}`;
+}
+
+export interface RetryWait {
+  /** Until the next automatic try. */
+  nextTry: string;
+  canSendNow: boolean;
+  /** Until "Send now" is allowed, while Maximo may still be working on the last try; null otherwise. */
+  sendNowIn: string | null;
+}
+
+/** For a queued invoice waiting on a retry: when it goes by itself, and whether
+ *  the user may send it now. Null when it is not waiting on one. */
+export function retryWaitOf(preview: InvoicePreviewData, invoice: InvoiceSummary): RetryWait | null {
+  if (invoice.status !== 'QUEUED' || invoice.retryInSeconds === null) return null;
+  const settleLeft = invoice.sendNowInSeconds ?? 0;
+  const sendable = !preview.unavailable && invoice.sendNowInSeconds !== null;
+  // Worth a mention only when "Send now" would come before the automatic try.
+  const sooner = settleLeft > 0 && settleLeft < invoice.retryInSeconds;
+  return {
+    nextTry: waitText(invoice.retryInSeconds),
+    canSendNow: sendable && settleLeft === 0,
+    sendNowIn: sendable && sooner ? waitText(settleLeft) : null,
+  };
+}
+
 /** "487.50" → "S$487.50"; "-50.00" → "-S$50.00"; null → "—". */
 export function formatMoney(amount: string | null): string {
   const cents = amount === null ? Number.NaN : Math.round(Number(amount) * 100);
@@ -99,6 +129,11 @@ export async function fetchInvoicePreview(kind: InvoiceJobKind, jobId: string): 
  *  refuses if the job's charges no longer add up to it. */
 export async function createMxInvoice(kind: InvoiceJobKind, jobId: string, total: string): Promise<void> {
   await fetchEnvelope('/api/limousine/mx-invoices', 'Unable to create the invoice', jsonInit('POST', { kind, jobId, total }));
+}
+
+/** Send a queued invoice that waits on a retry at once (the server refuses when it may not). */
+export async function sendMxInvoiceNow(kind: InvoiceJobKind, jobId: string): Promise<void> {
+  await fetchEnvelope('/api/limousine/mx-invoices/send-now', 'Unable to send the invoice now', jsonInit('POST', { kind, jobId }));
 }
 
 export async function saveAccountMxCustomer(accountId: string, mxCustomer: string): Promise<void> {

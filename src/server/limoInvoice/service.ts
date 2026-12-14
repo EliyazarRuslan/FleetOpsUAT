@@ -7,7 +7,7 @@ import type { InvoiceJobKind, InvoiceSummary, MxFeeType } from '@/lib/limoInvoic
 import { limoInvoiceEndpoint, limoInvoiceMode, type LimoInvoiceMode } from './config';
 import { loadInvoiceJob } from './jobFacts';
 import { hasLimoInvoiceSchema, MISSING_LIMO_INVOICE_SCHEMA } from './schema';
-import { findInvoice, findMxCustomerName, insertQueued, requeueInvoice, toInvoiceSummary, type InvoiceRow } from './store';
+import { findInvoice, findMxCustomerName, insertQueued, requeueInvoice, sendQueuedNow, toInvoiceSummary, type InvoiceRow } from './store';
 
 export const INVOICING_OFF = 'Maximo invoicing is switched off on this server.';
 export const INVOICING_NOT_CONFIGURED = 'The Maximo connection is not set up on this server — ask an administrator.';
@@ -139,4 +139,44 @@ export async function requestInvoice(kind: InvoiceJobKind, jobId: string, userId
   if (!saved) return refuse(409, `Job code ${draft.request.externalRef} is already used by another job's invoice — a Maximo reference is used once.`);
   // Not written = another user got there first; report the invoice as it now stands.
   return { ok: true, invoice: toInvoiceSummary(saved), queued: written ? (existing ? 'retry' : 'new') : 'already' };
+}
+
+export type SendNowResult =
+  | { ok: true; invoice: InvoiceSummary; /** False when it was already on its way. */ hurried: boolean }
+  | { ok: false; status: 404 | 409 | 503; error: string };
+
+const refuseNow = (status: 404 | 409 | 503, error: string): SendNowResult => ({ ok: false, status, error });
+
+/** Why this invoice cannot be sent now; null when it can, or is already on its way. */
+function sendNowBlocker(row: InvoiceRow, mode: 'mock' | 'live'): SendNowResult | null {
+  if (row.status === 'SENT') return refuseNow(409, `This job is already invoiced${row.mx_invoice ? ` — ${row.mx_invoice}` : ''}.`);
+  if (row.status === 'FAILED') return refuseNow(409, 'This invoice failed — open it and use Send again.');
+  if (row.gateway_mode !== mode) {
+    return refuseNow(409, mode === 'live'
+      ? 'This invoice was queued in test mode, and this server sends to Maximo. Create the invoice again to replace it.'
+      : 'This invoice was queued for Maximo, and this server is in test mode.');
+  }
+  if ((row.send_now_in_seconds ?? 0) > 0) return refuseNow(409, 'Maximo may still be working on the last try. Wait a few minutes, then send it now.');
+  return null;
+}
+
+/** "Send now" on an invoice that waits for its next automatic try: the sender
+ *  takes it on its next tick instead. It sends what was confirmed, unchanged,
+ *  and never sooner than Maximo needs to finish the try before — the store's
+ *  update holds that rule; the checks here only say why. */
+export async function sendInvoiceNow(kind: InvoiceJobKind, jobId: string): Promise<SendNowResult> {
+  const mode = limoInvoiceMode();
+  const unavailable = invoicingUnavailable(mode);
+  if (unavailable || mode === 'off') return refuseNow(503, unavailable ?? INVOICING_OFF);
+  const pool = await getPool();
+  if (!(await hasLimoInvoiceSchema(pool))) return refuseNow(503, MISSING_LIMO_INVOICE_SCHEMA);
+
+  const row = await findInvoice(pool, kind, jobId);
+  if (!row) return refuseNow(404, 'This job has no invoice.');
+  const blocked = sendNowBlocker(row, mode);
+  if (blocked) return blocked;
+  // Queued and not waiting on a retry: due, or out with the sender — nothing to hurry.
+  const waiting = row.retry_in_seconds !== null && row.retry_in_seconds !== undefined;
+  const hurried = waiting ? await sendQueuedNow(pool, kind, jobId, mode) : false;
+  return { ok: true, hurried, invoice: { ...toInvoiceSummary(row), retryInSeconds: null, sendNowInSeconds: null } };
 }
