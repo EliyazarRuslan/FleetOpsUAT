@@ -5,6 +5,11 @@
  * row, and the acknowledgement + signature panel. The full vehicle-condition
  * block follows (drawn by pdf.ts through `deps`), unchanged in content.
  *
+ * Part 2 (2026-12-14) adds what the other forms need: a group heading above a
+ * stage (an exchange's "Form 1 · Customer vehicle"), a section with only a few
+ * choices printed as full-width choice rows after its values, sections without
+ * a signature, and signatures side by side when there is no wording beside them.
+ *
  * Every function draws at `ctx.y` and moves it down; `deps.ensureSpace` may
  * start a continuation page first.
  */
@@ -31,6 +36,11 @@ export interface ExecStageDeps {
   /** True when the stage prints as one "pending" line. */
   pending: boolean;
   renderPending: () => void;
+  /** Form keys the summary strip already prints; left out of the stage. */
+  consumed: ReadonlySet<string>;
+  /** Printed under the heading instead of the stage (an old voucher's Close done on another voucher). */
+  replacedBy: string | null;
+  renderNote: (text: string) => void;
 }
 
 /** The stage's dashboard readings, printed only when at least one is known. */
@@ -75,10 +85,32 @@ export function renderExecHeading(
   ctx.y = baseline - 8;
 }
 
-/** `{n} of {m} recorded` for a stage with checklist rows; undefined otherwise. */
+const GROUP_H = 20;
+const GROUP_SIZE = 7.5;
+const GROUP_TRACKING = 1.35;
+
+/** `FORM 1 · CUSTOMER VEHICLE` with a gold hairline to the right edge; kept with the stage heading under it. */
+function renderExecGroup(ctx: ExecCtx, ensureSpace: (needed: number) => void, group: string): void {
+  ensureSpace(GROUP_H + HEADING_H + 40);
+  const { page, fonts } = ctx;
+  const text = group.toUpperCase();
+  const baseline = ctx.y - GROUP_SIZE;
+  const style = { size: GROUP_SIZE, font: fonts.bold, color: EXEC.goldText, tracking: GROUP_TRACKING };
+  drawTracked(page, text, MARGIN, baseline, style);
+  const textW = fonts.bold.widthOfTextAtSize(safeLine(text), GROUP_SIZE) + GROUP_TRACKING * Math.max(0, text.length - 1);
+  drawRule(page, MARGIN + textW + 9, MARGIN + CONTENT_W, baseline + GROUP_SIZE * 0.35, HAIRLINE, EXEC.gold);
+  ctx.y -= GROUP_H;
+}
+
+/** A section with fewer choice rows than this is not a checklist: its choices print full width, uncounted. */
+const CHECKLIST_MIN_ROWS = 4;
+
+const isChecklist = (section: VoucherSection): boolean => section.fields.filter(isChecklistRow).length >= CHECKLIST_MIN_ROWS;
+
+/** `{n} of {m} recorded` for a stage with a checklist; undefined otherwise. */
 export function recordedNote(form: VehicleVoucherForm, section: VoucherSection): { text: string; done: boolean } | undefined {
   const rows = section.fields.filter(isChecklistRow);
-  if (rows.length === 0) return undefined;
+  if (!isChecklist(section)) return undefined;
   const answered = rows.filter((f) => isAnswered(form.formData[`${section.key}.${f.key}`])).length;
   return { text: `${answered} of ${rows.length} recorded`, done: answered === rows.length };
 }
@@ -124,16 +156,21 @@ function rowLayout(ctx: ExecCtx, section: VoucherSection, field: VoucherField): 
   return { field, labels, detail, options, optionsW, height };
 }
 
+/** One option at `x`: the chosen one white on its charcoal pill, the others plain grey. */
+function drawOption(page: PDFPage, fonts: Fonts, option: OptionMark, x: number, centreY: number): void {
+  const baseline = centreY - OPT_SIZE * 0.35;
+  if (option.chosen) {
+    drawRoundedBox(page, x, centreY - PILL_H / 2, option.width, PILL_H, { fill: EXEC.charcoal, radius: 3 });
+    page.drawText(option.text, { x: x + PILL_PAD_X, y: baseline, size: OPT_SIZE, font: fonts.bold, color: EXEC.white });
+    return;
+  }
+  page.drawText(option.text, { x, y: baseline, size: OPT_SIZE, font: fonts.regular, color: EXEC.faint });
+}
+
 function drawOptions(page: PDFPage, fonts: Fonts, row: RowLayout, right: number, centreY: number): void {
   let x = right - row.optionsW;
   for (const option of row.options) {
-    const baseline = centreY - OPT_SIZE * 0.35;
-    if (option.chosen) {
-      drawRoundedBox(page, x, centreY - PILL_H / 2, option.width, PILL_H, { fill: EXEC.charcoal, radius: 3 });
-      page.drawText(option.text, { x: x + PILL_PAD_X, y: baseline, size: OPT_SIZE, font: fonts.bold, color: EXEC.white });
-    } else {
-      page.drawText(option.text, { x, y: baseline, size: OPT_SIZE, font: fonts.regular, color: EXEC.faint });
-    }
+    drawOption(page, fonts, option, x, centreY);
     x += option.width + OPT_GAP;
   }
 }
@@ -170,7 +207,111 @@ function renderChecklist(ctx: ExecCtx, section: VoucherSection, deps: ExecStageD
   ctx.y -= 14;
 }
 
+/* ── Choice rows (a section with only a few choices) ───────────────────── */
+
+const CHOICE_LABEL_W = 150;
+const CHOICE_X = MARGIN + CHOICE_LABEL_W + 12;
+const CHOICE_W = MARGIN + CONTENT_W - CHOICE_X;
+const CHOICE_LINE_H = PILL_H + 3.5;
+
+interface ChoiceLayout { field: VoucherField; labels: string[]; lines: OptionMark[][]; detail: string[]; height: number }
+
+/** Options in printed order, wrapped to the width right of the label. */
+function flowOptions(options: OptionMark[]): OptionMark[][] {
+  const lines: OptionMark[][] = [];
+  let line: OptionMark[] = [];
+  let used = 0;
+  for (const option of options) {
+    const next = used === 0 ? option.width : used + OPT_GAP * 2 + option.width;
+    if (next > CHOICE_W && line.length > 0) {
+      lines.push(line);
+      line = [option];
+      used = option.width;
+      continue;
+    }
+    line.push(option);
+    used = next;
+  }
+  if (line.length > 0) lines.push(line);
+  return lines;
+}
+
+function choiceLayout(ctx: ExecCtx, section: VoucherSection, field: VoucherField): ChoiceLayout {
+  const { fonts, form } = ctx;
+  const chosen = raw(form, section, field);
+  const marks = optionMarks(fonts, field, chosen);
+  // An answer that is not one of the printed options (an old form's wording) is still printed, as the chosen one.
+  const known = chosen === '' || marks.some((m) => m.chosen);
+  const text = safeLine(chosen);
+  const all = known ? marks : [...marks, { text, chosen: true, width: fonts.bold.widthOfTextAtSize(text, OPT_SIZE) + PILL_PAD_X * 2 }];
+  const lines = flowOptions(all);
+  const labels = wrapText(field.label, fonts.regular, ROW_LABEL_SIZE, CHOICE_LABEL_W);
+  const detailText = valueText(form.formData[`${section.key}.${field.key}.detail`]).trim();
+  const showDetail = field.kind === 'selectDetail' && detailText !== '' && detailVisible(field, form.formData[`${section.key}.${field.key}`]);
+  const detail = showDetail
+    ? wrapText(`${field.detailLabel ? `${field.detailLabel}: ` : ''}${detailText}`, fonts.regular, DETAIL_SIZE, CHOICE_W)
+    : [];
+  const body = Math.max(labels.length * ROW_LINE_H, lines.length * CHOICE_LINE_H + detail.length * DETAIL_LINE_H);
+  return { field, labels, lines, detail, height: ROW_PAD * 2 + body };
+}
+
+function drawChoice(ctx: ExecCtx, row: ChoiceLayout, top: number, ruled: boolean): void {
+  const { page, fonts } = ctx;
+  const firstBaseline = top - ROW_PAD - ROW_LABEL_SIZE * 0.8;
+  row.labels.forEach((line, i) => {
+    page.drawText(line, { x: MARGIN, y: firstBaseline - i * ROW_LINE_H, size: ROW_LABEL_SIZE, font: fonts.regular, color: EXEC.ink2 });
+  });
+  row.lines.forEach((line, n) => {
+    const centreY = firstBaseline + ROW_LABEL_SIZE * 0.3 - n * CHOICE_LINE_H;
+    let x = CHOICE_X;
+    for (const option of line) {
+      drawOption(page, fonts, option, x, centreY);
+      x += option.width + OPT_GAP * 2;
+    }
+  });
+  const detailTop = firstBaseline - row.lines.length * CHOICE_LINE_H + 1.5;
+  row.detail.forEach((line, i) => {
+    page.drawText(line, { x: CHOICE_X, y: detailTop - i * DETAIL_LINE_H, size: DETAIL_SIZE, font: fonts.regular, color: EXEC.charcoal });
+  });
+  if (ruled) drawRule(page, MARGIN, MARGIN + CONTENT_W, top - row.height, HAIRLINE, EXEC.rowRule);
+}
+
+/** Each choice on its own full-width row: label left, every option right of it, the chosen one in its pill. */
+function renderChoiceRows(ctx: ExecCtx, section: VoucherSection, deps: ExecStageDeps): void {
+  const rows = section.fields.filter(isChecklistRow).map((field) => choiceLayout(ctx, section, field));
+  if (rows.length === 0) return;
+  rows.forEach((row, index) => {
+    deps.ensureSpace(row.height);
+    drawChoice(ctx, row, ctx.y, index < rows.length - 1);
+    ctx.y -= row.height;
+  });
+  ctx.y -= 12;
+}
+
 /* ── Labelled values (date, time, sign-off answers) ────────────────────── */
+
+interface FieldRun { choices: boolean; fields: VoucherField[] }
+
+/** The section's values and choices as runs in the form's own order (notes print after, with the readings). */
+function fieldRuns(section: VoucherSection): FieldRun[] {
+  return section.fields
+    .filter((field) => field.kind !== 'textarea')
+    .reduce<FieldRun[]>((runs, field) => {
+      const choices = isChecklistRow(field);
+      const last = runs[runs.length - 1];
+      if (last && last.choices === choices) return [...runs.slice(0, -1), { choices, fields: [...last.fields, field] }];
+      return [...runs, { choices, fields: [field] }];
+    }, []);
+}
+
+/** A section that is not a checklist: values four to a row and each choice on its own row, in the form's order. */
+function renderInOrder(ctx: ExecCtx, section: VoucherSection, deps: ExecStageDeps): void {
+  for (const run of fieldRuns(section)) {
+    const part: VoucherSection = { ...section, fields: run.fields };
+    if (run.choices) renderChoiceRows(ctx, part, deps);
+    else renderValues(ctx, part, deps);
+  }
+}
 
 const VALUE_COLS = 4;
 const VALUE_GAP = 15;
@@ -181,23 +322,32 @@ function printedValue(field: VoucherField, value: string): string {
   return field.kind === 'date' ? formatVoucherDate(value) : value;
 }
 
-/** Fields that are neither checklist rows nor notes, four to a row: label over value. */
+/**
+ * Fields that are neither checklist rows nor notes, four to a row: label over
+ * value. The last cell of a row that is not full takes the rest of the width,
+ * so a lone address or a long answer is not wrapped into a quarter column.
+ */
 function renderValues(ctx: ExecCtx, section: VoucherSection, deps: ExecStageDeps): void {
   const fields = section.fields.filter((f) => !isChecklistRow(f) && f.kind !== 'textarea');
+  if (fields.length === 0) return;
   const cellW = (CONTENT_W - VALUE_GAP * (VALUE_COLS - 1)) / VALUE_COLS;
-  const { page, fonts, form } = ctx;
+  const { fonts, form } = ctx;
   for (let start = 0; start < fields.length; start += VALUE_COLS) {
-    const cells = fields.slice(start, start + VALUE_COLS).map((field) => {
+    const inRow = fields.slice(start, start + VALUE_COLS);
+    const cells = inRow.map((field, i) => {
       const value = raw(form, section, field);
+      const width = i === inRow.length - 1 ? CONTENT_W - i * (cellW + VALUE_GAP) : cellW;
       return {
-        labels: labelLines(fonts, field.label, cellW),
-        values: wrapText(printedValue(field, value), fonts.bold, VALUE_SIZE, cellW),
+        labels: labelLines(fonts, field.label, width),
+        values: wrapText(printedValue(field, value), fonts.bold, VALUE_SIZE, width),
         blank: value === '',
       };
     });
     const labelH = Math.max(...cells.map((c) => c.labels.length)) * 8.5;
     const height = labelH + 4 + Math.max(...cells.map((c) => c.values.length)) * 11.5 + 8;
     deps.ensureSpace(height);
+    // Read after ensureSpace: it may have started a new page.
+    const { page } = ctx;
     cells.forEach((cell, i) => {
       const x = MARGIN + i * (cellW + VALUE_GAP);
       cell.labels.forEach((line, n) => drawLabel(page, fonts, line, x, ctx.y - LABEL_SIZE - n * 8.5));
@@ -243,7 +393,7 @@ function renderReadingsAndNotes(ctx: ExecCtx, section: VoucherSection, readings:
   const notes = section.fields.filter((f) => f.kind === 'textarea');
   const showReadings = readings !== null && (readings.odometer !== null || readings.energy !== null);
   if (notes.length === 0 && !showReadings) return;
-  const { page, fonts, form } = ctx;
+  const { fonts, form } = ctx;
   const notesX = showReadings ? MARGIN + READINGS_W + 15 : MARGIN;
   const notesW = MARGIN + CONTENT_W - notesX;
   const boxes = notes.map((field) => {
@@ -255,6 +405,8 @@ function renderReadingsAndNotes(ctx: ExecCtx, section: VoucherSection, readings:
   const readingsH = 44;
   const height = Math.max(notesH, showReadings ? readingsH : 0);
   deps.ensureSpace(height);
+  // Read after ensureSpace: it may have started a new page.
+  const { page } = ctx;
   const top = ctx.y;
   if (showReadings) drawReadingsBox(ctx, readings, top, Math.max(readingsH, notes.length > 0 ? notesH : 0));
   let y = top;
@@ -322,21 +474,50 @@ function drawSignatureBlock(ctx: ExecCtx, print: SlotPrint, x: number, top: numb
   page.drawText(name.text, { x, y: rowY - print.labels.length * SIG_LINE_H, size: name.size, font: fonts.regular, color: EXEC.muted });
 }
 
-/** Warm panel: acknowledgement wording left, one signature block per slot right. */
-async function renderAckAndSignatures(ctx: ExecCtx, section: VoucherSection, deps: ExecStageDeps): Promise<void> {
-  const ack = section.acknowledgement ?? '';
-  if (ack === '' && section.signatures.length === 0) return;
-  const innerW = CONTENT_W - PANEL_PAD_X * 2 - PANEL_GAP;
-  const leftW = (innerW * 1.25) / 2.25;
-  const rightW = innerW - leftW;
-  const ackLines = ack === '' ? [] : wrapText(ack, ctx.fonts.regular, ACK_SIZE, section.signatures.length > 0 ? leftW : innerW + PANEL_GAP);
+/** The section's slots measured for `width`, their images embedded in slot order. */
+async function slotPrints(ctx: ExecCtx, section: VoucherSection, deps: ExecStageDeps, width: number): Promise<SlotPrint[]> {
   const bySlot = new Map(ctx.form.signatures.map((s) => [s.slotKey, s]));
   const prints: SlotPrint[] = [];
   for (const slot of section.signatures) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- images resolve from the renderVoucherPdf prefetch cache; embeds must follow layout order on the shared pdf-lib doc
     const image = await deps.signatureImage(slot.key);
-    prints.push(slotPrint(ctx.fonts, slot, bySlot.get(slot.key), image, rightW));
+    prints.push(slotPrint(ctx.fonts, slot, bySlot.get(slot.key), image, width));
   }
+  return prints;
+}
+
+const SIG_COLS = 2;
+
+/** Warm panel with no wording: the signature blocks side by side, two to a row (Done by | Acknowledged by). */
+async function renderSignatureRow(ctx: ExecCtx, section: VoucherSection, deps: ExecStageDeps): Promise<void> {
+  const width = (CONTENT_W - PANEL_PAD_X * 2 - PANEL_GAP * (SIG_COLS - 1)) / SIG_COLS;
+  const prints = await slotPrints(ctx, section, deps, width);
+  for (let start = 0; start < prints.length; start += SIG_COLS) {
+    const pair = prints.slice(start, start + SIG_COLS);
+    const height = PANEL_PAD_Y * 2 + Math.max(...pair.map((print) => print.height));
+    deps.ensureSpace(height);
+    const top = ctx.y;
+    drawRoundedBox(ctx.page, MARGIN, top - height, CONTENT_W, height, { fill: EXEC.panel });
+    pair.forEach((print, column) => {
+      drawSignatureBlock(ctx, print, MARGIN + PANEL_PAD_X + column * (width + PANEL_GAP), top - PANEL_PAD_Y, width);
+    });
+    ctx.y = top - height - (start + SIG_COLS < prints.length ? SIG_GAP : 18);
+  }
+}
+
+/** Warm panel: acknowledgement wording left, one signature block per slot right. */
+async function renderAckAndSignatures(ctx: ExecCtx, section: VoucherSection, deps: ExecStageDeps): Promise<void> {
+  const ack = section.acknowledgement ?? '';
+  if (ack === '' && section.signatures.length === 0) return;
+  if (ack === '') {
+    await renderSignatureRow(ctx, section, deps);
+    return;
+  }
+  const innerW = CONTENT_W - PANEL_PAD_X * 2 - PANEL_GAP;
+  const leftW = (innerW * 1.25) / 2.25;
+  const rightW = innerW - leftW;
+  const ackLines = wrapText(ack, ctx.fonts.regular, ACK_SIZE, section.signatures.length > 0 ? leftW : innerW + PANEL_GAP);
+  const prints = await slotPrints(ctx, section, deps, rightW);
   const slotsH = prints.reduce((sum, p) => sum + p.height, 0) + SIG_GAP * Math.max(0, prints.length - 1);
   const height = PANEL_PAD_Y * 2 + Math.max(ackLines.length * ACK_LINE_H, slotsH);
   deps.ensureSpace(height);
@@ -358,8 +539,14 @@ async function renderAckAndSignatures(ctx: ExecCtx, section: VoucherSection, dep
 /* ── The stage ─────────────────────────────────────────────────────────── */
 
 /**
- * Heading, then (unless pending) checklist, labelled values, readings + notes,
- * acknowledgement + signatures, and the full condition block last.
+ * Group heading (when the section opens a group), heading, then — unless the
+ * stage is pending or was done on another voucher — its fields, readings +
+ * notes, acknowledgement + signatures, and the full condition block last.
+ * A checklist prints first, in two columns; a section with only a few choices
+ * prints its values and choices in the form's own order, each choice on a
+ * full-width row.
+ * Fields the summary strip prints are left out; a section with no signature
+ * and nothing left to print is skipped altogether.
  */
 export async function renderExecutiveSection(
   ctx: ExecCtx,
@@ -367,16 +554,32 @@ export async function renderExecutiveSection(
   readings: StageReadings | null,
   deps: ExecStageDeps,
 ): Promise<void> {
-  renderExecHeading(ctx, deps.ensureSpace, section.title, section.subtitle, recordedNote(ctx.form, section));
+  const fields = section.fields.filter((field) => !deps.consumed.has(`${section.key}.${field.key}`));
+  if (fields.length === 0 && section.signatures.length === 0) return;
+  const printed: VoucherSection = fields.length === section.fields.length ? section : { ...section, fields };
+
+  if (section.group) renderExecGroup(ctx, deps.ensureSpace, section.group);
+  // A stage that is not filled in on this voucher (pending, or closed on another) has nothing to count.
+  const filledHere = deps.replacedBy === null && !deps.pending;
+  renderExecHeading(ctx, deps.ensureSpace, section.title, section.subtitle, filledHere ? recordedNote(ctx.form, printed) : undefined);
   ctx.y -= 4;
+  if (deps.replacedBy !== null) {
+    deps.renderNote(deps.replacedBy);
+    return;
+  }
   if (deps.pending) {
     deps.renderPending();
     return;
   }
-  renderChecklist(ctx, section, deps);
-  renderValues(ctx, section, deps);
-  renderReadingsAndNotes(ctx, section, readings, deps);
-  await renderAckAndSignatures(ctx, section, deps);
+  if (isChecklist(printed)) {
+    renderChecklist(ctx, printed, deps);
+    renderValues(ctx, printed, deps);
+  } else {
+    ctx.y -= 6;
+    renderInOrder(ctx, printed, deps);
+  }
+  renderReadingsAndNotes(ctx, printed, readings, deps);
+  await renderAckAndSignatures(ctx, printed, deps);
   deps.renderCondition();
 }
 

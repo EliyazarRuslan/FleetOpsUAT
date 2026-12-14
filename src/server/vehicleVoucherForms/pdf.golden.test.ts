@@ -18,7 +18,7 @@ import { legForm } from './__fixtures__/rentalLeg';
 const GOLDEN_SHA256 = '1cd1917afa7b096a38661798874c9d2d5b4225b51de305854565547383337083';
 
 const template: VoucherTemplate = {
-  id: 'rental-st-passenger', title: 'Rental Open Voucher', shortTitle: 'Open', category: 'RENTAL', vehicleClass: null,
+  id: 'rental-st-passenger', title: 'Rental Open Voucher', shortTitle: 'Open', category: 'CHECKLIST', vehicleClass: null,
   legs: 'sequential', screenFootnotes: [],
   footnotes: ['The Hirer remains liable for parking and traffic offences.'],
   sections: [
@@ -82,10 +82,13 @@ describe('voucher PDF golden (no conditions)', () => {
  * on every stage (a1447ede… → 161f83c7…).
  * Regenerated 2026-11-17 for the rental Details without Agreement no., checked
  * by eye (8673d881… → 499485dd…, d18c5e6c… → d76fa928…).
+ * Regenerated 2026-12-14 for the Executive look (part 2), checked by eye:
+ * both forms now print in the same look as the one-leg rental vouchers
+ * (78a68fd4… → 98c6300c…, 11bad4e1… → 09e818c8…, feb8ec25… → 8ba4c011…).
  */
-const GOLDEN_RENTAL_LT_COMMERCIAL = '78a68fd4cd716ec5bba2c28b8517b72340a60ece893dcdbd538ccf084ba52165';
-const GOLDEN_RENTAL_PENDING_CLOSE = '11bad4e11d10f2b069a337e06e71f1d191f058eaad8e7e5c9e9056454b4455f5';
-const GOLDEN_EXCHANGE_PASSENGER = 'feb8ec256e32ae8fc3b509536182f83589a5a451abaabc13ec7bb226637047aa';
+const GOLDEN_RENTAL_LT_COMMERCIAL = '98c6300c17530a1b20740765cb1c2c0f183a00ec73109fffd4611479a4d1a441';
+const GOLDEN_RENTAL_PENDING_CLOSE = '09e818c8b115a1af9e2a805957d6d258414ef8be94019982af492be793cd736d';
+const GOLDEN_EXCHANGE_PASSENGER = '8ba4c01177df63d909a217feb64e6714ea3bccb6cdb7da8f8bbe7400e6219164';
 
 function v2Form(voucherType: VehicleVoucherForm['voucherType'], slots: string[], formData: VehicleVoucherForm['formData']): VehicleVoucherForm {
   return {
@@ -138,9 +141,9 @@ describe('details strip leaves single-page output alone', () => {
 });
 
 /**
- * Every voucher type outside the Executive look (2026-12-10) keeps its PDF
- * byte for byte. Hashes taken on the commit before the Executive frame
- * (d984c0a7) with the frozen clock above.
+ * The one form outside the Executive look (Pre-Open) keeps its PDF byte for
+ * byte. Hash taken on the commit before the Executive frame (d984c0a7) with
+ * the frozen clock above.
  */
 /** A small JPEG sharp can read (the 1px PNG above fails its downscale and logs). */
 let photoBytes: Buffer;
@@ -150,23 +153,42 @@ beforeAll(async () => {
 });
 
 const UNCHANGED_GOLDENS: Record<string, string> = {
-  'rental-st-passenger': '376adf7bf8453723b303e42d30e0cffe44cfafc92165c7c1b6857d109e7ad406',
-  'rental-st-commercial': '821b1a55a5232ff1fe6c74f60344ed0a5b3a8eee4a093cf626a4195ee084ff08',
-  'rental-lt-passenger': 'c0eb1b2a52f355813de48a8afa9fd484b4cf50632e7d0dfd4877afdedf89e637',
-  'exchange-commercial': 'c69782f8b0844225e084c71abe94572ff3ac322320ca15b70bae4bcf2481d73c',
-  'service-breakdown': 'a2a83954d41d030a603d9c0970cf829d5342938a816b3bd8ed7e8d6b14e9c841',
   'pre-open-check': 'e89d886b39e0605772ff799817b094618702982694d115e553c4ef2b517c6df9',
 };
+
+/** The same sparse form every per-type golden below renders: one detail, no signatures, one job photo. */
+const sparsePdf = (id: string, template: VoucherTemplate): Promise<Buffer> =>
+  renderVoucherPdf(
+    v2Form(id as VehicleVoucherForm['voucherType'], [], { 'details.hirer': 'Tan Ah Kow' }),
+    template, async () => photoBytes, ['/uploads/a.jpg'],
+  );
 
 describe('voucher PDF goldens outside the Executive look', () => {
   for (const [id, golden] of Object.entries(UNCHANGED_GOLDENS)) {
     it(`${id} is unchanged`, async () => {
-      const template = id === PREOPEN_TEMPLATE.id ? PREOPEN_TEMPLATE : getVoucherTemplate(id);
-      const pdf = await renderVoucherPdf(
-        v2Form(id as VehicleVoucherForm['voucherType'], [], { 'details.hirer': 'Tan Ah Kow' }),
-        template, async () => photoBytes, ['/uploads/a.jpg'],
-      );
-      expect({ [id]: sha(pdf) }).toEqual({ [id]: golden });
+      expect({ [id]: sha(await sparsePdf(id, PREOPEN_TEMPLATE)) }).toEqual({ [id]: golden });
+    });
+  }
+});
+
+/**
+ * Executive look, part 2 (2026-12-14): the two-section rental vouchers,
+ * Vehicle Exchange and Service Breakdown. Until then these five were pinned to
+ * the house style (376adf7b…, 821b1a55…, c0eb1b2a…, c69782f8…, a2a83954…).
+ * Checked by eye before pinning.
+ */
+const EXECUTIVE_PART2_GOLDENS: Record<string, string> = {
+  'rental-st-passenger': 'b8d3a38fbc3c636616b811343bc3ff311664df0f27dbe0a804f27a2eeb41a815',
+  'rental-st-commercial': '9f67d423dbc312a90003740536870ea1fb40d46953be720dbbc71a8895d15f4a',
+  'rental-lt-passenger': '04253c8e40752b064fed005cb25c010dff38fb1adcd97694b1ad5a5103d2cd87',
+  'exchange-commercial': '24a4762d0c4c8e5990ddcfadeaad3f242898845bbf557453baed14e3efb306af',
+  'service-breakdown': '1d127fdfd80fefe5d931878338546efa741e5660e8ee56c6312fa799b3ca3061',
+};
+
+describe('voucher PDF goldens (Executive look, part 2)', () => {
+  for (const [id, golden] of Object.entries(EXECUTIVE_PART2_GOLDENS)) {
+    it(`${id} is stable`, async () => {
+      expect({ [id]: sha(await sparsePdf(id, getVoucherTemplate(id))) }).toEqual({ [id]: golden });
     });
   }
 });

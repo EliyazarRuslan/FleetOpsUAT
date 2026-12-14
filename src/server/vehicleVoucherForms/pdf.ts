@@ -12,10 +12,12 @@
  * Option fields still print the whole scale with the chosen value emphasised,
  * which is what the CCR circles on the paper original.
  *
- * The one-leg rental vouchers print in the Executive look instead
- * (pdfExecutive.ts / pdfExecutiveStage.ts, 2026-12-10): thin branches below
- * hand the masthead, stage body, section headings and footer to those files;
- * the condition block and the photo sheet are drawn here for both looks.
+ * Rental, Vehicle Exchange and Service Breakdown forms print in the Executive
+ * look instead (pdfExecutive.ts / pdfExecutiveStage.ts; one-leg rentals since
+ * 2026-12-10, the rest since 2026-12-14): thin branches below hand the
+ * masthead, stage body, section headings and footer to those files; the
+ * condition block and the photo sheet are drawn here for both looks. Pre-Open
+ * still prints in the house style.
  *
  * No DB. Signature and photo bytes come from an injected loader so the renderer
  * stays testable; the default resolves app-relative `/uploads/…` paths off disk
@@ -58,6 +60,7 @@ import { drawWatermark } from './pdfWatermark';
 import { detailsStripText, fitSignatureName, fitToWidth } from './pdfDetailsStrip';
 import { isChecklistRow, isOptionField, optionsFor, valueText } from './pdfFieldValues';
 import { drawExecutiveHeader, renderExecutiveFooters, isExecutiveLook } from './pdfExecutive';
+import { executiveSummaryOf, type ExecSummary } from './pdfExecutiveSummary';
 import { renderExecHeading, renderExecutiveSection, stageReadingsOf, type StageReadings } from './pdfExecutiveStage';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
@@ -250,6 +253,8 @@ interface Ctx {
   pendingSections: ReadonlySet<string>;
   /** Executive look (pdfExecutive.ts) instead of the house style. */
   executive: boolean;
+  /** The Executive eyebrow, summary strip and the keys it prints; null in the house style. */
+  summary: ExecSummary | null;
   /** Each stage's odometer / fuel from its condition (Executive readings box). */
   readings: ReadonlyMap<string, StageReadings>;
 }
@@ -810,12 +815,13 @@ async function renderSection(
 }
 
 /**
- * Executive look: a slot-less section (Details) is printed in the summary
- * strip; a stage goes through pdfExecutiveStage.ts, which calls back here for
- * the pending line and the unchanged condition block.
+ * Executive look: what the summary strip prints (a rental's or an exchange's
+ * Details) is not printed again; everything else goes through
+ * pdfExecutiveStage.ts, which calls back here for the pending / closed-on line
+ * and the unchanged condition block.
  */
 async function renderExecutiveStage(ctx: Ctx, section: VoucherSection, loadImage: VoucherImageLoader): Promise<void> {
-  if (section.signatures.length === 0) return;
+  const closedOn = section.key === 'close' ? closedOnOf(ctx.form.formData) : null;
   const bySlot = new Map(ctx.form.signatures.map((s) => [s.slotKey, s]));
   const condition = ctx.conditionModels.get(section.key);
   await renderExecutiveSection(ctx, section, ctx.readings.get(section.key) ?? null, {
@@ -830,6 +836,9 @@ async function renderExecutiveStage(ctx: Ctx, section: VoucherSection, loadImage
     },
     pending: isPendingSection(ctx, section),
     renderPending: () => renderPendingLine(ctx),
+    consumed: ctx.summary?.consumed ?? new Set<string>(),
+    replacedBy: closedOn === null ? null : `${CLOSED_ON_TEXT} ${closedOn}`,
+    renderNote: (text) => renderNoteLine(ctx, text),
   });
 }
 
@@ -842,6 +851,8 @@ const PHOTO_GAP = 10;
 const PHOTO_CELL_W = (CONTENT_W - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS;
 const PHOTO_CELL_H = 120;
 const PHOTO_CAPTION_H = 11;
+/** Room the Executive Job Photos heading takes, with the gap under it. */
+const EXEC_PHOTO_HEADING_H = 33;
 
 /** A photo printed with its own caption instead of "PHOTO n" (e.g. a dashboard check). */
 export interface LabelledPdfPhoto {
@@ -899,6 +910,9 @@ function renderJobPhotos(
   index: number,
 ): void {
   if (photos.length === 0) return;
+  // Executive look: the heading and its first row move together, never a heading alone at a page foot.
+  // The house style keeps its layout byte for byte.
+  if (ctx.executive) ensureSpace(ctx, EXEC_PHOTO_HEADING_H + PHOTO_CELL_H + PHOTO_CAPTION_H);
   renderSectionBar(ctx, 'Job Photos', index);
 
   for (let row = 0; row < photos.length; row += PHOTO_COLS) {
@@ -1112,6 +1126,7 @@ export async function renderVoucherPdf(
     doc, page: first, pages: [first], y: 0, fonts, template, form: printed, logo, conditionModels, conditionImages,
     pendingSections: options.pendingSections ?? new Set<string>(),
     executive: isExecutiveLook(template),
+    summary: isExecutiveLook(template) ? executiveSummaryOf(template, printed, fonts) : null,
     readings: stageReadingsOf(conditionOpts.conditions ?? []),
   };
   drawHeader(ctx, false);

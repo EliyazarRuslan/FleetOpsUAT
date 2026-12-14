@@ -46,9 +46,10 @@ describe('rental voucher PDF', () => {
   it('prints title, stages, legal paragraphs and footnotes in order', async () => {
     const text = await render(rental());
     const low = text.toLowerCase();
-    // [needle, caseSensitive]: legal text and drawn-as-is titles exact; upper-cased labels/bars lowered.
+    // [needle, caseSensitive]: legal text and drawn-as-is titles exact; upper-cased labels lowered.
+    // Executive look (2026-12-14): the term is the eyebrow and the class its own line, in place of the long title.
     const order: [string, boolean][] = [
-      ['Short-Term Rental Voucher — Passenger Vehicle', true], ['Hirer', false], ['Open rental', false],
+      ['SHORT-TERM RENTAL', true], ['Passenger vehicle', true], ['Hirer', false], ['Open rental', false],
       ['Car handed to hirer', true], ['Remote / key set', false], [OPEN_ACK, true],
       ['Close rental', false], ['Car returned by hirer', true], [CLOSE_ACK, true],
       ...RENTAL_FOOTNOTES.map((f): [string, boolean] => [f, true]),
@@ -110,7 +111,7 @@ describe('rental voucher PDF', () => {
     expect(strokes.some((s) => underlines(s, on!))).toBe(false);
   });
 
-  it('draws every chosen answer bold, and underlines only a chosen flagged one', async () => {
+  it('draws every chosen answer bold in its pill, and underlines none (Executive ruling R10)', async () => {
     const pdf = await renderVoucherPdf(
       rental({ 'open.spareTyre': 'Yes', 'open.carJackTools': 'No', 'open.carJackTools.detail': 'wrench' }),
       getVoucherTemplate('rental-st-passenger'), async () => PNG_1PX,
@@ -125,7 +126,7 @@ describe('rental voucher PDF', () => {
     expect(boldYes).toHaveLength(1);
     expect(boldNo).toHaveLength(1);
     expect(underlined(boldYes[0])).toBe(false);
-    expect(underlined(boldNo[0])).toBe(true);
+    expect(underlined(boldNo[0])).toBe(false);
     // Unchosen options are neither bold nor underlined; the detail is not underlined.
     const plain = runs.filter((r) => (r.text === 'Yes' || r.text === 'No') && !r.bold);
     expect(plain.length).toBeGreaterThan(0);
@@ -141,6 +142,10 @@ function underlines(s: PdfStroke, run: PdfTextRun): boolean {
   return Math.abs(s.x1 - run.x) < 0.01 && s.x2 > s.x1 && s.y1 === s.y2 && run.y - s.y1 > 0 && run.y - s.y1 < 4;
 }
 
+/** The exchange group headings as the Executive look prints them. */
+const FORM_1 = 'FORM 1 · CUSTOMER VEHICLE';
+const FORM_2 = 'FORM 2 · REPLACEMENT VEHICLE';
+
 describe('exchange voucher PDF', () => {
   it('groups the four stages, prints the swop paragraph per stage and the fair-wear note once', async () => {
     const form = formFor('exchange-passenger', {}, ['cust-in-customer', 'cust-out-customer', 'repl-out-customer', 'repl-in-customer']);
@@ -148,15 +153,19 @@ describe('exchange voucher PDF', () => {
     const text = (await extractPdfPages(pdf)).join(' ').replace(/\s+/g, ' ');
     const low = text.toLowerCase();
 
-    expect(count(text, 'Form 1 · Customer vehicle')).toBe(1);
-    expect(count(text, 'Form 2 · Replacement vehicle')).toBe(1);
-    const form1 = text.indexOf(norm('Form 1 · Customer vehicle'));
-    const form2 = text.indexOf(norm('Form 2 · Replacement vehicle'));
+    // Executive look: the group headings print in capitals.
+    expect(count(text, FORM_1)).toBe(1);
+    expect(count(text, FORM_2)).toBe(1);
+    const form1 = text.indexOf(norm(FORM_1));
+    const form2 = text.indexOf(norm(FORM_2));
     expect(form1).toBeLessThan(low.indexOf('check-in'));
     const firstOut = low.indexOf('check-out');
     expect(form2).toBeGreaterThan(firstOut);
     expect(form2).toBeLessThan(low.indexOf('check-out', firstOut + 1));
-    expect((text.match(/\bSIGNED\b/g) ?? []).length).toBe(4);
+    // Each signed stage prints its signer and when; none is left asking for a signature.
+    expect(count(text, 'Customer signature')).toBe(4);
+    expect(count(text, 'Tan Ah Kow')).toBe(4);
+    expect(text).not.toContain('REQUIRED');
     expect(count(text, SWOP_ACK)).toBe(4);
     expect(count(text, FOOTNOTE_FAIR_WEAR)).toBe(1);
   });
@@ -165,7 +174,7 @@ describe('exchange voucher PDF', () => {
     const form = formFor('exchange-passenger', {}, []);
     const pdf = await renderVoucherPdf(form, getVoucherTemplate('exchange-passenger'), async () => null);
     const pages = (await extractPdfPages(pdf)).map((p) => p.replace(/\s+/g, ' '));
-    for (const heading of ['Form 1 · Customer vehicle', 'Form 2 · Replacement vehicle']) {
+    for (const heading of [FORM_1, FORM_2]) {
       const page = pages.find((p) => p.includes(norm(heading)));
       expect(page, heading).toBeDefined();
       const after = page!.slice(page!.indexOf(norm(heading))).toLowerCase();
@@ -220,7 +229,7 @@ describe('pending stages and draft watermark', () => {
   const rentalOpenSigned = (): VehicleVoucherForm =>
     formFor('rental-st-passenger', { 'details.hirer': 'Tan Ah Kow' }, ['open-hirer']);
 
-  it('rental: a pending close prints one line under its bar and nothing else of that stage', async () => {
+  it('rental: a pending close prints one line under its heading and nothing else of that stage', async () => {
     const text = flat(await extractPdfPages(await pdfOf(rentalOpenSigned(), { pendingSections: new Set(['close']) })));
     const low = text.toLowerCase();
     expect(low).toContain('remote / key set');
@@ -230,20 +239,21 @@ describe('pending stages and draft watermark', () => {
     const closeBar = low.indexOf('close rental');
     expect(closeBar).toBeGreaterThan(low.indexOf('remote / key set'));
     expect(low.indexOf(PENDING.toLowerCase(), closeBar)).toBeGreaterThan(closeBar);
-    // Nothing from the Close stage between its bar and the pending line, and no second key-set row.
-    // Bar title and its subtitle, then straight to the pending line.
+    // Nothing from the Close stage between its heading and the pending line, and no second key-set row.
+    // Heading title and its subtitle, then straight to the pending line.
     expect(low.slice(closeBar, low.indexOf(PENDING.toLowerCase(), closeBar)).trim()).toBe('close rental car returned by hirer');
     expect(low.split('remote / key set').length - 1).toBe(1);
-    const shapes = await extractPdfShapes(await pdfOf(rentalOpenSigned(), { pendingSections: new Set(['close']) }));
-    expect(shapes.flatMap((p) => p.runs).filter((r) => r.text === 'SIGNED')).toHaveLength(1);
-    expect(shapes.flatMap((p) => p.runs).filter((r) => r.text === 'UNSIGNED' || r.text === 'AWAITING')).toHaveLength(0);
+    // One signature panel (the open stage, signed); the pending stage draws none.
+    const runs = (await extractPdfShapes(await pdfOf(rentalOpenSigned(), { pendingSections: new Set(['close']) }))).flatMap((p) => p.runs);
+    expect(runs.filter((r) => r.text === 'Hirer / On behalf of the Hirer')).toHaveLength(1);
+    expect(runs.filter((r) => r.text === 'REQUIRED' || r.text === 'NOT SIGNED')).toHaveLength(0);
   });
 
   it('exchange: three pending stages, both group headings once, one swop paragraph', async () => {
     const form = formFor('exchange-passenger', {}, ['repl-out-customer']);
     const text = flat(await extractPdfPages(await pdfOf(form, { pendingSections: new Set(['cust-in', 'cust-out', 'repl-in']) })));
-    expect(count(text, 'Form 1 · Customer vehicle')).toBe(1);
-    expect(count(text, 'Form 2 · Replacement vehicle')).toBe(1);
+    expect(count(text, FORM_1)).toBe(1);
+    expect(count(text, FORM_2)).toBe(1);
     expect(count(text, PENDING_STAGE_TEXT)).toBe(3);
     expect(count(text, SWOP_ACK)).toBe(1);
   });
@@ -328,10 +338,17 @@ describe('simplified forms (2026-11-17)', () => {
     expect(bold).not.toContain('Yes');
   });
 
-  it('A: every one of the six forms still prints under its own title', async () => {
-    for (const id of ['rental-st-passenger', 'rental-st-commercial', 'rental-lt-passenger', 'rental-lt-commercial', 'exchange-passenger', 'exchange-commercial'] as const) {
-      const text = await render(formFor(id, {}, []));
-      expect(text, id).toContain(norm(getVoucherTemplate(id).title));
+  it('A: every one of the six forms still names its form and vehicle class', async () => {
+    // Executive look: the form is the masthead eyebrow, the class the line under the voucher number.
+    const heads = {
+      'rental-st-passenger': ['SHORT-TERM RENTAL', 'Passenger vehicle'], 'rental-st-commercial': ['SHORT-TERM RENTAL', 'Commercial vehicle'],
+      'rental-lt-passenger': ['LONG-TERM RENTAL', 'Passenger vehicle'], 'rental-lt-commercial': ['LONG-TERM RENTAL', 'Commercial vehicle'],
+      'exchange-passenger': ['VEHICLE EXCHANGE', 'Passenger vehicle'], 'exchange-commercial': ['VEHICLE EXCHANGE', 'Commercial vehicle'],
+    } as const;
+    for (const [id, [eyebrow, vehicleClass]] of Object.entries(heads)) {
+      const text = await render(formFor(id as VehicleVoucherForm['voucherType'], {}, []));
+      expect(text, id).toContain(eyebrow);
+      expect(text, id).toContain(norm(`${vehicleClass} · Issued`));
     }
   });
 });
@@ -390,8 +407,9 @@ describe('exchange whose job has no replacement vehicle', () => {
     const form = formFor('exchange-commercial', {}, ['cust-in-customer', 'cust-out-customer']);
     const template = voucherTemplateOf(getVoucherTemplate(form.voucherType), { noReplacement: true });
     const text = (await extractPdfText(await renderVoucherPdf(form, template, async () => PNG_1PX))).replace(/\s+/g, ' ');
-    expect(text).toContain(norm('Form 1 · Customer vehicle'));
-    expect(text).not.toContain('Form 2');
+    expect(text).toContain(norm(FORM_1));
+    expect(text).not.toContain('FORM 2');
+    expect(text.toLowerCase()).not.toContain('form 2');
     expect(text.toLowerCase()).not.toContain('replacement returned');
     expect(text).not.toContain(norm(PENDING_STAGE_TEXT));
   });
@@ -410,14 +428,17 @@ describe('Service Breakdown Form PDF', () => {
     const text = await render(formFor('service-breakdown', filled, ['breakdown-staff', 'breakdown-customer']));
     const low = text.toLowerCase();
     let from = 0;
-    for (const piece of ['Service Breakdown Form', 'breakdown', 'customer & vehicle', 'response', 'done by', 'acknowledged by']) {
-      const at = piece === 'Service Breakdown Form' ? text.indexOf(piece, from) : low.indexOf(lowered(piece), from);
+    // Executive look: the customer and vehicle are the summary strip under the masthead, then the form's own order.
+    for (const piece of ['SERVICE BREAKDOWN', 'GBM4592P', 'OPEL COMBO-E', 'Muhairi', 'breakdown', 'nature of breakdown', 'response', 'sign-off', 'done by', 'acknowledged by']) {
+      const at = piece === lowered(piece) ? low.indexOf(piece, from) : text.indexOf(piece, from);
       expect(at, piece).toBeGreaterThanOrEqual(from);
       from = at + piece.length;
     }
     expect(text).toContain('Tyre punctured');
     expect(text).toContain('Fixed on site');
-    expect(text).toContain('48210');
+    expect(text).toContain('48,210 km');
+    expect(text).toContain('60 Marine Drive');
+    expect(text).toContain('30 Nov 2026');
     expect(low).not.toContain('no damage marked');
     expect(low).not.toContain('condition photos');
   });

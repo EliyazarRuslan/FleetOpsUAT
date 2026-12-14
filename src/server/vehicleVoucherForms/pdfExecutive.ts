@@ -3,7 +3,9 @@
  * the palette, the page frame (top bars, masthead, summary strip, continuation
  * header, footer) and the small drawing primitives the stage body
  * (pdfExecutiveStage.ts) shares. pdf.ts branches into these when
- * {@link isExecutiveLook} says so; every other voucher keeps the house style.
+ * {@link isExecutiveLook} says so: every rental, Vehicle Exchange and Service
+ * Breakdown form (part 2, 2026-12-14). Pre-Open keeps the house style. What
+ * the strip says per form is in pdfExecutiveSummary.ts.
  *
  * Mockup px × 0.75 = pt. Helvetica (pdf-lib standard fonts) throughout; gold
  * is for bars and hairlines only, never text on white. Colours are literal
@@ -20,12 +22,14 @@ import {
   type PDFPage,
   type RGB,
 } from 'pdf-lib';
-import { RENTAL_LEG_TYPE_IDS, rentalLegOf, rentalTermOf, OPEN_VOUCHER_FIELD_KEY } from '@/lib/vehicleVouchers/rentalLegs';
-import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import type { VehicleVoucherForm, VoucherCategory, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { TENANT } from '@/lib/tenant';
 import { CONTENT_W, MARGIN, PAGE_H, PAGE_W, formatStamp, safeLine, type Fonts } from '@/server/pdf/houseStyle';
 import { wrapText } from './conditionBlock';
 import { detailsStripText, fitToWidth } from './pdfDetailsStrip';
+import { SUMMARY_PAD_X, executiveSummaryOf, type ExecSummary, type SummaryRow, type SummaryTone } from './pdfExecutiveSummary';
+
+export { FOLLOWS_OPEN_TEXT, NO_OPEN_TEXT, formatVoucherDate, openLinkLine } from './pdfExecutiveSummary';
 
 /* ── Palette ───────────────────────────────────────────────────────────── */
 
@@ -53,9 +57,11 @@ export const EXEC = {
   white: rgb(1, 1, 1),
 } as const;
 
-/** True for the one-leg rental vouchers (Part 1); keyed on the id so derived templates follow. */
+const EXECUTIVE_CATEGORIES: readonly VoucherCategory[] = ['RENTAL', 'EXCHANGE', 'BREAKDOWN'];
+
+/** True for rental, exchange and breakdown forms; keyed on the category so derived (trimmed, extended) templates follow. */
 export function isExecutiveLook(template: VoucherTemplate): boolean {
-  return RENTAL_LEG_TYPE_IDS.includes(template.id);
+  return EXECUTIVE_CATEGORIES.includes(template.category);
 }
 
 /* ── Shared context ────────────────────────────────────────────────────── */
@@ -69,6 +75,8 @@ export interface ExecCtx {
   template: VoucherTemplate;
   form: VehicleVoucherForm;
   logo: PDFImage | null;
+  /** Eyebrow, strip and the keys the strip prints; null outside the Executive look. */
+  summary: ExecSummary | null;
 }
 
 /* ── Primitives ────────────────────────────────────────────────────────── */
@@ -154,39 +162,6 @@ export function drawImageIn(page: PDFPage, image: PDFImage, x: number, y: number
   page.drawImage(image, { x: alignLeft ? x : x + (w - width) / 2, y: y + (h - height) / 2, width, height });
 }
 
-/** `2026-12-09` → `09 Dec 2026`; anything else unchanged. */
-export function formatVoucherDate(raw: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
-  if (!match) return raw.trim();
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  if (Number.isNaN(date.getTime())) return raw.trim();
-  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
-}
-
-/* ── Wording ───────────────────────────────────────────────────────────── */
-
-export const FOLLOWS_OPEN_TEXT = 'Follows open voucher';
-export const NO_OPEN_TEXT = 'No open voucher on record';
-
-const answer = (form: VehicleVoucherForm, key: string): string => {
-  const value = form.formData[key];
-  return value === undefined || value === null ? '' : String(value).trim();
-};
-
-/** `SHORT-TERM RENTAL · OPEN`. */
-export function eyebrowText(template: VoucherTemplate): string {
-  const term = rentalTermOf(template.id) === 'lt' ? 'LONG-TERM' : 'SHORT-TERM';
-  return `${term} RENTAL · ${(rentalLegOf(template.id) ?? 'open').toUpperCase()}`;
-}
-
-/** The Close voucher's link to its Open (ruling R1: `details.openVoucherNo`); null on an Open. */
-export function openLinkLine(template: VoucherTemplate, form: VehicleVoucherForm): string | null {
-  if (rentalLegOf(template.id) !== 'close') return null;
-  const stored = answer(form, `details.${OPEN_VOUCHER_FIELD_KEY}`);
-  if (stored.startsWith('VF-')) return `${FOLLOWS_OPEN_TEXT} ${stored}`;
-  return stored === '' ? NO_OPEN_TEXT : stored;
-}
-
 /* ── Masthead (page 1) ─────────────────────────────────────────────────── */
 
 const BAR_H = 4.5;
@@ -202,8 +177,15 @@ function drawTopBars(page: PDFPage): void {
   page.drawRectangle({ x: 0, y: PAGE_H - TOP_H, width: PAGE_W, height: HAIR_H, color: EXEC.gold });
 }
 
-/** Logo, company block left; leg eyebrow, VF number, class + issued right. Returns the header's bottom. */
-function drawMasthead(ctx: ExecCtx): number {
+/** `Passenger vehicle · Issued 09 Dec 2026, 08:56`; a form for every class (Service Breakdown) names no class. */
+function issuedLine(template: VoucherTemplate, form: VehicleVoucherForm): string {
+  const vehicleClass = template.vehicleClass === null ? '' : template.vehicleClass === 'COMMERCIAL' ? 'Commercial vehicle' : 'Passenger vehicle';
+  const stamp = formatStamp(form.createdAt);
+  return [vehicleClass, stamp ? `Issued ${stamp}` : ''].filter((bit) => bit !== '').join(' · ');
+}
+
+/** Logo, company block left; form eyebrow, VF number, class + issued right. Returns the header's bottom. */
+function drawMasthead(ctx: ExecCtx, summary: ExecSummary): number {
   const { page, fonts, form, template, logo } = ctx;
   const top = PAGE_H - TOP_H - HEADER_PAD_TOP;
   if (logo) drawImageIn(page, logo, MARGIN, top - LOGO_H, LOGO_W, LOGO_H);
@@ -216,92 +198,55 @@ function drawMasthead(ctx: ExecCtx): number {
   });
 
   const right = PAGE_W - MARGIN;
-  drawTrackedRight(page, eyebrowText(template), right, top - 8, { size: 7.5, font: fonts.bold, color: EXEC.goldText, tracking: 1.35 });
+  drawTrackedRight(page, summary.eyebrow, right, top - 8, { size: 7.5, font: fonts.bold, color: EXEC.goldText, tracking: 1.35 });
   drawTrackedRight(page, form.voucherNo, right, top - 28, { size: 19.5, font: fonts.bold, color: EXEC.charcoal, tracking: 0.4 });
-  const vehicleClass = template.vehicleClass === 'COMMERCIAL' ? 'Commercial vehicle' : 'Passenger vehicle';
-  const stamp = formatStamp(form.createdAt);
-  drawTrackedRight(page, stamp ? `${vehicleClass} · Issued ${stamp}` : vehicleClass, right, top - 40, {
-    size: 8, font: fonts.regular, color: EXEC.muted,
-  });
+  const issued = issuedLine(template, form);
+  if (issued !== '') drawTrackedRight(page, issued, right, top - 40, { size: 8, font: fonts.regular, color: EXEC.muted });
   return top - LOGO_H - HEADER_PAD_BOTTOM;
 }
 
 /* ── Summary strip ─────────────────────────────────────────────────────── */
 
-/** VEHICLE, MAKE / MODEL, HIRER, HANDED OVER — hirer names run long, so it gets more room than the mockup's 1fr. */
-const CELL_RATIOS = [1, 1.5, 1.3, 1] as const;
-const CELL_PAD_X = 12;
 const CELL_PAD_Y = 10.5;
-const VALUE_SIZE = 9.4;
-const VALUE_LINE_H = 11.5;
+const TONE: Record<SummaryTone, RGB> = { ink: EXEC.charcoal, muted: EXEC.muted, faint: EXEC.faint };
 
-interface CellLine { text: string; size: number; bold: boolean; color: RGB; height: number }
-interface Cell { label: string; lines: CellLine[] }
+const rowHeight = (row: SummaryRow): number =>
+  CELL_PAD_Y * 2 + LABEL_SIZE + 5 + Math.max(...row.cells.map((c) => c.lines.reduce((sum, l) => sum + l.height, 0)));
 
-/** `text` wrapped to `width` in full — never cut; the strip grows to its tallest cell. */
-function valueLines(text: string, font: PDFFont, size: number, width: number, bold: boolean, lineH = VALUE_LINE_H): CellLine[] {
-  return wrapText(text || '-', font, size, width).map((line) => ({
-    text: line, size, bold, color: text ? EXEC.charcoal : EXEC.faint, height: lineH,
-  }));
-}
-
-function summaryCells(ctx: ExecCtx, widths: number[]): Cell[] {
-  const { form, template, fonts } = ctx;
-  const leg = rentalLegOf(template.id) ?? 'open';
-  const inner = (i: number) => widths[i] - CELL_PAD_X * 2;
-  const plate = answer(form, 'details.vehicleRegNo') || form.vehicleNumber || '';
-  const hirer = answer(form, 'details.hirer');
-  const company = form.company?.trim() ?? '';
-  const date = answer(form, `${leg}.date`);
-  const time = answer(form, `${leg}.time`);
-
-  const hirerLines = valueLines(hirer, fonts.bold, VALUE_SIZE, inner(2), true);
-  if (company && company.toLowerCase() !== hirer.toLowerCase()) {
-    hirerLines.push(...wrapText(company, fonts.regular, 7.5, inner(2)).map((text) => ({
-      text, size: 7.5, bold: false, color: EXEC.muted, height: 10,
-    })));
-  }
-  const when: CellLine[] = [
-    { text: date ? formatVoucherDate(date) : '-', size: VALUE_SIZE, bold: true, color: date ? EXEC.charcoal : EXEC.faint, height: VALUE_LINE_H },
-    ...(time ? [{ text: time, size: 8.25, bold: false, color: EXEC.muted, height: 10 }] : []),
-  ];
-  return [
-    { label: 'Vehicle', lines: valueLines(plate, fonts.bold, 14, inner(0), true, 15) },
-    { label: 'Make / model', lines: valueLines(answer(form, 'details.makeModel'), fonts.bold, VALUE_SIZE - 0.4, inner(1), true) },
-    { label: 'Hirer', lines: hirerLines },
-    { label: leg === 'close' ? 'Returned' : 'Handed over', lines: when },
-  ];
-}
-
-/** Panel with VEHICLE / MAKE / MODEL / HIRER / HANDED OVER (or RETURNED); a Close adds its Open link line. */
-function drawSummary(ctx: ExecCtx, top: number): number {
-  const { page, fonts } = ctx;
-  const total = CELL_RATIOS.reduce((sum, r) => sum + r, 0);
-  const widths = CELL_RATIOS.map((r) => (CONTENT_W * r) / total);
-  const cells = summaryCells(ctx, widths);
-  const contentH = Math.max(...cells.map((c) => c.lines.reduce((sum, l) => sum + l.height, 0)));
-  const height = CELL_PAD_Y * 2 + LABEL_SIZE + 5 + contentH;
-  const bottom = top - height;
-
-  drawRoundedBox(page, MARGIN, bottom, CONTENT_W, height, { fill: EXEC.panel, border: EXEC.border });
+function drawSummaryRow(page: PDFPage, fonts: Fonts, row: SummaryRow, top: number, bottom: number): void {
   let x = MARGIN;
-  cells.forEach((cell, index) => {
+  row.cells.forEach((cell, index) => {
     if (index > 0) page.drawLine({ start: { x, y: bottom }, end: { x, y: top }, thickness: HAIRLINE, color: EXEC.border });
     const labelY = top - CELL_PAD_Y - LABEL_SIZE + 1;
-    drawLabel(page, fonts, cell.label, x + CELL_PAD_X, labelY);
+    drawLabel(page, fonts, cell.label, x + SUMMARY_PAD_X, labelY);
     let y = labelY - 5;
     for (const line of cell.lines) {
       y -= line.height;
       page.drawText(safeLine(line.text), {
-        x: x + CELL_PAD_X, y: y + (line.height - line.size) * 0.35, size: line.size, font: line.bold ? fonts.bold : fonts.regular, color: line.color,
+        x: x + SUMMARY_PAD_X, y: y + (line.height - line.size) * 0.35, size: line.size, font: line.bold ? fonts.bold : fonts.regular, color: TONE[line.tone],
       });
     }
-    x += widths[index];
+    x += row.widths[index];
+  });
+}
+
+/** The warm panel of labelled values under the masthead (one or two rows), then the strip's note line. */
+function drawSummary(ctx: ExecCtx, summary: ExecSummary, top: number): number {
+  const { page, fonts } = ctx;
+  const heights = summary.rows.map(rowHeight);
+  const height = heights.reduce((sum, h) => sum + h, 0);
+  const bottom = top - height;
+
+  drawRoundedBox(page, MARGIN, bottom, CONTENT_W, height, { fill: EXEC.panel, border: EXEC.border });
+  let rowTop = top;
+  summary.rows.forEach((row, index) => {
+    if (index > 0) drawRule(page, MARGIN, MARGIN + CONTENT_W, rowTop, HAIRLINE, EXEC.border);
+    drawSummaryRow(page, fonts, row, rowTop, rowTop - heights[index]);
+    rowTop -= heights[index];
   });
 
-  const link = openLinkLine(ctx.template, ctx.form);
-  if (link === null) return bottom;
-  page.drawText(fitToWidth(link, fonts.regular, 8, CONTENT_W), { x: MARGIN, y: bottom - 13, size: 8, font: fonts.regular, color: EXEC.muted });
+  if (summary.note === null) return bottom;
+  page.drawText(fitToWidth(summary.note, fonts.regular, 8, CONTENT_W), { x: MARGIN, y: bottom - 13, size: 8, font: fonts.regular, color: EXEC.muted });
   return bottom - 17;
 }
 
@@ -334,7 +279,8 @@ export function drawExecutiveHeader(ctx: ExecCtx, continuation: boolean): void {
     ctx.y = drawContinuationHeader(ctx) - 18;
     return;
   }
-  ctx.y = drawSummary(ctx, drawMasthead(ctx)) - 20;
+  const summary = ctx.summary ?? executiveSummaryOf(ctx.template, ctx.form, ctx.fonts);
+  ctx.y = drawSummary(ctx, summary, drawMasthead(ctx, summary)) - 20;
 }
 
 /* ── Footer ────────────────────────────────────────────────────────────── */

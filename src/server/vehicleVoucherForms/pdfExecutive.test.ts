@@ -30,16 +30,14 @@ async function pagesOf(
 }
 
 describe('isExecutiveLook', () => {
-  it('is true for the eight one-leg rental types only', () => {
-    for (const template of VOUCHER_TEMPLATES) {
-      expect(isExecutiveLook(template), template.id).toBe(RENTAL_LEG_TYPE_IDS.includes(template.id));
-    }
+  it('is true for every rental, exchange and breakdown form; Pre-Open keeps the house style', () => {
+    // Part 2 (2026-12-14) added the two-section rentals, Vehicle Exchange and Service Breakdown to the eight one-leg types.
+    for (const template of VOUCHER_TEMPLATES) expect(isExecutiveLook(template), template.id).toBe(true);
     expect(RENTAL_LEG_TYPE_IDS).toHaveLength(8);
-    expect(VOUCHER_TEMPLATES.filter(isExecutiveLook)).toHaveLength(8);
     expect(isExecutiveLook(PREOPEN_TEMPLATE)).toBe(false);
   });
 
-  it('follows the id, so a leg template with the damage-billing question still uses it', () => {
+  it('follows the category, so a leg template with the damage-billing question still uses it', () => {
     expect(isExecutiveLook(withDamageBillingFields(getVoucherTemplate('rental-st-close-passenger'), true))).toBe(true);
   });
 
