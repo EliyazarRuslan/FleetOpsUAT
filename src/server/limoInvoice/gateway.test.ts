@@ -61,6 +61,30 @@ describe('sendToMaximo', () => {
     expect(timedOut).toMatchObject({ ok: false, code: 'TIMEOUT', retryable: true });
   });
 
+  it.each([
+    ['getaddrinfo ENOTFOUND mxuat.example', 'ENOTFOUND', 'Could not reach Maximo: fetch failed (getaddrinfo ENOTFOUND mxuat.example)'],
+    ['unable to verify the first certificate', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'Could not reach Maximo: fetch failed (UNABLE_TO_VERIFY_LEAF_SIGNATURE: unable to verify the first certificate)'],
+    ['unexpected redirect', undefined, 'Could not reach Maximo: fetch failed (unexpected redirect)'],
+    ['', 'ECONNREFUSED', 'Could not reach Maximo: fetch failed (ECONNREFUSED)'],
+  ])('says why the network call failed: %s', async (causeMessage, code, message) => {
+    // Node's fetch throws "fetch failed" and keeps the reason on `cause`.
+    const cause = Object.assign(new Error(causeMessage), code ? { code } : {});
+    const failed = await sendToMaximo(request, endpoint, vi.fn().mockRejectedValue(new TypeError('fetch failed', { cause })));
+    expect(failed).toEqual({ ok: false, code: 'NETWORK', message, retryable: true });
+  });
+
+  it('keeps the login out of a network failure reason', async () => {
+    const password = 'made-up-pass';
+    const login = { ...endpoint, maxAuth: Buffer.from(`user:${password}`, 'utf8').toString('base64') };
+    const cause = new Error(`bad header ${login.maxAuth} for ${password}`);
+    const failed = await sendToMaximo(request, login, vi.fn().mockRejectedValue(new TypeError('fetch failed', { cause })));
+    expect(failed.ok).toBe(false);
+    if (failed.ok) return;
+    expect(failed.message).not.toContain(login.maxAuth);
+    expect(failed.message).not.toContain(password);
+    expect(failed.message).toContain('***');
+  });
+
   it('reports a refused login without retrying', async () => {
     const result = await sendToMaximo(request, endpoint, vi.fn().mockResolvedValue(new Response('denied', { status: 401 })));
     expect(result).toMatchObject({ ok: false, code: 'HTTP_401', retryable: false });

@@ -50,9 +50,25 @@ function loginSecrets(endpoint: LimoInvoiceEndpoint): string[] {
   return [endpoint.maxAuth, password].filter((secret) => secret.length >= 4);
 }
 
-/** A transport error's text with the login removed, should a library ever echo it. */
+/**
+ * Why the call never got an answer. Node's fetch says only "fetch failed" and
+ * keeps the reason on `cause`: the name was not found, the connection was
+ * refused or timed out, the certificate was not trusted, or Maximo redirected.
+ */
+function causeText(error: unknown): string {
+  const cause: unknown = error instanceof Error ? error.cause : undefined;
+  if (!(cause instanceof Error)) return typeof cause === 'string' ? cause : '';
+  const code = 'code' in cause && typeof cause.code === 'string' ? cause.code : '';
+  // A refused connection can carry the code alone, with no message.
+  if (cause.message === '') return code;
+  return code === '' || cause.message.includes(code) ? cause.message : `${code}: ${cause.message}`;
+}
+
+/** A transport error's text and its cause, with the login removed should a library ever echo it. */
 function describeError(error: unknown, endpoint: LimoInvoiceEndpoint): string {
-  const text = error instanceof Error ? error.message : String(error);
+  const message = error instanceof Error ? error.message : String(error);
+  const cause = causeText(error);
+  const text = cause === '' ? message : `${message} (${cause})`;
   return loginSecrets(endpoint).reduce((clean, secret) => clean.split(secret).join('***'), text);
 }
 
