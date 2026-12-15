@@ -6,7 +6,7 @@ import { agreementColumnsReady } from '@/server/detailing/agreementColumns';
 import { lookupAgreementByPlate } from '@/server/maximo/agreementLookup';
 import { failure, publicMatch, reply } from '../agreementResponse';
 
-const query = z.object({ plate: z.string().trim().min(1).max(50), fresh: z.enum(['0','1']).optional() }).strict();
+const query = z.strictObject({ plate: z.string().trim().min(1).max(50), fresh: z.enum(['0','1']).optional() });
 
 export async function GET(request: NextRequest) {
   try {

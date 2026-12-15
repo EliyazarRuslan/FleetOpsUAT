@@ -117,7 +117,8 @@ export async function refreshJobAgreements(opts: Options = {}) {
   // A finished job keeps the agreement it had. Its plate may be with the next customer by now.
   const due = rows.filter(r => !r.closed && (!opts.jobIds || opts.fresh || !r.agreement_checked_at ||
     Date.now() - r.agreement_checked_at.getTime() >= 120000));
-  const jobs = opts.jobIds ? rows.filter(r => !due.includes(r)).map(r => result(r, { kind: 'skipped' })) : [];
+  const dueRows = new Set(due);
+  const jobs = opts.jobIds ? rows.filter(r => !dueRows.has(r)).map(r => result(r, { kind: 'skipped' })) : [];
   let filled = 0, statusChanged = 0, unavailable = 0, failed = 0;
   if (due.length) {
     const lookup = await matches(due, opts);

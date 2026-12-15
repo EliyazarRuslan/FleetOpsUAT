@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { AgreementFields, AgreementLookup } from '@/lib/agreementStatus';
 import { isOpenStatus } from '@/lib/managementDashboard/identity';
 import { isBoardResponse } from './laneReorderCache';
@@ -40,14 +40,19 @@ async function refresh(client: QueryClient, job: DetailingJob, fresh: boolean): 
 
 export function useAgreementRefresh(job: DetailingJob) {
   const client = useQueryClient();
+  const { mutate } = useMutation({
+    mutationFn: (original: DetailingJob) => refresh(client, original, false),
+    retry: false,
+    networkMode: 'always',
+  });
   const opened = useRef<string | null>(null);
   useEffect(() => {
     // A finished job keeps the agreement it had; the server will not refresh it either.
     if (job.agreementLookupConfigured === false || !isOpenStatus(job.status) || opened.current === job.id) return;
     opened.current = job.id;
     if (!job.agreementCheckedAt || Date.now() - Date.parse(job.agreementCheckedAt) > 600000) {
-      void refresh(client, job, false);
+      mutate(job);
     }
-  }, [client, job]);
+  }, [mutate, job]);
   return () => refresh(client, job, true);
 }

@@ -80,11 +80,11 @@ export async function propagateAgreementToDraftVouchers(jobId: string, oldNo: st
   const pool = await getReadPool();
   const { recordset } = await pool.request().input('jobId', sql.NVarChar(100), jobId)
     .query<{ id: number }>("SELECT id FROM fc_vehicle_voucher_forms WHERE job_id = @jobId AND status = 'DRAFT'");
-  for (const { id } of recordset) {
+  await Promise.all(recordset.map(async ({ id }) => {
     try {
       await propagateOne(id, jobId, oldNo, newNo);
     } catch (error) {
       console.error('[agreement] draft voucher update failed:', id, error instanceof Error ? error.message : String(error));
     }
-  }
+  }));
 }

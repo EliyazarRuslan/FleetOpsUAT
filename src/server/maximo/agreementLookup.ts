@@ -41,11 +41,11 @@ async function chunk(values: string[], byPlate: boolean): Promise<Row[]> {
   const down = unavailable();
   if (down) throw down;
   let request: sql.Request | undefined;
-  let expired = false;
+  const deadline = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   async function run() {
     const pool = await getMaximoDbPool();
-    if (expired) throw unreachable;
+    deadline.signal.throwIfAborted();
     const req = pool.request();
     request = req;
     if (byPlate) req.input('site', sql.VarChar(16), TENANT.code);
@@ -58,7 +58,7 @@ async function chunk(values: string[], byPlate: boolean): Promise<Row[]> {
   try {
     const rows = await Promise.race([run(), new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        expired = true;
+        deadline.abort(unreachable);
         reject(unreachable);
         try { request?.cancel(); } catch (error) { console.error('[agreement] cancellation failed:', error instanceof Error ? error.message : String(error)); }
       }, 2500);

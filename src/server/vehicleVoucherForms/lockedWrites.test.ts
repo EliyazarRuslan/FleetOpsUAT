@@ -7,6 +7,7 @@ type R = Record<string, unknown>;
 const m = vi.hoisted(() => ({
   calls: [] as { sql: string; inputs: Inputs; tx: boolean }[],
   events: [] as string[],
+  draftIds: [7],
   agreement: 'N' as string | null,
   ready: vi.fn(async () => true),
   schema: vi.fn(async () => true),
@@ -52,10 +53,11 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
   if (q.includes('SELECT id, odometer_km, fuel_eighths, battery_pct FROM fc_vehicle_conditions')) {
     return out(m.conds.filter((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key));
   }
-  if (q.includes('SELECT id FROM fc_vehicle_voucher_forms')) return out([{ id: 7 }]);
+  if (q.includes('SELECT id FROM fc_vehicle_voucher_forms')) return out(m.draftIds.map(id => ({ id })));
   if (q.includes('SELECT vehicle_number, agreement_no FROM fc_detailing_jobs')) {
     return out([{ vehicle_number: 'snb 4821k', agreement_no: m.agreement }]);
   }
+  if (q.includes('SELECT * FROM fc_vehicle_voucher_forms') && i.id === 8) throw new Error('lock failed');
   if (q.includes('SELECT * FROM fc_vehicle_voucher_forms')) return out(m.voucher && m.voucher.id === i.id ? [{ ...m.voucher }] : []);
   if (q.includes('UPDATE fc_vehicle_voucher_forms')) {
     if (!m.voucher || m.voucher.status !== 'DRAFT') return out([], 0);
@@ -137,6 +139,7 @@ const locks = () => JSON.parse(String(m.voucher!.section_locks ?? '{}')) as Reco
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.draftIds = [7];
   m.calls = [];
   m.events = [];
   m.schema.mockResolvedValue(true);
@@ -635,6 +638,18 @@ describe('office agreement on the job car', () => {
   });
   const stored = () => JSON.parse(String(m.voucher!.form_data));
   beforeEach(() => { m.agreement = 'N'; });
+
+  it('starts independent transactions together and isolates a failed voucher', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      m.draftIds = [8, 7];
+      m.voucher = exchange('OLD');
+      await propagateAgreementToDraftVouchers('j', 'OLD', 'N');
+      expect(stored()[key]).toBe('N');
+      expect(log).toHaveBeenCalledWith('[agreement] draft voucher update failed:', 8, 'lock failed');
+      expect(m.events.slice(0, 2)).toEqual(['begin', 'begin']);
+    } finally { log.mockRestore(); }
+  });
 
   it.each(['', 'OLD'])('propagates over "%s" once under the voucher lock and supports clearing', async value => {
     m.voucher = exchange(value);

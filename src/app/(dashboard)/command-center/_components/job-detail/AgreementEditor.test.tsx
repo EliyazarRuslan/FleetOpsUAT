@@ -25,7 +25,7 @@ function Form() {
 it('ignores stale plates and keeps manual text across a plate change', async () => {
   const old = Promise.withResolvers<Response>();
   vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(old.promise).mockResolvedValueOnce(response(hit)));
-  render(<Form />);
+  render(<QueryClientProvider client={new QueryClient()}><Form /></QueryClientProvider>);
   const field = screen.getByLabelText('Agreement') as HTMLInputElement;
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   fireEvent.change(field, { target: { value: 'man' } });
@@ -40,7 +40,7 @@ it('ignores stale plates and keeps manual text across a plate change', async () 
 it('fills on mount then drops untouched suggestions for ended plates', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(hit))
     .mockResolvedValueOnce(response({ ...hit, live: false, status: 'CLOSE' })));
-  render(<Form />);
+  render(<QueryClientProvider client={new QueryClient()}><Form /></QueryClientProvider>);
   expect(await screen.findByDisplayValue('N')).toBeTruthy();
   fireEvent.click(screen.getByText('Next'));
   expect(await screen.findByText(/has ended in Maximo/)).toBeTruthy();
@@ -78,7 +78,7 @@ it('quietly refreshes a stale read-only detail and merges the result once', asyn
 it('retries only on request and never overwrites an entry made during the check', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ kind: 'unavailable', reason: 'unreachable' }))
     .mockResolvedValueOnce(response(hit)));
-  render(<Form />);
+  render(<QueryClientProvider client={new QueryClient()}><Form /></QueryClientProvider>);
   const retry = await screen.findByText('Try again');
   const field = screen.getByLabelText('Agreement') as HTMLInputElement;
   fireEvent.change(field, { target: { value: 'ty ped' } });
@@ -105,7 +105,7 @@ it('shows a saved agreement without an editable input when field access is denie
     const lookup = useAgreementLookup('', 'MAN', vi.fn(), { agreementNo: 'MAN', agreementStatus: 'ACTIVE' });
     return <AgreementField id="test" lookup={lookup} readOnly />;
   }
-  render(<Restricted />);
+  render(<QueryClientProvider client={new QueryClient()}><Restricted /></QueryClientProvider>);
   expect(screen.getByText('MAN')).toBeTruthy();
   expect(screen.getByText('Active')).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();

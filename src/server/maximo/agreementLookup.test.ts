@@ -90,3 +90,17 @@ it('does not offer a Maximo number that a job could not save', async () => {
   expect(found.has('S1')).toBe(false);
   expect(found.get('S2')).toMatchObject({ agreementNo: 'CCVL-1/2_3' });
 });
+
+it('never starts SQL when the pool connects after the deadline', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { lookupAgreementByPlate } = await import('./agreementLookup');
+  const pool = Promise.withResolvers<{ request: () => typeof m }>();
+  m.pool.mockReturnValueOnce(pool.promise);
+  const pending = lookupAgreementByPlate('S1');
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(await pending).toEqual({ kind: 'unavailable', reason: 'unreachable' });
+  pool.resolve({ request: () => m });
+  await vi.advanceTimersByTimeAsync(1);
+  expect(m.query).not.toHaveBeenCalled();
+});

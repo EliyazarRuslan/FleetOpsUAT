@@ -25,6 +25,8 @@ it('limits fresh lookups and returns only public fields', async () => {
   expect((await r.json()).data).toEqual({kind:'found',agreementNo:'N',status:'OPEN',statusLabel:'Open',live:true});
 });
 it('validates requests and rate limits both routes', async () => {
+  expect((await get('plate=S1&extra=x')).status).toBe(400);
+  expect((await post({id:'j',extra:'x'})).status).toBe(400);
   expect((await get('fresh=2')).status).toBe(400);
   expect((await post({id:''})).status).toBe(400);
   m.rate.mockResolvedValue({allowed:false});

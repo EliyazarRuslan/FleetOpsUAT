@@ -9,7 +9,7 @@ import { agreementStatusLabel } from '@/lib/agreementStatus';
 import { refreshJobAgreements } from '@/server/detailing/agreementRefresh';
 import { failure, publicMatch, reply } from '../agreementResponse';
 
-const body = z.object({ id: z.string().trim().min(1).max(100), fresh: z.boolean().optional() }).strict();
+const body = z.strictObject({ id: z.string().trim().min(1).max(100), fresh: z.boolean().optional() });
 
 export async function POST(request: NextRequest) {
   try {
