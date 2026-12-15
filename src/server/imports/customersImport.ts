@@ -2,15 +2,20 @@
  * GBCR Customers sync runner.
  *
  * Builds the customer master (fc_customers) by aggregating ACTIVE rental
- * agreements from Maximo (Fabric SQL endpoint) grouped by customer, joined
- * to the pluspcustomer contact master.
+ * agreements from Maximo grouped by customer, joined to the pluspcustomer
+ * contact master.
+ *
+ * Source: the Maximo database itself, through the read-only connection in
+ * `@/lib/maximoDb` (MAXIMO_DB_*). Not the Fabric copy. When that connection is
+ * not set, half-filled or failing, the import stops with the reason before
+ * anything in the platform tables is touched.
  *
  * Callable from the manual HTTP route at /api/imports/customers/run.
  */
 
 import crypto from 'crypto';
 import sql from 'mssql';
-import { getMaxPool } from '@/lib/maxdb';
+import { getMaximoDbPool } from '@/lib/maximoDb';
 import { getPool } from '@/lib/db';
 
 import { TENANT } from '@/lib/tenant';
@@ -27,22 +32,29 @@ function trunc(v: string | null, max: number): string | null {
   return v.length > max ? v.slice(0, max) : v;
 }
 
+// The agreements the import is about. One text for all three reads, so the
+// contact read can never leave out a customer the other two bring back.
+// `alias` is the pluspagreement alias with its dot ('a.'), or '' for none.
+function activeAgreementFilter(alias: string): string {
+  return `${alias}gb_entity = '${TENANT.code}' AND ${alias}status = 'ACTIVE' AND ${alias}agreement NOT LIKE '%~%'`;
+}
+
 // Deduped (latest revision) ACTIVE GBCR agreements.
 const AGREEMENTS_QUERY = `
   WITH ag AS (
     SELECT a.customer, a.agreement, a.startdate, a.enddate, a.gb_salesmancode,
            ROW_NUMBER() OVER (PARTITION BY a.agreement ORDER BY a.revisionnum DESC) rn
     FROM pluspagreement a
-    WHERE a.gb_entity = '${TENANT.code}'
-      AND a.status = 'ACTIVE'
-      AND a.agreement NOT LIKE '%~%'
+    WHERE ${activeAgreementFilter('a.')}
       AND a.customer IS NOT NULL
   )
   SELECT customer, agreement, startdate, enddate, gb_salesmancode
   FROM ag WHERE rn = 1
 `;
 
-// One contact row per customer (pluspcustomer can have several).
+// One contact row per customer (pluspcustomer can have several). Only the
+// customers the import uses, so the live Maximo database is not asked for the
+// whole contact master.
 const CUSTOMERS_QUERY = `
   SELECT customer,
     MAX(name) AS name,
@@ -54,6 +66,10 @@ const CUSTOMERS_QUERY = `
     MAX(companyphone) AS companyphone,
     MAX(gb_email) AS email
   FROM pluspcustomer
+  WHERE customer IN (
+    SELECT a.customer FROM pluspagreement a
+    WHERE ${activeAgreementFilter('a.')}
+  )
   GROUP BY customer
 `;
 
@@ -67,7 +83,7 @@ const AGREEMENT_LINES_QUERY = `
            gb_airsideinsurance, gb_collisondamage, gb_personaccidentinsure,
            ROW_NUMBER() OVER (PARTITION BY agreement ORDER BY revisionnum DESC) rn
     FROM pluspagreement
-    WHERE gb_entity = '${TENANT.code}' AND status = 'ACTIVE' AND agreement NOT LIKE '%~%'
+    WHERE ${activeAgreementFilter('')}
   ),
   cv AS (
     SELECT c.canum, c.vehiclenum, c.gb_assetregistrationno, c.gb_unitrate, c.gb_excessamount,
@@ -129,7 +145,7 @@ export interface CustomersImportResult {
 export async function runCustomersImport(): Promise<CustomersImportResult> {
   const errors: string[] = [];
   try {
-    const max = await getMaxPool();
+    const max = await getMaximoDbPool();
     const [agRes, custRes, lineRes] = await Promise.all([
       max.request().query<AgRow>(AGREEMENTS_QUERY),
       max.request().query<CustRow>(CUSTOMERS_QUERY),
@@ -255,6 +271,7 @@ export async function runCustomersImport(): Promise<CustomersImportResult> {
 
     return { status: 'OK', scanned: groups.size, created, updated, skipped, agreements: agreementRows, errors };
   } catch (e) {
+    console.error('[customers-import] failed:', (e as Error).message);
     return { status: 'ERROR', scanned: 0, created: 0, updated: 0, skipped: 0, agreements: 0, errors: [(e as Error).message] };
   }
 }

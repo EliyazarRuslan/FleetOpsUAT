@@ -1,7 +1,8 @@
 /**
  * POST /api/imports/customers/run
  *
- * Rebuilds fc_customers from ACTIVE GBCR agreements in Maximo (Fabric).
+ * Rebuilds fc_customers from ACTIVE GBCR agreements, read from the Maximo
+ * database itself (MAXIMO_DB_*).
  * super_admin only. Safe to re-run (upsert by customer_code).
  */
 import { NextRequest, NextResponse } from 'next/server';
