@@ -76,6 +76,14 @@ export const CRON_JOBS: CronJobMeta[] = [
     defaultSchedule: '* * * * *',
   },
   {
+    key: 'agreement-refresh',
+    label: 'Agreement status from Maximo',
+    description: 'Fill missing live agreements and refresh agreement statuses on open detailing jobs.',
+    envVar: 'AGREEMENT_REFRESH_CRON',
+    tzEnvVar: 'AGREEMENT_REFRESH_CRON_TZ',
+    defaultSchedule: '*/10 * * * *',
+  },
+  {
     key: 'maximo_wo_status',
     label: 'Maximo Work-Order Status Reader',
     description:

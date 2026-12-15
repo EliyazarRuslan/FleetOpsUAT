@@ -80,14 +80,13 @@ describe('voucher PDF golden (no conditions)', () => {
  * box per rental stage (a0892631… → 8673d881…, ca5dd69c… → d18c5e6c…);
  * exchange Cashcard Yes / No with an old "Y" printed as Yes, and "Belongings"
  * on every stage (a1447ede… → 161f83c7…).
- * Regenerated 2026-11-17 for the rental Details without Agreement no., checked
- * by eye (8673d881… → 499485dd…, d18c5e6c… → d76fa928…).
  * Regenerated 2026-12-14 for the Executive look (part 2), checked by eye:
  * both forms now print in the same look as the one-leg rental vouchers
  * (78a68fd4… → 98c6300c…, 11bad4e1… → 09e818c8…, feb8ec25… → 8ba4c011…).
+ * Rental and Service Breakdown now include Agreement no. in the summary.
  */
-const GOLDEN_RENTAL_LT_COMMERCIAL = '98c6300c17530a1b20740765cb1c2c0f183a00ec73109fffd4611479a4d1a441';
-const GOLDEN_RENTAL_PENDING_CLOSE = '09e818c8b115a1af9e2a805957d6d258414ef8be94019982af492be793cd736d';
+const GOLDEN_RENTAL_LT_COMMERCIAL = 'f7a0bd793bd4e98d894442abb668dfbe091970d9fa4d307b49263591814bbd84';
+const GOLDEN_RENTAL_PENDING_CLOSE = '252f07e3fc535771a455979db454b24f5a9509b3476d9d208be8e9fba0d50258';
 const GOLDEN_EXCHANGE_PASSENGER = '8ba4c01177df63d909a217feb64e6714ea3bccb6cdb7da8f8bbe7400e6219164';
 
 function v2Form(voucherType: VehicleVoucherForm['voucherType'], slots: string[], formData: VehicleVoucherForm['formData']): VehicleVoucherForm {
@@ -178,11 +177,11 @@ describe('voucher PDF goldens outside the Executive look', () => {
  * Checked by eye before pinning.
  */
 const EXECUTIVE_PART2_GOLDENS: Record<string, string> = {
-  'rental-st-passenger': 'b8d3a38fbc3c636616b811343bc3ff311664df0f27dbe0a804f27a2eeb41a815',
-  'rental-st-commercial': '9f67d423dbc312a90003740536870ea1fb40d46953be720dbbc71a8895d15f4a',
-  'rental-lt-passenger': '04253c8e40752b064fed005cb25c010dff38fb1adcd97694b1ad5a5103d2cd87',
+  'rental-st-passenger': '3d3b1176f2750ebcd4b752f946c9104b90c633eaff6d2943e93043ac95067b2d',
+  'rental-st-commercial': '94d583f97482797dd38d80381e17eddad4ca62a2be1c65c936fe44eda3e35b4d',
+  'rental-lt-passenger': 'e26ebc26cfc382d24fe0cd3d807784afecc3fdff37930152e38e3e8692e0971c',
   'exchange-commercial': '24a4762d0c4c8e5990ddcfadeaad3f242898845bbf557453baed14e3efb306af',
-  'service-breakdown': '1d127fdfd80fefe5d931878338546efa741e5660e8ee56c6312fa799b3ca3061',
+  'service-breakdown': 'acd933cb9ec87f3e0bd492bc9ab47ad40bb3340db61e5ea0e51c5758aa4a8db9',
 };
 
 describe('voucher PDF goldens (Executive look, part 2)', () => {
@@ -198,14 +197,14 @@ describe('voucher PDF goldens (Executive look, part 2)', () => {
  * rental type. Checked by eye against mockup A before pinning.
  */
 const EXECUTIVE_GOLDENS: Record<string, string> = {
-  'rental-st-open-passenger': '818d470d82ecdf2300d3b2825aeb9fecef8b392ab4793332803061d81d075482',
-  'rental-st-open-commercial': '7ec2a7fa33147e83c69c1a8195f9edb4a605f199050088efb8c6a06c08e71b27',
-  'rental-st-close-passenger': 'f86add6be5c2c05d1a31fa48c925aea0b05549e0fa7d4b7c6dd2ab59b0488683',
-  'rental-st-close-commercial': '1dac27150b01e22866e16a25460d171ffda9875328593d8ac658b4062f47dd8f',
-  'rental-lt-open-passenger': '322b2f3129c47737f896e150b3e5e3f1cd40e5c09e3158cea509ba4450b47fef',
-  'rental-lt-open-commercial': 'a690a28689e7de634f4d67be6491e6fdbf588ace3c48f50a895c74d450cd5923',
-  'rental-lt-close-passenger': '5cfa6eda2a8b00031d745329cced4dc6ac11f29bf4061fd92d68b781f4ca226f',
-  'rental-lt-close-commercial': '159bfcb532a96ce85d328f15c532e459837a2e49612d14a8e7e185fd1b3e1c8f',
+  'rental-st-open-passenger': '868c236f0299f04887af411d1885f66e3fdbe6686787d87f7fbb4ade07185342',
+  'rental-st-open-commercial': '96263fcd35846c39ccde6c439ec02fe50cef1874c8c76cf473519009a6be35e7',
+  'rental-st-close-passenger': 'd8c6cef55f07e295ba3648141f90c7a7ecce379bd6fc04d686881130de82ed41',
+  'rental-st-close-commercial': '924d6cec57ab5c969dc7cb06159a3c2ef727031c1a87852b9374fd25817c20a2',
+  'rental-lt-open-passenger': '1175f85ed9319c66a82c2bcafdcc516c7ca125bfd23b6a7679b2caa22729b8d2',
+  'rental-lt-open-commercial': '2cb84b84d7a8694b66435b9a56fd8161c886a90fd670a69173462cb2b8d9b33a',
+  'rental-lt-close-passenger': '0024ac681cf93c2ae6679ed9af6389707a36aeed25c37c734d85fef069e5664c',
+  'rental-lt-close-commercial': 'd6af8b94f118485164dc33859f1f6312072cf5e3efeda982db986b23a8b686ee',
 };
 
 describe('voucher PDF goldens (Executive look)', () => {

@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   canEditField: vi.fn(),
   syncDetailingToWorkshop: vi.fn(),
   pushDetailingAdded: vi.fn(),
+  pushJobUpdated: vi.fn(),
   logPatchAudit: vi.fn(),
   logActionAudit: vi.fn(),
   requirePrincipalAction: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@/lib/auth', () => ({
     constructor(message: string, public status: number) { super(message); }
   },
 }));
+vi.mock('@/lib/maximoDb', () => ({ maximoDbState: () => ({ kind: 'unset' }), getMaximoDbPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({
   getReadPool: m.getReadPool,
   getPool: m.getPool,
@@ -56,6 +58,7 @@ vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m
 vi.mock('@/server/vendorPortal/release', () => ({ releaseToVendor: m.releaseToVendor }));
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: m.pushDetailingAdded,
+  pushJobUpdated: m.pushJobUpdated,
   pushBreakdownNew: vi.fn(),
   pushRunnerUpdate: vi.fn(),
 }));
@@ -70,7 +73,7 @@ function makePool(rowsList: unknown[][] = []) {
     request: vi.fn(() => {
       const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
         input: vi.fn(() => c),
-        query: vi.fn(async () => ({ recordset: rowsList[i++] || [] })),
+        query: vi.fn(async () => ({ recordset: rowsList[i++] || [], rowsAffected: [1] })),
       };
       return c;
     }),
@@ -720,6 +723,7 @@ describe('GET /api/detailing?id= — single job lookup', () => {
         status: 'PENDING',
         time_slot: 'BREAKDOWN',
         job_date_iso: '2026-08-10',
+        agreement_no: 'N', agreement_status: 'ACTIVE', agreement_source: 'MAXIMO',
         workshop_scopes: null,
         photo_urls: null,
         checklist_photos: null,
@@ -731,6 +735,7 @@ describe('GET /api/detailing?id= — single job lookup', () => {
     expect(body.success).toBe(true);
     expect(body.data.job.id).toBe('job-1');
     expect(body.data.job.vehicleNumber).toBe('SBA1234X');
+    expect(body.data.job).toMatchObject({ agreementNo: 'N', agreementStatus: 'ACTIVE', agreementSource: 'MAXIMO', agreementCheckedAt: null });
     expect(body.data.jobDate).toBe('2026-08-10');
     expect(body.data.timeSlot).toBe('BREAKDOWN');
   });
@@ -812,6 +817,8 @@ describe('POST /api/detailing — Duplicate into another rental lane', () => {
     company: 'SHEN JIE ENGINEERING', address: '1 Road', job_scope: 'Close Rental', job_type: 'Rental',
     job_pic: 'Alice', user_email: null, remarks: null, time_slot: 'OPEN_RENTAL', replacement_vehicle: null,
     detail_id: 'CRSVC00261', job_date_iso: '2099-01-01',
+    agreement_no: 'AG1', agreement_source: 'MANUAL', agreement_status: 'OPEN',
+    agreement_checked_at: new Date('2026-01-01T00:00:00.123Z'),
   };
 
   function routedPool(dupRows: unknown[] = []) {
@@ -834,6 +841,36 @@ describe('POST /api/detailing — Duplicate into another rental lane', () => {
     };
   }
 
+  it('refreshes an automatic agreement when the vehicle changes after migration', async () => {
+    const pool = routedPool();
+    m.getPool.mockResolvedValue(pool);
+    m.getReadPool.mockResolvedValue(makePool([[{ id: 'j', vehicle_number: 'S1', agreement_no: 'M', agreement_source: 'MAXIMO' }]]));
+    m.filterEditableFields.mockResolvedValueOnce({ allowed: { vehicleNumber: 'S2' }, denied: [] });
+    m.logPatchAudit.mockResolvedValue(undefined);
+    expect((await PATCH(patchReq({ id: 'j', vehicleNumber: 'S2' }))).status).toBe(200);
+    expect(pool.sent.find(row => row.q.includes('UPDATE fc_detailing_jobs'))?.q).toContain('agreement_no = @agreementNo');
+    expect(propagate).toHaveBeenCalledWith('j', 'M', null);
+  });
+
+  it('omits agreement columns from legacy creates and copies', async () => {
+    ready.mockResolvedValue(false);
+    try {
+      const pool = routedPool();
+      m.getPool.mockResolvedValue(pool);
+      for (const body of [{ timeSlot: 'WAITLIST', agreementNo: 'A' }, { timeSlot: 'CLOSE_RENTAL', duplicateOf: 'job-src' }]) {
+        expect((await POST(postReq({ date: FUTURE_DATE, ...body }))).status).toBe(201);
+      }
+      expect(pool.sent.map(row => row.q).join(' ')).not.toContain('agreement_');
+      const edit = await PATCH(patchReq({ id: 'j', agreementNo: 'N' }));
+      expect(edit.status).toBe(409);
+      expect((await edit.json()).error).toBe('Agreement is not switched on for this server yet.');
+      m.filterEditableFields.mockResolvedValueOnce({ allowed: { vehicleNumber: 'S1' }, denied: [] });
+      m.logPatchAudit.mockResolvedValue(undefined);
+      expect((await PATCH(patchReq({ id: 'j', vehicleNumber: 'S1' }))).status).toBe(200);
+      expect(pool.sent.map(row => row.q).join(' ')).not.toContain('agreement_');
+    } finally { ready.mockResolvedValue(true); }
+  });
+
   it('creates the sibling job from the source row in the chosen lane', async () => {
     const pool = routedPool();
     m.getPool.mockResolvedValue(pool);
@@ -845,6 +882,9 @@ describe('POST /api/detailing — Duplicate into another rental lane', () => {
     const values = Object.values(insert!.inputs);
     expect(values).toContain('SLX7639T');
     expect(values).toContain('SHEN JIE ENGINEERING');
+    expect(insert?.inputs).toMatchObject({
+      agreementNo: 'AG1', agreementSource: 'MANUAL', agreementStatus: 'OPEN', copiedAt: SOURCE.agreement_checked_at,
+    });
     expect(values).not.toContain('HACKED');
     expect(values).toContain('CLOSE_RENTAL');
     // The same-vehicle guard only looks at the target lane.
@@ -1162,3 +1202,37 @@ describe('VAPT plain-text field validation', () => {
     expect(res.status).toBe(400);
   });
 });
+
+it('rejects invalid agreements and server-owned agreement fields', async () => {
+  expect((await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', agreementNo: 'bad!' }))).status).toBe(400);
+  expect((await PATCH(patchReq({ id: 'j', agreementSource: 'MAXIMO' }))).status).toBe(400);
+});
+
+it('writes normalized manual agreements while Maximo is unset', async () => {
+  const pool = makePool([[{ next_order: 1 }], []]);
+  m.getPool.mockResolvedValue(pool);
+  const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: 'WAITLIST', agreementNo: ' ab-1 ' }));
+  expect(res.status).toBe(201);
+  const inputs = pool.request.mock.results.flatMap(r => r.value.input.mock.calls.map((c: unknown[]) => c[2]));
+  expect(inputs).toEqual(expect.arrayContaining(['AB-1', 'MANUAL']));
+});
+
+it('checks field permissions and audits the actual normalized change on PATCH', async () => {
+  m.filterEditableFields.mockResolvedValueOnce({ allowed: {}, denied: ['agreementNo'] })
+    .mockResolvedValueOnce({ allowed: { agreementNo: ' n ' }, denied: [] });
+  m.getReadPool.mockResolvedValue(makePool([[{ id: 'j', vehicle_number: 'S1', agreement_no: 'M', agreement_source: 'MANUAL' }]]));
+  m.getPool.mockResolvedValue(makePool());
+  m.logPatchAudit.mockResolvedValue(undefined);
+  const request = () => patchReq({ id: 'j', agreementNo: ' n ' });
+  expect((await PATCH(request())).status).toBe(403);
+  expect((await PATCH(request())).status).toBe(200);
+  expect(m.pushJobUpdated).toHaveBeenCalledWith({ id: 'j' });
+  expect(propagate).toHaveBeenCalledWith('j', 'M', 'N');
+  expect(m.logPatchAudit.mock.calls[0][4]).toEqual({ agreementNo: 'N' });
+});
+
+const ready = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@/server/detailing/agreementColumns', () => ({ agreementColumnsReady: ready }));
+
+const propagate = vi.hoisted(() => vi.fn());
+vi.mock('@/server/vehicleVoucherForms/jobAgreement', () => ({ propagateAgreementToDraftVouchers: propagate }));

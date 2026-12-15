@@ -9,7 +9,7 @@ import {
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isStillInvolved } from '@/lib/mobile/assignmentVisibility';
 import {
-  DETAILING_COLUMNS,
+  mobileDetailingColumns,
   VEHICLE_FLEET_JOIN,
   CUSTODY_APPLY,
   mapDetailingRow,
@@ -259,7 +259,7 @@ export async function GET(request: NextRequest) {
       const req = pool.request();
       const filter = detailingIdFilter(req, completedIds);
       const result = await req.query(
-        `SELECT TOP 100 ${DETAILING_COLUMNS}
+        `SELECT TOP 100 ${await mobileDetailingColumns()}
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
          ${VEHICLE_FLEET_JOIN}
@@ -278,7 +278,7 @@ export async function GET(request: NextRequest) {
       const openReq = pool.request();
       const openFilter = detailingIdFilter(openReq, completedIds);
       const openResult = await openReq.query(
-        `SELECT TOP 200 ${DETAILING_COLUMNS}
+        `SELECT TOP 200 ${await mobileDetailingColumns()}
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
          ${VEHICLE_FLEET_JOIN}
@@ -328,7 +328,7 @@ export async function GET(request: NextRequest) {
     const req = pool.request();
     const filter = detailingIdFilter(req, detailingIds);
     const result = await req.query(
-      `SELECT TOP 200 ${DETAILING_COLUMNS}
+      `SELECT TOP 200 ${await mobileDetailingColumns()}
        FROM fc_detailing_jobs j
        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
          ${VEHICLE_FLEET_JOIN}

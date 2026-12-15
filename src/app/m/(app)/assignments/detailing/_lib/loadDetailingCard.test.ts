@@ -171,3 +171,13 @@ describe('loadDetailingCard', () => {
     await expect(loadDetailingCard(qc, 'j6')).rejects.toBeInstanceOf(MobileApiError);
   });
 });
+
+it('reads through a fresh cache for live agreement updates', async () => {
+  const qc = new QueryClient();
+  qc.setQueryData(ACTIVE_KEY, [detailing('j')]);
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({ success: true, data: [{ ...detailing('j'), agreementNo: 'A' }] }),
+  );
+  const result = await loadDetailingCard(qc, 'j', new AbortController().signal);
+  expect(result.card?.agreementNo).toBe('A');
+});

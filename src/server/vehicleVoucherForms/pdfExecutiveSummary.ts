@@ -111,9 +111,9 @@ function whenCell(label: string, date: string, time: string): SummaryCell {
 
 /* ── Rental ────────────────────────────────────────────────────────────── */
 
-/** VEHICLE, MAKE / MODEL, HIRER, HANDED OVER — hirer names run long, so it gets more room than the mockup's 1fr. */
-const RENTAL_RATIOS = [1, 1.5, 1.3, 1] as const;
-const RENTAL_DETAILS = ['hirer', 'makeModel', 'vehicleRegNo', OPEN_VOUCHER_FIELD_KEY] as const;
+// Keep the plate and date on one line and give names and models room to wrap.
+const CUSTOMER_RATIOS = [105, 113, 110, 99, 88] as const;
+const RENTAL_DETAILS = ['hirer', 'makeModel', 'vehicleRegNo', 'agreementNo', OPEN_VOUCHER_FIELD_KEY] as const;
 
 /** `SHORT-TERM RENTAL · OPEN`; the old two-section voucher covers both legs, so it names the term only. */
 function rentalEyebrow(template: VoucherTemplate): string {
@@ -131,7 +131,7 @@ export function openLinkLine(template: VoucherTemplate, form: VehicleVoucherForm
 }
 
 function rentalSummary(template: VoucherTemplate, form: VehicleVoucherForm, fonts: Fonts): ExecSummary {
-  const b: Build = { form, fonts, widths: widthsOf(RENTAL_RATIOS) };
+  const b: Build = { form, fonts, widths: widthsOf(CUSTOMER_RATIOS) };
   const leg = rentalLegOf(template.id) ?? 'open';
   const plate = answer(form, 'details.vehicleRegNo') || form.vehicleNumber || '';
   return {
@@ -142,6 +142,7 @@ function rentalSummary(template: VoucherTemplate, form: VehicleVoucherForm, font
         plateCell(b, 0, plate),
         boldCell(b, 1, 'Make / model', answer(form, 'details.makeModel'), VALUE_SIZE - 0.4),
         partyCell(b, 2, 'Hirer', answer(form, 'details.hirer'), []),
+        boldCell(b, 3, 'Agreement no.', answer(form, 'details.agreementNo')),
         whenCell(leg === 'close' ? 'Returned' : 'Handed over', answer(form, `${leg}.date`), answer(form, `${leg}.time`)),
       ],
     }],
@@ -189,9 +190,8 @@ function exchangeSummary(form: VehicleVoucherForm, fonts: Fonts): ExecSummary {
 
 /* ── Service Breakdown ─────────────────────────────────────────────────── */
 
-const BREAKDOWN_RATIOS = [1, 1.5, 1.3, 1] as const;
 const BREAKDOWN_CONSUMED = [
-  'vehicle.vehicleNo', 'vehicle.model', 'vehicle.mileage', 'vehicle.customerName', 'vehicle.contact',
+  'vehicle.vehicleNo', 'vehicle.model', 'vehicle.mileage', 'vehicle.customerName', 'vehicle.contact', 'vehicle.agreementNo',
   'breakdown.activationDate', 'breakdown.activationTime',
 ] as const;
 
@@ -202,7 +202,7 @@ function mileageText(raw: string): string {
 }
 
 function breakdownSummary(form: VehicleVoucherForm, fonts: Fonts): ExecSummary {
-  const b: Build = { form, fonts, widths: widthsOf(BREAKDOWN_RATIOS) };
+  const b: Build = { form, fonts, widths: widthsOf(CUSTOMER_RATIOS) };
   const plate = answer(form, 'vehicle.vehicleNo') || form.vehicleNumber || '';
   const model: SummaryCell = {
     label: 'Model',
@@ -219,6 +219,7 @@ function breakdownSummary(form: VehicleVoucherForm, fonts: Fonts): ExecSummary {
         plateCell(b, 0, plate),
         model,
         partyCell(b, 2, 'Customer', answer(form, 'vehicle.customerName'), [answer(form, 'vehicle.contact')]),
+        boldCell(b, 3, 'Agreement no.', answer(form, 'vehicle.agreementNo')),
         whenCell('Activated', answer(form, 'breakdown.activationDate'), answer(form, 'breakdown.activationTime')),
       ],
     }],

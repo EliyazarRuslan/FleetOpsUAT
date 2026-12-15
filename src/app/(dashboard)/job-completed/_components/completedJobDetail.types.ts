@@ -4,6 +4,8 @@ export interface JobDetail {
   id: string;
   vehicleNumber: string | null;
   vehicleModel: string | null;
+  agreementNo?: string | null;
+  agreementStatus?: string | null;
   company: string | null;
   username: string | null;
   contactNumber: string | null;

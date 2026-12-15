@@ -11,7 +11,7 @@ export type JobFormMode = 'create' | 'edit';
  *  job scope stay in the inline paired editor (Send to workshop mirrors
  *  them), Job PIC is changed on the job row, the Yes/No decision too. */
 export const EDITABLE_JOB_FIELDS = [
-  'vehicleNumber', 'vehicleModel', 'vehReplRemarks', 'replacementVehicleModel', 'backToBack', 'rplVehLocation',
+  'vehicleNumber', 'vehicleModel', 'agreementNo', 'vehReplRemarks', 'replacementVehicleModel', 'backToBack', 'rplVehLocation',
   'company', 'username', 'contactNumber', 'address', 'userEmail',
   'jobDate', 'timeSlot',
   'jobTime', 'detailId',

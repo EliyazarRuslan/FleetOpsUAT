@@ -1,5 +1,6 @@
 'use client';
 
+import { useEditableFields } from '@/hooks/useEditableFields';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
@@ -101,8 +102,11 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
   const sectionForm: Record<string, string> = { ...form, date: form.jobDate, replacementDecision: s(job.replacementDecision ?? null) };
   const scheduleReady = lane.isSuccess;
   const missing = scheduleReady ? missingFields(editJobChecks(form)) : [];
+  const editable = useEditableFields('detailing');
+  const agreementReadOnly = editable !== null && !editable.has('agreementNo');
   const changed = Object.fromEntries(
-    EDITABLE_JOB_FIELDS.filter((k) => form[k] !== initial[k] && (scheduleReady || !SCHEDULE_KEYS.includes(k))).map((k) => [k, form[k]]),
+    EDITABLE_JOB_FIELDS.filter((k) => (k !== 'agreementNo' || !agreementReadOnly)
+      && form[k] !== initial[k] && (scheduleReady || !SCHEDULE_KEYS.includes(k))).map((k) => [k, form[k]]),
   ) as Partial<FormRecord>;
   const dirty = Object.keys(changed).length > 0;
   const plate = form.vehicleNumber.trim().toUpperCase();
@@ -147,7 +151,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
       <form id="edit-job-form" onSubmit={handleSubmit}>
         {/* Edit job opens from Command Center only, so it always takes the flat look. */}
         <JobFormBody fleetInfo={fleetInfo} plate={plate} error={error} layout="flat">
-          <VehicleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
+          <VehicleSection agreementReadOnly={agreementReadOnly} savedAgreement={job} form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
           {scheduleReady
             ? <ScheduleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" layout="flat" />
             : <ScheduleStatus failed={lane.isError} />}

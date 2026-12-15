@@ -33,6 +33,8 @@ export interface FormState {
   vehicleModel: string;
   replacementVehicle: string;
   replacementVehicleModel: string;
+  agreementNo: string | null;
+  agreementStatus: string | null;
   obuNumber: string;
   fuelType: string;
   /** CCR-typed VEP numbers — the fleet master has no VEP number column. */

@@ -15,6 +15,7 @@ interface VisitHeaderProps extends Omit<VehicleIdentityProps, 'size' | 'onOpen' 
   jobRef?: string | null;
   /** Customer company — shown after the model. */
   company?: string | null;
+  agreement?: string | null;
   /** Extra pills beside the status word (e.g. "Early job"). */
   badges?: ReactNode;
   /** Progress from a `@/lib/mobile/workflows` builder; null = no sequence to show. */
@@ -44,6 +45,7 @@ export default function VisitHeader({
   plate,
   model,
   company,
+  agreement,
   jobType,
   time,
   jobRef,
@@ -66,6 +68,7 @@ export default function VisitHeader({
           <p className="text-mobile-label font-medium text-neutral-600">{lines.meta}</p>
           <h2 className="m-0 break-words text-mobile-plate font-bold tabular-nums text-charcoal">{plate}</h2>
           {lines.vehicle && <p className="break-words text-mobile-support text-neutral-600">{lines.vehicle}</p>}
+          {agreement && <p className="break-words text-mobile-support tabular-nums text-neutral-600">{agreement}</p>}
         </div>
         {(signal || badges) && (
           <div className="flex shrink-0 flex-col items-end gap-1.5">

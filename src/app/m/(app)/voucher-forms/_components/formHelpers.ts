@@ -117,8 +117,7 @@ export function prefillValues(
     userName: card?.userName ?? '',
     contactNumber: card?.contactNumber ?? '',
     address: card?.addressOfDetail ?? '',
-    // Not carried on the job card — the CCR reads it off the agreement.
-    agreementNo: '',
+    agreementNo: card?.agreementNo ?? '',
     jobCard: card?.detailNo ?? card?.jobRef ?? '',
     ccrName,
     dateToday: clockNow(now).date,
@@ -150,6 +149,8 @@ export function buildInitialFormData(
   const values = prefillValues(card, ccrName, now, outcome);
   const replacementValues: Record<PrefillKey, string> = {
     ...values,
+    // The job card's agreement belongs only to the customer's car.
+    agreementNo: '',
     vehicleNumber: card?.replacementVehicle ?? '',
     vehicleModel: card?.replacementVehicleModel ?? '',
   };
@@ -166,6 +167,15 @@ export function buildInitialFormData(
   }
   const first = firstStage(template);
   return first ? { ...data, ...clockPatch(first, data, now) } : data;
+}
+
+// Breakdown has two signers. The first freezes the number before the section locks.
+export function agreementReadOnly(section: VoucherSection): VoucherSection {
+  if (!section.fields.some(field => field.prefill === 'agreementNo')) return section;
+  return {
+    ...section,
+    fields: section.fields.map(field => field.prefill === 'agreementNo' ? { ...field, readOnly: true } : field),
+  };
 }
 
 export interface SectionProgress {

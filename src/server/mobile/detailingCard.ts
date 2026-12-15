@@ -1,3 +1,4 @@
+import { agreementColumnsReady } from '@/server/detailing/agreementColumns';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos, type ChecklistPhotos } from '@/lib/detailingChecklist';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
@@ -74,6 +75,8 @@ export interface DetailingCard {
   timeSlot: string | null;
   userName: string | null;
   contactNumber: string | null;
+  agreementNo: string | null;
+  agreementStatus: string | null;
   obuNumber: string | null;
   fuelType: string | null;
   /** Replacement vehicle's fleet-master fuel type (normalised code). */
@@ -379,6 +382,8 @@ export function mapDetailingRow(
     detailNo: (j.detail_id as string) ?? null,
     vehicleNumber: (j.vehicle_number as string) ?? null,
     vehicleModel: (j.vehicle_model as string) ?? null,
+    agreementNo: (j.agreement_no as string | null)?.trim() || null,
+    agreementStatus: (j.agreement_status as string | null)?.trim() || null,
     addressOfDetail: (j.address as string) ?? null,
     purposeOfDetail: (j.job_type as string) ?? null,
     jobPic: (j.job_pic as string) ?? null,
@@ -523,3 +528,8 @@ export function attachEffectiveReports(
   });
 }
 
+
+/** Only phone reads need the office agreement. Internal scope checks keep their base projection. */
+export async function mobileDetailingColumns() {
+  return await agreementColumnsReady() ? DETAILING_COLUMNS + ', j.agreement_no, j.agreement_status' : DETAILING_COLUMNS;
+}

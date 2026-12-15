@@ -16,6 +16,7 @@ import StartVehiclePicker from './_components/start/StartVehiclePicker';
 import { expensesForForm, hydrateDraft } from './_lib/draftHydration';
 import { formFromCard } from './_lib/formFromCard';
 import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
+import { useLiveAgreement } from './_lib/useLiveAgreement';
 import { loadDetailingCard, markJobCardsChanged } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
 import { deriveJobFlags, deriveMileageModes, deriveVisitFlags, detailingHomePath, recoveryOtAutoStartDue } from './_lib/detailingFormFlags';
@@ -371,6 +372,7 @@ export default function DetailingFormPage() {
 
   // Back-To-Back: a third way out of the replacement RETURN check (scope + table on the card; needs signal).
   const online = useOnline();
+  useLiveAgreement(queryClient, !prefillLoading && jobCard?.id === assignmentId ? assignmentId : '', online, setJobCard, setForm);
   const backToBack = useBackToBack({ card: jobCard && { ...jobCard, workshopPairs }, vehicleOutcome: pickedOutcomeOf(form)?.code ?? null, online });
 
   // Replacement dashboard checks (handover / return) — see useReplacementChecks.

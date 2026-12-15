@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
-import { buildInitialFormData, findVoucherTemplate, sectionProgress, visibleSignatureSlots } from './formHelpers';
+import { headerFacts } from './voucherLegs';
+import { agreementReadOnly, buildInitialFormData, findVoucherTemplate, sectionProgress, visibleSignatureSlots } from './formHelpers';
 
 describe('findVoucherTemplate', () => {
   it('resolves the pre-open template whatever the flags say (existing records keep rendering)', () => {
@@ -17,6 +18,7 @@ describe('findVoucherTemplate', () => {
 
 const card = {
   vehicleNumber: 'SNB4821K',
+  agreementNo: 'AG1',
   vehicleModel: 'Toyota Hiace',
   replacementVehicle: 'GBL1234A',
   replacementVehicleModel: 'Nissan NV200',
@@ -30,11 +32,23 @@ describe('buildInitialFormData', () => {
     const withUser = { ...card, userName: 'Tan Ah Kow' } as DetailingCard;
     expect(buildInitialFormData(rental, withUser, 'Ahmad')['details.hirer']).toBe('Acme Pte Ltd');
     expect(buildInitialFormData(rental, { ...withUser, company: null } as DetailingCard, 'Ahmad')['details.hirer']).toBe('Tan Ah Kow');
-    expect(buildInitialFormData(rental, withUser, 'Ahmad')).not.toHaveProperty('details.agreementNo');
+  });
+
+  it.each([
+    ['rental-st-passenger', 'details.agreementNo'],
+    ['rental-lt-close-commercial', 'details.agreementNo'],
+    ['service-breakdown', 'vehicle.agreementNo'],
+  ])('%s shows the job agreement in the form and masthead', (id, key) => {
+    const template = getVoucherTemplate(id);
+    const data = buildInitialFormData(template, card, 'Ahmad');
+    expect(data[key]).toBe('AG1');
+    expect(headerFacts(template, data)).toContainEqual({ label: 'Agreement', value: 'AG1' });
+    expect(buildInitialFormData(template, null, 'Ahmad')[key]).toBeUndefined();
   });
 
   it('exchange: the replacement section prefills the replacement vehicle, not the customer one', () => {
     const data = buildInitialFormData(getVoucherTemplate('exchange-commercial'), card, 'Ahmad');
+    expect(data['details.agreementNo']).toBe('AG1');
     expect(data['cust-in.regNo']).toBe('SNB4821K');
     expect(data['cust-in.model']).toBe('Toyota Hiace');
     expect(data['repl-out.regNo']).toBe('GBL1234A');
@@ -130,6 +144,13 @@ describe('buildInitialFormData — Service Breakdown Form', () => {
     ...card, currentMileage: 175000, userName: 'Muhairi', contactNumber: '98765432', addressOfDetail: '60 Marine Drive',
     replacementDecision: null, workshopPairs: [pair()],
   } as unknown as DetailingCard;
+
+  it('makes only the agreement read-only after the first signature', () => {
+    const vehicle = breakdown.sections.find(s => s.key === 'vehicle')!;
+    const fields = agreementReadOnly(vehicle).fields;
+    expect(fields.filter(f => f.readOnly).map(f => f.key)).toEqual(['agreementNo']);
+    expect(vehicle.fields.some(f => f.readOnly)).toBe(false);
+  });
 
   it('fills activation from dispatch, arrival from Start and completion from now, in Singapore time', () => {
     const data = buildInitialFormData(breakdown, recovery, 'Effendy', NOW);

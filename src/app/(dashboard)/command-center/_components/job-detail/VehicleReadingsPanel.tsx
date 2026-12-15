@@ -17,6 +17,7 @@ const TH = 'whitespace-nowrap py-2 pr-3 text-left font-semibold';
 const TD = 'py-2 pr-3 align-top';
 
 function PhotoCell({ r, who, point }: { r: ReadingView; who: string; point: string }) {
+  if (!r.photoUrl && !r.photoTakenAt) return <span className="text-neutral-500">No photo — from vehicle marking</span>;
   if (!r.photoUrl) return <span className="font-medium text-[var(--status-warning-fg)]">Photo pending</span>;
   return (
     <a

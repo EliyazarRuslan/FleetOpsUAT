@@ -29,14 +29,14 @@ describe('loadDuplicateSource', () => {
 
   it('copies only the customer / vehicle facts and resolves the source lane', async () => {
     const src = await loadDuplicateSource(pool({
-      vehicle_number: 'SLX7639T', vehicle_model: 'HIACE', username: 'Tan', contact_number: '9123',
+      vehicle_number: 'SLX7639T', vehicle_model: 'HIACE', agreement_no: 'N', agreement_source: 'MANUAL', username: 'Tan', contact_number: '9123',
       company: 'SHEN JIE', address: '1 Road', job_scope: 'Close Rental', job_type: 'Rental', job_pic: 'Alice',
       user_email: '', remarks: null, time_slot: 'RETURNS', replacement_vehicle: 'GBJ5048D',
       detail_id: 'CRSVC00261', job_date_iso: '2026-09-30',
-    }), 'job-1');
+    }), 'job-1', true);
     expect(src).toEqual({
       fields: {
-        vehicleNumber: 'SLX7639T', vehicleModel: 'HIACE', username: 'Tan', contactNumber: '9123',
+        vehicleNumber: 'SLX7639T', vehicleModel: 'HIACE', agreementNo: 'N', agreementSource: 'MANUAL', username: 'Tan', contactNumber: '9123',
         company: 'SHEN JIE', address: '1 Road', jobScope: 'Close Rental', jobType: 'Rental', jobPic: 'Alice',
       },
       jobDate: '2026-09-30',
@@ -46,6 +46,6 @@ describe('loadDuplicateSource', () => {
   });
 
   it('is null for an unknown job', async () => {
-    expect(await loadDuplicateSource(pool(undefined), 'nope')).toBeNull();
+    expect(await loadDuplicateSource(pool(undefined), 'nope', false)).toBeNull();
   });
 });

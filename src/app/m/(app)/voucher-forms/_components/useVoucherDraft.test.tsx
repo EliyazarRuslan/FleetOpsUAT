@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/voucher-forms/_components/useVoucherDraft.test.tsx
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedItem } from '@/lib/offline/queue';
@@ -861,4 +861,23 @@ describe('useVoucherDraft — flushNow (save before sign)', () => {
     });
     expect(done).toBe(true);
   });
+});
+
+it('adopts the agreement returned by autosave through the voucher query', async () => {
+  const client = new QueryClient();
+  const key = ['mobile-voucher-form', '7'];
+  client.setQueryData(key, makeForm());
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => {
+    const { data } = useQuery<VehicleVoucherForm>({ queryKey: key, enabled: false });
+    return useVoucherDraft(data, '7');
+  }, { wrapper });
+  const formData = { 'details.agreementNo': 'A', 'details.userName': 'Tan' };
+  submitOrQueueMock.mockResolvedValueOnce({ status: 'sent', data: makeForm({ formData, updatedAt: '2026-01-02T00:00:00Z' }) });
+  act(() => result.current.handleChange('details.userName', 'Tan'));
+  await act(async () => { await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS); });
+  await flushMicrotasks();
+  expect(result.current.formData).toMatchObject(formData);
 });

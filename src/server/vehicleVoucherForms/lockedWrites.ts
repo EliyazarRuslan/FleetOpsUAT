@@ -6,8 +6,8 @@
  * saves run in one write-pool transaction that takes the voucher row with
  * (UPDLOCK, HOLDLOCK) first — the global lock order is voucher row →
  * condition row — so a sign and a stale PATCH serialise: the PATCH re-reads
- * the locks the sign just committed. Without the schema both functions behave
- * exactly as before the feature (plain read-modify-write / replace).
+ * the locks the sign just committed. Form saves also lock the row without
+ * the condition schema so Breakdown can protect its agreement.
  *
  * Leg locks follow SCHEMA PRESENCE only, independently of
  * VEHICLE_CONDITION_ENABLED: once the migration has run, a signed leg is
@@ -26,7 +26,7 @@ import {
   SECTION_LOCKED_MESSAGE,
   type SectionLocks,
 } from '@/lib/vehicleVouchers/sectionLocks';
-import type { VehicleVoucherForm, VoucherFormData, VoucherSignature, VoucherStatus } from '@/lib/vehicleVouchers/types';
+import type { VehicleVoucherForm, VoucherFormData, VoucherSignature } from '@/lib/vehicleVouchers/types';
 import { auditLocks, type LockedCondition, type SignatureActor } from './lockAudit';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { carryBaselineMarks, lockSection, parseSectionLocks } from '@/server/vehicleCondition/store.write';
@@ -34,6 +34,8 @@ import { inConditionTransaction, txExec, type Exec } from '@/server/vehicleCondi
 import { findTemplate, mapRow, RETURNING, UPLOAD_PATH, type VoucherRow } from './voucherRows';
 import { assertWalkaroundComplete } from './walkaroundGate';
 import { assertAnswersComplete, assertStageSignable, conditionReadingsOf } from './stageSignGate';
+import { fillBlankAgreement } from './jobAgreement';
+import { lockVoucherRow, writeDraftData } from './voucherData';
 import { writeCleanlinessThrough } from './cleanlinessThrough';
 
 /** A write touched a signed (locked) leg. Routes answer 409 SECTION_LOCKED with `sections`. */
@@ -150,14 +152,6 @@ async function addSignatureLegacy(id: number, input: AddSignatureInput): Promise
   return updated ? mapRow(updated) : null;
 }
 
-/** Step 1 of the global lock order: the voucher row, held to commit. */
-async function lockVoucherRow(exec: Exec, id: number): Promise<VoucherRow | null> {
-  const r = await exec()
-    .input('id', sql.Int, id)
-    .query<VoucherRow>(`SELECT * FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK) WHERE id = @id`);
-  return r.recordset[0] ?? null;
-}
-
 interface SignOutcome {
   form: VehicleVoucherForm;
   newlyLocked: string[];
@@ -239,35 +233,6 @@ async function conditionIdOf(exec: Exec, voucherId: number, sectionKey: string):
   return String((await conditionReadingsOf(exec, voucherId, sectionKey))?.id ?? '');
 }
 
-/**
- * Replace the whole form_data map — the pre-migration path of
- * {@link updateVoucherFormDataGuarded} only (no lock check). Returns null when
- * the voucher is missing or no longer DRAFT.
- */
-async function replaceFormDataUnguarded(
-  id: number,
-  formData: VoucherFormData,
-  opts: { expectStatus: VoucherStatus } = { expectStatus: 'DRAFT' },
-): Promise<VehicleVoucherForm | null> {
-  const pool = await getPool();
-  const result = await pool
-    .request()
-    .input('id', sql.Int, id)
-    .input('status', sql.NVarChar(10), opts.expectStatus)
-    .input('form_data', sql.NVarChar(sql.MAX), JSON.stringify(formData))
-    .query<VoucherRow>(`
-      ${RETURNING.declare}
-      UPDATE fc_vehicle_voucher_forms
-      SET form_data = @form_data, updated_at = GETDATE()
-      ${RETURNING.output}
-      WHERE id = @id AND status = @status;
-      ${RETURNING.select}
-    `);
-
-  const row = result.recordset[0];
-  return row ? mapRow(row) : null;
-}
-
 export type GuardedUpdateResult =
   /** `droppedSections`: locked legs whose changed values an autosave sent and the server ignored. */
   | { status: 'ok'; form: VehicleVoucherForm; droppedSections: string[] }
@@ -297,11 +262,7 @@ export async function updateVoucherFormDataGuarded(
 ): Promise<GuardedUpdateResult> {
   // Server-only keys (close.closedOn) never come from a client; a stored one survives via its locked section.
   const stripped = stripServerOnlyKeys(clientFormData);
-  if (!(await hasVehicleConditionSchema(await getPool()))) {
-    // No Close leg exists here: creating one needs the vehicle-condition schema (both create routes).
-    const form = await replaceFormDataUnguarded(id, stripped);
-    return form ? { status: 'ok', form, droppedSections: [] } : { status: 'not-draft' };
-  }
+  const hasConditions = await hasVehicleConditionSchema(await getPool());
   return inConditionTransaction(async (tx) => {
     const exec = txExec(tx);
     const row = await lockVoucherRow(exec, id);
@@ -314,21 +275,12 @@ export async function updateVoucherFormDataGuarded(
     const changed = lockedSectionChanges(form.formData, formData, locks);
     if (changed.length > 0 && mode === 'strict') return { status: 'section-locked', sections: changed } as const;
 
-    const result = await exec()
-      .input('id', sql.Int, id)
-      .input('form_data', sql.NVarChar(sql.MAX), JSON.stringify(mergeLockedValues(form.formData, formData, locks)))
-      .query<VoucherRow>(`
-        ${RETURNING.declare}
-        UPDATE fc_vehicle_voucher_forms
-        SET form_data = @form_data, updated_at = GETDATE()
-        ${RETURNING.output}
-        WHERE id = @id AND status = 'DRAFT';
-        ${RETURNING.select}
-      `);
-    const updated = result.recordset[0];
+    const merged = mergeLockedValues(form.formData, formData, locks);
+    const data = await fillBlankAgreement(exec, form, merged, row.signatures);
+    const updated = await writeDraftData(exec, id, data);
     if (!updated) return { status: 'not-draft' } as const;
     const saved = mapRow(updated);
-    await writeCleanlinessThrough(exec, templateFor(saved), saved.id, saved.formData);
+    if (hasConditions) await writeCleanlinessThrough(exec, templateFor(saved), saved.id, saved.formData);
     return { status: 'ok', form: saved, droppedSections: changed } as const;
   }, 'form-data');
 }

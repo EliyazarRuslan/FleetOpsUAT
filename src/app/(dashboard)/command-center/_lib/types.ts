@@ -10,7 +10,8 @@ export function isPlannerView(value: unknown): value is PlannerView {
   return typeof value === 'string' && (PLANNER_VIEWS as readonly string[]).includes(value);
 }
 
-export interface DetailingJob {
+export interface DetailingJob extends Partial<import('@/lib/agreementStatus').AgreementFields> {
+  agreementLookupConfigured?: boolean;
   id: string;
   sn: number;
   jobType: string | null;

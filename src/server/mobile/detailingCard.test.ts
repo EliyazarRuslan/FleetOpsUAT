@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: {} }));
 
-import { mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList, attachEffectiveReports, type EffectiveReportRow } from './detailingCard';
+import { mobileDetailingColumns, mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList, attachEffectiveReports, type EffectiveReportRow } from './detailingCard';
 
 const baseRow = {
   id: 'j1', vehicle_number: 'SNN8731G', replacement_vehicle: 'SMC3685J',
@@ -193,4 +193,16 @@ describe('detailingCard visit dispatch time', () => {
     const card = mapDetailingRow({ ...baseRow, workshop_scopes: scopes }, 'Ravi Kumar', 'ravi@goldbellcorp.com');
     expect(card.workshopPairs?.map((p) => p.dispatchedAt)).toEqual(['2026-11-30T01:15:13.204Z', null]);
   });
+});
+
+const ready = vi.hoisted(() => vi.fn());
+vi.mock('@/server/detailing/agreementColumns', () => ({ agreementColumnsReady: ready }));
+
+it('projects job agreements only on migrated servers', async () => {
+  ready.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  expect(await mobileDetailingColumns()).not.toContain('agreement_');
+  expect(mapDetailingRow(baseRow, null, null)).toMatchObject({ agreementNo: null, agreementStatus: null });
+  expect(await mobileDetailingColumns()).toContain('j.agreement_no, j.agreement_status');
+  expect(mapDetailingRow({ ...baseRow, agreement_no: 'A', agreement_status: 'ACTIVE' }, null, null))
+    .toMatchObject({ agreementNo: 'A', agreementStatus: 'ACTIVE' });
 });

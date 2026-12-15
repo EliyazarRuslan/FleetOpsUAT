@@ -1,3 +1,7 @@
+import { agreementColumnsReady } from '@/server/detailing/agreementColumns';
+import { agreementBody, agreementFields, bindAgreement, decideAgreement, prepareAgreementPatch } from '@/server/detailing/agreementWrite';
+import { onJobAgreementChanged } from '@/server/detailing/agreementHooks';
+import { maximoDbState } from '@/lib/maximoDb';
 import { jobTextError } from '@/lib/plainText';
 import { rolesOf } from '@/types/auth';
 import { z } from 'zod';
@@ -332,6 +336,7 @@ const EARLY_JOB_FIELDS = ['jobTime', 'jobDate', 'timeSlot', 'status'] as const;
 const EDITABLE_FIELDS: Record<string, string> = {
   jobType: 'job_type', pitstopOrderId: 'pitstop_order_id', jobPic: 'job_pic',
   username: 'username', contactNumber: 'contact_number', vehicleNumber: 'vehicle_number',
+  agreementNo: 'agreement_no',
   vehicleModel: 'vehicle_model', replacementVehicle: 'replacement_vehicle',
   replacementVehicleModel: 'replacement_vehicle_model', backToBack: 'back_to_back',
   company: 'company', address: 'address', jobTime: 'job_time', jobScope: 'job_scope',
@@ -411,6 +416,7 @@ function mapJobRow(
     id: r.id, sn: r.sn, jobType: r.job_type, pitstopOrderId: r.pitstop_order_id,
     jobPic: r.job_pic, username: r.username, contactNumber: r.contact_number,
     vehicleNumber: r.vehicle_number, vehicleModel: r.vehicle_model,
+    ...agreementFields(r), agreementLookupConfigured: maximoDbState().kind === 'ready',
     replacementVehicle: r.replacement_vehicle, replacementVehicleModel: r.replacement_vehicle_model,
     replacementDecision: r.replacement_decision ?? null,
     // CCE-set section run order; absent until the lane_rank column exists.
@@ -647,6 +653,14 @@ export async function PATCH(request: NextRequest) {
 
     const body = await request.json();
     const { id, ...rawFields } = body;
+    const checkAgreement = ('agreementNo' in rawFields || 'vehicleNumber' in rawFields)
+      && await agreementColumnsReady();
+    if ('agreementNo' in rawFields && !checkAgreement) {
+      return NextResponse.json({ success: false, error: 'Agreement is not switched on for this server yet.' }, { status: 409 });
+    }
+    if (!agreementBody.safeParse(rawFields).success) {
+      return NextResponse.json({ success: false, error: 'Invalid agreement' }, { status: 400 });
+    }
     const textError = jobTextError(rawFields);
     if (textError) return NextResponse.json({ success: false, error: textError }, { status: 400 });
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
@@ -862,10 +876,15 @@ export async function PATCH(request: NextRequest) {
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
 
-    const setClauses: string[] = [];
+    const agreement = checkAgreement ? await prepareAgreementPatch(req, id, fields) : null;
+    if (checkAgreement && !agreement && ('agreementNo' in fields || 'vehicleNumber' in fields)) {
+      return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+    }
+    const setClauses: string[] = [...(agreement?.clauses ?? [])];
     const paramOf: Record<string, string> = {};
     let pi = 0;
     for (const [key, value] of Object.entries(fields)) {
+      if (key === 'agreementNo') continue;
       const col = EDITABLE_FIELDS[key];
       if (!col) continue;
       const p = `p${pi++}`;
@@ -894,6 +913,7 @@ export async function PATCH(request: NextRequest) {
       req.input(p, sql.NVarChar, v == null || v === '' ? null : String(v));
     }
 
+    if (!setClauses.length && agreement) return NextResponse.json({ success: true });
     if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
     setClauses.push('updated_at = GETDATE()');
 
@@ -937,7 +957,13 @@ export async function PATCH(request: NextRequest) {
 
     const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Command Center job (replacement plate)', ref: id });
     if (overrideAuditFailed) return overrideAuditFailed;
-    await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
+    const updated = await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id${agreement?.guard ?? ''}`);
+    if (agreement && updated.rowsAffected[0] === 0) {
+      return NextResponse.json({ success: false, error: 'Vehicle or agreement changed. Reload and try again.' }, { status: 409 });
+    }
+    if (agreement && agreement.oldNo !== agreement.newNo) {
+      await onJobAgreementChanged(id, agreement.oldNo, agreement.newNo);
+    }
 
     // Completing from the web closes the replicated breakdown case too —
     // breakdown_cases is what the mobile Recoveries pool reads, so without
@@ -1081,7 +1107,7 @@ export async function PATCH(request: NextRequest) {
       'detailing',
       'fc_detailing_jobs',
       id,
-      fields as Record<string, string>,
+      agreement?.auditFields ?? fields,
       EDITABLE_FIELDS,
     ).catch((e) => console.error('[detailing PATCH] audit failed:', e));
     if (cutoffOverride) {
@@ -1186,6 +1212,9 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, accidentHoldOverride, preOpenOverride, ...fields } = body;
+    const withAgreement = await agreementColumnsReady();
+    const agreement = agreementBody.safeParse(withAgreement ? fields : {});
+    if (!agreement.success) return NextResponse.json({ success: false, error: 'Invalid agreement' }, { status: 400 });
     const textError = jobTextError(fields);
     if (textError) return NextResponse.json({ success: false, error: textError }, { status: 400 });
     let date = bodyDate;
@@ -1230,7 +1259,7 @@ export async function POST(request: NextRequest) {
     // client body). See src/server/detailing/duplicateJob.ts.
     let duplicateNote: string | null = null;
     if (duplicateOf) {
-      const source = await loadDuplicateSource(pool, duplicateOf);
+      const source = await loadDuplicateSource(pool, duplicateOf, withAgreement);
       if (!source) return NextResponse.json({ success: false, error: 'Job to duplicate not found' }, { status: 404 });
       if (!isDuplicateTarget(timeSlot, source.lane)) {
         return NextResponse.json(
@@ -1329,12 +1358,23 @@ export async function POST(request: NextRequest) {
 
     let pi = 0;
     for (const [key, value] of Object.entries(fields)) {
+      if (key === 'agreementNo') continue;
       const col = EDITABLE_FIELDS[key];
       if (!col || !value) continue;
       const p = `p${pi++}`;
       columns.push(col);
       values.push(`@${p}`);
       req.input(p, sql.NVarChar, String(value));
+    }
+
+    if (withAgreement) {
+      const decision = duplicateOf ? {
+        no: fields.agreementNo ?? null, status: fields.agreementStatus ?? null,
+        source: fields.agreementSource ?? null, checked: false,
+      } : await decideAgreement(vehicleNumber ?? '', agreement.data.agreementNo);
+      const bound = bindAgreement(req, decision, duplicateOf ? fields.agreementCheckedAt : undefined);
+      columns.push(...Object.keys(bound));
+      values.push(...Object.values(bound));
     }
 
     if (!columns.includes('job_pic') && actorName) {

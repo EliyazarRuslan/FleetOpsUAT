@@ -1,3 +1,4 @@
+import { agreementStatusLabel } from '@/lib/agreementStatus';
 import type { Ownership } from '@/components/mobile/kit/VehicleIdentity';
 import type { VehicleRef } from '@/components/mobile/kit/VehicleRefs';
 import type { EarlyJobState } from '@/lib/claims/earlyStart';
@@ -15,7 +16,7 @@ import type { FormState } from '../_components/types';
 export interface VisitIdentityInput {
   form: Pick<
     FormState,
-    'vehicleNumber' | 'vehicleModel' | 'addressOfDetail' | 'purposeOfDetail' | 'detailNo' | 'obuNumber' | 'company' | 'jobPic' | 'timeSlot'
+    'agreementNo' | 'agreementStatus' | 'vehicleNumber' | 'vehicleModel' | 'addressOfDetail' | 'purposeOfDetail' | 'detailNo' | 'obuNumber' | 'company' | 'jobPic' | 'timeSlot'
   >;
   jobStatus: string | null;
   workshopPairs: MobileWorkshopPair[];
@@ -44,6 +45,7 @@ export interface VisitIdentity {
   time: string | null;
   jobRef: string | null;
   company: string | null;
+  agreement: string | null;
   task: string | null;
   location: string | null;
   ownership: Ownership | null;
@@ -97,6 +99,9 @@ export function deriveVisitIdentity(i: VisitIdentityInput): VisitIdentity {
     time: displayClockTime(i.form.timeSlot),
     jobRef: i.form.detailNo || null,
     company: i.form.company || null,
+    agreement: i.form.agreementNo
+      ? ['Agreement ' + i.form.agreementNo, agreementStatusLabel(i.form.agreementStatus)].filter(Boolean).join(' · ')
+      : null,
     task: taskLine(i),
     location: i.form.addressOfDetail || null,
     ownership: ownershipOf(i.attendedBy, i.meFullName),

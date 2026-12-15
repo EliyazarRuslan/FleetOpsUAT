@@ -28,6 +28,7 @@ export default function DetailingVisitHeader({ identity, sharing }: DetailingVis
       plate={identity.plate}
       model={identity.model}
       company={identity.company}
+      agreement={identity.agreement}
       jobType={identity.jobType}
       time={identity.time}
       jobRef={identity.jobRef}

@@ -13,6 +13,8 @@ export const EMPTY_FORM: FormState = {
   vehicleModel: '',
   replacementVehicle: '',
   replacementVehicleModel: '',
+  agreementNo: null,
+  agreementStatus: null,
   obuNumber: '',
   fuelType: '',
   vepNumber: '',

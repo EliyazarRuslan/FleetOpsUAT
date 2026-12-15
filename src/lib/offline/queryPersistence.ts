@@ -59,8 +59,9 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *      (plate, model, diagram, customer email — already on the persisted job
  *      card) survive a reload, so a CCR who restarts the app offline still
  *      sees the marks already on the server under their own unsent drafts.
- *      New keys; no cached payload changed shape. */
-export const QUERY_CACHE_BUSTER = 'v10';
+ *      New keys; no cached payload changed shape.
+ *   v11 — DetailingCard gained the office agreement number and status. */
+export const QUERY_CACHE_BUSTER = 'v11';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;

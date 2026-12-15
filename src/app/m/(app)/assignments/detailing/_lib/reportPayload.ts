@@ -31,6 +31,8 @@ export function draftFields(form: FormState, expenseRows: readonly VehicleExpens
   const draft: Record<string, unknown> = { ...form };
   delete draft.detailingJobId;
   delete draft.dispatchId;
+  delete draft.agreementNo;
+  delete draft.agreementStatus;
   delete draft.expenses;
   draft.expensesJson = JSON.stringify(expenseRows);
   return draft;

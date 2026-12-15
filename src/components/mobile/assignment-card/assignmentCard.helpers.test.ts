@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { scheduleLabel } from './assignmentCard.helpers';
+import type { DetailingCard } from '@/lib/mobile/types';
+import { deriveAssignmentIdentity, scheduleLabel } from './assignmentCard.helpers';
 
 describe('scheduleLabel', () => {
   const date = '2026-10-13';
@@ -15,4 +16,12 @@ describe('scheduleLabel', () => {
     expect(scheduleLabel({ detailDate: date, startTime: null, timeSlot: null })).toBe('Scheduled Tue, 13 Oct');
     expect(scheduleLabel({ detailDate: null, startTime: null, timeSlot: null })).toBeNull();
   });
+});
+
+it('adds the agreement only to the collapsed job references', () => {
+  const job = { type: 'DETAILING', vehicleNumber: 'S1' } as DetailingCard;
+  const blank = deriveAssignmentIdentity(job);
+  const numbered = deriveAssignmentIdentity({ ...job, agreementNo: 'N' });
+  expect(numbered.refs).toContainEqual({ label: 'Agreement', value: 'N', code: true });
+  expect({ ...numbered, refs: numbered.refs.filter(ref => ref.label !== 'Agreement') }).toEqual(blank);
 });

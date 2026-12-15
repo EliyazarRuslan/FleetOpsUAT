@@ -15,6 +15,7 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'workshopScopes', label: 'Workshop & Scope' }, { key: 'jobType', label: 'Job Type' },
     { key: 'username', label: 'Customer Name' }, { key: 'contactNumber', label: 'Contact Number' },
     { key: 'vehicleNumber', label: 'Vehicle Number' }, { key: 'vehicleModel', label: 'Vehicle Model' },
+    { key: 'agreementNo', label: 'Agreement' },
     { key: 'replacementVehicle', label: 'Replacement Vehicle' }, { key: 'replacementVehicleModel', label: 'Replacement Model' },
     { key: 'backToBack', label: 'Back To Back' }, { key: 'company', label: 'Company' },
     { key: 'address', label: 'Address' }, { key: 'jobTime', label: 'Job Time' },

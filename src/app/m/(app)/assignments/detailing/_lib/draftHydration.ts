@@ -26,6 +26,7 @@ export function splitJobTypes(raw: string | null | undefined): string[] {
 export function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partial<FormState> {
   if (!draft) return {};
   const out: Partial<FormState> = {};
+  // Office-owned agreementNo and agreementStatus are never draft values.
   // obuNumber, fuelType + replacementFuelType are deliberately absent — they
   // flow read-only from the fleet master, never from a saved draft.
   const stringKeys: (keyof FormState)[] = [

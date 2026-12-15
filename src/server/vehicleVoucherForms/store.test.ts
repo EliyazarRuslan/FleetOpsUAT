@@ -15,7 +15,11 @@ vi.mock('@/lib/db', () => ({
     NVarChar: Object.assign((n?: number) => `NVarChar(${n})`, { MAX: 'MAX' }),
   },
 }));
-// Pre-migration: no condition schema → the legacy (untransacted) paths.
+// Breakdown form saves lock the voucher even before the condition migration.
+vi.mock('@/server/vehicleCondition/txn', () => ({
+  inConditionTransaction: (work: () => Promise<unknown>) => work(),
+  txExec: () => () => ({ input: m.input.mockReturnThis(), query: m.query }),
+}));
 vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.schema }));
 vi.mock('@/lib/vehicleVouchers/registry', () => ({
   findVoucherTemplate: m.findVoucherTemplate,
@@ -174,9 +178,9 @@ describe('createVoucherForm — server-only keys', () => {
 
 describe('status-guarded mutations', () => {
   it('pre-migration form save: not-draft when nothing matched the DRAFT guard', async () => {
-    m.query.mockResolvedValueOnce({ recordset: [] });
+    m.query.mockResolvedValueOnce({ recordset: [ROW] }).mockResolvedValueOnce({ recordset: [] });
     expect(await updateVoucherFormDataGuarded(42, { a: 'b' })).toEqual({ status: 'not-draft' });
-    expect(m.query.mock.calls[0][0]).toContain("status = @status");
+    expect(m.query.mock.calls[1][0]).toContain("status = 'DRAFT'");
   });
 
   it('finalizeVoucher rejects a URL outside /uploads/', async () => {

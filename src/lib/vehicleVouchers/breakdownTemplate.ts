@@ -78,6 +78,7 @@ export const SERVICE_BREAKDOWN_TEMPLATE: VoucherTemplate = {
         mileageField(),
         textField('customerName', 'Customer name', { prefill: 'userName', required: true }),
         textField('contact', 'Contact number', { prefill: 'contactNumber', half: true }),
+        textField('agreementNo', 'Agreement no.', { prefill: 'agreementNo', half: true }),
       ],
       signatures: [],
     },

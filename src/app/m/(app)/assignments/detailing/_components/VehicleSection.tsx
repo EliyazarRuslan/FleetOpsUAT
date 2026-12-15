@@ -1,3 +1,4 @@
+import { agreementStatusLabel } from '@/lib/agreementStatus';
 import type { ReactNode } from 'react';
 import Input from '@/components/ui/Input';
 import DetailingFormSection from './DetailingFormSection';
@@ -99,6 +100,15 @@ export default function VehicleSection({
             placeholder="From the job"
           />
         </div>
+
+        <Input
+          label="Agreement"
+          inputSize="lg"
+          value={form.agreementNo ?? ''}
+          readOnly
+          placeholder="Not on this job yet"
+          hint={form.agreementNo ? agreementStatusLabel(form.agreementStatus) ?? undefined : undefined}
+        />
 
         {/* Odometer for the job's vehicle — fleet service record beside the
             reading captured on the Start sheet. */}

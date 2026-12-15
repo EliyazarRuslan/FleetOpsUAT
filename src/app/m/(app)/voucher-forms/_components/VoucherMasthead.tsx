@@ -29,7 +29,7 @@ const CATEGORY_LABEL: Record<VoucherTemplate['category'], string> = {
  * The document's identity block — the paper voucher's printed masthead, on
  * the phone. Charcoal band, gold rule, the voucher number as a mono readout,
  * the plate as a plate, and the who / which-job facts the CCR is about to
- * fill in, shown blank so a missing agreement number is obvious up front.
+ * fill in. Agreement is optional.
  */
 export default function VoucherMasthead({ template, form, formData }: VoucherMastheadProps) {
   const facts = headerFacts(template, formData);
@@ -88,7 +88,7 @@ export default function VoucherMasthead({ template, form, formData }: VoucherMas
               <div key={fact.label} className="min-w-0">
                 <dt className="text-mobile-label font-semibold uppercase tracking-label text-neutral-300">{fact.label}</dt>
                 <dd className={`break-words text-sm ${fact.value ? 'text-white' : 'italic text-neutral-300'}`}>
-                  {fact.value || 'to fill in'}
+                  {fact.value.trim() || (fact.label === 'Agreement' ? '—' : 'to fill in')}
                 </dd>
               </div>
             ))}

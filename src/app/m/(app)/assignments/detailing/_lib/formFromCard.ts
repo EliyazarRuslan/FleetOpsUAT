@@ -39,6 +39,8 @@ export function formFromCard(card: DetailingCard, draftPatch: Partial<FormState>
     // are fleet-sourced read-only fields — excluded from hydrateDraft so
     // the fleet master always wins.)
     ...draftPatch,
+    agreementNo: card.agreementNo ?? null,
+    agreementStatus: card.agreementStatus ?? null,
     // The planner's replacement assignment is authoritative: a draft saved
     // BEFORE the CCE assigned the plate carries '' and would blank it out.
     // When the job has a plate, it wins; the draft only fills a blank job.

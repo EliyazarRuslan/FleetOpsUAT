@@ -1,5 +1,8 @@
 'use client';
 
+import type { AgreementFields } from '@/lib/agreementStatus';
+import { useAgreementLookup } from '../../_lib/useAgreementLookup';
+import AgreementField from './AgreementField';
 import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import AccidentHoldAlert from '@/components/accidents/hold/AccidentHoldAlert';
 import type { AccidentHold } from '@/lib/accidents/bookingHold';
@@ -14,6 +17,8 @@ import { sectionStyles } from './sectionStyles';
 export type LookupState = 'idle' | 'loading' | 'hit' | 'miss';
 
 interface VehicleSectionProps extends FormSectionProps {
+  agreementReadOnly?: boolean;
+  savedAgreement?: Partial<AgreementFields>;
   lookupState?: LookupState;
   /** Fleet autofill — fired when a plate is picked (Add job only). */
   onLookup?: (plate: string) => void;
@@ -31,10 +36,15 @@ const LOOKUP_HINT: Record<LookupState, string | undefined> = {
 };
 
 /** Vehicle card: plate (fleet lookup), model, replacement decision, then replacement details after "Yes". */
-export default function VehicleSection({ form, set, lookupState = 'idle', onLookup, accidentHold = null, preOpenState = null, mode = 'create', idPrefix = 'cj', layout }: VehicleSectionProps) {
+export default function VehicleSection({ form, set, savedAgreement, agreementReadOnly, lookupState = 'idle', onLookup, accidentHold = null, preOpenState = null, mode = 'create', idPrefix = 'cj', layout }: VehicleSectionProps) {
   const id = (k: string) => `${idPrefix}-${k}`;
   const showDetails = showReplacementDetails(mode, form);
   const cls = sectionStyles(layout);
+  const lookup = useAgreementLookup(
+    agreementReadOnly ? '' : form.vehicleNumber ?? '',
+    (agreementReadOnly ? savedAgreement?.agreementNo : form.agreementNo) ?? '',
+    v => set('agreementNo', v), savedAgreement,
+  );
   return (
     <section className={cls.section} aria-labelledby={id('sec-vehicle')}>
       <h3 id={id('sec-vehicle')} className={cls.title}>Vehicle</h3>
@@ -48,17 +58,18 @@ export default function VehicleSection({ form, set, lookupState = 'idle', onLook
           label="Vehicle plate"
           required
           value={form.vehicleNumber || ''}
-          onChange={(v) => { set('vehicleNumber', v); onLookup?.(v); }}
+          onChange={(v) => { if (!agreementReadOnly) lookup.changePlate(v); set('vehicleNumber', v); onLookup?.(v); }}
           placeholder="Search plate, e.g. SNU8247B"
           hint={LOOKUP_HINT[lookupState]}
         />
         <JobTextField id={id('vehicleModel')} label="Vehicle model" value={form.vehicleModel} onChange={(v) => set('vehicleModel', v)} />
+        <AgreementField id={id('agreementNo')} lookup={lookup} readOnly={agreementReadOnly} />
         {mode === 'create' ? (
           <FormField label="Replacement vehicle" labelId={id('replacementDecision-label')} required>
             <ReplacementDecisionToggle decision={form.replacementDecision} set={set} labelId={id('replacementDecision-label')} />
           </FormField>
         ) : (
-          <p className="self-end text-xs text-neutral-500 sm:col-span-2">
+          <p className="self-end text-xs text-neutral-500">
             The replacement vehicle itself is assigned or removed on the job row.
           </p>
         )}

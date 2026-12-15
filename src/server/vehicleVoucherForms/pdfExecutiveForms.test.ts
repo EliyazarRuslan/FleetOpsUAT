@@ -1,3 +1,4 @@
+import { fillFromJobFacts } from './jobFill';
 import { describe, expect, it } from 'vitest';
 import { CLOSE_ACK, OPEN_ACK, SWOP_ACK, VOUCHER_TEMPLATES, getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { BREAKDOWN_NATURES } from '@/lib/vehicleVouchers/breakdownTemplate';
@@ -47,6 +48,20 @@ describe('isExecutiveLook (part 2)', () => {
   it('follows a trimmed exchange template', () => {
     expect(isExecutiveLook(voucherTemplateOf(getVoucherTemplate('exchange-passenger'), { noReplacement: true }))).toBe(true);
   });
+});
+
+it.each([
+  ['rental-st-passenger', 'details.agreementNo'],
+  ['rental-lt-open-passenger', 'details.agreementNo'],
+  ['rental-st-close-commercial', 'details.agreementNo'],
+  ['service-breakdown', 'vehicle.agreementNo'],
+] as const)('%s prints the agreement once in the summary or a dash when blank', async (id, key) => {
+  const pages = await pagesOf(formFor(id, { [key]: 'CCVL2602079' }, []));
+  const blank = await pagesOf(formFor(id, {}, []));
+  expect(pages[0]).toContain('AGREEMENT NO. CCVL2602079');
+  expect(count(pages[0], 'CCVL2602079')).toBe(1);
+  expect(blank[0]).toContain('AGREEMENT NO. -');
+  expect(pages).toHaveLength(blank.length);
 });
 
 describe('Executive two-section rental voucher', () => {
@@ -115,6 +130,15 @@ describe('Executive Vehicle Exchange form', () => {
     'repl-out.model': 'Nissan NV200', 'repl-out.regNo': 'SNB1111A', 'repl-out.cashcard': 'No',
   };
   const SLOTS = ['cust-in-customer', 'cust-out-customer', 'repl-out-customer', 'repl-in-customer'];
+
+  it('prints the job agreement or the existing dash in its summary cell', async () => {
+    const blank = { ...DATA, 'details.agreementNo': '' };
+    const filled = fillFromJobFacts(getVoucherTemplate('exchange-passenger'), blank,
+      { agreementNo: 'CCVL2602079', hirerName: null, vehicleModel: null });
+    const first = async (data: VoucherFormData) => (await pagesOf(formFor('exchange-passenger', data, SLOTS)))[0];
+    expect(await first(filled)).toContain('AGREEMENT NO. CCVL2602079');
+    expect(await first(blank)).toContain('AGREEMENT NO. -');
+  });
 
   it('prints the Executive frame and the six details once, in the summary strip', async () => {
     const pages = await pagesOf(formFor('exchange-passenger', DATA, SLOTS));

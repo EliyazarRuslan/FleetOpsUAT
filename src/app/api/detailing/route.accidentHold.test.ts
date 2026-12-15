@@ -25,6 +25,7 @@ vi.mock('@/lib/auth', () => ({
     constructor(message: string, public status: number) { super(message); }
   },
 }));
+vi.mock('@/lib/maximoDb', () => ({ maximoDbState: () => ({ kind: 'unset' }), getMaximoDbPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({
   getReadPool: m.getReadPool,
   getPool: m.getPool,
@@ -234,3 +235,5 @@ describe('PATCH /api/detailing — replacement plate typed onto a job', () => {
     expect(pool.queries.some((q) => q.includes('UPDATE fc_detailing_jobs'))).toBe(false);
   });
 });
+
+vi.mock('@/server/detailing/agreementColumns', () => ({ agreementColumnsReady: async () => true }));

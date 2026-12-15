@@ -13,7 +13,7 @@ import type { OpenLink } from '@/server/rentalVouchers/openLink';
  * type say nothing about it. A new object; the card is untouched.
  */
 export function cardForCarComingBack(card: DetailingCard, plate: string): DetailingCard {
-  return { ...card, vehicleNumber: plate || null, vehicleModel: null, vehicleType: null };
+  return { ...card, vehicleNumber: plate || null, vehicleModel: null, vehicleType: null, agreementNo: null, agreementStatus: null };
 }
 
 const LEG_TITLE: Readonly<Record<RentalLeg, string>> = { open: 'Open rental', close: 'Close rental' };

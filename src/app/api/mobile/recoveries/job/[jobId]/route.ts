@@ -3,7 +3,7 @@ import { getReadPool } from '@/lib/db';
 import { sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import {
-  DETAILING_COLUMNS,
+  mobileDetailingColumns,
   VEHICLE_FLEET_JOIN,
   CUSTODY_APPLY,
   mapDetailingRow,
@@ -41,7 +41,7 @@ export async function GET(
     const req = pool.request();
     req.input('jobId', sql.NVarChar(100), jobId);
     const result = await req.query(
-      `SELECT TOP 1 ${DETAILING_COLUMNS}
+      `SELECT TOP 1 ${await mobileDetailingColumns()}
        FROM fc_detailing_jobs j
        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
          ${VEHICLE_FLEET_JOIN}

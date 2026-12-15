@@ -73,3 +73,10 @@ describe('earlyJobBadge', () => {
     expect(earlyJobBadge('LATE')).toMatchObject({ label: 'Early job held', tone: 'warning' });
   });
 });
+
+it('shows a quiet agreement line only for a numbered job', () => {
+  const form = { ...base.form, agreementNo: 'A', agreementStatus: 'ACTIVE' };
+  expect(at({ form }).agreement).toBe('Agreement A · Active');
+  expect(at({ form: { ...form, agreementStatus: null } }).agreement).toBe('Agreement A');
+  expect(at({}).agreement).toBeNull();
+});

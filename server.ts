@@ -18,6 +18,7 @@ import { startCronScheduler } from './src/server/cron/manager';
 import { runFleetListingImport } from './src/server/imports/fleetListingImport';
 import { runEscalationSweep } from './src/server/workflow/escalation';
 import { writeUtilizationSnapshot } from './src/server/utilization';
+import { runAgreementRefresh } from './src/server/detailing/agreementRefresh';
 import { runCarryForwardSweep } from './src/server/detailing/carryForward';
 import { reconcileVendorApprovals } from './src/server/vendorPortal/reconcile';
 import { runMaximoSync } from './src/server/maximo/runSync';
@@ -138,6 +139,7 @@ startCronScheduler({
       );
     }
   },
+  'agreement-refresh': runAgreementRefresh,
   maximo_wo_status: async () => {
     const t0 = Date.now();
     const res = await runMaximoStatusPoll();

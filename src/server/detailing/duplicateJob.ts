@@ -14,6 +14,10 @@ type Pool = Pick<ConnectionPool, 'request'>;
 export const DUPLICATE_COPY_COLUMNS = {
   vehicleNumber: 'vehicle_number',
   vehicleModel: 'vehicle_model',
+  agreementNo: 'agreement_no',
+  agreementStatus: 'agreement_status',
+  agreementSource: 'agreement_source',
+  agreementCheckedAt: 'agreement_checked_at',
   username: 'username',
   contactNumber: 'contact_number',
   company: 'company',
@@ -43,8 +47,9 @@ export function duplicateDate(sourceDate: string, todayIso: string): string {
   return sourceDate && sourceDate > todayIso ? sourceDate : todayIso;
 }
 
-export async function loadDuplicateSource(pool: Pool, id: string): Promise<DuplicateSource | null> {
-  const cols = Object.values(DUPLICATE_COPY_COLUMNS).join(', ');
+export async function loadDuplicateSource(pool: Pool, id: string, withAgreement: boolean): Promise<DuplicateSource | null> {
+  const entries = Object.entries(DUPLICATE_COPY_COLUMNS).filter(([, col]) => withAgreement || !col.startsWith('agreement_'));
+  const cols = entries.map(([, col]) => col).join(', ');
   const res = await pool
     .request()
     .input('id', sql.NVarChar(100), id)
@@ -56,9 +61,9 @@ export async function loadDuplicateSource(pool: Pool, id: string): Promise<Dupli
   const row = res.recordset[0];
   if (!row) return null;
   const fields: Record<string, string> = {};
-  for (const [key, col] of Object.entries(DUPLICATE_COPY_COLUMNS)) {
+  for (const [key, col] of entries) {
     const v = row[col];
-    if (v != null && String(v).trim() !== '') fields[key] = String(v);
+    if (v != null && String(v).trim() !== '') fields[key] = v instanceof Date ? v.toISOString() : String(v);
   }
   return {
     fields,

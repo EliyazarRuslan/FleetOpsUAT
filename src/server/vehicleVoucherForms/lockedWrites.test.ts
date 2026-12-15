@@ -7,6 +7,8 @@ type R = Record<string, unknown>;
 const m = vi.hoisted(() => ({
   calls: [] as { sql: string; inputs: Inputs; tx: boolean }[],
   events: [] as string[],
+  agreement: 'N' as string | null,
+  ready: vi.fn(async () => true),
   schema: vi.fn(async () => true),
   audit: vi.fn(async (...args: unknown[]) => void args),
   conditionAudit: vi.fn(),
@@ -50,6 +52,10 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
   if (q.includes('SELECT id, odometer_km, fuel_eighths, battery_pct FROM fc_vehicle_conditions')) {
     return out(m.conds.filter((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key));
   }
+  if (q.includes('SELECT id FROM fc_vehicle_voucher_forms')) return out([{ id: 7 }]);
+  if (q.includes('SELECT vehicle_number, agreement_no FROM fc_detailing_jobs')) {
+    return out([{ vehicle_number: 'snb 4821k', agreement_no: m.agreement }]);
+  }
   if (q.includes('SELECT * FROM fc_vehicle_voucher_forms')) return out(m.voucher && m.voucher.id === i.id ? [{ ...m.voucher }] : []);
   if (q.includes('UPDATE fc_vehicle_voucher_forms')) {
     if (!m.voucher || m.voucher.status !== 'DRAFT') return out([], 0);
@@ -79,10 +85,12 @@ vi.mock('@/lib/db', () => {
   }
   const T = (n?: number) => `T(${n})`;
   return {
+    getReadPool: vi.fn(async () => ({ request: () => new Request(false) })),
     getPool: vi.fn(async () => ({ request: () => new Request(false) })),
     sql: { Transaction, Request, Int: 'Int', MAX: -1, NVarChar: T, VarChar: T },
   };
 });
+vi.mock('@/server/detailing/agreementColumns', () => ({ agreementColumnsReady: m.ready }));
 vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.schema }));
 vi.mock('@/server/audit', () => ({
   logAudit: (...a: unknown[]) => { m.events.push('audit'); return m.audit(...a); },
@@ -98,6 +106,7 @@ vi.mock('./voucherRows', async (importOriginal) => {
   return { ...actual, findTemplate: (id: string) => (id === 'inline-optional' ? m.optionalTemplate : actual.findTemplate(id)) };
 });
 
+import { propagateAgreementToDraftVouchers } from './jobAgreement';
 import { findVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { addSignature, SectionLockedError, updateVoucherFormDataGuarded } from './lockedWrites';
 import { StageIncompleteError } from './stageSignGate';
@@ -482,13 +491,16 @@ describe('updateVoucherFormDataGuarded', () => {
     expect(await updateVoucherFormDataGuarded(7, {})).toEqual({ status: 'not-draft' });
   });
 
-  it('without the schema: plain replace, no lock read', async () => {
+  it('protects Breakdown agreements even without the condition schema', async () => {
     m.schema.mockResolvedValue(false);
-    m.voucher = lockedOpen();
-    const r = await updateVoucherFormDataGuarded(7, { 'open.staff': 'Lim' });
-    expect(r.status).toBe('ok');
-    expect(m.calls.map((c) => c.sql).some((q) => q.includes('UPDLOCK'))).toBe(false);
-    expect(m.events).toEqual([]);
+    const key = 'vehicle.agreementNo';
+    m.voucher = voucher({ voucher_type: 'service-breakdown', job_id: 'j', form_data: '{}' });
+    await updateVoucherFormDataGuarded(7, { [key]: '' });
+    expect(JSON.parse(String(m.voucher.form_data))[key]).toBe('N');
+    m.voucher = { ...m.voucher, signatures: JSON.stringify([SIG('breakdown-staff')]) };
+    await updateVoucherFormDataGuarded(7, { [key]: 'CHANGED' });
+    expect(JSON.parse(String(m.voucher.form_data))[key]).toBe('N');
+    expect(m.calls.some(c => c.sql.includes('fc_vehicle_conditions'))).toBe(false);
   });
 });
 
@@ -613,5 +625,89 @@ describe('addSignature — stage gate inside the sign transaction', () => {
     m.conds = [];
     withData(ANSWERS);
     expect(await addSignature(7, SIG('open-hirer'), ACTOR)).not.toBeNull();
+  });
+});
+
+describe('office agreement on the job car', () => {
+  const key = 'details.agreementNo';
+  const exchange = (value: string, extra: R = {}) => voucher({
+    job_id: 'j', voucher_type: 'exchange-passenger', form_data: JSON.stringify({ [key]: value, other: 'kept' }), ...extra,
+  });
+  const stored = () => JSON.parse(String(m.voucher!.form_data));
+  beforeEach(() => { m.agreement = 'N'; });
+
+  it.each(['', 'OLD'])('propagates over "%s" once under the voucher lock and supports clearing', async value => {
+    m.voucher = exchange(value);
+    await propagateAgreementToDraftVouchers('j', 'OLD', 'N');
+    expect(stored()).toEqual({ [key]: 'N', other: 'kept' });
+    expect(m.calls[0].inputs).toEqual({ jobId: 'j' });
+    expect(m.calls[1].sql).toContain('UPDLOCK, HOLDLOCK');
+    expect(m.calls[1].tx).toBeTruthy();
+    expect(m.calls[3].tx).toBe(m.calls[1].tx);
+    await propagateAgreementToDraftVouchers('j', 'OLD', 'N');
+    expect(m.calls.filter(c => c.sql.includes('UPDATE fc_vehicle_voucher_forms'))).toHaveLength(1);
+    m.agreement = null;
+    await propagateAgreementToDraftVouchers('j', 'N', null);
+    expect(stored()[key]).toBe('');
+  });
+
+  it.each([
+    { status: 'SIGNED' }, { status: 'VOID' }, { signatures: JSON.stringify([SIG('cust-in-customer')]) },
+    { section_locks: JSON.stringify({ details: 'now' }) }, { vehicle_number: 'OTHER' },
+    { job_id: 'another-job' }, { voucher_type: 'pre-open-check' },
+    { signatures: '[{"slotKey":"cust-in-customer"}]' },
+    { form_data: JSON.stringify({ [key]: 'CCR' }) },
+  ])('rechecks eligibility after locking %o', async extra => {
+    m.voucher = exchange('OLD', extra);
+    await propagateAgreementToDraftVouchers('j', 'OLD', 'N');
+    expect(m.calls.some(c => c.sql.includes('UPDATE fc_vehicle_voucher_forms'))).toBe(false);
+  });
+
+  it.each([
+    ['rental-st-passenger', 'details', 'open-hirer'],
+    ['rental-lt-close-commercial', 'details', 'close-hirer'],
+    ['service-breakdown', 'vehicle', 'breakdown-staff'],
+  ])('%s propagates and restores blanks only until the first signature or section lock', async (type, section, slot) => {
+    const field = `${section}.agreementNo`;
+    const draft = (extra: R = {}) => voucher({
+      job_id: 'j', voucher_type: type, form_data: JSON.stringify({ [field]: 'OLD' }), ...extra,
+    });
+    m.voucher = draft();
+    await propagateAgreementToDraftVouchers('j', 'OLD', 'N');
+    expect(stored()[field]).toBe('N');
+    await updateVoucherFormDataGuarded(7, { [field]: '' });
+    expect(stored()[field]).toBe('N');
+    for (const guard of [
+      { signatures: JSON.stringify([SIG(slot)]) },
+      { signatures: JSON.stringify([{ slotKey: slot }]) },
+      { section_locks: JSON.stringify({ [section]: 'now' }) },
+    ]) {
+      m.voucher = draft(guard);
+      await propagateAgreementToDraftVouchers('j', 'OLD', 'N');
+      expect(stored()[field]).toBe('OLD');
+      await updateVoucherFormDataGuarded(7, { [field]: '', other: 'edited' });
+      expect(stored()).toMatchObject({ [field]: 'OLD', other: 'edited' });
+    }
+    m.voucher = draft({ vehicle_number: 'OTHER' });
+    await propagateAgreementToDraftVouchers('j', 'OLD', 'N');
+    expect(stored()[field]).toBe('OLD');
+    await updateVoucherFormDataGuarded(7, { [field]: '' });
+    expect(stored()[field]).toBe('');
+  });
+
+  it('restores a stale blank during autosave, respecting typed numbers, car, signature and schema', async () => {
+    async function save(extra: R, value = '') {
+      m.voucher = exchange('', extra);
+      await updateVoucherFormDataGuarded(7, { [key]: value });
+      return stored()[key];
+    }
+    expect(await save({})).toBe('N');
+    expect(m.calls.find(c => c.sql.includes('SELECT vehicle_number, agreement_no'))?.tx).toBe(m.calls[0].tx);
+    expect(await save({}, 'CCR')).toBe('CCR');
+    expect(await save({ vehicle_number: 'OTHER' })).toBe('');
+    expect(await save({ signatures: JSON.stringify([SIG('cust-in-customer')]) })).toBe('');
+    expect(await save({ section_locks: JSON.stringify({ details: 'now' }) })).toBe('');
+    m.ready.mockResolvedValueOnce(false);
+    expect(await save({})).toBe('');
   });
 });

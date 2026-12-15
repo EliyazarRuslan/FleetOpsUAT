@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const ready = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@/server/detailing/agreementColumns', () => ({ agreementColumnsReady: ready }));
+
 const m = vi.hoisted(() => ({ schema: vi.fn(async () => true) }));
 vi.mock('./schema', () => ({ hasVehicleConditionSchema: m.schema }));
 
@@ -22,11 +25,16 @@ function fakePool(rows: Record<string, unknown>[]) {
 
 describe('prefill queries', () => {
   it('loadPrefillJob maps the job and returns null when missing', async () => {
-    const { pool, calls } = fakePool([{ vehicle_number: 'A1', vehicle_model: ' ', replacement_vehicle: 'B2', replacement_vehicle_model: 'M', user_email: 'x@y.co' }]);
+    const { pool, calls } = fakePool([{ agreement_no: ' N ', vehicle_number: 'A1', vehicle_model: ' ', replacement_vehicle: 'B2', replacement_vehicle_model: 'M', user_email: 'x@y.co' }]);
     expect(await loadPrefillJob(pool, 'job-1')).toEqual({
-      vehicleNumber: 'A1', vehicleModel: null, replacementVehicle: 'B2', replacementVehicleModel: 'M', userEmail: 'x@y.co',
+      agreementNo: 'N', vehicleNumber: 'A1', vehicleModel: null, replacementVehicle: 'B2', replacementVehicleModel: 'M', userEmail: 'x@y.co',
     });
     expect(calls[0].inputs).toEqual({ id: 'job-1' });
+    expect(calls[0].sql).toContain(', j.agreement_no');
+    ready.mockResolvedValueOnce(false);
+    const legacy = fakePool([{ vehicle_number: 'A1' }]);
+    expect(await loadPrefillJob(legacy.pool, 'j')).toMatchObject({ agreementNo: null });
+    expect(legacy.calls[0].sql).not.toContain('agreement_no');
     expect(await loadPrefillJob(fakePool([]).pool, 'job-1')).toBeNull();
   });
 

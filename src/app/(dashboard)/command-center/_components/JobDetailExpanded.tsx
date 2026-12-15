@@ -78,6 +78,7 @@ export default function JobDetailExpanded({
   return (
     <div className="cc-dense-fields border-t border-[var(--color-warm-border)] bg-surface-raised">
       <JobDetailHeader
+        canEditAgreement={canEdit('agreementNo')}
         job={j}
         date={date}
         slotKey={slotKey}

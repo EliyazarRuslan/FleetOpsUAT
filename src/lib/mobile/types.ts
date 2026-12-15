@@ -69,6 +69,8 @@ export interface DetailingCard {
   timeSlot: string | null;
   userName: string | null;
   contactNumber: string | null;
+  agreementNo: string | null;
+  agreementStatus: string | null;
   obuNumber: string | null;
   fuelType: string | null;
   /** Replacement vehicle's fleet fuel type; absent on older cached cards. */

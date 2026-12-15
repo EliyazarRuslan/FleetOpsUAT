@@ -43,7 +43,6 @@ describe('registry', () => {
     expect(t).toMatchObject({ legs: 'sequential', category: 'RENTAL', vehicleClass: 'PASSENGER',
       title: 'Short-Term Rental Voucher — Passenger Vehicle', shortTitle: 'ST Rental · Passenger' });
     expect(t.sections.map((s) => s.key)).toEqual(['details', 'open', 'close']);
-    expect(keys('rental-st-passenger', 'details')).toEqual(['hirer', 'makeModel', 'vehicleRegNo']);
     expect(t.sections[1].condition).toEqual({ role: 'CHECK_OUT', vehicle: 'PRIMARY' });
     expect(t.sections[2].condition).toEqual({ role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' });
     expect(t.sections.map((s) => s.signatures.map((x) => [x.key, x.signer, x.required]))).toEqual([
@@ -51,6 +50,22 @@ describe('registry', () => {
     ]);
     expect([t.sections[1].subtitle, t.sections[2].subtitle]).toEqual(['Car handed to hirer', 'Car returned by hirer']);
   });
+
+  it.each(VOUCHER_TEMPLATES.filter(t => t.category === 'RENTAL' || t.category === 'BREAKDOWN'))(
+    '$id has an optional agreement after the customer vehicle facts', template => {
+      const breakdown = template.category === 'BREAKDOWN';
+      const section = template.sections.find(s => s.key === (breakdown ? 'vehicle' : 'details'))!;
+      const close = rentalLegOf(template.id) === 'close';
+      expect(section.fields.map(f => f.key)).toEqual(breakdown
+        ? ['vehicleNo', 'model', 'mileage', 'customerName', 'contact', 'agreementNo']
+        : ['hirer', 'makeModel', 'vehicleRegNo', 'agreementNo', ...(close ? ['openVoucherNo'] : [])]);
+      const agreement = section.fields.find(f => f.key === 'agreementNo')!;
+      expect(agreement).toMatchObject({ kind: 'text', label: 'Agreement no.', prefill: 'agreementNo' });
+      expect(agreement.required).toBeFalsy();
+      if (breakdown) expect(agreement.half).toBe(true);
+      if (close) expect(section.fields.at(-1)?.readOnly).toBe(true);
+    },
+  );
 
   it('short-term stage fields, in order; commercial has the same rows', () => {
     expect(keys('rental-st-passenger', 'open')).toEqual([

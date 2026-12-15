@@ -2,6 +2,7 @@
 
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useStagedEdits, type StagedEditsApi } from '@/hooks/useStagedEdits';
+import { withStagedField } from './stagedJobField';
 import type { JobDetailResponse } from './types';
 
 /**
@@ -35,7 +36,7 @@ export function useJobDetailEdits(listKeys: QueryKey[]): StagedEditsApi {
         ...res,
         data: {
           ...res.data,
-          job: { ...res.data.job, [field]: value },
+          job: withStagedField(res.data.job, field, value),
           // Reschedule edits move the job itself — keep the panel's date/slot
           // in step so its draft controls don't read the old position.
           ...(field === 'jobDate' ? { jobDate: value } : {}),

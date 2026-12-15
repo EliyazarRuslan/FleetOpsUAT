@@ -24,6 +24,7 @@ vi.mock('@/lib/auth', () => ({
     constructor(message: string, public status = 403) { super(message); }
   },
 }));
+vi.mock('@/lib/maximoDb', () => ({ maximoDbState: () => ({ kind: 'unset' }), getMaximoDbPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({
   getReadPool: m.getReadPool,
   getPool: m.getPool,
@@ -249,3 +250,5 @@ describe('POST /api/detailing — pre-open delivery guard', () => {
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
 });
+
+vi.mock('@/server/detailing/agreementColumns', () => ({ agreementColumnsReady: async () => true }));

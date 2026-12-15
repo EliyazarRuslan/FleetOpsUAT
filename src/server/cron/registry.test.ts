@@ -25,6 +25,12 @@ describe('maximo cron entries', () => {
     expect(job?.label.length).toBeGreaterThan(0);
   });
 
+  it('refreshes agreements every ten minutes by default', () => {
+    expect(byKey('agreement-refresh')).toMatchObject({
+      label: 'Agreement status from Maximo', defaultSchedule: '*/10 * * * *', envVar: 'AGREEMENT_REFRESH_CRON',
+    });
+  });
+
   it('keys stay unique', () => {
     expect(new Set(CRON_JOBS.map((j) => j.key)).size).toBe(CRON_JOBS.length);
   });

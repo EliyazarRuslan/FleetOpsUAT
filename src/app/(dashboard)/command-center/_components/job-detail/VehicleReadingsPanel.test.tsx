@@ -19,6 +19,12 @@ function renderWith(data: unknown[]) {
 }
 
 describe('VehicleReadingsPanel', () => {
+  it('distinguishes markings from uploads still in transit', async () => {
+    renderWith([row({ photoUrl: null, photoTakenAt: null })]);
+    expect(await screen.findByText('No photo — from vehicle marking')).toBeTruthy();
+    expect(screen.queryByText('Photo pending')).toBeNull();
+  });
+
   it('lists each check with km, fuel/battery and photo, and the replacement usage', async () => {
     renderWith([
       row({}),

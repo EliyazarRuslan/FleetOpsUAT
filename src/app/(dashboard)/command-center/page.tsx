@@ -30,6 +30,7 @@ import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import EarlyJobsSection from './_components/early-jobs/EarlyJobsSection';
 import { isBoardResponse } from './_lib/laneReorderCache';
+import { withStagedField } from './_lib/stagedJobField';
 import SlotTablePanel from './_components/SlotTablePanel';
 import RosterTodayButton from '@/components/command-center/RosterTodayButton';
 import KanbanView from './_components/KanbanView';
@@ -153,11 +154,11 @@ function CommandCenterPageInner() {
       const newSlots = { ...data.data.slots };
       for (const slotKey of Object.keys(newSlots)) {
         newSlots[slotKey] = newSlots[slotKey].map((j) =>
-          j.id === id ? { ...j, [field]: value } : j,
+          j.id === id ? withStagedField(j, field, value) : j,
         );
       }
       const newReturned = (data.data.returned ?? []).map((j) =>
-        j.id === id ? { ...j, [field]: value } : j,
+        j.id === id ? withStagedField(j, field, value) : j,
       );
       return { ...data, data: { ...data.data, slots: newSlots, returned: newReturned } };
     },

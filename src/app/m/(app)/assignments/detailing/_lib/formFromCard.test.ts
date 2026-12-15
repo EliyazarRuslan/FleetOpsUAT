@@ -1,3 +1,5 @@
+import { hydrateDraft } from './draftHydration';
+import { cardForCarComingBack } from '../_components/condition/legStart';
 import { describe, expect, it } from 'vitest';
 import type { DetailingCard } from '@/lib/mobile/types';
 import { formFromCard } from './formFromCard';
@@ -21,4 +23,12 @@ describe('formFromCard', () => {
     expect(f.replacementVehicle).toBe('SKX1');
     expect(f.detailNo).toBe('CRSVC9');
   });
+});
+
+it('takes the office agreement only from the job car', () => {
+  const old = { agreementNo: 'OLD', agreementStatus: 'COMPLETE' };
+  const current = { agreementNo: 'A', agreementStatus: 'ACTIVE' };
+  expect(hydrateDraft(old)).toEqual({});
+  expect(formFromCard(card(current), old)).toMatchObject(current);
+  expect(cardForCarComingBack(card(current), 'S2')).toMatchObject({ agreementNo: null, agreementStatus: null });
 });

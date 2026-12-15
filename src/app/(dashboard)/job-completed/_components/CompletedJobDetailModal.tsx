@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
 import { modalTitle } from '@/components/ui/dialogClose';
 import Spinner from '@/components/ui/spinner';
+import AgreementStatus from '../../command-center/_components/job-detail/AgreementStatus';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CompletedJobDetailSections from './CompletedJobDetailSections';
 import { detailPhase, type DetailPhase } from './completedJobDetail.format';
@@ -22,10 +23,14 @@ interface Props {
 
 /** Model and source under the drawer title. */
 function DetailDescription({ data, job }: { data: DetailData | undefined; job: JobDetail | undefined }) {
-  if (!job?.vehicleModel && data?.source !== 'RECOVERY') return null;
+  if (!job?.agreementNo && !job?.vehicleModel && data?.source !== 'RECOVERY') return null;
   return (
     <span className="inline-flex items-center gap-2">
       {job?.vehicleModel}
+      {job?.agreementNo && <>
+        <span className="cc-pill tabular-nums" data-tone="outline">Agreement {job.agreementNo}</span>
+        <AgreementStatus status={job.agreementStatus} />
+      </>}
       {data?.source === 'RECOVERY' && <StatusBadge tone="warning" size="sm">Recovery</StatusBadge>}
     </span>
   );

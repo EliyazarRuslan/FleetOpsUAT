@@ -147,6 +147,7 @@ function detailingIdentity(a: DetailingCard, completedView: boolean): Assignment
     refs: [
       { label: 'Job no.', value: ownNo ?? a.jobRef, code: true },
       { label: 'Job ref', value: ownNo && a.jobRef !== ownNo ? a.jobRef : null, code: true },
+      ...(a.agreementNo ? [{ label: 'Agreement', value: a.agreementNo, code: true }] : []),
       { label: 'Replacement', value: a.replacementVehicle },
     ],
   };

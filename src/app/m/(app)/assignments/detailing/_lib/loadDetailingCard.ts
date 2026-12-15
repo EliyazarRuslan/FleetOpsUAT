@@ -41,8 +41,16 @@ function pickDetailing(list: AssignmentCard[] | undefined, id: string): Detailin
 async function cachedFetch<T>(
   qc: QueryClient,
   key: readonly unknown[],
+  live: AbortSignal | undefined,
   fn: (signal: AbortSignal | undefined) => Promise<T>,
 ): Promise<T | undefined> {
+  // Live checks bypass the freshness window. Never apply a stale fallback to an open form.
+  if (live) {
+    if (live.aborted || !navigator.onLine || document.hidden) return undefined;
+    const fresh = await fn(live);
+    if (!live.aborted) qc.setQueryData(key, fresh);
+    return fresh;
+  }
   const cached = qc.getQueryData<T>(key);
   if (cached !== undefined) {
     const online = typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -106,20 +114,21 @@ export function markJobCardsChanged(qc: QueryClient, assignmentId: string): void
 export async function loadDetailingCard(
   qc: QueryClient,
   assignmentId: string,
+  live?: AbortSignal,
 ): Promise<{ card: DetailingCard | null; source: CardSource }> {
-  const active = await cachedFetch(qc, ACTIVE_KEY, (signal) =>
+  const active = await cachedFetch(qc, ACTIVE_KEY, live, (signal) =>
     mobileApi.get<AssignmentCard[]>('/api/mobile/assignments', signal),
   );
   const fromActive = pickDetailing(active, assignmentId);
   if (fromActive) return { card: fromActive, source: 'active' };
 
-  const completed = await cachedFetch(qc, COMPLETED_KEY, (signal) =>
+  const completed = await cachedFetch(qc, COMPLETED_KEY, live, (signal) =>
     mobileApi.get<AssignmentCard[]>('/api/mobile/assignments?completed=1', signal),
   );
   const fromCompleted = pickDetailing(completed, assignmentId);
   if (fromCompleted) return { card: fromCompleted, source: 'completed' };
 
-  const job = await cachedFetch(qc, recoveryJobQueryKey(assignmentId), (signal) =>
+  const job = await cachedFetch(qc, recoveryJobQueryKey(assignmentId), live, (signal) =>
     mobileApi.get<DetailingCard>(`/api/mobile/recoveries/job/${encodeURIComponent(assignmentId)}`, signal),
   );
   return job ? { card: job, source: 'recovery' } : { card: null, source: 'none' };

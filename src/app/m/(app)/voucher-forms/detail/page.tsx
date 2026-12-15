@@ -26,7 +26,7 @@ import VoucherEditorHeader from '../_components/VoucherEditorHeader';
 import VehicleTabBar from '../_components/VehicleTabBar';
 import { tabProgress, useVoucherTabs } from '../_components/voucherTabs';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
-import { findVoucherTemplate, visibleSignatureSlots } from '../_components/formHelpers';
+import { agreementReadOnly, findVoucherTemplate, visibleSignatureSlots } from '../_components/formHelpers';
 import { voucherTemplateOf } from '@/lib/vehicleVouchers/noReplacement';
 import VoucherGuide from '../_components/VoucherGuide';
 import VoidVoucher from '../_components/VoidVoucher';
@@ -193,7 +193,7 @@ export default function VoucherFormEditorPage() {
               <VoucherSectionCard
                 hideGroup={tabs.active !== null}
                 template={template}
-                section={section}
+                section={signatures.length ? agreementReadOnly(section) : section}
                 index={i + 1}
                 data={draft.formData}
                 onChange={draft.handleChange}

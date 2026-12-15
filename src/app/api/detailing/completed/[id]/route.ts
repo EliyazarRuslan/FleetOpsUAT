@@ -1,3 +1,4 @@
+import { agreementColumnsReady } from '@/server/detailing/agreementColumns';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
@@ -28,6 +29,8 @@ type JobRow = {
   id: string;
   vehicle_number: string | null;
   vehicle_model: string | null;
+  agreement_no: string | null;
+  agreement_status: string | null;
   company: string | null;
   username: string | null;
   contact_number: string | null;
@@ -191,7 +194,7 @@ export async function GET(
       .input('id', sql.VarChar(100), id)
       .query<JobRow>(`
         SELECT
-          j.id, j.vehicle_number, j.vehicle_model, j.company, j.username,
+          j.id, j.vehicle_number, j.vehicle_model, ${await agreementColumnsReady() ? 'j.agreement_no, j.agreement_status,' : ''} j.company, j.username,
           j.contact_number, j.user_email, j.address, j.job_pic, j.job_scope,
           j.job_type, j.time_slot, j.job_date, j.job_time, j.date_of_actual_detail,
           j.detail_id, j.remarks, j.action_taken, j.status, j.runner_status, j.task_status,
@@ -237,6 +240,7 @@ export async function GET(
           id: job.id,
           vehicleNumber: job.vehicle_number,
           vehicleModel: job.vehicle_model,
+          agreementNo: job.agreement_no ?? null, agreementStatus: job.agreement_status ?? null,
           company: job.company,
           username: job.username,
           contactNumber: job.contact_number,

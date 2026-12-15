@@ -5,6 +5,8 @@ import type { FormState, VehicleExpenseRow } from '../_components/types';
 
 const form: FormState = {
   ...EMPTY_FORM,
+  agreementNo: 'A',
+  agreementStatus: 'ACTIVE',
   detailingJobId: 'J1',
   dispatchId: 'D1',
   detailNo: 'CRSVC1',
@@ -33,6 +35,7 @@ describe('buildSavePayload', () => {
     expect(p.purposeOfDetail).toBe('Servicing,Other');
     expect(p.draft).not.toHaveProperty('detailingJobId');
     expect(p.draft).not.toHaveProperty('dispatchId');
+    expect(JSON.stringify(p)).not.toContain('agreement');
     expect(p.draft).not.toHaveProperty('expenses');
     expect(p.draft.expensesJson).toBe(JSON.stringify([row]));
     expect(p).not.toHaveProperty('photoUrls');

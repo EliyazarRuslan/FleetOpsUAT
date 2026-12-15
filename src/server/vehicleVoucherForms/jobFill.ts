@@ -16,11 +16,12 @@ import { loadAgreementCustomers, loadFleetInfo, loadPrefillJob } from '@/server/
 type Pool = Parameters<typeof loadPrefillJob>[0];
 
 export interface JobFacts {
+  agreementNo: string | null;
   hirerName: string | null;
   vehicleModel: string | null;
 }
 
-const FILLED: readonly PrefillKey[] = ['hirerName', 'vehicleModel'];
+const FILLED: readonly PrefillKey[] = ['hirerName', 'vehicleModel', 'agreementNo'];
 
 export function fillFromJobFacts(template: VoucherTemplate, formData: VoucherFormData, facts: JobFacts): VoucherFormData {
   const out: VoucherFormData = { ...formData };
@@ -54,6 +55,7 @@ export async function loadJobFacts(pool: Pool, jobId: string, voucherPlate?: str
     loadFleetInfo(pool, [plate]),
   ]);
   return {
+    agreementNo: otherCar ? null : job.agreementNo,
     hirerName: customers.get(plate) ?? null,
     vehicleModel: (otherCar ? null : job.vehicleModel) ?? fleet.get(plate)?.model ?? null,
   };

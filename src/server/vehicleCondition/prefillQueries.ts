@@ -1,3 +1,4 @@
+import { agreementColumnsReady } from '@/server/detailing/agreementColumns';
 // DB reads behind the condition prefill — one query per concern (job, fleet,
 // agreements), all on the read pool. Readings come from listLatestReadings.
 import { sql } from '@/lib/db';
@@ -8,18 +9,19 @@ type Pool = { request: () => sql.Request };
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
-export async function loadPrefillJob(pool: Pool, jobId: string): Promise<PrefillJob | null> {
+export async function loadPrefillJob(pool: Pool, jobId: string): Promise<(PrefillJob & { agreementNo: string | null }) | null> {
   const res = await pool
     .request()
     .input('id', sql.NVarChar(100), jobId)
     .query<Record<string, unknown>>(`
       SELECT TOP 1 j.vehicle_number, j.vehicle_model, j.replacement_vehicle,
-             j.replacement_vehicle_model, j.user_email
+             j.replacement_vehicle_model, j.user_email${await agreementColumnsReady() ? ', j.agreement_no' : ''}
       FROM fc_detailing_jobs j WHERE j.id = @id
     `);
   const r = res.recordset[0];
   if (!r) return null;
   return {
+    agreementNo: str(r.agreement_no),
     vehicleNumber: str(r.vehicle_number),
     vehicleModel: str(r.vehicle_model),
     replacementVehicle: str(r.replacement_vehicle),
