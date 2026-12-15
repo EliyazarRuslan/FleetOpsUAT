@@ -441,6 +441,14 @@ export interface PreviewResult {
   updateCount: number;
 }
 
+/**
+ * Every plate carries a digit. A Vehicle No cell without one is a section
+ * heading in the sheet ("New Cars"), not a vehicle — skipped, not flagged.
+ */
+function isPlate(value: string): boolean {
+  return /\d/.test(value);
+}
+
 /** Read the header from a row using the supplied mapping (header→targetKey). */
 function extractVehicleNo(
   row: Record<string, unknown>,
@@ -468,7 +476,7 @@ export async function previewUpload(buffer: Buffer): Promise<PreviewResult> {
   if (vehicleNoHeaders.length > 0) {
     for (const row of rows) {
       const plate = extractVehicleNo(row, vehicleNoHeaders);
-      if (plate && !seen.has(plate.toUpperCase())) {
+      if (plate && isPlate(plate) && !seen.has(plate.toUpperCase())) {
         seen.add(plate.toUpperCase());
         plates.push(plate);
       }
@@ -634,6 +642,10 @@ export async function commitUpload(
       }
       continue;
     }
+    if (!isPlate(plate)) {
+      skipped++;
+      continue;
+    }
 
     const record: Record<string, string | null> = {};
     for (const { header, key } of pairs) {
@@ -739,9 +751,14 @@ export async function commitUpload(
 
     // Best-effort sync of shared fields to the `vehicles` master, set-based.
     const mappedKeys = new Set(pairs.map((p) => p.key));
-    const syncClauses = Object.entries(VEHICLE_SYNC_COLS).flatMap(([fleetKey, vehicleCol]) =>
-      mappedKeys.has(fleetKey) ? [`${vehicleCol} = src.${fleetKey}`] : [],
-    );
+    // vehicles.model is NOT NULL: a blank sheet Model keeps the stored one
+    // rather than failing the whole import.
+    const syncClauses = Object.entries(VEHICLE_SYNC_COLS).flatMap(([fleetKey, vehicleCol]) => {
+      if (!mappedKeys.has(fleetKey)) return [];
+      return vehicleCol === 'model'
+        ? [`model = COALESCE(NULLIF(LTRIM(RTRIM(src.model)), ''), v.model)`]
+        : [`${vehicleCol} = src.${fleetKey}`];
+    });
     if (syncClauses.length > 0) {
       const syncResult = await new sql.Request(tx).query(`
         UPDATE v SET ${syncClauses.join(', ')}, updated_at = GETDATE()

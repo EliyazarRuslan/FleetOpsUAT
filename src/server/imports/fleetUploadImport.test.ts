@@ -54,7 +54,7 @@ vi.mock('./nameNormalization', () => ({
   loadSalesmanNormalizer: vi.fn(async () => (v: string) => v),
 }));
 
-import { commitUpload, suggestMapping } from './fleetUploadImport';
+import { commitUpload, previewUpload, suggestMapping } from './fleetUploadImport';
 
 const HEADER = ['Vehicle No', 'Last Servicing Date', 'Last Servicing Mileage', 'Model'];
 const MAPPING = { 'Vehicle No': 'vehicle_no', 'Last Servicing Date': 'last_servicing_date', 'Last Servicing Mileage': 'last_servicing_mileage', Model: 'model' };
@@ -291,5 +291,56 @@ describe('commitUpload — vehicles master gets the new plates', () => {
     const onlyPlate = await writeWorkbook([{ name: 'Fleet', rows: [['Vehicle No'], ['GBN3713J']] }]);
     await commitUpload(onlyPlate, { 'Vehicle No': 'vehicle_no' }, 1);
     expect(insert()).toBeDefined();
+  });
+});
+
+describe('commitUpload — vehicles shared-field sync', () => {
+  const sync = () => m.queries.find((q) => /UPDATE v SET/.test(q))!;
+
+  // vehicles.model is NOT NULL: a sheet row with a blank Model (e.g. the
+  // "New Cars" section row on PROD, 2026-12-15) failed the whole import with
+  // "Cannot insert the value NULL into column 'model'". Keep the stored model.
+  it('keeps the stored model when the sheet leaves Model blank', async () => {
+    m.existingIds = ['SGB1234A'];
+    const result = await commitUpload(await sheet([['SGB1234A', '', '', '']]), MAPPING, 1);
+
+    expect(result.errors).toEqual([]);
+    expect(sync()).toContain("model = COALESCE(NULLIF(LTRIM(RTRIM(src.model)), ''), v.model)");
+    expect(sync()).not.toMatch(/model = src\.model/);
+  });
+
+  it('still copies nullable shared fields as given', async () => {
+    const header = ['Vehicle No', 'Customer Name'];
+    const buf = await writeWorkbook([{ name: 'Fleet', rows: [header, ['SGB1234A', 'Acme']] }]);
+    await commitUpload(buf, { 'Vehicle No': 'vehicle_no', 'Customer Name': 'customer_name' }, 1);
+    expect(sync()).toContain('customer_name = src.customer_name');
+  });
+});
+
+describe('Vehicle No without a digit is not a plate', () => {
+  // A section heading in the Vehicle No column ("New Cars") was imported as a
+  // plate and later broke the vehicles sync. Every plate carries a digit.
+  function plates(): unknown[] {
+    const table = m.bulkTables[0] as { rows: { add: { mock: { calls: unknown[][] } } } };
+    return table.rows.add.mock.calls.map((values) => values[0]);
+  }
+
+  it('skips heading rows on commit without flagging an error', async () => {
+    m.existingIds = [];
+    const result = await commitUpload(await sheet([
+      ['New Cars', '', '', ''],
+      ['SGB1234A', '', '', 'Civic'],
+      ['  Long term  ', '', '', ''],
+    ]), MAPPING, 1);
+
+    expect(result.errors).toEqual([]);
+    expect(result).toMatchObject({ created: 1, updated: 0, skipped: 2 });
+    expect(plates()).toEqual(['SGB1234A']);
+  });
+
+  it('leaves heading rows out of the preview counts', async () => {
+    m.existingIds = [];
+    const result = await previewUpload(await sheet([['New Cars', '', '', ''], ['SGB1234A', '', '', 'Civic']]));
+    expect(result).toMatchObject({ newCount: 1, updateCount: 0 });
   });
 });
