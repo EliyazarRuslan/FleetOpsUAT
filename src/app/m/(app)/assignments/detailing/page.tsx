@@ -367,7 +367,7 @@ export default function DetailingFormPage() {
     }
   }
 
-  // What this visit's vehicle-condition marking already holds: a marked vehicle is not asked for a dashboard check again.
+  // This visit's markings prefill the dashboard checks. Each check still needs its own photo.
   const marked = useMarkedReadings({ card: jobCard, workshopPairs, visit: currentVisitPair, atReturn: isReadyReturn });
 
   // Back-To-Back: a third way out of the replacement RETURN check (scope + table on the card; needs signal).

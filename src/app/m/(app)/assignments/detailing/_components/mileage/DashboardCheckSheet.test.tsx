@@ -27,7 +27,7 @@ afterEach(() => {
 
 function renderSheet(overrides: Partial<Parameters<typeof DashboardCheckSheet>[0]> = {}) {
   const onSubmit = vi.fn();
-  render(
+  const sheet = (props: typeof overrides) => (
     <DashboardCheckSheet
       isOpen
       onClose={vi.fn()}
@@ -46,15 +46,74 @@ function renderSheet(overrides: Partial<Parameters<typeof DashboardCheckSheet>[0
       serverError=""
       onSubmit={onSubmit}
       {...overrides}
-    />,
+      {...props}
+    />
   );
-  return { onSubmit };
+  const view = render(sheet({}));
+  return { onSubmit, update: (props: typeof overrides) => view.rerender(sheet(props)) };
 }
 
 const typeKm = (v: string) => fireEvent.change(screen.getByLabelText('Current mileage'), { target: { value: v } });
 const confirm = () => fireEvent.click(screen.getByRole('button', { name: 'Start Job' }));
 
 describe('DashboardCheckSheet', () => {
+  const fuel = { odometer: 84858, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null };
+
+  it('opens empty without a marking and gives no marking hint', () => {
+    renderSheet();
+    expect(screen.getByDisplayValue('')).toBeTruthy();
+    expect(screen.queryByText(/vehicle marking/)).toBeNull();
+    confirm();
+    expect(screen.getByText('Still needed: mileage, fuel level, dashboard photo')).toBeTruthy();
+  });
+
+  it('takes fuel and mileage on opening, keeps edits across refreshes and needs a new photo on reopen', () => {
+    const { update, onSubmit } = renderSheet({ isOpen: false });
+    update({ isOpen: true, prefill: fuel });
+    expect(screen.getByText(/Mileage and fuel are from the vehicle marking/)).toBeTruthy();
+    expect(screen.getByDisplayValue('84858')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '1/2 tank', checked: true })).toBeTruthy();
+    confirm();
+    expect(screen.getByText('Still needed: dashboard photo')).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+    typeKm('84900');
+    fireEvent.click(screen.getByRole('radio', { name: 'Empty' }));
+    const refreshed = { ...fuel, odometer: 85000 };
+    update({ isOpen: true, prefill: refreshed });
+    fireEvent.click(screen.getByRole('button', { name: 'Pick photo' }));
+    confirm();
+    expect(onSubmit.mock.calls[0][0].reading).toMatchObject({ odometer: 84900, fuelEighths: 0 });
+    update({ isOpen: false, prefill: undefined });
+    update({ isOpen: true, prefill: refreshed });
+    expect(screen.getByDisplayValue('85000')).toBeTruthy();
+    confirm();
+    expect(screen.getByText('Still needed: dashboard photo')).toBeTruthy();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps edits while Back-To-Back temporarily hides a marked Return', () => {
+    const backToBack = { disabledReason: null, onChoose: vi.fn() };
+    const { update } = renderSheet({ prefill: fuel, backToBack, eyebrow: 'Replacement · Return' });
+    typeKm('84900');
+    update({ isOpen: false });
+    update({ isOpen: true });
+    expect(screen.getByDisplayValue('84900')).toBeTruthy();
+  });
+
+  it('prefills battery on an EV and validates the marked mileage against the handover', () => {
+    const prefill = { odometer: 5000, energy: 'EV' as const, batteryPct: 62, fuelEighths: null };
+    const { onSubmit } = renderSheet({ energy: 'EV', prefill, floorKm: 5100, floorLabel: 'the handover reading' });
+    expect(screen.getByText(/Mileage and battery are from the vehicle marking/)).toBeTruthy();
+    expect(screen.getByText('62%')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('the handover reading');
+    fireEvent.click(screen.getByRole('button', { name: 'Pick photo' }));
+    confirm();
+    expect(onSubmit).not.toHaveBeenCalled();
+    typeKm('5200');
+    confirm();
+    expect(onSubmit.mock.calls[0][0].reading).toMatchObject({ ...prefill, odometer: 5200 });
+  });
+
   it('refuses to continue until mileage, fuel and photo are all done, and says what is missing', () => {
     const { onSubmit } = renderSheet();
     typeKm('84858');

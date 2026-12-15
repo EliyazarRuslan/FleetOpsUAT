@@ -5,7 +5,7 @@ import { energyFor } from '@/lib/vehicleReadings';
 import type { DashboardCheck } from '../_components/mileage/DashboardCheckSheet';
 import type { CustomerReadingPoint } from './detailingFormFlags';
 import type { MarkedReading } from './markedReading';
-import { saveErrorMessage, useMarkedFiling } from './useMarkedFiling';
+import { saveErrorMessage } from './saveErrorMessage';
 import { uploadReadingPhoto } from './uploadDetailingPhotos';
 
 interface ServiceRecord { last: number | null; lastDate: string | null; next: number | null }
@@ -51,17 +51,16 @@ const POINT_TEXT = {
  * when nothing is due, else opens the sheet and runs it once the reading is
  * filed; `guardCollected` is the same for the Collected press.
  * Exempt: recovery lane and rental legs (no customer-vehicle reading there).
- * A vehicle already marked on this visit is not asked again: the marking's
- * mileage and fuel are filed as the reading (no photo) and the action runs.
+ * This visit's marking prefills the gauges. The CCR still adds a dashboard
+ * photo and confirms the reading before the action runs.
  * Spec: docs/superpowers/specs/2026-10-01-collected-delivered-readings-design.md
  */
 export function useCustomerCheck(a: UseCustomerCheckArgs) {
   const [filedKm, setFiledKm] = useState<number | null>(null);
   const [filedFor, setFiledFor] = useState<number | null | undefined>(undefined);
-  const [pending, setPending] = useState<(() => void) | null>(null);
+  const [pending, setPending] = useState<{ action: () => void; prefill?: MarkedReading | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const fileOnce = useMarkedFiling('customer-check');
   const point = a.point ?? 'collection';
   const text = POINT_TEXT[point === 'return' ? 'return' : 'collection'];
 
@@ -72,9 +71,8 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
 
   const guard = (action: () => void) => () => {
     if (!due) return action();
-    if (a.marked) return void fileMarked(a.marked, action);
     setError('');
-    setPending(() => action);
+    setPending({ action, prefill: a.marked });
   };
   // On the return visit Collected is the pick-up from the workshop: the reading waits for Return.
   const guardCollected = (action: () => void) => (point === 'return' ? action : guard(action));
@@ -83,19 +81,6 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
     setFiledKm(km);
     setFiledFor(a.visitSeq);
     a.onFiled(km);
-  }
-
-  /** The marking already holds the reading: file it and go on. If it is refused, ask after all, with the reason. */
-  async function fileMarked(marked: MarkedReading, action: () => void) {
-    const outcome = await fileOnce(marked, (reading) => submitCustomerReadingOrQueue(a.assignmentId, text.checkpoint, reading, a.visitSeq));
-    if (outcome.status === 'busy') return;
-    if (outcome.status === 'refused') {
-      setError(outcome.message);
-      setPending(() => action);
-      return;
-    }
-    filed(marked.odometer);
-    action();
   }
 
   async function submit(check: DashboardCheck) {
@@ -117,7 +102,7 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
     }
     if (!saved) return;
     filed(check.reading.odometer);
-    const action = pending;
+    const { action } = pending;
     setPending(null);
     // Outside the try: a failure inside the gated action is its own error,
     // not a "could not save the check" (the check is filed).
@@ -127,6 +112,7 @@ export function useCustomerCheck(a: UseCustomerCheckArgs) {
   const sheet = {
     isOpen: pending != null,
     onClose: () => setPending(null),
+    prefill: pending?.prefill,
     eyebrow: text.eyebrow,
     vehicleNumber: a.vehicleNumber,
     energy: energyFor(a.fuelType),

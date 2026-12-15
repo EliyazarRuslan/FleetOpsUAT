@@ -4,7 +4,7 @@ import { submitReplacementReadingOrQueue } from '@/lib/offline/vehicleReading';
 import { energyFor } from '@/lib/vehicleReadings';
 import type { BackToBackChoice, DashboardCheck } from '../_components/mileage/DashboardCheckSheet';
 import type { MarkedReading } from './markedReading';
-import { saveErrorMessage, useMarkedFiling } from './useMarkedFiling';
+import { saveErrorMessage } from './saveErrorMessage';
 import { uploadReadingPhoto } from './uploadDetailingPhotos';
 
 type Checkpoint = 'HANDOVER' | 'RETURN';
@@ -65,8 +65,8 @@ interface UseReplacementChecksArgs {
  * Return leg. `guard(action)` runs the action straight away when no check is
  * due, else opens the check sheet and runs the action once it is filed.
  * Exempt: no replacement, decision NONE, recovery lane, rental legs.
- * A replacement already marked on this visit is not asked again: the marking's
- * mileage and fuel are filed as the due check (no photo) and the action runs.
+ * This visit's marking prefills the gauges. The CCR still adds a dashboard
+ * photo and confirms the reading before the action runs.
  *
  * RETURN has an escape hatch: the CCR may declare the replacement STAYS with
  * the customer on this visit (`declareReplacementStaysOut`) — the held action
@@ -125,8 +125,8 @@ export function isCheckFiled(point: Checkpoint, s: { handoverKm: number | null; 
 /**
  * Where the checks stand: which one the visit is at, whether it is still due,
  * and whether the on-arrival prompt is offered. Checks filed in this session
- * override what the (possibly cached) card said. The arrival prompt is not
- * offered once the replacement is marked — Delivered / Completed Job file that reading.
+ * override what the (possibly cached) card said. The arrival prompt stays available
+ * until the handover check is filed, even after marking.
  */
 function checksNow(a: UseReplacementChecksArgs, captured: { handoverKm?: number; returned?: boolean }, declaredStaysOut: boolean) {
   const handoverKm = captured.handoverKm ?? a.card.replacementHandoverKm ?? null;
@@ -140,7 +140,7 @@ function checksNow(a: UseReplacementChecksArgs, captured: { handoverKm?: number;
     replacementStaysOut,
     checkpoint,
     due: tracked && !isCheckFiled(checkpoint, { handoverKm, returnDone, replacementStaysOut }),
-    arrivalDue: tracked && checkpoint === 'HANDOVER' && handoverKm == null && !a.marked,
+    arrivalDue: tracked && checkpoint === 'HANDOVER' && handoverKm == null,
   };
 }
 
@@ -157,34 +157,19 @@ function heldReturnAction(pending: { checkpoint: Checkpoint; action: GuardedActi
 export function useReplacementChecks(a: UseReplacementChecksArgs) {
   // Checks filed in this session override what the (possibly cached) card said.
   const [captured, setCaptured] = useState<{ handoverKm?: number; returned?: boolean }>({});
-  const [pending, setPending] = useState<{ checkpoint: Checkpoint; action: GuardedAction } | null>(null);
+  const [pending, setPending] = useState<{ checkpoint: Checkpoint; action: GuardedAction; prefill?: MarkedReading | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const fileOnce = useMarkedFiling('replacement-check');
   // "Replacement stays with customer" chosen in this session (or already on the card).
   const [declaredStaysOut, setDeclaredStaysOut] = useState(false);
   const { handoverKm, replacementStaysOut, checkpoint, due, arrivalDue } = checksNow(a, captured, declaredStaysOut);
 
   const keep = (point: Checkpoint, odometer: number) => setCaptured((prev) => withCheckFiled(prev, point, odometer));
 
-  /** The marking already holds the reading: file it and go on. If it is refused, ask after all, with the reason. */
-  async function fileMarked(marked: MarkedReading, action: GuardedAction) {
-    const outcome = await fileOnce(marked, (reading) => submitReplacementReadingOrQueue(a.assignmentId, checkpoint, reading));
-    if (outcome.status === 'busy') return;
-    if (outcome.status === 'refused') {
-      setError(outcome.message);
-      setPending({ checkpoint, action });
-      return;
-    }
-    keep(checkpoint, marked.odometer);
-    action({ replacementStaysOut });
-  }
-
   const guard = (action: GuardedAction) => () => {
     if (!due) return action({ replacementStaysOut });
-    if (a.marked) return void fileMarked(a.marked, action);
     setError('');
-    setPending({ checkpoint, action });
+    setPending({ checkpoint, action, prefill: a.marked });
   };
   // Delivered = the replacement changes hands. Ask for its HANDOVER check
   // there unless this visit's Start already read the replacement (the CCR
@@ -200,7 +185,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
   const openArrivalCheck = () => {
     if (!arrivalDue) return;
     setError('');
-    setPending({ checkpoint: 'HANDOVER', action: () => {} });
+    setPending({ checkpoint: 'HANDOVER', action: () => {}, prefill: a.marked });
   };
 
   /** The CCR brought back only the customer's vehicle: no RETURN reading on
@@ -244,6 +229,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     ...checkSheetText(activeCheckpoint, handoverKm, service),
     isOpen: pending != null && !a.sheetHidden,
     onClose: () => setPending(null),
+    prefill: pending?.prefill,
     vehicleNumber: a.replacementVehicle,
     energy: energyFor(a.replacementFuelType),
     busyLabel: 'Saving…',

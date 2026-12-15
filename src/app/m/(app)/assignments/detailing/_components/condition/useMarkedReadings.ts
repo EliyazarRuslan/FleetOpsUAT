@@ -63,9 +63,8 @@ function readingsKey(qc: QueryClient, a: MarkedReadingsArgs): string {
 }
 
 /**
- * The mileage and fuel this visit's marking already holds for each vehicle —
- * what lets Collected / Delivered / Completed Job go through without asking
- * for a dashboard check of a vehicle that has just been marked.
+ * Prefill each dashboard check from this visit's marking. The CCR still
+ * adds a dashboard photo and confirms the reading.
  *
  * Like the peek line, this only reads what the Vehicle condition block's hooks
  * hold in the query cache: no request and no query observer of its own.

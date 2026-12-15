@@ -1,7 +1,5 @@
-// A marking stage's mileage and fuel, as the dashboard reading it can stand in
-// for. The vehicle-condition marking records the same odometer and fuel /
-// battery level the dashboard check asks for, so a vehicle marked on this
-// visit is not asked for them a second time. Pure — no React.
+// This visit's marking prefills mileage and fuel or battery level.
+// The CCR still needs a dashboard photo to confirm the check.
 import type { ReadingInput } from '@/lib/vehicleReadings';
 
 /** What one marking stage holds, and when it was taken. */
@@ -48,5 +46,5 @@ export function markedReading(stage: StageReading | null, visitStartedAt: string
   return null;
 }
 
-/** Device-minted id for a reading filed from a marking (same shape as the check sheet's). */
+/** Device-minted id shared by the dashboard reading and its photo. */
 export const newReadingId = (): string => `rd_${crypto.randomUUID()}`;

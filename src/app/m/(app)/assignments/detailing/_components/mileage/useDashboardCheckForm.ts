@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { parseMileage, validateCurrentMileage } from '@/lib/mileage';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { photoTakenAtFrom, type Energy, type ReadingInput } from '@/lib/vehicleReadings';
-import { newReadingId } from '../../_lib/markedReading';
+import { newReadingId, type MarkedReading } from '../../_lib/markedReading';
 
 interface FormArgs {
   energy: Energy;
+  prefill?: MarkedReading | null;
   floorKm: number | null;
   floorLabel?: string;
   busy: boolean;
@@ -14,9 +15,9 @@ interface FormArgs {
 
 /** State + validation of the dashboard check sheet: mileage, fuel/battery, photo. */
 export function useDashboardCheckForm(a: FormArgs) {
-  const [input, setInput] = useState('');
-  const [fuelEighths, setFuelEighths] = useState<number | null>(null);
-  const [batteryPct, setBatteryPct] = useState<number | null>(null);
+  const [input, setInput] = useState(() => a.prefill?.odometer.toString() ?? '');
+  const [fuelEighths, setFuelEighths] = useState(a.prefill?.fuelEighths ?? null);
+  const [batteryPct, setBatteryPct] = useState(a.prefill?.batteryPct ?? null);
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [attempted, setAttempted] = useState(false);
 
@@ -25,7 +26,8 @@ export function useDashboardCheckForm(a: FormArgs) {
   const mileageDone = km != null && !mileageError;
   const floorDigits = a.floorKm != null ? String(a.floorKm).length : 1;
   const showError = Boolean(mileageError) && (attempted || input.length >= floorDigits);
-  const isEv = a.energy === 'EV';
+  const energy = a.prefill?.energy ?? a.energy;
+  const isEv = energy === 'EV';
   const energyDone = isEv ? batteryPct != null : fuelEighths != null;
   const missing = [
     mileageDone ? null : 'mileage',
@@ -39,7 +41,7 @@ export function useDashboardCheckForm(a: FormArgs) {
     a.onSubmit({
       reading: {
         odometer: km,
-        energy: a.energy,
+        energy,
         fuelEighths: isEv ? null : fuelEighths,
         batteryPct: isEv ? batteryPct : null,
         photoTakenAt: photoTakenAtFrom(photo.file.lastModified),

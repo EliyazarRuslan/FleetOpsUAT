@@ -103,14 +103,19 @@ describe('useCustomerCheck', () => {
       expect(m.submit).toHaveBeenCalledTimes(1);
     });
 
-    it('a Customer car · Out marking is filed as the RETURN reading with no sheet', async () => {
+    it('prefills Customer car · Out and waits for a photo at Return', async () => {
       const action = vi.fn();
       const marked = { odometer: 81950, energy: 'FUEL' as const, fuelEighths: 6, batteryPct: null };
       const { result } = renderHook(() => useCustomerCheck({ ...RETURN, marked }));
-      await act(async () => result.current.guard(action)());
-      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-      expect(m.submit).toHaveBeenCalledWith('job-1', 'RETURN', { ...marked, clientReadingId: expect.stringMatching(/^rd_/) }, 2);
-      expect(result.current.sheet.isOpen).toBe(false);
+      act(() => result.current.guard(action)());
+      expect(result.current.sheet).toMatchObject({ isOpen: true, prefill: marked });
+      expect(m.submit).not.toHaveBeenCalled();
+      expect(action).not.toHaveBeenCalled();
+      const reading = { ...CHECK.reading, ...marked };
+      await act(async () => result.current.sheet.onSubmit({ ...CHECK, reading }));
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'RETURN', reading, 2);
+      expect(m.upload).toHaveBeenCalledWith(CHECK.photo, 'tok', 'GBN2441A', 'job-1', 'rd_c');
+      expect(action).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -147,38 +152,55 @@ describe('useCustomerCheck', () => {
   describe('when the marking already holds this vehicle\u2019s mileage and fuel', () => {
     const MARKED = { odometer: 147300, energy: 'FUEL' as const, fuelEighths: 5, batteryPct: null };
 
-    it('files that as the check and runs the action \u2014 no sheet, no photo', async () => {
+    it('holds Collected until the edited reading and photo are confirmed', async () => {
       const action = vi.fn();
-      const onFiled = vi.fn();
-      const { result } = renderHook(() => useCustomerCheck({ ...BASE, onFiled, marked: MARKED }));
-      expect(result.current.due).toBe(true);
-      await act(async () => result.current.guard(action)());
-      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-      expect(m.submit).toHaveBeenCalledWith('job-1', 'COLLECTED', { ...MARKED, clientReadingId: expect.stringMatching(/^rd_/) }, 2);
+      const { result } = renderHook(() => useCustomerCheck({ ...BASE, marked: MARKED }));
+      act(() => result.current.guardCollected(action)());
+      expect(result.current.sheet).toMatchObject({ isOpen: true, prefill: MARKED });
+      expect(m.submit).not.toHaveBeenCalled();
       expect(m.upload).not.toHaveBeenCalled();
-      expect(onFiled).toHaveBeenCalledWith(147300);
+      expect(action).not.toHaveBeenCalled();
+      await act(async () => result.current.sheet.onSubmit(CHECK));
+      expect(m.submit).toHaveBeenCalledWith('job-1', 'COLLECTED', CHECK.reading, 2);
+      expect(m.upload).toHaveBeenCalledWith(CHECK.photo, 'tok', 'GBN2441A', 'job-1', 'rd_c');
+      expect(BASE.onFiled).toHaveBeenCalledWith(CHECK.reading.odometer);
+      expect(action).toHaveBeenCalledTimes(1);
       expect(result.current.sheet.isOpen).toBe(false);
       expect(result.current.due).toBe(false);
     });
 
-    it('sends it once however many times the button is pressed while it is going', async () => {
-      let land: (v: string) => void = () => {};
-      m.submit.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    it('uses a refreshed marking only on the next opening', () => {
+      const { result, rerender } = renderHook((marked) => useCustomerCheck({ ...BASE, marked }), {
+        initialProps: MARKED as typeof MARKED | null,
+      });
+      act(() => result.current.guard(vi.fn())());
+      rerender(null);
+      expect(result.current.sheet.prefill).toEqual(MARKED);
+      act(() => result.current.sheet.onClose());
+      act(() => result.current.guard(vi.fn())());
+      expect(result.current.sheet.prefill).toBeNull();
+    });
+
+    it('repeated presses and Not now leave the check due without filing', () => {
       const action = vi.fn();
       const { result } = renderHook(() => useCustomerCheck({ ...BASE, marked: MARKED }));
       act(() => result.current.guard(action)());
       act(() => result.current.guard(action)());
-      await act(async () => land('sent'));
-      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-      expect(m.submit).toHaveBeenCalledTimes(1);
+      act(() => result.current.sheet.onClose());
+      expect(result.current.sheet.isOpen).toBe(false);
+      expect(result.current.due).toBe(true);
+      expect(m.submit).not.toHaveBeenCalled();
+      expect(m.upload).not.toHaveBeenCalled();
+      expect(action).not.toHaveBeenCalled();
     });
 
-    it('asks for the reading after all, with the reason, when the server refuses the marking\u2019s mileage', async () => {
+    it('shows a refused mileage and lets the CCR correct it', async () => {
       m.submit.mockRejectedValue(new MobileApiError('Mileage cannot be less than the last servicing mileage (147,143 km)', 400));
       const action = vi.fn();
       const { result } = renderHook(() => useCustomerCheck({ ...BASE, marked: { ...MARKED, odometer: 14730 } }));
       await act(async () => result.current.guard(action)());
-      await waitFor(() => expect(result.current.sheet.isOpen).toBe(true));
+      await act(async () => result.current.sheet.onSubmit(CHECK));
+      expect(result.current.sheet.isOpen).toBe(true);
       expect(result.current.sheet.serverError).toMatch(/last servicing mileage/);
       expect(action).not.toHaveBeenCalled();
       m.submit.mockResolvedValue('sent');

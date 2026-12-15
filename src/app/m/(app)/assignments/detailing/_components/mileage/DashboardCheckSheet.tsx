@@ -4,6 +4,7 @@ import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import type { Energy, ReadingInput } from '@/lib/vehicleReadings';
+import type { MarkedReading } from '../../_lib/markedReading';
 import OdometerReadout from './OdometerReadout';
 import ServiceGauge from './ServiceGauge';
 import FuelGauge from './FuelGauge';
@@ -33,6 +34,7 @@ interface DashboardCheckSheetProps {
   eyebrow: string;
   vehicleNumber: string;
   energy: Energy;
+  prefill?: MarkedReading | null;
   /** Odometer floor and what it is ("the last servicing mileage" / "the handover reading"). */
   floorKm: number | null;
   floorLabel?: string;
@@ -62,6 +64,16 @@ interface DashboardCheckSheetProps {
  * the fleet service interval.
  */
 export default function DashboardCheckSheet(p: DashboardCheckSheetProps) {
+  // The held check keeps its prefill while Back-To-Back hides the sheet.
+  return <DashboardCheckForm key={p.prefill ? 'marked' : 'manual'} {...p} />;
+}
+
+interface CheckSectionProps {
+  sheet: DashboardCheckSheetProps;
+  form: ReturnType<typeof useDashboardCheckForm>;
+}
+
+function DashboardCheckForm(p: DashboardCheckSheetProps) {
   const f = useDashboardCheckForm(p);
   const showMissing = f.attempted && f.missing.length > 0;
 
@@ -102,59 +114,79 @@ export default function DashboardCheckSheet(p: DashboardCheckSheetProps) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-6 px-5 py-5">
-        {/* With Back-To-Back offered, both ways out lead the sheet: at phone
-            height the readings would push them below the fold. */}
-        {p.backToBack && (
-          <div className="flex flex-col gap-4 border-b border-dashed border-[var(--color-warm-border)] pb-5">
-            {p.onSkipReturn && <SkipReturnOption onSkip={p.onSkipReturn} busy={p.busy} />}
-            <BackToBackOption choice={p.backToBack} busy={p.busy} />
-          </div>
-        )}
-
-        <Step n={1} title="Mileage" done={f.mileageDone}>
-          <MileageInput
-            value={f.input}
-            onChange={f.setInput}
-            showError={f.showError}
-            error={f.mileageError}
-            floorKm={p.floorKm}
-            floorLabel={p.floorLabel}
-          />
-        </Step>
-
-        <Step n={2} title={f.isEv ? 'Battery level' : 'Fuel level'} done={f.energyDone}>
-          {f.isEv
-            ? <BatteryLevel value={f.batteryPct} onChange={f.setBatteryPct} disabled={p.busy} />
-            : <FuelGauge value={f.fuelEighths} onChange={f.setFuelEighths} disabled={p.busy} />}
-        </Step>
-
-        <Step n={3} title="Dashboard photo" done={f.photo != null}>
-          <DashboardPhotoField photo={f.photo} onChange={f.setPhoto} disabled={p.busy} />
-        </Step>
-
-        <ReadingContext
-          lastServiceKm={p.lastServiceKm}
-          lastServiceDate={p.lastServiceDate}
-          previousKm={p.previousKm}
-          previousLabel={p.previousLabel}
-        />
-
-        <ServiceGauge currentKm={f.mileageDone ? f.km : null} lastServiceKm={p.lastServiceKm} nextServiceKm={p.nextServiceKm} />
-
-        {p.serverError && (
-          <p role="alert" className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
-            {p.serverError}
-          </p>
-        )}
-
-        {p.onSkipReturn && !p.backToBack && (
-          <div className="border-t border-dashed border-[var(--color-warm-border)] pt-4">
-            <SkipReturnOption onSkip={p.onSkipReturn} busy={p.busy} />
-          </div>
-        )}
-      </div>
+      <CheckDetails sheet={p} form={f} />
     </Dialog>
+  );
+}
+
+function CheckDetails({ sheet: p, form: f }: CheckSectionProps) {
+  return (
+    <div className="flex flex-col gap-6 px-5 py-5">
+      {/* With Back-To-Back offered, both ways out lead the sheet: at phone
+          height the readings would push them below the fold. */}
+      {p.backToBack && (
+        <div className="flex flex-col gap-4 border-b border-dashed border-[var(--color-warm-border)] pb-5">
+          {p.onSkipReturn && <SkipReturnOption onSkip={p.onSkipReturn} busy={p.busy} />}
+          <BackToBackOption choice={p.backToBack} busy={p.busy} />
+        </div>
+      )}
+
+      <CheckSteps sheet={p} form={f} />
+
+      <ReadingContext
+        lastServiceKm={p.lastServiceKm}
+        lastServiceDate={p.lastServiceDate}
+        previousKm={p.previousKm}
+        previousLabel={p.previousLabel}
+      />
+
+      <ServiceGauge currentKm={f.mileageDone ? f.km : null} lastServiceKm={p.lastServiceKm} nextServiceKm={p.nextServiceKm} />
+
+      {p.serverError && (
+        <p role="alert" className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
+          {p.serverError}
+        </p>
+      )}
+
+      {p.onSkipReturn && !p.backToBack && (
+        <div className="border-t border-dashed border-[var(--color-warm-border)] pt-4">
+          <SkipReturnOption onSkip={p.onSkipReturn} busy={p.busy} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CheckSteps({ sheet: p, form: f }: CheckSectionProps) {
+  return (
+    <>
+      {p.prefill && (
+        <p className="text-mobile-support text-charcoal">
+          Mileage and {f.isEv ? 'battery' : 'fuel'} are from the vehicle marking. Take the dashboard photo to finish.
+        </p>
+      )}
+
+      <Step n={1} title="Mileage" done={f.mileageDone}>
+        <MileageInput
+          value={f.input}
+          onChange={f.setInput}
+          showError={f.showError}
+          error={f.mileageError}
+          floorKm={p.floorKm}
+          floorLabel={p.floorLabel}
+        />
+      </Step>
+
+      <Step n={2} title={f.isEv ? 'Battery level' : 'Fuel level'} done={f.energyDone}>
+        {f.isEv
+          ? <BatteryLevel value={f.batteryPct} onChange={f.setBatteryPct} disabled={p.busy} />
+          : <FuelGauge value={f.fuelEighths} onChange={f.setFuelEighths} disabled={p.busy} />}
+      </Step>
+
+      <Step n={3} title="Dashboard photo" done={f.photo != null}>
+        <DashboardPhotoField photo={f.photo} onChange={f.setPhoto} disabled={p.busy} />
+      </Step>
+    </>
   );
 }
 

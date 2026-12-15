@@ -25,13 +25,15 @@ const CARD = {
   ],
 } as unknown as DetailingCard;
 
-function usePage(opts: { isReadyReturn: boolean; online?: boolean; card?: DetailingCard; handoverKm?: number | null; bJob?: boolean }) {
+const MARKED = { odometer: 53000, energy: 'FUEL' as const, fuelEighths: 5, batteryPct: null };
+
+function usePage(opts: { isReadyReturn: boolean; marked?: typeof MARKED; online?: boolean; card?: DetailingCard; handoverKm?: number | null; bJob?: boolean }) {
   const b2b = useBackToBack({ card: opts.card ?? CARD, vehicleOutcome: null, online: opts.online ?? true });
   const replacement = useReplacementChecks({
     assignmentId: 'job-R', replacementVehicle: 'SKA5678B', replacementFuelType: 'PETROL', replacementDecision: 'NEEDED',
     rentalLegs: [false, false, false], isReadyReturn: opts.isReadyReturn, replacementStaysOut: false,
     card: { replacementHandoverKm: opts.handoverKm === undefined ? 52010 : opts.handoverKm }, backToBack: b2b.choice, sheetHidden: b2b.isOpen,
-    handedOutElsewhere: opts.bJob === true,
+    handedOutElsewhere: opts.bJob === true, marked: opts.marked,
   });
   return { b2b, replacement };
 }
@@ -40,10 +42,10 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('Back-To-Back on the replacement RETURN check', () => {
   it('confirm drops the held Return — it never runs', () => {
-    const { result } = renderHook(() => usePage({ isReadyReturn: true }));
+    const { result } = renderHook(() => usePage({ isReadyReturn: true, marked: MARKED }));
     const handleReturn = vi.fn();
     act(() => result.current.replacement.guard(handleReturn)());
-    expect(result.current.replacement.sheet.isOpen).toBe(true);
+    expect(result.current.replacement.sheet).toMatchObject({ isOpen: true, prefill: MARKED });
     expect(result.current.replacement.sheet.backToBack).toMatchObject({ disabledReason: null });
 
     act(() => result.current.replacement.sheet.backToBack?.onChoose());
@@ -60,12 +62,12 @@ describe('Back-To-Back on the replacement RETURN check', () => {
   });
 
   it('Back from the Back-To-Back sheet returns to the check with its other choices', () => {
-    const { result } = renderHook(() => usePage({ isReadyReturn: true }));
+    const { result } = renderHook(() => usePage({ isReadyReturn: true, marked: MARKED }));
     const handleReturn = vi.fn();
     act(() => result.current.replacement.guard(handleReturn)());
     act(() => result.current.replacement.sheet.backToBack?.onChoose());
     act(() => result.current.b2b.close());
-    expect(result.current.replacement.sheet.isOpen).toBe(true);
+    expect(result.current.replacement.sheet).toMatchObject({ isOpen: true, prefill: MARKED });
     // "Replacement stays with customer" still works and runs the held Return as before.
     act(() => result.current.replacement.sheet.onSkipReturn?.());
     expect(handleReturn).toHaveBeenCalledWith({ replacementStaysOut: true });
