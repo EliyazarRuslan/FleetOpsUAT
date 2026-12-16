@@ -33,7 +33,7 @@ function DateRange({ list }: { list: IncidentListState }) {
 export default function IncidentFilters({ list }: { list: IncidentListState }) {
   const { filters, setters, search } = list;
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+    <div data-toolbar className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
       <div className="min-w-0 lg:w-64">
         <SearchInput
           inputSize="md"
@@ -45,9 +45,9 @@ export default function IncidentFilters({ list }: { list: IncidentListState }) {
         />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-wrap">
-        <Select aria-label="Filter by status" options={STATUS_OPTIONS} value={filters.status} onChange={(e) => setters.status(e.target.value || null)} className="lg:w-48" />
-        <Select aria-label="Filter by severity" options={SEVERITY_OPTIONS} value={filters.severity} onChange={(e) => setters.severity(e.target.value || null)} className="lg:w-40" />
-        <Select aria-label="Filter by claim status" options={CLAIM_OPTIONS} value={filters.claimStatus} onChange={(e) => setters.claimStatus(e.target.value || null)} className="lg:w-44" />
+        <Select facet aria-label="Filter by status" options={STATUS_OPTIONS} value={filters.status} onChange={(e) => setters.status(e.target.value || null)} className="lg:w-48" />
+        <Select facet aria-label="Filter by severity" options={SEVERITY_OPTIONS} value={filters.severity} onChange={(e) => setters.severity(e.target.value || null)} className="lg:w-40" />
+        <Select facet aria-label="Filter by claim status" options={CLAIM_OPTIONS} value={filters.claimStatus} onChange={(e) => setters.claimStatus(e.target.value || null)} className="lg:w-44" />
       </div>
       <DateRange list={list} />
       {hasIncidentFilters({ ...filters, q: search.input }) && <Button variant="secondary" onClick={list.clear}>Clear filters</Button>}

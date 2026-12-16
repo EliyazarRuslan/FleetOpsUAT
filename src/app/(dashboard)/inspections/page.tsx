@@ -247,8 +247,9 @@ export default function InspectionsPage() {
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={handleKeyDown}
         />
-        <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
+        <div data-toolbar className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
           <Select
+            facet
             options={typeOptions}
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
@@ -256,6 +257,7 @@ export default function InspectionsPage() {
             className="shrink-0 w-44 text-sm font-medium"
           />
           <Select
+            facet
             options={statusOptions}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

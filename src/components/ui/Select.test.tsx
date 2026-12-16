@@ -74,3 +74,12 @@ it('keeps the leading icon and chevron slot in the same trigger when disabled', 
   expect(chevron).toHaveClass('invisible');
   expect(chevron).not.toHaveClass('hidden');
 });
+
+it('shows a filter placeholder in ink while regular form hints stay muted', () => {
+  const props = { options, placeholder: 'All statuses' };
+  const { rerender } = render(<Select {...props} facet />);
+  expect(screen.getByText('All statuses')).toHaveClass('text-ink');
+  expect(screen.getByText('All statuses')).not.toHaveClass('text-neutral-500');
+  rerender(<Select {...props} />);
+  expect(screen.getByText('All statuses')).toHaveClass('text-neutral-500');
+});

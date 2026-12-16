@@ -26,10 +26,10 @@ export default function JobListControls({ idPrefix, value, onChange }: {
 }) {
   const set = (patch: Partial<JobListFilters>) => onChange({ ...value, ...patch });
   return (
-    <div className="mt-3 flex flex-wrap items-end gap-3">
+    <div data-toolbar className="mt-3 flex flex-wrap items-end gap-3">
       <DateRangePicker id={`${idPrefix}-range`} value={{ from: value.dateFrom, to: value.dateTo }}
         onChange={({ from, to }) => set({ dateFrom: from, dateTo: to })} />
-      <Select id={`${idPrefix}-status`} className="w-44" label="Status" options={JOB_STATUS_FILTER_OPTIONS} value={value.status}
+      <Select facet id={`${idPrefix}-status`} className="w-44" label="Status" options={JOB_STATUS_FILTER_OPTIONS} value={value.status}
         onChange={(e) => set({ status: e.target.value as JobStatusFilter })} />
       <Input id={`${idPrefix}-company`} className="min-w-0 flex-1 basis-48" label="Company" type="search" autoComplete="off" value={value.company}
         onChange={(e) => set({ company: e.target.value })} placeholder="Search company" />

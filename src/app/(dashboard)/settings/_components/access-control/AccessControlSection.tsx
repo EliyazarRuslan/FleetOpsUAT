@@ -197,7 +197,7 @@ interface AccessToolbarProps {
 /** Search, "Copy from role…" and the policy-mode badge above the grants. */
 function AccessToolbar({ search, onSearch, canCopy, copyBlocked, onCopy, mode }: AccessToolbarProps) {
   return (
-    <div className="flex w-full flex-wrap items-center gap-2">
+    <div data-toolbar className="flex w-full flex-wrap items-center gap-2">
       <SearchInput
         className="min-w-0 flex-1 sm:max-w-xs"
         inputSize="md"

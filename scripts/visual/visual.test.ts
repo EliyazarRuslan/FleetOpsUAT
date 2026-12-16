@@ -27,6 +27,12 @@ describe('dashboard matrix', () => {
       expect(shots.filter(s => s.scene.id === id).map(s => s.width)).toEqual([320, 375, 768, 1024, 1440, 1920]);
     }
   });
+  it('accepts 1280 for toolbar checks only when explicitly selected', () => {
+    expect(parseWidths('1024,1280,1440')).toEqual([
+      { width: 1024, height: 900 }, { width: 1280, height: 900 }, { width: 1440, height: 900 },
+    ]);
+    expect(parseWidths().map(size => size.width)).toEqual([320, 375, 768, 1024, 1440, 1920]);
+  });
   it('selects landscape by explicit dimensions and keeps the old sizes and filenames', async () => {
     expect(parseWidths('568x320')).toEqual([{ width: 568, height: 320 }]);
     expect(parseWidths('375,568x320,1440')).toEqual([

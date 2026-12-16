@@ -47,14 +47,16 @@ export function ChargeStatCards({ stats }: { stats: ChargeStats }) {
 
 export function ChargeFilterBar({ f }: { f: ChargeFilters }) {
   return (
-    <div className="flex flex-wrap gap-2 items-end">
+    <div data-toolbar className="flex flex-wrap gap-2 items-end">
       <Select
+        facet
         value={f.status}
         onChange={(e) => f.setStatus(e.target.value as ChargeStatus | '')}
         options={STATUS_OPTIONS.map((s) => ({ label: s.label, value: s.value }))}
         className="w-40"
       />
       <Select
+        facet
         value={f.category}
         onChange={(e) => f.setCategory(e.target.value)}
         options={[

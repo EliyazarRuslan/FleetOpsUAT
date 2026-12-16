@@ -19,6 +19,7 @@ export function PoolFilters({ statusFilter, onStatusFilter, readyOnly, onReadyFi
     <>
       <div className="w-full sm:w-56">
         <Select
+          facet
           aria-label="Filter replacement status"
           selectSize="sm"
           value={statusFilter}

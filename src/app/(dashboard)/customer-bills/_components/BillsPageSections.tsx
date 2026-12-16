@@ -61,8 +61,9 @@ export function BillFilterBar({
   onClear: () => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2 items-end">
+    <div data-toolbar className="flex flex-wrap gap-2 items-end">
       <Select
+        facet
         value={status}
         onChange={(e) => onStatus(e.target.value)}
         options={statusOptions}

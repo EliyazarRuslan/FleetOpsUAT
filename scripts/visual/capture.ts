@@ -8,8 +8,8 @@ import { current } from './service';
 import { names, screen } from './screens';
 import { runShot, type Shot } from './browser';
 
-const widths = ['320', '375', '568x320', '768', '1024', '1440', '1920'];
-const defaultWidths = widths.filter(value => !value.includes('x'));
+const widths = ['320', '375', '568x320', '768', '1024', '1280', '1440', '1920'];
+const defaultWidths = widths.filter(value => !value.includes('x') && value !== '1280');
 const modes = ['light', 'dark'] as const;
 type Filters = { screen?: string; theme?: string; width?: string; mode?: string; 'report-only'?: boolean };
 

@@ -54,7 +54,7 @@ export default function MaintenanceFilters({
 }) {
   const noItem = values.category === "";
   return (
-    <search className="card grid items-start gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <search data-toolbar className="card grid items-start gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
       <label className="grid gap-1 text-sm font-medium">
         <span>Vehicle, model or CCE</span>
         <SearchInput
@@ -67,6 +67,7 @@ export default function MaintenanceFilters({
         />
       </label>
       <Select
+        facet
         id="maintenance-item"
         label="Maintenance item"
         selectSize="md"
@@ -76,6 +77,7 @@ export default function MaintenanceFilters({
       />
       <div className="grid gap-1">
         <Select
+          facet
           id="maintenance-due-status"
           label="Due status"
           selectSize="md"
@@ -89,6 +91,7 @@ export default function MaintenanceFilters({
         )}
       </div>
       <Select
+        facet
         id="maintenance-mileage"
         label="Mileage"
         selectSize="md"

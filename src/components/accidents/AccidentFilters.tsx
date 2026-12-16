@@ -52,7 +52,7 @@ export default function AccidentFilters({
   const sectionOptions = registerSectionOptions(register);
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <div data-toolbar className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="min-w-0 flex-1 sm:min-w-[200px]">
         <SearchInput
           inputSize="md"
@@ -64,6 +64,7 @@ export default function AccidentFilters({
         />
       </div>
       <Select
+        facet
         aria-label="Filter by group"
         options={[{ label: 'All groups', value: '' }, ...sectionOptions]}
         value={section}
@@ -71,6 +72,7 @@ export default function AccidentFilters({
         className="sm:w-64"
       />
       <Select
+        facet
         aria-label="Filter by CCE"
         options={[{ label: 'All CCEs', value: '' }, ...cceOptions]}
         value={cce}
@@ -79,6 +81,7 @@ export default function AccidentFilters({
         className="sm:w-44"
       />
       <Select
+        facet
         aria-label="Filter by claim type"
         options={[{ label: 'All claim types', value: '' }, ...claimTypeOptions]}
         value={claimType}

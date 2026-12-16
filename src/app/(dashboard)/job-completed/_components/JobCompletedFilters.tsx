@@ -41,7 +41,7 @@ export default function JobCompletedFilters({ search, range, onRange, backToBack
   };
 
   return (
-    <search className="card flex flex-wrap items-start gap-3 p-3">
+    <search data-toolbar className="card flex flex-wrap items-start gap-3 p-3">
       <FormField label="Search" htmlFor="job-completed-search" className="w-full sm:w-80">
         <SearchInput
           id="job-completed-search"

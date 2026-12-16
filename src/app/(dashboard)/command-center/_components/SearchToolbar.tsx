@@ -61,7 +61,7 @@ export default function SearchToolbar({
   const exportScope = boardExport({ date, picFilter, search, dayTotal });
   return (
     <div className="cc-toolbar flat-toolbar space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-toolbar className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-[200px] max-w-[26.25rem] flex-[1_1_17.5rem] items-center gap-2">
           <SearchInput
             inputSize="md"

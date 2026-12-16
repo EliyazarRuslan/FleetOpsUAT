@@ -160,8 +160,9 @@ export default function ClaimsTab() {
       </div>
 
       {/* Filter bar */}
-      <div className="flex flex-wrap items-end gap-2">
+      <div data-toolbar className="flex flex-wrap items-end gap-2">
         <Select
+          facet
           value={status}
           onChange={(e) => setStatus(e.target.value as ClaimStatus | '')}
           options={STATUS_OPTIONS.map((s) => ({ label: s.label, value: s.value }))}
@@ -169,6 +170,7 @@ export default function ClaimsTab() {
           aria-label="Filter by status"
         />
         <Select
+          facet
           value={category}
           onChange={(e) => setCategory(e.target.value as ClaimCategory | '')}
           options={[

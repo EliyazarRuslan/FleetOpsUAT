@@ -26,6 +26,8 @@ interface SelectProps {
   options: SelectOption[];
   error?: string;
   placeholder?: string;
+  /** A filter placeholder names the active scope (e.g. “All statuses”). */
+  facet?: boolean;
   required?: boolean;
   className?: string;
   id?: string;
@@ -187,6 +189,7 @@ export default function Select({
   options,
   error,
   placeholder,
+  facet,
   required,
   className,
   id,
@@ -302,6 +305,7 @@ export default function Select({
 
   if (tooFewOptions(options, hideWhenFewerThan, strValue)) return null;
   const displayText = selectedLabel || placeholder || 'Select…';
+  const placeholderClass = facet ? 'kit-select-placeholder text-ink' : 'kit-select-placeholder text-neutral-500';
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
@@ -331,7 +335,7 @@ export default function Select({
         >
           <span className="flex min-w-0 items-center gap-2">
             {leading}
-            <span className={cn('truncate', !selectedLabel && 'kit-select-placeholder text-neutral-500')}>
+            <span className={cn('truncate', !selectedLabel && placeholderClass)}>
               {displayText}
             </span>
           </span>

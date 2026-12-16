@@ -82,6 +82,7 @@ export default function AuditFilterBar({
           ))}
           {rest.length > 0 && (
             <Select
+              facet
               id="audit-module-more"
               aria-label="More modules"
               placeholder="More…"
@@ -96,8 +97,9 @@ export default function AuditFilterBar({
       )}
 
       {/* Controls */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-toolbar className="flex flex-wrap items-center gap-2">
         <Select
+          facet
           id="audit-action"
           aria-label="Action"
           selectSize="sm"

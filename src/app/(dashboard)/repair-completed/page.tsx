@@ -119,7 +119,7 @@ export default function RepairCompletedPage() {
       />
 
       <div className="card overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-3">
+        <div data-toolbar className="flex items-center gap-2 border-b border-neutral-100 px-4 py-3">
           <div className="flex-1">
             <Input
               type="text"

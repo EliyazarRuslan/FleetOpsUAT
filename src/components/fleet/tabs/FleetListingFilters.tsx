@@ -62,9 +62,9 @@ export default function FleetListingFilters({ values, facets, personName, onChan
   const active = Boolean(values.type || values.svc || values.cce || values.assigned);
   return (
     <>
-      <Select aria-label="Filter by vehicle type" selectSize="sm" value={values.type} onChange={(e) => onChange('type', e.target.value)} options={typeOptions} hideWhenFewerThan={2} className="sm:w-36" />
-      <Select aria-label="Filter by servicing status" selectSize="sm" value={values.svc} onChange={(e) => onChange('svc', e.target.value)} options={servicingOptions(facets?.servicing ?? [])} className="sm:w-40" />
-      <Select aria-label="Filter by CCE" selectSize="sm" value={values.cce} onChange={(e) => onChange('cce', e.target.value)} options={cceOptions(facets, personName)} className="sm:w-44" />
+      <Select facet aria-label="Filter by vehicle type" selectSize="sm" value={values.type} onChange={(e) => onChange('type', e.target.value)} options={typeOptions} hideWhenFewerThan={2} className="sm:w-36" />
+      <Select facet aria-label="Filter by servicing status" selectSize="sm" value={values.svc} onChange={(e) => onChange('svc', e.target.value)} options={servicingOptions(facets?.servicing ?? [])} className="sm:w-40" />
+      <Select facet aria-label="Filter by CCE" selectSize="sm" value={values.cce} onChange={(e) => onChange('cce', e.target.value)} options={cceOptions(facets, personName)} className="sm:w-44" />
       {values.assigned !== null && <AssignedToggle checked={values.assigned} onChange={(next) => onChange('assigned', next)} />}
       {active && <Button variant="ghost" size="sm" onClick={onClear}>Clear filters</Button>}
     </>

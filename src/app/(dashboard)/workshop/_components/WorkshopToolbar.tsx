@@ -37,7 +37,7 @@ export default function WorkshopToolbar({
   const statusFilterId = useId();
 
   return (
-    <div className="card p-3 flex flex-col sm:flex-row gap-2">
+    <div data-toolbar className="card p-3 flex flex-col sm:flex-row gap-2">
       <div className="flex-1">
         <SearchInput
           id={searchId}
@@ -52,6 +52,7 @@ export default function WorkshopToolbar({
       </div>
       <div className="sm:w-56">
         <Select
+          facet
           id={statusFilterId}
           aria-label="Filter workshop status"
           value={statusFilter}

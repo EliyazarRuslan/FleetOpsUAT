@@ -26,7 +26,7 @@ const INPUT_CLASS =
 export default function DateRangeBar({ from, to, onChange, onResetToMonth, error, actions }: DateRangeBarProps) {
   return (
     <div className="sticky top-0 z-20 -mx-4 border-y border-[var(--color-warm-border)] bg-[var(--color-surface)] px-4 py-3 sm:-mx-6 sm:px-6">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div data-toolbar className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <label className="flex items-center gap-2 text-sm text-neutral-600">
           From
           <input
