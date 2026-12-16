@@ -58,10 +58,10 @@ describe('formatValue', () => {
   });
 
   it('formats sgd with the money convention — 2 decimals, never cents', () => {
-    expect(formatValue(1234.5, 'sgd')).toBe('$1,234.50');
-    expect(formatValue(0, 'sgd')).toBe('$0.00');
-    expect(formatValue(99, 'sgd')).toBe('$99.00');
-    expect(formatValue(-250.25, 'sgd')).toBe('-$250.25');
+    expect(formatValue(1234.5, 'sgd')).toBe('SGD 1,234.50');
+    expect(formatValue(0, 'sgd')).toBe('SGD 0.00');
+    expect(formatValue(99, 'sgd')).toBe('SGD 99.00');
+    expect(formatValue(-250.25, 'sgd')).toBe('-SGD 250.25');
   });
 
   it('formats hours as whole hours and minutes', () => {
@@ -73,7 +73,7 @@ describe('formatValue', () => {
   });
 
   it('exposes a bound formatter for chart props', () => {
-    expect(valueFormatter('sgd')(10)).toBe('$10.00');
+    expect(valueFormatter('sgd')(10)).toBe('SGD 10.00');
     expect(valueFormatter()(1000)).toBe('1,000');
   });
 });

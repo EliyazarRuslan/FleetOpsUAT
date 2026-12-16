@@ -126,7 +126,7 @@ export function DayReceiptTable({
         onClose={() => setRemoving(null)}
         onConfirm={() => removing && removeMutation.mutate(removing)}
         title="Remove this deduction?"
-        description={removing ? `−$${fmtMoney(removing.amount)} · ${removing.remarks}. The line goes back to its full amount.` : undefined}
+        description={removing ? `${fmtMoney(-removing.amount)} · ${removing.remarks}. The line goes back to its full amount.` : undefined}
         confirmLabel="Remove"
         variant="danger"
         loading={removeMutation.isPending}
@@ -244,7 +244,7 @@ function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
       {totals.deductions > 0 && (
         <tr className="bg-[var(--color-cream)]/60 text-[var(--status-danger-fg)]">
           <td className={`${TD} font-semibold`} colSpan={RECEIPT_COLUMNS - 2}>Deductions</td>
-          <td className={`${TD} text-right font-semibold tabular-nums`}>−{fmtMoney(totals.deductions)}</td>
+          <td className={`${TD} text-right font-semibold tabular-nums`}>{fmtMoney(-totals.deductions)}</td>
           <td className={TD} />
         </tr>
       )}

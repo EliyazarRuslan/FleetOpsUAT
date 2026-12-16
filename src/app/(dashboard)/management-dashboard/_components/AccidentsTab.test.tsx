@@ -32,9 +32,9 @@ describe('AccidentsTab', () => {
     m.query.mockReturnValue({ data: PAYLOAD, error: null, isPending: false, refetch: vi.fn() });
     render(<AccidentsTab state={STATE} />);
     expect(screen.getByText('6.5')).toBeTruthy();
-    expect(screen.getByText('$1,234.50')).toBeTruthy();
+    expect(screen.getByText('SGD 1,234.50')).toBeTruthy();
     expect(screen.getByLabelText('Incidents by month: Oct 26 3')).toBeTruthy();
-    expect(screen.getByLabelText('Accident cost by month: Oct 26 $1,234.50')).toBeTruthy();
+    expect(screen.getByLabelText('Accident cost by month: Oct 26 SGD 1,234.50')).toBeTruthy();
     expect(screen.getByText('Tan Ah Kow')).toBeTruthy();
     expect(screen.getByText('No signed statement with a location yet')).toBeTruthy();
   });

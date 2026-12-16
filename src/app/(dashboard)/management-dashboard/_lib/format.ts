@@ -3,7 +3,7 @@
 import { fmtInt } from '@/lib/format/number';
 import { formatCurrency } from '@/lib/utils';
 
-/** "$1,234.00" — the money convention (SGD dollars, never cents). */
+/** "SGD 1,234.00" — the money convention (SGD dollars, never cents). */
 export function money(value: number | null | undefined): string {
   return formatCurrency(value ?? 0);
 }

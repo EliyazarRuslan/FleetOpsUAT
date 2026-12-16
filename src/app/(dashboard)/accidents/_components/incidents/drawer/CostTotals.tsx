@@ -36,7 +36,7 @@ export function CostTotals({ totals }: { totals: CostsDto['totals'] }) {
       </div>
       <div className="mt-4 flex items-baseline justify-between border-t border-[var(--color-warm-border)] pt-3">
         <span className="text-sm font-semibold text-ink">Grand total</span>
-        <span className="text-lg font-semibold tabular-nums text-ink">{fmtMoney(totals.total, '$0.00')}</span>
+        <span className="text-lg font-semibold tabular-nums text-ink">{fmtMoney(totals.total, 'SGD 0.00')}</span>
       </div>
     </section>
   );

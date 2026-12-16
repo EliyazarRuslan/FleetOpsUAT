@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { statusLabel, statusTone } from './statusTone';
+import { statusLabel, statusLabelLegacy, statusTone } from './statusTone';
 
 describe('statusTone', () => {
   it.each([
@@ -41,7 +41,16 @@ describe('statusTone', () => {
 });
 
 describe('statusLabel', () => {
+  it('keeps the printed voucher wording for mixed-case codes', () => {
+    expect(statusLabelLegacy('EmailOutbound')).toBe('Emailoutbound');
+    expect(statusLabelLegacy('OWN_DAMAGE')).toBe('Own damage');
+  });
+
   it.each([
+    ['EmailOutbound', 'Email outbound'],
+    ['IN_PROGRESS', 'In progress'],
+    ['pendingQC', 'Pending QC'],
+    ['QCReview', 'QC review'],
     ['REOPEN', 'Reopen'],
     ['SHORT_TERM', 'Short term'],
     ['Short Term', 'Short term'],

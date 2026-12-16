@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtCount, fmtInt, fmtMoney, fmtMoneyCompact, plural } from './number';
+import { fmtCount, fmtInt, fmtMoney, fmtMoneyCompact, fmtMoneyExact, fmtMoneyLegacy, plural } from './number';
 
 describe('plural', () => {
   it('uses the singular for exactly one', () => {
@@ -36,18 +36,35 @@ describe('fmtCount', () => {
 });
 
 describe('fmtMoney', () => {
-  it('renders dollars with separators and two decimals', () => {
-    expect(fmtMoney(1234.5)).toBe('$1,234.50');
-    expect(fmtMoney(0)).toBe('$0.00');
-    expect(fmtMoney('40')).toBe('$40.00');
+  it.each([
+    [1234.5, 'SGD 1,234.50'],
+    ['1234.5', 'SGD 1,234.50'],
+    ['40', 'SGD 40.00'],
+    [0, 'SGD 0.00'],
+    [-0, 'SGD 0.00'],
+    [-0.001, 'SGD 0.00'],
+    [-0.005, '-SGD 0.01'],
+    [-250.25, '-SGD 250.25'],
+    [999_950, 'SGD 999,950.00'],
+    [1e12, 'SGD 1,000,000,000,000.00'],
+  ] as const)('matches the exact KPI label for %s', (value, expected) => {
+    expect(fmtMoney(value)).toBe(expected);
+    expect(fmtMoneyExact(value)).toBe(expected);
   });
-  it('puts the sign before the symbol', () => {
-    expect(fmtMoney(-250.25)).toBe('-$250.25');
+
+  it.each([null, undefined, '', '  ', 'abc', Number.NaN, Number.POSITIVE_INFINITY])('falls back for %s', value => {
+    expect(fmtMoney(value)).toBe('—');
+    expect(fmtMoney(value, '-')).toBe('-');
   });
-  it('falls back for missing amounts', () => {
-    expect(fmtMoney(null)).toBe('—');
-    expect(fmtMoney(undefined, '-')).toBe('-');
-    expect(fmtMoney('n/a')).toBe('—');
+});
+
+describe('fmtMoneyLegacy', () => {
+  it('preserves dollar amounts, signs and fallbacks outside the dashboard', () => {
+    expect(fmtMoneyLegacy(1234.5)).toBe('$1,234.50');
+    expect(fmtMoneyLegacy(-250.25)).toBe('-$250.25');
+    expect(fmtMoneyLegacy(-0.001)).toBe('-$0.00');
+    expect(fmtMoneyLegacy(null)).toBe('—');
+    expect(fmtMoneyLegacy('abc', '')).toBe('');
   });
 });
 

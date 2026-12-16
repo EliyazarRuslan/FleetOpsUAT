@@ -1,4 +1,4 @@
-import { fmtMoney } from '@/lib/format/number';
+import { fmtMoneyLegacy } from '@/lib/format/number';
 import { GST_RATE, type QuoteTotals } from '@/lib/vendorPortal/totals';
 
 interface TotalsBarProps {
@@ -28,19 +28,19 @@ export default function TotalsBar({ totals, blocker, blockerId, action }: Totals
       <dl className="flex flex-1 flex-wrap items-baseline justify-between gap-x-8 gap-y-1 font-mono tabular-nums @3xl:justify-start">
         <div className="hidden items-baseline gap-2 text-mobile-support text-neutral-300 @3xl:flex">
           <dt className="font-sans">Subtotal</dt>
-          <dd>{fmtMoney(totals.subtotal)}</dd>
+          <dd>{fmtMoneyLegacy(totals.subtotal)}</dd>
         </div>
         <div className="hidden items-baseline gap-2 text-mobile-support text-neutral-300 @3xl:flex">
           <dt className="font-sans">GST {gstPct}</dt>
-          <dd>{fmtMoney(totals.taxAmount)}</dd>
+          <dd>{fmtMoneyLegacy(totals.taxAmount)}</dd>
         </div>
         <div className="flex w-full items-baseline justify-between gap-3 @3xl:w-auto">
           <dt className="font-sans text-mobile-label uppercase tracking-label text-neutral-300">Total incl. GST</dt>
-          <dd className="text-2xl font-semibold text-cream @3xl:text-3xl">{fmtMoney(totals.totalAmount)}</dd>
+          <dd className="text-2xl font-semibold text-cream @3xl:text-3xl">{fmtMoneyLegacy(totals.totalAmount)}</dd>
         </div>
       </dl>
       <p className="mt-0.5 font-mono text-mobile-label tabular-nums text-neutral-400 @3xl:hidden">
-        {fmtMoney(totals.subtotal)} + GST {fmtMoney(totals.taxAmount)}
+        {fmtMoneyLegacy(totals.subtotal)} + GST {fmtMoneyLegacy(totals.taxAmount)}
       </p>
       {blocker && (
         <p id={blockerId} className="mt-2 flex items-center gap-2 text-mobile-label font-semibold text-primary @3xl:mt-0 @3xl:shrink-0">

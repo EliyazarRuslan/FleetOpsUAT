@@ -37,7 +37,7 @@ export default function RosterSlotChip({
   dayType: DayType | null;
   amount: number;
 }) {
-  const detail = [SLOT_LABEL[slot], dayType ? DAY_TYPE_LABEL[dayType] : null, amount > 0 ? `$${fmtMoney(amount)} duty` : null]
+  const detail = [SLOT_LABEL[slot], dayType ? DAY_TYPE_LABEL[dayType] : null, amount > 0 ? `${fmtMoney(amount)} duty` : null]
     .filter(Boolean)
     .join(' · ');
   return (

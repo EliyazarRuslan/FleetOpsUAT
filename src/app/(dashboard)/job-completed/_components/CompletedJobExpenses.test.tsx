@@ -17,7 +17,7 @@ describe('CompletedJobExpenses', () => {
     );
     expect(screen.getByText('SMC3685J')).toBeTruthy();
     expect(screen.getByText('(replacement)')).toBeTruthy();
-    expect(screen.getByText('$30.99')).toBeTruthy();
+    expect(screen.getByText('SGD 30.99')).toBeTruthy();
     expect(screen.getAllByText('Yes')).toHaveLength(2);
     expect(screen.getAllByText('No')).toHaveLength(2);
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);

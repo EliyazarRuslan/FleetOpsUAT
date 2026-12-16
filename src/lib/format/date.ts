@@ -127,48 +127,61 @@ function timeLabel(p: Parts): string {
 }
 
 /** Raw text when it could not be parsed; the fallback when empty. */
-function unparsed(value: DateInput, fallback: string): string {
+function unparsed(value: DateInput, fallback = ''): string {
   return typeof value === 'string' && value.trim() !== '' ? value : fallback;
 }
 
-/** "9 Oct 2026". */
-export function fmtDate(value: DateInput, fallback = ''): string {
+// Year 1900 and earlier are placeholders. Keep them distinct from unparseable
+// text (shown verbatim) and empty inputs (historically blank by default).
+function displayParts(value: DateInput, fallback = '—'): Parts | string | null {
   const p = toParts(value);
-  return p ? dateLabel(p) : unparsed(value, fallback);
+  return p && p.year <= 1900 ? fallback : p;
+}
+
+/** "9 Oct 2026". */
+export function fmtDate(value: DateInput, fallback?: string): string {
+  return fmtDateTimeRange(value, null, fallback);
 }
 
 /** "9 Oct 2026, 16:29" — date only when the input carries no time. */
-export function fmtDateTime(value: DateInput, fallback = ''): string {
-  const p = toParts(value);
+export function fmtDateTime(value: DateInput, fallback?: string): string {
+  const p = displayParts(value, fallback);
+  if (typeof p === 'string') return p;
   if (!p) return unparsed(value, fallback);
   const time = timeLabel(p);
   return time ? `${dateLabel(p)}, ${time}` : dateLabel(p);
 }
 
 /** "16:29". */
-export function fmtTime(value: DateInput, fallback = ''): string {
-  const p = toParts(value);
-  return p ? timeLabel(p) || fallback : fallback;
+export function fmtTime(value: DateInput, fallback?: string): string {
+  const p = displayParts(value, fallback);
+  if (typeof p === 'string') return p;
+  return (p && timeLabel(p)) || fallback || '';
 }
 
 /** "October 2026" — from a 'yyyy-MM' month or any date input. */
-export function fmtMonth(value: DateInput, fallback = ''): string {
+export function fmtMonth(value: DateInput, fallback?: string): string {
   if (typeof value === 'string') {
     const m = ISO_MONTH.exec(value.trim());
-    if (m) return `${MONTHS_LONG[Number(m[2]) - 1]} ${m[1]}`;
+    if (m) return Number(m[1]) <= 1900 ? fallback ?? '—' : `${MONTHS_LONG[Number(m[2]) - 1]} ${m[1]}`;
   }
-  const p = toParts(value);
+  const p = displayParts(value, fallback);
+  if (typeof p === 'string') return p;
   return p ? `${MONTHS_LONG[p.month - 1]} ${p.year}` : unparsed(value, fallback);
 }
 
 /** "Updated 16:29" for last-refreshed labels; '' with no timestamp. */
-export function fmtUpdated(value: DateInput): string {
-  const time = fmtTime(value);
-  return time ? `Updated ${time}` : '';
+export function fmtUpdated(value: DateInput, fallback?: string): string {
+  const p = displayParts(value, fallback);
+  if (typeof p === 'string') return p;
+  const time = p && timeLabel(p);
+  return time ? `Updated ${time}` : fallback ?? '';
 }
 
 /** "5 Oct 2026 · 1130–1200" — a date plus a slot/time-range label on one line. */
-export function fmtDateTimeRange(date: DateInput, range: string | null | undefined): string {
-  const day = fmtDate(date);
+export function fmtDateTimeRange(date: DateInput, range: string | null | undefined, fallback?: string): string {
+  const p = displayParts(date, fallback);
+  if (typeof p === 'string') return p;
+  const day = p ? dateLabel(p) : unparsed(date, fallback);
   return range ? `${day} · ${range}` : day;
 }

@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
-import { fmtMoney } from '@/lib/format/number';
+import { fmtMoneyLegacy } from '@/lib/format/number';
 import { LINE_TYPE_LABELS, priceLines, type VendorLine } from '@/lib/vendorPortal/totals';
 import { FormAlert, SubmitButton } from '../../../../_components/FormControls';
 import OfflineNotice from '../../../../_components/OfflineNotice';
@@ -48,10 +48,10 @@ export default function ReviewSheet({ open, mode, lines, pending, error, offline
                 <div className="min-w-0">
                   <p className="text-mobile-support text-charcoal">{l.description}</p>
                   <p className="font-mono text-mobile-label tabular-nums text-neutral-500">
-                    {LINE_TYPE_LABELS[l.itemType]} · {l.quantity} × {fmtMoney(l.unitPrice)}
+                    {LINE_TYPE_LABELS[l.itemType]} · {l.quantity} × {fmtMoneyLegacy(l.unitPrice)}
                   </p>
                 </div>
-                <p className="shrink-0 font-mono text-mobile-support tabular-nums text-charcoal">{fmtMoney(l.totalPrice)}</p>
+                <p className="shrink-0 font-mono text-mobile-support tabular-nums text-charcoal">{fmtMoneyLegacy(l.totalPrice)}</p>
               </li>
             ))}
           </ol>
@@ -99,7 +99,7 @@ function Row({ label, value, strong = false }: { label: string; value: number; s
   return (
     <div className={`flex justify-between py-0.5 ${strong ? 'mt-1 border-t border-charcoal pt-1.5 text-mobile-body font-semibold text-charcoal' : 'text-neutral-600'}`}>
       <dt className="font-sans">{label}</dt>
-      <dd>{fmtMoney(value)}</dd>
+      <dd>{fmtMoneyLegacy(value)}</dd>
     </div>
   );
 }

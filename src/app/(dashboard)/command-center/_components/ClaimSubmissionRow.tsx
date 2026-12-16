@@ -4,14 +4,10 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import type { ClaimDelta, ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
 import type { ReportExpense } from '@/lib/claims/reportExpenses';
 import { fmtDateTime } from '@/lib/format/date';
-import { fmtSgd } from '../_lib/plannerDisplay';
+import { fmtMoney } from '@/lib/format/number';
 
 function fmtAt(iso: string | null): string {
   return fmtDateTime(iso, '—');
-}
-
-function fmtMoney(n: number | null): string {
-  return n == null ? '—' : fmtSgd(n);
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
@@ -80,7 +76,7 @@ function ClaimExpenseList({ expenses }: { expenses: ReportExpense[] }) {
           >
             <span className="font-semibold text-ink">Expense</span>
             <span>{e.type}</span>
-            <span className="tabular-nums text-ink">{fmtSgd(e.amount)}</span>
+            <span className="tabular-nums text-ink">{fmtMoney(e.amount)}</span>
             {vehicle && <span className="tabular-nums">{vehicle}</span>}
             <span>Billable {e.billableToCustomer ? 'yes' : 'no'}</span>
             <span>CCR claim {e.ccrClaim ? 'yes' : 'no'}</span>

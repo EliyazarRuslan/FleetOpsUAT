@@ -4,7 +4,7 @@
  *   plural(1, 'vehicle')          vehicle
  *   fmtCount(1500, 'job')         1,500 jobs
  *   fmtInt(1234567)               1,234,567
- *   fmtMoney(1234.5)              $1,234.50   (SGD, sign before the symbol)
+ *   fmtMoney(1234.5)              SGD 1,234.50
  *
  * Amounts are DECIMAL(12,2) SGD (never cents), so money always shows two
  * decimals. Times are 24h — use `fmtTime` from `./date`.
@@ -38,8 +38,8 @@ export function fmtCount(count: number, singular: string, pluralForm?: string): 
   return `${fmtInt(count)} ${plural(count, singular, pluralForm)}`;
 }
 
-/** SGD money: "$1,234.50", "-$250.25". */
-export function fmtMoney(value: NumberInput, fallback = '—'): string {
+/** Legacy money outside the dashboard: "$1,234.50", "-$250.25". */
+export function fmtMoneyLegacy(value: NumberInput, fallback = '—'): string {
   const n = toNumber(value);
   if (n === null) return fallback;
   return `${n < 0 ? '-' : ''}$${MONEY.format(Math.abs(n))}`;
@@ -48,19 +48,21 @@ export function fmtMoney(value: NumberInput, fallback = '—'): string {
 const THOUSANDS = new Intl.NumberFormat('en-SG', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Exact dashboard SGD amount, including for compact values' accessible names. */
-export function fmtMoneyExact(value: NumberInput, fallback = '—'): string {
+export function fmtMoney(value: NumberInput, fallback = '—'): string {
   const n = toNumber(value);
   if (n === null) return fallback;
   const amount = MONEY.format(Math.abs(n));
   return `${n < 0 && /[1-9]/.test(amount) ? '-' : ''}SGD ${amount}`;
 }
 
+export { fmtMoney as fmtMoneyExact };
+
 /** KPI amounts stay exact below 100,000. Billions are the largest display unit. */
 export function fmtMoneyCompact(value: NumberInput, fallback = '—'): string {
   const n = toNumber(value);
   if (n === null) return fallback;
   const amount = Math.abs(n);
-  if (amount < 100_000) return fmtMoneyExact(n);
+  if (amount < 100_000) return fmtMoney(n);
   const prefix = n < 0 ? '-SGD ' : 'SGD ';
   // Round in tenths of a thousand, then hundredths of a million, before choosing the suffix.
   const thousands = Math.round(amount / 100) / 10;

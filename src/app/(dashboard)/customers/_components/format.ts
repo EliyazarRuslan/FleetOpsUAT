@@ -5,7 +5,4 @@ export function dateOrDash(v: string | null | undefined): string {
   return fmtDate(v, '—');
 }
 
-export function fmtMoney(v: number | null) {
-  if (v === null || v === undefined) return '—';
-  return `$${Number(v).toLocaleString('en-SG', { minimumFractionDigits: 2 })}`;
-}
+export { fmtMoney } from '@/lib/format/number';

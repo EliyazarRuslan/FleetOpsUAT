@@ -60,7 +60,7 @@ function AmountBreakdown({ cell }: { cell: AutoCell }) {
   return (
     <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-warm-border)] text-center">
       <Stat label="Auto" value={fmtMoney(cell.gross)} />
-      <Stat label="Deductions" value={cell.deduction > 0 ? `−${fmtMoney(cell.deduction)}` : '—'} tone={cell.deduction > 0 ? 'danger' : 'muted'} />
+      <Stat label="Deductions" value={cell.deduction > 0 ? fmtMoney(-cell.deduction) : '—'} tone={cell.deduction > 0 ? 'danger' : 'muted'} />
       <Stat label="Net" value={fmtMoney(cell.net)} tone="strong" />
     </dl>
   );

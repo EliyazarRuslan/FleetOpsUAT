@@ -45,8 +45,7 @@ export type NewQuotationPayload = {
 
 export const GST_RATE = 0.09;
 
-export const fmtMoney = (n: number) =>
-  `$${n.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export { fmtMoney } from '@/lib/format/number';
 export { fmtDate } from '@/lib/format/date';
 
 /** Throw a typed error carrying the HTTP status so callers can detect 403. */

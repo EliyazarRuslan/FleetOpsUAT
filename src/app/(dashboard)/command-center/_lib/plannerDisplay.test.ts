@@ -54,6 +54,7 @@ describe('money and early job results', () => {
     expect(fmtSgd(25)).toBe('SGD 25.00');
     expect(fmtSgd(1234.5)).toBe('SGD 1,234.50');
     expect(fmtSgd(-12)).toBe('-SGD 12.00');
+    expect(fmtSgd(-0.001)).toBe('SGD 0.00');
   });
   it('tones the result by whether it pays', () => {
     expect(earlyResultTone('ON_TIME')).toBe('success');

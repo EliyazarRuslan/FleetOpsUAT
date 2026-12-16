@@ -52,10 +52,10 @@ describe('hide-idle preference', () => {
 });
 
 describe('pulse stats', () => {
-  it('formats money with a dollar sign and a minus for deductions', () => {
-    expect(fmtDollars(24)).toBe('$24.00');
-    expect(fmtDollars(5, true)).toBe('−$5.00');
-    expect(fmtDollars(0, true)).toBe('$0.00');
+  it('formats money in SGD with a minus for deductions', () => {
+    expect(fmtDollars(24)).toBe('SGD 24.00');
+    expect(fmtDollars(5, true)).toBe('-SGD 5.00');
+    expect(fmtDollars(0, true)).toBe('SGD 0.00');
   });
 
   it('lists net, sources and the month-end projection', () => {
@@ -64,7 +64,7 @@ describe('pulse stats', () => {
       projectedMonthEnd: 60, previousMonth: null, daily: [],
     };
     const stats = pulseStats(pulse);
-    expect(stats.map((s) => s.value)).toEqual(['$24.00', '$20.00', '$9.00', '$0.00', '−$5.00', '$60.00']);
+    expect(stats.map((s) => s.value)).toEqual(['SGD 24.00', 'SGD 20.00', 'SGD 9.00', 'SGD 0.00', '-SGD 5.00', 'SGD 60.00']);
     expect(stats[5].sub).toBe('By 31 Oct 2026');
   });
 });

@@ -1,5 +1,5 @@
 import { TENANT } from '@/lib/tenant';
-import { statusLabel } from '@/lib/status/statusTone';
+import { statusLabelLegacy } from '@/lib/status/statusTone';
 
 /** Everything the printed exchange voucher shows — no internal record ids. */
 export interface VoucherData {
@@ -52,7 +52,7 @@ function caseTable(d: VoucherData): string {
     row('Model', d.vehicle.model),
     row('Type', d.vehicle.vehicleType),
     row('CCE', d.cce),
-    row('Urgency', statusLabel(d.urgency || d.severity)),
+    row('Urgency', statusLabelLegacy(d.urgency || d.severity)),
     row('Issue', d.summary, true),
     row('Location', d.location),
     row('Tow required', d.towRequired ? 'Yes' : 'No'),
@@ -60,7 +60,7 @@ function caseTable(d: VoucherData): string {
     row('Workshop', d.workshopName),
     row('Reported by', d.reportedBy),
     row('Reported at', `${fmtDay(d.reportedAt)} ${fmtClock(d.reportedAt)}`),
-    row('Claim type', d.claimType ? statusLabel(d.claimType) : null),
+    row('Claim type', d.claimType ? statusLabelLegacy(d.claimType) : null),
   ].join('');
 }
 
@@ -71,7 +71,7 @@ function customerSection(d: VoucherData): string {
 
 function replacementSection(r: VoucherData['replacement']): string {
   if (!r) return '';
-  return `<h2>Replacement vehicle</h2><table>${row('Replacement', r.vehicleNumber, true)}${row('Model', r.model)}${row('Status', statusLabel(r.status))}${row('Notes', r.notes)}</table>`;
+  return `<h2>Replacement vehicle</h2><table>${row('Replacement', r.vehicleNumber, true)}${row('Model', r.model)}${row('Status', statusLabelLegacy(r.status))}${row('Notes', r.notes)}</table>`;
 }
 
 /**

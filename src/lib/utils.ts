@@ -1,9 +1,9 @@
 import { fmtDate, fmtDateTime, fmtTime } from './format/date';
 import { fmtMoney } from './format/number';
 
-/** "$1,234.50" — the one money format (see `format/number.ts`). */
+/** "SGD 1,234.50" — dashboard money (see `format/number.ts`). */
 export function formatCurrency(amount: number | null | undefined): string {
-  return fmtMoney(amount, '-');
+  return fmtMoney(amount);
 }
 
 // Dates render through the one dashboard format (src/lib/format/date.ts):

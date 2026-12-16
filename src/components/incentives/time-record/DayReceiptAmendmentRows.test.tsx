@@ -25,7 +25,7 @@ describe('DayReceiptAmendmentRows', () => {
     expect(screen.getAllByText(/customer added a second car/).length).toBeGreaterThan(0);
     expect(screen.getByText(/remarks: customer waited/i)).toBeInTheDocument();
     expect(screen.getByText(/details: “3 sub jobs done”/)).toBeInTheDocument();
-    expect(screen.getByText(/\+1 detail · \$2\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/\+1 detail · SGD 2\.00/)).toBeInTheDocument();
     expect(screen.getByText(/· 14:37/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /approve delta/i }));
     expect(onDecide).toHaveBeenCalledWith(9, 'approve');

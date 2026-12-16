@@ -66,7 +66,7 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
     <tr className="text-xs">
       <td className={`${SUB} font-semibold text-ink`} colSpan={RECEIPT_COLUMNS - 2}>
         <span aria-hidden className="mr-1 text-[var(--status-warning-fg)]">↳</span>
-        <span className="tabular-nums">{`${sign}${delta.detailsDelta} ${plural(Math.abs(delta.detailsDelta), 'detail')} · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
+        <span className="tabular-nums">{`${sign}${delta.detailsDelta} ${plural(Math.abs(delta.detailsDelta), 'detail')} · ${fmtMoney(delta.amountDelta)}`}</span>
         <StatusBadge status={delta.approvalStatus} size="sm" className="ml-2" />
         <span className="ml-2 font-normal italic text-neutral-600">“{delta.reason}”</span>
       </td>

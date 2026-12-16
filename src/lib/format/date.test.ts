@@ -110,3 +110,25 @@ describe('fmtDateTimeRange', () => {
     expect(fmtDateTimeRange('2026-10-05', null)).toBe('5 Oct 2026');
   });
 });
+
+describe('sentinel dates', () => {
+  it.each([
+    '1900-01-01', '1900-01-01T00:00:00.000Z', '1899-12-31', '1900-12-31 12:00:00',
+    '1 Jan 1900', new Date('1900-01-01T00:00:00Z'), Date.parse('1899-12-31T12:34:00Z'),
+  ])('hides the whole label for %s', value => {
+    for (const format of [fmtDate, fmtDateTime, fmtTime, fmtMonth, fmtUpdated]) {
+      expect(format(value)).toBe('—');
+      expect(format(value, 'unknown')).toBe('unknown');
+      expect(format(value, '')).toBe('');
+    }
+    expect(fmtDateTimeRange(value, '1130–1200')).toBe('—');
+    expect(fmtDateTimeRange(value, null, 'unknown')).toBe('unknown');
+  });
+
+  it('checks year-month inputs and keeps the first valid year', () => {
+    expect(fmtMonth('1900-12')).toBe('—');
+    expect(fmtMonth('1899-01', 'unknown')).toBe('unknown');
+    expect(fmtMonth('1901-01')).toBe('January 1901');
+    expect(fmtDate('1901-01-01')).toBe('1 Jan 1901');
+  });
+});

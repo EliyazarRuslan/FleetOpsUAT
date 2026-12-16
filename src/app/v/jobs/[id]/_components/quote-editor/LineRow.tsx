@@ -1,6 +1,6 @@
 'use client';
 
-import { fmtMoney } from '@/lib/format/number';
+import { fmtMoneyLegacy } from '@/lib/format/number';
 import type { LineType } from '@/lib/vendorPortal/totals';
 import DescriptionCombobox from './DescriptionCombobox';
 import { lineAmount, type EditorLine, type LineErrors, type LineField } from './editorModel';
@@ -97,7 +97,7 @@ export default function LineRow({ line, index, count, errors, templates, onChang
         <p className="col-span-2 flex h-11 items-center justify-between rounded-md bg-muted-bg px-3 @5xl:order-6 @5xl:col-span-1 @5xl:justify-end">
           <span className="text-mobile-label uppercase tracking-label text-neutral-600 @5xl:sr-only">Line total</span>
           <output aria-label={`Line ${n} total`} className="font-mono text-mobile-body font-semibold tabular-nums text-charcoal">
-            {fmtMoney(lineAmount(line))}
+            {fmtMoneyLegacy(lineAmount(line))}
           </output>
         </p>
       </div>

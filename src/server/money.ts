@@ -2,9 +2,8 @@
  * Money helpers for Module F.
  *
  * All amounts are SGD decimal numbers (e.g. 12.34 means S$12.34), NOT cents.
- * This matches `formatCurrency` in `src/lib/utils.ts`, which formats a plain
- * decimal SGD number via `Intl.NumberFormat`. These are pure functions with no
- * side effects and no dependencies.
+ * Keep calculations independent of dashboard formatting. For legacy dollar
+ * display in documents use fmtMoneyLegacy from src/lib/format/number.ts.
  */
 
 /** Singapore GST rate (9%). */

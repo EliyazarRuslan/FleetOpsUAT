@@ -3,7 +3,7 @@ import { DAILY_WD_AMOUNT, SATURDAY_AMOUNT } from '@/lib/earningsLedger/rules';
 import { DETAIL_RATE, KPI_AMOUNT, KPI_JOB_TARGET } from '@/server/timesheet/autoIncentives';
 import type { StatStripItem } from '@/components/ui/stat/StatStrip';
 import { fmtDate } from '@/lib/format/date';
-import { fmtCount } from '@/lib/format/number';
+import { fmtCount, fmtMoney } from '@/lib/format/number';
 import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, IncentiveRow, LedgerLine, LedgerTargetKind, TimesheetDay } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -12,7 +12,7 @@ import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, In
  * ------------------------------------------------------------------ */
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
-export const fmtMoney = (n: number): string => n.toFixed(2);
+export { fmtMoney };
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -302,9 +302,9 @@ export function pulseDelta(monthToDate: number, previousMonth: number | null): P
   return { amount, pct, direction };
 }
 
-/** "$24.00" / "−$5.00" — a money figure for a KPI tile. */
+/** "SGD 24.00" / "-SGD 5.00" — a money figure for a KPI tile. */
 export function fmtDollars(n: number, negative = false): string {
-  return `${negative && n > 0 ? '−' : ''}$${fmtMoney(Math.abs(n))}`;
+  return fmtMoney(negative ? -Math.abs(n) : n);
 }
 
 /** True when `month` (YYYY-MM) ended before `today` (YYYY-MM-DD). */

@@ -1,3 +1,4 @@
+import { fmtMoney } from '@/lib/format/number';
 import { fmtDate } from '@/lib/format/date';
 import { statusTone } from '@/lib/status/statusTone';
 import { earlyJobPays, type EarlyJobState } from '@/lib/claims/earlyStart';
@@ -59,12 +60,7 @@ export function jobStatusTone(status: string | null | undefined): PillTone {
   return statusTone(status);
 }
 
-const MONEY = new Intl.NumberFormat('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/** "SGD 1,234.56" (negatives "-SGD 12.00"). */
-export function fmtSgd(amount: number): string {
-  return `${amount < 0 ? '-' : ''}SGD ${MONEY.format(Math.abs(amount))}`;
-}
+export { fmtMoney as fmtSgd };
 
 /** Early job result → pill tone: paid states green, a held $ amber, the rest muted. */
 export function earlyResultTone(state: EarlyJobState): PillTone {
@@ -76,5 +72,5 @@ export function earlyResultTone(state: EarlyJobState): PillTone {
 /** Header total of the Early jobs card: "2 earned · SGD 50.00". */
 export function earlyEarnedSummary(states: readonly EarlyJobState[], amount: number): string {
   const earned = states.filter(earlyJobPays).length;
-  return `${earned} earned · ${fmtSgd(earned * amount)}`;
+  return `${earned} earned · ${fmtMoney(earned * amount)}`;
 }

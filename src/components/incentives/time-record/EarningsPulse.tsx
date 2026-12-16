@@ -69,7 +69,7 @@ function DeltaBadge({ delta }: { delta: PulseDelta | null }) {
   return (
     <p className={`text-xs font-semibold tabular-nums ${tone}`}>
       <span aria-hidden className="mr-1 text-xs">{glyph}</span>
-      {delta.amount >= 0 ? '+' : '−'}{fmtMoney(Math.abs(delta.amount))}
+      {delta.amount >= 0 ? '+' : ''}{fmtMoney(delta.amount)}
       {delta.pct != null && <span className="ml-1 font-normal opacity-80">({delta.pct >= 0 ? '+' : ''}{delta.pct}%)</span>}
       <span className="ml-1 font-normal text-neutral-500">vs last month</span>
     </p>

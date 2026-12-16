@@ -85,7 +85,7 @@ export function DayRemarksCell({ d, remarks }: { d: TimesheetDay; remarks: strin
           className="ml-1 rounded bg-[var(--status-danger-bg)] px-1 py-px text-xs font-bold text-[var(--status-danger-fg)] tabular-nums"
           title={d.deductionRemarks ?? 'Deductions this day — open the day for the receipt'}
         >
-          −${fmtMoney(deducted)}
+          {fmtMoney(-deducted)}
         </span>
       )}
     </td>

@@ -142,7 +142,7 @@ describe('receipt line helpers', () => {
   it('validateDeduction rejects empty / zero / over-remaining / missing reason', () => {
     expect(validateDeduction('', 'reason', 10)).toMatch(/above 0/);
     expect(validateDeduction('0', 'reason', 10)).toMatch(/above 0/);
-    expect(validateDeduction('10.01', 'reason', 10)).toMatch(/Only 10.00/);
+    expect(validateDeduction('10.01', 'reason', 10)).toMatch(/Only SGD 10\.00/);
     expect(validateDeduction('5', 'ok', 10)).toMatch(/reason/);
     expect(validateDeduction('5', 'job disputed', 10)).toBeNull();
   });

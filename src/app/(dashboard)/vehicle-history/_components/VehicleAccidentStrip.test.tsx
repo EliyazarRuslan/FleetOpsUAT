@@ -14,7 +14,7 @@ describe('VehicleAccidentStrip', () => {
     const band = screen.getByRole('region', { name: 'Accidents' });
     expect(band.textContent).toContain('1 of 3');
     expect(band.textContent).toContain('41 days');
-    expect(band.textContent).toContain('$1,234.50');
+    expect(band.textContent).toContain('SGD 1,234.50');
     expect(band.textContent).toContain('Major');
     expect(band.textContent).toContain('+ 2 register cases from before incident numbers');
   });
