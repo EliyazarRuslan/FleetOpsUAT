@@ -13,15 +13,16 @@ import { assertFirstPaint, runShot, type Shot } from './browser';
 const widths = ['320', '375', '568x320', '768', '1024', '1280', '1440', '1920'];
 const defaultWidths = widths.filter(value => !value.includes('x') && value !== '1280');
 const modes = ['light', 'dark'] as const;
-type Filters = { screen?: string; theme?: string; 'legacy-palette'?: string; width?: string; mode?: string; 'report-only'?: boolean; delayMe?: number };
+type Filters = { keyboard?: boolean; screen?: string; theme?: string; 'legacy-palette'?: string; width?: string; mode?: string; 'report-only'?: boolean; delayMe?: number };
 
 export function parseFilters(args: string[], drive: boolean): Filters {
   const { values } = parseArgs({ args, options: {
     screen: { type: 'string' }, theme: { type: 'string' }, width: { type: 'string' },
     'legacy-palette': { type: 'string' }, mode: { type: 'string' }, 'report-only': { type: 'boolean' },
-    'delay-me': { type: 'string' },
+    'delay-me': { type: 'string' }, keyboard: { type: 'boolean' },
   } });
   const { 'delay-me': delay, ...filters } = values;
+  if (filters.keyboard && !drive) throw Error('--keyboard requires drive');
   if (delay === undefined) return filters;
   if (!drive || !/^\d+$/.test(delay) || Number(delay) + 30_000 > 2_147_483_647) {
     throw Error('--delay-me requires drive and a non-negative integer delay in milliseconds');
@@ -77,7 +78,7 @@ export async function matrix(filters: Filters, drive: boolean) {
       for (const mode of pick(modes, filters.mode ?? (drive ? 'dark' : undefined))) {
         for (const { width, height } of viewports) {
           const size = defaultWidths.includes(String(width)) ? width : width + 'x' + height;
-          shots.push({ scene, legacyPalette, delayMe: filters.delayMe, theme: { theme, mode }, width, height, file: [name, theme, mode, size].join('--') });
+          shots.push({ scene, legacyPalette, keyboard: filters.keyboard, delayMe: filters.delayMe, theme: { theme, mode }, width, height, file: [name, theme, mode, size].join('--') });
         }
       }
     }

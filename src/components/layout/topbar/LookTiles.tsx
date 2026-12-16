@@ -1,51 +1,53 @@
 'use client';
 
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { THEME_PREVIEWS } from '@/lib/theme/previews.generated';
 import { THEMES, type ThemeId } from '@/lib/theme/recipes';
+import type { ResolvedMode } from '@/lib/theme/theme';
+import { MiniPage } from './MiniPage';
+import { usePickerRadios, type PickerChange } from './usePickerRadios';
 
-const MOVES: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 };
+interface LookTilesProps {
+  value: ThemeId;
+  mode: ResolvedMode;
+  touchFirst: boolean;
+  onChange: PickerChange<ThemeId>;
+}
 
-/** Look list with roving tabindex; Enter/Space select via native button click. */
-export function LookTiles({ value, onChange }: { value: ThemeId; onChange: (id: ThemeId) => void }) {
-  const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const selected = Math.max(0, THEMES.findIndex((p) => p.id === value));
-  const [focusIndex, setFocusIndex] = useState(selected);
-  const [prevSelected, setPrevSelected] = useState(selected);
-  if (prevSelected !== selected) {
-    setPrevSelected(selected);
-    setFocusIndex(selected);
-  }
+export function LookTiles({ value, mode, touchFirst, onChange }: LookTilesProps) {
+  const available = THEMES.filter(theme => !touchFirst || !theme.desktopOnly);
+  const standard = available.filter(theme => !theme.special);
+  const special = available.filter(theme => theme.special);
+  const radio = usePickerRadios([...standard, ...special], value, onChange);
 
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const delta = MOVES[event.key];
-    if (delta === undefined) return;
-    event.preventDefault();
-    const next = (index + delta + THEMES.length) % THEMES.length;
-    setFocusIndex(next);
-    refs.current[next]?.focus();
+  function grid(looks: typeof THEMES) {
+    return (
+      <div className="grid grid-cols-4 gap-3">
+        {looks.map(({ id, label, summary }) => (
+          <label key={id} className="relative min-w-0" title={summary}>
+            <input {...radio(id)} />
+            <span className="tp-tile">
+              <MiniPage preview={THEME_PREVIEWS[id][mode]} />
+              <span>{label}</span>
+              <svg className="tp-check" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                <path d="m4 8 3 3 5-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </label>
+        ))}
+      </div>
+    );
   }
 
   return (
-    <div role="radiogroup" aria-label="Look" className="grid gap-1">
-      {THEMES.map(({ id, label }, index) => {
-        const checked = id === value;
-        return (
-          <button
-            key={id}
-            ref={(el) => { refs.current[index] = el; }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            tabIndex={index === focusIndex ? 0 : -1}
-            onClick={() => onChange(id)}
-            onFocus={() => setFocusIndex(index)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-            className="dashboard-touch rounded-sm px-3 py-2 text-left text-xs hover:bg-muted-bg aria-checked:bg-primary-50 aria-checked:font-semibold"
-          >
-            {label}
-          </button>
-        );
-      })}
+    <div role="radiogroup" aria-label="Theme">
+      <p className="mb-3 text-sm font-semibold">Theme</p>
+      {grid(standard)}
+      {special.length > 0 && (
+        <>
+          <p aria-hidden="true" className="mb-3 mt-4 border-t border-warm-border pt-3 text-sm font-semibold">Special</p>
+          {grid(special)}
+        </>
+      )}
     </div>
   );
 }

@@ -51,6 +51,13 @@ describe('dashboard matrix', () => {
     expect(shot.theme).toEqual({ theme: 'vault', mode: 'dark' });
     await expect(matrix({ theme: 'paper-gold' }, false)).rejects.toThrow('Unknown');
   });
+  it('opts into keyboard cycling for drive only and leaves pointer drives intact', async () => {
+    const args = ['--theme', 'plum', '--mode', 'dark'];
+    const [keyboard] = await matrix(parseFilters([...args, '--keyboard'], true), true);
+    expect(keyboard.keyboard).toBe(true);
+    expect((await matrix(parseFilters(args, true), true))[0].keyboard).toBeFalsy();
+    expect(() => parseFilters(['--keyboard'], false)).toThrow(/keyboard/);
+  });
   it('can seed a legacy row while expecting its mapped look without a picker drive', async () => {
     const filters = { screen: 'command-center', width: '1440', 'legacy-palette': 'ruby-wine', mode: 'dark' };
     const shots = await matrix(filters, false);

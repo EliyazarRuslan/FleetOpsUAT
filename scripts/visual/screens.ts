@@ -10,7 +10,7 @@ export const names = [...sidebar.map(href => href.slice(1)), 'picker', 'job-form
 
 export async function openPicker(page: Page) {
   await page.getByRole('button', { name: /^Theme:/ }).click();
-  await page.getByRole('dialog', { name: 'Theme' }).waitFor();
+  await page.getByRole('dialog', { name: 'Appearance and theme', exact: true }).waitFor();
 }
 
 async function openAssistant(page: Page) {

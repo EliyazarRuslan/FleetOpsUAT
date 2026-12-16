@@ -14,7 +14,7 @@ import type { current } from './service';
 import { bootPosition, readThemeFrames, startThemeFrames, summarizeFrames, themeFramesDone } from './themeFrames';
 
 type Service = Awaited<ReturnType<typeof current>>;
-export type Shot = { scene: Scene; theme: ThemePref; legacyPalette?: string; delayMe?: number; width: number; height: number; file: string };
+export type Shot = { keyboard?: boolean; scene: Scene; theme: ThemePref; legacyPalette?: string; delayMe?: number; width: number; height: number; file: string };
 
 async function fixture(page: Page, service: Service, scene: Scene, initial: ThemePref | { palette: string; mode: ThemePref['mode'] }) {
   const errors: string[] = [], writes: ThemePref[] = [], reads: ThemePref[] = [];
@@ -230,21 +230,43 @@ export function assertFirstPaint(theme: ThemePref, evidence: EarlyEvidence) {
   assert.deepEqual({ theme: id, mode, chrome }, { theme: theme.theme, mode: theme.mode, chrome: themeChrome(theme.theme, theme.mode) });
 }
 
+const lookOrder = [...THEMES.filter(t => !t.special), ...THEMES.filter(t => t.special)];
+
 async function drivePicker(
-  page: Page, { scene, theme, delayMe }: Shot, initial: ThemePref, log: Awaited<ReturnType<typeof fixture>>, snap: Snap,
+  page: Page, { scene, theme, delayMe, keyboard }: Shot, initial: ThemePref, log: Awaited<ReturnType<typeof fixture>>, snap: Snap,
 ) {
   const before = await settle(page, scene, initial);
-  await openPicker(page);
-  await snap('before');
-  for (const name of [THEMES.find(({ id }) => id === theme.theme)!.label, theme.mode === 'dark' ? 'Dark' : 'Light']) {
-    const radio = page.getByRole('radio', { name, exact: true });
-    await Promise.all([
-      page.waitForResponse(r => r.url().endsWith('/api/user-preferences') && r.request().method() === 'PUT' && r.ok()),
-      radio.click(),
-    ]);
-    assert.equal(await radio.getAttribute('aria-checked'), 'true');
+  const waitForSave = () => page.waitForResponse(r =>
+    r.url().endsWith('/api/user-preferences') && r.request().method() === 'PUT' && r.ok());
+  if (keyboard) {
+    const trigger = page.getByRole('button', { name: /^Theme:/ });
+    await trigger.press('ArrowDown');
+    const panel = page.getByRole('dialog', { name: 'Appearance and theme' });
+    await panel.waitFor();
+    assert.equal(await panel.locator('input:checked:focus').inputValue(), initial.mode);
+    await snap('before');
+    await page.keyboard.press(theme.mode === 'dark' ? 'ArrowRight' : 'ArrowLeft');
+    await page.keyboard.press('Tab');
+    const start = lookOrder.findIndex(t => t.id === initial.theme);
+    for (let i = 0; i < lookOrder.length; i++) {
+      if (i > 0) await page.keyboard.press('ArrowRight');
+      assert.equal(await panel.locator('input:checked:focus').inputValue(), lookOrder[(start + i) % lookOrder.length].id);
+    }
+    assert.deepEqual(log.writes, []);
+    await Promise.all([waitForSave(), page.keyboard.press('Escape')]);
+    await panel.waitFor({ state: 'hidden' });
+    assert(await trigger.evaluate(el => el === document.activeElement));
+    assert.deepEqual(log.writes, [theme]);
+  } else {
+    await openPicker(page);
+    await snap('before');
+    for (const name of [THEMES.find(({ id }) => id === theme.theme)!.label, theme.mode === 'dark' ? 'Dark' : 'Light']) {
+      const radio = page.getByRole('radio', { name, exact: true });
+      await Promise.all([waitForSave(), radio.click()]);
+      assert(await radio.isChecked());
+    }
+    assert.deepEqual(log.writes, [{ ...initial, theme: theme.theme }, theme]);
   }
-  assert.deepEqual(log.writes, [{ ...initial, theme: theme.theme }, theme]);
   const selected = await painted(page, theme);
   assert.notEqual(selected.primary, before.colors.primary);
   assert.notEqual(selected.surface, before.colors.surface);
@@ -288,8 +310,12 @@ export async function configureVisualClock(context: BrowserContext, delayed: boo
 
 export async function runShot(browser: Browser, service: Service, shot: Shot, dir: string, drive: boolean) {
   const { scene, theme, width, height, file } = shot;
+  // Start just after the target so a single pass ends on the requested look.
+  const start = shot.keyboard
+    ? lookOrder[(lookOrder.findIndex(t => t.id === theme.theme) + 1) % lookOrder.length].id
+    : THEME_IDS.find(id => id !== theme.theme)!;
   const initial: ThemePref = drive
-    ? { theme: THEME_IDS.find(id => id !== theme.theme)!, mode: theme.mode === 'dark' ? 'light' : 'dark' }
+    ? { theme: start, mode: theme.mode === 'dark' ? 'light' : 'dark' }
     : theme;
   const { reducedMotion, probeAnimations } = motionSettings();
   const context = await browser.newContext({
