@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { buildThemeCss } from '../../src/lib/theme/build';
 import { CHARCOAL_LIGHT } from '../../src/lib/theme/pinned';
 import { DS_TOKENS } from '../../src/lib/theme/tokens';
+import charcoal from './fixtures/tokens-d40d46c4.json';
+import { darkCss, resolveToken } from './resolve-token';
 import { listSourceFiles } from './source-files';
 
 const globals = readFileSync('src/app/globals.css', 'utf8');
@@ -54,9 +56,39 @@ describe('generated theme CSS', () => {
 });
 
 import fixture from './fixtures/tokens-925428aa.json';
-import { resolveToken } from './resolve-token';
+
+// Frozen from d40d46c4 with git show. The fixture stores changed dark values once.
+function charcoalDefaults(mode: 'light' | 'dark') {
+  const values = new Map(defaults);
+  const sheet = postcss.parse([generated, darkCss, globals].join('\n'));
+  function apply(selector: string) {
+    sheet.walkRules(selector, (rule) => {
+      for (const node of rule.nodes) {
+        if (node.type === 'decl' && node.prop.startsWith('--')) values.set(node.prop, node.value);
+      }
+    });
+  }
+  apply(':root');
+  if (mode === 'dark') apply(':root[data-mode="dark"]');
+
+  // Substitute after all overrides so references inside colour mixes see the right mode.
+  function expand(value: string, path: string[]): string {
+    return value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (ref, name: string) => {
+      if (path.includes(name)) throw new Error(`Token cycle: ${[...path, name].join(' -> ')}`);
+      const target = values.get(name);
+      return target === undefined ? ref : expand(target, [...path, name]);
+    });
+  }
+  return Object.fromEntries([...values]
+    .filter(([name]) => !name.startsWith('--ds-'))
+    .map(([name, value]) => [name, expand(value, [name])]));
+}
 
 describe('alias layer', () => {
+  it.each(['light', 'dark'] as const)('matches the d40d46c4 charcoal defaults in %s mode', (mode) => {
+    const expected = mode === 'light' ? charcoal.light : { ...charcoal.light, ...charcoal.darkOverrides };
+    expect(charcoalDefaults(mode)).toEqual(expected);
+  });
   it('every token that existed at 925428aa resolves to the value it had', () => {
     for (const [name, value] of Object.entries(fixture as Record<string, string>)) {
       if (value.includes('var(')) continue; // an alias then, still an alias now; its target is checked on its own row

@@ -25,36 +25,38 @@ const linearSrgbToOklab = (r: number, g: number, b: number): readonly [number, n
   ];
 };
 
-const inGamut = (rgb: readonly number[]) => rgb.every((c) => c >= -1e-7 && c <= 1 + 1e-7);
+// Matrix round-off peaks at 1.3033379509e-7 on the blue channel of #FFFF00.
+const GAMUT_EPSILON = 1.303338e-7;
+const inGamut = (rgb: readonly number[]) => rgb.every((c) => c >= -GAMUT_EPSILON && c <= 1 + GAMUT_EPSILON);
 
-/** OKLCH (L 0..1, C 0..0.4, h degrees) to an in-gamut 8-bit sRGB triple. */
+/**
+ * OKLCH (L 0..1, C 0..0.4, h degrees) to an in-gamut 8-bit sRGB triple.
+ * Near black, rounding can shift the hue by more than 12° after gamut mapping.
+ * If rounding one channel the other way cannot preserve it, keep reducing
+ * chroma at the same lightness. At C <= 0.01 the result is effectively neutral.
+ */
 export function oklch(l: number, c: number, h: number): Rgb {
   const rad = (h * Math.PI) / 180;
-  let chroma = c;
-  let linear = oklabToLinearSrgb(l, chroma * Math.cos(rad), chroma * Math.sin(rad));
-  while (!inGamut(linear) && chroma > 0) {
-    chroma = Math.max(0, chroma - 0.002);
-    linear = oklabToLinearSrgb(l, chroma * Math.cos(rad), chroma * Math.sin(rad));
-  }
-  const channels = linear.map((v) => Math.min(1, Math.max(0, fromLinear(v))) * 255);
-  const rgb: Rgb = [Math.round(channels[0]), Math.round(channels[1]), Math.round(channels[2])];
-  if (chroma === c) return rgb;
-
-  // Near black, rounding one channel can shift the hue even after gamut mapping.
-  // Try the opposite rounding of one channel, keeping the result chromatic.
   const hueError = (degrees: number) => {
     const delta = Math.abs((degrees - h) % 360);
     return Math.min(delta, 360 - delta);
   };
-  const rounded = toOklch(rgb);
-  if (rounded.c <= 0.01 || hueError(rounded.h) <= 12) return rgb;
-  for (let i = 0; i < 3; i += 1) {
-    const alternate: [number, number, number] = [...rgb];
-    alternate[i] += Math.sign(channels[i] - rgb[i]);
-    const candidate = toOklch(alternate);
-    if (candidate.c > 0.01 && hueError(candidate.h) <= 12) return alternate;
+  for (let chroma = c; ; chroma = Math.max(0, chroma - 0.002)) {
+    const linear = oklabToLinearSrgb(l, chroma * Math.cos(rad), chroma * Math.sin(rad));
+    if (chroma > 0 && !inGamut(linear)) continue;
+    const channels = linear.map((v) => Math.min(1, Math.max(0, fromLinear(v))) * 255);
+    const rgb: Rgb = [Math.round(channels[0]), Math.round(channels[1]), Math.round(channels[2])];
+    if (!(chroma > 0 && chroma < c)) return rgb;
+
+    const rounded = toOklch(rgb);
+    if (rounded.c <= 0.01 || hueError(rounded.h) <= 12) return rgb;
+    for (let i = 0; i < 3; i += 1) {
+      const alternate: [number, number, number] = [...rgb];
+      alternate[i] += Math.sign(channels[i] - rgb[i]);
+      const candidate = toOklch(alternate);
+      if (candidate.c > 0.01 && hueError(candidate.h) <= 12) return alternate;
+    }
   }
-  return rgb;
 }
 
 /** sRGB triple to OKLCH. */
@@ -95,9 +97,8 @@ export function parseHex(value: string): Rgb {
 const MIN_LIGHTNESS = 0.05;
 const MAX_LIGHTNESS = 0.99;
 
-// Rounding to 8-bit channels can push the resulting colour past a bound.
-// Move just inside the bound until the rounded colour also respects it.
-function boundedColor(l: number, c: number, h: number): Rgb {
+/** @internal Move just inside the lightness bounds until the rounded colour respects them. */
+export function boundedColor(l: number, c: number, h: number): Rgb {
   let target = l;
   let rgb = oklch(target, c, h);
   let actual = toOklch(rgb).l;

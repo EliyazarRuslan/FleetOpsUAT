@@ -158,8 +158,6 @@
   /* GBCR aliases — legacy `gb-*` names retained so existing class refs
      don't break while components migrate to canonical tokens above. */
   --color-gb-gold: #F5A623; /* Warning buttons always use amber. */
-  --color-gb-gold-deep: var(--ds-accent-hover);
-  --color-gb-gold-soft: var(--ds-accent-wash);
   --color-gb-ink: var(--ds-text-primary);
   --color-gb-ink-heading: var(--ds-text-primary);
   --color-gb-ink-soft: var(--ds-text-tertiary);

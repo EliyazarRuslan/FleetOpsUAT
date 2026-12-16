@@ -89,8 +89,6 @@
   "--tracking-section": "0.12em",
   "--tracking-eyebrow": "0.25em",
   "--color-gb-gold": "#F5A623",
-  "--color-gb-gold-deep": "#D48E1A",
-  "--color-gb-gold-soft": "#FAF7F4",
   "--color-gb-ink": "#1C1C1E",
   "--color-gb-ink-heading": "#1C1C1E",
   "--color-gb-ink-soft": "#404E63",
