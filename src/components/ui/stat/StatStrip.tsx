@@ -19,9 +19,12 @@ interface StatStripProps {
  * a strip of zeros is noise, not information.
  */
 export default function StatStrip({ items, loading = false, hideWhenAllZero = true, className }: StatStripProps) {
-  if (!loading && hideWhenAllZero && items.every((item) => isZeroValue(item.value))) return null;
+  const busy = loading || items.some(item => item.loading);
+  if (!busy && hideWhenAllZero && items.every(({ money, value = '—' }) =>
+    money === undefined ? isZeroValue(value) : money === 0
+  )) return null;
   return (
-    <div className={cn('signature-stats grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3', className)}>
+    <div aria-busy={busy || undefined} className={cn('signature-stats grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3', className)}>
       {items.map(({ key, ...card }) => (
         <StatCard key={key ?? card.label} {...card} loading={loading || card.loading} />
       ))}

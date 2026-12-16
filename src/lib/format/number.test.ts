@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtCount, fmtInt, fmtMoney, plural } from './number';
+import { fmtCount, fmtInt, fmtMoney, fmtMoneyCompact, plural } from './number';
 
 describe('plural', () => {
   it('uses the singular for exactly one', () => {
@@ -48,5 +48,29 @@ describe('fmtMoney', () => {
     expect(fmtMoney(null)).toBe('—');
     expect(fmtMoney(undefined, '-')).toBe('-');
     expect(fmtMoney('n/a')).toBe('—');
+  });
+});
+
+describe('fmtMoneyCompact', () => {
+  it('shows exact SGD below 100,000 and scales larger amounts', () => {
+    expect(fmtMoneyCompact(99999.5)).toBe('SGD 99,999.50');
+    expect(fmtMoneyCompact(123456)).toBe('SGD 123.5k');
+    expect(fmtMoneyCompact(2450000)).toBe('SGD 2.45M');
+    expect(fmtMoneyCompact(1.2e9)).toBe('SGD 1.20B');
+    expect(fmtMoneyCompact(-2450000)).toBe('-SGD 2.45M');
+    expect(fmtMoneyCompact(null)).toBe('—');
+  });
+
+  it('keeps signs, precision at each threshold and grouping beyond billions', () => {
+    expect(fmtMoneyCompact('-1234.56')).toBe('-SGD 1,234.56');
+    expect(fmtMoneyCompact(-0.001)).toBe('SGD 0.00');
+    expect(fmtMoneyCompact('-100000')).toBe('-SGD 100.0k');
+    expect(fmtMoneyCompact(1e6)).toBe('SGD 1.00M');
+    expect(fmtMoneyCompact(1e9)).toBe('SGD 1.00B');
+    expect(fmtMoneyCompact(1.234e12)).toBe('SGD 1,234.00B');
+  });
+
+  it.each([undefined, '', '  ', 'abc', 'Infinity', NaN, Infinity])('falls back for %s', value => {
+    expect(fmtMoneyCompact(value, 'unknown')).toBe('unknown');
   });
 });

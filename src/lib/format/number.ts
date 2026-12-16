@@ -44,3 +44,25 @@ export function fmtMoney(value: NumberInput, fallback = '—'): string {
   if (n === null) return fallback;
   return `${n < 0 ? '-' : ''}$${MONEY.format(Math.abs(n))}`;
 }
+
+const THOUSANDS = new Intl.NumberFormat('en-SG', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Exact dashboard SGD amount, including for compact values' accessible names. */
+export function fmtMoneyExact(value: NumberInput, fallback = '—'): string {
+  const n = toNumber(value);
+  if (n === null) return fallback;
+  const amount = MONEY.format(Math.abs(n));
+  return `${n < 0 && /[1-9]/.test(amount) ? '-' : ''}SGD ${amount}`;
+}
+
+/** KPI amounts stay exact below 100,000. Billions are the largest display unit. */
+export function fmtMoneyCompact(value: NumberInput, fallback = '—'): string {
+  const n = toNumber(value);
+  if (n === null) return fallback;
+  const amount = Math.abs(n);
+  if (amount < 100_000) return fmtMoneyExact(n);
+  const prefix = n < 0 ? '-SGD ' : 'SGD ';
+  if (amount >= 1e9) return `${prefix}${MONEY.format(amount / 1e9)}B`;
+  if (amount >= 1e6) return `${prefix}${MONEY.format(amount / 1e6)}M`;
+  return `${prefix}${THOUSANDS.format(amount / 1e3)}k`;
+}
