@@ -61,16 +61,18 @@ it('wraps native read-only and disabled dashboard text fields in FieldShell', ()
         const line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
         const location = file + ':' + line;
         const parent = ts.findAncestor(ts.isJsxOpeningElement(node) ? node.parent.parent : node.parent, ts.isJsxElement);
-        if (candidates.has(location) && parent?.openingElement.tagName.getText() !== 'FieldShell') {
-          missing.push(location);
-        }
+        // A shell without `locked` draws nothing, so the wiring is part of the rule.
+        const shell = parent?.openingElement;
+        const wired = shell?.tagName.getText() === 'FieldShell'
+          && shell.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'locked');
+        if (candidates.has(location) && !wired) missing.push(location);
       }
       ts.forEachChild(node, visit);
     }
     visit(tree);
   }
   expect(missing).toEqual([]);
-});
+}, 30_000); // parses every dashboard TSX file with a field; slow when the whole suite runs
 
 describe('focus ring (kit)', () => {
   it('no accent ring and no white ring offset', () => {
