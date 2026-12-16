@@ -51,7 +51,7 @@ describe('DamageRatesSection', () => {
     expect(screen.getByRole('heading', { name: 'Cleaning' })).toBeInTheDocument();
     expect(screen.getByText(/Prices are before GST; settlements add GST at 9%/)).toBeInTheDocument();
     // D2: the "price needed" manager threshold is shown read-only beside GST.
-    expect(screen.getByText(/Pricing a .Price needed. line above S\$300 needs a manager/)).toBeInTheDocument();
+    expect(screen.getByText(/Pricing a .Price needed. line above SGD 300 needs a manager/)).toBeInTheDocument();
     const cleaning = screen.getByRole('textbox', { name: 'Rate for Cleaning' }).closest('tr')!;
     expect(within(cleaning).getByText('Price needed')).toBeInTheDocument();
     const scratch = screen.getByRole('textbox', { name: 'Rate for Scratch repair' }).closest('tr')!;

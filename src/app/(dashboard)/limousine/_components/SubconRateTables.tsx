@@ -143,7 +143,7 @@ export function SubconChauffeurTable({ chauffeur, editing, onChange }: {
               {CHAUFFEUR_RATE_FIELDS.map((f) => (
                 <td key={f.key} className={`${RATE_TD} text-center`}>
                   {editing
-                    ? <RateInput id={`lj-subcon-chauffeur-${f.key}`} label={`Chauffeur ${f.label} (S$ per hour)`} field={MONEY} value={chauffeur[f.key]} onChange={(v) => onChange(f.key, v)} />
+                    ? <RateInput id={`lj-subcon-chauffeur-${f.key}`} label={`Chauffeur ${f.label} (SGD per hour)`} field={MONEY} value={chauffeur[f.key]} onChange={(v) => onChange(f.key, v)} />
                     : <span className={chauffeur[f.key] ? 'font-medium text-ink' : 'text-decor'}>{chauffeurText(chauffeur[f.key])}</span>}
                 </td>
               ))}

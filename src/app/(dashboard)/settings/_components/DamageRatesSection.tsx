@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoneyShort } from '@/lib/format/number';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { toast } from '@/components/ui/Toast';
@@ -17,8 +18,6 @@ interface RateCard {
   /** Pricing a "price needed" line above this needs a manager (read-only here; set in SQL). */
   priceNeededManagerThreshold: number;
 }
-
-const sgd = (n: number): string => `S$${n.toLocaleString('en-SG', { maximumFractionDigits: 2 })}`;
 
 interface RatePatch {
   rate: number | null;
@@ -63,7 +62,7 @@ function DamageRatesPane() {
   });
 
   const gst = query.data ? formatGstPercent(query.data.gstRate) : '…';
-  const threshold = query.data ? sgd(query.data.priceNeededManagerThreshold) : '…';
+  const threshold = query.data ? fmtMoneyShort(query.data.priceNeededManagerThreshold) : '…';
 
   return (
     <SettingsSection

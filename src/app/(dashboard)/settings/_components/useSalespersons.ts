@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDate } from '@/lib/format/date';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 
@@ -40,7 +41,7 @@ export function useSalespersons() {
 export function formatSalespersonDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+  return fmtDate(d, '—');
 }
 
 interface SalespersonMutationCallbacks {

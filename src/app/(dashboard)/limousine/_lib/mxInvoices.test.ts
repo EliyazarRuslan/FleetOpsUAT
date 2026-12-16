@@ -71,8 +71,8 @@ describe('panelStateOf', () => {
 
 describe('formatMoney / formatSentAt', () => {
   it('formats SGD amounts, a discount, and a missing value', () => {
-    expect(formatMoney('1487.5')).toBe('S$1,487.50');
-    expect(formatMoney('-50.00')).toBe('-S$50.00');
+    expect(formatMoney('1487.5')).toBe('SGD 1,487.50');
+    expect(formatMoney('-50.00')).toBe('-SGD 50.00');
     expect(formatMoney(null)).toBe('—');
     expect(formatMoney('abc')).toBe('—');
   });

@@ -53,19 +53,19 @@ describe('Chauffeur jobs — In-House / Farm-Out', () => {
     wrap(<ChauffeurJobsTab view="edit" editing={JOB} editingAccount={{ id: 'a1' } as never} onDone={() => undefined} />);
     // Wed 2 Dec, 0900–1700: 8 hrs at the 0700 – 2259 rate — Goldbell S$50/hr = S$400.
     const table = (await screen.findByRole('heading', { name: 'Compare subcons' })).closest('section')!.querySelector('table')!;
-    await within(table).findByText('S$280.00');
+    await within(table).findByText('SGD 280.00');
     const rows = within(table).getAllByRole('row').slice(1).map((r) => r.textContent);
     expect(rows[0]).toContain('Top Limo');
-    expect(rows[0]).toContain('S$120.00');
+    expect(rows[0]).toContain('SGD 120.00');
     expect(rows[0]).toContain('30.0%');
     expect(rows[1]).toContain('Redline Coaches');
-    expect(rows[1]).toContain('S$80.00');
+    expect(rows[1]).toContain('SGD 80.00');
     expect(within(table).getByRole('button', { name: 'Top Limo selected' })).toBeTruthy();
 
     fireEvent.click(within(table).getByRole('button', { name: 'Select Redline Coaches' }));
     expect((screen.getByRole('combobox', { name: 'Sub-Con' }) as HTMLInputElement).value).toBe('Redline Coaches');
     const costs = screen.getByRole('heading', { name: 'Costs' }).closest('section')!;
-    expect(costs.textContent).toContain('S$320.00');
+    expect(costs.textContent).toContain('SGD 320.00');
   });
 
   it('lists a Farm-Out job as Farm-Out Assigned', async () => {

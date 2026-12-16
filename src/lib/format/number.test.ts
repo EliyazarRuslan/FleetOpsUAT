@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtCount, fmtInt, fmtMoney, fmtMoneyCompact, fmtMoneyExact, fmtMoneyLegacy, plural } from './number';
+import { fmtCount, fmtInt, fmtMoney, fmtMoneyCompact, fmtMoneyExact, fmtMoneyShort, fmtMoneyAxis, fmtMoneyLegacy, plural } from './number';
 
 describe('plural', () => {
   it('uses the singular for exactly one', () => {
@@ -100,5 +100,21 @@ describe('fmtMoneyCompact', () => {
 
   it.each([undefined, '', '  ', 'abc', 'Infinity', NaN, Infinity])('falls back for %s', value => {
     expect(fmtMoneyCompact(value, 'unknown')).toBe('unknown');
+  });
+});
+
+describe('short dashboard money labels', () => {
+  it('omits cents only on whole amounts', () => {
+    expect(fmtMoneyShort(0)).toBe('SGD 0');
+    expect(fmtMoneyShort(-1234)).toBe('-SGD 1,234');
+    expect(fmtMoneyShort('1234.50')).toBe('SGD 1,234.50');
+    expect(fmtMoneyShort(null)).toBe('—');
+  });
+
+  it('keeps chart ticks in whole dollars or thousands at the existing precision', () => {
+    expect(fmtMoneyAxis(12.6)).toBe('SGD 13');
+    expect(fmtMoneyAxis(1000)).toBe('SGD 1.0k');
+    expect(fmtMoneyAxis(-1250)).toBe('-SGD 1.3k');
+    expect(fmtMoneyAxis(10500)).toBe('SGD 11k');
   });
 });

@@ -7,6 +7,7 @@ export function withUnit(label: string, unit: string | undefined): string {
 
 /** Singapore wall time as a `datetime-local` value: 'yyyy-MM-ddTHH:mm'. */
 export function nowSgDateTimeInput(now: Date = new Date()): string {
+  // polish-allow:date Machine value for a datetime-local input.
   const time = now.toLocaleTimeString('en-GB', {
     timeZone: SG_TIME_ZONE,
     hour: '2-digit',

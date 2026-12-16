@@ -6,8 +6,8 @@
  *   fmtInt(1234567)               1,234,567
  *   fmtMoney(1234.5)              SGD 1,234.50
  *
- * Amounts are DECIMAL(12,2) SGD (never cents), so money always shows two
- * decimals. Times are 24h — use `fmtTime` from `./date`.
+ * Amounts are DECIMAL(12,2) SGD (never cents), so money shows two
+ * decimals by default. Times are 24h — use `fmtTime` from `./date`.
  */
 
 const INT = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 0 });
@@ -56,6 +56,20 @@ export function fmtMoney(value: NumberInput, fallback = '—'): string {
 }
 
 export { fmtMoney as fmtMoneyExact };
+
+/** Rate cells, approval meters and rule text omit cents on whole amounts. */
+export function fmtMoneyShort(value: NumberInput): string {
+  const n = toNumber(value);
+  if (n === null || !Number.isInteger(n)) return fmtMoney(n);
+  return `${n < 0 ? '-' : ''}SGD ${fmtInt(Math.abs(n))}`;
+}
+
+/** Chart ticks have less room than KPI tiles: whole dollars, then 1.2k or 12k. */
+export function fmtMoneyAxis(value: number): string {
+  const abs = Math.abs(value);
+  if (abs < 1000 || !Number.isFinite(value)) return fmtMoneyShort(Math.round(value));
+  return `${value < 0 ? '-' : ''}SGD ${(abs / 1000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
+}
 
 /** KPI amounts stay exact below 100,000. Billions are the largest display unit. */
 export function fmtMoneyCompact(value: NumberInput, fallback = '—'): string {

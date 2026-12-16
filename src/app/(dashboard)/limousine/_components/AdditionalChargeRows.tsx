@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoneyShort } from '@/lib/format/number';
 import Button from '@/components/ui/Button';
 import { amountToCents } from '@/lib/limousineCharges';
 import { ADDITIONAL_DESCRIPTION_MAX, ADDITIONAL_ITEM_MAX, isRateValueValid, type AdditionalCharge } from '@/lib/limousineRates';
@@ -13,7 +14,7 @@ const FIELD = 'dashboard-control w-full rounded-md border bg-surface-raised px-2
 
 const money = (v: string) => {
   const c = amountToCents(v);
-  return c === null ? '—' : `S$${c % 100 ? (c / 100).toFixed(2) : c / 100}`;
+  return c === null ? '—' : fmtMoneyShort(c / 100);
 };
 
 /** The row being added or edited: Item · Charge · Description · Save/Cancel. */
@@ -33,9 +34,9 @@ export function AdditionalChargeEditRow({ draft, valid, saving, onChange, onSave
         <input id="lj-addl-item" ref={focusOnMount} maxLength={ADDITIONAL_ITEM_MAX} value={draft.item} placeholder="e.g. Child seat" onChange={(e) => onChange({ ...draft, item: e.target.value })} className={`${FIELD} border-neutral-200 font-semibold`} />
       </td>
       <td className={TD}>
-        <label htmlFor="lj-addl-charge" className="sr-only">Charge (S$)</label>
+        <label htmlFor="lj-addl-charge" className="sr-only">Charge (SGD)</label>
         <div className="flex items-center gap-1">
-          <span className="text-xs text-neutral-500" aria-hidden="true">S$</span>
+          <span className="text-xs text-neutral-500" aria-hidden="true">SGD</span>
           <input id="lj-addl-charge" inputMode="decimal" autoComplete="off" value={draft.charge} placeholder="0.00" aria-invalid={!chargeOk}
             onChange={(e) => onChange({ ...draft, charge: e.target.value.replace(/[^\d.]/g, '') })}
             className={`${FIELD} w-24 text-right ${chargeOk ? 'border-neutral-200' : 'border-[var(--color-danger)]'}`} />

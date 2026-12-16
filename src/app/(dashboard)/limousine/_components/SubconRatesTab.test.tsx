@@ -36,10 +36,10 @@ describe('SubconRatesTab', () => {
   it('shows the rates read-only, like General Rates, until Edit Charges', async () => {
     renderTab();
     const row = (await screen.findByRole('rowheader', { name: 'E-Class' })).closest('tr')!;
-    expect(within(row).getByText('S$65')).toBeTruthy();
+    expect(within(row).getByText('SGD 65')).toBeTruthy();
     expect(within(row).getByText('3 hrs')).toBeTruthy();
     expect(screen.queryByLabelText('Normal Period E-Class — Arrival')).toBeNull();
-    expect(screen.getByText('S$85')).toBeTruthy();
+    expect(screen.getByText('SGD 85')).toBeTruthy();
     expect(screen.getByText('5 hrs')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Charges' }));
@@ -64,11 +64,11 @@ describe('SubconRatesTab', () => {
     renderTab();
     const table = (await screen.findByRole('heading', { name: 'Chauffeur Hourly Rates' })).parentElement!.querySelector('table')!;
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['0700 – 2259hrs', '2300 – 0659hrs', 'Weekends & Public Holidays']);
-    expect(within(table).getByText('S$35 / hour')).toBeTruthy();
+    expect(within(table).getByText('SGD 35 / hour')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Charges' }));
-    fireEvent.change(screen.getByLabelText('Chauffeur 2300 – 0659hrs (S$ per hour)'), { target: { value: '40' } });
-    fireEvent.change(screen.getByLabelText('Chauffeur Weekends & Public Holidays (S$ per hour)'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText('Chauffeur 2300 – 0659hrs (SGD per hour)'), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText('Chauffeur Weekends & Public Holidays (SGD per hour)'), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Top Limo rates saved.')).toBeTruthy();
     const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')!;

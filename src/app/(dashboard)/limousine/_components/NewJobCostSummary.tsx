@@ -1,6 +1,6 @@
 'use client';
 
-import { formatSgd } from '@/lib/limousineCharges';
+import { formatCharge } from '../_lib/formatCharge';
 import { compareCosts } from '@/lib/limousineCostComparison';
 import type { FareLine, FareResult } from '@/lib/limousineRates';
 import { withOccurrenceKeys } from '../_lib/occurrenceKeys';
@@ -17,11 +17,11 @@ function Lines({ title, result, empty }: { title: string; result: FareResult | n
             {withOccurrenceKeys(result.lines, (line: FareLine) => line.chargeType).map(({ item: line, key }) => (
               <div key={key} className="flex items-start justify-between gap-3">
                 <dt className="min-w-0 whitespace-pre-line text-neutral-700">{line.description}</dt>
-                <dd className="shrink-0 tabular-nums text-ink">{formatSgd(line.cents)}</dd>
+                <dd className="shrink-0 tabular-nums text-ink">{formatCharge(line.cents)}</dd>
               </div>
             ))}
             <div className="flex justify-between gap-3 border-t border-[var(--color-warm-border)] pt-1 font-semibold">
-              <dt>Total</dt><dd className="tabular-nums">{formatSgd(result.totalCents)}</dd>
+              <dt>Total</dt><dd className="tabular-nums">{formatCharge(result.totalCents)}</dd>
             </div>
           </dl>
         )}

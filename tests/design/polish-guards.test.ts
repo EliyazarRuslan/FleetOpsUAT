@@ -348,3 +348,12 @@ describe('dashboard touch targets', () => {
     expect(values).toContain('calc(var(--floating-bubble-gap) + 4rem)');
   });
 });
+
+describe('one money and date format', () => {
+  it('no S$ and no hand-rolled dollar formatting', () => {
+    expect(scanScope('dashboard', /S\$|`\$\$\{|['"]\$['"]\s*\+/, 'money')).toEqual([]);
+  });
+  it('dates go through lib/format/date', () => {
+    expect(scanScope('dashboard', /\.toLocale(?:Date|Time)String\(/, 'date')).toEqual([]);
+  });
+});

@@ -17,13 +17,13 @@ import {
   type RetroResult,
   type TripView,
 } from '../../_lib/useSameTrip';
-import { retroNotices, sameTripClaimLine } from './sameTripText';
+import { retroNotices, sameTripClaimLine, sgdAmount } from './sameTripText';
 
 type Member = TripView['members'][number];
 
 const EMPTY_TEXT = 'Not linked. Link jobs that are one trip (e.g. Open Rental + Close Rental at the same customer) so the CCR is paid once.';
-const LINK_CONFIRM_TEXT = 'Pays once: the first visit of the trip pays $2 and counts as a Job; the others pay $0.';
-const UNLINK_CONFIRM_TEXT = 'Unlink this job? Claims already set to $0 stay $0 — amend by hand if needed.';
+const LINK_CONFIRM_TEXT = `Pays once: the first visit of the trip pays ${sgdAmount(2)} and counts as a Job; the others pay ${sgdAmount(0)}.`;
+const UNLINK_CONFIRM_TEXT = `Unlink this job? Claims already set to ${sgdAmount(0)} stay ${sgdAmount(0)} — amend by hand if needed.`;
 
 const whenOf = (date: string | null, slot?: string | null) => [date, slot].filter(Boolean).join(' ');
 

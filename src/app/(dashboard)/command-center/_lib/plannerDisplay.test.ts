@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { earlyEarnedSummary, earlyResultTone, fmtSgd, jobStatusTone, plannerDayLine, slotMeter, slotTileFoot } from './plannerDisplay';
 
 describe('plannerDayLine', () => {
+  it('does not add a weekday to a placeholder or impossible date', () => {
+    expect(plannerDayLine('1900-01-01')).toBe('—');
+    expect(plannerDayLine('2026-02-30')).toBe('2026-02-30');
+  });
   it('names the weekday and the job count', () => {
     expect(plannerDayLine('2026-11-29', 46)).toBe('Sunday 29 Nov 2026 · 46 jobs');
     expect(plannerDayLine('2026-11-28', 1)).toBe('Saturday 28 Nov 2026 · 1 job');

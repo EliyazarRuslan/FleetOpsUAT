@@ -18,8 +18,10 @@
  * breaks the three-letter column rhythm.
  */
 
+// polish-allow:date Shared dashboard date and time formatting lives here.
 const SG_TIME_ZONE = 'Asia/Singapore';
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -40,6 +42,7 @@ const SG_PARTS = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+  second: '2-digit',
   hourCycle: 'h23',
 });
 
@@ -51,12 +54,14 @@ interface Parts {
   day: number;
   hour: number | null;
   minute: number | null;
+  second: number | null;
 }
 
 function instantParts(date: Date): Parts {
+  const parts = SG_PARTS.formatToParts(date);
   const get = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(SG_PARTS.formatToParts(date).find((p) => p.type === type)?.value ?? NaN);
-  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') };
+    Number(parts.find((p) => p.type === type)?.value ?? NaN);
+  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute'), second: get('second') };
 }
 
 function monthIndex(word: string): number {
@@ -70,7 +75,7 @@ function calendarParts(year: number, month: number, day: number): Parts | null {
   if (month < 1 || month > 12 || day < 1) return null;
   const probe = new Date(Date.UTC(year, month - 1, day));
   if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
-  return { year, month, day, hour: null, minute: null };
+  return { year, month, day, hour: null, minute: null, second: null };
 }
 
 /** Named-month free text only; numeric d/m/y is ambiguous and deliberately not parsed. */
@@ -143,6 +148,15 @@ export function fmtDate(value: DateInput, fallback?: string): string {
   return fmtDateTimeRange(value, null, fallback);
 }
 
+/** Planner heading with the weekday of the Singapore calendar date. */
+export function fmtDateWithWeekday(value: DateInput, fallback?: string): string {
+  const p = displayParts(value, fallback);
+  if (typeof p === 'string') return p;
+  if (!p) return unparsed(value, fallback);
+  const weekday = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+  return `${WEEKDAYS[weekday]} ${dateLabel(p)}`;
+}
+
 /** "9 Oct 2026, 16:29" — date only when the input carries no time. */
 export function fmtDateTime(value: DateInput, fallback?: string): string {
   const p = displayParts(value, fallback);
@@ -157,6 +171,13 @@ export function fmtTime(value: DateInput, fallback?: string): string {
   const p = displayParts(value, fallback);
   if (typeof p === 'string') return p;
   return (p && timeLabel(p)) || fallback || '';
+}
+
+/** Audit events can occur seconds apart. */
+export function fmtTimeWithSeconds(value: DateInput, fallback = '—'): string {
+  const p = displayParts(value, fallback);
+  if (typeof p === 'string') return p;
+  return p?.second == null ? fallback : `${timeLabel(p)}:${pad2(p.second)}`;
 }
 
 /** "October 2026" — from a 'yyyy-MM' month or any date input. */

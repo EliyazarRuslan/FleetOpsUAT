@@ -1,3 +1,4 @@
+import { fmtMoneyShort } from '@/lib/format/number';
 import { amountToCents } from '@/lib/limousineCharges';
 import { MALAYSIA_DESTINATIONS } from '@/lib/limousineTrip';
 import { CHAUFFEUR_RATE_FIELDS, isRateValueValid, type ChauffeurRates, type MalaysiaRates } from '@/lib/limousineRates';
@@ -5,11 +6,11 @@ import { CHAUFFEUR_RATE_FIELDS, isRateValueValid, type ChauffeurRates, type Mala
 export interface GeneralRates { chauffeur: ChauffeurRates; malaysia: MalaysiaRates }
 export type GeneralRatesPart = 'malaysia' | 'chauffeur';
 
-/** "S$95 per hour" / "S$12.50 per hour" / "—". */
+/** "SGD 95 per hour" / "SGD 12.50 per hour" / "—". */
 export function perHour(v: string): string {
   const cents = amountToCents(v);
   if (cents === null) return '—';
-  return `S$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100} per hour`;
+  return `${fmtMoneyShort(cents / 100)} per hour`;
 }
 
 const HOURS_RE = /^\d{1,3}(\.\d)?$/;

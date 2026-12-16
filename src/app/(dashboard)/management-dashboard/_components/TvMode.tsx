@@ -153,6 +153,7 @@ function useSgClock(): string {
     return () => clearInterval(id);
   }, []);
 
+  // polish-allow:date Kiosk clock has its own live time display.
   return now.toLocaleTimeString('en-SG', {
     timeZone: 'Asia/Singapore',
     hour: '2-digit',

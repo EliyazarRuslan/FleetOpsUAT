@@ -26,7 +26,7 @@ const job = (id: string, plate: string, workshopName: string, checkedInAt: strin
 });
 
 const JOBS = [
-  job('1', 'SNA1A', 'Zeta Motors', '2026-10-10T00:00:00Z'),
+  { ...job('1', 'SNA1A', 'Zeta Motors', '2026-10-10T00:00:00Z'), quotationAmount: 1234.5 },
   job('2', 'SNB2B', 'Alpha Works', '2026-09-01T00:00:00Z', 'PENDING'),
   job('3', 'SNC3C', 'Zeta Motors', '2026-08-01T00:00:00Z'),
 ];
@@ -49,6 +49,11 @@ it('loads every job and lists the longest stay first', async () => {
   expect(plates.slice(0, 3)).toEqual(['Open job details for SNC3C', 'Open job details for SNB2B', 'Open job details for SNA1A']);
   const listCall = vi.mocked(fetch).mock.calls.map(([u]) => String(u)).find((u) => u.startsWith('/api/workshop?'));
   expect(listCall).toContain('limit=200');
+});
+
+it('shows the same SGD quote on the desktop table and narrow-screen card', async () => {
+  renderPage();
+  expect(await screen.findAllByText('SGD 1,234.50')).toHaveLength(2);
 });
 
 it('opens the job detail drawer from the plate', async () => {

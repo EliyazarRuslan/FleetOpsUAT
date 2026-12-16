@@ -27,7 +27,7 @@ export function jobStatusClass(kind: JobStatusKind): string {
 /** Calendar only: a Chauffeur job not yet Completed is told apart by the violet accent. */
 export const CHAUFFEUR_OPEN_CLASS = 'bg-[var(--status-violet-bg)] text-[var(--status-violet-fg)]';
 
-/** Farm-Out costing: the subcon's figure in "S$60 (S$50)", and the margin (red when negative). */
+/** Farm-Out costing: the subcon's figure in "SGD 60 (SGD 50)", and the margin (red when negative). */
 export const SUBCON_COST_TEXT = 'text-[var(--status-caution-fg)]';
 export const MARGIN_TEXT = 'text-[var(--status-success-fg)]';
 export const NEGATIVE_MARGIN_TEXT = 'text-[var(--status-danger-fg)]';

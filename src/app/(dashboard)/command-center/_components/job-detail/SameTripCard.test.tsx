@@ -73,8 +73,8 @@ describe('SameTripCard', () => {
     trip = linkedTrip();
     renderCard();
     expect(await screen.findByText('SBB2222B')).toBeTruthy();
-    expect(screen.getByText('Ravi: $0 — same trip')).toBeTruthy();
-    expect(screen.getByText('Ravi: $2 pays')).toBeTruthy();
+    expect(screen.getByText('Ravi: SGD 0 — same trip')).toBeTruthy();
+    expect(screen.getByText('Ravi: SGD 2 pays')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Unlink SBB2222B from this trip' })).toBeTruthy();
   });
 
@@ -84,10 +84,10 @@ describe('SameTripCard', () => {
       claim('NEEDS_MANUAL', { ccrName: 'C', failed: true, amount: 14 }),
     ])] };
     renderCard();
-    expect(await screen.findByText('Ravi: $6 pays')).toBeTruthy();
-    expect(screen.getByText('A: $25 pays')).toBeTruthy();
-    expect(screen.getByText('B: $2.50 pays')).toBeTruthy();
-    expect(screen.getByText('C: Failed visit $14 — deduct by hand')).toBeTruthy();
+    expect(await screen.findByText('Ravi: SGD 6 pays')).toBeTruthy();
+    expect(screen.getByText('A: SGD 25 pays')).toBeTruthy();
+    expect(screen.getByText('B: SGD 2.50 pays')).toBeTruthy();
+    expect(screen.getByText('C: Failed visit SGD 14 — deduct by hand')).toBeTruthy();
   });
 
   it('member rows show the board\'s status label, not the raw code', async () => {
@@ -111,7 +111,7 @@ describe('SameTripCard', () => {
     ])] };
     renderCard();
     expect(await screen.findByText('A: Approved — amend by hand')).toBeTruthy();
-    expect(screen.getByText('B: Failed visit $2 — deduct by hand')).toBeTruthy();
+    expect(screen.getByText('B: Failed visit SGD 2 — deduct by hand')).toBeTruthy();
     expect(screen.getByText('C: Still pays — amend by hand')).toBeTruthy();
     expect(screen.getByText('D: No claim yet')).toBeTruthy();
   });
@@ -127,7 +127,7 @@ describe('SameTripCard', () => {
   it('link flow: search, pick, confirm, POST, refresh claims', async () => {
     const { spy } = renderCard();
     await pickCandidate();
-    expect(await screen.findByText('Pays once: the first visit of the trip pays $2 and counts as a Job; the others pay $0.')).toBeTruthy();
+    expect(await screen.findByText('Pays once: the first visit of the trip pays SGD 2 and counts as a Job; the others pay SGD 0.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Link' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
     const post = calls.find((c) => c.method === 'POST')!;
@@ -154,7 +154,7 @@ describe('SameTripCard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Link' }));
     const region = await screen.findByRole('status');
     expect(region.tagName).not.toBe('UL');
-    expect(region.querySelector('ul li')?.textContent).toBe('1 claim set to $0.');
+    expect(region.querySelector('ul li')?.textContent).toBe('1 claim set to SGD 0.');
   });
 
   it('shows retro messages after a link', async () => {
@@ -169,10 +169,10 @@ describe('SameTripCard', () => {
     renderCard();
     await pickCandidate();
     fireEvent.click(await screen.findByRole('button', { name: 'Link' }));
-    expect(await screen.findByText('2 claims set to $0.')).toBeTruthy();
+    expect(await screen.findByText('2 claims set to SGD 0.')).toBeTruthy();
     expect(screen.getByText('Linked. Some claims could not be updated — check the claim lines below.')).toBeTruthy();
     expect(screen.getByText('SBB2222B · Ravi: Approved — amend by hand')).toBeTruthy();
-    expect(screen.getByText('SBB2222B · Ravi: Failed visit $2 — deduct by hand')).toBeTruthy();
+    expect(screen.getByText('SBB2222B · Ravi: Failed visit SGD 2 — deduct by hand')).toBeTruthy();
     expect(screen.getByText('SBB2222B · Ravi: Incentive — remove by hand')).toBeTruthy();
     expect(screen.getByText('SBB2222B · Ravi: No CCR email — check by hand')).toBeTruthy();
   });
@@ -189,7 +189,7 @@ describe('SameTripCard', () => {
     trip = linkedTrip();
     const { spy } = renderCard();
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink SBB2222B from this trip' }));
-    expect(await screen.findByText('Unlink this job? Claims already set to $0 stay $0 — amend by hand if needed.')).toBeTruthy();
+    expect(await screen.findByText('Unlink this job? Claims already set to SGD 0 stay SGD 0 — amend by hand if needed.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
     expect(calls.find((c) => c.method === 'DELETE')!.url).toBe('/api/detailing/job-2/same-trip');

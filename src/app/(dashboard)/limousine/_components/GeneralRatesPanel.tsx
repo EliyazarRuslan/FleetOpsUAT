@@ -47,7 +47,7 @@ function ChauffeurRatesTable({ values, draft, onChange }: {
             {CHAUFFEUR_RATE_FIELDS.map((f) => (
               <td key={f.key} className={TD}>
                 {draft
-                  ? <CellInput id={`lj-chauffeur-${f.key}`} label={`${f.label} (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.chauffeur[f.key]} valid={isRateValueValid(draft.chauffeur[f.key])} onChange={(v) => onChange(f.key, v)} />
+                  ? <CellInput id={`lj-chauffeur-${f.key}`} label={`${f.label} (SGD per hour)`} prefix="SGD" suffix="/ hour" value={draft.chauffeur[f.key]} valid={isRateValueValid(draft.chauffeur[f.key])} onChange={(v) => onChange(f.key, v)} />
                   : <span className={values.chauffeur[f.key] ? 'font-semibold text-ink' : 'text-decor'}>{perHour(values.chauffeur[f.key])}</span>}
               </td>
             ))}
@@ -77,7 +77,7 @@ function MalaysiaRateRow({ destination: d, values, draft, onChange }: {
       </td>
       <td className={TD}>
         {draft
-          ? <CellInput id={`lj-my-${d}-rate`} label={`${label} rate (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.malaysia[d].rate} valid={isRateValueValid(draft.malaysia[d].rate)} onChange={(v) => onChange(d, 'rate', v)} />
+          ? <CellInput id={`lj-my-${d}-rate`} label={`${label} rate (SGD per hour)`} prefix="SGD" suffix="/ hour" value={draft.malaysia[d].rate} valid={isRateValueValid(draft.malaysia[d].rate)} onChange={(v) => onChange(d, 'rate', v)} />
           : <span className={row.rate ? 'font-semibold text-ink' : 'text-decor'}>{perHour(row.rate)}</span>}
       </td>
     </tr>

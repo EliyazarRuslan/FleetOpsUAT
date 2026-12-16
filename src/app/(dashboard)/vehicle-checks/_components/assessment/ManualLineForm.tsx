@@ -27,7 +27,7 @@ export default function ManualLineForm({ dispatch, onDone }: ManualLineFormProps
         <Input
           id={`${id}-amount`}
           label="Amount"
-          unit="S$, before GST"
+          unit="SGD, before GST"
           inputMode="decimal"
           inputSize="sm"
           value={text}

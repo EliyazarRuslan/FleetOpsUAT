@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoneyShort } from '@/lib/format/number';
 import { Fragment } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { PlateCell, RowActions, TruncCell, ACTIONS_COL, PLATE_COL, TD, TH } from '@/components/ui/table';
@@ -68,7 +69,7 @@ function QuoteCell({ job: j }: CellProps) {
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="whitespace-nowrap text-xs font-medium tabular-nums text-neutral-700">
-        {j.quotationAmount ? `$${j.quotationAmount.toLocaleString('en-SG')}` : '—'}
+        {j.quotationAmount ? fmtMoneyShort(j.quotationAmount) : '—'}
       </span>
       {j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" />}
     </div>

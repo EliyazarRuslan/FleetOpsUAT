@@ -1,5 +1,5 @@
 import { fmtMoney } from '@/lib/format/number';
-import { fmtDate } from '@/lib/format/date';
+import { fmtDateWithWeekday } from '@/lib/format/date';
 import { statusTone } from '@/lib/status/statusTone';
 import { earlyJobPays, type EarlyJobState } from '@/lib/claims/earlyStart';
 
@@ -16,11 +16,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** "Saturday 29 Nov 2026 · 46 jobs"; the count is left out while it loads. */
 export function plannerDayLine(date: string, total?: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  const weekday = m
-    ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
-    : '';
-  const day = [weekday, fmtDate(date)].filter(Boolean).join(' ');
+  const day = fmtDateWithWeekday(date);
   return total == null ? day : `${day} · ${plural(total, 'job')}`;
 }
 

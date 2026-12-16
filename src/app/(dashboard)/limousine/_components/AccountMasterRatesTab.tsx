@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -352,7 +353,7 @@ function MasterRateEditor({
                   return (
                     <tr key={charge.code} className="bg-surface-raised">
                       <th scope="row" className="border border-[var(--color-warm-border)] px-2 py-2 text-left font-semibold text-ink">{charge.item}</th>
-                      <td className="border border-[var(--color-warm-border)] px-2 py-2 text-center tabular-nums text-ink">S${charge.charge}</td>
+                      <td className="border border-[var(--color-warm-border)] px-2 py-2 text-center tabular-nums text-ink">{fmtMoney(charge.charge)}</td>
                       <td className="border border-[var(--color-warm-border)] p-1.5">
                         <Input aria-label={`${charge.item} account rate`} inputSize="sm" inputMode="decimal"
                           placeholder="General rates" className={TABLE_INPUT_CLASS} value={custom?.charge ?? ''}

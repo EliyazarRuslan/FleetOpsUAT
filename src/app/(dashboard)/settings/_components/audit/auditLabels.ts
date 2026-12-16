@@ -1,3 +1,4 @@
+import { fmtDate, fmtTimeWithSeconds } from '@/lib/format/date';
 import { ACCESS_MODULES } from '@/lib/accessCatalog';
 import { sgDateString } from '@/lib/sgTime';
 
@@ -60,9 +61,7 @@ export function actionTone(action: string): AuditActionTone {
 
 /** Exact wall-clock time, en-SG. Formatted client-side from a server ISO string. */
 export function formatTime(iso: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '—';
-  return at.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Singapore' });
+  return fmtTimeWithSeconds(iso);
 }
 
 /**
@@ -75,7 +74,7 @@ export function formatDayHeading(iso: string, now: Date = new Date()): string {
   const days = daysBetween(at, now);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  return at.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+  return fmtDate(at, 'Unknown date');
 }
 
 /**

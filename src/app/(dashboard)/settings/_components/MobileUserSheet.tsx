@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDate } from '@/lib/format/date';
 import Link from 'next/link';
 import Modal from '@/components/ui/modal';
 import Button from '@/components/ui/Button';
@@ -63,7 +64,7 @@ export default function MobileUserSheet({
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
             <div className="flex justify-between"><span>Last login</span><span className="whitespace-nowrap" suppressHydrationWarning>{formatLastLogin(target.last_login_at)}</span></div>
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-            <div className="flex justify-between"><span>Created</span><span suppressHydrationWarning>{new Date(target.created_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' })}</span></div>
+            <div className="flex justify-between"><span>Created</span><span suppressHydrationWarning>{fmtDate(target.created_at, '—')}</span></div>
             <Link href={`/settings/users/${target.id}`} className="interactive mt-2 inline-block rounded font-medium text-[var(--color-primary-accessible)] hover:underline">
               Open full profile
             </Link>
