@@ -8,7 +8,8 @@ import { current } from './service';
 import { names, screen } from './screens';
 import { runShot, type Shot } from './browser';
 
-const widths = ['320', '375', '768', '1024', '1440', '1920'];
+const widths = ['320', '375', '568x320', '768', '1024', '1440', '1920'];
+const defaultWidths = widths.filter(value => !value.includes('x'));
 const modes = ['light', 'dark'] as const;
 type Filters = { screen?: string; theme?: string; width?: string; mode?: string; 'report-only'?: boolean };
 
@@ -20,20 +21,87 @@ function pick<T extends string>(choices: readonly T[], filter?: string): readonl
   return result;
 }
 
+export function parseWidths(filter?: string) {
+  const selected = filter === undefined ? defaultWidths : pick(widths, filter);
+  return selected.map(value => {
+    const [width, height = width < 768 ? 844 : 900] = value.split('x').map(Number);
+    return { width, height };
+  });
+}
+
+type Findings = {
+  overflow: Record<string, number>; violations: readonly unknown[]; errors: readonly string[];
+  targets: readonly unknown[]; clipped: readonly string[]; shift: number; stickyHeader: boolean | null;
+};
+
+export function classifyFindings(result: Findings) {
+  const kinds = [];
+  if (Object.keys(result.overflow).length) kinds.push('overflow');
+  if (result.violations.length) kinds.push('violations');
+  if (result.errors.length) kinds.push('errors');
+  if (result.targets.length) kinds.push('targets');
+  if (result.clipped.length) kinds.push('clipped');
+  if (result.shift > 24) kinds.push('shift');
+  if (result.stickyHeader === false) kinds.push('stickyHeader');
+  return kinds;
+}
+
 export async function matrix(filters: Filters, drive: boolean) {
   const shots: Shot[] = [];
+  const viewports = parseWidths(filters.width ?? (drive ? '1440' : undefined));
   for (const name of pick(names, drive ? 'command-center' : filters.screen)) {
     const scene = await screen(name);
     for (const palette of pick(PALETTE_IDS, filters.theme ?? (drive ? PALETTE_IDS[1] : undefined))) {
       for (const mode of pick(modes, filters.mode ?? (drive ? 'dark' : undefined))) {
-        for (const width of pick(widths, filters.width ?? (drive ? '1440' : undefined))) {
-          shots.push({ scene, theme: { palette, mode }, width: Number(width), file: [name, palette, mode, width].join('--') });
+        for (const { width, height } of viewports) {
+          const size = defaultWidths.includes(String(width)) ? width : width + 'x' + height;
+          shots.push({ scene, theme: { palette, mode }, width, height, file: [name, palette, mode, size].join('--') });
         }
       }
     }
   }
   if (!shots.length || (drive && (filters.screen || shots.length !== 1))) throw Error('Drive uses one theme, mode and width on Command Center');
   return shots;
+}
+
+async function runGroups(shots: Shot[], workers: number, index: string, run: (shot: Shot) => ReturnType<typeof runShot>) {
+  const dir = path.dirname(index);
+  let failures = 0, findings = 0;
+  let i = 0;
+  const measure = async (shot: Shot) => {
+    const { file } = shot;
+    try {
+      // One retry: a loaded machine can miss the 30 s page-ready wait, and a
+      // single miss would mark a 75-minute capture incomplete.
+      const result = await run(shot).catch((error: unknown) => {
+        console.error('retry', file, String(error).slice(0, 120));
+        return run(shot);
+      });
+      const issues = result.violations.map(v => v.id + ' (' + v.nodes.length + ')').join(', ');
+      const overflow = Object.entries(result.overflow).map(([k, v]) => k + ' +' + v).join(', ');
+      if (classifyFindings(result).length) findings++;
+      fs.writeFileSync(path.join(dir, file + '.json'), JSON.stringify({ path: shot.scene.path, ...result }, null, 2));
+      const row = '| [' + file + '](' + file + '.png) [log](' + file + '.json) | ' + (overflow || '0') + ' | ' +
+        (issues || 'none') + ' | ' + result.contrast + ' | ' + result.errors.length + ' | ' +
+        [result.targets.length, result.clipped.length, result.shift, result.stickyHeader ?? '—'].join(' | ') + ' |';
+      fs.appendFileSync(index, row + '\n');
+      console.log(++i + '/' + shots.length, file, overflow, issues, 'errors', result.errors.length);
+    } catch (error) {
+      failures++;
+      console.error(++i + '/' + shots.length, file, String(error).slice(0, 300));
+      fs.appendFileSync(index, '| ' + file + ' | FAILED | [details](' + file + '-failed.log) | | | | | | |\n');
+    }
+  };
+  // Parallelize isolated browser contexts within a route. Do not compile a
+  // different Next entrypoint while another page is being measured.
+  for (const name of names) {
+    const group = shots.filter(shot => shot.scene.id === name);
+    let cursor = 0;
+    await Promise.all(Array.from({ length: Math.min(workers, group.length) }, async () => {
+      while (cursor < group.length) await measure(group[cursor++]);
+    }));
+  }
+  return { failures, findings };
 }
 
 export async function capture(dir: string, filters: Filters, drive: boolean) {
@@ -47,7 +115,6 @@ export async function capture(dir: string, filters: Filters, drive: boolean) {
     '--disable-gpu', '--disable-partial-raster', '--num-raster-threads=1', '--force-color-profile=srgb',
   ] });
   const index = path.join(dir, 'index.md');
-  let failures = 0, findings = 0;
   const files = shots.map(s => s.file);
   const manifest = {
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
@@ -59,40 +126,8 @@ export async function capture(dir: string, filters: Filters, drive: boolean) {
     fs.writeFileSync(index, '# Dashboard verification\n\n' + manifest.commit + ' · Chromium ' + manifest.chromium + ' · axe ' + axe.version +
       '\n\nFake API and socket. JSON links include axe nodes, incomplete checks, console errors and fallback routes.\n\n' +
       (drive ? '[Initial](before.png) → [Selected](selected.png) → Reloaded below\n\n' : '') +
-      '| Screen, theme, mode, width | Overflow (px) | Axe violations | Contrast | Console |\n|---|---|---|---|---|\n');
-    let i = 0;
-    const measure = async (shot: Shot) => {
-      const { file } = shot;
-      try {
-        // One retry: a loaded machine can miss the 30 s page-ready wait, and a
-        // single miss would mark a 75-minute capture incomplete.
-        const result = await runShot(browser, service, shot, dir, drive).catch((error: unknown) => {
-          console.error('retry', file, String(error).slice(0, 120));
-          return runShot(browser, service, shot, dir, drive);
-        });
-        const issues = result.violations.map(v => v.id + ' (' + v.nodes.length + ')').join(', ');
-        const overflow = Object.entries(result.overflow).map(([k, v]) => k + ' +' + v).join(', ');
-        if (issues || overflow || result.errors.length) findings++;
-        fs.writeFileSync(path.join(dir, file + '.json'), JSON.stringify({ path: shot.scene.path, ...result }, null, 2));
-        const row = '| [' + file + '](' + file + '.png) [log](' + file + '.json) | ' + (overflow || '0') + ' | ' +
-          (issues || 'none') + ' | ' + result.contrast + ' | ' + result.errors.length + ' |';
-        fs.appendFileSync(index, row + '\n');
-        console.log(++i + '/' + files.length, file, overflow, issues, 'errors', result.errors.length);
-      } catch (error) {
-        failures++;
-        console.error(++i + '/' + files.length, file, String(error).slice(0, 300));
-        fs.appendFileSync(index, '| ' + file + ' | FAILED | [details](' + file + '-failed.log) | | |\n');
-      }
-    };
-    // Parallelize isolated browser contexts within a route. Do not compile a
-    // different Next entrypoint while another page is being measured.
-    for (const name of names) {
-      const group = shots.filter(shot => shot.scene.id === name);
-      let cursor = 0;
-      await Promise.all(Array.from({ length: Math.min(workers, group.length) }, async () => {
-        while (cursor < group.length) await measure(group[cursor++]);
-      }));
-    }
+      '| Screen, theme, mode, width | Overflow (px) | Axe violations | Contrast | Console | Targets | Clipped | Shift (px) | Sticky header |\n|---|---|---|---|---|---|---|---|---|\n');
+    const { failures, findings } = await runGroups(shots, workers, index, shot => runShot(browser, service, shot, dir, drive));
     manifest.complete = failures === 0;
     save();
     const summary = (files.length - failures) + ' captured, ' + failures + ' failed, ' + findings + ' with findings in ' + ((Date.now() - started) / 1000).toFixed(1) + 's';

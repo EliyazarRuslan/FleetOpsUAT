@@ -1,14 +1,26 @@
 import type { Page } from 'playwright';
+import { DESKTOP_QUERY } from '@/components/assistant/useIsDesktop';
 import { NAV_ITEMS } from '@/components/layout/nav-config';
+import { FAKE } from '../guide/fixtures/fake';
 import { loadFixture } from '../guide/shoot';
 import type { Scene } from '../guide/scene';
 
 export const sidebar = NAV_ITEMS.map(item => item.href);
-export const names = [...sidebar.map(href => href.slice(1)), 'picker', 'job-form', 'empty', 'error'];
+export const names = [...sidebar.map(href => href.slice(1)), 'picker', 'job-form', 'empty', 'error', 'assistant-open', 'loading', 'record'];
 
 export async function openPicker(page: Page) {
   await page.getByRole('button', { name: /^Theme:/ }).click();
   await page.getByRole('dialog', { name: 'Theme' }).waitFor();
+}
+
+async function openAssistant(page: Page) {
+  await page.getByRole('button', { name: 'Ask FleetOps Assistant' }).click();
+  if (await page.evaluate(query => matchMedia(query).matches, DESKTOP_QUERY)) {
+    await page.getByRole('button', { name: 'Collapse sidebar' }).waitFor();
+    await page.locator('[data-assistant=docked] aside [role=tabpanel]').waitFor();
+  } else {
+    await page.locator('dialog[open] [role=tabpanel]').waitFor();
+  }
 }
 
 async function jobForm(page: Page) {
@@ -36,11 +48,20 @@ export async function screen(id: string): Promise<Scene> {
     const paths = ['/api/bookings', '/api/chauffeur-jobs', '/api/limousine/rate-tabs', '/api/limousine/accounts'];
     return { ...base, api: paths.map(match => ({ match, body: { success: true, data: [] } })) };
   }
-  // Keep the guide's default data and URL, without desktop-only scrolling or annotations.
-  const fixture = ['picker', 'job-form'].includes(id) ? 'command-center' : id;
+  // Reuse guide data without its desktop-only scrolling or annotations.
+  const extras: Record<string, string> = {
+    picker: 'command-center', 'job-form': 'command-center', 'assistant-open': 'command-center',
+    loading: 'reports', record: 'settings',
+  };
+  const fixture = extras[id] ?? id;
   const { scenes } = await loadFixture(fixture);
   const first = scenes.find(s => s.path.split('?')[0] === '/' + fixture);
   if (!first) throw Error('Missing sidebar fixture: ' + id);
-  const prepare = id === 'picker' ? openPicker : id === 'job-form' ? jobForm : undefined;
-  return { ...base, path: first.path, api: first.api, prepare };
+  const prepare: Record<string, Scene['prepare']> = {
+    picker: openPicker, 'job-form': jobForm, 'assistant-open': openAssistant,
+    loading: page => page.locator('main output[aria-busy=true]').waitFor(),
+    record: page => page.locator('main h1').filter({ hasText: FAKE.people[0] }).waitFor(),
+  };
+  const path = id === 'record' ? '/settings/users/100' : first.path;
+  return { ...base, path, api: first.api, prepare: prepare[id] };
 }

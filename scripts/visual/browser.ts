@@ -7,11 +7,12 @@ import { DEFAULT_PALETTE, PALETTE_IDS, paletteName } from '@/lib/theme/palettes'
 import { THEME_PREF_KEY, themeSchema, type ThemePref } from '@/lib/theme/theme';
 import { resolveApi, DEFAULT_ROLES, type Scene } from '../guide/scene';
 import { FREEZE_CSS, GUIDE_TIME, mintToken, RECHARTS_SETTLE_MS } from '../guide/shoot';
+import { finishShift, measureControls, measureStickyHeader, startShift } from './checks';
 import { openPicker, sidebar } from './screens';
 import type { current } from './service';
 
 type Service = Awaited<ReturnType<typeof current>>;
-export type Shot = { scene: Scene; theme: ThemePref; width: number; file: string };
+export type Shot = { scene: Scene; theme: ThemePref; width: number; height: number; file: string };
 
 async function fixture(page: Page, service: Service, scene: Scene, initial: ThemePref) {
   const errors: string[] = [], writes: ThemePref[] = [], reads: ThemePref[] = [];
@@ -41,6 +42,8 @@ async function fixture(page: Page, service: Service, scene: Scene, initial: Them
       }
       if (!url.pathname.startsWith('/api/')) return await route.continue();
       if (url.pathname === '/api/vitals') return await route.fulfill({ status: 204 });
+      // Leave only the report list pending until the isolated context closes.
+      if (scene.id === 'loading' && url.pathname === '/api/reports') return;
       const res = resolveApi(scene, req.method(), url);
       if (url.pathname === '/api/auth/me') {
         (res.body as {data: {theme: ThemePref}}).data.theme = saved;
@@ -77,6 +80,17 @@ async function painted(page: Page, theme: ThemePref) {
   return state;
 }
 
+async function inspectJobForm(page: Page) {
+  // The read-only assignment sits below the fold. Include it with the sticky disabled footer.
+  const dialog = page.getByRole('dialog');
+  const field = dialog.locator('input[readonly]:visible').first();
+  const submit = dialog.getByRole('button', { name: /^Add job$/i, disabled: true });
+  await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const fieldBox = await field.boundingBox(), submitBox = await submit.boundingBox();
+  assert(fieldBox && submitBox);
+  return { readOnly: await field.getAttribute('id'), disabled: await submit.innerText(), fieldBox, submitBox };
+}
+
 async function settle(page: Page, scene: Scene, theme: ThemePref) {
   await page.waitForLoadState('load');
   const colors = await painted(page, theme);
@@ -97,7 +111,7 @@ async function settle(page: Page, scene: Scene, theme: ThemePref) {
       window.dispatchEvent(new Event('resize'));
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
     })()`);
-  } else {
+  } else if (scene.id !== 'loading') {
     await page.waitForLoadState('networkidle', { timeout: 30000 });
   }
   if (await page.locator('.recharts-wrapper').count()) await page.waitForTimeout(RECHARTS_SETTLE_MS);
@@ -114,18 +128,9 @@ async function settle(page: Page, scene: Scene, theme: ThemePref) {
   assert.equal(new URL(page.url()).pathname, scene.path.split('?')[0]);
   const text = await page.locator('main').innerText();
   assert(text.trim() && !/Application error|This page could not be found|Something went wrong|No access to this module/i.test(text), text.slice(0, 150));
-  let form;
-  if (scene.id === 'job-form') {
-    // The read-only assignment sits below the fold. Include it with the sticky disabled footer.
-    const dialog = page.getByRole('dialog');
-    const field = dialog.locator('input[readonly]:visible').first();
-    const submit = dialog.getByRole('button', { name: /^Add job$/i, disabled: true });
-    await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    const fieldBox = await field.boundingBox(), submitBox = await submit.boundingBox();
-    assert(fieldBox && submitBox);
-    form = { readOnly: await field.getAttribute('id'), disabled: await submit.innerText(), fieldBox, submitBox };
-  }
-  return { colors, content: text.slice(0, 200), form };
+  const shift = await page.evaluate(finishShift);
+  const form = scene.id === 'job-form' ? await inspectJobForm(page) : undefined;
+  return { colors, content: text.slice(0, 200), form, shift };
 }
 
 async function audit(page: Page) {
@@ -151,13 +156,55 @@ async function audit(page: Page) {
   return { ...layout, contrast, violations: result.violations, incomplete: result.incomplete };
 }
 
+type Snap = (name: string) => Promise<Buffer>;
+
+async function drivePicker(
+  page: Page, { scene, theme }: Shot, initial: ThemePref, log: Awaited<ReturnType<typeof fixture>>, snap: Snap,
+) {
+  const before = await settle(page, scene, initial);
+  await openPicker(page);
+  await snap('before');
+  for (const name of [paletteName(theme.palette), theme.mode === 'dark' ? 'Dark' : 'Light']) {
+    const radio = page.getByRole('radio', { name, exact: true });
+    await Promise.all([
+      page.waitForResponse(r => r.url().endsWith('/api/user-preferences') && r.request().method() === 'PUT' && r.ok()),
+      radio.click(),
+    ]);
+    assert.equal(await radio.getAttribute('aria-checked'), 'true');
+  }
+  assert.deepEqual(log.writes, [{ ...initial, palette: theme.palette }, theme]);
+  const selected = await painted(page, theme);
+  assert.notEqual(selected.primary, before.colors.primary);
+  assert.notEqual(selected.surface, before.colors.surface);
+  await snap('selected');
+  const count = log.reads.length;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const reloaded = await painted(page, theme);
+  assert(log.reads.length > count);
+  assert.deepEqual(log.reads.at(-1), theme);
+  assert.deepEqual(reloaded, selected);
+  return { before: before.colors, selected, reloaded, writes: log.writes };
+}
+
+async function stablePng(page: Page, file: string, snap: Snap) {
+  // Fail closed on movement, including JS animation that CSS cannot freeze.
+  let previous = await snap(file);
+  for (let retry = 0; ; retry++) {
+    await page.waitForTimeout(160);
+    const next = await snap(file);
+    if (next.equals(previous)) break;
+    if (retry === 9) throw Error('Viewport did not settle');
+    previous = next;
+  }
+}
+
 export async function runShot(browser: Browser, service: Service, shot: Shot, dir: string, drive: boolean) {
-  const { scene, theme, width, file } = shot;
+  const { scene, theme, width, height, file } = shot;
   const initial: ThemePref = drive
     ? { palette: PALETTE_IDS.find(id => id !== theme.palette)!, mode: theme.mode === 'dark' ? 'light' : 'dark' }
     : theme;
   const context = await browser.newContext({
-    viewport: { width, height: width < 768 ? 844 : 900 }, deviceScaleFactor: 1, serviceWorkers: 'block',
+    viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block',
     timezoneId: 'Asia/Singapore', locale: 'en-SG', reducedMotion: 'reduce', colorScheme: 'light',
   });
   try {
@@ -166,6 +213,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
     const token = await mintToken({ userId: 1, email: 'guide@example.test', role: DEFAULT_ROLES[0], roles: DEFAULT_ROLES }, service.secret);
     await context.addCookies([{ name: 'fleetops_token', value: token, url: service.base }]);
     const page = await context.newPage();
+    await page.addInitScript(startShift);
     page.setDefaultTimeout(30000);
     let documents = 0;
     page.on('request', req => { if (req.resourceType() === 'document') documents++; });
@@ -174,47 +222,16 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
     try {
       const response = await page.goto(service.base + scene.path, { waitUntil: 'domcontentloaded', timeout: 120000 });
       assert(response?.ok(), 'HTTP ' + response?.status());
-      let steps;
-      if (drive) {
-        const before = await settle(page, scene, initial);
-        await openPicker(page);
-        await snap('before');
-        for (const name of [paletteName(theme.palette), theme.mode === 'dark' ? 'Dark' : 'Light']) {
-          const radio = page.getByRole('radio', { name, exact: true });
-          await Promise.all([
-            page.waitForResponse(r => r.url().endsWith('/api/user-preferences') && r.request().method() === 'PUT' && r.ok()),
-            radio.click(),
-          ]);
-          assert.equal(await radio.getAttribute('aria-checked'), 'true');
-        }
-        assert.deepEqual(log.writes, [{ ...initial, palette: theme.palette }, theme]);
-        const selected = await painted(page, theme);
-        assert.notEqual(selected.primary, before.colors.primary);
-        assert.notEqual(selected.surface, before.colors.surface);
-        await snap('selected');
-        const count = log.reads.length;
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        const reloaded = await painted(page, theme);
-        assert(log.reads.length > count);
-        assert.deepEqual(log.reads.at(-1), theme);
-        assert.deepEqual(reloaded, selected);
-        steps = { before: before.colors, selected, reloaded, writes: log.writes };
-      }
+      const steps = drive ? await drivePicker(page, shot, initial, log, snap) : undefined;
       const state = await settle(page, scene, theme);
-      // Fail closed on movement, including JS animation that CSS cannot freeze.
-      let previous = await snap(file);
-      for (let retry = 0; ; retry++) {
-        await page.waitForTimeout(160);
-        const next = await snap(file);
-        if (next.equals(previous)) break;
-        if (retry === 9) throw Error('Viewport did not settle');
-        previous = next;
-      }
+      await stablePng(page, file, snap);
+      const controls = await measureControls(page);
       const checks = await audit(page);
       assert.equal(documents, drive ? 2 : 1, 'Unexpected navigation during capture');
       assert.deepEqual(await painted(page, theme), state.colors);
       if (scene.id === 'command-center' && width >= 1440) assert(checks.columns >= 8, 'Wide table missing');
-      return { ...state, ...checks, steps, errors: log.errors, fallback: [...log.fallback].sort() };
+      const stickyHeader = await measureStickyHeader(page);
+      return { ...state, ...checks, ...controls, stickyHeader, steps, errors: log.errors, fallback: [...log.fallback].sort() };
     } catch (error) {
       await snap(file + '-failed').catch(() => undefined);
       fs.writeFileSync(path.join(dir, file + '-failed.log'), [String(error), ...log.errors, await page.locator('body').innerText({ timeout: 1000 }).catch(() => '')].join('\n'));
