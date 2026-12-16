@@ -14,17 +14,15 @@ const OT_HIGHLIGHT = 'font-semibold text-[var(--color-primary-dark,#b47500)]';
 
 export function DayDateCells({
   d,
-  isSunday,
   dateLabel,
 }: {
   d: TimesheetDay;
-  isSunday: boolean;
   dateLabel: string;
 }) {
   return (
     <>
       <td className={`${CELL} w-16 whitespace-nowrap pl-3 text-left font-semibold text-ink`}>{dateLabel}</td>
-      <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap ${isSunday ? 'text-neutral-500' : 'text-neutral-500'}`}>
+      <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap text-neutral-500`}>
         {DOW_LABELS[d.weekday]}
         {d.publicHoliday && (
           <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-px text-xs font-bold text-[var(--status-warning-fg)]">PH</span>

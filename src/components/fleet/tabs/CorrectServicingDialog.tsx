@@ -45,7 +45,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
         // flat-allow: dialog input
         className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm"
       />
-      <span className={`text-right text-xs tabular-nums ${short ? 'text-neutral-500' : 'text-neutral-500'}`}>
+      <span className="text-right text-xs tabular-nums text-neutral-500">
         {short ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
       </span>
     </div>
