@@ -3,7 +3,11 @@
 The visual + interaction standard for FleetOps. Binding for designers, developers, and AI
 agents. Source of truth for tokens: `src/app/globals.css`. Reject template UI; build with intent.
 
-_Last updated: 2026-11-03_
+_Last updated: 2026-12-16_
+
+Field and public routes (`/m`, `/q`, `/r`, `/j`, `/v`, login) keep the legacy look. Every
+polish rule below is scoped to the dashboard (`.dashboard-theme`, or
+`body:has(.dashboard-theme)` for body-level portals) unless it says otherwise.
 
 ## 1. Design Direction
 
@@ -163,11 +167,25 @@ Five tiers, no free-floating sizes. Dense surfaces get two sanctioned tiers belo
 `text-2xs` (11px — badge text, eyebrow captions) and `text-3xs` (10px — chips, table
 micro-labels; the absolute floor). Letter-spacing utilities from tokens:
 `--tracking-eyebrow` (`0.25em`, eyebrow tags/brand), `--tracking-label` (`0.08em`, form labels /
-table headers). Desktop and mobile web use self-hosted Inter Tight for headings, body and
+table headers) — field and public routes only; the dashboard uses no widened tracking. Desktop and mobile web use self-hosted Inter Tight for headings, body and
 controls; the display-font alias also resolves to Inter Tight. JetBrains Mono remains for
 technical readouts. Minimum chart text is
 clamped (`CHART_TEXT_MIN`). Don't introduce `text-[13px]`-style one-offs — every size goes
 through a `--text-*` token.
+
+### Text tiers, casing and titles
+
+| Role | Rule |
+|------|------|
+| Caption / helper / placeholder text | `text-neutral-500` minimum (7:1 tier). `text-neutral-400` is banned for text and `placeholder:` (guard). Kit controls use `placeholder:text-neutral-500` (`form/controlStyles.ts`). |
+| Decoration | `text-decor` (`--color-decor` = neutral-400): non-text icons, separators, the `—` empty-cell marker (`TruncCell`). Never readable copy. |
+| Page title | Every dashboard `<h1>` carries the `page-title` class: 22/28, weight 600 (`.page-title` in `globals.css`). One size; `PageHeader` applies it. |
+| Section title | `.section-title` 16/24, weight 600. |
+| Casing | Sentence case everywhere: labels, table headers, eyebrows, buttons, tabs, status labels. No `uppercase`, no widened tracking (`tracking-eyebrow/label/section/wide*`). Inside the dashboard `.label-th`, `.label-eyebrow`, `.label-section`, `.crm-caption` resolve to 12/16, `text-transform: none`, `letter-spacing: normal`. |
+
+Exceptions carry a marker on the line or the line above:
+`// polish-allow:uppercase <reason>` (TSX: `{/* polish-allow:uppercase <reason> */}`). For an
+`<h1>` without `page-title` the reason is required; a bare marker does not count.
 
 ## 4. Spacing
 
@@ -178,24 +196,74 @@ values (`gap-2.5`, `px-3.5`). Dense tables use tighter row padding but keep colu
 
 Primary = gold (`bg-[var(--color-primary)]` + `hover:bg-[var(--color-primary-dark)]`, black
 text). Secondary = surface-raised with warm border. Every interactive control carries the `.interactive`
-class for consistent hover/focus/active + `focus-visible` ring. Disabled = `opacity-50` +
-`cursor-not-allowed`. Always set `type="button"` on non-submit buttons.
+class for consistent hover/focus/active + `focus-visible` ring. Disabled = `DISABLED_CONTROL`
+(below), never opacity. Always set `type="button"` on non-submit buttons.
+
+Button sizes (`ui/Button.tsx`): `md` 44px on phones / 40px from `sm` (default), `dense` 36,
+`sm` 32, `compact` 28. Keep `sm`/`compact` for dense inline table cells.
+
+### Disabled and locked states
+
+Source: `src/components/ui/controlStates.ts`.
+
+| State | Class / component | Look |
+|-------|-------------------|------|
+| Disabled control | `DISABLED_CONTROL` | `cursor-not-allowed`, `border-warm-border`, `bg-disabled-bg`, `text-disabled-fg`; applies to `disabled:` and `aria-disabled:` |
+| Locked (read-only) field | `LOCKED_FIELD` / `LOCKED_SHELL_CLS` | `cursor-default bg-muted-bg text-ink` (value stays readable ink), `pr-9` reserves the lock |
+| Lock glyph | `FieldShell` + `LockedOverlay` / `LockedAdornment` (`ui/form/LockedAdornment.tsx`) | 14px padlock, `text-neutral-500`, shown only when the field is ≥ 96px wide (container query) |
+
+| Token | Light | Dark |
+|-------|-------|------|
+| `--color-disabled-bg` (`--ds-surface-disabled`) | `#F5F0EB` | `#222327` |
+| `--color-disabled-fg` (`--ds-text-disabled`) | `#546275` | `#8B93A1` |
+
+- Disabled text ≥ 4.5:1 on every surface, but always weaker than `neutral-500`
+  (`tests/design/color-contrast.test.ts`).
+- Never fade a control: no `disabled:opacity-*`, no `disabled|busy|empty ? … opacity-NN`
+  ternaries, no CSS `:disabled` rule with opacity < 1 (guards).
+- Text-only buttons (`ghost`, `link`) stay unfilled when disabled.
+- Disabled placeholders use `--color-disabled-fg`.
+- `CONTROL_CLS` (`ui/form/controlStyles.ts`) renders `disabled` and `readonly` kit fields
+  locked (`bg-muted-bg text-ink cursor-default`), not greyed.
+- Native `<input>` / `<textarea>` that can be `readOnly` or `disabled` in dashboard code sit
+  inside `<FieldShell locked={…}>`, which keeps the same element mounted and adds the
+  overlay. `[data-locked="true"] > .kit-text-field` gets the fill, ink, cursor and lock
+  padding from `globals.css` without caller styling (guard requires a wired `FieldShell`).
+- Switches and text-less choices (checkbox, radio) show a disabled state too.
+
+### Focus ring
+
+One ring across dashboard pages: 2px solid outline, 2px offset, `--color-focus`.
+
+| Constant | Classes | Use |
+|----------|---------|-----|
+| `FOCUS_RING` | `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus` | default |
+| `FOCUS_RING_INSET` | same with `-outline-offset-2` | where an outer offset would be clipped or collide (menu items, joined button groups) |
+
+- `--color-focus` = `--ds-focus` `#1C1C1E` light, `#ECEAE6` dark. On the charcoal sidebar use
+  `--color-focus-chrome` (`#F5A623`). Both ≥ 3:1 (contrast test).
+- `.dashboard-control:focus-visible`, `.cc-btn`, `.cc-focus` and `.control-composite`
+  (input + clear button share one wrapper outline) use the same 2px outline.
+- Banned (guard): accent rings (`focus:ring-primary`, `ring-[var(--color-primary…)]`,
+  colour-mix accent rings) and `ring-offset-white`.
+- Routes outside the dashboard keep the earlier box-shadow ring on `.interactive`.
 
 ## 6. Card / Panel Pattern
 
-`.card` shell = container radius (6px) + `border border-[var(--color-warm-border)] bg-surface-raised`.
+`.card` shell = container radius (8px) + `border border-[var(--color-warm-border)] bg-surface-raised`.
 Prefer the `.card` class itself over hand-rolling these properties.
 
-### Radius ladder: 2 / 4 / 6 (adopted from UAT, 26 Oct 2026)
+### Radius ladder: 2 / 4 / 6 / 8 (design system v2, 29 Nov 2026)
 
 Crisp, subtly rounded corners. The semantic tokens in `globals.css` are the source of
-truth; the Tailwind `rounded-*` scale maps onto them.
+truth; control and container read `--ds-radius-control` / `--ds-radius-card` from
+`src/app/theme/themes.generated.css`. The Tailwind `rounded-*` scale maps onto them.
 
 | Token | Value | Utility | Use |
 |-------|-------|---------|-----|
-| `--radius-control` | 4px | `rounded-md` | buttons, inputs, selects, tabs, menus/popovers, tooltips, toasts, alerts |
+| `--radius-control` | 6px | `rounded-md` | buttons, inputs, selects, tabs, menus/popovers, tooltips, toasts, alerts |
 | `--radius-badge` | 4px | `rounded-sm` | status badges, count chips, filter chips, text pills |
-| `--radius-container` | 6px | `rounded-lg` | cards, KPI tiles, panels, table wrappers, dialogs, drawers |
+| `--radius-container` | 8px | `rounded-lg` | cards, KPI tiles, panels, table wrappers, dialogs, drawers |
 | `--radius-xs` | 2px | `rounded-xs` | thin progress / meter bars |
 
 `rounded-xl`, `rounded-2xl` and `rounded-3xl` are legacy aliases of the container radius —
@@ -220,9 +288,26 @@ Elevation: exactly three shadow tokens — `--shadow-card` (resting surface, wha
 
 ## 7. Tables / List Pages
 
-Header row: `label-th` cells, `tracking-label`, neutral bg. Mobile collapses to stacked cards
+Header row: `label-th` cells, neutral bg (sentence case, no tracking inside the dashboard —
+see §3). Mobile collapses to stacked cards
 (see `ResponsiveTable`, `SlotTablePanel` mobile view). Expandable rows reveal a detail grid.
 Loading → `SkeletonRow` shimmer.
+
+### Table rules
+
+| Concern | Rule (source) |
+|---------|---------------|
+| Truncation | `TruncCell` (`ui/table/cells.tsx`) clips long text and, only when it actually overflows, opens a tooltip with the full text (anchored popover `.cell-tooltip`, Escape dismisses). Empty → `—` in `text-decor`. `nowrap` keeps short codes whole. |
+| Sticky header | `ResponsiveTable` wraps the table in `.rt-sticky-header` (`overflow-x: clip`) and `<thead class="sticky top-0">`. The shell becomes a horizontal scroller (`[data-scroll-x]`) only when the table is wider than it, so the header stays sticky on tables that fit. |
+| Phone card lists | Bounded: `cardPageSize` defaults to 50 (`DEFAULT_PAGE_SIZE`) and to 5 for `variant="nested"`. Previous/Next buttons are 44px; page changes scroll the list top into view (`preferredScrollBehavior`). |
+| Numbers | `.dashboard-theme table` sets `font-variant-numeric: tabular-nums`; `tfoot` cells never wrap. |
+| Capped totals | `Pagination countCapped` reads "1–50 of 10,000 loaded · 10,000+ total" (the server stopped counting at the total). `scrollTargetRef` scrolls the list heading into view on page change. |
+| Failed first load | The table is replaced, not emptied: `ResponsiveTable error` renders `ErrorState` (`role="alert"`) with a Retry that refetches and shows "Retrying…". Never a false "0 rows". |
+| Failed refresh | `QueryState` / `QueryFailure` with `hasData`: stale rows stay visible under an inline warning "Couldn't refresh {what}. Showing the last available data." plus Retry. |
+
+`ErrorState` (`ui/ErrorState.tsx`) is the one "Couldn't load {what}" state; `QueryState` is the
+one pending / error / empty switch for a TanStack Query result. Report pages put KPIs above
+the filters.
 
 ### Authenticated Control Room scope
 
@@ -240,8 +325,8 @@ extra section labels or darken every nested card.
 
 Within the dashboard, `--gbcr-table-header-*` resolves to muted background, neutral-600 text
 and warm borders, including sticky columns. `--color-band-*` resolves to white, charcoal and
-neutral-500. Cards remain white, 6px (container radius), with neutral hover and the existing elevation tokens.
-Shared Button/Input/Select/TablePager styling uses scoped presentation hooks: 4px (control radius) controls,
+neutral-500. Cards remain white, 8px (container radius), with neutral hover and the existing elevation tokens.
+Shared Button/Input/Select/TablePager styling uses scoped presentation hooks: 6px (control radius) controls,
 neutral secondary hover, and mobile pager touch targets. Other consumers retain their defaults.
 
 ## 8. Detail / Form Pages
@@ -264,9 +349,41 @@ domain status → tone centrally (`STATUS_TONE` / `STATUS_LABEL` constants), nev
 
 ## 10. Mobile / Responsive
 
-Breakpoints: 320 / 375 / 768 / 1024 / 1440. Tables → cards under `md`. Touch targets ≥ 36–44px
-(mobile selects use `h-9`). No horizontal page scroll; wide content scrolls inside its own
+Breakpoints: 320 / 375 / 768 / 1024 / 1440. Tables → cards under `md`. Touch targets ≥ 44px
+on phones and coarse pointers (below). No horizontal page scroll; wide content scrolls inside its own
 container. Offline state shown via `OfflineBanner`.
+
+### Touch floors
+
+Unlayered single-property rules in `globals.css`, so compact utilities (`h-8`, `size="sm"`)
+cannot shrink them. `body:has(.dashboard-theme)` reaches body-level portals (dialogs,
+listboxes, menus); field and public routes are untouched.
+
+| Media | Selector | Declaration |
+|-------|----------|-------------|
+| `(max-width: 767px), (pointer: coarse)` | `.dashboard-control`, `.dashboard-button`, `[role="option"]`, `[data-toolbar] :is(button, a)` | `min-block-size: 2.75rem` |
+| same | `.dashboard-button`, `button.dashboard-control`, `[data-toolbar] :is(button, a)` | `min-inline-size: 2.75rem` |
+| `(max-width: 767px)` | `[role="combobox"]`, `input/select/textarea.dashboard-control`, `input/textarea.kit-text-field` | `font-size: 16px` (no iOS focus zoom) |
+
+- Each rule holds exactly one declaration; the guard checks media, selector and value.
+- `@custom-variant dashboard (body:has(.dashboard-theme) &)` scopes utilities to dashboard
+  pages and their portals, e.g. `dashboard:min-h-11`.
+- Kit controls carry their own phone sizes too (`Button md` `h-11 sm:h-10`, `SearchInput md`
+  `min-h-11 sm:min-h-10`, dialog close `size-11`).
+- `.dashboard-theme main` reserves `scroll-padding-bottom` for the floating assistant.
+
+### Gestures and motion
+
+- `touch-action: manipulation` on `:where(a, button, input, select, textarea, [role="button"])`
+  inside `@layer base` removes the tap delay. Being layered and zero-specificity, explicit
+  gesture utilities win: drag handles and drawing surfaces keep `touch-none`
+  (e.g. `ReorderHandle`).
+- Reduced motion is honoured everywhere: one unlayered
+  `@media (prefers-reduced-motion: reduce)` reset on `*, *::before, *::after` sets animation
+  0.01ms × 1, transitions 0s, `scroll-behavior: auto`.
+- JS scrolling uses `preferredScrollBehavior()` (`src/lib/a11y.ts`), read at the moment of the
+  jump: `'auto'` under reduced motion, else `'smooth'`. Never hard-code `behavior: 'smooth'`.
+- Hover motion only where hover exists (Tailwind's gated `hover:` / `group-hover:` variants).
 
 ## 11. Iconography
 
@@ -285,6 +402,10 @@ Inline SVG (stroke icons, `strokeWidth` 2–2.5) sized with `size-*`. `leaflet` 
 8. No form field added just because a DB column exists.
 9. No control without a programmatic label (`aria-label` / associated `<label>`).
 10. No new font sizes outside the tokenized tiers (`text-3xs` … `text-2xl`).
+11. No faded disabled controls (`opacity`) and no accent focus rings — use `DISABLED_CONTROL` and `FOCUS_RING`.
+12. No `uppercase` or widened tracking in the dashboard; no `<h1>` without `page-title`.
+13. No hand-rolled money or dates (`S$`, `$${…}`, `toLocaleDateString`) — use `lib/format`.
+14. No "0 rows" for a failed load — use `ErrorState` / `QueryState` with Retry.
 
 ## Shared page kit (UI cleanup, 2026-10)
 
@@ -300,6 +421,8 @@ Use these on every dashboard route instead of page-local versions.
 | Tables | `ui/table` — `PlateCell`, `TruncCell`, `TableGroupRow`, `RowActions` (one action + "⋮"), `visibleColumns`, `usePagedRows` (50/page) |
 | Empty | `ui/EmptyState` (`compact` for one-line section/table empties) |
 | Dates | `lib/format/date.ts` — `9 Oct 2026`, `9 Oct 2026, 16:29`, `October 2026`, `Updated 16:29` |
+| Money / counts | `lib/format/number.ts` — `fmtMoney` `SGD 1,234.56`, `fmtInt` `1,234,567`, `fmtCount` `1,500 jobs` (see "Money and dates" below) |
+| Load states | `ui/QueryState`, `ui/ErrorState` — skeleton, error with Retry, empty with reason |
 | People | `lib/format/person.ts` — display name first, username only as fallback |
 
 Theme rules inside `.dashboard-theme`: 12px text floor (`text-2xs`/`text-3xs` resolve to 12px), one font family (display + mono resolve to the sans; IDs use tabular numerals), label classes are sentence case, bands and group rows are light (`.group-band`). Only the sidebar and top bar stay dark.
@@ -353,3 +476,102 @@ screens completion wraps below total and CCEs. CCR `/m` is unchanged.
 Page headers retain the warm divider and gold eyebrow marker. Tables, charts, forms,
 detail panels and menus stay light. Do not infer summary roles from arbitrary
 grid selectors or introduce decorative trends and invented data.
+
+## Polish sweep rules — 16 December 2026
+
+Dashboard only. Field and public routes (`/m`, `/q`, `/r`, `/j`, `/v`, login) keep the legacy
+look, including legacy money and focus. Disabled/locked and focus rules are in §5, text
+tiers in §3, tables in §7, touch and motion in §10.
+
+### Dialogs
+
+- `ui/Dialog.tsx` caps the panel to the viewport: `modal` `max-h-[90dvh]`; `sheet-bottom`
+  `max-h-[92dvh]` on phones, `sm:max-h-[90dvh]`; drawers are full height.
+- Header and footer stay put; only the body scrolls (`data-testid="dialog-body"`,
+  `min-h-0 flex-1 overflow-y-auto overscroll-contain`). Short viewports
+  (`max-height: 24rem`) tighten header padding.
+- Close button (`.kit-dialog-close`, `aria-label="Close"`): `size-11` (44px) on phones,
+  `sm:size-9` (36px) from `sm`, back to `size-11` on coarse pointers.
+
+### KPI strips
+
+- `StatStrip` (`ui/stat/StatStrip.tsx`) is `aria-busy` while any tile loads and announces
+  "Loading" once through a sibling `role="status"`. Tiles show `Skeleton` placeholders
+  (`aria-hidden`), never a false 0. An all-zero strip hides only after loading ends.
+- Money tiles take `money={number}`. The value stays exact (`fmtMoneyExact`) while it fits.
+  When it overflows the tile it shows `fmtMoneyCompact` (exact below 100,000, then
+  `k` / `M` / `B`), and the exact amount stays one press away: a dotted-underline button
+  toggles it, with `title` and an accessible name holding both. A clickable tile stays one
+  native control: compact text plus `title` and an `sr-only` exact amount.
+- Values are coloured only when the tone is a real status and the value is non-zero.
+
+### Headers and navigation
+
+| Part | Rule |
+|------|------|
+| `PageHeader` | `<h1 class="page-title">`; titles wrap (`break-words`). Optional `count` renders "Title · 9,845" (`fmtInt`, tabular, neutral-500, never wraps). |
+| `RecordHeader` | `loading` reserves the title, status and badge slots with skeletons, sets `aria-busy`, and keeps one `role="status"` mounted ("Loading" → empty). Single-token identifiers (plates) stay whole; names wrap in full. |
+| `SaveBar` | Opaque `bg-surface-raised` with `--shadow-overlay`; steps clear of the docked assistant. |
+| Breadcrumbs | `breadcrumbsFor(pathname)` (`layout/topbar/breadcrumbs.ts`) builds crumbs from `NAV_ITEMS` and `SETTINGS_NAV` labels. IDs, UUIDs and dynamic routes read "Details"; unknown routes fall back to "FleetOps". The current page is not a link. The incidents crumb is not linked unless its feature flag is on. |
+| Phone Back link | Below `sm`, on a "Details" route, the crumb trail is replaced by a 44px "Back" link to the nearest linked ancestor (`sr-only` "to {label}"). |
+| Sidebar | The active item's group opens automatically (unless the user closed it), and the active link scrolls into view (`block: 'nearest'`) on every route change. |
+
+### Toolbars
+
+- Mark a list toolbar with `data-toolbar`; mark its search with `data-toolbar-search`
+  (`SearchInput` sets it). Search is 40px (`md`; 44px on phones).
+- The shared rules live in `@layer components` behind `:where(…)`, so each toolbar's own
+  utilities win: flex, wrap, `gap: 0.5rem`, centred. In the `list-page` container below
+  40rem every child takes a full row and the search moves first (`order: -1`).
+- Do not put `data-toolbar` on grids or horizontal scrollers (chip rails, tab strips); the
+  reflow breaks their rows.
+- Buttons and links inside `[data-toolbar]` get the 44px phone touch floor.
+
+### Money and dates
+
+| Formatter | Output | Where |
+|-----------|--------|-------|
+| `fmtMoney` / `fmtMoneyExact` (`lib/format/number.ts`) | `SGD 1,234.56`, `-SGD 250.25`, `SGD 0.00` (a negative that rounds to zero is unsigned) | all dashboard money |
+| `formatCurrency` (`lib/utils.ts`) | delegates to `fmtMoney`; `null` / invalid → `—` | existing callers |
+| `fmtMoneyShort` | `SGD 1,200` on whole amounts | rate cells, approval meters, rule text |
+| `fmtMoneyAxis` | `SGD 950`, `SGD 1.2k`, `SGD 12k` | chart ticks |
+| `fmtMoneyCompact` | exact below 100,000, then `k` / `M` / `B` | KPI tiles that overflow |
+| `fmtMoneyLegacy` | `$1,234.50`, `-$250.25` | legacy surfaces only. Current call sites are all in the vendor portal `/v`; `src/server/money.ts` names it for legacy dollar display in documents |
+
+- No `S$`, no `` `$${…}` ``, no `'$' +` in dashboard code (guard).
+- Dates go through `src/lib/format/date.ts`: Singapore time (`Asia/Singapore`) on every
+  machine, 24h, fixed three-letter months. Year ≤ 1900 is a placeholder and renders `—`.
+  No `.toLocaleDateString()` / `.toLocaleTimeString()` in dashboard code (guard).
+- `statusLabel` sentence-cases codes and keeps acronyms (`PENDING_CCE` → "Pending CCE",
+  `ShortTerm` → "Short term"); digit-led codes stay one word (`B2B` → "B2b", `4WD` → "4wd").
+  Printed vouchers use `statusLabelLegacy`, which keeps the original word boundaries.
+- Exceptions: `// polish-allow:money <reason>` or `// polish-allow:date <reason>` on the line
+  or the line above (e.g. the TV-mode kiosk clock, `datetime-local` machine values).
+
+### Export button
+
+`ExportButton` (`ui/ExportButton.tsx`) states its scope ("· Current filters") and is disabled
+with a reason when `rowCount` is 0 or the role cannot export. `loadedCount` / `totalCount`
+switch the label to "Export loaded N of M" when `totalCount > loadedCount`. Pass them
+**only** when the export contains exactly the loaded rows; server-side exports that run the
+full query must not. No call site passes them today.
+
+### Guard tests
+
+`tests/design/polish-guards.test.ts` scans the dashboard scope (`src/app/(dashboard)`,
+`src/app/flat`, `src/app/theme`, `src/components` minus `mobile/` and `runner/`, plus
+`src/app/*.css`):
+
+| Guard | Fails on | Allow marker |
+|-------|----------|--------------|
+| Disabled fade | `disabled:opacity-*`, pale disabled ink, conditional fades on disabled / busy / empty, CSS `:disabled` opacity < 1 | — |
+| Locked shell | a native read-only / disabled `<input>` / `<textarea>` not wrapped in a wired `FieldShell` | — |
+| Focus ring | accent rings, `ring-offset-white` | `polish-allow:focus-ring` |
+| Text tier | `text-neutral-400`, `placeholder:text-neutral-400` | `polish-allow:text-400` |
+| Casing | `uppercase` class tokens, `@apply … uppercase`, `text-transform: uppercase`, widened tracking | `polish-allow:uppercase` |
+| Page title | an `<h1>` without a complete `page-title` class token (multiline tags included) | `polish-allow:uppercase <reason>` |
+| Touch floors | the three unlayered phone rules change shape, or the `dashboard` variant is missing | — |
+| Motion | the reduced-motion reset or the base-layer `touch-action` rule moves or changes | — |
+| Money / dates | `S$`, hand-rolled `$`, `.toLocaleDateString(` / `.toLocaleTimeString(` | `polish-allow:money`, `polish-allow:date` |
+
+Run: `npx vitest run tests/design`.
