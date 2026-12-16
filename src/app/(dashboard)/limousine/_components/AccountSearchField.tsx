@@ -1,7 +1,7 @@
 'use client';
 
 import QueryState from '@/components/ui/QueryState';
-import SuggestionPopover from './SuggestionPopover';
+import SuggestionPopover, { SuggestionField } from './SuggestionPopover';
 import { accountCode, contactName, contactsFor, type AccountContact, type AccountMatch, type SearchField } from '../_lib/newJobAccountDraft';
 import { POPOVER_DIVIDER, POPOVER_HEAD, popoverOptionClass } from './popoverStyles';
 import type { PopoverPosition } from './useAnchoredPopover';
@@ -117,7 +117,7 @@ export default function AccountSearchField({ field, label, value, active, state,
 }) {
   const id = `lj-new-job-${field}`;
   return (
-    <div className={`relative flex flex-col gap-1.5 ${active ? 'z-30' : 'z-0'}`}>
+    <SuggestionField onBlur={onBlur} className={`relative flex flex-col gap-1.5 ${active ? 'z-30' : 'z-0'}`}>
       <label htmlFor={id} className="label-th !text-2xs">{label}</label>
       <input
         id={id}
@@ -129,10 +129,9 @@ export default function AccountSearchField({ field, label, value, active, state,
         value={value}
         onChange={(event) => onType(event.target.value)}
         onFocus={onFocus}
-        onBlur={onBlur}
         className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 md:!text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
       {active && <AccountSuggestions field={field} state={state} onChoose={onChoose} />}
-    </div>
+    </SuggestionField>
   );
 }

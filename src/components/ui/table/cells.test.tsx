@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import Dialog from '../Dialog';
 import { TruncCell } from './cells';
 
 afterEach(() => {
@@ -73,4 +74,22 @@ it('removes the tab stop and tooltip when the text fits after a resize', () => {
   act(() => resize());
   expect(cell.hasAttribute('tabindex')).toBe(false);
   expect(screen.queryByRole('tooltip')).toBeNull();
+});
+
+it.each(['focus', 'hover'])('dismisses a %s tooltip before the enclosing dialog', (trigger) => {
+  measure(150);
+  const onClose = vi.fn();
+  render(<Dialog isOpen ariaLabel="Details" onClose={onClose}>
+    <button type="button">Action</button>
+    <TruncCell text={name} />
+  </Dialog>);
+  const cell = screen.getByText(name);
+  if (trigger === 'focus') act(() => cell.focus());
+  else fireEvent.mouseEnter(cell);
+  expect(screen.getByRole('tooltip')).toBeTruthy();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledOnce();
 });

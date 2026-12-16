@@ -57,7 +57,11 @@ describe('TopBar', () => {
     const settings = within(list).getByRole('link', { name: 'Settings' });
     expect(settings.getAttribute('href')).toBe('/settings');
     expect(settings.closest('li')?.classList.contains('@[28rem]:flex')).toBe(true);
-    expect(within(list).getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/settings?section=users');
+    const users = within(list).getByRole('link', { name: 'Users' });
+    expect(users.getAttribute('href')).toBe('/settings?section=users');
+    expect(users.classList).toContain('truncate');
+    expect(users.closest('li')?.classList).toContain('sm:flex');
+    expect(users.closest('li')?.classList).not.toContain('@[28rem]:flex');
     expect(list.querySelector('[aria-current="page"]')?.textContent).toBe('Details');
     const back = within(trail).getByRole('link', { name: 'Back to Users' });
     expect(back.firstChild?.textContent).toBe('Back');
@@ -88,6 +92,7 @@ describe('TopBar', () => {
     const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
     const list = trail.getByRole('list');
     expect(within(list).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/accidents']);
+    expect(within(list).getByRole('link').closest('li')?.classList).toContain('sm:flex');
     expect(within(list).getByText('Incidents')).toBeTruthy();
     expect(within(list).getByText('Statements')).toBeTruthy();
     expect(within(list).getAllByText('Details')).toHaveLength(2);

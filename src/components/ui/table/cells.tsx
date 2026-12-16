@@ -22,6 +22,8 @@ function showTooltip(element: HTMLSpanElement | null) {
   }
 }
 
+const TRUNCATE = 'block max-w-[16rem] truncate [@media(pointer:coarse)]:whitespace-normal [@media(pointer:coarse)]:wrap-anywhere';
+
 function ClippedText({ text, className }: { text: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const id = useId();
@@ -45,19 +47,22 @@ function ClippedText({ text, className }: { text: string; className?: string }) 
 
   useEffect(() => {
     if (!open) return;
-    // Escape also dismisses a mouse-triggered tooltip when focus is elsewhere.
+    // Run before the dialog's document capture listener, including for hover
+    // tooltips where focus is still on another control.
     const dismiss = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setOpen(false);
     };
-    document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
+    window.addEventListener('keydown', dismiss, true);
+    return () => window.removeEventListener('keydown', dismiss, true);
   }, [open]);
 
   return (
     <span
       ref={ref}
       className={cn(
-        'block max-w-[16rem] truncate [@media(pointer:coarse)]:whitespace-normal [@media(pointer:coarse)]:wrap-anywhere',
+        TRUNCATE,
         overflow && FOCUS_RING_INSET,
         open && 'cell-tooltip-anchor',
         className,
@@ -85,9 +90,16 @@ function ClippedText({ text, className }: { text: string; className?: string }) 
 }
 
 /** Long text wraps on touch. IDs and plates always stay whole. */
-export function TruncCell({ text, className, nowrap }: { text: string | null | undefined; className?: string; nowrap?: boolean }) {
+export function TruncCell({ text, className, nowrap, interactive = true }: {
+  text: string | null | undefined;
+  className?: string;
+  nowrap?: boolean;
+  /** Set to false when the surrounding button or link owns focus. */
+  interactive?: boolean;
+}) {
   if (!text) return <span className="text-decor">—</span>;
   if (nowrap) return <span className={cn(className, 'whitespace-nowrap')}>{text}</span>;
+  if (!interactive) return <span className={cn(TRUNCATE, className)} title={text}>{text}</span>;
   return <ClippedText text={text} className={className} />;
 }
 

@@ -297,6 +297,7 @@ export default function InspectionsPage() {
           <ResponsiveTable<Inspection>
             columns={columns}
             data={rows}
+            resetKey={JSON.stringify([page, appliedSearch, appliedType, appliedStatus])}
             rowKey={(row) => String(row.id)}
             loading={isLoading}
             emptyTitle="No inspections found."

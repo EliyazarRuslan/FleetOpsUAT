@@ -22,7 +22,7 @@ function CustomerRow({ customer: c, expanded, onToggle }: { customer: Customer; 
     >
       <td className={TD}>
         <RowExpandButton expanded={expanded} onToggle={onToggle} label={c.name}>
-          <TruncCell text={c.name} className="max-w-[12rem] font-semibold text-ink xl:max-w-[14rem]" />
+          <TruncCell interactive={false} text={c.name} className="max-w-[12rem] font-semibold text-ink xl:max-w-[14rem]" />
         </RowExpandButton>
         <span className="block whitespace-nowrap pl-[18px] text-xs tabular-nums text-neutral-500 xl:hidden">{c.code}</span>
       </td>

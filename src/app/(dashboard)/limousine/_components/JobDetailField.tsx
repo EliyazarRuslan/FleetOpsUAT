@@ -4,6 +4,7 @@ import type { LimousineJobContactType } from '@/lib/limousineJobContacts';
 import {
   CONTACT_FIELDS, contactDetailsChanged, contactTypeOfField, type AccountParts, type JobDetailFieldDef,
 } from '../_lib/newJobAccountDraft';
+import { SuggestionField } from './SuggestionPopover';
 import JobContactPopover from './JobContactPopover';
 import type { JobContactsPanel } from './useJobContactsPanel';
 
@@ -53,7 +54,10 @@ export default function JobDetailField({ def, parts, panel, onFocusContact }: {
   const term = nameOf ? panel.searches[nameOf].term : '';
   const open = Boolean(nameOf) && panel.activeType === nameOf;
   return (
-    <div className={`relative flex flex-col gap-1.5 ${open ? 'z-20' : ''}`}>
+    <SuggestionField
+      className={`relative flex flex-col gap-1.5 ${open ? 'z-20' : ''}`}
+      onBlur={(event) => { if (nameOf) panel.blurName(nameOf, event); }}
+    >
       <label htmlFor={id} className="label-th !text-2xs">{label}</label>
       <input
         id={id}
@@ -69,11 +73,10 @@ export default function JobDetailField({ def, parts, panel, onFocusContact }: {
           onFocusContact();
           panel.focusField(key);
         }}
-        onBlur={(event) => { if (nameOf) panel.blurName(nameOf, event); }}
         onChange={(event) => panel.changeField(key, event.target.value)}
         className={INPUT_CLASS}
       />
       {nameOf && <ContactNameExtras type={nameOf} parts={parts} panel={panel} />}
-    </div>
+    </SuggestionField>
   );
 }

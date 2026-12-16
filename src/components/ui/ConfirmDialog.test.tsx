@@ -62,6 +62,8 @@ it('keeps the confirmation actions outside the scrolling fields and the reason m
   expect(reason).toHaveClass('border-[var(--color-control-border)]', 'focus-visible:outline-focus');
   expect(reason).not.toHaveClass('h-10');
   const body = screen.getByTestId('dialog-body');
+  expect(screen.getByRole('dialog')).toHaveClass('overflow-y-auto', 'dashboard:overflow-hidden');
+  expect(body).toHaveClass('contents', 'dashboard:block', 'dashboard:overflow-y-auto');
   expect(body).toContainElement(input);
   expect(body).not.toContainElement(screen.getByRole('button', { name: 'Resolve case' }));
 });

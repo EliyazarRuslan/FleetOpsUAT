@@ -57,6 +57,8 @@ export interface ResponsiveTableProps<T> {
   mobileCard: (row: T) => React.ReactNode;
   /** Cards per phone page. Defaults to 5 for nested lists and 50 otherwise. */
   cardPageSize?: number;
+  /** Stable identity of the applied filters, tab and external page, independent of refreshed rows. */
+  resetKey?: string | number;
   onRowClick?: (row: T) => void;
   expandable?: ResponsiveTableExpandable<T>;
   /** Rendered when `data` is empty and not loading/erroring. Falls back to EmptyState. */
@@ -175,11 +177,15 @@ function observeTableWidth(shell: HTMLDivElement | null) {
   return () => observer.disconnect();
 }
 
-function useCardPage<T>(data: T[], size: number) {
-  const [page, goTo] = useState(1);
-  const slice = paginate(data, page, size);
+function useCardPage<T>(data: T[], size: number, sort: SortState | null, resetKey?: string | number) {
+  const [current, setCurrent] = useState({ page: 1, sort, resetKey });
+  const reset = !Object.is(current.resetKey, resetKey)
+    || current.sort?.key !== sort?.key
+    || current.sort?.direction !== sort?.direction;
+  const slice = paginate(data, reset ? 1 : current.page, size);
+  const goTo = (page: number) => setCurrent({ page, sort, resetKey });
   // Remember a clamped page so adding rows cannot revive a page that disappeared.
-  if (page !== slice.page) goTo(slice.page);
+  if (reset || current.page !== slice.page) goTo(slice.page);
   return { ...slice, goTo };
 }
 
@@ -220,6 +226,7 @@ export default function ResponsiveTable<T>({
   emptyDescription,
   variant = 'list',
   cardPageSize,
+  resetKey,
   stickyFirstCol = false,
   stickyActionCol,
 }: ResponsiveTableProps<T>) {
@@ -251,7 +258,7 @@ export default function ResponsiveTable<T>({
   const cardTop = useRef<HTMLDivElement>(null);
   const defaultSize = variant === 'nested' ? 5 : DEFAULT_PAGE_SIZE;
   const size = cardPageSize && Number.isInteger(cardPageSize) && cardPageSize > 0 ? cardPageSize : defaultSize;
-  const cards = useCardPage(data, size);
+  const cards = useCardPage(data, size, sort, resetKey);
   function changeCardPage(next: number) {
     cards.goTo(next);
     cardTop.current?.scrollIntoView?.({ block: 'start', behavior: preferredScrollBehavior() });

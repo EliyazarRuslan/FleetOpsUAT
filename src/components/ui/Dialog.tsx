@@ -41,10 +41,10 @@ function panelVariantClass(variant: DialogVariant, size: DialogSize | undefined,
   const maxW = sizeClasses[size ?? 'md'];
   const smMaxW = smSizeClasses[size ?? 'md'];
   const classes: Record<DialogVariant, string> = {
-    modal: `w-full ${maxW} max-h-[90dvh] ${panelOverflow} rounded-lg`,
+    modal: `w-full ${maxW} max-h-[90dvh] ${panelOverflow} rounded-2xl dashboard:rounded-lg`,
     'drawer-right': `size-full ${size ? smMaxW : 'sm:max-w-md'} ${panelOverflow}`,
     'drawer-left': `size-full sm:max-w-xs ${panelOverflow}`,
-    'sheet-bottom': `w-full ${smMaxW} max-h-[92dvh] sm:max-h-[90dvh] ${panelOverflow} rounded-t-lg sm:rounded-lg mt-auto sm:mt-0`,
+    'sheet-bottom': `w-full ${smMaxW} dashboard:max-sm:max-h-[92dvh] sm:max-h-[90dvh] ${panelOverflow} rounded-t-2xl sm:rounded-2xl dashboard:max-sm:rounded-t-lg dashboard:sm:rounded-lg mt-auto sm:mt-0`,
   };
   return classes[variant];
 }
@@ -75,13 +75,14 @@ interface DialogProps {
 /** Standardized header band: slot content + close button. */
 function DialogHeader({ header, onClose }: { header: React.ReactNode; onClose: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-6 py-4 [@media(max-height:24rem)]:py-2 border-b border-neutral-100 shrink-0">
+    <div className="flex items-center justify-between gap-4 px-6 py-4 dashboard:[@media(max-height:24rem)]:py-2 border-b border-neutral-100 shrink-0">
       <div className="min-w-0 flex-1">{header}</div>
       <button
         type="button"
         onClick={onClose}
         className={cn(
-          'kit-dialog-close inline-flex shrink-0 items-center justify-center size-11 -mx-2 -my-1 sm:size-9 sm:-mx-1 sm:pointer-coarse:size-11 sm:pointer-coarse:-mx-2',
+          'kit-dialog-close shrink-0 p-1 dashboard:p-0 dashboard:inline-flex dashboard:items-center dashboard:justify-center',
+          'dashboard:size-11 dashboard:-mx-2 dashboard:-my-1 dashboard:sm:size-9 dashboard:sm:-mx-1 dashboard:sm:pointer-coarse:size-11 dashboard:sm:pointer-coarse:-mx-2',
           'text-neutral-500 hover:text-ink transition-colors rounded-md hover:bg-neutral-100',
           FOCUS_RING,
         )}
@@ -95,10 +96,13 @@ function DialogHeader({ header, onClose }: { header: React.ReactNode; onClose: (
   );
 }
 
-/** The parent supplies at least p-1 so the focus gutter stays inside the panel. */
-export function DialogBody({ children }: { children: React.ReactNode }) {
+/** On legacy routes only dialogs with header/footer slots scroll inside the panel. */
+export function DialogBody({ children, hasChrome = false }: { children: React.ReactNode; hasChrome?: boolean }) {
   return (
-    <div data-testid="dialog-body" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1 -m-1">
+    <div data-testid="dialog-body" className={cn(
+      hasChrome ? 'flex-1 overflow-y-auto' : 'contents dashboard:block dashboard:flex-1 dashboard:overflow-y-auto',
+      'dashboard:min-h-0 dashboard:overscroll-contain dashboard:p-1 dashboard:-m-1',
+    )}>
       {children}
     </div>
   );
@@ -219,7 +223,7 @@ export default function Dialog({
   // When header or footer provided, inner content wrapper handles scroll —
   // panel itself must NOT scroll (else header+footer scroll away).
   const hasChrome = Boolean(header || footer);
-  const panelOverflow = hasChrome ? 'overflow-hidden' : 'min-h-0 overflow-y-auto overscroll-contain';
+  const panelOverflow = hasChrome ? 'overflow-hidden' : 'overflow-y-auto dashboard:min-h-0 dashboard:overscroll-contain';
   const panelDefaultCls = cn(
     'kit-dialog relative bg-surface-overlay shadow-[var(--shadow-overlay)] ring-1 ring-[var(--color-overlay-ring)] flex flex-col',
     panelVariantClass(variant, size, panelOverflow),
@@ -250,14 +254,14 @@ export default function Dialog({
           <DialogCloseContext value={requestClose}>
             {header && <DialogHeader header={header} onClose={requestClose} />}
             {hasChrome ? (
-              <div className="flex min-h-0 flex-1 flex-col p-1">
-                <DialogBody>{children}</DialogBody>
+              <div className="contents dashboard:flex dashboard:min-h-0 dashboard:flex-1 dashboard:flex-col dashboard:p-1">
+                <DialogBody hasChrome>{children}</DialogBody>
               </div>
             ) : (
               children
             )}
             {footer && (
-              <div className="shrink-0 border-t border-neutral-100 px-6 py-4 [@media(max-height:24rem)]:py-1">
+              <div className="shrink-0 border-t border-neutral-100 px-6 py-4 dashboard:[@media(max-height:24rem)]:py-1">
                 {footer}
               </div>
             )}

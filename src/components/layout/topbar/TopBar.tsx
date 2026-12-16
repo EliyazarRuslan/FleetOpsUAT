@@ -20,19 +20,20 @@ function Breadcrumbs() {
   const crumbs = breadcrumbsFor(usePathname(), { incidentsEnabled: accidentSasEnabledInBrowserBundle() });
   const current = crumbs[crumbs.length - 1];
   const ancestors = crumbs.slice(0, -1);
-  const parent = current.label === 'Details' ? ancestors.findLast(crumb => crumb.href) : undefined;
+  const parent = ancestors.findLast(crumb => crumb.href);
+  const back = current.label === 'Details' ? parent : undefined;
 
   return (
     <div className="min-w-0 flex-1 [container-type:inline-size] sm:basis-52">
       <nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
-        {parent?.href && (
-          <Link href={breadcrumbHref(parent.href)} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-medium text-ink sm:hidden ${FOCUS_RING}`}>
-            Back{' '}<span className="sr-only">to {parent.label}</span>
+        {back?.href && (
+          <Link href={breadcrumbHref(back.href)} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-medium text-ink sm:hidden ${FOCUS_RING}`}>
+            Back{' '}<span className="sr-only">to {back.label}</span>
           </Link>
         )}
-        <ol className={`flex items-center gap-2 ${parent ? 'max-sm:hidden' : ''}`}>
+        <ol className={`flex items-center gap-2 ${back?.href ? 'max-sm:hidden' : ''}`}>
           {ancestors.map(({ label, href }, index) => (
-            <li key={href ?? index} className="hidden min-w-0 items-center gap-2 @[28rem]:flex">
+            <li key={href ?? index} className={`hidden min-w-0 items-center gap-2 ${href && href === parent?.href ? 'sm:flex' : '@[28rem]:flex'}`}>
               {href ? (
                 <Link href={breadcrumbHref(href)} className={`truncate rounded-sm hover:text-ink hover:underline ${FOCUS_RING}`}>{label}</Link>
               ) : (

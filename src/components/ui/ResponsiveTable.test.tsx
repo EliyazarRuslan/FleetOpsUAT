@@ -149,3 +149,18 @@ it.each([3, 0])('hides the pager at %i rows and stays on page 1 when rows return
   rerender(nested(23));
   expect(screen.getByText('Showing 1–5 of 23')).toBeTruthy();
 });
+
+it.each(['key', 'direction', 'clear', 'filter'])('resets card pagination on a changed sort or filter (%s)', (change) => {
+  const sort = { key: 'name', direction: 'asc' } as const;
+  const props = { ...cards, variant: 'nested' as const, sort, resetKey: 'ready' };
+  const { rerender } = render(<ResponsiveTable {...props} data={rows(20)} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  rerender(<ResponsiveTable {...props} data={rows(20)} sort={{ ...sort }} />);
+  expect(screen.getByText('Showing 6–10 of 20')).toBeTruthy();
+  const next = change === 'clear' ? null : {
+    key: change === 'key' ? 'id' : 'name',
+    direction: change === 'direction' ? 'desc' as const : 'asc' as const,
+  };
+  rerender(<ResponsiveTable {...props} data={rows(21)} sort={next} resetKey={change === 'filter' ? 'done' : 'ready'} />);
+  expect(screen.getAllByRole('article')[0].textContent).toBe('Row 1');
+});

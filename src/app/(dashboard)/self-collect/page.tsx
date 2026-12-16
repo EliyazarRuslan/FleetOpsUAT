@@ -1,5 +1,7 @@
 'use client';
 
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
@@ -12,6 +14,7 @@ import SelfCollectActions from '@/components/jobs/SelfCollectActions';
 import { PlateCell } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
 import { statusLabel } from '@/lib/status/statusTone';
+import Loading from './loading';
 
 interface VehicleRef {
   vehicleNumber: string;
@@ -59,6 +62,11 @@ async function fetchJobs(params: URLSearchParams): Promise<SelfCollectJob[]> {
 }
 
 export default function SelfCollectPage() {
+  return <Suspense fallback={<Loading />}><SelfCollectList /></Suspense>;
+}
+
+function SelfCollectList() {
+  const tab = useSearchParams().get('tab') ?? '';
   // The /api/jobs endpoint filters by a single (jobType, isSelfCollect) at a
   // time. Self-collect work shows up in two ways:
   //   1. jobs explicitly created as SELF_COLLECT_PREP, and
@@ -242,6 +250,7 @@ export default function SelfCollectPage() {
       ) : (
         <ResponsiveTable<SelfCollectJob>
           data={merged}
+          resetKey={tab}
           columns={columns}
           rowKey={(j) => j.id}
           mobileCard={mobileCard}

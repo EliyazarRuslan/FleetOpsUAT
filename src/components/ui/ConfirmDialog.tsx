@@ -89,9 +89,14 @@ function ConfirmBody({
   const phraseMissing = Boolean(typedConfirmation && typed !== typedConfirmation);
 
   return (
-    <div className="flex min-h-0 flex-col p-6 [@media(max-height:24rem)]:py-2">
+    <div className="p-6 dashboard:flex dashboard:min-h-0 dashboard:flex-col dashboard:[@media(max-height:24rem)]:py-2">
       <div className="flex shrink-0 gap-4">
-        <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>{variantIcons[variant]}</div>
+        {/* The legacy description starts below the title, independent of the icon's inset. */}
+        <div className={cn(
+          'shrink-0',
+          description ? 'relative top-0.5 dashboard:top-auto dashboard:mt-0.5' : 'mt-0.5',
+          iconClasses[variant],
+        )}>{variantIcons[variant]}</div>
         <h3 id={titleId} className="min-w-0 text-base font-semibold text-ink">{title}</h3>
       </div>
       <DialogBody>
@@ -119,7 +124,7 @@ function ConfirmBody({
           )}
         </div>
       </DialogBody>
-      <div className="flex shrink-0 flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-6 [@media(max-height:24rem)]:pt-2">
+      <div className="flex shrink-0 flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-6 dashboard:[@media(max-height:24rem)]:pt-2">
         <Button variant="command" onClick={onClose} disabled={loading}>{cancelLabel}</Button>
         <Button
           variant={confirmButtonVariant[variant]}
@@ -138,7 +143,7 @@ export default function ConfirmDialog({ open, ...body }: ConfirmDialogProps) {
   // The title names the dialog, so screen readers announce what is being confirmed.
   const titleId = useId();
   return (
-    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm" ariaLabelledBy={titleId} className="overflow-hidden">
+    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm" ariaLabelledBy={titleId} className="dashboard:overflow-hidden">
       <ConfirmBody {...body} titleId={titleId} />
     </Dialog>
   );

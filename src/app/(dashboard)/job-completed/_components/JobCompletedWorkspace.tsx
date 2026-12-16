@@ -80,6 +80,7 @@ export default function JobCompletedWorkspace() {
 
       <CompletedJobsTable
         rows={rows}
+        resetKey={JSON.stringify([page, list.search.query, list.range.from, list.range.to, list.b2b])}
         loading={query.isPending}
         filtered={list.filtered}
         onOpen={(r) => setDetailId(r.id)}

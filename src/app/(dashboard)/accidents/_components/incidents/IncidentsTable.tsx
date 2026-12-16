@@ -50,10 +50,11 @@ function MobileCard({ row }: { row: IncidentRow }) {
 }
 
 /** Incident cases, newest activity first; a row opens its case drawer. */
-export default function IncidentsTable({ rows, onOpen }: { rows: IncidentRow[]; onOpen: (id: string) => void }) {
+export default function IncidentsTable({ rows, resetKey, onOpen }: { rows: IncidentRow[]; resetKey: string; onOpen: (id: string) => void }) {
   return (
     <ResponsiveTable
       data={rows}
+      resetKey={resetKey}
       columns={COLUMNS}
       rowKey={(r) => r.id}
       mobileCard={(r) => <MobileCard row={r} />}

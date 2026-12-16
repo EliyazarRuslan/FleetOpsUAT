@@ -1128,10 +1128,15 @@ body:not(:has(.dashboard-theme)) .interactive:focus-visible {
 body:not(:has(.dashboard-theme)) {
   .kit-dialog { @apply shadow-2xl; }
   .kit-dialog-close:focus-visible { outline-color: var(--color-ink); }
-  .kit-confirm-field { border-color: var(--color-neutral-200); }
+  .kit-confirm-field {
+    height: auto;
+    border-color: var(--color-neutral-200);
+    transition: none;
+  }
   .kit-confirm-field::placeholder { color: color-mix(in oklab, currentColor 50%, transparent); }
   .kit-confirm-field:focus-visible { outline-color: var(--color-ink); outline-offset: 1px; }
   .dashboard-button:focus-visible {
+    outline: none;
     box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-primary);
   }
   .dashboard-button:disabled {
@@ -1147,6 +1152,7 @@ body:not(:has(.dashboard-theme)) {
   .dashboard-button[data-variant="link"]:disabled { border-color: currentColor; background: transparent; }
   .kit-text-field:not(.kit-native-field)::placeholder, .kit-select-placeholder { color: var(--color-neutral-400); }
   .kit-text-field:not(.kit-native-field):focus-visible {
+    outline: none;
     box-shadow: 0 0 0 1px var(--color-white), 0 0 0 3px var(--color-ink);
   }
   [data-locked-adornment] { display: none; }
@@ -1181,6 +1187,7 @@ body:not(:has(.dashboard-theme)) {
     color: var(--color-disabled-fg);
   }
   .dashboard-control[role="combobox"]:is(:focus-visible, [aria-expanded="true"]) {
+    outline: none;
     border-color: var(--color-primary);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 30%, transparent);
   }

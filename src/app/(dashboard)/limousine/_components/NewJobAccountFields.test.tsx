@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NewJobAccountFields from './NewJobAccountFields';
 import { SubconPicker } from './SubconRatesTab';
@@ -487,4 +487,36 @@ it('uses short headings for empty account and saved contact searches', () => {
   fireEvent.change(name, { target: { value: 'unmatched' } });
   expect(screen.getByText('No matching saved contacts')).toBeTruthy();
   expect(screen.getByText(/Try another name\./)).toBeTruthy();
+});
+
+it.each(['accounts', 'saved contacts'])('tabs to portaled Retry and back for %s', async (what) => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  if (what === 'saved contacts') {
+    fireEvent.change(company, { target: { value: 'Example Mobility' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  }
+  const input = what === 'accounts' ? company : screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: 'offline' } });
+  const retry = screen.getByRole('button', { name: 'Retry' });
+  vi.useFakeTimers();
+  try {
+    fireEvent.keyDown(input, { key: 'Tab' });
+    act(() => vi.advanceTimersByTime(200));
+    expect(document.activeElement).toBe(retry);
+    fireEvent.keyDown(retry, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(document.activeElement).toBe(retry);
+    await act(async () => { fireEvent.click(retry); });
+    expect(refetchSearch).toHaveBeenCalledOnce();
+    // A retry can replace the button with a loading indicator.
+    expect(document.activeElement).toBe(input);
+    act(() => screen.getByLabelText('PO/Client Ref').focus());
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
