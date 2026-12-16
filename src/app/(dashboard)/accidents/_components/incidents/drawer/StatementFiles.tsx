@@ -5,8 +5,7 @@ import type { StaffStatementDto } from '@/lib/accidents/web/types';
 import { fileHref } from '../../../_lib/incidentApi';
 import { statementFileView } from './attachmentModel';
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
-const THUMB = `interactive block size-16 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] ${FOCUS}`;
+const THUMB = 'interactive block size-16 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]';
 
 /** Sketch thumbnail and the statement's own files, each opening in a new tab (NRIC documents: audited, or restricted). */
 export default function StatementFiles({ caseId, statement, canReveal }: { caseId: string; statement: StaffStatementDto; canReveal: boolean }) {

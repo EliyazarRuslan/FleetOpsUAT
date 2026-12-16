@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -134,7 +135,7 @@ export default function PlateSearchInput({
         className={cn(
           // flat-allow: search input
           'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised font-semibold tabular-nums text-ink placeholder:font-normal placeholder:text-neutral-400',
-          'transition-shadow focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2',
+          'transition-shadow', FOCUS_RING,
           hero ? 'h-11 pl-12 pr-4 text-sm' : 'h-11 pl-10 pr-3 text-sm',
         )}
       />

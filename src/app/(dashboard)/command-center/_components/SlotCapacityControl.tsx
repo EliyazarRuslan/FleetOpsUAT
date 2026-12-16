@@ -127,7 +127,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
         aria-expanded={open}
         title={`${slotLabel} holds ${max} jobs — click to change`}
         aria-label={`${slotLabel} capacity ${count} of ${max} — change capacity`}
-        className="interactive flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
+        className="interactive flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-neutral-100"
       >
         <SlotBookedMeter count={count} max={max} />
         <svg className="size-3.5 shrink-0 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">

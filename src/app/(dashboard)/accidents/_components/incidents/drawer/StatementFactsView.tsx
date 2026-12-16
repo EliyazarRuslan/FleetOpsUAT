@@ -9,8 +9,6 @@ interface StatementFactsViewProps {
   onReveal?: (person: StatementPerson) => void;
 }
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
-
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
@@ -28,7 +26,7 @@ function PersonRow({ person, onReveal }: { person: StatementPerson; onReveal?: (
       {person.detail && <span className="text-neutral-600">{person.detail}</span>}
       {person.nricMasked && <span className="font-mono text-xs text-neutral-600">{person.nricMasked}</span>}
       {onReveal && person.target && (
-        <button type="button" onClick={() => onReveal(person)} className={`interactive rounded text-xs font-medium text-ink underline underline-offset-2 ${FOCUS}`} aria-label={`Reveal NRIC of ${groupName(person.group).toLowerCase()} ${person.name}`}>
+        <button type="button" onClick={() => onReveal(person)} className="interactive rounded text-xs font-medium text-ink underline underline-offset-2" aria-label={`Reveal NRIC of ${groupName(person.group).toLowerCase()} ${person.name}`}>
           Reveal NRIC
         </button>
       )}

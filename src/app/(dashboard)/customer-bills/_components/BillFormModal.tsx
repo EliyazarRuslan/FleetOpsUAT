@@ -1,6 +1,6 @@
 'use client';
 
-import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { DISABLED_CONTROL, FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
@@ -488,7 +488,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                   type="button"
                   onClick={() => onPick(claim)}
                   disabled={picked}
-                  className={`flex w-full items-center justify-between gap-3 rounded-md border border-neutral-200/70 bg-surface-raised px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors ${DISABLED_CONTROL}`}
+                  className={`flex w-full items-center justify-between gap-3 rounded-md border border-neutral-200/70 bg-surface-raised px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] ${FOCUS_RING_INSET} transition-colors ${DISABLED_CONTROL}`}
                   aria-label={`Add claim ${claim.claimRef} (${formatCurrency(claim.amount)})`}
                 >
                   <span className="min-w-0">

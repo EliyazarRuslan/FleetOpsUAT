@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import Modal from '@/components/ui/modal';
 import { MediaFull, MediaThumb } from '@/components/ui/MediaThumb';
@@ -26,7 +27,7 @@ export default function ClaimPhotoGrid({ claim }: { claim: CustomerClaimDto }) {
                 key={photo.id}
                 type="button"
                 onClick={() => setLightbox(photo)}
-                className="group block overflow-hidden rounded-lg border border-neutral-200 transition-colors hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                className={`group block overflow-hidden rounded-lg border border-neutral-200 transition-colors hover:shadow-md ${FOCUS_RING}`}
                 aria-label={`Enlarge claim photo ${photo.id}`}
               >
                 <span className="block aspect-square w-full transition-transform duration-200 group-hover:scale-[1.03]">

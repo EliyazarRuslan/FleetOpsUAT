@@ -1,6 +1,6 @@
 'use client';
 
-import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { DISABLED_CONTROL, FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { cn } from '@/lib/utils';
 import { useId } from 'react';
 import type { ManagerColumn } from '@/hooks/useTableViews';
@@ -21,7 +21,7 @@ function MoveButton({ label, path, disabled, onClick }: { label: string; path: s
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className={cn('interactive inline-flex size-9 items-center justify-center rounded-md text-neutral-500 hover:bg-muted-bg hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+      className={cn('interactive inline-flex size-9 items-center justify-center rounded-md text-neutral-500 hover:bg-muted-bg hover:text-ink', FOCUS_RING_INSET, DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
     >
       <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d={path} />

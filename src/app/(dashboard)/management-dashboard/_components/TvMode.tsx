@@ -77,7 +77,7 @@ export default function TvMode({ tabs, initialTab, render, onExit }: TvModeProps
     <div
       ref={wrapperRef}
       data-kiosk
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-inverse px-8 py-6 text-on-inverse"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-charcoal px-8 py-6 text-white"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -132,7 +132,8 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
         <button
           type="button"
           onClick={onExit}
-          className="interactive ml-2 rounded-md border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          // The unlayered interactive outline reads --color-focus even on chrome.
+          className="interactive ml-2 rounded-md border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 [--color-focus:var(--color-focus-chrome)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-chrome"
         >
           Exit
         </button>

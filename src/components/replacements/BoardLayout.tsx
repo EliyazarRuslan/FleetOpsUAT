@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import type { ReactNode } from 'react';
 
 /**
@@ -101,7 +102,7 @@ export function BoardCard({ onOpen, ...body }: BoardCardProps) {
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className={`${CARD_CLASS} interactive hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]`}
+      className={`${CARD_CLASS} interactive hover:border-ink ${FOCUS_RING_INSET}`}
     >
       <BoardCardBody {...body} />
     </button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -291,7 +292,7 @@ export default function ClaimsTab() {
                 key={c.id}
                 type="button"
                 onClick={() => setActiveClaimId(c.id)}
-                className="block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                className={`block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 ${FOCUS_RING_INSET}`}
                 aria-label={`Review claim ${c.claimRef}`}
               >
                 <div className="flex items-start justify-between gap-2">

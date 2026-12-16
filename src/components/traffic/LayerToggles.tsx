@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import { cn } from '@/lib/utils';
 import { fmtUpdated } from '@/lib/format/date';
 
@@ -38,7 +39,7 @@ function LayerChip({ on, label, onClick }: { on: boolean; label: string; onClick
       aria-pressed={on}
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
+        FOCUS_RING,
         on
           ? 'border-[var(--color-charcoal)] bg-inverse text-on-inverse hover:opacity-90'
           : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-neutral-400 hover:text-ink',

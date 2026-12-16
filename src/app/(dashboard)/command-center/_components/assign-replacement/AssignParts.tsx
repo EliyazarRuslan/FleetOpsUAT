@@ -1,6 +1,6 @@
 'use client';
 
-import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { DISABLED_CONTROL, FOCUS_RING } from '@/components/ui/controlStates';
 import Select from '@/components/ui/Select';
 import Spinner from '@/components/ui/spinner';
 import Tabs from '@/components/ui/tabs';
@@ -102,10 +102,10 @@ export function ReasonPicker({
             placeholder="Say why — e.g. aircon fault on the cover"
             aria-invalid={noteMissing}
             // flat-allow: text input
-            className={`h-8 w-full rounded-md border bg-surface-raised px-2.5 text-xs focus:outline-none focus-visible:ring-2 ${
+            className={`h-8 w-full rounded-md border bg-surface-raised px-2.5 text-xs ${FOCUS_RING} ${
               noteMissing
-                ? 'border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]/40'
-                : 'border-neutral-200 focus-visible:ring-[var(--color-primary)]/40'
+                ? 'border-[var(--color-danger)]'
+                : 'border-neutral-200'
             }`}
           />
           {noteMissing && (
@@ -206,7 +206,7 @@ export function CandidateList({
             onClick={() => onAssign(v)}
             disabled={assigning || blockedReason != null}
             title={blockedReason ?? undefined}
-            className={`interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${DISABLED_CONTROL}`}
+            className={`interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
           >
             {assigning ? 'Assigning…' : 'Assign'}
           </button>

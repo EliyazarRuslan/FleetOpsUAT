@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { useCallback, useState } from 'react';
 import { toISODate } from '@/lib/dateField';
 import Select from '@/components/ui/Select';
@@ -9,7 +10,7 @@ import type { ColumnDef } from './genericFleetTypes';
 type SaveFn = (id: string, key: string, val: string) => void;
 
 // flat-allow: inline editor input
-const EDIT_INPUT = 'w-full rounded border border-[var(--color-primary)] bg-surface-raised px-1 py-0.5 text-sm outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30';
+const EDIT_INPUT = `w-full rounded border border-[var(--color-primary)] bg-surface-raised px-1 py-0.5 text-sm ${FOCUS_RING_INSET}`;
 
 /** Edit affordance: a pencil that appears on row hover / keyboard focus. */
 function PencilIcon() {

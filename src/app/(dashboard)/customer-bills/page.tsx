@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -295,7 +296,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
               key={b.id}
               type="button"
               onClick={() => onRowClick(b)}
-              className="w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-transform"
+              className={`w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] ${FOCUS_RING_INSET} transition-transform`}
               aria-label={`Open bill ${b.billRef} for ${b.customerName}`}
             >
               <div className="flex items-start justify-between gap-2">
