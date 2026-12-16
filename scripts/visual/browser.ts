@@ -90,6 +90,13 @@ async function settle(page: Page, scene: Scene, theme: ThemePref) {
     await page.getByText('Driver assignments', { exact: true }).waitFor();
     await page.locator('.leaflet-container').first().waitFor();
     await page.waitForTimeout(600);
+    // Leaflet measures its container once. When the layout settles after that
+    // (the gutter rule above), the map stays a few pixels off centre, in some
+    // runs and not others. A resize event makes it re-measure and re-centre.
+    await page.evaluate(`(async () => {
+      window.dispatchEvent(new Event('resize'));
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+    })()`);
   } else {
     await page.waitForLoadState('networkidle', { timeout: 30000 });
   }
