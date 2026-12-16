@@ -307,6 +307,9 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   body:has(.dashboard-theme) :is(.dashboard-control, .dashboard-button, [role="option"], [data-toolbar] :is(button, a)) {
     min-block-size: 2.75rem;
   }
+  body:has(.dashboard-theme) :is(.dashboard-button, button.dashboard-control, [data-toolbar] :is(button, a)) {
+    min-inline-size: 2.75rem;
+  }
 }
 @media (max-width: 767px) {
   body:has(.dashboard-theme) :is([role="combobox"], input.dashboard-control, select.dashboard-control, textarea.dashboard-control, input.kit-text-field, textarea.kit-text-field) {

@@ -327,6 +327,7 @@ describe('dashboard touch targets', () => {
 
   it.each([
     ['(max-width: 767px), (pointer: coarse)', 'body:has(.dashboard-theme) :is(.dashboard-control, .dashboard-button, [role="option"], [data-toolbar] :is(button, a))', 'min-block-size', '2.75rem'],
+    ['(max-width: 767px), (pointer: coarse)', 'body:has(.dashboard-theme) :is(.dashboard-button, button.dashboard-control, [data-toolbar] :is(button, a))', 'min-inline-size', '2.75rem'],
     ['(max-width: 767px)', 'body:has(.dashboard-theme) :is([role="combobox"], input.dashboard-control, select.dashboard-control, textarea.dashboard-control, input.kit-text-field, textarea.kit-text-field)', 'font-size', '16px'],
   ])('keeps %s above utilities with only the intended declaration', (media, selector, prop, value) => {
     const matches: string[] = [];
