@@ -165,7 +165,7 @@ export default function MultiSelect({
         ref={boxRef}
         htmlFor={inputId}
         className={cn(
-          'control-composite flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 py-1.5 transition-colors',
+          'control-composite flex min-h-11 sm:min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 md:pointer-fine:py-1.5 transition-colors',
           disabled
             ? `kit-multi-locked border-warm-border ${LOCKED_SHELL_CLS}`
             : open
@@ -179,7 +179,7 @@ export default function MultiSelect({
             <span
               key={v}
               className={cn(
-                'inline-flex items-center gap-1 rounded-sm border border-warm-border px-2.5 py-1 text-xs font-medium',
+                'inline-flex items-center gap-1 rounded-sm border border-warm-border pl-2.5 md:pointer-fine:pr-2.5 md:pointer-fine:py-1 text-xs font-medium',
                 disabled ? 'bg-muted-bg text-ink' : 'bg-[color-mix(in_srgb,var(--color-cream)_60%,var(--color-surface-raised))] text-ink',
               )}
             >
@@ -190,7 +190,7 @@ export default function MultiSelect({
                 disabled={disabled || lockedOn}
                 aria-label={`Remove ${labelOf.get(v) ?? v}`}
                 title={lockedOn ? 'At least one is required' : undefined}
-                className={cn('text-neutral-500 transition-colors hover:text-neutral-700', DISABLED_CONTROL)}
+                className={cn('inline-flex size-11 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-700 md:pointer-fine:size-auto', DISABLED_CONTROL)}
               >
                 <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -216,7 +216,7 @@ export default function MultiSelect({
           aria-label={ariaLabel ?? 'Filter options'}
           placeholder={value.length === 0 ? placeholder : ''}
           className={cn(
-            'min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-ink placeholder:text-neutral-500',
+            'min-h-11 min-w-16 flex-1 appearance-none md:pointer-fine:min-h-0 border-none bg-transparent text-sm text-ink placeholder:text-neutral-500',
             disabled ? 'cursor-default' : DISABLED_CONTROL,
           )}
         />

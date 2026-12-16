@@ -45,7 +45,7 @@ export default function ErrorState({ what, error, onRetry, compact, bare, classN
       description={plainErrorMessage(error)}
       action={
         onRetry && (
-          <Button variant="command" size="sm" onClick={() => void retry()} disabled={retrying}>
+          <Button variant="command" size="md" onClick={() => void retry()} disabled={retrying}>
             {retrying ? 'Retrying…' : 'Retry'}
           </Button>
         )

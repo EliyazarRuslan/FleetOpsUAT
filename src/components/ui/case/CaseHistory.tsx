@@ -2,6 +2,7 @@
 
 import { DISABLED_CONTROL, FOCUS_RING } from '../controlStates';
 import { useState, type ReactNode } from 'react';
+import Button from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { fmtDateTime } from '@/lib/format/date';
@@ -96,7 +97,7 @@ function Timeline({ events, pageSize }: { events: readonly CaseHistoryEvent[]; p
  * plain empty line. Feed it events mapped through the historyEvents adapters.
  */
 export default function CaseHistory({ events, title = 'History', loading = false, error, onRetry, emptyText = 'No history recorded yet.', pageSize = 6, children, showTitle = true }: CaseHistoryProps) {
-  const retry = onRetry ? <button type="button" onClick={onRetry} className="interactive rounded-sm px-1 text-xs font-semibold underline">Retry</button> : undefined;
+  const retry = onRetry ? <Button variant="ghost" size="md" onClick={onRetry} className="underline">Retry</Button> : undefined;
   return (
     <section aria-label={title}>
       {showTitle && <h3 className="section-title mb-2">{title}</h3>}

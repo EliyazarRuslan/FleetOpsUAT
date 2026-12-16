@@ -91,9 +91,9 @@ function AutoSaveBar({ count, saving, error, onSave }: SaveBarProps) {
         {saving ? 'Saving…' : error || 'Auto-saving…'}
       </span>
       {error && !saving && onSave && (
-        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-ink">
+        <Button variant="command" size="md" onClick={onSave} className="shrink-0">
           Retry
-        </button>
+        </Button>
       )}
     </div>
   );

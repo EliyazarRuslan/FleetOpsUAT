@@ -314,3 +314,29 @@ describe('casing and type', () => {
     expect(missing).toEqual([]);
   }, 30_000);
 });
+
+describe('dashboard touch targets', () => {
+  const css = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
+
+  it.each([
+    ['(max-width: 767px), (pointer: coarse)', '.dashboard-theme :is(.dashboard-control, .dashboard-button, [data-toolbar] :is(button, a))', 'min-block-size', '2.75rem'],
+    ['(max-width: 767px)', '.dashboard-theme :is([role="combobox"], input.dashboard-control, select.dashboard-control, textarea.dashboard-control, input.kit-text-field, textarea.kit-text-field)', 'font-size', '16px'],
+  ])('keeps %s above utilities with only the intended declaration', (media, selector, prop, value) => {
+    const matches: string[] = [];
+    css.walkRules(selector, rule => {
+      expect(rule.parent).toMatchObject({ type: 'atrule', name: 'media', params: media });
+      expect(rule.parent?.parent).toBe(css);
+      expect(rule.nodes).toMatchObject([{ type: 'decl', prop, value }]);
+      matches.push(rule.selector);
+    });
+    expect(matches).toEqual([selector]);
+  });
+
+  it('reserves scroll space for the floating assistant in dashboard main', () => {
+    const values: string[] = [];
+    css.walkRules('.dashboard-theme main', rule => {
+      rule.walkDecls('scroll-padding-bottom', decl => { values.push(decl.value); });
+    });
+    expect(values).toContain('calc(var(--floating-bubble-gap) + 4rem)');
+  });
+});
