@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -181,6 +182,11 @@ describe('browser probes', () => {
       <table><tbody><tr><td>Summary</td></tr></tbody></table>${table('position:sticky;top:0')}</main>`);
     expect(await measureStickyHeader(page)).toBe(true);
   });
+
+  it('runs every probe under tsx, the runner the harness uses', () => {
+    const out = execFileSync('npx', ['tsx', 'scripts/visual/probe-smoke.ts'], { encoding: 'utf8' });
+    expect(JSON.parse(out.trim().split('\n').at(-1) ?? '')).toEqual({ targets: 1, clipped: 0, shift: 0, stickyHeader: false });
+  }, 60_000);
 
   it('tracks the largest painted heading movement, even if it returns before settling', async () => {
     await page.addInitScript(startShift);

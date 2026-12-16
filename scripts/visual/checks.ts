@@ -45,29 +45,28 @@ export async function measureControls(page: Page) {
 // scroller. false: it scrolls away, or a rendered table has no header. null: no table, or
 // the page is too short to scroll the header away, so stickiness cannot be observed.
 export async function measureStickyHeader(page: Page) {
+  // No named helpers in here: tsx wraps them in a __name() call that does not exist in the page.
   return page.evaluate(async () => {
-    const shown = (el: HTMLElement) => el.offsetWidth > 0 && el.offsetHeight > 0;
-    const head = Array.from(document.querySelectorAll('thead')).find(shown);
-    if (!head) return Array.from(document.querySelectorAll('table')).some(shown) ? false : null;
+    const head = Array.from(document.querySelectorAll('thead')).find(el => el.offsetWidth > 0 && el.offsetHeight > 0);
+    if (!head) return Array.from(document.querySelectorAll('table')).some(el => el.offsetWidth > 0 && el.offsetHeight > 0) ? false : null;
     const table = head.closest('table');
     // A pinned <th> leaves the <thead> box scrolling, so measure the first cell.
     const cell = head.querySelector('th, td') ?? head;
-    const page = document.scrollingElement;
-    const overflows = (el: Element) => el.scrollHeight > el.clientHeight &&
-      (el === page || /(auto|scroll)/.test(getComputedStyle(el).overflowY));
-    let scroller: Element | null = head.parentElement;
-    while (scroller && !overflows(scroller)) scroller = scroller.parentElement;
-    if (!scroller || !table) return null;
-    const box = scroller;
-    const edge = () => (box === page ? 0 : box.getBoundingClientRect().top + box.clientTop);
-    const distance = cell.getBoundingClientRect().top - edge() + 40;
+    const doc = document.scrollingElement;
+    let box: Element | null = head.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight &&
+      (box === doc || /(auto|scroll)/.test(getComputedStyle(box).overflowY)))) box = box.parentElement;
+    if (!box || !table) return null;
+    // A scroller's own box does not move when it scrolls, so its top edge is measured once.
+    const edge = box === doc ? 0 : box.getBoundingClientRect().top + box.clientTop;
+    const distance = cell.getBoundingClientRect().top - edge + 40;
     if (distance <= 0 || box.scrollHeight - box.clientHeight - box.scrollTop < distance) return null;
     box.scrollBy({ top: distance, behavior: 'instant' });
     await new Promise(resolve => requestAnimationFrame(resolve));
     // The table itself has left the view: nothing for a header to stay above.
-    if (table.getBoundingClientRect().bottom <= edge() + head.offsetHeight) return null;
+    if (table.getBoundingClientRect().bottom <= edge + head.offsetHeight) return null;
     const top = cell.getBoundingClientRect().top;
-    return top >= edge() - 1 && top < edge() + box.clientHeight;
+    return top >= edge - 1 && top < edge + box.clientHeight;
   });
 }
 
