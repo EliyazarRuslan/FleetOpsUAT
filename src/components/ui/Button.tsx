@@ -102,11 +102,13 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'border border-transparent bg-transparent text-[var(--color-command-fg)]',
     'hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-accessible)]',
     'active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)]',
+    // Text-only variants stay text-only when disabled: no grey box.
+    'disabled:border-transparent disabled:bg-transparent',
   ),
   link: cn(
     'bg-transparent text-ink underline-offset-2',
     'hover:underline hover:text-[var(--color-primary-accessible)]',
-    'disabled:no-underline',
+    'disabled:no-underline disabled:bg-transparent',
   ),
 };
 

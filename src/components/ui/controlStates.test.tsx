@@ -41,3 +41,19 @@ it('insets focus on sortable headers inside the clipped table', () => {
     onSortChange={() => {}} />);
   expect(screen.getByRole('columnheader').classList).toContain('focus-visible:-outline-offset-2');
 });
+
+it('keeps text-only button variants free of a disabled fill', () => {
+  render(<>
+    <Button variant="ghost" disabled>Skip</Button>
+    <Button variant="link" disabled>More</Button>
+    <Button disabled>Save</Button>
+  </>);
+  expect(screen.getByRole('button', { name: 'Skip' }).classList).toContain('disabled:bg-transparent');
+  expect(screen.getByRole('button', { name: 'Skip' }).classList).not.toContain('disabled:bg-disabled-bg');
+  expect(screen.getByRole('button', { name: 'More' }).classList).toContain('disabled:bg-transparent');
+  expect(screen.getByRole('button', { name: 'More' }).classList).not.toContain('disabled:bg-disabled-bg');
+  expect(screen.getByRole('button', { name: 'Save' }).classList).toContain('disabled:bg-disabled-bg');
+  for (const name of ['Skip', 'More']) {
+    expect(screen.getByRole('button', { name }).classList).toContain('disabled:text-disabled-fg');
+  }
+});
