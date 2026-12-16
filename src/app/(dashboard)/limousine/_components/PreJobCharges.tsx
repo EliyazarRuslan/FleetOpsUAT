@@ -23,8 +23,8 @@ function CreditSwitch({ claim }: { claim: CreditClaim }) {
     <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-warm-border)] pt-3 sm:col-span-4">
       <button type="button" role="switch" aria-checked={on} aria-labelledby="lj-claim-credit-label" aria-describedby="lj-claim-credit-note"
         disabled={!available} onClick={claim.onToggle}
-        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg ${on ? 'border-[var(--color-primary)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
-        <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:border-warm-border disabled:bg-disabled-bg ${on ? 'enabled:border-[var(--color-primary)] enabled:bg-[var(--color-primary)]' : 'enabled:border-[var(--color-warm-border)] enabled:bg-neutral-200'}`}>
+        <span aria-hidden="true" className={`inline-block size-5 rounded-full ${!available ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
       </button>
       <span id="lj-claim-credit-label" className={`text-sm font-semibold ${available ? 'text-ink' : 'text-disabled-fg'}`}>Claim from Limousine credit</span>
       <span id="lj-claim-credit-note" role="status" className={`text-xs ${availability.state === 'error' ? 'text-[var(--status-danger-fg)]' : 'text-neutral-500'}`}>

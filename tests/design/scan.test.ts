@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cssRules, scanScope } from './scan';
+import { cssRules, fadedDisabledRules, scanScope } from './scan';
 
 // Exercise the real directory walker without writing fixtures into src/.
 const files: Record<string, string> = {
@@ -20,6 +20,7 @@ const files: Record<string, string> = {
   'src/app/m/page.tsx': 'hit',
   'src/app/other/page.css': 'hit',
   'src/app/root.css': '.hit {}',
+  'src/app/disabled.css': '.faded:disabled { opacity: .5 !important; } .solid:disabled { opacity: 1 !important; }',
   'src/app/root.ts': 'hit',
   'src/app/root.test.css': '.hit {}',
   'src/app/flat/page.css': '.hit {}',
@@ -63,4 +64,8 @@ it('flattens media rules and removes CSS comments', () => {
   expect(cssRules('kit')).toEqual([
     { file: 'src/components/layout/styles.css', selector: '.hit', body: 'opacity: .5;' },
   ]);
+});
+
+it('reports a disabled fade with !important but allows full opacity', () => {
+  expect(fadedDisabledRules('dashboard')).toEqual(['src/app/disabled.css: .faded:disabled']);
 });

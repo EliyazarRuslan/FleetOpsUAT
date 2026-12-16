@@ -25,11 +25,11 @@ export function PoolAssignCell({ v, assignVehicle, isAssigning, onAssign, canEdi
           disabled={!canEdit('replacementFor') || !canAssign}
           aria-label={`Assign ${assignVehicle} to ${v.vehicle}`}
           // flat-allow: button — assign checkbox
-          className="size-5 rounded border-2 border-neutral-300 hover:border-ink hover:bg-ink/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:text-disabled-fg disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
+          className="group/assign size-5 rounded border-2 enabled:border-neutral-300 enabled:hover:border-ink enabled:hover:bg-ink/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:border-warm-border disabled:bg-disabled-bg"
           title={!canAssign ? NO_ACTION_TITLE : canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
         >
           {isAssigning ? (
-            <Spinner size="sm" className="size-3" />
+            <Spinner size="sm" className="size-3 group-disabled/assign:border-disabled-fg group-disabled/assign:border-t-transparent" />
           ) : null}
         </button>
       ) : (

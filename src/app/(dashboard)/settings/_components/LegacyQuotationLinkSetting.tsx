@@ -54,11 +54,11 @@ export default function LegacyQuotationLinkSetting() {
         aria-labelledby="legacy-link-label"
         disabled={busy}
         onClick={() => save.mutate(!(enabled === true))}
-        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg ${
-          enabled ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
+        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:border-warm-border disabled:bg-disabled-bg ${
+          enabled ? 'enabled:border-[var(--color-primary-dark)] enabled:bg-[var(--color-primary)]' : 'enabled:border-[var(--color-warm-border)] enabled:bg-neutral-200'
         }`}
       >
-        <span aria-hidden className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        <span aria-hidden className={`inline-block size-5 rounded-full ${busy ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
       </button>
     </div>
   );

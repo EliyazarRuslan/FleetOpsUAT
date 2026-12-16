@@ -1,17 +1,36 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cssRules, scanScope } from './scan';
+import { fadedDisabledRules, scanScope } from './scan';
+
+// Start at the disabled variant so preceding variants (e.g. hover:) are immaterial.
+const disabledOpacity = /(?:disabled|data-\[disabled\]):(?:[^\s'"`{}:]+:)*!?opacity-/;
+// Numeric utilities below 100, plus arbitrary fractions and percentages below full opacity.
+const conditionalFade = /(?:disabled|busy|empty)\s*(?:\?|&&)[^\n]*opacity-(?:\d{1,2}(?:\.\d+)?(?![\d.])|\[(?:0|0?\.\d+|\d{1,2}(?:\.\d+)?%)\])/;
 
 describe('disabled controls are never faded (dashboard)', () => {
+  it('recognises stacked disabled variants without crossing class boundaries', () => {
+    for (const prefix of ['disabled:hover:', 'hover:disabled:', 'aria-disabled:', 'group-disabled:', 'peer-disabled:', 'has-disabled:', 'data-[disabled]:focus:hover:']) {
+      expect(prefix + 'opacity-50').toMatch(disabledOpacity);
+    }
+    expect('disabled:bg-disabled-bg hover:opacity-80').not.toMatch(disabledOpacity);
+  });
+  it('recognises conditional fades below full opacity', () => {
+    for (const value of ['0', '5', '30', '70', '99', '[.5]', '[0.7]', '[95%]']) {
+      expect("busy ? 'opacity-" + value + "' : ''").toMatch(conditionalFade);
+    }
+    for (const value of ['100', '[1]', '[100%]']) {
+      expect("empty && 'opacity-" + value + "'").not.toMatch(conditionalFade);
+    }
+  });
   it('no disabled:opacity utility', () => {
-    expect(scanScope('dashboard', /(?:aria-|group-|peer-)?disabled:opacity-/, 'disabled-fade')).toEqual([]);
+    expect(scanScope('dashboard', disabledOpacity, 'disabled-fade')).toEqual([]);
   });
   it('no pale disabled ink', () => {
     expect(scanScope('dashboard', /disabled:text-neutral-[34]00/, 'disabled-fade')).toEqual([]);
   });
   it('no conditional fade on a disabled or busy control', () => {
-    expect(scanScope('dashboard', /(?:disabled|busy|empty)\s*(?:\?|&&)[^\n]*opacity-(?:40|50|60)/, 'disabled-fade')).toEqual([]);
+    expect(scanScope('dashboard', conditionalFade, 'disabled-fade')).toEqual([]);
   });
 });
 describe('focus ring (kit)', () => {
@@ -21,11 +40,7 @@ describe('focus ring (kit)', () => {
 });
 describe('CSS never fades a disabled control', () => {
   it('no :disabled rule with opacity below 1', () => {
-    const faded = cssRules('dashboard')
-      .filter((rule) => /:disabled|\[disabled\]|\[aria-disabled|-disabled\b/.test(rule.selector))
-      .filter((rule) => /opacity:\s*(?:0?\.\d+|0)\s*(?:!important\s*)?(?:;|$)/.test(rule.body))
-      .map((rule) => `${rule.file}: ${rule.selector}`);
-    expect(faded).toEqual([]);
+    expect(fadedDisabledRules('dashboard')).toEqual([]);
   });
 });
 

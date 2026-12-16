@@ -412,13 +412,13 @@ function ActiveToggle({
       aria-label={`${active ? 'Deactivate' : 'Activate'} rule ${label}`}
       disabled={disabled}
       onClick={onToggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-disabled-fg ${
-        active ? 'bg-[var(--color-primary)]' : 'bg-neutral-300'
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border disabled:border-warm-border disabled:bg-disabled-bg ${
+        active ? 'enabled:bg-[var(--color-primary)]' : 'enabled:bg-neutral-300'
       }`}
     >
       <span
         aria-hidden
-        className={`inline-block size-4 transform rounded-full bg-[var(--color-white)] shadow transition-transform ${
+        className={`inline-block size-4 transform rounded-full ${disabled ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${
           active ? 'translate-x-6' : 'translate-x-1'
         }`}
       />

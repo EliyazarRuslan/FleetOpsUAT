@@ -56,3 +56,10 @@ export function cssRules(scope: Scope): CssRule[] {
     return rules;
   });
 }
+
+export function fadedDisabledRules(scope: Scope): string[] {
+  return cssRules(scope)
+    .filter((rule) => /:disabled|\[disabled\]|\[aria-disabled|-disabled\b/.test(rule.selector))
+    .filter((rule) => /opacity:\s*(?:0?\.\d+|0)\s*(?:!important\s*)?(?:;|$)/.test(rule.body))
+    .map((rule) => `${rule.file}: ${rule.selector}`);
+}

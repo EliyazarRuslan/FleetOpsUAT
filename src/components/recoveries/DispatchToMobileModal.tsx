@@ -168,8 +168,8 @@ function UserOption({ user: u, selected, onSelect }: { user: MobileUser; selecte
         className={`interactive flex w-full items-start justify-between rounded-md border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${userOptionClass(selected, disabled)}`}
       >
         <span>
-          <span className={`block text-sm font-medium ${disabled ? 'text-disabled-fg' : 'text-ink'}`}>{u.fullName}</span>
-          <span className={`block text-xs ${disabled ? 'text-disabled-fg' : 'text-neutral-500'}`}>{u.email}</span>
+          <span className="block text-sm font-medium text-ink">{u.fullName}</span>
+          <span className="block text-xs text-neutral-500">{u.email}</span>
           {disabled && <span className="mt-1 block text-xs text-[var(--status-danger-fg)]">No web account yet — create one before dispatching.</span>}
         </span>
         <StatusBadge tone="neutral" size="sm">{statusLabel(u.role)}</StatusBadge>

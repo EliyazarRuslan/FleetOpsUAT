@@ -234,7 +234,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
   return (
     <>
       {/* Desktop table */}
-      <div className={`crm-list-table hidden md:block bg-surface-raised rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03] ${busy ? 'opacity-70 transition-opacity' : ''}`}>
+      <div aria-busy={busy} className="crm-list-table hidden md:block bg-surface-raised rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -287,7 +287,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
       </div>
 
       {/* Mobile cards */}
-      <div className={`md:hidden space-y-3 ${busy ? 'opacity-70 transition-opacity' : ''}`}>
+      <div aria-busy={busy} className="md:hidden space-y-3">
         {bills.map((b) => {
           const hint = workflowHint(b);
           return (

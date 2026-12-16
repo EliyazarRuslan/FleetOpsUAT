@@ -41,7 +41,7 @@ export default function StatusPicker({ value, options, onChange, disabled = fals
   const current = value?.trim() ?? '';
   const trigger = current ? <VehicleStatusBadge status={current} /> : <StatusBadge tone="neutral" size="sm">Set status</StatusBadge>;
   if (disabled) {
-    return <span title={NO_EDIT_TITLE} aria-disabled="true" className="inline-block cursor-not-allowed [&>span]:text-disabled-fg">{trigger}</span>;
+    return <span title={NO_EDIT_TITLE} aria-disabled="true" className={`inline-block cursor-not-allowed ${current ? '' : '[&>span]:text-disabled-fg'}`}>{trigger}</span>;
   }
   return (
     <span onClick={(e) => e.stopPropagation()} className="inline-block">

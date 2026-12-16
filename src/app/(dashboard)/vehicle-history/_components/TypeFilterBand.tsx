@@ -79,7 +79,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
               <span className={cn('text-sm font-medium', (!empty || active) && 'text-neutral-600')}>
                 {TYPE_LABEL[type]}
               </span>
-              <span className={cn('text-sm font-semibold tabular-nums', (!empty || active) && 'text-ink')}>{known ? count : '—'}</span>
+              <span className="text-sm font-semibold tabular-nums text-ink">{known ? count : '—'}</span>
             </button>
           );
         })}
