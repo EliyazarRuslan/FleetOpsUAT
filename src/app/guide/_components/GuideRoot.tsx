@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QueryProvider from '@/components/providers/QueryProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
-import { useCachedThemeMode } from '@/components/providers/useCachedThemeMode';
+import { useCachedTheme } from '@/components/providers/useCachedTheme';
 import { DEFAULT_THEME, type ThemePref } from '@/lib/theme/theme';
 import Spinner from '@/components/ui/spinner';
 import type { Role } from '@/types/auth';
@@ -22,7 +22,7 @@ export default function GuideRoot({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<GuideUser | null>(null);
   const router = useRouter();
   // Paint the cached dark mode while /me loads; ThemeProvider takes over after.
-  useCachedThemeMode();
+  useCachedTheme({ modeOnly: true });
 
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- auth gate runs before QueryProvider mounts; cannot use useQuery here
   // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- session cookie + must-change-password redirect requires client-side runtime, not a server component

@@ -16,3 +16,14 @@
   color-scheme: light;
   color: var(--color-ink);
 }
+
+html[data-theme-swapping] *,
+html[data-theme-swapping] *::before,
+html[data-theme-swapping] *::after {
+  transition: none !important;
+}
+
+html:has([data-theme-panel]) { view-transition-name: none; }
+html:has([data-theme-panel]) main { view-transition-name: theme-body; }
+::view-transition-group(theme-body) { animation-duration: 160ms; }
+html:has([data-theme-panel])::view-transition { pointer-events: none; }

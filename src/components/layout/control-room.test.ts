@@ -8,7 +8,8 @@ const theme = () => css.match(/\.dashboard-theme\s*\{([^}]+)\}/)?.[1] ?? '';
 describe('Control Room presentation contract', () => {
   it('isolates the dashboard theme from public, login and field layouts', () => {
     // The dashboard layout renders DashboardShell, which carries the opt-in class.
-    expect(source('src/app/(dashboard)/layout.tsx')).toContain('<DashboardShell');
+    expect(source('src/app/(dashboard)/layout.tsx')).toContain('<DashboardClientLayout');
+    expect(source('src/app/(dashboard)/DashboardClientLayout.tsx')).toContain('<DashboardShell');
     expect(source('src/components/layout/DashboardShell.tsx')).toContain('dashboard-theme');
     for (const path of ['src/app/(auth)/layout.tsx', 'src/app/m/layout.tsx', 'src/app/r/[token]/layout.tsx']) {
       expect(source(path)).not.toContain('dashboard-theme');

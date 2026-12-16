@@ -15,7 +15,7 @@ function setup(theme: 'charcoal' | 'mineral' = 'charcoal', mode: ThemeMode = 'li
   const chooseMode = vi.fn(async () => {});
   render(
     <OverlayProvider>
-      <ThemeContext.Provider value={{ theme: { theme, mode }, resolvedMode: mode === 'dark' ? 'dark' : 'light', chooseTheme, chooseMode }}>
+      <ThemeContext.Provider value={{ theme: { theme, mode }, resolvedMode: mode === 'dark' ? 'dark' : 'light', chooseTheme, chooseMode, flush: async () => {} }}>
         <ThemePicker />
       </ThemeContext.Provider>
     </OverlayProvider>,
