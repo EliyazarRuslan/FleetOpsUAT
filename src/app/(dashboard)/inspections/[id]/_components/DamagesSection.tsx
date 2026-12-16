@@ -148,7 +148,7 @@ export default function DamagesSection({
                 checked={form.is_pre_existing}
                 onChange={(e) => setForm(prev => ({ ...prev, is_pre_existing: e.target.checked }))}
                 // flat-allow: checkbox control
-                className="size-5 rounded border-neutral-300 text-primary focus:ring-primary"
+                className="size-5 rounded border-neutral-300 text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               />
               <span className="text-sm font-medium text-neutral-700">Pre-existing damage</span>
             </label>
