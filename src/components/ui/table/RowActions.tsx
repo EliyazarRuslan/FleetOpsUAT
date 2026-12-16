@@ -164,7 +164,7 @@ export default function RowActions({ primary, items = [], ariaLabel, size = 'row
           aria-label={ariaLabel}
           onKeyDown={onMenuKey}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH }}
-          className="z-[80] rounded-md border border-neutral-200 bg-surface-raised py-1 shadow-[var(--shadow-raised)]"
+          className="z-[80] rounded-md border border-neutral-200 bg-surface-overlay py-1 shadow-[var(--shadow-raised)]"
         >
           {items.map((action) => <MenuItem key={action.label} action={action} onPick={pick} />)}
         </CspDiv>,

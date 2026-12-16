@@ -1,3 +1,7 @@
+'use client';
+
+import { useEffect, useId, useRef, useState } from 'react';
+import { FOCUS_RING_INSET } from '../controlStates';
 import { cn } from '@/lib/utils';
 
 /** Plate / vehicle number: never wraps, never truncates, tabular digits. */
@@ -10,17 +14,81 @@ export function RefCell({ value, className }: { value: string | number | null | 
   return <span className={cn('whitespace-nowrap tabular-nums', className)}>{value ?? '—'}</span>;
 }
 
-/**
- * Long text (company, workshop, model, remarks): one line with ellipsis; the
- * full text is in the native tooltip.
- */
-export function TruncCell({ text, className }: { text: string | null | undefined; className?: string }) {
-  if (!text) return <span className="text-decor">—</span>;
+// The top layer keeps the tooltip clear of clipped cells and scroll containers.
+function showTooltip(element: HTMLSpanElement | null) {
+  if (element?.showPopover && !element.matches(':popover-open')) {
+    element.popover = 'manual';
+    element.showPopover();
+  }
+}
+
+function ClippedText({ text, className }: { text: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const id = useId();
+  const [overflow, setOverflow] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const cell = ref.current;
+    if (!cell) return;
+    const measure = () => {
+      const clipped = cell.scrollWidth > cell.clientWidth;
+      setOverflow(clipped);
+      if (!clipped) setOpen(false);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(cell);
+    return () => observer.disconnect();
+  }, [text, className]);
+
+  useEffect(() => {
+    if (!open) return;
+    // Escape also dismisses a mouse-triggered tooltip when focus is elsewhere.
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [open]);
+
   return (
-    <span className={cn('block max-w-[16rem] truncate', className)} title={text}>
+    <span
+      ref={ref}
+      className={cn(
+        'block max-w-[16rem] truncate [@media(pointer:coarse)]:whitespace-normal [@media(pointer:coarse)]:wrap-anywhere',
+        overflow && FOCUS_RING_INSET,
+        open && 'cell-tooltip-anchor',
+        className,
+      )}
+      tabIndex={overflow ? 0 : undefined}
+      aria-describedby={open ? id : undefined}
+      onMouseEnter={() => setOpen(overflow)}
+      onMouseLeave={(event) => { if (document.activeElement !== event.currentTarget) setOpen(false); }}
+      onFocus={() => setOpen(overflow)}
+      onBlur={() => setOpen(false)}
+    >
       {text}
+      {open && (
+        <span
+          ref={showTooltip}
+          id={id}
+          role="tooltip"
+          className="cell-tooltip fixed z-[80] max-h-[50vh] max-w-[min(24rem,90vw)] overflow-auto rounded-md bg-surface-overlay px-3 py-2 text-left text-sm whitespace-normal wrap-anywhere text-ink shadow-[var(--shadow-raised)]"
+        >
+          {text}
+        </span>
+      )}
     </span>
   );
+}
+
+/** Long text wraps on touch. IDs and plates always stay whole. */
+export function TruncCell({ text, className, nowrap }: { text: string | null | undefined; className?: string; nowrap?: boolean }) {
+  if (!text) return <span className="text-decor">—</span>;
+  if (nowrap) return <span className={cn(className, 'whitespace-nowrap')}>{text}</span>;
+  return <ClippedText text={text} className={className} />;
 }
 
 /** Light group row inside a table body: thin dividers, no dark bar. */

@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import { VehicleStatusBadge } from './StatusPicker';
-import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
+import { PlateCell, TruncCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import TablePager from '@/components/ui/TablePager';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { contractEndClass, displayDate, displayText } from './helpers';
@@ -156,10 +156,10 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                     </span>
                   )}
                 </td>
-                <td className={`max-w-[200px] truncate px-3 py-2.5 text-neutral-600 ${MODEL_COL}`} title={r.makeModel ?? undefined}>
-                  {displayText(r.makeModel)}
+                <td className={`max-w-[200px] px-3 py-2.5 text-neutral-600 ${MODEL_COL}`}>
+                  <TruncCell text={displayText(r.makeModel)} className="max-w-[200px]" />
                 </td>
-                <td className={`truncate px-3 py-2.5 text-neutral-600 ${WIDE_COL}`}>{displayText(r.colour)}</td>
+                <td className={`px-3 py-2.5 text-neutral-600 ${WIDE_COL}`}><TruncCell text={displayText(r.colour)} /></td>
                 <td className="px-3 py-2.5 text-neutral-600" title={r.company ?? undefined}>
                   {onSave
                     ? <EditCell row={r} field="company" value={r.company} onSave={onSave} className={NAME_CAP} disabled={!canEdit('company')} />
@@ -213,8 +213,8 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                     <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} />
                   </td>
                 )}
-                <td className={`truncate px-3 py-2.5 tabular-nums text-neutral-500 ${WIDE_COL}`}>
-                  {displayText(r.obuUnit)}
+                <td className={`px-3 py-2.5 tabular-nums text-neutral-500 ${WIDE_COL}`}>
+                  <TruncCell text={displayText(r.obuUnit)} nowrap />
                 </td>
               </tr>
               {expandedId === r.id && (

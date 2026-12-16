@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useMemo } from 'react';
-import { PlateCell, RowOpenButton, rowClickProps } from '@/components/ui/table';
+import { PlateCell, TruncCell, RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
@@ -129,8 +129,8 @@ function PoolRowLg({ v, row, cols }: PoolRowLgProps) {
         {assignVehicle && (
           <PoolAssignCell v={v} assignVehicle={assignVehicle} isAssigning={assigningId === v.id} onAssign={onAssign} canEdit={canEdit} canAssign={canAssign} />
         )}
-        {cols.allocation && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-600 truncate`} title={s(v.allocation) || undefined}>{s(v.allocation) || '—'}</td>}
-        {cols.carPark && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-500 truncate`} title={s(v.carParkLocation) || undefined}>{s(v.carParkLocation) || '—'}</td>}
+        {cols.allocation && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-600`}><TruncCell text={s(v.allocation)} /></td>}
+        {cols.carPark && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-500`}><TruncCell text={s(v.carParkLocation)} /></td>}
         <PoolVehicleCell v={v} onOpen={open} />
         <td className={`${VIS.xl} px-3 py-2.5 min-w-0`} title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
           <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>

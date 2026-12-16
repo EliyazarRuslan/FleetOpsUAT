@@ -1,9 +1,13 @@
 'use client';
 
 import { FOCUS_RING, FOCUS_RING_INSET } from './controlStates';
-import React, { Fragment, useCallback, useState } from 'react';
+import React, { Fragment, useCallback, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { preferredScrollBehavior } from '@/lib/a11y';
 import Button from './Button';
+import ErrorState from './ErrorState';
+import { pageRange } from './pageWindow';
+import { DEFAULT_PAGE_SIZE, paginate } from './table/columns';
 import EmptyState from './EmptyState';
 import SkeletonRow from './SkeletonRow';
 import SkeletonCard from './SkeletonCard';
@@ -49,8 +53,10 @@ export interface ResponsiveTableProps<T> {
   data: T[];
   columns: ResponsiveColumn<T>[];
   rowKey: (row: T) => string;
-  /** Mobile (<md) renderer — called for each row under a <div className="md:hidden"> stack. */
+  /** Mobile (<md) renderer — called for each paged row under a <div className="md:hidden"> stack. */
   mobileCard: (row: T) => React.ReactNode;
+  /** Cards per phone page. Defaults to 5 for nested lists and 50 otherwise. */
+  cardPageSize?: number;
   onRowClick?: (row: T) => void;
   expandable?: ResponsiveTableExpandable<T>;
   /** Rendered when `data` is empty and not loading/erroring. Falls back to EmptyState. */
@@ -107,7 +113,7 @@ function ExpandToggle({ expanded, onToggle, className }: { expanded: boolean; on
       onClick={onToggle}
       aria-expanded={expanded}
       aria-label={expanded ? 'Hide row details' : 'Show row details'}
-      className={cn('interactive -m-1 rounded p-1', FOCUS_RING_INSET, className)}
+      className={cn('interactive -m-1 rounded-md p-1', FOCUS_RING_INSET, className)}
     >
       <ChevronRightIcon className={cn(expanded && 'rotate-90')} />
     </button>
@@ -148,33 +154,34 @@ function SortIcon({ state }: { state: 'asc' | 'desc' | 'none' }) {
   );
 }
 
-function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return (
-    <div
-      role="alert"
-      className="flat-table-error flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,var(--color-surface-raised))] px-6 py-10 text-center"
-    >
-      <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]">
-        <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 3h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-        </svg>
-      </div>
-      <div>
-        <p className="text-sm font-semibold text-ink">Failed to load</p>
-        <p className="mt-0.5 text-xs text-neutral-500">{message}</p>
-      </div>
-      {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          Retry
-        </Button>
-      )}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ *
  * Helpers
  * ------------------------------------------------------------------ */
+
+// overflow-x: auto also makes overflow-y compute to auto, trapping sticky
+// headers even on tables that fit. Only opt into a scrollport when necessary.
+function observeTableWidth(shell: HTMLDivElement | null) {
+  const table = shell?.querySelector('table');
+  if (!shell || !table) return;
+  if (typeof ResizeObserver === 'undefined') {
+    shell.toggleAttribute('data-scroll-x', true);
+    return;
+  }
+  const observer = new ResizeObserver(() => {
+    shell.toggleAttribute('data-scroll-x', table.offsetWidth > shell.clientWidth);
+  });
+  observer.observe(shell);
+  observer.observe(table);
+  return () => observer.disconnect();
+}
+
+function useCardPage<T>(data: T[], size: number) {
+  const [page, goTo] = useState(1);
+  const slice = paginate(data, page, size);
+  // Remember a clamped page so adding rows cannot revive a page that disappeared.
+  if (page !== slice.page) goTo(slice.page);
+  return { ...slice, goTo };
+}
 
 /** Responsive-visibility class for a column at the md vs lg breakpoint. */
 function colVisibilityClass(col: ResponsiveColumn<unknown>): string {
@@ -212,6 +219,7 @@ export default function ResponsiveTable<T>({
   emptyTitle = 'No records found',
   emptyDescription,
   variant = 'list',
+  cardPageSize,
   stickyFirstCol = false,
   stickyActionCol,
 }: ResponsiveTableProps<T>) {
@@ -240,6 +248,15 @@ export default function ResponsiveTable<T>({
     [],
   );
 
+  const cardTop = useRef<HTMLDivElement>(null);
+  const defaultSize = variant === 'nested' ? 5 : DEFAULT_PAGE_SIZE;
+  const size = cardPageSize && Number.isInteger(cardPageSize) && cardPageSize > 0 ? cardPageSize : defaultSize;
+  const cards = useCardPage(data, size);
+  function changeCardPage(next: number) {
+    cards.goTo(next);
+    cardTop.current?.scrollIntoView?.({ block: 'start', behavior: preferredScrollBehavior() });
+  }
+
   const totalCols = columns.length + (expandable ? 1 : 0);
   const mdVisibleCols = countVisibleAtMd(columns) + (expandable ? 1 : 0);
 
@@ -265,7 +282,9 @@ export default function ResponsiveTable<T>({
   if (error) {
     return (
       <div className={cn('w-full', className)}>
-        <ErrorCard message={error} onRetry={onRetry} />
+        <div role="alert" className="flat-table-error">
+          <ErrorState what="records" error={error} onRetry={onRetry} />
+        </div>
       </div>
     );
   }
@@ -288,7 +307,7 @@ export default function ResponsiveTable<T>({
             readers don't announce the placeholder rows as real data. */}
         <div
           className={cn(
-            'flat-table-frame hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
+            'flat-table-frame hidden overflow-x-clip overflow-y-visible rounded-xl border border-neutral-200 bg-surface-raised md:block',
             variantClass,
           )}
         >
@@ -346,8 +365,8 @@ export default function ResponsiveTable<T>({
   return (
     <div className={cn('w-full', className)}>
       {/* ── Mobile (<md): card stack ── */}
-      <div className="flat-table-frame divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-surface-raised md:hidden">
-        {data.map((row) => {
+      <div ref={cardTop} className="flat-table-frame divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-surface-raised md:hidden">
+        {cards.rows.map((row) => {
           const key = rowKey(row);
           const isExpanded = expandable && expandedKey === key;
           const clickable = Boolean(onRowClick) || Boolean(expandable);
@@ -399,16 +418,31 @@ export default function ResponsiveTable<T>({
             </div>
           );
         })}
+        {cards.pageCount > 1 && (
+          <nav aria-label="Card pagination" className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+            <p aria-live="polite" className="text-xs text-neutral-500 tabular-nums">
+              Showing {pageRange(cards.page, size, data.length)}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="command" size="sm" className="min-h-11 min-w-11" disabled={cards.page === 1} onClick={() => changeCardPage(cards.page - 1)}>
+                Previous
+              </Button>
+              <Button variant="command" size="sm" className="min-h-11 min-w-11" disabled={cards.page === cards.pageCount} onClick={() => changeCardPage(cards.page + 1)}>
+                Next
+              </Button>
+            </div>
+          </nav>
+        )}
       </div>
 
       {/* ── md+: single table; per-cell visibility drops `hideOnMd` cols at md ── */}
       <div
         className={cn(
-          'flat-table-frame hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
+          'flat-table-frame hidden overflow-x-clip overflow-y-visible rounded-xl border border-neutral-200 bg-surface-raised md:block',
           variantClass,
         )}
       >
-        <div className={scrollShellClass}>
+        <div ref={observeTableWidth} className={cn(scrollShellClass, 'rt-sticky-header')}>
           <table className={cn('w-full text-sm', zebra && 'table-zebra')}>
             <thead className="sticky top-0 z-10 backdrop-blur-sm">
               <tr className="border-b border-neutral-200">

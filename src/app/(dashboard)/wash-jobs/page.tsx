@@ -11,7 +11,7 @@ import ErrorState from '@/components/ui/ErrorState';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
-import { PlateCell } from '@/components/ui/table';
+import { PlateCell, TruncCell } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import WashJobFormModal from './_components/WashJobFormModal';
 
@@ -98,7 +98,7 @@ export default function WashJobsPage() {
                         <p className="text-xs text-neutral-500 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
                       </td>
                       <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
-                      <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
+                      <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px]"><TruncCell text={j.notes} className="max-w-[200px]" /></td>
                       <td className="px-4 py-3 text-xs text-neutral-500 whitespace-nowrap tabular-nums">{fmtDate(j.createdAt, '—')}</td>
                       <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
                       <td className="px-4 py-3">

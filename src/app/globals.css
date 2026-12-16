@@ -300,6 +300,8 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-theme .card:hover { border-color: var(--color-warm-border); box-shadow: var(--shadow-raised); }
 .dashboard-theme .dashboard-control { border-radius: var(--radius-md); }
 .dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.dashboard-theme table { font-variant-numeric: tabular-nums; }
+.dashboard-theme tfoot :is(td, th) { white-space: nowrap; }
 .dashboard-theme .dashboard-pager { flex-wrap: wrap; gap: 0.5rem; }
 /* Keep Leaflet's bottom-right corner (tile attribution) clear of the assistant
    bubble when a map is scrolled down to the viewport's bottom-right. */
@@ -802,6 +804,19 @@ body {
    local, local, scroll, scroll` pins the white masks to the content while
    leaving the shadow gradients fixed to the viewport of the scroller.
    ======================================================================= */
+/* Anchor only the open cell. Older browsers centre the popover in the viewport. */
+.cell-tooltip-anchor { anchor-name: --cell; anchor-scope: --cell; }
+.cell-tooltip { inset: 0; margin: auto; width: fit-content; height: fit-content; border: 0; }
+@supports (position-area: bottom) {
+  .cell-tooltip {
+    inset: auto;
+    margin: 0;
+    position-anchor: --cell;
+    position-area: bottom;
+    position-try-fallbacks: flip-block, right, left;
+  }
+}
+
 .rt-scroll {
   overflow-x: auto;
   /* Edge shadows only — the earlier white-mask layers were clobbering the
@@ -815,6 +830,9 @@ body {
   background-size: 18px 100%, 18px 100%;
   background-attachment: scroll, scroll;
 }
+
+.rt-sticky-header { overflow-x: clip; overflow-y: visible; }
+.rt-sticky-header[data-scroll-x] { overflow-x: auto; scrollbar-width: thin; }
 
 /* Clip children to the element's own rounded box. Tables inside rounded
    panels draw row accents (border-l rails, inset glows) as straight lines;

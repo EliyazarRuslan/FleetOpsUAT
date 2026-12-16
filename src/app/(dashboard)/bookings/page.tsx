@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { PlateCell } from '@/components/ui/table';
+import { PlateCell, TruncCell } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
@@ -183,7 +183,7 @@ export default function BookingsPage() {
                           ariaLabel={`Booking status: ${b.status}`}
                         />
                       </td>
-                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-500 max-w-[200px] truncate text-xs">{b.notes ?? '—'}</td>
+                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-500 max-w-[200px] text-xs"><TruncCell text={b.notes} className="max-w-[200px]" /></td>
                     </tr>
                   ))}
                 </tbody>

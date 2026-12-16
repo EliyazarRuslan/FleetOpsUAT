@@ -4,7 +4,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Pagination from '@/components/ui/Pagination';
 import SkeletonRow from '@/components/ui/SkeletonRow';
-import { PLATE_COL, PlateCell, RowOpenButton, TD, TH, rowClickProps } from '@/components/ui/table';
+import { PLATE_COL, PlateCell, TruncCell, RowOpenButton, TD, TH, rowClickProps } from '@/components/ui/table';
 import { fmtSgDateTime } from '@/lib/sgTime';
 import { cn } from '@/lib/utils';
 import { useVehicleChecks } from '../_lib/api';
@@ -40,7 +40,7 @@ function Row({ row, selected, onOpen }: { row: VehicleCheckRow; selected: boolea
       </td>
       <td className={TD}><RoleBadge role={row.role} /></td>
       <td className={cn(TD, WIDE, 'whitespace-nowrap text-xs tabular-nums text-neutral-600')}>{row.agreementNo ?? '—'}</td>
-      <td className={cn(TD, WIDE, 'max-w-[10rem] truncate text-sm text-neutral-600')} title={row.inspector ?? undefined}>{row.inspector ?? '—'}</td>
+      <td className={cn(TD, WIDE, 'max-w-[10rem] text-sm text-neutral-600')}><TruncCell text={row.inspector} className="max-w-[10rem]" /></td>
       <td className={TD}><DamageSummary row={row} /></td>
       <td className={TD}><ComparisonCell row={row} /></td>
       <td className={TD}><SentCell sentAt={row.sentAt} /></td>

@@ -1,5 +1,8 @@
 'use client';
 
+import type { RefObject } from 'react';
+import { preferredScrollBehavior } from '@/lib/a11y';
+import { fmtInt } from '@/lib/format/number';
 import { DISABLED_CONTROL, FOCUS_RING } from './controlStates';
 import { cn } from '@/lib/utils';
 import { pageRange, pageWindow } from './pageWindow';
@@ -26,6 +29,10 @@ export interface PaginationProps {
   noun?: string;
   /** Legacy: noun already in the plural, appended as-is ("vehicles"). */
   label?: string;
+  /** The server stopped counting at total. */
+  countCapped?: boolean;
+  /** Scroll the list heading into view when changing pages. */
+  scrollTargetRef?: RefObject<HTMLElement | null>;
 }
 
 const cellBase = cn(
@@ -41,8 +48,9 @@ function Chevron({ d }: { d: string }) {
   );
 }
 
-function readout({ page, total, pageSize, noun, label }: PaginationProps): string {
+function readout({ page, total, pageSize, noun, label, countCapped }: PaginationProps): string {
   if (total == null || pageSize == null) return '';
+  if (countCapped) return `${pageRange(page, pageSize, total)} loaded · ${fmtInt(total)}+ total`;
   const text = pageRange(page, pageSize, total, noun);
   return label ? `${text} ${label}` : text;
 }
@@ -76,9 +84,16 @@ function PageButtons({ page, pageCount, onPage }: Pick<PaginationProps, 'page' |
 }
 
 export default function Pagination(props: PaginationProps) {
-  const { pageCount, onPage } = props;
+  const { pageCount, scrollTargetRef } = props;
   if (pageCount <= 1) return null;
   const page = Math.min(Math.max(1, props.page), pageCount);
+
+  function onPage(next: number) {
+    props.onPage(next);
+    if (next !== page) {
+      scrollTargetRef?.current?.scrollIntoView({ block: 'start', behavior: preferredScrollBehavior() });
+    }
+  }
 
   return (
     <div className="dashboard-pager flex items-center justify-between gap-3 border-t border-neutral-100 px-4 py-2">

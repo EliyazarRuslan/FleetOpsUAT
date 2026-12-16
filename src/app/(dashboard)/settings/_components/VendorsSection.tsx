@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { TruncCell } from '@/components/ui/table';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -221,7 +222,7 @@ export default function VendorsSection() {
                       <td className="px-4 py-2.5 font-medium text-ink">{v.name}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.contactPerson || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.phone || '—'}</td>
-                      <td className="px-4 py-2.5 text-neutral-600 max-w-[220px] truncate" title={v.services ?? ''}>{v.services || '—'}</td>
+                      <td className="px-4 py-2.5 text-neutral-600 max-w-[220px]"><TruncCell text={v.services} className="max-w-[220px]" /></td>
                       <td className="px-4 py-2.5 text-center">
                         <StatusBadge tone={v.active ? 'success' : 'neutral'} size="sm">
                           {v.active ? 'Active' : 'Inactive'}

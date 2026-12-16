@@ -11,7 +11,7 @@ import { usePageParam } from '@/hooks/useUrlState';
 import ExportButton from '@/components/ui/ExportButton';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
+import { PlateCell, TruncCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 
 interface AccidentRow {
@@ -207,9 +207,9 @@ export default function RepairCompletedPage() {
                           </td>
                           <td className="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap text-neutral-600">{r.mxAccidentNo || '—'}</td>
                           <td className="px-4 py-2.5 text-neutral-700 font-medium">{r.cce || '—'}</td>
-                          <td className="px-4 py-2.5 text-neutral-600 max-w-[260px] truncate" title={r.currentCustomer || r.customer || ''}>{r.currentCustomer || r.customer || '—'}</td>
+                          <td className="px-4 py-2.5 text-neutral-600 max-w-[260px]"><TruncCell text={r.currentCustomer || r.customer} className="max-w-[260px]" /></td>
                           <td className="px-4 py-2.5 text-neutral-500 text-xs whitespace-nowrap tabular-nums">{fmtCaseDate(r.dateOfAccident)}</td>
-                          <td className="px-4 py-2.5 text-neutral-600 max-w-[200px] truncate" title={r.workshop || ''}>{r.workshop || '—'}</td>
+                          <td className="px-4 py-2.5 text-neutral-600 max-w-[200px]"><TruncCell text={r.workshop} className="max-w-[200px]" /></td>
                         </tr>
 
                         {isExpanded && (
