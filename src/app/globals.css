@@ -524,9 +524,11 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   .planner-summary.card { --text-planner-metric: 2rem; }
 }
 
-/* Apply to dashboard, field and public routes alike. */
-:where(a, button, input, select, textarea, [role="button"]) {
-  touch-action: manipulation;
+/* Let explicit gesture utilities such as touch-none override the tap default. */
+@layer base {
+  :where(a, button, input, select, textarea, [role="button"]) {
+    touch-action: manipulation;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -951,12 +953,12 @@ body {
 .glow-breakdown { animation: glow-breakdown 2s ease-in-out 3; position: relative; z-index: 1; }
 
 .animate-fade-in { animation: fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
-/* Cancel the voucher stagger under reduced motion so delayed blocks are visible immediately. */
 @keyframes voucher-rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-voucher-rise { animation: voucher-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* Cancel the voucher stagger under reduced motion so delayed blocks are visible immediately. */
 @media (prefers-reduced-motion: reduce) {
   .animate-voucher-rise { animation: none; }
 }

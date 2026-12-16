@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
+import postcss from 'postcss';
+import tailwind from '@tailwindcss/postcss';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PALETTE_IDS } from '@/lib/theme/palettes';
@@ -184,14 +186,30 @@ describe('browser probes', () => {
     expect(await measureStickyHeader(page)).toBe(true);
   });
 
+  it('keeps touch-none on drag and hold buttons while ordinary buttons allow manipulation', async () => {
+    const from = path.resolve('src/app/globals.css');
+    const input = readFileSync(from, 'utf8').replace('@import "tailwindcss";', '@import "tailwindcss" source(none);');
+    const { css } = await postcss([tailwind()]).process(input + '\n@source inline("touch-none");', { from });
+    await page.setContent(`<main class="dashboard-theme">
+      <button>Ordinary</button>
+      <button class="interactive group touch-none">Reorder</button>
+      <button class="dashboard-button dashboard-control touch-none">Hold</button>
+    </main>`);
+    await page.addStyleTag({ content: css });
+    expect(await page.locator('button').evaluateAll(buttons => buttons.map(b => getComputedStyle(b).touchAction)))
+      .toEqual(['manipulation', 'none', 'none']);
+  });
+
   it('checks reduced motion before the screenshot freeze and counts only running animations', async ({ onTestFinished }) => {
     onTestFinished(() => { vi.unstubAllEnvs(); });
     vi.stubEnv('VISUAL_REDUCED_MOTION', undefined);
     const normal = motionSettings();
     vi.stubEnv('VISUAL_REDUCED_MOTION', '1');
     const reduced = motionSettings();
-    expect(normal.reducedMotion).toBe('no-preference');
+    expect(normal.reducedMotion).toBe('reduce');
+    expect(normal.probeAnimations).toBe(false);
     expect(reduced.reducedMotion).toBe('reduce');
+    expect(reduced.probeAnimations).toBe(true);
     await page.emulateMedia({ reducedMotion: reduced.reducedMotion });
     await page.setContent(`<style>
       @keyframes pulse { to { opacity: 0.5 } }

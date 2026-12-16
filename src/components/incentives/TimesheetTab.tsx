@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import MonthPicker from '@/components/ui/MonthPicker';
 import Combobox from '@/components/ui/form/Combobox';
 import Spinner from '@/components/ui/spinner';
+import { preferredScrollBehavior } from '@/lib/a11y';
 import { fmtDate, fmtMonth } from '@/lib/format/date';
 import { employeeOptions } from './employeeOptions';
 import IncentiveTable from './time-record/IncentiveTable';
@@ -120,7 +121,7 @@ export default function TimesheetTab({
   const openDay = (date: string) => {
     setEditingDate(date);
     requestAnimationFrame(() => {
-      document.getElementById(dayRowId(date))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      document.getElementById(dayRowId(date))?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
     });
   };
 

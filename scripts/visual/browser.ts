@@ -92,11 +92,12 @@ async function inspectJobForm(page: Page) {
 }
 
 export function motionSettings() {
-  // Leave application animations untouched for the reduced-motion probe.
-  const reduced = process.env.VISUAL_REDUCED_MOTION === '1';
+  // Keep the baseline media preference. Only the probe needs unfrozen animations.
+  const probeAnimations = process.env.VISUAL_REDUCED_MOTION === '1';
   return {
-    reducedMotion: reduced ? 'reduce' : 'no-preference',
-    settleCss: (reduced ? '' : FREEZE_CSS) + ' html{scrollbar-gutter:auto!important} *{scroll-behavior:auto!important}',
+    reducedMotion: 'reduce',
+    probeAnimations,
+    settleCss: (probeAnimations ? '' : FREEZE_CSS) + ' html{scrollbar-gutter:auto!important} *{scroll-behavior:auto!important}',
   } as const;
 }
 
@@ -216,7 +217,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
   const initial: ThemePref = drive
     ? { palette: PALETTE_IDS.find(id => id !== theme.palette)!, mode: theme.mode === 'dark' ? 'light' : 'dark' }
     : theme;
-  const { reducedMotion } = motionSettings();
+  const { reducedMotion, probeAnimations } = motionSettings();
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block',
     timezoneId: 'Asia/Singapore', locale: 'en-SG', reducedMotion, colorScheme: 'light',
@@ -238,7 +239,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
       assert(response?.ok(), 'HTTP ' + response?.status());
       const steps = drive ? await drivePicker(page, shot, initial, log, snap) : undefined;
       const state = await settle(page, scene, theme);
-      const runningAnimations = reducedMotion === 'reduce' ? await measureRunningAnimations(page) : undefined;
+      const runningAnimations = probeAnimations ? await measureRunningAnimations(page) : undefined;
       await stablePng(page, file, snap);
       const controls = await measureControls(page);
       const checks = await audit(page);

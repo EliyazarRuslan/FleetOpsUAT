@@ -104,10 +104,15 @@ describe('global CSS hygiene', () => {
     expect(block).not.toMatch(/\.dashboard-theme/);
   });
 
-  it('taps are not delayed', () => {
-    const controls = css.nodes.find(node => node.type === 'rule' &&
-      node.selector === ':where(a, button, input, select, textarea, [role="button"])');
-    expect(controls?.toString()).toMatch(/touch-action:\s*manipulation;/);
+  it('sets tap behavior in the base layer so gesture utilities take precedence', () => {
+    const selector = ':where(a, button, input, select, textarea, [role="button"])';
+    const layers: string[] = [];
+    css.walkRules(selector, rule => {
+      const parent = rule.parent;
+      layers.push(parent?.type === 'atrule' && parent.name === 'layer' ? parent.params : 'unlayered');
+      expect(rule.toString()).toMatch(/touch-action:\s*manipulation;/);
+    });
+    expect(layers).toEqual(['base']);
   });
 
   it('hover motion only where hover exists', async () => {
