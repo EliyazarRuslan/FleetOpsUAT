@@ -121,8 +121,8 @@ describe('alias layer', () => {
       '--color-pastel-action-bg': '#392E1F',
       '--color-pastel-action-hover-bg': '#4F3C1F',
       '--color-pastel-action-border': '#704E1B',
-      '--calendar-hover-accent': '7%',
-      '--billing-hover-base': '82%',
+      '--calendar-hover-accent': '9%',
+      '--billing-hover-tone': '100%',
       '--danger-press-base': '88%',
     } : {};
     expect(charcoalDefaults(mode)).toEqual({ ...expected, ...shell, ...darkCorrections });

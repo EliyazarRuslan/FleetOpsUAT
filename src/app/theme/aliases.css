@@ -2,9 +2,9 @@
   :root[data-mode='dark'] {
     color-scheme: dark;
     /* Light percentages live beside the mixes. Dark surfaces need less
-       calendar tint but can keep the stronger billing and button feedback. */
-    --calendar-hover-accent: 7%;
-    --billing-hover-base: 82%;
+       calendar tint and retain the full status ink on billing hover. */
+    --calendar-hover-accent: 9%;
+    --billing-hover-tone: 100%;
     --danger-press-base: 88%;
   }
 

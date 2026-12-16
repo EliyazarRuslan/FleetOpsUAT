@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { mixPercent } from '../../../tests/design/resolve-token';
+import { mixPercent, resolveToken } from '../../../tests/design/resolve-token';
 import { contrast, mix, oklch, parseHex, type Rgb } from './color';
-import { contrastPairs, type Background } from './pairs';
+import { contrastPairs, type Paint } from './pairs';
 import { resolvedLooks } from './pinned';
 import { THEME_IDS } from './recipes';
 import { DS_TOKENS, type DsToken } from './tokens';
@@ -16,17 +16,24 @@ const aliases = readFileSync('src/app/theme/aliases.css', 'utf8');
 function weights(mode: 'light' | 'dark') {
   const row = (tone: string) => mixPercent(billing,
     `hover:bg-[color-mix(in_srgb,var(--status-${tone}-bg)_`, `,var(--status-${tone}-fg))]`, mode);
+  const rowInk = (tone: string) => mixPercent(billing,
+    `hover:text-[color:color-mix(in_srgb,var(--status-${tone}-fg)_`, ',var(--color-ink))]', mode);
   return {
+    billingInk: { success: rowInk('success'), danger: rowInk('danger'), warning: rowInk('warning'), info: rowInk('info') },
     calendar: mixPercent(calendar, 'background: color-mix(in srgb, var(--color-primary) ', ', var(--color-primary-100));', mode),
     subtle: mixPercent(aliases, '--color-primary-100: color-mix(in srgb, var(--ds-accent) ', ', var(--ds-surface));', mode),
     billing: { success: row('success'), danger: row('danger'), warning: row('warning'), info: row('info'), neutral: row('neutral') },
+    gold: resolveToken('--color-gb-gold', mode),
+    warning: mixPercent(button, 'active:bg-[color-mix(in_srgb,var(--status-warning-bg)_', ',var(--color-gb-gold))]', mode),
+    warningRest: mixPercent(button, ' bg-[color-mix(in_srgb,var(--status-warning-bg)_', ',var(--color-surface-raised))]', mode),
+    dangerRest: mixPercent(button, ' bg-[color-mix(in_srgb,var(--status-danger-bg)_', ',var(--color-surface-raised))]', mode),
     danger: mixPercent(button, 'active:bg-[color-mix(in_srgb,var(--status-danger-bg)_', ',var(--color-danger))]', mode),
   };
 }
 
 // Preserve the CSS pins verbatim. Convert label inks and composite translucent
 // table stripes and glass over a card only when measuring contrast.
-function painted(value: Background, surface: string): Rgb {
+function painted(value: Paint, surface: string): Rgb {
   if (typeof value !== 'string') {
     // CSS keeps fractional sRGB channels throughout nested color-mix() calls.
     const [a, pct, b] = value.mix;
@@ -42,8 +49,15 @@ function painted(value: Background, surface: string): Rgb {
   return parseHex(value);
 }
 
+function rounded([r, g, b]: Rgb): Rgb {
+  return [Math.round(r), Math.round(g), Math.round(b)];
+}
+
 describe('contrast matrix: every look, both modes, no exemptions', () => {
   const looks = resolvedLooks();
+  it('uses strong accent ink for today on selected day hover', () => {
+    expect(calendar).toMatch(/\.flat-cal-day\.flat-selected:hover\s*\{[^}]*--color-primary-accessible: var\(--ds-accent-strong\);/);
+  });
   it('covers every look in both modes', () => {
     expect(looks.map((l) => `${l.id}/${l.mode}`).sort()).toEqual(THEME_IDS.flatMap((id) => [`${id}/dark`, `${id}/light`]).sort());
   });
@@ -57,7 +71,7 @@ describe('contrast matrix: every look, both modes, no exemptions', () => {
         label: '--ds-chrome-mark on --ds-chrome-bg', min: 4.5,
         fg: look.tokens['--ds-chrome-mark'], bg: look.tokens['--ds-chrome-bg'],
       });
-      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 130 : 126);
+      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 131 : 127);
     });
     for (const pair of pairs) {
       it(`${look.id}/${look.mode}: ${pair.label} ≥ ${pair.min}:1`, () => {
@@ -66,10 +80,19 @@ describe('contrast matrix: every look, both modes, no exemptions', () => {
         const bg = painted(pair.bg, surface);
         expect(contrast(fg, bg)).toBeGreaterThanOrEqual(pair.min);
         if (typeof pair.bg !== 'string') {
-          const [r, g, b] = bg;
-          expect(contrast(fg, [Math.round(r), Math.round(g), Math.round(b)])).toBeGreaterThanOrEqual(pair.min);
+          expect(contrast(rounded(fg), rounded(bg))).toBeGreaterThanOrEqual(pair.min);
         }
       });
+      const state = pair.state;
+      if (state) {
+        it(`${look.id}/${look.mode}: ${pair.label} state distinct from rest ≥ ${state.min}:1`, () => {
+          const surface = look.tokens['--ds-surface'];
+          const rest = painted(state.rest, surface);
+          const bg = painted(pair.bg, surface);
+          expect(contrast(rest, bg)).toBeGreaterThanOrEqual(state.min);
+          expect(contrast(rounded(rest), rounded(bg))).toBeGreaterThanOrEqual(state.min);
+        });
+      }
     }
     it(`${look.id}/${look.mode}: disabled text is quieter than caption text`, () => {
       const on = (token: DsToken) => contrast(parseHex(look.tokens[token]), parseHex(look.tokens['--ds-surface']));

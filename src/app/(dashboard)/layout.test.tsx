@@ -58,7 +58,7 @@ it('renders the nonce-bearing boot script before the dashboard loading screen', 
 });
 
 it('keeps the cached look after a successful auth probe with an unknown theme', async () => {
-  const cached = JSON.stringify({ theme: 'plum', mode: 'dark', festive: 'on' });
+  const cached = JSON.stringify({ theme: 'plum', mode: 'dark', festive: 'on', userId: USER.id });
   localStorage.setItem('fleetops:theme', cached);
   vi.stubGlobal('fetch', vi.fn(async () => json({ success: true, data: { ...USER, theme: null } })));
   render(await DashboardLayout({ children: <p>page</p> }));

@@ -23,15 +23,17 @@ function paint(pref: ThemePref, mode: ResolvedMode, modeOnly: boolean, animate =
 }
 
 /** The auth response takes over from the pre-paint cache before the shell paints. */
-export function ThemeProvider({ initial, modeOnly = false, children }: {
+export function ThemeProvider({ userId, initial, modeOnly = false, children }: {
+  userId: number;
   initial: ThemePref | null;
   modeOnly?: boolean;
   children: ReactNode;
 }) {
-  const [theme, setTheme] = useState(() => initial ?? readCachedTheme() ?? DEFAULT_THEME);
+  const [baseline] = useState(() => initial ?? readCachedTheme(userId));
+  const [theme, setTheme] = useState(baseline ?? DEFAULT_THEME);
   const initialRef = useRef(initial);
   const themeRef = useRef(theme);
-  const savedRef = useRef({ pref: theme, seq: 0 });
+  const savedRef = useRef({ pref: theme, seq: 0, trusted: baseline !== null });
   const saveSeq = useRef(0);
   const startedSeq = useRef(0);
   const saveChain = useRef(SETTLED);
@@ -57,9 +59,9 @@ export function ThemeProvider({ initial, modeOnly = false, children }: {
 
   useLayoutEffect(() => {
     // An unavailable preference is not a server decision to reset other tabs.
-    if (initialRef.current) cacheTheme(initialRef.current);
+    if (initialRef.current) cacheTheme(initialRef.current, userId);
     return clearLook;
-  }, []);
+  }, [userId]);
 
   const save = useCallback((next: ThemePref, seq: number, pageHiding = false) => {
     // A round trip to the last saved/adopted choice needs no queue or pagehide PUT.
@@ -82,14 +84,15 @@ export function ThemeProvider({ initial, modeOnly = false, children }: {
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         // Only a newer successful save supersedes this rollback target.
-        if (seq > savedRef.current.seq) savedRef.current = { pref: next, seq };
+        if (seq > savedRef.current.seq) savedRef.current = { pref: next, seq, trusted: true };
+        if (seq === saveSeq.current) cacheTheme(next, userId);
       } catch (err) {
         console.error('[theme] save failed:', err);
         if (seq !== saveSeq.current) return;
         // A previous optimistic pick may itself have failed.
         themeRef.current = savedRef.current.pref;
         animateNext.current = false;
-        cacheTheme(savedRef.current.pref);
+        if (savedRef.current.trusted) cacheTheme(savedRef.current.pref, userId);
         setTheme(savedRef.current.pref);
         toast("Couldn't save theme. Try again.", 'error');
       }
@@ -104,7 +107,7 @@ export function ThemeProvider({ initial, modeOnly = false, children }: {
     });
     saveChain.current = pending;
     return pending;
-  }, []);
+  }, [userId]);
 
   const cancelDeferred = useCallback(() => {
     if (deferredSave.current !== null && deferredSave.current !== 'picker') clearTimeout(deferredSave.current);
@@ -135,21 +138,23 @@ export function ThemeProvider({ initial, modeOnly = false, children }: {
     const seq = ++saveSeq.current;
     themeRef.current = next;
     animateNext.current = animate;
-    cacheTheme(next);
+    // Without a known baseline, wait for a successful PUT before publishing
+    // anything. A failed pick must leave other sessions and tabs untouched.
+    if (savedRef.current.trusted) cacheTheme(next, userId);
     setTheme(next);
     if (!defer) return save(next, seq);
     deferredSave.current = pickerOpen.current ? 'picker' : setTimeout(flush, 400);
     return SETTLED;
-  }, [cancelDeferred, flush, save]);
+  }, [cancelDeferred, flush, save, userId]);
 
   useEffect(() => {
     const hasPendingPick = () => deferredSave.current !== null || saveChain.current !== SETTLED;
     const onStorage = (event: StorageEvent) => {
       if (event.key !== THEME_CACHE_KEY || hasPendingPick()) return;
-      const next = parseCachedTheme(event.newValue);
+      const next = parseCachedTheme(event.newValue, userId);
       if (!next) return;
       // If the other tab rolls back, its new storage event updates this baseline too.
-      savedRef.current = { pref: next, seq: saveSeq.current };
+      savedRef.current = { pref: next, seq: saveSeq.current, trusted: true };
       themeRef.current = next;
       animateNext.current = false;
       setTheme(next);
@@ -181,7 +186,7 @@ export function ThemeProvider({ initial, modeOnly = false, children }: {
       // A late rejection must not roll back the next session's cache or toast there.
       saveSeq.current += 1;
     };
-  }, [cancelDeferred, flush, modeOnly, save]);
+  }, [cancelDeferred, flush, modeOnly, save, userId]);
 
   const chooseTheme = useCallback((id: ThemeId, options?: ThemeChoiceOptions) => commit({ theme: id }, options), [commit]);
   const chooseMode = useCallback((mode: ThemeMode, options?: ThemeChoiceOptions) => commit({ mode }, options), [commit]);

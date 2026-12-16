@@ -83,11 +83,25 @@ describe('theme cache', () => {
     installLocalStorageStub();
     localStorage.setItem('fleetops:theme-mode', 'dark');
     expect(readCachedTheme()).toEqual({ theme: 'charcoal', mode: 'dark' });
+    expect(readCachedTheme(7)).toBeNull();
     const pref = { theme: 'vault', mode: 'system', festive: 'off' } as const;
-    cacheTheme(pref);
+    cacheTheme(pref, 7);
     expect(localStorage.getItem('fleetops:theme-mode')).toBeNull();
-    expect(localStorage.getItem('fleetops:theme')).toBe(JSON.stringify(pref));
+    expect(localStorage.getItem('fleetops:theme')).toBe(JSON.stringify({ ...pref, userId: 7 }));
     expect(readCachedTheme()).toEqual(pref);
+  });
+  it('uses unowned data for pre-paint only and updates ownership even for identical preferences', () => {
+    installLocalStorageStub();
+    const pref = { theme: 'vault', mode: 'dark' } as const;
+    localStorage.setItem('fleetops:theme', JSON.stringify(pref));
+    expect(readCachedTheme()).toEqual(pref);
+    expect(readCachedTheme(7)).toBeNull();
+    cacheTheme(pref, 7);
+    expect(readCachedTheme(7)).toEqual(pref);
+    expect(readCachedTheme(8)).toBeNull();
+    cacheTheme(pref, 8);
+    expect(readCachedTheme(8)).toEqual(pref);
+    expect(readCachedTheme(7)).toBeNull();
   });
   it('rejects junk without falling back to a stale mode and tolerates blocked reads', () => {
     installLocalStorageStub();

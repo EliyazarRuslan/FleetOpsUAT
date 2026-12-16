@@ -12,6 +12,7 @@ import GuideShell from './GuideShell';
 import { GuideAccessProvider } from './useGuideAccess';
 
 interface GuideUser {
+  id: number;
   full_name: string;
   roles: Role[];
   theme?: ThemePref | null;
@@ -47,7 +48,7 @@ export default function GuideRoot({ children }: { children: React.ReactNode }) {
           return;
         }
         const roles: Role[] = data.data.roles?.length ? data.data.roles : [data.data.role];
-        setUser({ full_name: data.data.full_name ?? '', roles, theme: data.data.theme });
+        setUser({ id: data.data.id, full_name: data.data.full_name ?? '', roles, theme: data.data.theme });
       })
       // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate / session-expiry redirect from client-side session state
       .catch(() => { if (!cancelled) router.push('/login'); });
@@ -64,7 +65,7 @@ export default function GuideRoot({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryProvider>
-      <ThemeProvider initial={user.theme ?? null} modeOnly>
+      <ThemeProvider key={user.id} userId={user.id} initial={user.theme ?? null} modeOnly>
         <GuideAccessProvider user={user}>
           <GuideShell>{children}</GuideShell>
         </GuideAccessProvider>

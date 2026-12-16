@@ -27,7 +27,7 @@ it.each(THEME_IDS)('stamps the cached %s look before paint in both modes', (them
 
 it('resolves system mode from the OS', () => {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-color-scheme: dark)' }));
-  localStorage.setItem('fleetops:theme', JSON.stringify({ theme: 'mineral', mode: 'system' }));
+  localStorage.setItem('fleetops:theme', JSON.stringify({ theme: 'mineral', mode: 'system', userId: 7 }));
   run();
   expect(html.dataset).toMatchObject({ theme: 'mineral', mode: 'dark', chrome: 'dark' });
 });
@@ -40,6 +40,7 @@ it('does nothing visible for the default look in light', () => {
 });
 
 it.each(['', 'not json', '{"theme":"nope","mode":"light"}', '[]', 'null',
+  '{"theme":"vault","mode":"dark","userId":"7"}', '{"theme":"vault","mode":"dark","userId":0}',
   '{"theme":"vault","mode":"bad"}', '{"theme":"vault","mode":"dark","extra":true}',
   '{"theme":"vault","mode":"dark","festive":false}'])('ignores junk %j even with a legacy hint', (value) => {
   localStorage.setItem('fleetops:theme-mode', 'dark');

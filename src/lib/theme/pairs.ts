@@ -2,19 +2,25 @@ import type { ThemeId } from './recipes';
 import type { ResolvedMode } from './resolve';
 import type { DsToken } from './tokens';
 
-export type Background = string | { mix: [Background, number, Background] };
+export type Paint = string | { mix: [Paint, number, Paint] };
 
 interface MixWeights {
   calendar: number;
   subtle: number;
   billing: Record<'success' | 'warning' | 'danger' | 'info' | 'neutral', number>;
+  billingInk: Record<'success' | 'warning' | 'danger' | 'info', number>;
   danger: number;
+  dangerRest: number;
+  warning: number;
+  warningRest: number;
+  gold: string;
 }
 
 export interface ContrastPair {
   label: string;
-  fg: string;
-  bg: Background;
+  fg: Paint;
+  state?: { rest: Paint; min: number };
+  bg: Paint;
   min: number;
 }
 
@@ -26,25 +32,31 @@ export function contrastPairs(
     pairs.push({ label: `${fg} on ${bg}`, fg: tokens[fg], bg: tokens[bg], min });
   }
 
-  function mixed(fg: DsToken, state: string, bg: Background) {
-    pairs.push({ label: fg + ' on ' + state, fg: tokens[fg], bg, min: 4.5 });
+  function mixed(ink: DsToken, label: string, bg: Paint, rest: Paint, min = 1.15, fg: Paint = tokens[ink]) {
+    pairs.push({ label: ink + ' on ' + label, fg, bg, min: 4.5, state: { rest, min } });
   }
 
   // The charcoal dark alias preserves fractional channels in the inner mix.
   const accent = tokens['--ds-accent'];
-  const subtle: Background = id === 'charcoal' && mode === 'dark'
+  const subtle: Paint = id === 'charcoal' && mode === 'dark'
     ? { mix: [accent, weights.subtle, tokens['--ds-surface']] }
     : tokens['--ds-accent-subtle'];
-  for (const ink of ['--ds-accent-text', '--ds-text-tertiary'] as const) {
-    mixed(ink, 'selected day hover', { mix: [accent, weights.calendar, subtle] });
+  for (const ink of ['--ds-accent-strong', '--ds-text-tertiary'] as const) {
+    mixed(ink, 'selected day hover', { mix: [accent, weights.calendar, subtle] }, subtle);
   }
   for (const tone of ['success', 'warning', 'danger', 'info', 'neutral'] as const) {
     const ink = `--ds-status-${tone}-text` as const;
-    mixed(ink, 'billing action hover', { mix: [tokens[`--ds-status-${tone}-bg`], weights.billing[tone], tokens[ink]] });
+    const rest = tokens[`--ds-status-${tone}-bg`];
+    const fg: Paint = tone === 'neutral' ? tokens[ink]
+      : { mix: [tokens[ink], weights.billingInk[tone], tokens['--ds-text-primary']] };
+    mixed(ink, 'billing action hover', { mix: [rest, weights.billing[tone], tokens[ink]] }, rest, 1.2, fg);
   }
   mixed('--ds-status-danger-text', 'danger button press', {
     mix: [tokens['--ds-status-danger-bg'], weights.danger, tokens['--ds-tone-danger']],
-  });
+  }, { mix: [tokens['--ds-status-danger-bg'], weights.dangerRest, tokens['--ds-surface']] });
+  mixed('--ds-status-warning-text', 'warning button press', {
+    mix: [tokens['--ds-status-warning-bg'], weights.warning, weights.gold],
+  }, { mix: [tokens['--ds-status-warning-bg'], weights.warningRest, tokens['--ds-surface']] });
 
   const surfaces = ['--ds-bg-page', '--ds-surface', '--ds-surface-subtle'] as const;
   const rows = [...surfaces, '--ds-surface-hover'] as const;

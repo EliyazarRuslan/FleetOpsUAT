@@ -76,7 +76,7 @@ describe('ThemePicker', () => {
     installLocalStorageStub();
     const put = vi.fn<typeof fetch>().mockResolvedValue(new Response());
     vi.stubGlobal('fetch', put);
-    render(<OverlayProvider><ThemeProvider initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
+    render(<OverlayProvider><ThemeProvider userId={7} initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
     fireEvent.click(screen.getByRole('button', { name: /^Theme:/ }));
     const charcoal = screen.getByRole('radio', { name: 'Goldbell charcoal' });
     charcoal.focus();
@@ -94,7 +94,7 @@ describe('ThemePicker', () => {
     installLocalStorageStub();
     const put = vi.fn<typeof fetch>().mockResolvedValue(new Response());
     vi.stubGlobal('fetch', put);
-    render(<OverlayProvider><ThemeProvider initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
+    render(<OverlayProvider><ThemeProvider userId={7} initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
     fireEvent.click(screen.getByRole('button', { name: /^Theme:/ }));
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
     screen.getByRole('radio', { name: 'Goldbell charcoal' }).focus();
@@ -112,7 +112,7 @@ describe('ThemePicker', () => {
     installLocalStorageStub();
     const put = vi.fn<typeof fetch>().mockResolvedValue(new Response());
     vi.stubGlobal('fetch', put);
-    render(<OverlayProvider><ThemeProvider initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
+    render(<OverlayProvider><ThemeProvider userId={7} initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
     fireEvent.click(screen.getByRole('button', { name: /^Theme:/ }));
     screen.getByRole('radio', { name: 'Goldbell charcoal' }).focus();
     for (const name of ['Materialist brass', 'Vault green', 'Blush pink']) {

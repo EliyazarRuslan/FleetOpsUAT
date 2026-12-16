@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { DEFAULT_THEME_ID, THEMES, themeChrome, type ThemeId } from './recipes';
 import { themeSchema, type ResolvedMode, type ThemeMode, type ThemePref } from './theme';
 
@@ -82,32 +83,39 @@ export function watchSystemMode(onChange: (dark: boolean) => void): () => void {
 export const THEME_CACHE_KEY = 'fleetops:theme';
 export const MODE_CACHE_KEY = 'fleetops:theme-mode';
 
-export function cacheTheme(pref: ThemePref): void {
+// Ownership is local metadata. Never include it in the server preference.
+const cachedThemeSchema = themeSchema.extend({ userId: z.number().int().positive().optional() });
+
+export function cacheTheme(pref: ThemePref, userId: number): void {
   try {
     // Compare the full key only so a legacy mode hint is still migrated on mount.
-    const cached = parseCachedTheme(window.localStorage.getItem(THEME_CACHE_KEY));
+    const cached = parseCachedTheme(window.localStorage.getItem(THEME_CACHE_KEY), userId);
     if (cached?.theme === pref.theme && cached.mode === pref.mode && cached.festive === pref.festive) return;
-    window.localStorage.setItem(THEME_CACHE_KEY, JSON.stringify(pref));
+    window.localStorage.setItem(THEME_CACHE_KEY, JSON.stringify({ ...pref, userId }));
     window.localStorage.removeItem(MODE_CACHE_KEY);
   } catch (err) {
     console.error('[theme] could not cache theme:', err);
   }
 }
 
-export function parseCachedTheme(raw: string | null): ThemePref | null {
+// Before auth we can paint any valid cache, including legacy entries. Once
+// signed in, only a matching owner can supply a save or rollback baseline.
+export function parseCachedTheme(raw: string | null, userId?: number): ThemePref | null {
   if (!raw) return null;
   try {
-    const result = themeSchema.safeParse(JSON.parse(raw));
-    return result.success ? result.data : null;
+    const result = cachedThemeSchema.safeParse(JSON.parse(raw));
+    if (!result.success) return null;
+    const { userId: owner, ...pref } = result.data;
+    return userId === undefined || owner === userId ? pref : null;
   } catch {
     return null;
   }
 }
 
-export function readCachedTheme(): ThemePref | null {
+export function readCachedTheme(userId?: number): ThemePref | null {
   try {
     const raw = window.localStorage.getItem(THEME_CACHE_KEY);
-    if (raw !== null) return parseCachedTheme(raw);
+    if (raw !== null || userId !== undefined) return parseCachedTheme(raw, userId);
     const mode = window.localStorage.getItem(MODE_CACHE_KEY);
     return mode === 'dark' || mode === 'light' ? { theme: DEFAULT_THEME_ID, mode } : null;
   } catch {

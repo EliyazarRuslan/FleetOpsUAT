@@ -147,7 +147,7 @@ export default function DashboardClientLayout({
 
   return (
     <QueryProvider>
-      <ThemeProvider initial={user.theme ?? null}>
+      <ThemeProvider key={user.id} userId={user.id} initial={user.theme ?? null}>
         <SocketListener />
         <DashboardShell user={user}>{children}</DashboardShell>
         <ToastContainer />

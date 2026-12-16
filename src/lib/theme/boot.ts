@@ -22,7 +22,9 @@ export const THEME_BOOT_SOURCE = `(function () {
     if (!pref || ${JSON.stringify(ids)}.indexOf(pref.theme) < 0 ||
         ${JSON.stringify(THEME_MODES)}.indexOf(pref.mode) < 0 ||
         (pref.festive !== undefined && pref.festive !== 'on' && pref.festive !== 'off') ||
-        Object.keys(pref).length !== (pref.festive === undefined ? 2 : 3)) {
+        (pref.userId !== undefined && (typeof pref.userId !== 'number' || pref.userId < 1 ||
+          pref.userId > 9007199254740991 || pref.userId % 1 !== 0)) ||
+        Object.keys(pref).length !== (pref.festive === undefined ? 2 : 3) + (pref.userId === undefined ? 0 : 1)) {
       pref = { theme: fallback, mode: 'light' };
     }
     var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
