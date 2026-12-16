@@ -135,8 +135,8 @@ describe('no text below its tier', () => {
 
 // Check whole class tokens only. In particular, JSX boolean props and prose
 // can have spaces on both sides of "uppercase" too.
-const uppercaseToken = /(?:^|[\s"'`:])uppercase(?=$|[\s"'`])/;
-const cssOrTracking = /text-transform:\s*uppercase\b|tracking-(?:eyebrow|label|section|wide|wider|widest)\b/;
+const uppercaseToken = /(?:^|[\s"'`:!])uppercase(?=$|[\s"'`!;])/;
+const cssOrTracking = /text-transform:\s*uppercase\b|@apply[^;}]*\buppercase\b|tracking-(?:eyebrow|label|section|wide|wider|widest)\b/;
 const pageTitle = /(?:^|\s)page-title(?:\s|$)/;
 
 function hasPageTitle(node: ts.Node): boolean {
@@ -203,11 +203,12 @@ function uppercaseClassLines(file: string, source: string) {
 
 describe('casing and type', () => {
   it('distinguishes class tokens and CSS values from identifiers and prose', () => {
-    for (const token of ['uppercase', 'md:uppercase', '[&_input]:uppercase', 'font-bold uppercase text-xs']) {
+    for (const token of ['uppercase', 'md:uppercase', '[&_input]:uppercase', 'font-bold uppercase text-xs', '!uppercase', 'md:!uppercase', 'uppercase!']) {
       expect(token).toMatch(uppercaseToken);
       expect([...uppercaseClassLines('test.tsx', '<p className="' + token + '" />')]).toEqual([1]);
     }
     expect('text-transform: uppercase;').toMatch(cssOrTracking);
+    expect('@apply font-bold uppercase;').toMatch(cssOrTracking);
     expect([...uppercaseClassLines('test.tsx', [
       "const header = cn('uppercase', extra);",
       '<p className={`uppercase ${extra}`} />;',
