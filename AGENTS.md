@@ -91,3 +91,31 @@ sign-off; it is an outward, hard-to-reverse action.
 - Don't add form fields just because a DB column exists.
 - Don't swallow errors silently — fire-and-forget side effects must still `console.error`.
 - Don't break the dual-master cascade or the money convention.
+
+## Dashboard visual checks (fixtures only)
+
+Use a checkout without Next development env files, with Playwright Chromium installed.
+Run from the repo root. Set `VISUAL_OUTPUT` to a persistent directory outside Git
+for shared evidence (default OS temp). `VISUAL_WORKERS` controls parallel browser
+contexts per screen (1–8, default 4). Each run prints its own output directory.
+
+```bash
+npm run visual -- start
+npm run visual -- drive --theme teal-slate --mode dark --report-only
+npm run visual -- capture --screen command-center,picker,job-form,empty,error --theme paper-gold --mode light,dark --width 320,1440 --report-only
+npm run visual -- compare BEFORE_DIR AFTER_DIR --threshold 0
+npm run visual -- stop
+```
+
+Start binds free loopback ports (override with `VISUAL_PORT` and `VISUAL_SOCKET_PORT`).
+Stop before building. The development-only Pre-Open QC layout fixture skips its schema
+probe. API responses, preference storage, map tiles and Socket.IO are local fakes.
+Use a real account separately for login, persistence and live events.
+
+Omit capture filters for every sidebar fixture and extra state × registered palettes ×
+light/dark × 320,375,768,1024,1440,1920. Use the same machine, Chromium and filters
+for both runs. Keep source files still during a run. Check `index.md` and per-shot JSON
+for overflow, axe (including contrast and incomplete checks), console errors and fallback
+routes. Findings fail by default. `--report-only` records them while still failing broken
+captures. Compare counts exact changed pixels per image, writes magenta diffs and fails
+above the threshold (default zero) or on missing, incomplete or mismatched captures.

@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import fs from 'node:fs';
+import type { Browser, Page } from 'playwright';
+import axe from 'axe-core';
+import { DEFAULT_PALETTE, PALETTE_IDS, paletteName } from '@/lib/theme/palettes';
+import { THEME_PREF_KEY, themeSchema, type ThemePref } from '@/lib/theme/theme';
+import { resolveApi, DEFAULT_ROLES, type Scene } from '../guide/scene';
+import { FREEZE_CSS, GUIDE_TIME, mintToken, RECHARTS_SETTLE_MS } from '../guide/shoot';
+import { openPicker, sidebar } from './screens';
+import type { current } from './service';
+
+type Service = Awaited<ReturnType<typeof current>>;
+export type Shot = { scene: Scene; theme: ThemePref; width: number; file: string };
+
+async function fixture(page: Page, service: Service, scene: Scene, initial: ThemePref) {
+  const errors: string[] = [], writes: ThemePref[] = [], reads: ThemePref[] = [];
+  const fallback = new Set<string>();
+  let saved = initial;
+  page.on('console', msg => {
+    if (msg.type() === 'error') errors.push(msg.text() + ' ' + msg.location().url);
+  });
+  page.on('pageerror', e => errors.push(e.message));
+  await page.routeWebSocket('**/*', ws => {
+    const url = new URL(ws.url());
+    const dev = url.origin === service.base.replace('http:', 'ws:') && url.pathname.startsWith('/_next/');
+    if (dev || url.origin === 'ws://127.0.0.1:' + service.socketPort) ws.connectToServer();
+    else { errors.push('Blocked socket ' + url.origin); void ws.close(); }
+  });
+  await page.route('**/*', async route => {
+    const req = route.request(), url = new URL(req.url());
+    const key = req.method() + ' ' + url.pathname;
+    try {
+      if (url.origin !== service.base) {
+        // Traffic uses external tiles. Keep its markers on a blank, offline map.
+        if (req.resourceType() === 'image' && /\.(openstreetmap.org|cartocdn.com)$/.test(url.hostname)) {
+          return await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' });
+        }
+        errors.push('Blocked external request ' + url.origin);
+        return await route.abort();
+      }
+      if (!url.pathname.startsWith('/api/')) return await route.continue();
+      if (url.pathname === '/api/vitals') return await route.fulfill({ status: 204 });
+      const res = resolveApi(scene, req.method(), url);
+      if (url.pathname === '/api/auth/me') {
+        (res.body as {data: {theme: ThemePref}}).data.theme = saved;
+        reads.push(saved);
+      } else if (url.pathname === '/api/me/nav') {
+        res.body = { success: true, mode: 'v2', data: sidebar };
+      } else if (key === 'PUT /api/user-preferences' && req.postDataJSON().key === THEME_PREF_KEY) {
+        saved = themeSchema.parse(req.postDataJSON().value);
+        writes.push(saved);
+        res.body = { success: true };
+      } else if (res.unmocked) fallback.add(key);
+      await route.fulfill({ status: res.status, json: res.body });
+    } catch (error) {
+      errors.push(key + ': ' + String(error));
+      await route.abort().catch(() => undefined);
+    }
+  });
+  return { errors, writes, reads, fallback };
+}
+
+async function painted(page: Page, theme: ThemePref) {
+  await page.locator('main.dashboard-main').waitFor();
+  await page.locator('[role=status][data-status=connected]').waitFor({ state: 'attached' });
+  const state = await page.evaluate(defaultId => {
+    const root = document.documentElement, style = getComputedStyle(root);
+    return {
+      theme: { palette: root.dataset.palette ?? defaultId, mode: root.dataset.mode ?? 'light' },
+      primary: style.getPropertyValue('--color-primary').trim(),
+      surface: style.getPropertyValue('--color-surface').trim(),
+    };
+  }, DEFAULT_PALETTE);
+  assert.deepEqual(state.theme, theme);
+  assert(state.primary && state.surface);
+  return state;
+}
+
+async function settle(page: Page, scene: Scene, theme: ThemePref) {
+  await page.waitForLoadState('load');
+  const colors = await painted(page, theme);
+  // macOS switches between overlay and reserved gutters with the pointing device.
+  // Only the non-scrolling document is normalized. Keep application scrollbars intact.
+  await page.addStyleTag({ content: FREEZE_CSS + ' html{scrollbar-gutter:auto!important} *{scroll-behavior:auto!important}' });
+  if (scene.prepare) await scene.prepare(page);
+  await page.mouse.move(0, 0);
+  // Traffic loads a stream of tile requests, so use its content as the ready signal.
+  if (scene.id === 'traffic') {
+    await page.getByText('Driver assignments', { exact: true }).waitFor();
+    await page.locator('.leaflet-container').first().waitFor();
+    await page.waitForTimeout(600);
+  } else {
+    await page.waitForLoadState('networkidle', { timeout: 30000 });
+  }
+  if (await page.locator('.recharts-wrapper').count()) await page.waitForTimeout(RECHARTS_SETTLE_MS);
+  await page.evaluate(`(async () => {
+    await document.fonts.ready;
+    if ([...document.fonts].some(f => f.status === 'error')) throw Error('Font failed to load');
+    window.scrollTo(0,0);
+    document.querySelectorAll('*').forEach(el => {
+      if (el.scrollTop) el.scrollTop = 0;
+      if (el.scrollLeft) el.scrollLeft = 0;
+    });
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  })()`);
+  assert.equal(new URL(page.url()).pathname, scene.path.split('?')[0]);
+  const text = await page.locator('main').innerText();
+  assert(text.trim() && !/Application error|This page could not be found|Something went wrong|No access to this module/i.test(text), text.slice(0, 150));
+  let form;
+  if (scene.id === 'job-form') {
+    // The read-only assignment sits below the fold. Include it with the sticky disabled footer.
+    const dialog = page.getByRole('dialog');
+    const field = dialog.locator('input[readonly]:visible').first();
+    const submit = dialog.getByRole('button', { name: /^Add job$/i, disabled: true });
+    await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const fieldBox = await field.boundingBox(), submitBox = await submit.boundingBox();
+    assert(fieldBox && submitBox);
+    form = { readOnly: await field.getAttribute('id'), disabled: await submit.innerText(), fieldBox, submitBox };
+  }
+  return { colors, content: text.slice(0, 200), form };
+}
+
+async function audit(page: Page) {
+  const layout = await page.evaluate(`(() => {
+    const overflow = {};
+    for (const selector of ['html','body','.dashboard-header','main','[role=dialog]']) {
+      for (const el of document.querySelectorAll(selector)) {
+        const box = el.getBoundingClientRect();
+        const extra = Math.ceil(Math.max(el.scrollWidth - el.clientWidth, box.right - innerWidth, -box.left));
+        if (extra > 0) overflow[selector] = extra;
+        if (selector === '[role=dialog]' && box.bottom > innerHeight) {
+          overflow['dialog below viewport'] = Math.ceil(box.bottom - innerHeight);
+        }
+      }
+    }
+    return {overflow, columns: Math.max(0, ...Array.from(document.querySelectorAll('table'), t => t.rows[0]?.cells.length || 0))};
+  })()`) as { overflow: Record<string, number>; columns: number };
+  await page.evaluate(axe.source);
+  const result = await page.evaluate('window.axe.run(document, {rules: {"color-contrast": {enabled: true}}})') as axe.AxeResults;
+  const contrast = (['violations', 'passes', 'incomplete', 'inapplicable'] as const)
+    .find(k => result[k].some(rule => rule.id === 'color-contrast'));
+  assert(contrast, 'axe did not run color-contrast');
+  return { ...layout, contrast, violations: result.violations, incomplete: result.incomplete };
+}
+
+export async function runShot(browser: Browser, service: Service, shot: Shot, dir: string, drive: boolean) {
+  const { scene, theme, width, file } = shot;
+  const initial: ThemePref = drive
+    ? { palette: PALETTE_IDS.find(id => id !== theme.palette)!, mode: theme.mode === 'dark' ? 'light' : 'dark' }
+    : theme;
+  const context = await browser.newContext({
+    viewport: { width, height: width < 768 ? 844 : 900 }, deviceScaleFactor: 1, serviceWorkers: 'block',
+    timezoneId: 'Asia/Singapore', locale: 'en-SG', reducedMotion: 'reduce', colorScheme: 'light',
+  });
+  try {
+    await context.clock.setFixedTime(new Date(GUIDE_TIME));
+    await context.addInitScript('let seed = 12345; Math.random = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296)');
+    const token = await mintToken({ userId: 1, email: 'guide@example.test', role: DEFAULT_ROLES[0], roles: DEFAULT_ROLES }, service.secret);
+    await context.addCookies([{ name: 'fleetops_token', value: token, url: service.base }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    let documents = 0;
+    page.on('request', req => { if (req.resourceType() === 'document') documents++; });
+    const log = await fixture(page, service, scene, initial);
+    const snap = (name: string) => page.screenshot({ path: path.join(dir, name + '.png'), animations: 'disabled', style: FREEZE_CSS });
+    try {
+      const response = await page.goto(service.base + scene.path, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      assert(response?.ok(), 'HTTP ' + response?.status());
+      let steps;
+      if (drive) {
+        const before = await settle(page, scene, initial);
+        await openPicker(page);
+        await snap('before');
+        for (const name of [paletteName(theme.palette), theme.mode === 'dark' ? 'Dark' : 'Light']) {
+          const radio = page.getByRole('radio', { name, exact: true });
+          await Promise.all([
+            page.waitForResponse(r => r.url().endsWith('/api/user-preferences') && r.request().method() === 'PUT' && r.ok()),
+            radio.click(),
+          ]);
+          assert.equal(await radio.getAttribute('aria-checked'), 'true');
+        }
+        assert.deepEqual(log.writes, [{ ...initial, palette: theme.palette }, theme]);
+        const selected = await painted(page, theme);
+        assert.notEqual(selected.primary, before.colors.primary);
+        assert.notEqual(selected.surface, before.colors.surface);
+        await snap('selected');
+        const count = log.reads.length;
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const reloaded = await painted(page, theme);
+        assert(log.reads.length > count);
+        assert.deepEqual(log.reads.at(-1), theme);
+        assert.deepEqual(reloaded, selected);
+        steps = { before: before.colors, selected, reloaded, writes: log.writes };
+      }
+      const state = await settle(page, scene, theme);
+      // Fail closed on movement, including JS animation that CSS cannot freeze.
+      let previous = await snap(file);
+      for (let retry = 0; ; retry++) {
+        await page.waitForTimeout(160);
+        const next = await snap(file);
+        if (next.equals(previous)) break;
+        if (retry === 9) throw Error('Viewport did not settle');
+        previous = next;
+      }
+      const checks = await audit(page);
+      assert.equal(documents, drive ? 2 : 1, 'Unexpected navigation during capture');
+      assert.deepEqual(await painted(page, theme), state.colors);
+      if (scene.id === 'command-center' && width >= 1440) assert(checks.columns >= 8, 'Wide table missing');
+      return { ...state, ...checks, steps, errors: log.errors, fallback: [...log.fallback].sort() };
+    } catch (error) {
+      await snap(file + '-failed').catch(() => undefined);
+      fs.writeFileSync(path.join(dir, file + '-failed.log'), [String(error), ...log.errors, await page.locator('body').innerText({ timeout: 1000 }).catch(() => '')].join('\n'));
+      throw error;
+    }
+  } finally {
+    await context.close();
+  }
+}

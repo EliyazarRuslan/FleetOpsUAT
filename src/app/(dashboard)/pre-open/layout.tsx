@@ -15,6 +15,9 @@ import { preopenSurfaceOn } from '@/server/preopen/surface';
 export default async function PreopenLayout({ children }: { children: React.ReactNode }) {
   if (!preopenQcEnabled()) notFound();
   await connection();
-  if (!(await preopenSurfaceOn())) notFound();
+  // The isolated visual harness has no database. Stub only this layout's schema
+  // check in development. Production and every API still require the real schema.
+  const fixture = process.env.NODE_ENV === 'development' && process.env.FLEETOPS_VISUAL_FIXTURES === '1';
+  if (!fixture && !(await preopenSurfaceOn())) notFound();
   return <Suspense fallback={null}>{children}</Suspense>;
 }
