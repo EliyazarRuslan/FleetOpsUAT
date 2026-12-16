@@ -15,14 +15,19 @@ for (const Field of [Input, Textarea]) {
     );
     const field = screen.getByLabelText('Plate');
     const shell = container.querySelector('[data-locked="true"]');
-    expect(shell).toHaveClass('relative', 'w-full', '@container');
+    expect(shell).toHaveClass('relative', 'w-full');
+    expect(shell).not.toHaveClass('@container');
     expect(field.parentElement).toBe(shell);
     expect(field).toHaveClass('kit-text-field', 'text-ink', 'bg-muted-bg', 'cursor-default', 'focus-visible:outline-focus');
-    expect(field.className).toMatch(/@min-\[96px\]:\S*pr-9/);
+    expect(field).not.toHaveClass('pr-9');
     expect(field.className).not.toContain('disabled:text-disabled-fg');
     const lock = shell?.querySelector('[data-locked-adornment]');
-    expect(lock).toHaveClass('hidden', '@min-[96px]:block', 'pointer-events-none', 'absolute', 'right-3', 'text-neutral-500');
-    expect(lock).toHaveClass(...(Field === Textarea ? ['top-3'] : ['top-1/2', '-translate-y-1/2']));
+    const overlay = lock?.parentElement;
+    expect(overlay).toHaveClass('absolute', 'inset-0', 'pointer-events-none', '@container');
+    expect(overlay).toHaveAttribute('aria-hidden', 'true');
+    expect(field.nextElementSibling).toBe(overlay);
+    expect(lock).toHaveClass('hidden', '@min-[96px]:block', 'pointer-events-none', 'absolute', 'text-neutral-500');
+    expect(lock).toHaveClass(...(Field === Textarea ? ['right-5', 'top-3'] : ['right-3', 'top-1/2', '-translate-y-1/2']));
     expect(lock?.querySelector('svg[aria-hidden="true"][width="14"][height="14"]')).toBeTruthy();
   });
 

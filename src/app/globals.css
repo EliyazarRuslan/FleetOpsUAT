@@ -1024,6 +1024,13 @@ body {
 /* Unlayered focus defaults otherwise override Tailwind's inset utility. */
 .focus-visible\:outline-focus.focus-visible\:-outline-offset-2:focus-visible { outline-offset: -2px; }
 
+/* The percentage resolves to zero for intrinsic sizing. At layout time reserve
+   36px only when the 96px overlay query shows the lock. Select has its own slot. */
+body:has(.dashboard-theme) [data-locked="true"] > :is(.kit-text-field, .kit-record-value) {
+  --field-inset: var(--field-padding, 0.75rem);
+  padding-right: calc(var(--field-inset) + clamp(0px, (100% - 95.99px) * 9999, 36px - var(--field-inset)));
+}
+
 /* Placeholder utilities set their own colour, even when the field is disabled. */
 body:has(.dashboard-theme) .disabled\:text-disabled-fg:disabled::placeholder {
   color: var(--color-disabled-fg);
@@ -1065,7 +1072,7 @@ body:not(:has(.dashboard-theme)) {
     box-shadow: 0 0 0 1px var(--color-white), 0 0 0 3px var(--color-ink);
   }
   [data-locked-adornment] { display: none; }
-  [data-legacy-chevron] { display: block; }
+  [data-legacy-chevron] { visibility: visible; }
   input.kit-text-field[readonly]:not(:disabled) {
     background: var(--color-neutral-50);
     color: var(--color-neutral-600);

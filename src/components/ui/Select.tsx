@@ -54,32 +54,6 @@ const sizeClasses: Record<ControlSize, string> = {
   lg: 'h-11 px-3.5 text-sm',
 };
 
-// A query container contributes no intrinsic width. In auto-sized flex rows,
-// let the label, gap and original chevron slot size the column as before.
-function SelectShell({ locked, size, text, children }: {
-  locked: boolean;
-  size: ControlSize;
-  text: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={locked ? 'min-w-0' : 'contents'}>
-      {locked && (
-        <span
-          aria-hidden="true"
-          data-select-width={text}
-          className={cn(
-            sizeClasses[size],
-            'invisible block h-0 overflow-hidden whitespace-nowrap border-x',
-            'before:content-[attr(data-select-width)] after:ml-2 after:inline-block after:w-3.5',
-          )}
-        />
-      )}
-      <FieldShell locked={locked}>{children}</FieldShell>
-    </div>
-  );
-}
-
 const MENU_MAX_HEIGHT = 288;
 
 type MenuPos = MenuGeometry;
@@ -332,7 +306,7 @@ export default function Select({
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label && <FieldLabel htmlFor={selectId} label={label} unit={unit} required={required} />}
-      <SelectShell locked={isDisabled} size={selectSize} text={displayText}>
+      <FieldShell locked={isDisabled}>
         <button
           ref={triggerRef}
           type="button"
@@ -355,26 +329,22 @@ export default function Select({
             triggerStateClass(open, error),
           )}
         >
-          <span className={cn(
-            'flex min-w-0 items-center gap-2',
-            // The lock slot takes up to 4px more than the original chevron and gap.
-            isDisabled && '@min-[96px]:[body:has(.dashboard-theme)_&]:-mr-1',
-          )}>
+          <span className="flex min-w-0 items-center gap-2">
             {leading}
-            <span className={cn('truncate', !selectedLabel && 'kit-select-placeholder', !selectedLabel && !isDisabled && 'text-neutral-500')}>
+            <span className={cn('truncate', !selectedLabel && 'kit-select-placeholder text-neutral-500')}>
               {displayText}
             </span>
           </span>
           <svg
             data-select-chevron={!isDisabled || undefined}
             data-legacy-chevron={isDisabled || undefined}
-            className={cn('size-3.5 shrink-0 transition-transform', isDisabled ? 'hidden' : 'text-neutral-400', open && 'rotate-180')}
+            className={cn('size-3.5 shrink-0 transition-transform', isDisabled ? 'invisible' : 'text-neutral-400', open && 'rotate-180')}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
           </svg>
         </button>
-      </SelectShell>
+      </FieldShell>
 
       {open && mounted && pos && (
         <SelectMenu

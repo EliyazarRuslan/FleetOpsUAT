@@ -114,7 +114,9 @@ describe('RecordField', () => {
     expect(box.classList).toContain('min-h-10');
     expect(box.classList).toContain('bg-muted-bg');
     expect(box.classList).toContain('text-ink');
-    expect(container.querySelector('[data-locked="true"] [data-locked-adornment]')).toBeTruthy();
+    const shell = container.querySelector('[data-locked="true"]');
+    expect(shell?.classList).not.toContain('@container');
+    expect(shell?.querySelector('[data-locked-adornment]')?.parentElement?.classList).toContain('@container');
   });
 
   it('renders an editor child untouched and ignores value', () => {

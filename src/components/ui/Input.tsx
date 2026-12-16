@@ -22,11 +22,11 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 // compact: 28px (inline table cells only)
 // sm: 32px, md: 40px (default, v2), lg: 44px (mobile touch-target floor)
 const sizeClasses: Record<ControlSize, string> = {
-  compact: 'h-7 px-2.5 text-xs',
+  compact: 'h-7 px-2.5 [--field-padding:0.625rem] text-xs',
   sm: 'h-8 px-3 text-xs',
   dense: 'h-9 px-3 text-sm',
   md: 'h-10 px-3 text-sm',
-  lg: 'h-11 px-3.5 text-sm',
+  lg: 'h-11 px-3.5 [--field-padding:0.875rem] text-sm',
 };
 
 export default function Input({

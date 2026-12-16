@@ -14,11 +14,13 @@ it('a disabled Select shows the lock and no chevron, value in full ink', () => {
   );
   const trigger = screen.getByRole('combobox');
   expect(trigger.parentElement).toHaveAttribute('data-locked', 'true');
-  expect(trigger.parentElement).toHaveClass('relative', '@container', 'w-full');
+  expect(trigger.parentElement).toHaveClass('relative', 'w-full');
+  expect(trigger.parentElement).not.toHaveClass('@container');
+  expect(trigger.nextElementSibling).toHaveClass('absolute', 'inset-0', 'pointer-events-none', '@container');
   expect(container.querySelector('[data-locked-adornment]')).toHaveClass('hidden', '@min-[96px]:block');
   expect(container.querySelector('[data-select-chevron]')).toBeNull();
   expect(trigger).toHaveClass('dashboard-control', 'bg-muted-bg', 'text-ink', 'cursor-default');
-  expect(trigger.className).toMatch(/@min-\[96px\]:\S*pr-9/);
+  expect(trigger.className).not.toContain('pr-9');
   expect(screen.getByText('Open').className).not.toContain('text-neutral-');
 });
 
@@ -53,16 +55,22 @@ it('closes an open list when disabled and stays closed when re-enabled', () => {
   expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
 });
 
-it('preserves intrinsic label width outside the locked container in a flex row', () => {
+it('distinguishes a disabled placeholder from a selected value', () => {
   const placeholder = 'Everyone eligible is already an approver';
-  const { container } = render(
-    <div className="flex">
-      <Select className="min-w-56" options={[]} disabled placeholder={placeholder} />
-    </div>,
-  );
-  const sizer = container.querySelector('[data-select-width]');
-  expect(sizer).toHaveAttribute('data-select-width', placeholder);
-  expect(sizer).toHaveAttribute('aria-hidden', 'true');
-  expect(sizer?.closest('[data-locked]')).toBeNull();
-  expect(screen.getAllByText(placeholder)).toHaveLength(1);
+  render(<Select options={[]} disabled placeholder={placeholder} />);
+  expect(screen.getByText(placeholder)).toHaveClass('kit-select-placeholder', 'text-neutral-500');
+  expect(screen.getByText(placeholder)).not.toHaveClass('text-ink');
+});
+
+it('keeps the leading icon and chevron slot in the same trigger when disabled', () => {
+  const props = { value: 'open', options, leading: <svg aria-hidden="true" width="16" height="16" /> };
+  const { rerender } = render(<Select {...props} />);
+  const trigger = screen.getByRole('combobox');
+  const chevron = trigger.querySelector('[data-select-chevron]');
+  rerender(<Select {...props} disabled />);
+  expect(screen.getByRole('combobox')).toBe(trigger);
+  expect(trigger.querySelector('svg[width="16"]')).toBeTruthy();
+  expect(trigger.querySelector('[data-legacy-chevron]')).toBe(chevron);
+  expect(chevron).toHaveClass('invisible');
+  expect(chevron).not.toHaveClass('hidden');
 });

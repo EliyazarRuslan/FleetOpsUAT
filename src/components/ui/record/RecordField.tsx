@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { LockedAdornment } from '../form/LockedAdornment';
+import { LockedOverlay } from '../form/LockedAdornment';
 import { LOCKED_SHELL_CLS } from '../form/controlStyles';
 import { cn } from '@/lib/utils';
 import { fmtDisplayDate, fmtDisplayDateTime, isMissing } from '@/lib/display';
@@ -43,7 +43,7 @@ const VALUE_TEXT = {
 
 /** Match the 40px control while allowing long values to wrap. */
 const BOX = cn(
-  'min-h-10 w-full rounded-md border border-[var(--color-control-border)] px-3 py-2 text-sm leading-[1.125rem]',
+  'kit-record-value min-h-10 w-full rounded-md border border-[var(--color-control-border)] px-3 py-2 text-sm leading-[1.125rem]',
   LOCKED_SHELL_CLS,
 );
 
@@ -101,13 +101,13 @@ export function RecordField({
   return (
     <div className={cn('min-w-0', SPAN[span], className)}>
       <dt className={labelClass}>{label}</dt>
-      <dd className={cn('min-w-0', locked && 'relative mt-1.5 w-full @container')} data-locked={locked || undefined}>
+      <dd className={cn('min-w-0', locked && 'relative mt-1.5 w-full')} data-locked={locked || undefined}>
         {hasEditor ? (
           <div className="mt-1.5 min-w-0">{children}</div>
         ) : (
           <span className={valueClass}>{missing ? <MissingValue source={source} /> : text}</span>
         )}
-        {locked && <LockedAdornment />}
+        {locked && <LockedOverlay />}
       </dd>
     </div>
   );
