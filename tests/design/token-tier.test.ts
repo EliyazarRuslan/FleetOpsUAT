@@ -77,5 +77,11 @@ describe('tier gates', () => {
     const { css } = await postcss([tailwind()]).process(input, { from: join(process.cwd(), 'tier-gate.css') });
     expect(css).toMatch(/\.bg-surface-raised\\\/85\s*\{[^}]*color-mix\(in (?:oklab|srgb), var\(--color-surface-raised\) 85%, transparent\)/);
     expect(css).toMatch(/\.border-warm-border\\\/60\s*\{[^}]*color-mix\(in (?:oklab|srgb), var\(--color-warm-border\) 60%, transparent\)/);
+    // The compile uses a two-token theme to stay fast. These tie it to the real alias layer:
+    // the same declarations, in a plain (not inline) @theme block.
+    const globals = readFileSync('src/app/globals.css', 'utf8');
+    expect(globals).toMatch(/--color-surface-raised:\s*var\(--ds-surface\);/);
+    expect(globals).toMatch(/--color-warm-border:\s*var\(--ds-border\);/);
+    expect(globals).not.toMatch(/@theme\s+inline/);
   });
 });
