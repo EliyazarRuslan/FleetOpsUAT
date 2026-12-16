@@ -45,6 +45,8 @@ describe('Tabs', () => {
   it('carries flat hooks and keeps the default class strings otherwise unchanged', () => {
     render(<Tabs items={ITEMS} value="a" onChange={() => undefined} ariaLabel="Sections" />);
     const track = screen.getByRole('tablist', { name: 'Sections' }).parentElement as HTMLElement;
+    expect(track.hasAttribute('data-pill')).toBe(true);
+    for (const tab of screen.getAllByRole('tab')) expect(tab.hasAttribute('data-pill')).toBe(true);
     expect(track.className).toContain('flat-tab-track');
     expect(track.className.replace('flat-tab-track', '').trim().replace(/\s+/g, ' ')).toBe(
       'inline-flex max-w-full items-center gap-1 rounded-lg bg-neutral-100 p-1',
@@ -69,6 +71,7 @@ describe('Tabs', () => {
   it('marks the More trigger aria-current when one of its items is active, and not otherwise', () => {
     const overflow = ITEMS.slice(1);
     const { rerender } = render(<TabsMoreMenu items={overflow} value="b" onChange={() => undefined} />);
+    expect(screen.getByRole('button', { name: /More/ }).hasAttribute('data-pill')).toBe(true);
     expect(screen.getByRole('button', { name: /More/ }).getAttribute('aria-current')).toBe('true');
     rerender(<TabsMoreMenu items={overflow} value="a" onChange={() => undefined} />);
     expect(screen.getByRole('button', { name: /More/ }).hasAttribute('aria-current')).toBe(false);

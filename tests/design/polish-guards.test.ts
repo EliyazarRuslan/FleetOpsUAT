@@ -430,7 +430,17 @@ describe('dashboard look signatures', () => {
         if (match) looks.add(match[1]);
       }
     });
-    expect(looks).toEqual(new Set(['materialist', 'vault', 'flint', 'pink']));
+    expect(looks).toEqual(new Set(['materialist', 'vault', 'pink']));
+  });
+
+  it('keeps the subgrid hover visible above Pink’s important table header wash', () => {
+    const css = postcss.parse(readFileSync('src/app/theme/signatures.css', 'utf8'));
+    const selector = "html[data-theme='pink'] .dashboard-theme .subgrid-panel thead th:hover";
+    const hover: postcss.Declaration[] = [];
+    css.walkRules(selector, rule => {
+      rule.walkDecls('background', decl => { hover.push(decl); });
+    });
+    expect(hover).toMatchObject([{ value: 'var(--ds-subgrid-head-hover)', important: true }]);
   });
 
   it('uses only tokens or mixes of tokens for signature colours', () => {
@@ -470,9 +480,9 @@ describe('dashboard look signatures', () => {
     });
   });
 
-  it('applies the row floor only to default kit cells on selected looks', () => {
+  it('applies the row floor to default kit cells on selected looks and excludes cc-table density', () => {
     expect(TD.split(' ')).toContain('kit-table-cell');
-    const selector = 'html[data-theme] .dashboard-theme table.text-sm > tbody > tr > .kit-table-cell';
+    const selector = 'html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .kit-table-cell';
     const heights: string[] = [];
     globals.walkRules(selector, rule => {
       rule.walkDecls(/^(min-)?height$/, decl => { heights.push(decl.toString()); });

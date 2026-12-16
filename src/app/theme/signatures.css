@@ -11,10 +11,7 @@ html[data-theme='vault'] .dashboard-header {
   border-bottom: 1px solid color-mix(in srgb, var(--ds-chrome-mark) 45%, var(--ds-chrome-bg));
 }
 
-/* Only suppress decoration on the brand strip, never the mark itself. */
-html[data-theme='flint']:not([data-mode='dark']) .dashboard-shell div.shell-divider::after {
-  display: none;
-}
+/* Flint intentionally has no signature here because FleetOps has no sidebar brand glow. */
 
 html[data-theme='pink'] [data-pill],
 html[data-theme='pink'] .dashboard-theme [data-pill] {
@@ -34,4 +31,8 @@ html[data-theme='pink'] [data-pill='joined'] > [data-pill]:not(:last-child) {
 
 html[data-theme='pink'] .dashboard-theme thead th {
   background: var(--ds-accent-wash) !important;
+}
+
+html[data-theme='pink'] .dashboard-theme .subgrid-panel thead th:hover {
+  background: var(--ds-subgrid-head-hover) !important;
 }

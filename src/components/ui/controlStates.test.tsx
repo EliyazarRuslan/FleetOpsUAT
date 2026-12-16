@@ -18,6 +18,7 @@ it('distinguishes disabled actions from locked fields and keeps both focus outli
     expect(control.classList).toContain('focus-visible:outline-focus');
     expect(control.className).not.toMatch(/focus-visible:ring-/);
   }
+  expect(screen.getByRole('button').hasAttribute('data-pill')).toBe(true);
   expect(screen.getByRole('button').classList).toContain('disabled:bg-disabled-bg');
   expect(screen.getByRole('button').classList).toContain('disabled:text-disabled-fg');
   expect(screen.getByRole('combobox').classList).toContain('text-ink');

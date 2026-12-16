@@ -82,6 +82,7 @@ describe('RecordHeader', () => {
   it('passes the status tone through to StatusBadge and keeps the label text', () => {
     render(<RecordHeader title="SGB1234A" statuses={[{ label: 'Overdue', tone: 'danger', title: 'Servicing status' }]} />);
     const badge = screen.getByText('Overdue');
+    expect(badge.hasAttribute('data-pill')).toBe(true);
     expect(badge.className).toContain('--status-danger-bg');
     expect(badge.parentElement!.getAttribute('title')).toBe('Servicing status');
   });

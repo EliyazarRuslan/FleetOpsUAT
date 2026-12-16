@@ -352,8 +352,8 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .dashboard-theme table { font-variant-numeric: tabular-nums; }
 /* Native table cells use height as a floor even when min-height is ignored.
-   Keep charcoal intrinsic and leave compact tables and custom cells alone. */
-html[data-theme] .dashboard-theme table.text-sm > tbody > tr > .kit-table-cell {
+   Keep charcoal intrinsic and respect compact and Command Center densities. */
+html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .kit-table-cell {
   min-height: var(--ds-row-height);
   height: var(--ds-row-height);
 }
