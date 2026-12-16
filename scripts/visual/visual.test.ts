@@ -110,6 +110,7 @@ describe('browser probes', () => {
       <div data-toolbar style="position:relative;width:100px;height:60px">
         <button>Fits</button><button id="right" style="left:51px">Right</button>
         <button style="top:-1px">Above</button><button hidden style="top:30px">Hidden</button>
+        <button style="top:0.4px;height:60px">Subpixel</button>
       </div><a href="#">Outside</a>`);
     expect(await measureControls(page)).toEqual({ targets: [], clipped: ['button#right "Right"', 'button "Above"'] });
   });
@@ -118,6 +119,8 @@ describe('browser probes', () => {
     await page.setContent(`<style>* {margin:0;padding:0;border:0} button, a, [role] {display:block;width:44px;height:44px}</style>
       <button>Fits</button><div hidden><input></div><details><summary>Closed</summary><input></details>
       <input style="visibility:hidden"><input style="width:0"><button style="width:43px">Narrow</button>
+      <input style="position:absolute;width:1px;height:1px"><div aria-hidden="true"><button style="width:10px">Decor</button></div>
+      <div inert><button style="width:10px">Inert</button></div>
       <div style="height:500px"></div><a style="height:40px">Short</a>`);
     expect((await measureControls(page)).targets).toEqual([
       { selector: 'button "Narrow"', width: 43, height: 44 }, { selector: 'a "Short"', width: 44, height: 40 },
@@ -126,23 +129,56 @@ describe('browser probes', () => {
     expect((await measureControls(page)).targets).toHaveLength(200);
   });
 
-  it('distinguishes no table, a scrolling header and a pinned header after a 400px scroll', async () => {
+  const tall = '<tbody><tr><td style="height:800px">Data</td></tr></tbody>';
+  const table = (head: string, cell = '') =>
+    `<table style="border-spacing:0"><thead style="${head}"><tr><th style="${cell}">Header</th></tr></thead>${tall}</table>`;
+
+  it('distinguishes no table, a scrolling header and a pinned header', async () => {
     await page.setContent('<main></main>');
     expect(await measureStickyHeader(page)).toBeNull();
     for (const sticky of [false, true]) {
-      await page.setContent(`<main style="overflow:auto;height:120px;border:3px solid">
-        <table style="border-spacing:0"><thead style="${sticky ? 'position:sticky;top:0' : ''}"><tr><th>Header</th></tr></thead>
-        <tbody><tr><td style="height:800px">Data</td></tr></tbody></table></main>`);
+      await page.setContent(`<main style="overflow:auto;height:120px;border:3px solid">${table(sticky ? 'position:sticky;top:0' : '')}</main>`);
       expect(await measureStickyHeader(page)).toBe(sticky);
-      expect(await page.locator('main').evaluate(el => el.scrollTop)).toBe(400);
+      expect(await page.locator('main').evaluate(el => el.scrollTop)).toBe(40);
     }
+  });
+
+  it('scrolls past content above the table, and accepts a pinned cell under a static thead', async () => {
+    const above = '<div style="height:300px">KPI cards</div>';
+    await page.setContent(`<main style="overflow:auto;height:120px">${above}${table('')}</main>`);
+    expect(await measureStickyHeader(page)).toBe(false);
+    await page.setContent(`<main style="overflow:auto;height:120px">${above}${table('', 'position:sticky;top:0')}</main>`);
+    expect(await measureStickyHeader(page)).toBe(true);
+  });
+
+  it('scrolls the scroller that holds the table, not an outer one', async () => {
+    for (const sticky of [false, true]) {
+      await page.setContent(`<main style="overflow:auto;height:300px"><div id="inner" style="overflow:auto;height:120px">
+        ${table(sticky ? 'position:sticky;top:0' : '')}</div><div style="height:900px"></div></main>`);
+      expect(await measureStickyHeader(page)).toBe(sticky);
+      expect(await page.locator('main').evaluate(el => el.scrollTop)).toBe(0);
+    }
+  });
+
+  it('follows the document when nothing else scrolls', async () => {
+    for (const sticky of [false, true]) {
+      await page.setContent(`<body style="margin:0"><main>${table(sticky ? 'position:sticky;top:0' : '')}</main></body>`);
+      expect(await measureStickyHeader(page)).toBe(sticky);
+    }
+  });
+
+  it('is null when the page is too short to scroll the header away', async () => {
+    await page.setContent(`<main style="overflow:auto;height:300px"><table><thead><tr><th>Header</th></tr></thead>
+      <tbody><tr><td>One row</td></tr></tbody></table></main>`);
+    expect(await measureStickyHeader(page)).toBeNull();
+    await page.setContent(`<main style="overflow:auto;height:300px"><div style="height:290px"></div>
+      <table><thead><tr><th>Header</th></tr></thead><tbody><tr><td>One row</td></tr></tbody></table></main>`);
+    expect(await measureStickyHeader(page)).toBeNull();
   });
 
   it('uses the first rendered thead even when a headerless table appears first', async () => {
     await page.setContent(`<main style="overflow:auto;height:120px">
-      <table><tbody><tr><td>Summary</td></tr></tbody></table>
-      <table><thead style="position:sticky;top:0"><tr><th>Header</th></tr></thead>
-      <tbody><tr><td style="height:800px">Data</td></tr></tbody></table></main>`);
+      <table><tbody><tr><td>Summary</td></tr></tbody></table>${table('position:sticky;top:0')}</main>`);
     expect(await measureStickyHeader(page)).toBe(true);
   });
 
