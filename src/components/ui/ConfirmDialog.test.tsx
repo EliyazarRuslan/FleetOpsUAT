@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ConfirmDialog from './ConfirmDialog';
@@ -51,4 +52,16 @@ describe('ConfirmDialog', () => {
     render(<ConfirmDialog {...base} onConfirm={() => undefined}><p>Preview text</p></ConfirmDialog>);
     expect(screen.getByText('Preview text')).toBeTruthy();
   });
+});
+
+it('keeps the confirmation actions outside the scrolling fields and the reason multiline', () => {
+  render(<ConfirmDialog {...base} onConfirm={vi.fn()} reason={{ label: 'Reason' }} typedConfirmation="WIPE" />);
+  const input = screen.getByLabelText('Type WIPE to confirm');
+  const reason = screen.getByLabelText('Reason');
+  expect(input).toHaveClass('h-10', 'border-[var(--color-control-border)]', 'focus-visible:outline-focus');
+  expect(reason).toHaveClass('border-[var(--color-control-border)]', 'focus-visible:outline-focus');
+  expect(reason).not.toHaveClass('h-10');
+  const body = screen.getByTestId('dialog-body');
+  expect(body).toContainElement(input);
+  expect(body).not.toContainElement(screen.getByRole('button', { name: 'Resolve case' }));
 });

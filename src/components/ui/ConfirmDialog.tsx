@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useId, useState } from 'react';
-import Dialog from './Dialog';
+import Dialog, { DialogBody } from './Dialog';
+import { CONTROL_CLS } from './form/controlStyles';
 import Button, { type Variant as ButtonVariant } from './Button';
 import { cn } from '@/lib/utils';
 
@@ -70,8 +71,7 @@ const variantIcons: Record<ConfirmVariant, React.ReactNode> = {
   ),
 };
 
-const FIELD_CLASS =
-  'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink';
+const FIELD_CLASS = cn(CONTROL_CLS, 'kit-confirm-field py-2');
 
 type BodyProps = Omit<ConfirmDialogProps, 'open'> & { titleId: string };
 
@@ -89,35 +89,37 @@ function ConfirmBody({
   const phraseMissing = Boolean(typedConfirmation && typed !== typedConfirmation);
 
   return (
-    <div className="p-6 space-y-4">
-      <div className="flex gap-4">
+    <div className="flex min-h-0 flex-col p-6 [@media(max-height:24rem)]:py-2">
+      <div className="flex shrink-0 gap-4">
         <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>{variantIcons[variant]}</div>
-        <div className="min-w-0">
-          <h3 id={titleId} className="text-base font-semibold text-ink">{title}</h3>
-          {description && <p className="mt-1.5 text-sm text-neutral-500 leading-relaxed">{description}</p>}
-        </div>
+        <h3 id={titleId} className="min-w-0 text-base font-semibold text-ink">{title}</h3>
       </div>
-      {children}
-      {reason && (
-        <label className="block space-y-1.5 text-sm font-medium text-ink">
-          <span>{reason.label}</span>
-          <textarea
-            rows={3}
-            value={reasonText}
-            onChange={(e) => setReasonText(e.target.value)}
-            placeholder={reason.placeholder}
-            className={FIELD_CLASS}
-          />
-          {reason.minLength ? <span className="block text-xs font-normal text-neutral-500">At least {reason.minLength} characters</span> : null}
-        </label>
-      )}
-      {typedConfirmation && (
-        <label className="block space-y-1.5 text-sm font-medium text-ink">
-          <span>Type {typedConfirmation} to confirm</span>
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className={FIELD_CLASS} />
-        </label>
-      )}
-      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+      <DialogBody>
+        <div className={cn('space-y-4', !description && 'pt-4 empty:pt-0')}>
+          {description && <p className="mt-1.5 pl-10 text-sm text-neutral-500 leading-relaxed">{description}</p>}
+          {children}
+          {reason && (
+            <label className="block space-y-1.5 text-sm font-medium text-ink">
+              <span>{reason.label}</span>
+              <textarea
+                rows={3}
+                value={reasonText}
+                onChange={(e) => setReasonText(e.target.value)}
+                placeholder={reason.placeholder}
+                className={cn(FIELD_CLASS, 'h-auto')}
+              />
+              {reason.minLength ? <span className="block text-xs font-normal text-neutral-500">At least {reason.minLength} characters</span> : null}
+            </label>
+          )}
+          {typedConfirmation && (
+            <label className="block space-y-1.5 text-sm font-medium text-ink">
+              <span>Type {typedConfirmation} to confirm</span>
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className={FIELD_CLASS} />
+            </label>
+          )}
+        </div>
+      </DialogBody>
+      <div className="flex shrink-0 flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-6 [@media(max-height:24rem)]:pt-2">
         <Button variant="command" onClick={onClose} disabled={loading}>{cancelLabel}</Button>
         <Button
           variant={confirmButtonVariant[variant]}
@@ -136,7 +138,7 @@ export default function ConfirmDialog({ open, ...body }: ConfirmDialogProps) {
   // The title names the dialog, so screen readers announce what is being confirmed.
   const titleId = useId();
   return (
-    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm" ariaLabelledBy={titleId}>
+    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm" ariaLabelledBy={titleId} className="overflow-hidden">
       <ConfirmBody {...body} titleId={titleId} />
     </Dialog>
   );

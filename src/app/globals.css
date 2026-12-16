@@ -1070,6 +1070,11 @@ body:not(:has(.dashboard-theme)) .interactive:focus-visible {
   box-shadow: 0 0 0 2px var(--color-surface-raised), 0 0 0 4px var(--color-primary);
 }
 body:not(:has(.dashboard-theme)) {
+  .kit-dialog { @apply shadow-2xl; }
+  .kit-dialog-close:focus-visible { outline-color: var(--color-ink); }
+  .kit-confirm-field { border-color: var(--color-neutral-200); }
+  .kit-confirm-field::placeholder { color: color-mix(in oklab, currentColor 50%, transparent); }
+  .kit-confirm-field:focus-visible { outline-color: var(--color-ink); outline-offset: 1px; }
   .dashboard-button:focus-visible {
     box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-primary);
   }
