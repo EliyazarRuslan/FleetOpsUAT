@@ -350,6 +350,19 @@ export function resolveTheme(recipe: ThemeRecipe, mode: ResolvedMode): {
     '--ds-chart-4': hex(charts[3]),
     '--ds-chart-5': hex(charts[4]),
     '--ds-chart-6': hex(charts[5]),
+
+    '--ds-scroll-edge': `rgba(${shadowColor(recipe, mode)}, 0.10)`,
+    '--ds-card-hover-border': `rgba(${fill.join(', ')}, 0.35)`,
+    '--ds-card-hover-glow': `rgba(${fill.join(', ')}, 0.10)`,
+    '--ds-pattern-line': `rgba(${fill.join(', ')}, 0.04)`,
+    '--ds-skeleton-base': hex(isLight ? n(200) : n(850)),
+    '--ds-skeleton-highlight': hex(isLight ? n(100) : n(800)),
+    '--ds-glass': `rgba(${surface.join(', ')}, 0.8)`,
+    '--ds-table-stripe': isLight ? `rgba(${page.join(', ')}, 0.55)` : `rgba(${textPrimary.join(', ')}, 0.03)`,
+    '--ds-scrollbar-thumb': hex(borderStrong),
+    '--ds-scrollbar-hover': hex(isLight ? n(500) : n(600)),
+    '--ds-label-text': hex(textTertiary),
+    '--ds-section-text': hex(textSecondary),
   };
   return { tokens, chrome: chromeIsDark ? 'dark' : 'light' };
 }

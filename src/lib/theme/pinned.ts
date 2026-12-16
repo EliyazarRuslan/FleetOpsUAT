@@ -109,6 +109,19 @@ const light = {
   '--ds-shadow-overlay': '0 20px 50px rgba(28,28,30,0.22)',
   '--ds-radius-control': '0.375rem',
   '--ds-radius-card': '0.5rem',
+
+  '--ds-scroll-edge': 'rgba(28, 28, 30, 0.10)',
+  '--ds-card-hover-border': 'rgba(245,166,35,0.35)',
+  '--ds-card-hover-glow': 'rgba(245,166,35,0.10)',
+  '--ds-pattern-line': 'rgba(245, 166, 35, 0.04)',
+  '--ds-skeleton-base': '#e1e3ea',
+  '--ds-skeleton-highlight': '#f0f1f5',
+  '--ds-glass': 'rgba(255, 255, 255, 0.8)',
+  '--ds-table-stripe': 'rgba(248, 248, 250, 0.55)',
+  '--ds-scrollbar-thumb': '#c8cbd5',
+  '--ds-scrollbar-hover': '#8e93a3',
+  '--ds-label-text': 'oklch(0.45 0.01 260)',
+  '--ds-section-text': 'oklch(0.35 0.01 260)',
 } satisfies Partial<Record<DsToken, string>>;
 
 // Resolve the three sRGB mixes before any contrast pair reads them.
@@ -117,6 +130,14 @@ const darkSurface = parseHex('#1A1B1E');
 const darkStrong = hex(mix(gold, parseHex('#FFFFFF'), 0.8));
 const dark = {
   ...light,
+  '--ds-skeleton-base': '#26282C',
+  '--ds-skeleton-highlight': '#303237',
+  '--ds-glass': 'rgba(26, 27, 30, 0.8)',
+  '--ds-table-stripe': 'rgba(255, 255, 255, 0.03)',
+  '--ds-scrollbar-thumb': '#3A3D44',
+  '--ds-scrollbar-hover': '#5A5F69',
+  '--ds-label-text': '#B4BAC3',
+  '--ds-section-text': '#C9CDD3',
   '--ds-accent-text': '#F5A623',
   '--ds-accent-strong': darkStrong,
   '--ds-accent-wash': hex(mix(gold, darkSurface, 0.14)),

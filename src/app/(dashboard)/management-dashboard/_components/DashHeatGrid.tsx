@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
-import { CHART, CHART_PRIMARY_RGB } from '@/components/charts';
+import { CHART, heatColor } from '@/components/charts';
 import type { HeatMatrix } from '@/lib/managementDashboard/types';
 import { CspDiv, CspSpan } from '@/components/security/Csp';
 
@@ -54,7 +54,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
   if (peak.value === 0) return <EmptyState compact bare title={`No ${unit} in this window`} />;
 
   const background = (value: number) =>
-    value === 0 ? 'var(--color-neutral-50)' : `rgba(${CHART_PRIMARY_RGB}, ${(0.15 + (value / max) * 0.85).toFixed(3)})`;
+    value === 0 ? 'var(--color-neutral-50)' : heatColor(0.15 + (value / max) * 0.85);
 
   const hovered = hover ? data.matrix[hover.r]?.[hover.c] ?? 0 : null;
 
@@ -98,7 +98,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
         <span className="flex shrink-0 items-center gap-1">
           Less
           {[0.15, 0.35, 0.55, 0.75, 1].map((t) => (
-            <CspSpan key={t} className="size-3 rounded-sm" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
+            <CspSpan key={t} className="size-3 rounded-sm" style={{ background: heatColor(t) }} />
           ))}
           More
         </span>

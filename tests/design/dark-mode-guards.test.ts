@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { listSourceFiles } from './source-files';
 import { resolveToken } from './resolve-token';
 import { describe, expect, it } from 'vitest';
 
@@ -153,5 +154,44 @@ describe('dark-mode source guards (dashboard scope)', () => {
     expect(mapIcons).not.toMatch(/background:\s*var\(--status-\w+-fg\)/);
     const dark = readFileSync('src/app/dark.css', 'utf8');
     expect(dark).not.toMatch(/--status-\w+-solid:/);
+  });
+});
+
+describe('look boundaries', () => {
+  const shell = /(?<![\w-])(?:bg-chrome|text-chrome[\w-]*|bg-header)(?![\w-])/g;
+  const attribute = new RegExp([
+    /\bdata-(?:theme|palette)(?![\w-])/.source,
+    /\bdataset\s*\??\.\s*(?:theme|palette)\b/.source,
+    /\bdataset\s*(?:\?\.\s*)?\[\s*['"`](?:theme|palette)['"`]\s*\]/.source,
+    /\{[^{}]*\b(?:theme|palette)\b[^{}]*\}\s*=\s*[\w.?!]*\bdataset\b/.source,
+  ].join('|'), 'g');
+  const sources = listSourceFiles(['src'], ['.ts', '.tsx', '.css']).map((file) =>
+    ({ file, src: readFileSync(file, 'utf8') }),
+  );
+
+  it('recognises shell variants, opacity modifiers and destructured dataset reads', () => {
+    for (const token of ['bg-chrome/50', 'hover:!text-chrome-muted', 'md:bg-header']) {
+      expect(token).toMatch(shell);
+    }
+    expect('const { theme: selected } = root.dataset').toMatch(attribute);
+  });
+
+  it('reserves shell utilities for layout components', () => {
+    const hits = sources.filter(({ file }) => !file.startsWith('src/components/layout/'))
+      .flatMap(({ file, src }) => [...src.matchAll(shell)].map(([name]) => `${file}: ${name}`));
+    expect(hits).toEqual([]);
+  });
+
+  it('recognises look selectors and dataset reads without matching picker state', () => {
+    for (const access of ['[data-theme]', 'getAttribute("data-palette")', 'dataset.theme', "dataset?.['palette']"]) {
+      expect(access).toMatch(attribute);
+    }
+    expect('data-theme-panel dataset.themeSwapping').not.toMatch(attribute);
+  });
+
+  it('reserves theme and palette attributes for theme code and providers', () => {
+    const hits = sources.filter(({ file }) => !/^src\/(?:lib\/theme|app\/theme|components\/providers)\//.test(file))
+      .flatMap(({ file, src }) => [...src.matchAll(attribute)].map(([name]) => `${file}: ${name}`));
+    expect(hits).toEqual([]);
   });
 });

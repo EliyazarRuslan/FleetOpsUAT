@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CHART, CHART_PRIMARY_RGB } from './chart-tokens';
+import { CHART, heatColor } from './chart-tokens';
 import { CspDiv, CspSpan } from '@/components/security/Csp';
 import ChartEmpty from './ChartEmpty';
 
@@ -30,7 +30,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
     const t = v / max;
     // ramp from primary-50 → primary-dark alpha
     const a = 0.15 + t * 0.85;
-    return `rgba(${CHART_PRIMARY_RGB}, ${a.toFixed(3)})`;
+    return heatColor(a);
   };
 
   // Locate peak cell for the figure's aria-label.
@@ -93,7 +93,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
         <span className="flex items-center gap-1">
           Less
           {[0.15, 0.35, 0.55, 0.75, 1].map((t) => (
-            <CspSpan key={t} className="size-3 rounded-[2px]" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
+            <CspSpan key={t} className="size-3 rounded-[2px]" style={{ background: heatColor(t) }} />
           ))}
           More
         </span>

@@ -151,6 +151,19 @@ export const DS_TOKENS = [
   '--ds-radius-card',
   '--ds-font-display',
   '--ds-row-height',
+
+  '--ds-scroll-edge',
+  '--ds-card-hover-border',
+  '--ds-card-hover-glow',
+  '--ds-pattern-line',
+  '--ds-skeleton-base',
+  '--ds-skeleton-highlight',
+  '--ds-glass',
+  '--ds-table-stripe',
+  '--ds-scrollbar-thumb',
+  '--ds-scrollbar-hover',
+  '--ds-label-text',
+  '--ds-section-text',
 ] as const;
 
 export type DsToken = (typeof DS_TOKENS)[number];

@@ -22,6 +22,11 @@ export function contrastPairs(tokens: Record<DsToken, string>, mode: ResolvedMod
       '--ds-accent-text', '--ds-accent-strong', '--ds-link',
       '--ds-slate-500', '--ds-slate-600', '--ds-slate-700',
     ] as const) check(fg, bg, 7);
+    check('--ds-label-text', bg, 4.5);
+    check('--ds-section-text', bg, 4.5);
+  }
+  for (const bg of ['--ds-table-stripe', '--ds-glass'] as const) {
+    for (const fg of ['--ds-text-primary', '--ds-text-secondary', '--ds-text-tertiary'] as const) check(fg, bg, 4.5);
   }
   for (const bg of [...rows, '--ds-surface-disabled'] as const) check('--ds-text-disabled', bg, 4.5);
   check('--ds-text-inverse', '--ds-surface-inverse', 7);

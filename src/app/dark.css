@@ -1,22 +1,22 @@
 /* The generated theme owns all dark tokens. These dashboard adjustments
    stay screen-only so printing always uses the light look. */
 @media screen {
-  /* Hardcoded light-only rules in globals.css. */
+  /* Retain the dark overrides’ specificity over dashboard utility classes. */
   :root[data-mode="dark"] .skeleton {
-    background: linear-gradient(90deg, #26282C 25%, #303237 50%, #26282C 75%);
+    background: linear-gradient(90deg, var(--ds-skeleton-base) 25%, var(--ds-skeleton-highlight) 50%, var(--ds-skeleton-base) 75%);
     background-size: 200% 100%;
   }
-  :root[data-mode="dark"] .glass { background: rgba(26, 27, 30, 0.8); }
-  :root[data-mode="dark"] .table-zebra tbody tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.03); }
+  :root[data-mode="dark"] .glass { background: var(--ds-glass); }
+  :root[data-mode="dark"] .table-zebra tbody tr:nth-child(even) { background-color: var(--ds-table-stripe); }
   :root[data-mode="dark"] :is(.label-eyebrow, .label-th) { color: var(--color-neutral-500); }
   :root[data-mode="dark"] .label-section { color: var(--color-neutral-600); }
   :root[data-mode="dark"] .card:hover { border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); box-shadow: var(--shadow-raised); }
-  :root[data-mode="dark"] ::-webkit-scrollbar-thumb { background: #3A3D44; }
-  :root[data-mode="dark"] ::-webkit-scrollbar-thumb:hover { background: #5A5F69; }
+  :root[data-mode="dark"] ::-webkit-scrollbar-thumb { background: var(--ds-scrollbar-thumb); }
+  :root[data-mode="dark"] ::-webkit-scrollbar-thumb:hover { background: var(--ds-scrollbar-hover); }
 
   /* Recharts: the default tooltip paints an inline white box, so !important is
      the only override; axis/legend text without an explicit tick fill falls
-     back to Recharts' #666, which is too dim on dark cards. */
+     back to Recharts' default grey, which is too dim on dark cards. */
   :root[data-mode="dark"] .recharts-default-tooltip {
     background-color: var(--color-surface-raised) !important;
     border-color: var(--color-warm-border) !important;
@@ -31,7 +31,7 @@
     color: var(--color-ink);
   }
 
-  /* Tailwind's ring offset defaults to #fff, which halos every focus ring on a
+  /* Tailwind's ring offset defaults to white, which halos every focus ring on a
      dark card. Layered so an explicit ring-offset-<colour> utility still wins. */
   @layer base {
     :root[data-mode="dark"] * {

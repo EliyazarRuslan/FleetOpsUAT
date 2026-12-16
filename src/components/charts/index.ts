@@ -32,7 +32,7 @@ export type { StatTileProps } from './StatTile';
 
 // Re-export shared tokens + helpers.
 export {
-  CHART, CHART_LAYOUT, CHART_TEXT_MIN, CHART_PRIMARY_RGB, statusColor,
+  CHART, CHART_LAYOUT, CHART_TEXT_MIN, heatColor, statusColor,
   CAT_PALETTE, CAT_OTHER, CAT_OTHER_LABEL, seriesColor, isStatusSet, formatChartDate,
 } from './chart-tokens';
 

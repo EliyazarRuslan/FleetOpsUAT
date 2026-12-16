@@ -30,7 +30,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.scale(2, 2);
-      ctx.strokeStyle = '#1a1a1a';
+      ctx.strokeStyle = '#1a1a1a'; // polish-allow:colour-literal Saved signature ink stays dark on white paper
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';

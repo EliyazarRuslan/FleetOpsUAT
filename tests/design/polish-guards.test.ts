@@ -484,9 +484,19 @@ describe('dashboard look signatures', () => {
     expect(TD.split(' ')).toContain('kit-table-cell');
     const selector = 'html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .kit-table-cell';
     const heights: string[] = [];
-    globals.walkRules(selector, rule => {
+    const aliases = postcss.parse(readFileSync('src/app/theme/aliases.css', 'utf8'));
+    aliases.walkRules(selector, rule => {
       rule.walkDecls(/^(min-)?height$/, decl => { heights.push(decl.toString()); });
     });
     expect(heights).toEqual(['min-height: var(--ds-row-height)', 'height: var(--ds-row-height)']);
+  });
+});
+
+describe('colour literals live in the token files only', () => {
+  const TOKEN_FILES = ['src/app/theme/themes.generated.css', 'src/lib/theme/pinned.ts', 'src/lib/theme/recipes.ts', 'src/lib/theme/resolve.ts', 'src/lib/theme/color.ts', 'src/lib/theme/previews.generated.ts'];
+  it('no hex, rgb(), hsl() or oklch() elsewhere in dashboard CSS and TSX', () => {
+    const hits = scanScope('dashboard', /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/, 'colour-literal')
+      .filter((hit) => !TOKEN_FILES.some((file) => hit.startsWith(file)));
+    expect(hits).toEqual([]);
   });
 });

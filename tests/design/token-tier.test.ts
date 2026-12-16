@@ -279,3 +279,63 @@ describe('generated looks', () => {
     }
   });
 });
+
+describe('print safety', () => {
+  function unguardedDarkRules(css: string) {
+    const hits: string[] = [];
+    postcss.parse(css).walkRules(/\[\s*data-mode\s*=\s*['"]?dark['"]?\s*\]/i, (rule) => {
+      for (let parent = rule.parent; parent && parent.type !== 'root'; parent = parent.parent) {
+        if (parent.type === 'atrule' && parent.name === 'media' && /^screen$/i.test(parent.params)) return;
+      }
+      hits.push(`${rule.source?.start?.line}: ${rule.selector}`);
+    });
+    return hits;
+  }
+
+  it('checks nested rules and rejects media lists that also match print', () => {
+    const dark = `html[data-mode = "dark"] .panel {}`;
+    expect(unguardedDarkRules(`@media screen { @layer base { ${dark} } }`)).toEqual([]);
+    expect(unguardedDarkRules(`@media screen, print { ${dark} } [data-mode=dark] {}`)).toHaveLength(2);
+  });
+
+  it("every [data-mode='dark'] rule in src/app sits inside @media screen", () => {
+    const hits = listSourceFiles(['src/app'], ['.css']).flatMap((file) =>
+      unguardedDarkRules(readFileSync(file, 'utf8')).map((hit) => `${file}:${hit}`),
+    );
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('charcoal component colours', () => {
+  it('preserves the original CSS values, including fractional label colours and alpha', () => {
+    const shared = {
+      '--ds-scroll-edge': 'rgba(28, 28, 30, 0.10)',
+      '--ds-card-hover-border': 'rgba(245,166,35,0.35)',
+      '--ds-card-hover-glow': 'rgba(245,166,35,0.10)',
+      '--ds-pattern-line': 'rgba(245, 166, 35, 0.04)',
+      '--ds-accent-hover': '#D48E1A',
+    };
+    expect(CHARCOAL_LIGHT).toMatchObject({
+      ...shared,
+      '--ds-skeleton-base': '#e1e3ea',
+      '--ds-skeleton-highlight': '#f0f1f5',
+      '--ds-glass': 'rgba(255, 255, 255, 0.8)',
+      '--ds-table-stripe': 'rgba(248, 248, 250, 0.55)',
+      '--ds-scrollbar-thumb': '#c8cbd5',
+      '--ds-scrollbar-hover': '#8e93a3',
+      '--ds-label-text': 'oklch(0.45 0.01 260)',
+      '--ds-section-text': 'oklch(0.35 0.01 260)',
+    });
+    expect(CHARCOAL_DARK).toMatchObject({
+      ...shared,
+      '--ds-skeleton-base': '#26282C',
+      '--ds-skeleton-highlight': '#303237',
+      '--ds-glass': 'rgba(26, 27, 30, 0.8)',
+      '--ds-table-stripe': 'rgba(255, 255, 255, 0.03)',
+      '--ds-scrollbar-thumb': '#3A3D44',
+      '--ds-scrollbar-hover': '#5A5F69',
+      '--ds-label-text': '#B4BAC3',
+      '--ds-section-text': '#C9CDD3',
+    });
+  });
+});

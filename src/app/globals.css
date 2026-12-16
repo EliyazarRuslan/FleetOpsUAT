@@ -42,7 +42,7 @@
   --color-focus-chrome: var(--ds-chrome-focus);
 
   /* Neutrals — charcoal / cream / warm borders */
-  --color-charcoal: #1C1C1E;          /* fixed dark surfaces for tiles, TV mode and dark bands */
+  --color-charcoal: #1C1C1E; /* polish-allow:colour-literal pinned charcoal for tiles, TV mode and dark bands */
   --color-ink: var(--ds-text-primary);               /* TEXT: headings/body (text-ink) — flips light in dark mode */
   /* Inverse CONTROLS: selected chips/tabs/toggles, solid charcoal buttons, own
      chat messages. Equal to charcoal/white in light; flips to light-on-dark in
@@ -50,8 +50,8 @@
   --color-inverse: var(--ds-surface-inverse);
   --color-inverse-hover: var(--ds-surface-inverse-hover);
   --color-on-inverse: var(--ds-text-inverse);
-  --color-charcoal-light: #2A2A2C;
-  --color-charcoal-dark: #0F0F10;
+  --color-charcoal-light: #2A2A2C; /* polish-allow:colour-literal pinned charcoal highlight on fixed dark surfaces */
+  --color-charcoal-dark: #0F0F10; /* polish-allow:colour-literal pinned charcoal shade on fixed dark surfaces */
   --color-cream: var(--ds-bg-page);              /* page background */
   --color-surface: var(--ds-bg-page);            /* alias: page bg (cream) */
   --color-surface-raised: var(--ds-surface);
@@ -62,9 +62,9 @@
 
   /* Neutral ramp — slate-leaning per DESIGN.md */
   --color-neutral-50:  var(--ds-surface-subtle);        /* muted bg alias */
-  --color-white: #FFFFFF;
-  --color-rank-silver: #C7C9CC;        /* podium 2nd */
-  --color-rank-bronze: #C08552;        /* podium 3rd */
+  --color-white: #FFFFFF; /* polish-allow:colour-literal pinned white for signatures and inverse controls */
+  --color-rank-silver: #C7C9CC; /* polish-allow:colour-literal pinned silver for second place */
+  --color-rank-bronze: #C08552; /* polish-allow:colour-literal pinned bronze for third place */
   --color-neutral-100: var(--ds-bg-page);        /* cream alias */
   --color-neutral-200: var(--ds-border);        /* warm border alias */
   --color-neutral-300: var(--ds-slate-300);        /* slate-300 */
@@ -73,8 +73,8 @@
   --color-neutral-500: var(--ds-text-tertiary);        /* enhanced-contrast slate — captions */
   --color-neutral-600: var(--ds-text-secondary);        /* enhanced-contrast slate — body */
   --color-neutral-700: var(--ds-slate-700);        /* slate-700 */
-  --color-neutral-800: #1C1C1E;        /* charcoal alias */
-  --color-neutral-900: #0F0F10;
+  --color-neutral-800: #1C1C1E; /* polish-allow:colour-literal pinned charcoal alias for fixed dark surfaces */
+  --color-neutral-900: #0F0F10; /* polish-allow:colour-literal pinned deep charcoal alias for fixed dark surfaces */
 
   /* Semantic tones */
   --color-success: var(--ds-tone-success);            /* emerald-700 */
@@ -120,7 +120,7 @@
      Pinned to slate-700 rather than var(--color-neutral-700): neutral-700 flips
      to a light text tone in dark mode, which would put white initials on a
      pale disc. dark.css leaves both avatar tokens unchanged. */
-  --color-avatar-bg: #334155;
+  --color-avatar-bg: #334155; /* polish-allow:colour-literal pinned slate backdrop for avatar initials */
   --color-avatar-fg: var(--color-white);
 
   /* Radius ladder (design system v2): 2 / 4 / 6 / 8. The semantic names are
@@ -174,7 +174,7 @@
 
   /* GBCR aliases — legacy `gb-*` names retained so existing class refs
      don't break while components migrate to canonical tokens above. */
-  --color-gb-gold: #F5A623; /* Warning buttons always use amber. */
+  --color-gb-gold: #F5A623; /* polish-allow:colour-literal pinned amber for warning buttons */
   --color-gb-ink: var(--ds-text-primary);
   --color-gb-ink-heading: var(--ds-text-primary);
   --color-gb-ink-soft: var(--ds-text-tertiary);
@@ -186,9 +186,9 @@
   --color-gb-ok: var(--ds-tone-success);
   --color-gb-ok-soft: var(--ds-status-success-bg);
   --color-gb-canvas: var(--ds-surface);
-  --color-gb-dark: #1C1C1E;
-  --color-gb-dark-2: #2A2A2C;
-  --color-gb-dark-3: #34343A;
+  --color-gb-dark: #1C1C1E; /* polish-allow:colour-literal pinned Goldbell dark brand base */
+  --color-gb-dark-2: #2A2A2C; /* polish-allow:colour-literal pinned Goldbell dark brand highlight */
+  --color-gb-dark-3: #34343A; /* polish-allow:colour-literal pinned Goldbell dark brand midtone */
 
   /* GBCR table header band — list pages (full-width). Flat gold, v2. */
   --gbcr-table-header-bg: var(--ds-table-head-bg);
@@ -245,8 +245,8 @@
   --status-info-fg: var(--ds-status-info-text);    /* blue-700 */
   /* Status solids — fills that carry white text (map markers, check tiles).
      Keep fixed while the -fg tints flip light in dark mode. */
-  --status-success-solid: #047857;
-  --status-info-solid: #1D4ED8;
+  --status-success-solid: #047857; /* polish-allow:colour-literal pinned success fill behind white text */
+  --status-info-solid: #1D4ED8; /* polish-allow:colour-literal pinned information fill behind white text */
   /* Status borders — pastel outlines for alert panels and bordered chips. */
   --status-success-border: var(--ds-status-success-border); /* emerald-200 */
   --status-warning-border: var(--ds-status-warning-border); /* amber-200 */
@@ -351,12 +351,6 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-theme .dashboard-control { border-radius: var(--radius-md); }
 .dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .dashboard-theme table { font-variant-numeric: tabular-nums; }
-/* Native table cells use height as a floor even when min-height is ignored.
-   Keep charcoal intrinsic and respect compact and Command Center densities. */
-html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .kit-table-cell {
-  min-height: var(--ds-row-height);
-  height: var(--ds-row-height);
-}
 .dashboard-theme tfoot :is(td, th) { white-space: nowrap; }
 .dashboard-theme .dashboard-pager { flex-wrap: wrap; gap: 0.5rem; }
 /* Keep Leaflet's bottom-right corner (tile attribution) clear of the assistant
@@ -409,14 +403,6 @@ html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .k
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   box-shadow: none;
-}
-
-/* The default look has quieter dividers than the search outline and
-   quieter captions than the header controls. Other looks use their own
-   chrome border and secondary header ink for both roles. */
-:root:not([data-theme]), :root[data-theme="charcoal"] {
-  --chrome-divider: var(--ds-chrome-hover);
-  --header-caption: var(--color-neutral-500);
 }
 
 .dashboard-shell {
@@ -616,7 +602,7 @@ html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .k
 :root {
   /* Outline of inputs, selects and secondary buttons. */
   --color-control-border: color-mix(in srgb, var(--color-neutral-400) 45%, var(--color-surface-raised));
-  /* Gold header band on list tables (light: about #FEF3E0 / #EBD4B4). */
+  /* Accent header band on list tables. */
   --table-band-bg: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised));
   --table-band-border: color-mix(in srgb, var(--color-primary) 20%, var(--color-warm-border));
   /* Attention chips ("Needs you", Full) — warning text on a gold wash. */
@@ -905,8 +891,8 @@ body {
      on the body row fade (see .rt-scroll tbody) + a soft radial shadow
      that only appears when the viewport is actually scrolled horizontally. */
   background:
-    radial-gradient(ellipse at left, rgba(28, 28, 30, 0.10), transparent 70%) left center,
-    radial-gradient(ellipse at right, rgba(28, 28, 30, 0.10), transparent 70%) right center;
+    radial-gradient(ellipse at left, var(--ds-scroll-edge), transparent 70%) left center,
+    radial-gradient(ellipse at right, var(--ds-scroll-edge), transparent 70%) right center;
   background-repeat: no-repeat;
   background-size: 18px 100%, 18px 100%;
   background-attachment: scroll, scroll;
@@ -1036,15 +1022,15 @@ body {
 /* Fresh-job glow — three tones: slot (green), waitlist (light blue), breakdown (red).
    Runs 3 × 2s = 6s total, then row returns to its normal styling. */
 @keyframes glow-slot {
-  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(47, 125, 58, 0); background-color: transparent; }
+  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(47, 125, 58, 0); background-color: transparent; } /* polish-allow:colour-literal pinned green pulse identifies a new slot */
   50%      { box-shadow: inset 3px 0 0 #2F7D3A, 0 0 18px 2px rgba(47, 125, 58, 0.25); background-color: rgba(232, 245, 233, 0.55); }
 }
 @keyframes glow-waitlist {
-  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(14, 165, 233, 0); background-color: transparent; }
+  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(14, 165, 233, 0); background-color: transparent; } /* polish-allow:colour-literal pinned blue pulse identifies a new waitlist job */
   50%      { box-shadow: inset 3px 0 0 #38BDF8, 0 0 18px 2px rgba(14, 165, 233, 0.28); background-color: rgba(224, 242, 254, 0.60); }
 }
 @keyframes glow-breakdown {
-  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(180, 35, 24, 0); background-color: transparent; }
+  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(180, 35, 24, 0); background-color: transparent; } /* polish-allow:colour-literal pinned red pulse identifies a new breakdown */
   50%      { box-shadow: inset 3px 0 0 #B42318, 0 0 20px 3px rgba(180, 35, 24, 0.35); background-color: rgba(254, 226, 226, 0.65); }
 }
 .glow-slot { animation: glow-slot 2s ease-in-out 3; position: relative; z-index: 1; }
@@ -1090,7 +1076,7 @@ body {
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #e1e3ea 25%, #f0f1f5 50%, #e1e3ea 75%);
+  background: linear-gradient(90deg, var(--ds-skeleton-base) 25%, var(--ds-skeleton-highlight) 50%, var(--ds-skeleton-base) 75%);
   background-size: 200% 100%;
   animation: skeleton 1.5s ease-in-out infinite;
   border-radius: var(--radius-sm);
@@ -1098,13 +1084,13 @@ body {
 
 /* === SURFACES === */
 .glass {
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--ds-glass);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
 }
 
 /* Unified card surface — single source of truth. Warm border per DESIGN.md;
-   hover gold derives from --color-primary (#F5A623). */
+   hover colours derive from the look accent. */
 .card {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-warm-border);
@@ -1113,8 +1099,8 @@ body {
   transition: box-shadow 0.4s ease, border-color 0.4s ease;
 }
 .card:hover {
-  border-color: rgba(245,166,35,0.35);
-  box-shadow: 0 4px 24px rgba(245,166,35,0.10);
+  border-color: var(--ds-card-hover-border);
+  box-shadow: 0 4px 24px var(--ds-card-hover-glow);
 }
 
 
@@ -1249,7 +1235,7 @@ body:not(:has(.dashboard-theme)) {
 /* Zebra striping — stronger than bg-neutral-50/40 for scannability on long tables.
    Apply .table-zebra to the <table> element. */
 .table-zebra tbody tr:nth-child(even) {
-  background-color: rgba(248, 248, 250, 0.55);
+  background-color: var(--ds-table-stripe);
 }
 
 /* Diagonal industrial lines pattern */
@@ -1258,8 +1244,8 @@ body:not(:has(.dashboard-theme)) {
     -45deg,
     transparent,
     transparent 40px,
-    rgba(245, 166, 35, 0.04) 40px,
-    rgba(245, 166, 35, 0.04) 41px
+    var(--ds-pattern-line) 40px,
+    var(--ds-pattern-line) 41px
   );
 }
 
@@ -1282,21 +1268,21 @@ body:not(:has(.dashboard-theme)) {
   font-weight: 600;
   text-transform: none;
   letter-spacing: normal;
-  color: oklch(0.45 0.01 260);
+  color: var(--ds-label-text);
 }
 .label-th {
   font-size: 12px;
   font-weight: 600;
   text-transform: none;
   letter-spacing: normal;
-  color: oklch(0.45 0.01 260);
+  color: var(--ds-label-text);
 }
 .label-section {
   font-size: 11px;
   font-weight: 700;
   text-transform: none;
   letter-spacing: normal;
-  color: oklch(0.35 0.01 260);
+  color: var(--ds-section-text);
 }
 
 /* Keep the original label styles outside the dashboard. :where keeps
@@ -1357,8 +1343,8 @@ body:not(:has(.dashboard-theme)) {
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #c8cbd5; border-radius: var(--radius-sm); }
-::-webkit-scrollbar-thumb:hover { background: #8e93a3; }
+::-webkit-scrollbar-thumb { background: var(--ds-scrollbar-thumb); border-radius: var(--radius-sm); }
+::-webkit-scrollbar-thumb:hover { background: var(--ds-scrollbar-hover); }
 
 /* Scrollbar hide */
 .scrollbar-none::-webkit-scrollbar { display: none; }
@@ -1371,11 +1357,11 @@ body:not(:has(.dashboard-theme)) {
    stay readable from across a workshop floor. Charts are unaffected: they
    colour from CSS variables, which keep their values here. */
 [data-kiosk] {
-  --color-neutral-200: rgba(255, 255, 255, 0.14);
+  --color-neutral-200: rgba(255, 255, 255, 0.14); /* polish-allow:colour-literal pinned divider on the charcoal wallboard */
   font-size: clamp(14px, 1.1vw, 20px);
 }
 [data-kiosk] .card {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.06); /* polish-allow:colour-literal pinned translucent cards on the charcoal wallboard */
   border-color: rgba(255, 255, 255, 0.12);
   color: var(--color-white);
 }
@@ -1384,7 +1370,7 @@ body:not(:has(.dashboard-theme)) {
   color: var(--color-white);
 }
 [data-kiosk] .text-neutral-500 {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.6); /* polish-allow:colour-literal pinned caption ink on the charcoal wallboard */
 }
 /* Leaderboard chrome: light by default, transparent/tinted on the kiosk ground. */
 .dash-sticky-head { background: var(--color-surface-raised); }
@@ -1438,7 +1424,7 @@ body:not(:has(.dashboard-theme)) {
   --text-mobile-plate--line-height: 1.875rem;
   --radius-mobile-card: 0.5rem;                /* 8px — cards, notices */
   --radius-mobile-control: 0.375rem;           /* 6px — inputs, buttons */
-  --shadow-mobile-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-mobile-card: 0 1px 2px rgba(16, 24, 40, 0.05); /* polish-allow:colour-literal pinned elevation for light-only mobile cards */
 }
 
 :root {
@@ -1448,8 +1434,8 @@ body:not(:has(.dashboard-theme)) {
   --guide-hero-bg: var(--color-charcoal);
   --guide-rail: var(--color-primary);
   /* The guide hero stays charcoal even when the sidebar changes. */
-  --guide-hero-fg: #FFFFFF;
-  --guide-hero-muted: #CBD5E1;
+  --guide-hero-fg: #FFFFFF; /* polish-allow:colour-literal pinned white on the charcoal guide hero */
+  --guide-hero-muted: #CBD5E1; /* polish-allow:colour-literal pinned muted text on the charcoal guide hero */
   --guide-hero-line: var(--color-gb-dark-3);
   --guide-hero-grid: color-mix(in srgb, var(--guide-hero-fg) 5%, transparent);
   /* Screenshot frames: browser chrome bar and phone bezel. */

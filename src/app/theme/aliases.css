@@ -27,3 +27,18 @@ html:has([data-theme-panel]) { view-transition-name: none; }
 html:has([data-theme-panel]) main { view-transition-name: theme-body; }
 ::view-transition-group(theme-body) { animation-duration: 160ms; }
 html:has([data-theme-panel])::view-transition { pointer-events: none; }
+
+/* Native table cells use height as a floor even when min-height is ignored.
+   Keep charcoal intrinsic and respect compact and Command Center densities. */
+html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .kit-table-cell {
+  min-height: var(--ds-row-height);
+  height: var(--ds-row-height);
+}
+
+/* The default look has quieter dividers than the search outline and
+   quieter captions than the header controls. Other looks use their own
+   chrome border and secondary header ink for both roles. */
+:root:not([data-theme]), :root[data-theme="charcoal"] {
+  --chrome-divider: var(--ds-chrome-hover);
+  --header-caption: var(--color-neutral-500);
+}
