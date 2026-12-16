@@ -5,6 +5,13 @@ import SaveBar from './SaveBar';
 
 afterEach(cleanup);
 
+it.each(['auto', 'staged'] as const)('uses an opaque floating surface in %s mode', (mode) => {
+  render(<SaveBar mode={mode} count={1} saving={false} />);
+  const bar = screen.getByRole('status');
+  expect(bar.classList).toContain('bg-surface-raised');
+  expect(bar.className).not.toMatch(/bg-\S+\/\d+|backdrop-blur/);
+});
+
 describe('SaveBar staged mode', () => {
   it('stays hidden with nothing staged', () => {
     const { container } = render(<SaveBar mode="staged" count={0} saving={false} onSave={() => {}} onDiscard={() => {}} />);
@@ -16,8 +23,11 @@ describe('SaveBar staged mode', () => {
     const onDiscard = vi.fn();
     render(<SaveBar mode="staged" count={3} saving={false} onSave={onSave} onDiscard={onDiscard} />);
     expect(screen.getByText('3 unsaved changes')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    for (const name of ['Save changes', 'Discard']) {
+      const button = screen.getByRole('button', { name });
+      expect(button.dataset.size).toBe('md');
+      fireEvent.click(button);
+    }
     expect(onSave).toHaveBeenCalledOnce();
     expect(onDiscard).toHaveBeenCalledOnce();
   });

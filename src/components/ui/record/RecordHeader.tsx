@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Skeleton } from '@/components/ui/Skeleton';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/utils';
 
@@ -22,7 +23,9 @@ export interface RecordHeaderMetric {
 
 export interface RecordHeaderProps {
   eyebrow?: string;
-  /** The record's existing identifier (plate). */
+  /** Reserve the supplied slots and announce loading once for the header. */
+  loading?: boolean;
+  /** Single-token identifiers (plates) stay whole. Names can wrap. */
   title: ReactNode;
   titleAs?: 'h2' | 'h3';
   titleId?: string;
@@ -67,6 +70,14 @@ function isEmpty(item: ReactNode): boolean {
   return item == null || item === false || (typeof item === 'string' && item.trim() === '');
 }
 
+function HeaderSkeleton({ className }: { className: string }) {
+  return (
+    <div data-skeleton aria-hidden="true" className={cn('max-w-full', className)}>
+      <Skeleton className="h-[1lh] w-full" />
+    </div>
+  );
+}
+
 function Statuses({ statuses }: { statuses: RecordHeaderStatus[] }) {
   return (
     <>
@@ -86,6 +97,7 @@ function Statuses({ statuses }: { statuses: RecordHeaderStatus[] }) {
  */
 export default function RecordHeader({
   eyebrow,
+  loading = false,
   title,
   titleAs: Title = 'h3',
   titleId,
@@ -100,17 +112,35 @@ export default function RecordHeader({
 }: RecordHeaderProps) {
   const st = STYLES[density];
   const items = context.filter((item) => !isEmpty(item));
-  const hasStatuses = statuses.length > 0 || Boolean(badges);
+  const isId = typeof title === 'number' || (typeof title === 'string' && !/\s/.test(title.trim()));
+  const chips = (statuses.length > 0 || Boolean(badges)) && (
+    loading ? <HeaderSkeleton className="w-20 leading-5" /> : <><Statuses statuses={statuses} />{badges}</>
+  );
 
   return (
-    <header className={cn('flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between', st.root, className)}>
-      <div className="min-w-0 flex-1">
-        {eyebrow && <p className={st.eyebrow}>{eyebrow}</p>}
+    <header
+      aria-busy={loading || undefined}
+      className={cn('flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between', st.root, className)}
+    >
+      {loading && <span role="status" className="sr-only">Loading</span>}
+      <div className="min-w-[min(30rem,100%)] flex-1">
+        {eyebrow && (loading
+          ? <HeaderSkeleton className={cn(st.eyebrow, 'w-20')} />
+          : <p className={st.eyebrow}>{eyebrow}</p>
+        )}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <Title id={titleId} className={cn('min-w-0 break-words', st.title)}>{title}</Title>
-          {density !== 'dialog' && hasStatuses && <><Statuses statuses={statuses} />{badges}</>}
+          {loading ? (
+            <HeaderSkeleton className={cn(st.title, 'w-32')} />
+          ) : (
+            <Title id={titleId} className={cn('min-w-0 break-words', !isId && 'line-clamp-3', st.title)}>
+              {isId ? <span className="whitespace-nowrap">{title}</span> : title}
+            </Title>
+          )}
+          {density !== 'dialog' && chips}
         </div>
-        {items.length > 0 && (
+        {items.length > 0 && (loading ? (
+          <HeaderSkeleton className={cn(st.context, 'w-64')} />
+        ) : (
           <p data-testid="record-header-context" className={cn('flex min-w-0 flex-wrap items-center gap-x-1.5 break-words', st.context)}>
             {items.map((item, i) => (
               // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- context items are arbitrary ReactNodes (usually short strings such as model/customer that may repeat) with no identity; the list is positional, never reordered, and its spans hold no state, so position is the stable key
@@ -120,11 +150,13 @@ export default function RecordHeader({
               </Fragment>
             ))}
           </p>
+        ))}
+        {density === 'dialog' && chips && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">{chips}</div>
         )}
-        {density === 'dialog' && hasStatuses && (
-          <div className="mt-3 flex flex-wrap items-center gap-2"><Statuses statuses={statuses} />{badges}</div>
-        )}
-        {(metrics.length > 0 || related.length > 0) && (
+        {(metrics.length > 0 || related.length > 0) && (loading ? (
+          <HeaderSkeleton className="mt-1.5 w-48 text-xs" />
+        ) : (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             {metrics.map((m) => (
               <span
@@ -144,9 +176,23 @@ export default function RecordHeader({
               </Link>
             ))}
           </div>
-        )}
+        ))}
       </div>
-      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">{actions}</div>}
+      {actions && (
+        // Keep the real toolbar footprint, including wrapped rows, without exposing live controls.
+        <div
+          inert={loading || undefined}
+          aria-hidden={loading || undefined}
+          className={cn('flex min-w-0 flex-wrap items-center gap-2 empty:hidden sm:ml-auto sm:justify-end', loading && 'relative invisible')}
+        >
+          {actions}
+          {loading && (
+            <div data-skeleton aria-hidden="true" className="visible absolute inset-0">
+              <Skeleton className="h-full w-full" />
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }

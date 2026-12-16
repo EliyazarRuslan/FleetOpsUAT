@@ -20,7 +20,7 @@ interface SaveBarProps {
 }
 
 const FLOATING_CLS =
-  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-surface-raised/85 group-data-[assistant=docked]/shell:right-[calc(var(--assistant-panel-width)+1rem)] csp-static-da00adfdee1b'; // steps clear of the docked assistant; static class holds the bottom offset (strict CSP)
+  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 py-2 shadow-[var(--shadow-overlay)] group-data-[assistant=docked]/shell:right-[calc(var(--assistant-panel-width)+1rem)] csp-static-da00adfdee1b'; // steps clear of the docked assistant; static class holds the bottom offset (strict CSP)
 const INLINE_CLS = 'flex flex-wrap items-center gap-2';
 
 function stagedLabel(count: number, saving: boolean, error: string | null | undefined): string {
@@ -33,13 +33,13 @@ function stagedLabel(count: number, saving: boolean, error: string | null | unde
 function StagedStatus({ failed, saving, label }: { failed: boolean; saving: boolean; label: string }) {
   const textCls = failed ? 'text-[var(--status-danger-fg)]' : 'text-[var(--color-primary-accessible)]';
   return (
-    <>
+    <span className="mr-auto flex min-w-0 items-center gap-2">
       <span
         className={`size-2 shrink-0 rounded-full ${failed ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-primary)]'} ${saving ? 'animate-pulse' : ''}`}
         aria-hidden="true"
       />
-      <span className={`mr-auto text-xs font-semibold ${textCls}`}>{label}</span>
-    </>
+      <span className={`min-w-0 break-words text-xs font-semibold ${textCls}`}>{label}</span>
+    </span>
   );
 }
 
@@ -56,12 +56,12 @@ function StagedSaveBar({ count, saving, error, onSave, onDiscard, placement = 'f
     <div {...PLACEMENT[placement]} role={failed ? 'alert' : 'status'} aria-live="polite">
       <StagedStatus failed={failed} saving={saving} label={stagedLabel(count, saving, error)} />
       {onDiscard && (
-        <Button variant="command" size="sm" onClick={onDiscard} disabled={saving}>
+        <Button variant="command" size="md" onClick={onDiscard} disabled={saving}>
           Discard
         </Button>
       )}
       {onSave && (
-        <Button size="sm" onClick={onSave} loading={saving} disabled={saving || count === 0}>
+        <Button size="md" onClick={onSave} loading={saving} disabled={saving || count === 0}>
           Save changes
         </Button>
       )}

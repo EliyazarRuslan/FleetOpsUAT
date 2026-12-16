@@ -14,6 +14,50 @@ describe('RecordHeader', () => {
     expect(screen.getByText('Vehicle')).toBeTruthy();
   });
 
+  it('keeps hyphenated record IDs whole and reserves the title column', () => {
+    render(<RecordHeader title="JOB-2026-100" />);
+    const id = screen.getByText('JOB-2026-100');
+    expect(id.tagName).toBe('SPAN');
+    expect(id.classList).toContain('whitespace-nowrap');
+    expect(id.closest('[class*="min-w-[min(30rem,100%)]"]')).toBeTruthy();
+  });
+
+  it('lets names wrap up to three lines', () => {
+    render(<RecordHeader title="A very long customer name" />);
+    const heading = screen.getByRole('heading');
+    expect(heading.classList).toContain('line-clamp-3');
+    expect(heading.querySelector('.whitespace-nowrap')).toBeNull();
+  });
+
+  it.each(['inline', 'page', 'dialog'] as const)('reserves the %s header slots while loading', (density) => {
+    const props = {
+      density, title: 'JOB-2026-100', eyebrow: 'Job', context: ['Vehicle'],
+      statuses: [{ label: 'Pending', tone: 'neutral' as const }],
+      metrics: [{ label: 'Days', value: '3' }], actions: <button>Reopen</button>,
+    };
+    const { container, rerender } = render(<RecordHeader {...props} loading />);
+    const header = container.querySelector('header')!;
+    expect(header.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('status').textContent).toBe('Loading');
+    expect(header.textContent).not.toContain(props.title);
+    expect(screen.getByText('Reopen').closest('[inert][aria-hidden="true"]')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    const blocks = header.querySelectorAll('[data-skeleton]');
+    expect(blocks).toHaveLength(6);
+    for (const block of blocks) expect(block.getAttribute('aria-hidden')).toBe('true');
+    expect(header.querySelector('[style]')).toBeNull();
+    rerender(<RecordHeader {...props} />);
+    expect(header.hasAttribute('aria-busy')).toBe(false);
+    expect(header.querySelector('[data-skeleton]')).toBeNull();
+    expect(screen.getByRole('heading').textContent).toBe(props.title);
+    expect(screen.getByRole('button').closest('[inert]')).toBeNull();
+  });
+
+  it('omits absent slots even while loading', () => {
+    const { container } = render(<RecordHeader title="" loading />);
+    expect(container.querySelectorAll('[data-skeleton]')).toHaveLength(1);
+  });
+
   it('supports h2 with an id for aria-labelledby (dialogs)', () => {
     render(<RecordHeader title="SGB1234A" titleAs="h2" titleId="job-expand-title" density="dialog" />);
     expect(screen.getByRole('heading', { level: 2 }).id).toBe('job-expand-title');

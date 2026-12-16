@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { scanScope } from '../../../../tests/design/scan';
 
 const DIR = 'src/components/ui/record';
 const SOURCES = readdirSync(DIR)
@@ -24,4 +25,9 @@ describe('record components stay CSP- and token-safe', () => {
     expect(src).not.toMatch(/\btruncate\b/);
     expect(src).not.toMatch(/\bsticky\b/);
   });
+});
+
+it('never truncates the PageHeader H1 or its description', () => {
+  const hits = scanScope('kit', /\btruncate\b/, 'page-title-wrap');
+  expect(hits.filter((hit) => hit.startsWith('src/components/ui/PageHeader.tsx:'))).toEqual([]);
 });
