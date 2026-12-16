@@ -52,7 +52,7 @@ export default function AccidentFilters({
   const sectionOptions = registerSectionOptions(register);
 
   return (
-    <div data-toolbar className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <div data-toolbar className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="min-w-0 flex-1 sm:min-w-[200px]">
         <SearchInput
           inputSize="md"

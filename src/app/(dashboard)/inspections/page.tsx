@@ -247,7 +247,7 @@ export default function InspectionsPage() {
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={handleKeyDown}
         />
-        <div data-toolbar className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
+        <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
           <Select
             facet
             options={typeOptions}

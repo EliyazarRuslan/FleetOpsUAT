@@ -44,7 +44,7 @@ function FilterForm({ value, onChange }: ChecksFilterBarProps) {
 
   return (
     <form role="search" aria-label="Filter vehicle checks" onSubmit={submit} className="flat-toolbar flex flex-col gap-4">
-      <div data-toolbar className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] lg:items-end">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto] lg:items-end">
         <Input
           label="Plate"
           name="plate"

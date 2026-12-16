@@ -91,7 +91,10 @@ describe('FleetListingTab saved views (CCE listing)', () => {
   it('Standard keeps the adaptive DataTable with resize handles and no style attributes', async () => {
     const { container } = renderTab();
     await screen.findAllByText('SBA1234A');
-    expect(container.querySelector('[data-toolbar] > [data-toolbar-search] input')).toBeTruthy();
+    const toolbar = container.querySelector('[data-toolbar]');
+    expect(toolbar?.querySelector(':scope > [data-toolbar-search] input')).toBeTruthy();
+    expect(toolbar?.classList).toContain('items-stretch');
+    expect(toolbar?.classList).toContain('sm:items-center');
     await waitFor(() => expect(prefCalls).toHaveLength(1));
     expect(prefCalls[0].url).toBe('/api/user-preferences?key=table-views%3Afleet-cce-listing');
     expect(await screen.findByRole('button', { name: 'Views: Standard' })).toBeTruthy();

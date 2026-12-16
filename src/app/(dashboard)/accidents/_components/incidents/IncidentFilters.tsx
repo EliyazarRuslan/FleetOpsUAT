@@ -33,7 +33,7 @@ function DateRange({ list }: { list: IncidentListState }) {
 export default function IncidentFilters({ list }: { list: IncidentListState }) {
   const { filters, setters, search } = list;
   return (
-    <div data-toolbar className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+    <div data-toolbar className="flex flex-col items-stretch gap-3 lg:flex-row lg:flex-wrap lg:items-center">
       <div className="min-w-0 lg:w-64">
         <SearchInput
           inputSize="md"

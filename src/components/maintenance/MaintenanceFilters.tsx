@@ -54,7 +54,7 @@ export default function MaintenanceFilters({
 }) {
   const noItem = values.category === "";
   return (
-    <search data-toolbar className="card grid items-start gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <search className="card grid items-start gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
       <label className="grid gap-1 text-sm font-medium">
         <span>Vehicle, model or CCE</span>
         <SearchInput

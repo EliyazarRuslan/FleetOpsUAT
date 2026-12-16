@@ -30,21 +30,39 @@ describe('Page', () => {
 describe('dashboard toolbars', () => {
   const css = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
 
-  it('wraps controls and puts search first when the page is narrow', () => {
+  const toolbar = '.dashboard-theme [data-toolbar]';
+  const narrow = '@container list-page (max-width: 40rem) ';
+
+  it('keeps toolbar defaults in the components layer at zero specificity', () => {
+    css.walkRules(rule => {
+      if (!rule.selector.includes(toolbar)) return;
+      const parent = rule.parent;
+      const inContainer = parent?.type === 'atrule' && parent.name === 'container';
+      const layer = inContainer ? parent.parent : parent;
+      expect(layer).toMatchObject({ type: 'atrule', name: 'layer', params: 'components' });
+      for (const selector of rule.selectors) {
+        expect(selector).toMatch(/^:where\(.*\)$/);
+      }
+    });
+  });
+
+  it('wraps controls and puts direct or grouped search first when the page is narrow', () => {
     const rules: Record<string, Record<string, string>> = {};
     css.walkRules(rule => {
-      if (!rule.selector.startsWith('.dashboard-theme [data-toolbar]')) return;
+      if (!rule.selector.includes(toolbar)) return;
       const parent = rule.parent;
-      const scope = parent?.type === 'atrule' ? `@${parent.name} ${parent.params} ` : '';
-      rules[scope + rule.selector] = Object.fromEntries(rule.nodes.flatMap(node =>
-        node.type === 'decl' ? [[node.prop, node.value]] : []));
+      const scope = parent?.type === 'atrule' && parent.name === 'container' ? `@container ${parent.params} ` : '';
+      for (const selector of rule.selectors) {
+        rules[scope + selector] = Object.fromEntries(rule.nodes.flatMap(node =>
+          node.type === 'decl' ? [[node.prop, node.value]] : []));
+      }
     });
-    expect(rules['.dashboard-theme [data-toolbar]']).toMatchObject({
+    expect(rules[`:where(${toolbar})`]).toMatchObject({
       display: 'flex', 'flex-wrap': 'wrap', gap: '0.5rem', 'align-items': 'center',
     });
-    const narrow = '@container list-page (max-width: 40rem) .dashboard-theme [data-toolbar] > ';
-    expect(rules[narrow + '*']).toMatchObject({ flex: '1 1 100%' });
-    expect(rules[narrow + '[data-toolbar-search]']).toMatchObject({ order: '-1' });
+    expect(rules[`${narrow}:where(${toolbar} > *)`]).toMatchObject({ flex: '1 1 100%' });
+    expect(rules[`${narrow}:where(${toolbar} > [data-toolbar-search])`]).toMatchObject({ order: '-1' });
+    expect(rules[`${narrow}:where(${toolbar} > :has(> [data-toolbar-search]))`]).toMatchObject({ order: '-1' });
   });
 });
 

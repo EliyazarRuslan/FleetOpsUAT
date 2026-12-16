@@ -80,7 +80,7 @@ function AdjustmentsTable({ adjustments }: { adjustments: UtilizationVehicle[] }
   const columns = visibleColumns(ADJUSTMENT_COLUMNS, adjustments);
   return (
     <div>
-      <div data-toolbar className="flat-band">
+      <div className="flat-band">
         <SearchInput
           value={search.input}
           onChange={(e) => search.onChange(e.target.value)}

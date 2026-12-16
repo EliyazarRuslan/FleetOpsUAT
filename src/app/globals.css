@@ -733,17 +733,21 @@ body:has(.dashboard-theme) :is(.field-label, .label-th, label):not(th) { font-we
 .page-container { margin-left: auto; margin-right: auto; width: 100%; max-width: 80rem; /* 1280px */ }
 .page-container-fluid { width: 100%; }
 
-/* Respond to the space left by the sidebar and assistant. */
-.dashboard-theme [data-toolbar] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-}
+/* Let each toolbar's utilities override the shared defaults. */
+@layer components {
+  :where(.dashboard-theme [data-toolbar]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
 
-@container list-page (max-width: 40rem) {
-  .dashboard-theme [data-toolbar] > * { flex: 1 1 100%; }
-  .dashboard-theme [data-toolbar] > [data-toolbar-search] { order: -1; }
+  @container list-page (max-width: 40rem) {
+    :where(.dashboard-theme [data-toolbar] > *) { flex: 1 1 100%; }
+    /* Some toolbars group the search with its label, spinner or actions. */
+    :where(.dashboard-theme [data-toolbar] > [data-toolbar-search]),
+    :where(.dashboard-theme [data-toolbar] > :has(> [data-toolbar-search])) { order: -1; }
+  }
 }
 
 html {

@@ -37,7 +37,7 @@ export default function WorkshopToolbar({
   const statusFilterId = useId();
 
   return (
-    <div data-toolbar className="card p-3 flex flex-col sm:flex-row gap-2">
+    <div data-toolbar className="card p-3 flex flex-col items-stretch sm:flex-row gap-2">
       <div className="flex-1">
         <SearchInput
           id={searchId}

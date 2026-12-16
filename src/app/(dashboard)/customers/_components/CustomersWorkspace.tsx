@@ -59,7 +59,7 @@ function CustomersWorkspaceInner({ code }: { code: string | null }) {
       />
 
       <div className="card overflow-hidden">
-        <div data-toolbar className="flex flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center">
+        <div data-toolbar className="flex flex-col items-stretch gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <SearchInput
               type="search"

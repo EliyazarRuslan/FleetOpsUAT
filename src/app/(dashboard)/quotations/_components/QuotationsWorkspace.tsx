@@ -145,7 +145,7 @@ export default function QuotationsWorkspace() {
         />
       )}
 
-      <div data-toolbar className="flex gap-2 pb-1">
+      <div className="flex gap-2 pb-1">
         <Select
           facet
           aria-label="Filter quotation status"

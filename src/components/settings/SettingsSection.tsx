@@ -57,7 +57,7 @@ export default function SettingsSection({
           <div className="flex flex-wrap gap-2 shrink-0">{actions}</div>
         )}
       </div>
-      {toolbar && <div data-toolbar className="flex flex-col sm:flex-row sm:items-center gap-2">{toolbar}</div>}
+      {toolbar && <div data-toolbar className="flex flex-col items-stretch sm:flex-row sm:items-center gap-2">{toolbar}</div>}
       {children}
     </section>
   );
