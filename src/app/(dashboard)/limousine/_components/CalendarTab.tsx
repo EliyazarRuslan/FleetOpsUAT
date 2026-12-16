@@ -289,7 +289,7 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
                     <li className="text-2xs text-neutral-500">Time not set:</li>
                     {untimed.map((j) => (
                       <li key={j.id} className={`overflow-hidden rounded-sm font-mono text-sm font-bold ${fillOf(j)}`}>
-                        <button type="button" title={jobSummary(j)} aria-label={`${j.editable ? 'Edit ' : ''}${jobSummary(j)}`} disabled={!j.editable} onClick={() => onOpenJob(j)} className={`${CHIP_BUTTON} block px-1.5 py-0.5`}>{codeOf(j)}</button>
+                        <button type="button" title={jobSummary(j)} aria-label={`${j.editable ? 'Edit ' : ''}${jobSummary(j)}`} disabled={!j.editable} onClick={() => onOpenJob(j)} className={`${CHIP_BUTTON} dashboard-touch block px-1.5 py-0.5`}>{codeOf(j)}</button>
                       </li>
                     ))}
                   </ul>

@@ -42,8 +42,8 @@ function EntityPicker({ entityLabel, entityNames, visibleEntities, onEntitiesCha
     <fieldset className="space-y-2">
       <legend className="text-sm font-semibold text-ink">{entityLabel}</legend>
       <div className="flex gap-3 text-xs">
-        <button type="button" className="interactive font-semibold text-neutral-600 underline" onClick={() => onEntitiesChange(entityNames)}>Select all</button>
-        <button type="button" className="interactive font-semibold text-neutral-600 underline" onClick={() => onEntitiesChange([])}>Clear</button>
+        <button type="button" className="interactive touch-hit font-semibold text-neutral-600 underline" onClick={() => onEntitiesChange(entityNames)}>Select all</button>
+        <button type="button" className="interactive touch-hit font-semibold text-neutral-600 underline" onClick={() => onEntitiesChange([])}>Clear</button>
       </div>
       <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-2">
         {entityNames.length ? entityNames.map((name) => <label key={name} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink hover:bg-[var(--color-muted-bg)]">

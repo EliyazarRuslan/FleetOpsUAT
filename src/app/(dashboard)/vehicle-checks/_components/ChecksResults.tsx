@@ -56,7 +56,7 @@ function Card({ row, onOpen }: { row: VehicleCheckRow; onOpen: (id: string) => v
         type="button"
         aria-haspopup="dialog"
         onClick={() => onOpen(row.conditionId)}
-        className="interactive flex w-full flex-col gap-2 border-t border-[var(--color-warm-border)] px-4 py-3 text-left hover:bg-[var(--color-muted-bg)]"
+        className="interactive dashboard-touch flex w-full flex-col gap-2 border-t border-[var(--color-warm-border)] px-4 py-3 text-left hover:bg-[var(--color-muted-bg)]"
       >
         <span className="flex items-center justify-between gap-3">
           <PlateCell plate={row.plate} />

@@ -68,7 +68,7 @@ export default function RunnerTimeline({ jobId }: Props) {
           type="button"
           onClick={() => refetch()}
           // flat-allow: Retry button
-          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-surface-raised px-1.5 py-0.5 font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
+          className="interactive touch-hit ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-surface-raised px-1.5 py-0.5 font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
         >
           Retry
         </button>
@@ -112,7 +112,7 @@ function InactiveGroup({ tokens }: { tokens: RunnerToken[] }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-neutral-500 hover:bg-neutral-50 hover:text-neutral-600"
+        className="interactive dashboard-touch flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-neutral-500 hover:bg-neutral-50 hover:text-neutral-600"
       >
         <svg aria-hidden className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -171,7 +171,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
         aria-controls={bodyId}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="interactive flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-neutral-50"
+        className="interactive dashboard-touch flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-neutral-50"
       >
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotTone(status, active)}`} />
         <span className="min-w-0 flex-1 truncate">

@@ -25,7 +25,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={onClose}
       aria-label="Close"
-      className="interactive shrink-0 rounded-md p-1 text-[var(--color-band-fg-muted)] hover:text-[var(--color-band-fg)]"
+      className="interactive touch-hit shrink-0 rounded-md p-1 text-[var(--color-band-fg-muted)] hover:text-[var(--color-band-fg)]"
     >
       <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -43,7 +43,7 @@ function GpsLink({ gps }: { gps: VehicleCheckDetail['condition']['gps'] }) {
       href={mapsHref(gps.lat, gps.lng)}
       target="_blank"
       rel="noopener noreferrer"
-      className="dashboard-touch touch-link interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
+      className="touch-hit interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
     >
       GPS {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}{gps.accuracyM != null ? ` ±${gps.accuracyM} m` : ''}
     </a>

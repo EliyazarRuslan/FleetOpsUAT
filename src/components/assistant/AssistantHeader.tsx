@@ -77,7 +77,7 @@ function ModeTabs({ active, tabDomId, panelDomId, onSelect }: {
             onClick={() => onSelect(t.id)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
-              'interactive -mb-px min-h-9 border-b-2 px-0 text-sm transition-colors',
+              'interactive dashboard-touch -mb-px min-h-9 border-b-2 px-0 text-sm transition-colors',
               selected
                 ? 'border-[var(--color-primary)] font-semibold text-ink'
                 : 'border-transparent font-medium text-neutral-500 hover:text-ink',
@@ -112,7 +112,7 @@ export default function AssistantHeader({
             disabled={!canClear}
             aria-label={`Clear ${tab.label} conversation`}
             title="Clear this tab's conversation"
-            className={cn('interactive rounded-md px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-muted-bg hover:text-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+            className={cn('interactive touch-hit rounded-md px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-muted-bg hover:text-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
           >
             Clear
           </button>
@@ -121,7 +121,7 @@ export default function AssistantHeader({
             onClick={onMinimize}
             aria-label="Minimize assistant"
             title="Minimize"
-            className="interactive inline-flex size-9 items-center justify-center rounded-md text-neutral-600 hover:bg-muted-bg hover:text-ink"
+            className="interactive touch-hit inline-flex size-9 items-center justify-center rounded-md text-neutral-600 hover:bg-muted-bg hover:text-ink"
           >
             <MinusIcon />
           </button>

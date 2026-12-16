@@ -27,7 +27,7 @@ function DayRow({ bucket, rows, expanded, onToggle }: RowProps) {
       <tr className="border-t border-[var(--color-warm-border)]">
         <th scope="row" className="py-2 pl-3 pr-2 text-left text-sm font-semibold text-ink whitespace-nowrap">
           {canExpand ? (
-            <button type="button" onClick={onToggle} aria-expanded={expanded} className="interactive rounded-sm px-1 py-0.5 text-left hover:text-[var(--color-primary-accessible)]">
+            <button type="button" onClick={onToggle} aria-expanded={expanded} className="interactive touch-hit rounded-sm px-1 py-0.5 text-left hover:text-[var(--color-primary-accessible)]">
               <span aria-hidden className="mr-1 inline-block w-2 text-neutral-500">{expanded ? '▾' : '▸'}</span>
               {bucket.label}
             </button>

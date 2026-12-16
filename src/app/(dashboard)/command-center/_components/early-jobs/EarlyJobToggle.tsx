@@ -36,7 +36,7 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="interactive rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="interactive touch-hit rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Retry
       </button>
@@ -76,7 +76,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
         onClick={() => rows.act(item, tagged ? 'UNTAG' : 'RETAG')}
         className={cn(
           // flat-allow: the Early Job switch is a button control
-          'interactive inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-2xs font-semibold',
+          'interactive dashboard-touch inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-2xs font-semibold',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
           disabled
             ? 'disabled:cursor-not-allowed disabled:border-warm-border disabled:bg-disabled-bg disabled:text-disabled-fg'

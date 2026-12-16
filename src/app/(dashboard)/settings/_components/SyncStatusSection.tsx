@@ -162,7 +162,7 @@ export default function SyncStatusSection() {
                         <button
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : r.source)}
-                          className={`dashboard-touch text-xs font-medium ${isError ? 'text-[var(--status-danger-fg)]' : 'text-ink'} hover:underline`}
+                          className={`touch-hit text-xs font-medium ${isError ? 'text-[var(--status-danger-fg)]' : 'text-ink'} hover:underline`}
                         >
                           {isOpen ? 'Hide' : isError ? 'View error' : 'View'}
                         </button>

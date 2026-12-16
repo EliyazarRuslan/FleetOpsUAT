@@ -60,8 +60,8 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         aria-label={editFieldLabel(field)}
         className={variant === 'box'
           // flat-allow: field control
-          ? 'interactive flex min-h-9 w-full min-w-0 cursor-pointer items-center break-words rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-1.5 text-left text-sm hover:border-ink [overflow-wrap:anywhere]'
-          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
+          ? 'touch-hit interactive flex min-h-9 w-full min-w-0 cursor-pointer items-center break-words rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-1.5 text-left text-sm hover:border-ink [overflow-wrap:anywhere]'
+          : 'touch-hit interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
         onClick={() => {
           setDraft(value);
           setEditing(true);

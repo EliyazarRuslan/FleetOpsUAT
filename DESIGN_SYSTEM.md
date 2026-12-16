@@ -576,8 +576,10 @@ control declarations in the non-dashboard CSS block.
 | Motion | missing reduced-motion or touch defaults, custom hover motion outside `prefers-reduced-motion: no-preference` | — |
 | Money / dates | literal dollar amounts, legacy or custom currency formatting, locale date methods and `Intl.DateTimeFormat` | `polish-allow:money`, `polish-allow:date` |
 
-On phones and coarse pointers, `button.interactive` and `.dashboard-touch` get a 44px
-minimum in both dimensions. Add `touch-link` to an inline anchor using that floor.
+On phones and coarse pointers, use `dashboard-touch` for a 44px minimum in both
+dimensions where the layout has room. For compact overlays and inline actions,
+`touch-hit` extends the hit area to 44px while preserving the visible size.
+Keep the expanded area clear of clipping and adjacent targets.
 Record exceptions with a reason in `tests/design/touch-allow.ts`. The visual harness
 measures rendered targets.
 

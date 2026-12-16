@@ -74,7 +74,7 @@ export default function SubconQuotes({ charges, quotes, selectedId, onSelect, em
                     <button type="button" aria-pressed={selected} disabled={selected}
                       onClick={() => onSelect(quote.subcon)}
                       aria-label={selected ? `${quote.subcon.name} selected` : `Select ${quote.subcon.name}`}
-                      className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${selected ? `border border-[var(--status-info-border)] ${jobStatusClass('FARM_OUT')}` : 'border border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]'}`}>
+                      className={`interactive touch-hit rounded-md px-2.5 py-1 text-xs font-semibold ${selected ? `border border-[var(--status-info-border)] ${jobStatusClass('FARM_OUT')}` : 'border border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]'}`}>
                       {selected ? 'Selected' : 'Select'}
                     </button>
                   </td>

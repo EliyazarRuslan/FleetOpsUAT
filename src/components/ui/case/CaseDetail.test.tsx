@@ -90,6 +90,15 @@ describe('CaseHistory', () => {
 });
 
 describe('CaseAttachments', () => {
+  it('shows removal progress inside the compact disc only for the pending tile', () => {
+    render(<CaseAttachments urls={['/uploads/a.jpg', '/uploads/b.pdf']} label="x" onRemove={vi.fn()} removingUrl="/uploads/a.jpg" />);
+    const pending = screen.getByRole('button', { name: 'Remove attachment 1' });
+    expect(pending.matches(':disabled.touch-hit.size-6')).toBe(true);
+    expect(pending.closest('li')?.getAttribute('aria-busy')).toBe('true');
+    expect(pending.contains(screen.getByRole('status', { name: 'Loading' }))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Remove attachment 2' }).matches(':enabled')).toBe(true);
+  });
+
   it('shows a skeleton per thumbnail until it loads, and opens the lightbox', () => {
     const { container } = render(<CaseAttachments urls={['/uploads/a.jpg', 'javascript:x', '/uploads/b.pdf']} label="SNC1 evidence" />);
     expect(container.querySelectorAll('.skeleton')).toHaveLength(1);

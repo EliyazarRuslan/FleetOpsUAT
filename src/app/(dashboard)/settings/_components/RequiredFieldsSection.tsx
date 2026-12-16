@@ -52,7 +52,7 @@ function RequiredToggle({ checked, disabled, label, onChange }: { checked: boole
       aria-label={`${label} required`}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="interactive group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
+      className="interactive dashboard-touch group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
     >
       <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${
         checked ? 'group-enabled/switch:border-[var(--color-primary-dark)] group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:border-[var(--color-warm-border)] group-enabled/switch:bg-neutral-200'

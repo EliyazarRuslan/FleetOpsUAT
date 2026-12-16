@@ -126,7 +126,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                   type="button"
                   onClick={() => onSelect(r.key)}
                   aria-current={isActive ? 'true' : undefined}
-                  className={`interactive flex min-h-10 min-w-0 flex-1 items-center gap-2 border-l-2 px-3 py-2 text-left text-xs transition-colors lg:min-h-0 ${
+                  className={`interactive dashboard-touch flex min-h-10 min-w-0 flex-1 items-center gap-2 border-l-2 px-3 py-2 text-left text-xs transition-colors lg:min-h-0 ${
                     isActive
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-ink'
                       : 'border-transparent font-medium text-neutral-500 hover:bg-[var(--color-muted-bg)] hover:text-ink'
@@ -182,14 +182,14 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                 <button
                   type="submit"
                   disabled={createRole.isPending || newLabel.trim().length < 2}
-                  className={`interactive flex-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black ${DISABLED_CONTROL}`}
+                  className={`interactive touch-hit flex-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black ${DISABLED_CONTROL}`}
                 >
                   {createRole.isPending ? 'Creating…' : 'Create'}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setCreating(false); setNewLabel(''); setActionError(''); }}
-                  className="interactive rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-xs font-medium text-neutral-600"
+                  className="interactive touch-hit rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-xs font-medium text-neutral-600"
                 >
                   Cancel
                 </button>
@@ -199,7 +199,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="interactive flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-[var(--color-warm-border)] px-3 py-2 text-xs font-semibold text-[var(--color-primary-accessible)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
+              className="interactive dashboard-touch flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-[var(--color-warm-border)] px-3 py-2 text-xs font-semibold text-[var(--color-primary-accessible)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
             >
               <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -223,7 +223,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                   type="button"
                   onClick={() => setHidden.mutate({ key: r.key, hidden: false })}
                   aria-label={`Restore role ${roleLabel(r)}`}
-                  className="interactive rounded px-1 font-semibold text-[var(--color-primary-accessible)] hover:bg-[var(--color-primary-100)]"
+                  className="interactive touch-hit rounded px-1 font-semibold text-[var(--color-primary-accessible)] hover:bg-[var(--color-primary-100)]"
                 >
                   Restore
                 </button>
@@ -254,7 +254,7 @@ function IconButton({ label, onClick, hoverClass, path }: IconButtonProps) {
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={`interactive shrink-0 px-2 text-neutral-500 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${hoverClass}`}
+      className={`interactive touch-hit shrink-0 px-2 text-neutral-500 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${hoverClass}`}
     >
       <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d={path} />

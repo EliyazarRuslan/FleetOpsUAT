@@ -92,7 +92,7 @@ function TabHitChip({ group, isCurrent, onJump }: { group: LocateGroup; isCurren
       aria-current={isCurrent ? 'true' : undefined}
       title={isCurrent ? 'Showing this tab' : `Open ${group.label}`}
       // flat-allow: chip — jump-to-tab result
-      className={`interactive flex items-center gap-2 rounded-md border px-3 py-1 text-xs ${tone}`}
+      className={`interactive touch-hit flex items-center gap-2 rounded-md border px-3 py-1 text-xs ${tone}`}
     >
       <span className="font-semibold">{group.label}</span>
       <span className={isCurrent ? 'text-white/80' : 'text-neutral-500'}>{hitSummary(group.hits)}</span>

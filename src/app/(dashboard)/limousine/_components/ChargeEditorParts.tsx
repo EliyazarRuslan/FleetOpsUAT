@@ -17,7 +17,7 @@ import ChoiceRadioGroup from './ChoiceRadioGroup';
 
 const PERCENT_OPTIONS = CANCELLATION_PERCENTS.map((p) => ({ value: p, label: `${p}%` }));
 const YES_NO = [{ value: true, label: 'Yes' }, { value: false, label: 'No' }];
-const SEGMENTED = 'inline-flex h-8 overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised';
+const SEGMENTED = 'inline-flex h-8 rounded-md [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md border border-[var(--color-warm-border)] bg-surface-raised';
 
 /** Job cancellation: a switch, then the share of the charges still billed (and the credit refund). */
 export function CancellationControls({ cancellation, hasCredit, refund, onCancellation, onRefund }: {
@@ -29,7 +29,7 @@ export function CancellationControls({ cancellation, hasCredit, refund, onCancel
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2">
       <button type="button" role="switch" aria-checked={cancelled} aria-labelledby="lj-cancel-label"
         onClick={() => onCancellation(cancelled ? null : 100)}
-        className="interactive group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
+        className="interactive dashboard-touch group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
       >
         <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors ${cancelled ? 'border-[var(--color-danger)] bg-[var(--color-danger)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
           <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${cancelled ? 'translate-x-5' : 'translate-x-0.5'}`} />

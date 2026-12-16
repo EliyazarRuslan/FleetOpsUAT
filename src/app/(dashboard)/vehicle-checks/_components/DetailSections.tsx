@@ -78,7 +78,7 @@ export function PhotoGrid({ photos, numbers, captionOf = photoCaption }: PhotoGr
                 )}
               </span>
               {p.originalHref && (
-                <a href={p.originalHref} className="dashboard-touch touch-link interactive shrink-0 rounded-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
+                <a href={p.originalHref} className="touch-hit interactive shrink-0 rounded-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
                   Original
                 </a>
               )}
@@ -113,7 +113,7 @@ export function ReadingsPanel({ detail, onOpenCheck }: { detail: VehicleCheckDet
         <Reading label="Change" value={compare.odometerWentBackwards ? 'Odometer went backwards' : delta ?? '—'} />
       </dl>
       {baseline && (
-        <button type="button" onClick={() => onOpenCheck(baseline.id)} className="interactive self-start rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
+        <button type="button" onClick={() => onOpenCheck(baseline.id)} className="interactive touch-hit self-start rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
           View baseline {ROLE_LABEL[baseline.role].toLowerCase()}
         </button>
       )}

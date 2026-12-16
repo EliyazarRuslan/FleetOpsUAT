@@ -35,7 +35,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
             type="button"
             onClick={onClear}
             // flat-allow: text button focus radius
-            className="interactive rounded-md text-xs font-medium text-neutral-500 hover:text-[var(--color-primary-accessible)]"
+            className="interactive touch-hit rounded-md text-xs font-medium text-neutral-500 hover:text-[var(--color-primary-accessible)]"
           >
             Show all types
           </button>

@@ -35,7 +35,7 @@ function JobCard({ job: j, actions }: { job: WorkshopJob; actions: JobRowActions
           <button
             type="button"
             title={`Open job details for ${j.vehicle.vehicleNumber}`}
-            className="interactive cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            className="interactive dashboard-touch cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             onClick={() => actions.onOpen(j)}
           >
             <PlateCell plate={j.vehicle.vehicleNumber} className="font-semibold" />

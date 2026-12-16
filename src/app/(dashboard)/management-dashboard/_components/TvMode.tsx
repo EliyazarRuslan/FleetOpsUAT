@@ -135,7 +135,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
           type="button"
           onClick={onExit}
           // The unlayered interactive outline reads --color-focus even on chrome.
-          className="interactive ml-2 rounded-md border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 [--color-focus:var(--color-focus-chrome)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-chrome"
+          className="interactive touch-hit ml-2 rounded-md border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 [--color-focus:var(--color-focus-chrome)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-chrome"
         >
           Exit
         </button>

@@ -31,7 +31,7 @@ function SignedSummary({ view }: QcPanelProps) {
         </div>
       </dl>
       {view.pdfReady && (
-        <a href={pdfHref(view.id)} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link interactive self-start text-sm font-medium text-ink underline underline-offset-2">
+        <a href={pdfHref(view.id)} target="_blank" rel="noopener noreferrer" className="touch-hit interactive self-start text-sm font-medium text-ink underline underline-offset-2">
           View QC Log
         </a>
       )}

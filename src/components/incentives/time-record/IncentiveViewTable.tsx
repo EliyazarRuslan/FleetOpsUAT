@@ -110,7 +110,7 @@ function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy
       aria-haspopup="dialog"
       aria-label={`Why ${type} is ${fmtMoney(cell.net)}`}
       title="Auto-calculated — click for the rule and evidence days"
-      className="interactive inline-flex items-baseline gap-1 rounded-sm px-1 py-px hover:bg-[var(--color-primary)]/10"
+      className="interactive touch-hit inline-flex items-baseline gap-1 rounded-sm px-1 py-px hover:bg-[var(--color-primary)]/10"
     >
       <span className="rounded bg-[var(--color-primary)]/15 px-1 py-px text-xs font-bold text-[var(--color-primary-accessible)]">Auto</span>
       {cell.deduction > 0 ? (

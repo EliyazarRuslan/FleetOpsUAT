@@ -227,7 +227,7 @@ function ModuleChip({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`interactive inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
+      className={`interactive touch-hit inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
         selected
           ? 'border-inverse bg-inverse font-medium text-on-inverse'
           : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-500 hover:border-[var(--color-primary)] hover:text-ink'

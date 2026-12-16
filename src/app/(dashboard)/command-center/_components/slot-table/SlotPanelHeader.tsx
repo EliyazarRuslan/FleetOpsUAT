@@ -44,7 +44,7 @@ export default function SlotPanelHeader({ slotKey, label, count, maxSlots, colla
         onClick={onToggleCollapse}
         aria-expanded={!collapsed}
         aria-controls={`slot-panel-${slotKey}`}
-        className="interactive flex min-w-0 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="interactive dashboard-touch flex min-w-0 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <PanelChevron collapsed={collapsed} />
         <h2 className="cc-panel-title">{label}</h2>

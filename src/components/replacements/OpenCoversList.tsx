@@ -54,7 +54,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
               disabled={!canRelease || releasing != null}
               onClick={() => onRelease(r.rootVehicle, status)}
               // flat-allow: button — release action
-              className={`interactive rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${DISABLED_CONTROL}`}
+              className={`interactive dashboard-touch rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${DISABLED_CONTROL}`}
             >
               {releasing === r.rootVehicle ? 'Releasing…' : 'Release'}
             </button>

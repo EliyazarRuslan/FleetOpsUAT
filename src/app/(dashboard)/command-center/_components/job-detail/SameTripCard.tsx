@@ -230,7 +230,7 @@ function LinkPicker({ jobId, onClose, onLinked }: { jobId: string; onClose: () =
                 type="button"
                 onClick={() => { link.reset(); setChosen(c); }}
                 aria-label={`Link ${c.vehicleNumber ?? 'job'}`}
-                className="interactive flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                className="interactive dashboard-touch flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
               >
                 <span className="font-semibold tabular-nums text-ink">{c.vehicleNumber ?? '—'}</span>
                 <span className="text-neutral-600">{candidateLine(c)}</span>

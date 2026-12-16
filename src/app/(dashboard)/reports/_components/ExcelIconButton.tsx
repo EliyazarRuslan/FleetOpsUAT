@@ -33,7 +33,7 @@ export default function ExcelIconButton({
       aria-busy={downloading || undefined}
       title={disabled ? disabledReason : name}
       className={cn(
-        'interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-500',
+        'interactive touch-hit inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-500',
         'hover:border-[var(--color-primary)] hover:text-ink',
         DISABLED_CONTROL,
         className,

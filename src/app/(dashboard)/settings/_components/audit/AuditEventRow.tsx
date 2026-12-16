@@ -40,7 +40,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="interactive flex min-w-0 flex-1 items-start gap-3 text-left sm:gap-4"
+          className="interactive dashboard-touch flex min-w-0 flex-1 items-start gap-3 text-left sm:gap-4"
         >
           {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element suppresses hydration warning */}
           <time

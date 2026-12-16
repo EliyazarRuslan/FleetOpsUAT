@@ -130,7 +130,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           type="button"
           onClick={clearCanvas}
           // flat-allow: Clear button
-          className="interactive px-4 py-2 text-sm border border-neutral-300 rounded-md hover:bg-neutral-50 touch-manipulation"
+          className="interactive dashboard-touch px-4 py-2 text-sm border border-neutral-300 rounded-md hover:bg-neutral-50 touch-manipulation"
         >
           Clear
         </button>
@@ -138,7 +138,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           type="button"
           onClick={saveSignature}
           disabled={!hasDrawn}
-          className={`interactive px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-md hover:bg-primary-dark touch-manipulation ${DISABLED_CONTROL}`}
+          className={`interactive dashboard-touch px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-md hover:bg-primary-dark touch-manipulation ${DISABLED_CONTROL}`}
         >
           Save Signature
         </button>

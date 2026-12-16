@@ -59,7 +59,7 @@ function CopyIdButton({ recordId, table, showId }: { recordId: string; table?: s
       onClick={copy}
       title={table ? `${table} · ${recordId}` : recordId}
       aria-label={`Copy record id ${recordId}`}
-      className="interactive group inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-1 hover:border-[var(--color-primary)] hover:bg-surface-raised"
+      className="interactive touch-hit group inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-1 hover:border-[var(--color-primary)] hover:bg-surface-raised"
     >
       {showId && (
         <span className="truncate font-mono text-2xs text-neutral-500 group-hover:text-ink">

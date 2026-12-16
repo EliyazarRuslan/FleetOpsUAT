@@ -34,7 +34,7 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={`failed-history-${jobId}`}
-        className="interactive flex items-center gap-1.5 text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="interactive touch-hit flex items-center gap-1.5 text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <svg className={`size-3 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />

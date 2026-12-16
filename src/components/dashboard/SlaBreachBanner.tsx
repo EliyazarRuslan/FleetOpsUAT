@@ -96,7 +96,7 @@ export default function SlaBreachBanner() {
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="interactive flex w-full items-center justify-between gap-3 text-left"
+        className="interactive dashboard-touch flex w-full items-center justify-between gap-3 text-left"
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className={cn('inline-block size-2.5 shrink-0 rounded-full', DOT_CLASS[hasBreach ? 'breach' : 'warn'], hasBreach && 'motion-safe:animate-pulse')} aria-hidden />

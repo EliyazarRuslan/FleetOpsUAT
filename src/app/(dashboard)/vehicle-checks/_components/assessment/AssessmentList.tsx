@@ -78,7 +78,7 @@ function Card({ row, opening, openable, onOpen }: Omit<RowProps, 'selected'>) {
         aria-haspopup="dialog"
         disabled={!openable}
         onClick={() => onOpen(row)}
-        className="interactive flex w-full flex-col gap-2 border-t border-[var(--color-warm-border)] px-4 py-3 text-left hover:bg-[var(--color-muted-bg)] disabled:cursor-default"
+        className="interactive dashboard-touch flex w-full flex-col gap-2 border-t border-[var(--color-warm-border)] px-4 py-3 text-left hover:bg-[var(--color-muted-bg)] disabled:cursor-default"
       >
         <span className="flex items-center justify-between gap-3">
           <PlateCell plate={row.plate} />

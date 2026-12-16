@@ -76,7 +76,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                 <button
                   type="button"
                   onClick={() => onGo(h)}
-                  className={`interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-muted-bg)] sm:px-4 ${isCurrent ? 'bg-muted-bg' : ''}`}
+                  className={`interactive dashboard-touch flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-muted-bg)] sm:px-4 ${isCurrent ? 'bg-muted-bg' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
                   <span className="w-24 shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-ink">{fmtDate(h.jobDate)}</span>

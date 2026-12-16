@@ -102,7 +102,7 @@ export function BoardCard({ onOpen, ...body }: BoardCardProps) {
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className={`${CARD_CLASS} interactive hover:border-ink ${FOCUS_RING_INSET}`}
+      className={`${CARD_CLASS} interactive dashboard-touch hover:border-ink ${FOCUS_RING_INSET}`}
     >
       <BoardCardBody {...body} />
     </button>

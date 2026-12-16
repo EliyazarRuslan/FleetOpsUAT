@@ -333,7 +333,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             disabled={!canEditScopes}
             title={canEditScopes ? 'Remove this workshop entry' : 'Not permitted for your role'}
             aria-label={`Remove workshop entry ${i + 1}`}
-            className={cn('interactive shrink-0 rounded p-1 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+            className={cn('interactive touch-hit shrink-0 rounded p-1 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -345,14 +345,14 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               // reassigns. A completed visit wears the success wash instead, so
               // the CCR chip reads done alongside its green row.
               <span
-                className={`inline-flex h-8 min-w-28 max-w-40 shrink-0 items-stretch overflow-hidden rounded-md ${r.completed ? 'bg-[var(--status-success-bg)]' : 'bg-[var(--color-primary-100)]'}`}
+                className={`inline-flex h-8 min-w-28 max-w-40 shrink-0 items-stretch rounded-md ${r.completed ? 'bg-[var(--status-success-bg)]' : 'bg-[var(--color-primary-100)]'}`}
               >
                 <button
                   type="button"
                   onClick={() => clearCcr(i)}
                   title="Clear assignment — back to the CCR button (doesn't revoke a sent link)"
                   aria-label={`Clear CCR assignment for workshop entry ${i + 1}`}
-                  className="interactive flex shrink-0 items-center px-1.5 text-neutral-500 hover:bg-[var(--color-primary)]/30 hover:text-ink"
+                  className="interactive touch-hit flex shrink-0 items-center rounded-l-md px-1.5 text-neutral-500 hover:bg-[var(--color-primary)]/30 hover:text-ink"
                 >
                   <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -363,9 +363,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
-                  className="interactive min-w-0 flex-1 truncate pl-1 pr-2.5 text-left text-sm font-semibold text-ink hover:bg-[var(--color-primary)]/35"
+                  className="interactive touch-hit min-w-0 flex-1 rounded-r-md pl-1 pr-2.5 text-left text-sm font-semibold text-ink hover:bg-[var(--color-primary)]/35"
                 >
-                  {r.ccr.trim()}
+                  <span className="block truncate">{r.ccr.trim()}</span>
                 </button>
               </span>
             ) : assignBlockedReason ? (
@@ -374,7 +374,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="dashboard-touch inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-500"
+                className="touch-hit inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-500"
               >
                 Assign to {assignLabel}
               </button>
@@ -384,7 +384,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 onClick={() => onSendJob(r, i)}
                 title={`Assign this workshop job to a ${assignLabel}`}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel}`}
-                className="interactive inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-inverse px-2.5 text-sm font-semibold text-on-inverse hover:bg-inverse-hover"
+                className="interactive touch-hit inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-inverse px-2.5 text-sm font-semibold text-on-inverse hover:bg-inverse-hover"
               >
                 Assign to {assignLabel}
               </button>
@@ -397,7 +397,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               title="Ready to return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
               // flat-allow: button
-              className="interactive inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
+              className="interactive touch-hit inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
             >
               Ready to return
             </button>
@@ -437,7 +437,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         disabled={rows.length >= MAX_PAIRS || !canEditScopes}
         title={canEditScopes ? undefined : 'Not permitted for your role'}
         // flat-allow: add-row button
-        className={`interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-neutral-700 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
+        className={`interactive touch-hit inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-neutral-700 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

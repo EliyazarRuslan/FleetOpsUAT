@@ -48,7 +48,7 @@ function SortableTh({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className="label-th interactive flex w-full items-center gap-1 p-3 text-left"
+        className="label-th interactive dashboard-touch flex w-full items-center gap-1 p-3 text-left"
       >
         {label}
         <span className={active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-500'} aria-hidden>
@@ -238,7 +238,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               type="button"
               onClick={() => toggleRow(r.id)}
               aria-expanded={expandedId === r.id}
-              className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-[var(--color-primary-50)]' : ''}`}
+              className={`interactive dashboard-touch block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-[var(--color-primary-50)]' : ''}`}
             >
               <span className="flex items-center gap-2">
                 <PlateCell plate={r.vehicleNo} className="font-semibold" />

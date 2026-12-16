@@ -22,7 +22,7 @@ export default function ServiceTypeField({ value, onChange }: ServiceTypeFieldPr
               role="radio"
               aria-checked={selected}
               onClick={() => onChange(opt)}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${selected ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
+              className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${selected ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
             >
               {SERVICE_TYPE_LABEL[opt]}
             </button>

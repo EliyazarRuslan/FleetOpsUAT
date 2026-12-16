@@ -42,7 +42,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
               onClick={() => setExpanded((previous) => !previous)}
               aria-expanded={expanded}
               aria-controls={detailId}
-              className="interactive min-w-0 flex-1 rounded-md text-left"
+              className="interactive dashboard-touch min-w-0 flex-1 rounded-md text-left"
             >
               <RowSummary event={event} expandable expanded={expanded} />
             </button>

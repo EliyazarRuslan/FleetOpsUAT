@@ -224,7 +224,7 @@ function DraftRowFields({
         type="button"
         onClick={onRemove}
         aria-label={`Remove row ${index + 1}`}
-        className="interactive flex size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-ink"
+        className="interactive touch-hit flex size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-ink"
       >
         <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -288,7 +288,7 @@ function IncentiveDraftEditor({
           onClick={addRow}
           disabled={!canAdd}
           title={canAdd ? undefined : 'Every incentive type already has a row'}
-          className={`interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
+          className={`interactive touch-hit rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
         >
           + Add incentive
         </button>

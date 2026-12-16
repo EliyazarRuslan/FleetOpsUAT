@@ -36,7 +36,7 @@ export default function CaseCard({ breakdownCase: c, selected, closing, showCate
           aria-label={`Open details for ${c.vehicle.vehicleNumber}`}
           aria-current={selected || undefined}
           onClick={onOpen}
-          className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="interactive dashboard-touch block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <span className="flex items-start justify-between gap-2">
             <span className="min-w-0 flex-1">

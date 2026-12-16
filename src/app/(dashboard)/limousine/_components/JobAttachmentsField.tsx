@@ -76,7 +76,7 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
         <input ref={inputRef} type="file" multiple accept={MASTER_RATE_DOCUMENT_ACCEPT} className="sr-only" tabIndex={-1}
           aria-hidden="true" onChange={(event) => onPick(event.target.files)} />
         <button type="button" aria-describedby="lj-job-attachments-label" disabled={upload.isPending} onClick={() => inputRef.current?.click()}
-          className={`interactive rounded-lg border border-[var(--color-primary)] px-3 py-1 text-xs font-semibold ${DISABLED_CONTROL}`}>
+          className={`interactive dashboard-touch rounded-lg border border-[var(--color-primary)] px-3 py-1 text-xs font-semibold ${DISABLED_CONTROL}`}>
           {upload.isPending ? 'Uploading...' : 'Attach file'}
         </button>
       </div>
@@ -85,12 +85,12 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
         <ul aria-labelledby="lj-job-attachments-label" className="grid gap-1">
           {rows.map((document) => (
             <li key={document.id} className={chipClass}>
-              <a href={document.url} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link min-w-0 truncate font-medium text-[var(--color-primary)] underline-offset-2 hover:underline focus-visible:underline">
-                {document.originalName}
+              <a href={document.url} target="_blank" rel="noopener noreferrer" className="touch-hit min-w-0 font-medium text-[var(--color-primary)] underline-offset-2 hover:underline focus-visible:underline">
+                <span className="block truncate">{document.originalName}</span>
               </a>
               <span className="flex shrink-0 items-center gap-2">
                 <span className="tabular-nums text-neutral-500">{formatSize(document.sizeBytes)}</span>
-                <button type="button" aria-label={`Remove ${document.originalName}`} onClick={() => setRemoving(document)} className="interactive rounded-md px-1">Remove</button>
+                <button type="button" aria-label={`Remove ${document.originalName}`} onClick={() => setRemoving(document)} className="interactive touch-hit rounded-md px-1">Remove</button>
               </span>
             </li>
           ))}
@@ -100,7 +100,7 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
               <span className="min-w-0 truncate">{file.name}</span>
               <span className="flex shrink-0 items-center gap-2">
                 <span className="tabular-nums text-neutral-500">{formatSize(file.size)} · uploads on Create job</span>
-                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => onPendingChange(pending.filter((_, i) => i !== index))} className="interactive rounded-md px-1">Remove</button>
+                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => onPendingChange(pending.filter((_, i) => i !== index))} className="interactive touch-hit rounded-md px-1">Remove</button>
               </span>
             </li>
           ))}

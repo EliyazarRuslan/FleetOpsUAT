@@ -56,7 +56,7 @@ export function DeductButton({ line, canEdit, onDeduct }: { line: LedgerLine; ca
       type="button"
       onClick={() => onDeduct(line)}
       aria-label={`Deduct from ${lineLabel(line)}`}
-      className="interactive rounded-sm px-1.5 py-px text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+      className="interactive touch-hit rounded-sm px-1.5 py-px text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
     >
       Deduct
     </button>
@@ -170,7 +170,7 @@ export function DeductionRow({ deduction, canEdit, onDelete }: { deduction: Ledg
             type="button"
             onClick={() => onDelete(deduction)}
             aria-label={`Remove deduction of ${fmtMoney(deduction.amount)}`}
-            className="interactive rounded-sm p-0.5 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+            className="interactive touch-hit rounded-sm p-0.5 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

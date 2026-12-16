@@ -31,7 +31,7 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
         type="button"
         aria-label="Edit estimated ready date"
         title="Edit estimated ready date"
-        className={`dashboard-touch ${EDIT_TRIGGER}`}
+        className={`touch-hit ${EDIT_TRIGGER}`}
         onClick={() => { setDraft(toDateInput(value)); setEditing(true); }}
       >
         {value
@@ -78,7 +78,7 @@ export function EditableNextJob({ value, onSave, truncateClass = NEXT_JOB_TRUNCA
         type="button"
         aria-label="Edit next workshop job"
         title={value ? `Edit next workshop job: ${value}` : 'Add next workshop job'}
-        className={`dashboard-touch ${EDIT_TRIGGER}`}
+        className={`touch-hit ${EDIT_TRIGGER}`}
         onClick={() => { setDraft(value ?? ''); setEditing(true); }}
       >
         {value

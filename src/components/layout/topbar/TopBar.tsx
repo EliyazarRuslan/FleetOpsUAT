@@ -77,7 +77,7 @@ export default function TopBar({ user, sidebarCollapsed, onToggleSidebar }: TopB
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="shell-control hidden size-9 items-center justify-center lg:inline-flex"
+            className="shell-control touch-hit hidden size-9 items-center justify-center lg:inline-flex"
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >

@@ -18,7 +18,7 @@ export default function AccidentGroupBand({ group, open, onToggle }: AccidentGro
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className="interactive group-band flex w-full items-center gap-3 px-4 py-2 text-left"
+      className="interactive dashboard-touch group-band flex w-full items-center gap-3 px-4 py-2 text-left"
     >
       <span className="group-band-label">{sectionLabel(group.key)}</span>
       <span className="group-band-count">{fmtNumber(group.total)}</span>

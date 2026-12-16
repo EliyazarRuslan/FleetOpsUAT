@@ -115,7 +115,7 @@ function ExpandToggle({ expanded, onToggle, className }: { expanded: boolean; on
       onClick={onToggle}
       aria-expanded={expanded}
       aria-label={expanded ? 'Hide row details' : 'Show row details'}
-      className={cn('interactive -m-1 rounded-md p-1', FOCUS_RING_INSET, className)}
+      className={cn('interactive touch-hit -m-1 rounded-md p-1', FOCUS_RING_INSET, className)}
     >
       <ChevronRightIcon className={cn(expanded && 'rotate-90')} />
     </button>

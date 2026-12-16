@@ -56,7 +56,7 @@ export default function RosterTodayButton() {
         onClick={() => setOpen(true)}
         title="Today's breakdown roster"
         // flat-allow: trigger button
-        className="interactive flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-ink transition-colors"
+        className="interactive touch-hit flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-ink transition-colors"
       >
         <CrownIcon className="size-3.5 text-[var(--color-primary-dark)]" />
         <PillLabel data={data} isError={isError} />

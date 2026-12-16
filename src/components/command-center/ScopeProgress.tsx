@@ -166,7 +166,7 @@ function HistoryToggle({ jobId }: { jobId: string }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-semibold text-neutral-500 hover:text-neutral-600"
+        className="interactive touch-hit flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-semibold text-neutral-500 hover:text-neutral-600"
       >
         <svg
           aria-hidden

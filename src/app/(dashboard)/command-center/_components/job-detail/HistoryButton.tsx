@@ -24,7 +24,7 @@ export function HistoryButton({ onClick, title, ariaLabel, icon, children }: His
       title={title}
       aria-label={ariaLabel}
       // flat-allow: button
-      className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
+      className="interactive touch-hit inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2.5 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
     >
       <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d={ICONS[icon]} />

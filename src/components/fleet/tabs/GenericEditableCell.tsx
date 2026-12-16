@@ -100,7 +100,7 @@ export default function GenericEditableCell({ value, column, rowId, onSave, disa
     return (
       <button
         type="button"
-        className="group interactive -mx-1 inline-flex max-w-full min-w-[2rem] cursor-pointer items-center gap-1 rounded px-1 text-left transition-colors hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        className="group interactive touch-hit -mx-1 inline-flex max-w-full min-w-[2rem] cursor-pointer items-center gap-1 rounded px-1 text-left transition-colors hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         onClick={() => { setDraft(String(value ?? '')); setEditing(true); }}
         aria-label={`Edit ${column.label}`}
         title="Click to edit"

@@ -45,7 +45,7 @@ export default function ModuleAccessCard({
           onClick={onToggleExpanded}
           aria-expanded={expanded}
           aria-controls={bodyId}
-          className="interactive flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--color-muted-bg)]"
+          className="interactive touch-hit flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--color-muted-bg)]"
         >
           <svg
             className={`size-3.5 shrink-0 text-neutral-500 transition-transform ${expanded ? 'rotate-90' : ''}`}
@@ -149,7 +149,7 @@ function StateToggle({ label, on, offLabel, onClick }: StateToggleProps) {
       onClick={onClick}
       role="switch"
       aria-checked={on}
-      className={`interactive flex h-9 items-center gap-1.5 rounded-md px-2 text-2xs font-semibold ring-1 sm:h-7 ${
+      className={`interactive touch-hit flex h-9 items-center gap-1.5 rounded-md px-2 text-2xs font-semibold ring-1 sm:h-7 ${
         on
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
           : 'bg-surface-raised text-neutral-500 ring-[var(--color-warm-border)]'
@@ -213,7 +213,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               onClick={item.onClick}
               role="switch"
               aria-checked={item.granted}
-              className={`interactive flex min-h-10 items-center gap-2 rounded-md bg-surface-raised px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
+              className={`interactive dashboard-touch flex min-h-10 items-center gap-2 rounded-md bg-surface-raised px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
                 item.granted
                   ? 'text-ink ring-[var(--status-success-fg)]/40'
                   : 'text-neutral-500 ring-[var(--color-warm-border)] hover:ring-neutral-300'
@@ -266,7 +266,7 @@ function BulkButton({ label, onClick, tone }: { label: string; onClick: () => vo
     <button
       type="button"
       onClick={onClick}
-      className={`interactive h-8 rounded-md bg-surface-raised px-2 text-3xs font-semibold ring-1 sm:h-6 ${
+      className={`interactive touch-hit h-8 rounded-md bg-surface-raised px-2 text-3xs font-semibold ring-1 sm:h-6 ${
         tone === 'grant'
           ? 'text-[var(--status-success-fg)] ring-[var(--status-success-fg)]/30 hover:bg-[var(--status-success-bg)]'
           : 'text-[var(--status-danger-fg)] ring-[var(--status-danger-fg)]/30 hover:bg-[var(--status-danger-bg)]'

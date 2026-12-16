@@ -31,7 +31,7 @@ export default function ColumnsPanel({ id, columns, hidden, onToggle, onReset }:
         type="button"
         onClick={onReset}
         disabled={hidden.size === 0}
-        className={cn('interactive ml-auto rounded text-xs font-semibold text-[var(--color-primary-accessible)] hover:underline disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+        className={cn('interactive touch-hit ml-auto rounded text-xs font-semibold text-[var(--color-primary-accessible)] hover:underline disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
       >
         Show all
       </button>

@@ -89,7 +89,7 @@ function EvidenceItem({ row, onOpen }: { row: EvidenceRow; onOpen: () => void })
       <button
         type="button"
         onClick={onOpen}
-        className="interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-primary)]/5"
+        className="interactive dashboard-touch flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-primary)]/5"
       >
         <span className="w-14 shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtDayShort(row.date)}</span>
         <span className="w-8 shrink-0 text-xs font-medium text-neutral-500">{DOW_LABELS[weekday]}</span>

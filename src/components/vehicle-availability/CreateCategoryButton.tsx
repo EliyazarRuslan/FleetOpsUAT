@@ -13,7 +13,7 @@ export default function CreateCategoryButton({ scope }: { scope: string }) {
         onClick={() => setOpen(true)}
         title="Add a new category"
         // flat-allow: button — toolbar action
-        className="interactive inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+        className="interactive touch-hit inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />

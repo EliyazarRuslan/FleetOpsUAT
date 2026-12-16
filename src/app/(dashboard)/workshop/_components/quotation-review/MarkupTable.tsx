@@ -169,7 +169,7 @@ function FactorToggle({ label, value, disabled, onChange }: { label: string; val
           disabled={disabled}
           onClick={() => onChange(f)}
           onKeyDown={(e) => onKey(e, i)}
-          className={`interactive h-8 min-w-12 rounded-sm px-2 text-xs font-semibold tabular-nums disabled:cursor-not-allowed disabled:text-disabled-fg ${
+          className={`interactive touch-hit h-8 min-w-12 rounded-sm px-2 text-xs font-semibold tabular-nums disabled:cursor-not-allowed disabled:text-disabled-fg ${
             value === f ? 'bg-inverse text-on-inverse disabled:bg-disabled-bg disabled:inset-ring disabled:inset-ring-disabled-fg' : 'text-neutral-600 hover:bg-[var(--color-command-hover-bg)]'
           }`}
         >

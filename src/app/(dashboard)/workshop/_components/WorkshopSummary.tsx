@@ -116,7 +116,7 @@ export default function WorkshopSummary() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="section-title">Busiest workshop groups</h3>
                 {workshops.length > 5 && (
-                  <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive min-h-9 rounded-md px-2 text-xs font-semibold text-ink underline underline-offset-4">
+                  <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive touch-hit min-h-9 rounded-md px-2 text-xs font-semibold text-ink underline underline-offset-4">
                     {showAll ? 'Show busiest five' : `View all ${workshops.length} workshop groups`}
                   </button>
                 )}

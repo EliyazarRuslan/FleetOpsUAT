@@ -43,7 +43,7 @@ function Thumb({ file, href, disabled, onRemove }: ThumbProps) {
         )}
       </a>
       {!disabled && (
-        <button type="button" onClick={() => onRemove(file)} className="interactive min-h-9 rounded-md text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" aria-label={`Remove ${name}`}>
+        <button type="button" onClick={() => onRemove(file)} className="interactive touch-hit min-h-9 rounded-md text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" aria-label={`Remove ${name}`}>
           Remove
         </button>
       )}

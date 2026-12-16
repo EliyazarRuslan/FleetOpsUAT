@@ -81,6 +81,17 @@ describe('global CSS hygiene', () => {
     expect(layers).toEqual(['base']);
   });
 
+  it('shows the guide card underline without motion for reduced-motion hover', () => {
+    const guide = postcss.parse(readFileSync('src/app/guide/guide-pages.css', 'utf8'));
+    const cues: string[] = [];
+    guide.walkRules('.ug-card:hover::before', rule => {
+      if (rule.parent?.type === 'atrule' && rule.parent.params === '(prefers-reduced-motion: reduce) and (hover: hover)') {
+        rule.walkDecls('transform', decl => { cues.push(decl.value); });
+      }
+    });
+    expect(cues).toEqual(['none']);
+  });
+
   it('gates custom hover motion behind reduced-motion preferences', () => {
     const unsafe = (rule: postcss.Rule) => {
       let hover = false;
@@ -278,8 +289,24 @@ describe('dashboard touch targets', () => {
   const source = readFileSync('src/app/globals.css', 'utf8');
   const css = postcss.parse(source);
 
-  it('gives plain touch targets a phone floor without changing public routes', () => {
-    const selector = 'body:has(.dashboard-theme) :is(button.interactive, .dashboard-touch)';
+  it('expands compact hit areas without overriding absolute positioning or visual sizes', () => {
+    const hits: postcss.Rule[] = [];
+    css.walkRules('body:has(.dashboard-theme) .touch-hit::after', rule => { hits.push(rule); });
+    expect(hits).toHaveLength(1);
+    expect(hits[0].parent).toMatchObject({ name: 'media', params: '(max-width: 767px), (pointer: coarse)' });
+    expect(hits[0].nodes).toMatchObject([
+      { prop: 'content', value: '""' },
+      { prop: 'position', value: 'absolute' },
+      { prop: 'inset', value: 'min(0px, 50% - 1.375rem)' },
+    ]);
+    expect(source).toMatch(/@layer base\s*\{\s*body:has\(\.dashboard-theme\) \.touch-hit\s*\{\s*position: relative;/);
+  });
+
+  it('gives only opted-in plain targets a phone floor', () => {
+    css.walkDecls(/^min-(block-size|inline-size|width|height)$/, decl => {
+      if (decl.parent?.type === 'rule') expect(decl.parent.selector).not.toMatch(/\.interactive\b|\.touch-hit\b/);
+    });
+    const selector = 'body:has(.dashboard-theme) .dashboard-touch';
     const matches: postcss.Rule[] = [];
     css.walkRules(selector, rule => { matches.push(rule); });
     expect(matches).toHaveLength(1);

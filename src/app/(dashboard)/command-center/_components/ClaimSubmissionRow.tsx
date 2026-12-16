@@ -86,7 +86,7 @@ function ClaimExpenseList({ expenses }: { expenses: ReportExpense[] }) {
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="dashboard-touch touch-link interactive rounded px-0.5 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2"
+                className="touch-hit interactive rounded px-0.5 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2"
               >
                 Receipt{e.photoUrls.length > 1 ? ` ${n + 1}` : ''}
               </a>
@@ -118,7 +118,7 @@ function ClaimReportList({ reports, canAmend, onAmend }: {
               <button
                 type="button"
                 onClick={() => onAmend(r)}
-                className="interactive rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="interactive touch-hit rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 aria-label={`Amend claim${r.visitSeq != null ? ` for visit ${r.visitSeq}` : ''}`}
               >
                 Amend

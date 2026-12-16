@@ -34,7 +34,7 @@ function WorkshopRow({ workshop: w, onRename, onToggle, toggling }: {
         onClick={onRename}
         title={`Rename ${w.label}`}
         aria-label={`Rename ${w.label}`}
-        className="interactive rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
+        className="interactive touch-hit rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -46,7 +46,7 @@ function WorkshopRow({ workshop: w, onRename, onToggle, toggling }: {
         disabled={toggling}
         title={inactive ? `Reactivate ${w.label}` : `Deactivate ${w.label} — hides it from suggestions`}
         aria-label={inactive ? `Reactivate ${w.label}` : `Deactivate ${w.label}`}
-        className={`interactive shrink-0 rounded-md border px-2.5 py-1 text-3xs font-extrabold ${DISABLED_CONTROL} ${
+        className={`interactive touch-hit shrink-0 rounded-md border px-2.5 py-1 text-3xs font-extrabold ${DISABLED_CONTROL} ${
           inactive
             ? 'border-[var(--status-success-border)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-bg)]'
             : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-ink'

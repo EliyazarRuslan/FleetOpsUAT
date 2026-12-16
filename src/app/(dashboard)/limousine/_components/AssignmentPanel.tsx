@@ -64,7 +64,7 @@ export default function AssignmentPanel({ parts, update, linkedSubcon, farmOutQu
               role="radio"
               aria-checked={assignmentType === option.value}
               onClick={() => update({ assignmentType: option.value })}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentType === option.value ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
+              className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentType === option.value ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
             >
               {option.label}
             </button>

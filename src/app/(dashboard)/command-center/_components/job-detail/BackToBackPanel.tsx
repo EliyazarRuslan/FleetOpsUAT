@@ -89,7 +89,7 @@ function RowFields({ row }: { row: BackToBackOfficeRow }) {
       <RecordField label="By" value={`${row.createdByName} · ${fmtDateTime(row.createdAt)}`} />
       <RecordField label="Photo">
         {photo
-          ? <a href={photo} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link interactive text-sm font-medium text-ink underline underline-offset-2">View photo</a>
+          ? <a href={photo} target="_blank" rel="noopener noreferrer" className="touch-hit interactive text-sm font-medium text-ink underline underline-offset-2">View photo</a>
           : <span className="text-sm text-neutral-500">No photo</span>}
       </RecordField>
       <RecordField label="Remark" value={row.remark} kind="multiline" span="full" hideWhenMissing />

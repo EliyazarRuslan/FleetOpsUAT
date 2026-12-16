@@ -73,7 +73,7 @@ export default function ClosedCases({ cases, meta, forceOpen }: ClosedCasesProps
           type="button"
           aria-expanded={open}
           onClick={() => setExpanded(!open)}
-          className="interactive rounded text-sm font-semibold text-neutral-500 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="interactive dashboard-touch rounded text-sm font-semibold text-neutral-500 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           {open ? 'Hide' : 'Show'} {heading.title}
           {heading.note && <span className="font-normal"> · {heading.note}</span>}

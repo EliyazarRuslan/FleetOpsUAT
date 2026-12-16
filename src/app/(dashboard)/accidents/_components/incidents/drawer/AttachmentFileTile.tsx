@@ -2,6 +2,7 @@
 
 import { fmtDateTime } from '@/lib/format/date';
 import { MediaThumb } from '@/components/ui/MediaThumb';
+import Spinner from '@/components/ui/spinner';
 import type { SlotFile } from './attachmentModel';
 
 interface AttachmentFileTileProps {
@@ -58,8 +59,8 @@ export default function AttachmentFileTile({ file, slotLabel, onEnlarge, onRemov
         <p className="text-xs tabular-nums text-neutral-500">{fmtDateTime(attachment.createdAt)}</p>
         <p className="text-xs text-neutral-500">{fromStatement ? 'From a statement' : 'Added to the case'}</p>
         {onRemove && (
-          <button type="button" onClick={onRemove} disabled={removing} className="interactive rounded text-xs font-medium text-[var(--status-danger-fg)] underline-offset-2 hover:underline disabled:cursor-default" aria-label={`Remove ${view.name}`}>
-            Remove
+          <button type="button" onClick={onRemove} disabled={removing} className="interactive touch-hit inline-flex items-center gap-1 rounded text-xs font-medium text-[var(--status-danger-fg)] underline-offset-2 hover:underline disabled:cursor-default" aria-label={`${removing ? 'Removing' : 'Remove'} ${view.name}`}>
+            {removing ? <><Spinner size="sm" className="border-current border-t-transparent" />Removing…</> : 'Remove'}
           </button>
         )}
       </div>

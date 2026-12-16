@@ -31,7 +31,7 @@ export function RouteStatusPicker({ status, locked, onPick }: { status: Assignme
             aria-disabled={locked || undefined}
             title={locked ? 'Set by Assignment and Vehicle — Assigned once every field is filled' : undefined}
             onClick={() => { if (!locked) onPick(option); }}
-            className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${status === option ? SELECTED_STATUS_CLASS[option] : 'text-neutral-700 hover:bg-[var(--color-muted-bg)]'}`}
+            className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${status === option ? SELECTED_STATUS_CLASS[option] : 'text-neutral-700 hover:bg-[var(--color-muted-bg)]'}`}
           >
             {option}
           </button>
@@ -97,7 +97,7 @@ export function RouteStepPicker({ stepTypes, type, wide, canCreate, onType, onCr
             </button>
           ))}
         </div>
-        <button type="button" onClick={onCreate} disabled={!canCreate} className={`interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-on-primary)] ${DISABLED_CONTROL}`}>
+        <button type="button" onClick={onCreate} disabled={!canCreate} className={`interactive dashboard-touch rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-on-primary)] ${DISABLED_CONTROL}`}>
           Create
         </button>
       </div>
@@ -136,7 +136,7 @@ function RouteStepItem({ step, index, transfer, onRemove }: { step: RouteStep; i
           <DetailRow term="Notes:"><dd className="break-words">{step.notes || '—'}</dd></DetailRow>
         </dl>
       </div>
-      <button type="button" aria-label={`Remove itinerary step ${index + 1}`} onClick={onRemove} className="interactive rounded-md px-1 text-neutral-600 hover:text-ink">
+      <button type="button" aria-label={`Remove itinerary step ${index + 1}`} onClick={onRemove} className="interactive touch-hit rounded-md px-1 text-neutral-600 hover:text-ink">
         Remove
       </button>
     </li>

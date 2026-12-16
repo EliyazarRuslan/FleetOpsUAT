@@ -8,7 +8,7 @@ import { displayDate, displayKm } from "./presentation";
 export const inputClass =
   "interactive kit-text-field w-full rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-sm text-ink";
 export const buttonClass =
-  `interactive rounded-md border border-warm-border px-4 py-2 text-sm font-medium ${DISABLED_CONTROL}`;
+  `interactive dashboard-touch rounded-md border border-warm-border px-4 py-2 text-sm font-medium ${DISABLED_CONTROL}`;
 export const primaryClass = `${buttonClass} bg-primary text-[var(--color-on-primary)]`;
 
 export function Field({

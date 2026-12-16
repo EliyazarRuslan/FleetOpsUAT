@@ -47,7 +47,7 @@ export default function JobDetailPanel({ jobId, handleSave, setSendTarget }: Job
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className={cn('interactive ml-2 font-semibold text-ink underline underline-offset-2 hover:text-neutral-700', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+          className={cn('interactive touch-hit ml-2 font-semibold text-ink underline underline-offset-2 hover:text-neutral-700', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           {isFetching ? 'Retrying…' : 'Retry'}
         </button>

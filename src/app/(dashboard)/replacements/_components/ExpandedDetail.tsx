@@ -108,7 +108,7 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
                   ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
                   : NO_EDIT_TITLE}
               // flat-allow: button — warning action
-              className={`interactive rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${DISABLED_CONTROL}`}
+              className={`interactive touch-hit rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${DISABLED_CONTROL}`}
             >
               Swap replacement
             </button>

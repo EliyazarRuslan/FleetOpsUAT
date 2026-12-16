@@ -83,7 +83,7 @@ export default function UsersList({
                     onClick={() => onEdit(u)}
                     title="Edit roles"
                     aria-label={`Edit roles for ${displayName(u)}`}
-                    className="interactive flex max-w-full flex-wrap gap-1.5 rounded-md p-0.5 text-left hover:bg-neutral-100"
+                    className="interactive touch-hit flex max-w-full flex-wrap gap-1.5 rounded-md p-0.5 text-left hover:bg-neutral-100"
                   >
                     <RoleBadges roles={userRoles(u)} />
                   </button>

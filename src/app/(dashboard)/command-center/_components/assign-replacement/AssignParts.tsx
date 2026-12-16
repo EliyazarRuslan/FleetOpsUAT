@@ -206,7 +206,7 @@ export function CandidateList({
             onClick={() => onAssign(v)}
             disabled={assigning || blockedReason != null}
             title={blockedReason ?? undefined}
-            className={`interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
+            className={`interactive touch-hit shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
           >
             {assigning ? 'Assigning…' : 'Assign'}
           </button>

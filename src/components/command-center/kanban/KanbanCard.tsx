@@ -46,7 +46,7 @@ export default function KanbanCard({ job: j, columnLabel, sourceKey, draggable, 
         onClick={() => onClick?.(j.id)}
         aria-label={`${j.vehicleNumber || 'Unknown vehicle'}${j.company ? ` — ${j.company}` : ''} (${columnLabel})`}
         // flat-allow: kanban tile — draggable tiles keep a 1px border and small radius, no shadow
-        className="interactive w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-left transition-colors hover:border-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="interactive dashboard-touch w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-left transition-colors hover:border-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <div className="flex items-start justify-between gap-2">
           <p className="whitespace-nowrap text-sm font-medium tabular-nums text-ink">{j.vehicleNumber || '—'}</p>

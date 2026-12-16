@@ -15,7 +15,7 @@ export default function UnassignedJobsNotice({ jobs, now, onOpen }: { jobs: Unas
         {jobs.map((j) => (
           <li key={`${j.kind}:${j.id}`}>
             <button type="button" onClick={() => onOpen(j)} title={`Open ${j.kind === 'chauffeur' ? 'Chauffeur' : 'Limousine'} job #${j.jobCode}`}
-              className="interactive inline-flex items-baseline gap-1.5 rounded-md border border-[var(--color-warm-border)] px-2.5 py-1 text-sm hover:border-[var(--color-danger)]">
+              className="interactive touch-hit inline-flex items-baseline gap-1.5 rounded-md border border-[var(--color-warm-border)] px-2.5 py-1 text-sm hover:border-[var(--color-danger)]">
               <span className="font-semibold tabular-nums text-ink">#{j.jobCode}</span>
               {j.kind === 'chauffeur' && <span className="text-xs text-neutral-500">Chauffeur</span>}
               <span className="text-xs font-semibold tabular-nums text-[var(--status-danger-fg)]">{startsInText(j.start, now)}</span>

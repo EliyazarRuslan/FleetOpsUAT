@@ -119,7 +119,7 @@ function ActiveSwitch({ label, active, disabled, onToggle }: { label: string; ac
       aria-label={`${label} active`}
       disabled={disabled}
       onClick={onToggle}
-      className="interactive group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
+      className="interactive dashboard-touch group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
     >
       <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${
         active ? 'group-enabled/switch:border-[var(--color-primary-dark)] group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:border-[var(--color-warm-border)] group-enabled/switch:bg-neutral-200'

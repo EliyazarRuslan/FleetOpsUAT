@@ -53,7 +53,7 @@ export function DayReceiptFailureRow({
             onClick={() => onReview(line)}
             disabled={reviewing}
             aria-label={`Keep the failed visit pay for ${line.jobRef ?? 'this job'}`}
-            className={cn('interactive rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+            className={cn('interactive touch-hit rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
           >
             OK ✓
           </button>

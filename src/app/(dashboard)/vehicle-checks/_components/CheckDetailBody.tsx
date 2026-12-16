@@ -51,7 +51,7 @@ export default function CheckDetailBody({ detail, onOpenCheck, flat = false }: C
           flat={flat}
           title="Voucher"
           aside={voucher.pdfUrl ? (
-            <a href={voucher.pdfUrl} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link interactive rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
+            <a href={voucher.pdfUrl} target="_blank" rel="noopener noreferrer" className="touch-hit interactive rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
               Open PDF
             </a>
           ) : <span className="text-xs text-neutral-500">No PDF yet</span>}

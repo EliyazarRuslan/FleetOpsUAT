@@ -37,7 +37,7 @@ export default function ContractEndingNotice({ onView }: { onView: () => void })
         </ul>
       </div>
       <button type="button" onClick={onView}
-        className="interactive shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-sm font-semibold text-ink hover:border-[var(--color-primary)]">
+        className="interactive touch-hit shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-sm font-semibold text-ink hover:border-[var(--color-primary)]">
         View Master Contracts
       </button>
     </section>

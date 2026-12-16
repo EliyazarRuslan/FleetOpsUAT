@@ -127,7 +127,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
         aria-expanded={open}
         title={`${slotLabel} holds ${max} jobs — click to change`}
         aria-label={`${slotLabel} capacity ${count} of ${max} — change capacity`}
-        className="interactive flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-neutral-100"
+        className="interactive touch-hit flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-neutral-100"
       >
         <SlotBookedMeter count={count} max={max} />
         <svg className="size-3.5 shrink-0 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
@@ -156,7 +156,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               disabled={draft <= MIN_CAPACITY}
               aria-label="Decrease capacity"
               // flat-allow: stepper button
-              className={cn('interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+              className={cn('interactive touch-hit flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               −
             </button>
@@ -167,7 +167,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               disabled={draft >= MAX_CAPACITY}
               aria-label="Increase capacity"
               // flat-allow: stepper button
-              className={cn('interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+              className={cn('interactive touch-hit flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               +
             </button>
@@ -190,7 +190,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="interactive rounded-md px-2 py-1 text-xs font-semibold text-neutral-500 hover:text-ink"
+              className="interactive touch-hit rounded-md px-2 py-1 text-xs font-semibold text-neutral-500 hover:text-ink"
             >
               Cancel
             </button>
@@ -198,7 +198,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               type="button"
               onClick={save}
               disabled={saving}
-              className={`interactive rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
+              className={`interactive touch-hit rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
             >
               {saving ? 'Saving…' : 'Save'}
             </button>

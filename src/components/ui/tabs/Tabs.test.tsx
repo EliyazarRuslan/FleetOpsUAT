@@ -54,10 +54,10 @@ describe('Tabs', () => {
     const strip = (el: HTMLElement) => el.className.replace('flat-tab', '').trim().replace(/\s+/g, ' ');
     expect(active.className).toContain('flat-tab');
     expect(strip(active)).toBe(
-      'interactive inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink bg-surface-raised text-ink shadow-sm',
+      'interactive dashboard-touch inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink bg-surface-raised text-ink shadow-sm',
     );
     expect(strip(idle)).toBe(
-      'interactive inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink text-neutral-500 hover:bg-surface-raised/60 hover:text-ink',
+      'interactive dashboard-touch inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink text-neutral-500 hover:bg-surface-raised/60 hover:text-ink',
     );
   });
 

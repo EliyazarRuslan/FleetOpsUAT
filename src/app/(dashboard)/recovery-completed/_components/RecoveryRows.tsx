@@ -42,7 +42,7 @@ export function RecoveryCards({ rows, openId, onOpen }: RowsProps) {
             aria-current={openId === r.id || undefined}
             aria-label={`Open details for ${r.vehicle_number || 'job'}`}
             onClick={() => onOpen(r.id)}
-            className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="interactive dashboard-touch block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <span className="flex items-baseline justify-between gap-2">
               <PlateCell plate={r.vehicle_number} className="font-semibold" />

@@ -95,7 +95,7 @@ export default function TableViewManager({ views, label, compact = false, defaul
           {views.notices.length > 0 && (
             <div className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--status-warning-fg)]">
               <ul className="space-y-1">{views.notices.map((n) => <li key={n}>{n}</li>)}</ul>
-              <button type="button" onClick={views.dismissNotices} className="interactive mt-1 text-xs font-semibold underline underline-offset-2">Dismiss</button>
+              <button type="button" onClick={views.dismissNotices} className="interactive touch-hit mt-1 text-xs font-semibold underline underline-offset-2">Dismiss</button>
             </div>
           )}
 

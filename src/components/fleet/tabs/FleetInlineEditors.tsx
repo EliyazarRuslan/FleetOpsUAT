@@ -25,7 +25,7 @@ export function EditCell({ value, rowId, field, onSave, disabled = false }: { va
   );
 
   if (!editing) return (
-    <button type="button" /* flat-allow: inline editor input */ className="interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink" onClick={() => { setDraft(value); setEditing(true); }} aria-label={editFieldLabel(field)} title="Click to edit">
+    <button type="button" /* flat-allow: inline editor input */ className="interactive touch-hit flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink" onClick={() => { setDraft(value); setEditing(true); }} aria-label={editFieldLabel(field)} title="Click to edit">
       {value || <span className="text-neutral-500">-</span>}
     </button>
   );
@@ -52,7 +52,7 @@ export function EditDate({ label, value, rowId, field, onSave, disabled = false 
   if (!editing) return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      <button type="button" /* flat-allow: inline editor input */ className="interactive mt-0.5 flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs text-neutral-700 hover:border-ink" onClick={() => setEditing(true)} aria-label={editFieldLabel(field)} title="Click to edit date">
+      <button type="button" /* flat-allow: inline editor input */ className="interactive touch-hit mt-0.5 flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs text-neutral-700 hover:border-ink" onClick={() => setEditing(true)} aria-label={editFieldLabel(field)} title="Click to edit date">
         {value || <span className="text-neutral-500">-</span>}
       </button>
     </div>

@@ -78,9 +78,9 @@ function MultiDateCalendar({ value, onChange, markDate }: { value: readonly stri
   return (
     <div className="w-full rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-surface-raised)] p-3" role="group" aria-label="Repeat dates">
       <div className="mb-2 flex items-center justify-between">
-        <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">‹</button>
+        <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="interactive touch-hit inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">‹</button>
         <p className="text-sm font-semibold" aria-live="polite">{MONTHS[view.month]} {view.year}</p>
-        <button type="button" aria-label="Next month" onClick={() => shift(1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">›</button>
+        <button type="button" aria-label="Next month" onClick={() => shift(1)} className="interactive touch-hit inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">›</button>
       </div>
       <div className="grid touch-none select-none grid-cols-7 gap-0.5 text-center" onPointerMove={dragMove}>
         {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-2xs font-semibold text-neutral-500">{d}</span>)}
@@ -202,7 +202,7 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
                 {selected ? 'Selected' : 'Repeat'}
               </Button>
               <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for #${r.jobCode}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(r.id)}
-                className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
+                className="interactive touch-hit inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
                 <svg className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
               </button>
               </div>
@@ -235,7 +235,7 @@ export default function RepeatJobsTab({ jobs, loading, error, companyOf, statusO
                   {dates.map((d) => (
                     <li key={d} className="inline-flex items-center gap-1 rounded-sm border border-[var(--color-warm-border)] bg-surface-raised py-0.5 pl-2.5 pr-1 text-xs font-semibold text-ink">
                       {formatJobDate(d)}
-                      <button type="button" aria-label={`Remove ${formatJobDate(d)}`} onClick={() => setDates(dates.filter((x) => x !== d))} className="interactive inline-flex size-5 items-center justify-center rounded-full hover:bg-[var(--color-muted-bg)]">✕</button>
+                      <button type="button" aria-label={`Remove ${formatJobDate(d)}`} onClick={() => setDates(dates.filter((x) => x !== d))} className="interactive touch-hit inline-flex size-5 items-center justify-center rounded-full hover:bg-[var(--color-muted-bg)]">✕</button>
                     </li>
                   ))}
                 </ul>

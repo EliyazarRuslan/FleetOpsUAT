@@ -90,7 +90,7 @@ function MoneyValue({ exact, compact, clickable }: { exact: string; compact: str
       ) : (
         <button
           type="button"
-          className={cn('dashboard-touch max-w-full cursor-pointer text-left wrap-anywhere underline decoration-dotted underline-offset-4', FOCUS_RING)}
+          className={cn('touch-hit max-w-full cursor-pointer text-left wrap-anywhere underline decoration-dotted underline-offset-4', FOCUS_RING)}
           title={exact}
           aria-label={expanded ? exact : `${compact} (${exact})`}
           aria-expanded={expanded}
@@ -151,7 +151,7 @@ export default function StatCard(props: StatCardProps) {
       type="button"
       onClick={onClick}
       aria-pressed={selected ?? false}
-      className={cn(interactive, 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink')}
+      className={cn(interactive, 'dashboard-touch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink')}
     >
       {body}
     </button>

@@ -304,11 +304,17 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 /* Keep these floors unlayered so compact utilities cannot shrink touch targets
    or trigger iOS focus zoom. Buttons and filter chips also use dashboard-control. */
 @media (max-width: 767px), (pointer: coarse) {
-  body:has(.dashboard-theme) a.touch-link {
-    display: inline-flex;
-    align-items: center;
+  /* Let positioning utilities such as absolute win on thumbnail overlays. */
+  @layer base {
+    body:has(.dashboard-theme) .touch-hit { position: relative; }
+    body:has(.dashboard-theme) a.touch-hit { display: inline-block; }
   }
-  body:has(.dashboard-theme) :is(button.interactive, .dashboard-touch) {
+  body:has(.dashboard-theme) .touch-hit::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, 50% - 1.375rem);
+  }
+  body:has(.dashboard-theme) .dashboard-touch {
     min-block-size: 2.75rem;
     min-inline-size: 2.75rem;
   }

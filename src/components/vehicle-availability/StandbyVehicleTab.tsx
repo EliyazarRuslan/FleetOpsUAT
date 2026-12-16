@@ -72,7 +72,7 @@ function ModelColour({ row }: { row: StandbyRow }) {
 
 function Band({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} aria-expanded={open} className="interactive flex w-full items-center gap-3 group-band px-4 py-2 text-left">
+    <button type="button" onClick={onToggle} aria-expanded={open} className="interactive dashboard-touch flex w-full items-center gap-3 group-band px-4 py-2 text-left">
       <CategoryBandLabel name={name} count={count} />
       <svg className={`ml-auto size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />

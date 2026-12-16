@@ -41,7 +41,7 @@ export default function CollapsedNavSearch({ items, isActive, onItemClick }: Col
         title="Find a page"
         aria-expanded={open}
         aria-haspopup="true"
-        className="shell-control interactive flex min-h-[40px] w-full items-center justify-center px-2 py-2"
+        className="shell-control interactive dashboard-touch flex min-h-[40px] w-full items-center justify-center px-2 py-2"
       >
         <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d={SEARCH_ICON} />

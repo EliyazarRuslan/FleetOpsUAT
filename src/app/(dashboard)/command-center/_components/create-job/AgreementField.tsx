@@ -6,7 +6,7 @@ import AgreementStatus from '../job-detail/AgreementStatus';
 import { INPUT_CLS } from './formStyles';
 
 type Lookup = ReturnType<typeof useAgreementLookup>;
-const action = 'interactive font-semibold underline';
+const action = 'interactive touch-hit font-semibold underline';
 
 function Hint({ lookup }: { lookup: Lookup }) {
   const { plate, match, value, changedPlate } = lookup;

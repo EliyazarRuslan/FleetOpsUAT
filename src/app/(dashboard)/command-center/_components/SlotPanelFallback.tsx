@@ -33,7 +33,7 @@ export default function SlotPanelFallback({ state, isFetching, refetch }: SlotPa
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className={cn('dashboard-touch text-sm font-medium text-ink underline underline-offset-2 hover:text-neutral-700', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+          className={cn('touch-hit text-sm font-medium text-ink underline underline-offset-2 hover:text-neutral-700', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           {isFetching ? 'Retrying…' : 'Retry'}
         </button>

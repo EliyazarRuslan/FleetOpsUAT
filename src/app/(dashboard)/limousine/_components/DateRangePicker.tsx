@@ -95,12 +95,12 @@ export default function DateRangePicker({ id, label = 'Time range', value, onCha
       <span id={`${id}-label`} className="label-th">{label}</span>
       <div className="flex items-center gap-1">
         <button ref={buttonRef} id={id} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={popId} aria-labelledby={`${id}-label ${id}`} onClick={toggle}
-          className="interactive inline-flex h-10 min-w-52 items-center gap-2 rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-left text-sm text-ink">
+          className="interactive touch-hit inline-flex h-10 min-w-52 items-center gap-2 rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-left text-sm text-ink">
           <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path strokeLinecap="round" d="M3 10h18M8 3v4M16 3v4" /></svg>
           <span className="truncate">{summary}</span>
         </button>
         {hasRange && <button type="button" aria-label="Clear time range" title="Clear" onClick={() => onChange({ from: '', to: '' })}
-          className="interactive inline-flex size-10 items-center justify-center rounded-md border border-[var(--color-control-border)] bg-surface-raised text-sm text-neutral-600 hover:text-ink">✕</button>}
+          className="interactive touch-hit inline-flex size-10 items-center justify-center rounded-md border border-[var(--color-control-border)] bg-surface-raised text-sm text-neutral-600 hover:text-ink">✕</button>}
       </div>
       {open && (
         // Native <dialog> rendered NON-modally (`open`, not showModal()) so the
@@ -109,9 +109,9 @@ export default function DateRangePicker({ id, label = 'Time range', value, onCha
         <dialog open id={popId} aria-label="Choose a time range" style={{ top: pos.top, left: pos.left }}
           className="fixed z-50 m-0 w-72 min-h-[21.25rem] rounded-lg border border-[var(--color-warm-border)] bg-surface-overlay p-3 text-ink shadow-[var(--shadow-overlay)]">
           <div className="mb-2 flex items-center justify-between">
-            <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">‹</button>
+            <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className="interactive touch-hit inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">‹</button>
             <p className="text-sm font-semibold" aria-live="polite">{MONTHS[view.month]} {view.year}</p>
-            <button type="button" aria-label="Next month" onClick={() => shift(1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">›</button>
+            <button type="button" aria-label="Next month" onClick={() => shift(1)} className="interactive touch-hit inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">›</button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 text-center">
             {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-2xs font-semibold text-neutral-500">{d}</span>)}

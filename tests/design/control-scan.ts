@@ -32,14 +32,27 @@ function lockedIncorrectly(node: Tag) {
   return conditions.some(c => c !== locked && !locked.split(/\s*\|\|\s*/).includes(c));
 }
 
-const flag = /\b(?:is|has)?(?:disabled|busy|removing|empty|loading|saving|submitting|pending|locked|readOnly)\b/i;
+const flag = /\b(?:is|has)?(?:disabled|busy|removing|empty|loading|uploading|deleting|processing|saving|submitting|pending|locked|readOnly)\b/i;
+
+function hasPositiveFlag(condition: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(condition)) return hasPositiveFlag(condition.expression);
+  if (ts.isPrefixUnaryExpression(condition) && condition.operator === ts.SyntaxKind.ExclamationToken) return false;
+  if (ts.isBinaryExpression(condition) && (condition.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+    || condition.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
+    return hasPositiveFlag(condition.left) || hasPositiveFlag(condition.right);
+  }
+  return flag.test(condition.getText());
+}
 
 function conditionalFade(node: ts.Node) {
+  if (ts.isPropertyAssignment(node) && fadedUtility.test(node.name.getText())) {
+    return hasPositiveFlag(node.initializer);
+  }
   const ternary = ts.isConditionalExpression(node);
   if (!ternary && !(ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken)) return false;
   const condition = ternary ? node.condition : node.left;
   const negated = ts.isPrefixUnaryExpression(condition) && condition.operator === ts.SyntaxKind.ExclamationToken;
-  if (!flag.test(condition.getText()) || (negated && !ternary)) return false;
+  if (ternary && negated ? !flag.test(condition.getText()) : !hasPositiveFlag(condition)) return false;
   const branch = ternary ? (negated ? node.whenFalse : node.whenTrue) : node.right;
   const text = branch.getText();
   if (fadedUtility.test(text) || /\bopacity\s*:\s*['"]?(?:0?\.\d+|0\b|\d{1,2}%)/.test(text)) return true;
@@ -51,8 +64,7 @@ function conditionalFade(node: ts.Node) {
 function hasTouchFloor(node: Tag, classes: Map<string, string>) {
   // Resolve local class constants including cn(BASE, ...) and template substitutions.
   const cls = attr(node, 'className').replace(/\b\w+\b/g, key => classes.get(key) ?? key);
-  if (/\b(?:dashboard-button|dashboard-control|dashboard-touch)\b/.test(cls)) return true;
-  if (node.tagName.getText() === 'button' && /(?:^|[\s'"`])interactive(?=$|[\s'"`])/.test(cls)) return true;
+  if (/(?:^|[\s'"`])(?:dashboard-button|dashboard-control|dashboard-touch|touch-hit)(?=$|[\s'"`])/.test(cls)) return true;
   if (attr(node, 'role') === '"option"') return true;
   if (ts.findAncestor(node, n => ts.isJsxElement(n) && !!attr(n.openingElement, 'data-toolbar'))) return true;
   // Base and phone utilities only. A desktop override cannot satisfy the phone floor.

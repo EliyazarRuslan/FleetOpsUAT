@@ -27,7 +27,7 @@ export function SortHeaderButton({ column, label, sort, onSort }: SortHeaderProp
         : sort?.dir === 'asc' ? `Sort by ${label} descending`
         : `Clear ${label} sort`
       }
-      className={`interactive group flex w-full items-center gap-1 px-3 py-2 text-left ${FOCUS_RING_INSET}`}
+      className={`interactive dashboard-touch group flex w-full items-center gap-1 px-3 py-2 text-left ${FOCUS_RING_INSET}`}
     >
       <span className={active ? 'text-ink' : ''}>{label}</span>
       <svg

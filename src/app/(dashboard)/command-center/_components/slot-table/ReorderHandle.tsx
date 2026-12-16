@@ -56,7 +56,7 @@ export default function ReorderHandle({ plate, reorder, disabledReason, helpId, 
       aria-pressed={reorder.lifted}
       title="Drag to change the run order"
       {...reorder.events}
-      className={`interactive group inline-flex touch-none select-none items-center justify-center gap-0.5 rounded-md text-xs text-neutral-500 hover:bg-neutral-100 hover:text-ink ${reorder.lifted ? 'cursor-grabbing bg-[var(--color-primary-100)] text-ink' : 'cursor-grab'} ${SIZE[size]}`}
+      className={`interactive touch-hit group inline-flex touch-none select-none items-center justify-center gap-0.5 rounded-md text-xs text-neutral-500 hover:bg-neutral-100 hover:text-ink ${reorder.lifted ? 'cursor-grabbing bg-[var(--color-primary-100)] text-ink' : 'cursor-grab'} ${SIZE[size]}`}
     >
       <GripIcon className="size-3.5 shrink-0 text-neutral-500 group-hover:text-ink" />
       {number}

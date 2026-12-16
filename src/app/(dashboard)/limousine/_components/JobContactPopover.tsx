@@ -60,10 +60,10 @@ function UpdatePrompt({ type, details, saving, onUpdate, onSaveAsNew }: Pick<Job
         </tbody>
       </table>
       <div className={`flex flex-wrap gap-x-4 px-3 py-2 ${POPOVER_DIVIDER}`}>
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onUpdate} disabled={saving} className={`dashboard-touch ${LINK_BUTTON} text-sm`}>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onUpdate} disabled={saving} className={`touch-hit ${LINK_BUTTON} text-sm`}>
           {saving ? 'Updating contact…' : 'Update saved contact'}
         </button>
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSaveAsNew} className={`dashboard-touch ${LINK_BUTTON} text-sm`}>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSaveAsNew} className={`touch-hit ${LINK_BUTTON} text-sm`}>
           No, save as new
         </button>
       </div>
@@ -116,7 +116,7 @@ function NoMatchSave({ type, companyName, details, saving, onSave }: Pick<JobCon
         <dt>Phone No.</dt><dd className="break-words">{details[fields.phone].trim()}</dd>
         <dt>Email</dt><dd className="break-words">{details[fields.email].trim()}</dd>
       </dl>
-      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSave} disabled={saving} className={`dashboard-touch ${LINK_BUTTON} mt-1`}>
+      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSave} disabled={saving} className={`touch-hit ${LINK_BUTTON} mt-1`}>
         {saving ? 'Saving contact…' : `Save this ${CONTACT_TYPE_LABEL[type]} contact to ${companyName}`}
       </button>
     </div>
@@ -146,7 +146,7 @@ function ContactSearchResults(props: JobContactPopoverProps) {
       {offerSaveAsNew && (
         <div className={`px-3 py-2 text-sm text-ink ${POPOVER_DIVIDER}`}>
           <p>No saved contact has this exact name. Save it as a new contact?</p>
-          <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSave} disabled={saving} className={`dashboard-touch ${LINK_BUTTON} mt-1`}>
+          <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSave} disabled={saving} className={`touch-hit ${LINK_BUTTON} mt-1`}>
             {saving ? 'Saving contact…' : `Save as new ${CONTACT_TYPE_LABEL[type]} contact`}
           </button>
         </div>
