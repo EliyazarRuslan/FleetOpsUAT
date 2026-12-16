@@ -49,3 +49,16 @@ describe('ContactListInput', () => {
     expect(screen.queryByRole('button', { name: '+ Add another number' })).not.toBeInTheDocument();
   });
 });
+
+it('locks each disabled web row without replacing the input or losing caller styling', () => {
+  const props = { idPrefix: 't', value: '123 / 456', onChange: () => {}, inputClassName: 'h-10 w-full' };
+  const { rerender } = render(<ContactListInput {...props} />);
+  const before = rows();
+  rerender(<ContactListInput {...props} disabled />);
+  rows().forEach((row, i) => {
+    expect(row).toBe(before[i]);
+    expect(row).toHaveClass('kit-text-field', 'h-10', 'w-full');
+    expect(row.parentElement).toHaveAttribute('data-locked', 'true');
+    expect(row.parentElement?.querySelector('[data-locked-adornment]')).toBeTruthy();
+  });
+});

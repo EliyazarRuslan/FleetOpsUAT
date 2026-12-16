@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { fadedDisabledRules, scanScope } from './scan';
+import ts from 'typescript';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { fadedDisabledRules, scanScope, scopeLines } from './scan';
+
+// Pay the filesystem cost once, outside the individual guard timeouts.
+beforeAll(() => {
+  scopeLines('dashboard');
+  scopeLines('kit');
+}, 30_000);
 
 // Start at the disabled variant so preceding variants (e.g. hover:) are immaterial.
 const disabledOpacity = /(?:disabled|data-\[disabled\]):(?:[^\s'"`{}:]+:)*!?opacity-/;
@@ -33,6 +40,38 @@ describe('disabled controls are never faded (dashboard)', () => {
     expect(scanScope('dashboard', conditionalFade, 'disabled-fade')).toEqual([]);
   });
 });
+// Parse only candidate TSX files so multiline attributes, handlers and JSX
+// expressions cannot hide a native field. Composite kit controls own their slots.
+it('wraps native read-only and disabled dashboard text fields in FieldShell', () => {
+  const candidates = new Set(scanScope('dashboard', /<(?:input|textarea)\b/, 'locked-shell')
+    .map((hit) => hit.split(':').slice(0, 2).join(':')));
+  const missing: string[] = [];
+  for (const [file, lines] of scopeLines('dashboard')) {
+    if (!file.endsWith('.tsx')) continue;
+    const source = lines.join('\n');
+    if (!/<(?:input|textarea)\b/.test(source) || !/\b(?:readOnly|disabled)\b/.test(source)) continue;
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    function visit(node: ts.Node) {
+      if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+        if (!['input', 'textarea'].includes(node.tagName.getText())) return;
+        const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
+        if (!attrs.some((a) => ['readOnly', 'disabled'].includes(a.name.getText()))) return;
+        const type = attrs.find((a) => a.name.getText() === 'type')?.initializer;
+        if (type && ts.isStringLiteral(type) && /^(checkbox|radio|file|hidden|button|submit|reset|range|color)$/.test(type.text)) return;
+        const line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+        const location = file + ':' + line;
+        const parent = ts.findAncestor(ts.isJsxOpeningElement(node) ? node.parent.parent : node.parent, ts.isJsxElement);
+        if (candidates.has(location) && parent?.openingElement.tagName.getText() !== 'FieldShell') {
+          missing.push(location);
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+  }
+  expect(missing).toEqual([]);
+});
+
 describe('focus ring (kit)', () => {
   it('no accent ring and no white ring offset', () => {
     expect(scanScope('kit', /focus-visible:ring-\[(?:var\(--color-primary\)|color-mix[^\]]*--color-primary)|focus-visible:ring-offset-white/, 'focus-ring')).toEqual([]);
@@ -54,6 +93,10 @@ describe('global rules the kit depends on', () => {
   const legacyStart = css.indexOf('body:not(:has(.dashboard-theme)) {');
   const legacy = css.slice(legacyStart, css.indexOf('.interactive:focus-visible:not([class*="rounded"])', legacyStart));
 
+  it('locked native controls get the dashboard fill, ink and cursor without caller styling', () => {
+    expect(css).toContain('body:has(.dashboard-theme) [data-locked="true"] > .kit-text-field { background-color: var(--color-muted-bg); color: var(--color-ink); cursor: default; }');
+  });
+
   it('composite controls keep a wrapper focus outline', () => {
     expect(css).toMatch(/\.control-composite:focus-within:has\(:focus-visible\) \{ outline: 2px solid var\(--color-focus\); outline-offset: 2px; \}/);
     expect(css).toContain('.control-composite:focus-within :focus-visible { outline: none; box-shadow: none; }');
@@ -66,12 +109,15 @@ describe('global rules the kit depends on', () => {
       '.dashboard-button:focus-visible {',
       '.dashboard-button:disabled {',
       '.dashboard-button[data-variant="primary"]:disabled {',
-      '.kit-text-field::placeholder, .kit-select-placeholder {',
-      '.kit-text-field:focus-visible {',
+      '.kit-text-field:not(.kit-native-field)::placeholder, .kit-select-placeholder {',
+      '.kit-text-field:not(.kit-native-field):focus-visible {',
       '[data-locked-adornment] { display: none; }',
-      'input.kit-text-field[readonly]:not(:disabled) {',
-      'textarea.kit-text-field[readonly]:not(:disabled) {',
-      '.kit-text-field:disabled {',
+      'input.kit-text-field:not(.kit-native-field)[readonly]:not(:disabled) {',
+      'textarea.kit-text-field:not(.kit-native-field)[readonly]:not(:disabled) {',
+      '.kit-text-field:not(.kit-native-field):disabled {',
+      '.kit-search-field[readonly]:not(:disabled) {',
+      '.kit-search-field:disabled, .kit-case-field:disabled, .kit-multi-locked, .kit-multi-locked > input {',
+      '.kit-multi-locked > span {',
       '[data-legacy-chevron] { visibility: visible; }',
       '.dashboard-control[role="combobox"]:is(:focus-visible, [aria-expanded="true"]) {',
       '.dashboard-control[role="combobox"]:disabled {',

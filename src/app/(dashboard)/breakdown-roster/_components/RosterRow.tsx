@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import Select from '@/components/ui/Select';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { TruncCell } from '@/components/ui/table';
@@ -32,7 +33,7 @@ const SLOT_FIELDS: readonly { slot: RosterSlot; field: Exclude<RosterField, 'rem
 
 const CELL = 'px-3 py-1.5 align-middle';
 const INPUT =
-  'h-7 w-full min-w-[8rem] xl:min-w-48 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs text-ink placeholder:text-neutral-400 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)]';
+  'kit-text-field h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2.5 [--field-padding:0.625rem] text-xs text-ink placeholder:text-neutral-400 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 interface SlotCellProps {
   row: RosterRowVm;
@@ -75,16 +76,20 @@ function RemarksCell({ row, edit }: Pick<RowProps, 'row' | 'edit'>) {
   if (!edit) return <td className={`${CELL} text-sm text-neutral-600`}><TruncCell text={remarks} className="max-w-[8rem] xl:max-w-[14rem] 2xl:max-w-[20rem]" /></td>;
   return (
     <td className={CELL}>
-      <input
-        type="text"
-        value={remarks}
-        maxLength={500}
-        placeholder="Remarks"
-        aria-label={`Remarks for ${row.dayName} ${row.dayNum}`}
-        onChange={(e) => edit.onStage(row.date, 'remarks', e.target.value)}
-        disabled={edit.disabled}
-        className={INPUT}
-      />
+      <div className="w-full min-w-[8rem] xl:min-w-48">
+        <FieldShell locked={edit.disabled}>
+          <input
+            type="text"
+            value={remarks}
+            maxLength={500}
+            placeholder="Remarks"
+            aria-label={`Remarks for ${row.dayName} ${row.dayNum}`}
+            onChange={(e) => edit.onStage(row.date, 'remarks', e.target.value)}
+            disabled={edit.disabled}
+            className={INPUT}
+          />
+        </FieldShell>
+      </div>
     </td>
   );
 }

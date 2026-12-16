@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -88,7 +89,7 @@ export default function DayEditor({
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Save failed'),
   });
 
-  const field = 'w-full rounded border border-[var(--color-warm-border)] bg-surface-raised px-2 py-1.5 text-sm';
+  const field = 'kit-text-field w-full rounded border border-[var(--color-warm-border)] bg-surface-raised px-2 [--field-padding:0.5rem] py-1.5 text-sm';
   const label = 'mb-1 block text-xs font-medium text-neutral-600';
   const showLegacy = day.incentiveDeduction > 0 || deduction.trim() !== '';
 
@@ -108,15 +109,21 @@ export default function DayEditor({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <label className="col-span-2 block text-xs">
             <span className={label}>Remarks (shift / off)</span>
-            <input type="text" maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={field} placeholder="e.g. A shift – Nani / Off" disabled={!canEdit} />
+            <FieldShell locked={!canEdit}>
+              <input type="text" maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={field} placeholder="e.g. A shift – Nani / Off" disabled={!canEdit} />
+            </FieldShell>
           </label>
           <label className="block text-xs">
             <span className={label}>Time in override</span>
-            <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={field} disabled={!canEdit} />
+            <FieldShell locked={!canEdit}>
+              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={field} disabled={!canEdit} />
+            </FieldShell>
           </label>
           <label className="block text-xs">
             <span className={label}>Time out override</span>
-            <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={field} disabled={!canEdit} />
+            <FieldShell locked={!canEdit}>
+              <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={field} disabled={!canEdit} />
+            </FieldShell>
           </label>
           {showLegacy && (
             <LegacyDeductionFields
@@ -171,25 +178,29 @@ function LegacyDeductionFields({
     <>
       <label className="block text-xs">
         <span className={labelCls}>Whole-day deduction $ (legacy)</span>
-        <input
-          type="number" min="0" step="0.01"
-          value={deduction}
-          onChange={(e) => onDeduction(e.target.value)}
-          className={fieldCls}
-          placeholder="0.00"
-          disabled={!canEdit}
-        />
+        <FieldShell locked={!canEdit}>
+          <input
+            type="number" min="0" step="0.01"
+            value={deduction}
+            onChange={(e) => onDeduction(e.target.value)}
+            className={fieldCls}
+            placeholder="0.00"
+            disabled={!canEdit}
+          />
+        </FieldShell>
       </label>
       <label className="col-span-2 block text-xs sm:col-span-3">
         <span className={labelCls}>Legacy deduction remarks</span>
-        <input
-          type="text" maxLength={500}
-          value={deductionRemarks}
-          onChange={(e) => onRemarks(e.target.value)}
-          className={fieldCls}
-          placeholder="e.g. job disputed / claim keyed twice"
-          disabled={!canEdit}
-        />
+        <FieldShell locked={!canEdit}>
+          <input
+            type="text" maxLength={500}
+            value={deductionRemarks}
+            onChange={(e) => onRemarks(e.target.value)}
+            className={fieldCls}
+            placeholder="e.g. job disputed / claim keyed twice"
+            disabled={!canEdit}
+          />
+        </FieldShell>
       </label>
     </>
   );

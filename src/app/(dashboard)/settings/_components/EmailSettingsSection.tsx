@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -190,16 +191,20 @@ export default function EmailSettingsSection() {
                 if (testTo.trim()) testMutation.mutate(testTo.trim());
               }}
             >
-              <input
-                type="email"
-                required
-                aria-label="Test recipient email"
-                value={testTo}
-                onChange={(e) => setTestTo(e.target.value)}
-                placeholder="recipient@example.com"
-                disabled={!cfg.enabled || testMutation.isPending}
-                className="flex-1 rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-neutral-50"
-              />
+              <div className="flex-1">
+                <FieldShell locked={!cfg.enabled || testMutation.isPending}>
+                  <input
+                    type="email"
+                    required
+                    aria-label="Test recipient email"
+                    value={testTo}
+                    onChange={(e) => setTestTo(e.target.value)}
+                    placeholder="recipient@example.com"
+                    disabled={!cfg.enabled || testMutation.isPending}
+                    className="kit-text-field w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  />
+                </FieldShell>
+              </div>
               <button
                 type="submit"
                 disabled={!cfg.enabled || testMutation.isPending}

@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import { PlateCell } from '@/components/ui/table';
@@ -133,30 +134,32 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
 
       <td className="px-4 py-2.5 max-w-[280px]">
         {editingRemarks ? (
-          <input
-            type="text"
-            autoFocus
-            aria-label="Remarks"
-            value={draft}
-            disabled={disabled}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commitRemarks}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                commitRemarks();
-              } else if (e.key === 'Escape') {
-                setDraft(row.remarks ?? '');
-                setEditingRemarks(false);
-              }
-            }}
-            className={cn(
-              // flat-allow: inline remarks input
-              'h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs text-ink',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
-            )}
-            placeholder="Add remarks…"
-          />
+          <FieldShell locked={disabled}>
+            <input
+              type="text"
+              autoFocus
+              aria-label="Remarks"
+              value={draft}
+              disabled={disabled}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commitRemarks}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitRemarks();
+                } else if (e.key === 'Escape') {
+                  setDraft(row.remarks ?? '');
+                  setEditingRemarks(false);
+                }
+              }}
+              className={cn(
+                // flat-allow: inline remarks input
+                'kit-text-field h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 [--field-padding:0.5rem] text-xs text-ink',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
+              )}
+              placeholder="Add remarks…"
+            />
+          </FieldShell>
         ) : (
           <button
             type="button"

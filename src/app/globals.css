@@ -1031,6 +1031,13 @@ body:has(.dashboard-theme) [data-locked="true"] > :is(.kit-text-field, .kit-reco
   padding-right: calc(var(--field-inset) + clamp(0px, (100% - 95.99px) * 9999, 36px - var(--field-inset)));
 }
 
+/* Native editors may have no field styling of their own (e.g. contact rows). */
+body:has(.dashboard-theme) [data-locked="true"] > .kit-text-field {
+  background-color: var(--color-muted-bg);
+  color: var(--color-ink);
+  cursor: default;
+}
+
 /* Placeholder utilities set their own colour, even when the field is disabled. */
 body:has(.dashboard-theme) .disabled\:text-disabled-fg:disabled::placeholder {
   color: var(--color-disabled-fg);
@@ -1067,26 +1074,40 @@ body:not(:has(.dashboard-theme)) {
   }
   .dashboard-button[data-variant="ghost"]:disabled { border-color: transparent; background: transparent; }
   .dashboard-button[data-variant="link"]:disabled { border-color: currentColor; background: transparent; }
-  .kit-text-field::placeholder, .kit-select-placeholder { color: var(--color-neutral-400); }
-  .kit-text-field:focus-visible {
+  .kit-text-field:not(.kit-native-field)::placeholder, .kit-select-placeholder { color: var(--color-neutral-400); }
+  .kit-text-field:not(.kit-native-field):focus-visible {
     box-shadow: 0 0 0 1px var(--color-white), 0 0 0 3px var(--color-ink);
   }
   [data-locked-adornment] { display: none; }
   [data-legacy-chevron] { visibility: visible; }
-  input.kit-text-field[readonly]:not(:disabled) {
+  input.kit-text-field:not(.kit-native-field)[readonly]:not(:disabled) {
     background: var(--color-neutral-50);
     color: var(--color-neutral-600);
     cursor: revert;
   }
-  textarea.kit-text-field[readonly]:not(:disabled) {
+  textarea.kit-text-field:not(.kit-native-field)[readonly]:not(:disabled) {
     background: var(--color-surface-raised);
     cursor: revert;
   }
-  .kit-text-field:disabled {
+  .kit-text-field:not(.kit-native-field):disabled {
     cursor: auto;
     background: var(--color-surface-raised);
     border-color: var(--color-control-border);
     color: var(--color-ink);
+  }
+  .kit-search-field[readonly]:not(:disabled) {
+    background: var(--color-surface-raised);
+    cursor: revert;
+  }
+  .kit-search-field:disabled, .kit-case-field:disabled, .kit-multi-locked, .kit-multi-locked > input {
+    background: var(--color-disabled-bg);
+    border-color: var(--color-warm-border);
+    color: var(--color-disabled-fg);
+    cursor: not-allowed;
+  }
+  .kit-multi-locked > span {
+    background: var(--color-disabled-bg);
+    color: var(--color-disabled-fg);
   }
   .dashboard-control[role="combobox"]:is(:focus-visible, [aria-expanded="true"]) {
     border-color: var(--color-primary);

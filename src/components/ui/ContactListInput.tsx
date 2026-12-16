@@ -1,5 +1,8 @@
 'use client';
 
+import { cn } from '@/lib/utils';
+import { FieldShell } from './form/LockedAdornment';
+import { NATIVE_FIELD_CLS } from './form/controlStyles';
 import Input from '@/components/ui/Input';
 import { joinContacts, MAX_CONTACTS, splitContacts } from '@/lib/contacts';
 
@@ -114,11 +117,24 @@ function ContactRow({
     variant === 'mobile' ? (
       <Input id={id} inputSize="lg" type="tel" inputMode="tel" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Contact number" disabled={disabled} aria-label="Contact number" />
     ) : (
-      <input id={id} type="tel" inputMode="tel" value={value} onChange={(e) => onChange(e.target.value)} className={inputClassName} disabled={disabled} aria-label="Contact number" />
+      <FieldShell locked={disabled}>
+        <input
+          id={id}
+          type="tel"
+          inputMode="tel"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(inputClassName, NATIVE_FIELD_CLS, !inputClassName && '[--field-padding:0px]')}
+          disabled={disabled}
+          aria-label="Contact number"
+        />
+      </FieldShell>
     );
   return (
     <div className="flex items-center gap-2">
-      <div className="min-w-0 flex-1">{input}</div>
+      <div className={cn('min-w-0 flex-1', variant === 'web' && !inputClassName && '[&>[data-locked]]:w-max')}>
+        {input}
+      </div>
       {removable && !disabled && (
         <button
           type="button"

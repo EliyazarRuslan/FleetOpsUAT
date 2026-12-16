@@ -22,7 +22,7 @@ function sourceFiles(scope: Scope, extensions: string[]) {
 // Each guard scans the whole scope; read the tree once per test file, not once per guard.
 const linesByScope = new Map<Scope, ReadonlyArray<readonly [string, readonly string[]]>>();
 
-function scopeLines(scope: Scope) {
+export function scopeLines(scope: Scope) {
   const cached = linesByScope.get(scope);
   if (cached) return cached;
   const read = sourceFiles(scope, ['.ts', '.tsx', '.css'])

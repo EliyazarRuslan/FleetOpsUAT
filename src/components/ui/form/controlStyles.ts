@@ -11,3 +11,6 @@ export const CONTROL_CLS = cn(
 );
 
 export const LOCKED_SHELL_CLS = 'cursor-default bg-muted-bg text-ink';
+
+// Share the lock inset without inheriting Input/Textarea's legacy public-route styles.
+export const NATIVE_FIELD_CLS = 'kit-text-field kit-native-field';

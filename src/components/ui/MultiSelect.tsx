@@ -1,5 +1,6 @@
 'use client';
 
+import { LOCKED_SHELL_CLS } from './form/controlStyles';
 import { DISABLED_CONTROL } from './controlStates';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -166,7 +167,7 @@ export default function MultiSelect({
         className={cn(
           'control-composite flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 py-1.5 transition-colors',
           disabled
-            ? 'cursor-not-allowed border-warm-border bg-disabled-bg text-disabled-fg'
+            ? `kit-multi-locked border-warm-border ${LOCKED_SHELL_CLS}`
             : open
               ? 'border-[var(--color-primary)]'
               : 'border-neutral-200 hover:border-[var(--color-warm-border)]',
@@ -179,7 +180,7 @@ export default function MultiSelect({
               key={v}
               className={cn(
                 'inline-flex items-center gap-1 rounded-sm border border-warm-border px-2.5 py-1 text-xs font-medium',
-                disabled ? 'bg-disabled-bg text-disabled-fg' : 'bg-[color-mix(in_srgb,var(--color-cream)_60%,var(--color-surface-raised))] text-ink',
+                disabled ? 'bg-muted-bg text-ink' : 'bg-[color-mix(in_srgb,var(--color-cream)_60%,var(--color-surface-raised))] text-ink',
               )}
             >
               {labelOf.get(v) ?? v}
@@ -198,6 +199,7 @@ export default function MultiSelect({
             </span>
           );
         })}
+        {/* polish-allow:locked-shell The filter shares a wrapping chip row with a trailing magnifier. */}
         <input
           ref={inputRef}
           id={inputId}
@@ -215,7 +217,7 @@ export default function MultiSelect({
           placeholder={value.length === 0 ? placeholder : ''}
           className={cn(
             'min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-ink placeholder:text-neutral-500',
-            DISABLED_CONTROL,
+            disabled ? 'cursor-default' : DISABLED_CONTROL,
           )}
         />
         <svg className="mr-1 size-4 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>

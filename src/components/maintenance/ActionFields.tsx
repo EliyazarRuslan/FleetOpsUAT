@@ -15,10 +15,12 @@ import { displayDate } from "./presentation";
 export function ScheduleFields({
   plan,
   today,
+  disabled,
   onRemoveBooking,
 }: {
   plan: MaintenancePlan;
   today: string;
+  disabled: boolean;
   onRemoveBooking: () => void;
 }) {
   const id = useId();
@@ -26,6 +28,7 @@ export function ScheduleFields({
   return (
     <>
       <Field
+        disabled={disabled}
         label="Appointment date"
         name="date"
         type="date"
@@ -34,6 +37,7 @@ export function ScheduleFields({
         defaultValue={plan.scheduledDate ?? ""}
       />
       <LookupCombobox
+        disabled={disabled}
         kind="workshop"
         id={`${id}-workshop`}
         label="Workshop"

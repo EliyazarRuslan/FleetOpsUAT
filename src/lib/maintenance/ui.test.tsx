@@ -177,3 +177,16 @@ describe("Maintenance capture", () => {
     expect(saved).not.toHaveBeenCalled();
   });
 });
+
+it("shows the inherited fieldset lock on pending maintenance controls", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  mount("complete");
+  const km = screen.getByLabelText("Odometer (km)");
+  fireEvent.change(km, { target: { value: "55000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record completion" }));
+  await waitFor(() => expect(km).toBeDisabled());
+  for (const field of [km, screen.getByLabelText("Completion date"), screen.getByLabelText("Completion notes")]) {
+    expect(field.parentElement).toHaveAttribute("data-locked", "true");
+    expect(field.parentElement?.querySelector("[data-locked-adornment]")).toBeTruthy();
+  }
+});

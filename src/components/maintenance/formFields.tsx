@@ -1,3 +1,4 @@
+import { FieldShell } from "@/components/ui/form/LockedAdornment";
 import { DISABLED_CONTROL } from "@/components/ui/controlStates";
 import { useId, type InputHTMLAttributes } from "react";
 import type { MaintenancePlan } from "@/lib/maintenance/types";
@@ -5,7 +6,7 @@ import { nextDueDefaults } from "./configureDefaults";
 import { displayDate, displayKm } from "./presentation";
 
 export const inputClass =
-  "interactive w-full rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-sm text-ink";
+  "interactive kit-text-field w-full rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-sm text-ink";
 export const buttonClass =
   `interactive rounded-md border border-warm-border px-4 py-2 text-sm font-medium ${DISABLED_CONTROL}`;
 export const primaryClass = `${buttonClass} bg-primary text-[var(--color-on-primary)]`;
@@ -21,7 +22,9 @@ export function Field({
     <div className="grid gap-1">
       <label className="grid gap-1 text-sm font-medium">
         <span>{label}</span>
-        <input name={name} className={inputClass} aria-describedby={hint ? hintId : undefined} {...props} />
+        <FieldShell locked={props.disabled || props.readOnly}>
+          <input name={name} className={inputClass} aria-describedby={hint ? hintId : undefined} {...props} />
+        </FieldShell>
       </label>
       {hint && (
         <p id={hintId} className="text-xs text-neutral-500">
@@ -35,9 +38,11 @@ export function Field({
 export function ConfigureFields({
   plan,
   today,
+  disabled,
 }: {
   plan: MaintenancePlan;
   today: string;
+  disabled: boolean;
 }) {
   const next = nextDueDefaults(plan);
   return (
@@ -49,6 +54,7 @@ export function ConfigureFields({
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
+          disabled={disabled}
           label="Interval (months)"
           name="intervalMonths"
           type="number"
@@ -57,6 +63,7 @@ export function ConfigureFields({
           defaultValue={plan.intervalMonths ?? ""}
         />
         <Field
+          disabled={disabled}
           label="Interval (km)"
           name="intervalKm"
           type="number"
@@ -65,6 +72,7 @@ export function ConfigureFields({
           defaultValue={plan.intervalKm ?? ""}
         />
         <Field
+          disabled={disabled}
           label="Last maintenance date"
           name="lastDate"
           type="date"
@@ -72,6 +80,7 @@ export function ConfigureFields({
           defaultValue={plan.lastDate ?? ""}
         />
         <Field
+          disabled={disabled}
           label="Last maintenance mileage (km)"
           name="lastKm"
           type="number"
@@ -80,6 +89,7 @@ export function ConfigureFields({
           defaultValue={plan.lastKm ?? ""}
         />
         <Field
+          disabled={disabled}
           label="Next due date"
           name="nextDate"
           type="date"
@@ -91,6 +101,7 @@ export function ConfigureFields({
           }
         />
         <Field
+          disabled={disabled}
           label="Next due mileage (km)"
           name="nextKm"
           type="number"
@@ -109,6 +120,7 @@ export function ConfigureFields({
           }
         />
         <Field
+          disabled={disabled}
           label="Due soon warning (days)"
           name="warningDays"
           type="number"
@@ -118,6 +130,7 @@ export function ConfigureFields({
           defaultValue={plan.warningDays}
         />
         <Field
+          disabled={disabled}
           label="Due soon warning (km)"
           name="warningKm"
           type="number"

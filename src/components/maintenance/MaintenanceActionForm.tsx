@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldShell } from "@/components/ui/form/LockedAdornment";
 import { useRef, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { MaintenancePlan } from "@/lib/maintenance/types";
@@ -128,7 +129,7 @@ export default function MaintenanceActionForm({
     <form onSubmit={submit} className="grid gap-4">
       <fieldset disabled={mutation.isPending} className="grid gap-4">
         {action === "configure" && (
-          <ConfigureFields plan={plan} today={today} />
+          <ConfigureFields plan={plan} today={today} disabled={mutation.isPending} />
         )}
         {action === "mileage" && (
           <p className="text-sm text-neutral-600">
@@ -139,6 +140,7 @@ export default function MaintenanceActionForm({
         {(action === "mileage" || action === "complete") && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
+              disabled={mutation.isPending}
               label={action === "mileage" ? "Reading date" : "Completion date"}
               name="date"
               type="date"
@@ -147,6 +149,7 @@ export default function MaintenanceActionForm({
               defaultValue={today}
             />
             <Field
+              disabled={mutation.isPending}
               label="Odometer (km)"
               name="km"
               type="number"
@@ -158,6 +161,7 @@ export default function MaintenanceActionForm({
         )}
         {action === "schedule" && (
           <ScheduleFields
+            disabled={mutation.isPending}
             plan={plan}
             today={today}
             onRemoveBooking={() => {
@@ -170,12 +174,14 @@ export default function MaintenanceActionForm({
             <OutcomeField plan={plan} />
             <label className="grid gap-1 text-sm font-medium">
               <span>Completion notes</span>
-              <textarea
-                name="notes"
-                className={inputClass}
-                rows={3}
-                maxLength={2000}
-              />
+              <FieldShell locked={mutation.isPending} multiline>
+                <textarea
+                  name="notes"
+                  className={inputClass}
+                  rows={3}
+                  maxLength={2000}
+                />
+              </FieldShell>
             </label>
             <p className="text-sm text-neutral-600">
               The next due thresholds will be calculated from this completion

@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import { useState } from 'react';
 import Select from '@/components/ui/Select';
 import StatusPicker from './StatusPicker';
@@ -65,28 +66,32 @@ export function TextInput({
   const current = value?.trim() ?? '';
 
   return (
-    <input
-      key={`${row.id}:${current}`}
-      type="text"
-      defaultValue={current}
-      aria-label={ariaLabel}
-      disabled={disabled}
-      title={disabled ? 'Your role has no edit permission for this field' : undefined}
-      onClick={(e) => e.stopPropagation()}
-      onBlur={(e) => {
-        const next = e.target.value.trim();
-        if (next !== current) onSave(row.id, field, next);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-        if (e.key === 'Escape') {
-          (e.target as HTMLInputElement).value = current;
-          (e.target as HTMLInputElement).blur();
-        }
-      }}
-      // flat-allow: input — inline edit control
-      className="h-6 w-full max-w-[13rem] rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-1 disabled:cursor-default disabled:bg-muted-bg disabled:text-ink"
-    />
+    <div className="w-full max-w-[13rem]">
+      <FieldShell locked={disabled}>
+        <input
+          key={`${row.id}:${current}`}
+          type="text"
+          defaultValue={current}
+          aria-label={ariaLabel}
+          disabled={disabled}
+          title={disabled ? 'Your role has no edit permission for this field' : undefined}
+          onClick={(e) => e.stopPropagation()}
+          onBlur={(e) => {
+            const next = e.target.value.trim();
+            if (next !== current) onSave(row.id, field, next);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            if (e.key === 'Escape') {
+              (e.target as HTMLInputElement).value = current;
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+          // flat-allow: input — inline edit control
+          className="kit-text-field h-6 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 [--field-padding:0.5rem] text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-1"
+        />
+      </FieldShell>
+    </div>
   );
 }
 

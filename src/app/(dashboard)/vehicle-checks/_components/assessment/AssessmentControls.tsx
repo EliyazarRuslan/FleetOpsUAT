@@ -127,6 +127,7 @@ function PanelBeating({ view, draft, dispatch, readOnly }: ControlsProps) {
               disabled={readOnly}
               onChange={(e) => dispatch({ type: 'panelBeating', panelId: p.panelId, on: e.target.checked })}
               className={cn(
+                // flat-allow: disabled panel-beating checkbox needs its own outline
                 'size-4 enabled:accent-[var(--color-charcoal)] disabled:cursor-not-allowed disabled:appearance-none disabled:rounded-sm disabled:border disabled:border-warm-border disabled:bg-disabled-bg',
                 readOnly && 'grid place-items-center checked:after:h-2.5 checked:after:w-1.5 checked:after:-translate-y-px checked:after:rotate-45 checked:after:border-r-2 checked:after:border-b-2 checked:after:border-disabled-fg',
               )}

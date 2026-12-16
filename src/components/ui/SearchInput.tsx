@@ -1,3 +1,5 @@
+import { LockedOverlay } from './form/LockedAdornment';
+import { LOCKED_SHELL_CLS, NATIVE_FIELD_CLS } from './form/controlStyles';
 import { DISABLED_CONTROL } from './controlStates';
 import React from 'react';
 import { cn } from '@/lib/utils';
@@ -47,6 +49,8 @@ function ClearButton({ onClear }: { onClear: () => void }) {
  */
 export default function SearchInput({ inputSize = 'sm', className, type = 'text', onClear, onKeyDown, ...rest }: SearchInputProps) {
   const hasText = rest.value != null && String(rest.value) !== '';
+  const locked = rest.disabled || rest.readOnly;
+  const showLock = locked && !(onClear && hasText);
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event);
     if (event.key === 'Escape' && onClear && hasText) {
@@ -55,7 +59,7 @@ export default function SearchInput({ inputSize = 'sm', className, type = 'text'
     }
   };
   return (
-    <span className={cn('control-composite relative block rounded-md', className)}>
+    <span data-locked={showLock || undefined} className={cn('control-composite relative block rounded-md', className)}>
       <svg
         className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-neutral-400"
         fill="none"
@@ -71,13 +75,16 @@ export default function SearchInput({ inputSize = 'sm', className, type = 'text'
         className={cn(
           'w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised text-ink',
           'placeholder:text-neutral-500 transition-all duration-200',
-          DISABLED_CONTROL,
+          'kit-search-field',
+          NATIVE_FIELD_CLS,
+          locked ? LOCKED_SHELL_CLS : DISABLED_CONTROL,
           sizeClasses[inputSize],
-          onClear && (inputSize === 'sm' ? 'pr-8' : 'pr-9'),
+          onClear && (inputSize === 'sm' ? 'pr-8 [--field-padding:2rem]' : 'pr-9 [--field-padding:2.25rem]'),
         )}
         onKeyDown={handleKeyDown}
         {...rest}
       />
+      {showLock && <LockedOverlay />}
       {onClear && hasText && <ClearButton onClear={onClear} />}
     </span>
   );
