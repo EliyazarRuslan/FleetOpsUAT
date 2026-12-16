@@ -50,6 +50,44 @@ Overview items 1, 2 and 3 are tested here: Task 3.4 (invalid stored value), Task
 
 ---
 
+### Task 3.0: Tier corrections from the stage 1 second opinion
+
+Added 16 Dec 2026 after Gemini 4 Neon reviewed the stage 1 diff (stage 1 ledger, "Task 1.5"). Stage 1 itself was confirmed unchanged on screen; these are things the tier needs before seven looks are generated from it. Each item is "confirm, then change", with a test, and the charcoal look must stay at zero changed pixels after this task.
+
+**Files:** `src/lib/theme/color.ts`, `color.test.ts`, `tokens.ts`, `pinned.ts`, `themes.generated.css` (regenerated), `src/app/globals.css`, `tests/design/token-tier.test.ts`.
+
+Colour engine (`color.ts`):
+
+- [ ] `inGamut` accepts linear channels in `[-0.0005, 1.0005]`. At low lightness that lets a negative channel larger than the colour's luminance through, and the clamp to 0 then shifts the hue (reported: `oklch(0.06, 0.15, 90)` → `#050000`, hue 29°). Test first: for `h` in steps of 30° and `c` 0.05 to 0.25, `toOklch(oklch(0.08, c, h)).h` stays within 12° of `h` whenever the result's chroma is above 0.01. Then tighten the tolerance to `[-1e-7, 1 + 1e-7]`. Keep the 0.002 chroma step unless the test needs a finer one.
+- [ ] `reach` stops after 80 steps of 0.01, short of the 94-step span of `[0.05, 0.99]`. Test first: `reach(parseHex('#0A0A0A'), [parseHex('#000000')], 19, 1)` reaches at least 19:1. Raise the cap to 95.
+- [ ] `reach` moves a colour that is already at or past the clamp in its direction inward (`#FFFFFF` with direction 1 becomes `#FBFBFB`). Test first: `reach(white, [white], 21, 1)` returns white unchanged; same for black with direction -1. Skip stepping in that case.
+- [ ] `boundedColor` has no loop guard. Cap it at 20 corrections and throw `Error('Lightness clamp not reachable')` past that.
+- [ ] `reach` returns a colour that still fails the ratio without saying so. Task 3.1's contrast matrix is what catches that; say so in a doc comment on `reach`.
+
+Tokens missed in stage 1 (they have dark overrides in `dark.css`, so Task 3.4 would lose them when the token block goes):
+
+- [ ] Add `--ds-status-muted-bg`, `--ds-status-muted-text` (from `--status-muted-bg/-fg` in the second `:root` block of `globals.css`) and `--ds-overlay-ring` (from `--color-overlay-ring`), pinned to today's light values; alias the three FleetOps names to them; `CHARCOAL_DARK` in Task 3.1 pins today's dark values.
+
+Mappings to split (one FleetOps name must not follow a `--ds` token whose meaning differs in a light-chrome look):
+
+- [ ] `--color-primary-on-dark` leaves `--ds-chrome-mark` for a new `--ds-accent-on-dark` (accent readable on fixed charcoal). Consumers paint on fixed dark surfaces: `TvMode.tsx`, `AccessGuard.tsx`, `SystemSection.tsx`, `guide*.css`. `--color-sidebar-active` keeps `--ds-chrome-mark`.
+- [ ] `--guide-hero-fg` and `--guide-hero-muted` (`globals.css`, guide block) point at `--color-sidebar-fg/-muted`, which follow the chrome; the guide hero is fixed charcoal. Point them at fixed literals equal to today's values. `/guide` stays out of the looks.
+- [ ] `--color-gb-gold` leaves `--ds-accent`: its consumer is the `warning` Button, where it is semantic amber, not the brand accent. Make it a literal again (`#F5A623`) and keep `color-contrast.test.ts`'s warning-button checks as they are. Check `--color-gb-gold-deep` and `--color-gb-gold-soft` the same way and say in the report what each is used for before moving it.
+- [ ] `--color-neutral-300` and `--color-neutral-400` do not flip in FleetOps dark mode (`dark.css` leaves them; `--color-control-border` builds on 300), while the CRM resolver flips `--ds-slate-300` and darkens `--ds-slate-400` for text. Task 3.1 must give `--ds-slate-300/-400` FleetOps's behaviour (same value in both modes for the charcoal look; for generated looks a border-grade, non-text ramp) and say so in the forced-changes document.
+- [ ] `--ds-command-active-text` is pinned to `var(--color-primary-accessible-hover)`, a stage 1 shim so palettes kept driving it. In Task 3.4, when the palettes go, pin it to `var(--ds-accent-strong)` and keep it out of `parseHex` paths (the contrast matrix resolves `var()` first).
+
+`.light-surface` (changes Task 3.4):
+
+- [ ] A `.light-surface { --ds-*: … }` block alone does not work: the `--color-*` aliases are declared on `:root`, so `var(--ds-*)` is substituted there and descendants inherit the resolved dark values. The generated `.light-surface` block must also re-declare every `--color-*`/`--status-*` alias it needs (`--color-ink: var(--ds-text-primary);` and so on), or the alias block must be emitted for both `:root` and `.light-surface`. Test: resolve `--color-ink` under `.light-surface` in dark mode to the light value. Consumers: `SignaturesSection.tsx`, `VehicleDiagram.tsx`, `SignatureCanvas.tsx`.
+
+Left as they are, on purpose: `--ds-band-*` and `--ds-subgrid-head-*` duplicate surface/text/border values in the charcoal look; they stay separate tokens because Task 3.7 gives other looks a tinted band. The many-to-one `--ds-bg-page` and `--ds-border` mappings are fine.
+
+Tests to add here: an exhaustive alias check against a stay-literal allowlist (replaces the five spot checks in `token-tier.test.ts`); the undefined-token scan also matches `var( --ds-x)` with whitespace.
+
+- [ ] Commit — `refactor(theme): harden the colour engine and split shared tier tokens`
+
+---
+
 ### Task 3.1: Recipes, resolver and the contrast matrix
 
 **Files:**
