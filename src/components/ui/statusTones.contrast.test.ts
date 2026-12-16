@@ -8,7 +8,9 @@ import { COUNT_TONE } from './tabs/tabStyles';
 // WCAG AA for normal-size text: badges and counts are 12px.
 const AA = 4.5;
 
-const tokens = parseCssTokens(readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8'));
+// globals.css tokens are aliases of the generated --ds-* tier, so both files are read.
+const readCss = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
+const tokens = parseCssTokens(`${readCss('src/app/theme/themes.generated.css')}\n${readCss('src/app/globals.css')}`);
 
 /** The CSS token a `bg-…` / `text-…` utility paints with, from an arbitrary var() or a theme colour. */
 function tokenFor(classes: string, prefix: 'bg' | 'text'): string {

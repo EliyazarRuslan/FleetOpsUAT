@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/lib/theme/palettes';
 import { CAT_PALETTE } from '../../src/components/charts/chart-tokens';
+import { resolveToken } from './resolve-token';
 
 const css = readFileSync('src/app/globals.css', 'utf8');
 function token(name: string): string {
-  const value = css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1];
-  if (!value) throw new Error(`Missing color token ${name}`);
-  const alias = value.match(/^var\((--[\w-]+)\)$/);
-  return alias ? token(alias[1]) : value;
+  return resolveToken(name);
 }
 function luminance(hex: string): number {
   const rgb = hex.replace('#', '').match(/.{2}/g)!.map((v) => {

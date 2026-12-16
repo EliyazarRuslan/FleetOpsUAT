@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme/themes.generated.css";
 @import "./palettes.css";
 /* After palettes.css: equal specificity, so the dark canvas/border wins. */
 @import "./dark.css";
@@ -20,76 +21,76 @@
      ===================================================================== */
 
   /* Gold — primary action + value signal */
-  --color-primary: #F5A623;            /* Gold */
-  --color-primary-light: #F6B243;      /* gradient top */
-  --color-primary-dark: #D48E1A;       /* hover / active */
-  --color-primary-50: #FAF7F4;         /* Gold light — pill/badge bg */
-  --color-primary-100: #FDEBC2;        /* subtle gold fill */
-  --color-pastel-action-bg: #FDF0D5;     /* pastel apricot — soft call-to-action fill (Assign) */
-  --color-pastel-action-hover-bg: #FBE3B3;
-  --color-pastel-action-border: #F0D193;
-  --color-primary-hover: #D48E1A;
-  --color-primary-accessible: #684300; /* >= 7:1 text/icon on light surfaces */
-  --color-primary-accessible-hover: #553600;
-  --color-on-primary: #1C1C1E;         /* label on accent fills (gold → charcoal) */
-  --color-primary-on-dark: #F5A623;    /* accent used as text on charcoal */
+  --color-primary: var(--ds-accent);            /* Gold */
+  --color-primary-light: var(--ds-accent-grad-1);      /* gradient top */
+  --color-primary-dark: var(--ds-accent-hover);       /* hover / active */
+  --color-primary-50: var(--ds-accent-wash);         /* Gold light — pill/badge bg */
+  --color-primary-100: var(--ds-accent-subtle);        /* subtle gold fill */
+  --color-pastel-action-bg: var(--ds-accent-pastel);     /* pastel apricot — soft call-to-action fill (Assign) */
+  --color-pastel-action-hover-bg: var(--ds-accent-pastel-hover);
+  --color-pastel-action-border: var(--ds-accent-pastel-line);
+  --color-primary-hover: var(--ds-accent-hover);
+  --color-primary-accessible: var(--ds-accent-text); /* >= 7:1 text/icon on light surfaces */
+  --color-primary-accessible-hover: var(--ds-accent-strong);
+  --color-on-primary: var(--ds-on-accent);         /* label on accent fills (gold → charcoal) */
+  --color-primary-on-dark: var(--ds-chrome-mark);    /* accent used as text on charcoal */
 
   /* Neutrals — charcoal / cream / warm borders */
   --color-charcoal: #1C1C1E;          /* dark SURFACES: sidebar, bg-charcoal tiles, dark bands */
-  --color-ink: #1C1C1E;               /* TEXT: headings/body (text-ink) — flips light in dark mode */
+  --color-ink: var(--ds-text-primary);               /* TEXT: headings/body (text-ink) — flips light in dark mode */
   /* Inverse CONTROLS: selected chips/tabs/toggles, solid charcoal buttons, own
      chat messages. Equal to charcoal/white in light; flips to light-on-dark in
      dark so a selected control never vanishes into a dark card. */
-  --color-inverse: #1C1C1E;
-  --color-inverse-hover: #334155;
-  --color-on-inverse: #FFFFFF;
+  --color-inverse: var(--ds-surface-inverse);
+  --color-inverse-hover: var(--ds-surface-inverse-hover);
+  --color-on-inverse: var(--ds-text-inverse);
   --color-charcoal-light: #2A2A2C;
   --color-charcoal-dark: #0F0F10;
-  --color-cream: #F5F0EB;              /* page background */
-  --color-surface: #F5F0EB;            /* alias: page bg (cream) */
-  --color-surface-raised: #FFFFFF;
-  --color-surface-overlay: #FFFFFF;    /* menus, popovers, dialogs — lifts above cards in dark */
+  --color-cream: var(--ds-bg-page);              /* page background */
+  --color-surface: var(--ds-bg-page);            /* alias: page bg (cream) */
+  --color-surface-raised: var(--ds-surface);
+  --color-surface-overlay: var(--ds-surface-overlay);    /* menus, popovers, dialogs — lifts above cards in dark */
   --color-overlay-ring: rgba(0, 0, 0, 0.04); /* hairline edge on overlay surfaces */
-  --color-warm-border: #E8E0D8;
-  --color-muted-bg: #FCFAF7;           /* card hover, alt row */
+  --color-warm-border: var(--ds-border);
+  --color-muted-bg: var(--ds-surface-subtle);           /* card hover, alt row */
 
   /* Neutral ramp — slate-leaning per DESIGN.md */
-  --color-neutral-50:  #FCFAF7;        /* muted bg alias */
+  --color-neutral-50:  var(--ds-surface-subtle);        /* muted bg alias */
   --color-white: #FFFFFF;
   --color-rank-silver: #C7C9CC;        /* podium 2nd */
   --color-rank-bronze: #C08552;        /* podium 3rd */
-  --color-neutral-100: #F5F0EB;        /* cream alias */
-  --color-neutral-200: #E8E0D8;        /* warm border alias */
-  --color-neutral-300: #CBD5E1;        /* slate-300 */
-  --color-neutral-400: #94A3B8;        /* slate-400 */
-  --color-neutral-500: #404E63;        /* enhanced-contrast slate — captions */
-  --color-neutral-600: #39465A;        /* enhanced-contrast slate — body */
-  --color-neutral-700: #334155;        /* slate-700 */
+  --color-neutral-100: var(--ds-bg-page);        /* cream alias */
+  --color-neutral-200: var(--ds-border);        /* warm border alias */
+  --color-neutral-300: var(--ds-slate-300);        /* slate-300 */
+  --color-neutral-400: var(--ds-slate-400);        /* slate-400 */
+  --color-neutral-500: var(--ds-text-tertiary);        /* enhanced-contrast slate — captions */
+  --color-neutral-600: var(--ds-text-secondary);        /* enhanced-contrast slate — body */
+  --color-neutral-700: var(--ds-slate-700);        /* slate-700 */
   --color-neutral-800: #1C1C1E;        /* charcoal alias */
   --color-neutral-900: #0F0F10;
 
   /* Semantic tones */
-  --color-success: #15803D;            /* emerald-700 */
-  --color-warning: #92400E;            /* amber-800 */
-  --color-danger: #DC2626;             /* red-600 */
+  --color-success: var(--ds-tone-success);            /* emerald-700 */
+  --color-warning: var(--ds-tone-warning);            /* amber-800 */
+  --color-danger: var(--ds-tone-danger);             /* red-600 */
 
   /* Secondary ("command") button ramp — warm neutrals between cream and gold.
      Single source for Button.tsx command/ghost variants; do not hand-hex. */
-  --color-command-bg: #FDFBF8;         /* rest fill */
-  --color-command-fg: #4B4540;         /* rest text */
-  --color-command-hover-bg: #FDF3E1;   /* gold wash hover */
-  --color-command-active-bg: #F9E8C8;  /* pressed fill */
-  --color-command-active-fg: var(--color-primary-accessible-hover);  /* pressed text */
-  --color-primary-lighter: #F7BC5B;    /* primary gradient hover top */
+  --color-command-bg: var(--ds-command-bg);         /* rest fill */
+  --color-command-fg: var(--ds-command-text);         /* rest text */
+  --color-command-hover-bg: var(--ds-command-hover);   /* gold wash hover */
+  --color-command-active-bg: var(--ds-command-active);  /* pressed fill */
+  --color-command-active-fg: var(--ds-command-active-text);  /* pressed text */
+  --color-primary-lighter: var(--ds-accent-grad-2);    /* primary gradient hover top */
 
   /* Sidebar — charcoal */
-  --color-sidebar: #1C1C1E;
-  --color-sidebar-bg: #1C1C1E;
-  --color-sidebar-hover: #2A2A2C;
-  --color-sidebar-active: #F5A623;
-  --color-sidebar-fg: #FFFFFF;         /* text on the charcoal sidebar (never flips) */
-  --color-sidebar-muted: #CBD5E1;      /* nav/meta text on the sidebar */
-  --color-sidebar-border: #404E63;     /* nav search outline on the sidebar */
+  --color-sidebar: var(--ds-chrome-bg);
+  --color-sidebar-bg: var(--ds-chrome-bg);
+  --color-sidebar-hover: var(--ds-chrome-hover);
+  --color-sidebar-active: var(--ds-chrome-mark);
+  --color-sidebar-fg: var(--ds-chrome-text);         /* text on the charcoal sidebar (never flips) */
+  --color-sidebar-muted: var(--ds-chrome-text-secondary);      /* nav/meta text on the sidebar */
+  --color-sidebar-border: var(--ds-chrome-border);     /* nav search outline on the sidebar */
 
   /* Initials avatar — one neutral identity colour for every person (slate-700
      on white text, 10.4:1). Never hash names to colours or use gold here.
@@ -107,9 +108,9 @@
      rounded-xs (2px) is for thin progress / meter bars. rounded-full stays only
      on genuinely circular things — avatars, dots, switches, radios, round icon
      buttons — never on text pills. */
-  --radius-control: 0.375rem;   /* 6px */
+  --radius-control: var(--ds-radius-control);   /* 6px */
   --radius-badge: 0.25rem;      /* 4px */
-  --radius-container: 0.5rem;   /* 8px */
+  --radius-container: var(--ds-radius-card);   /* 8px */
   --radius-xs: 0.125rem;        /* 2px — progress / meter bars */
   --radius-sm: var(--radius-badge);
   --radius-md: var(--radius-control);
@@ -151,34 +152,34 @@
 
   /* GBCR aliases — legacy `gb-*` names retained so existing class refs
      don't break while components migrate to canonical tokens above. */
-  --color-gb-gold: #F5A623;
-  --color-gb-gold-deep: #D48E1A;
-  --color-gb-gold-soft: #FAF7F4;
-  --color-gb-ink: #1C1C1E;
-  --color-gb-ink-heading: #1C1C1E;
-  --color-gb-ink-soft: #404E63;
-  --color-gb-surface: #F5F0EB;
-  --color-gb-divider: #E8E0D8;
-  --color-gb-border-mid: #E8E0D8;
-  --color-gb-alert: #DC2626;
-  --color-gb-alert-soft: #FEE2E2;
-  --color-gb-ok: #15803D;
-  --color-gb-ok-soft: #D1FAE5;
-  --color-gb-canvas: #FFFFFF;
+  --color-gb-gold: var(--ds-accent);
+  --color-gb-gold-deep: var(--ds-accent-hover);
+  --color-gb-gold-soft: var(--ds-accent-wash);
+  --color-gb-ink: var(--ds-text-primary);
+  --color-gb-ink-heading: var(--ds-text-primary);
+  --color-gb-ink-soft: var(--ds-text-tertiary);
+  --color-gb-surface: var(--ds-bg-page);
+  --color-gb-divider: var(--ds-border);
+  --color-gb-border-mid: var(--ds-border);
+  --color-gb-alert: var(--ds-tone-danger);
+  --color-gb-alert-soft: var(--ds-status-danger-bg);
+  --color-gb-ok: var(--ds-tone-success);
+  --color-gb-ok-soft: var(--ds-status-success-bg);
+  --color-gb-canvas: var(--ds-surface);
   --color-gb-dark: #1C1C1E;
   --color-gb-dark-2: #2A2A2C;
   --color-gb-dark-3: #34343A;
 
   /* GBCR table header band — list pages (full-width). Flat gold, v2. */
-  --gbcr-table-header-bg: #FBF1DE;
-  --gbcr-table-header-text: #1C1C1E;
-  --gbcr-table-header-border: #EAD7B0;
+  --gbcr-table-header-bg: var(--ds-table-head-bg);
+  --gbcr-table-header-text: var(--ds-table-head-text);
+  --gbcr-table-header-border: var(--ds-table-head-border);
 
   /* GBCR nested sub-grid header — neutral, not gold */
-  --gbcr-subgrid-thead-bg: #FCFAF7;
-  --gbcr-subgrid-thead-text: #404E63;
-  --gbcr-subgrid-thead-border: #E8E0D8;
-  --gbcr-subgrid-thead-hover: #F5F0EB;
+  --gbcr-subgrid-thead-bg: var(--ds-subgrid-head-bg);
+  --gbcr-subgrid-thead-text: var(--ds-subgrid-head-text);
+  --gbcr-subgrid-thead-border: var(--ds-subgrid-head-border);
+  --gbcr-subgrid-thead-hover: var(--ds-subgrid-head-hover);
 }
 
 :root {
@@ -194,12 +195,12 @@
 
   /* Categorical chart series (CAT_PALETTE in chart-tokens.ts). dark.css
      brightens the slots that fall under 3:1 on dark cards. */
-  --chart-cat-1: #B45309;
-  --chart-cat-2: #1D4ED8;
-  --chart-cat-3: #047857;
-  --chart-cat-4: #7C3AED;
-  --chart-cat-5: #0891B2;
-  --chart-cat-6: #BE185D;
+  --chart-cat-1: var(--ds-chart-1);
+  --chart-cat-2: var(--ds-chart-2);
+  --chart-cat-3: var(--ds-chart-3);
+  --chart-cat-4: var(--ds-chart-4);
+  --chart-cat-5: var(--ds-chart-5);
+  --chart-cat-6: var(--ds-chart-6);
 
   /* Assistant bubble geometry (ChatBubble). Clearance = size + offset + 1.5rem
      of air, at every width: the bubble floats over content on desktop too, so
@@ -210,52 +211,52 @@
   --floating-bubble-clearance: calc(var(--floating-bubble-size) + var(--floating-bubble-offset) + 1.5rem);
 
   /* GBCR status tones — per DESIGN.md §9 */
-  --status-success-bg: #D1FAE5; /* emerald-100 */
-  --status-success-fg: #047857; /* emerald-700 */
-  --status-warning-bg: #FEF3C7; /* amber-100 */
-  --status-warning-fg: #92400E; /* amber-800 */
+  --status-success-bg: var(--ds-status-success-bg); /* emerald-100 */
+  --status-success-fg: var(--ds-status-success-text); /* emerald-700 */
+  --status-warning-bg: var(--ds-status-warning-bg); /* amber-100 */
+  --status-warning-fg: var(--ds-status-warning-text); /* amber-800 */
   /* Caution — orange, the step between warning (amber) and danger (red). */
-  --status-caution-bg: #FFEDD5; /* orange-100 */
-  --status-caution-fg: #9A3412; /* orange-800 */
-  --status-caution-border: #FED7AA; /* orange-200 */
-  --status-danger-bg: #FEE2E2;  /* red-100 */
-  --status-danger-fg: #B91C1C;  /* red-700 */
-  --status-info-bg: #DBEAFE;    /* blue-100 */
-  --status-info-fg: #1D4ED8;    /* blue-700 */
+  --status-caution-bg: var(--ds-status-caution-bg); /* orange-100 */
+  --status-caution-fg: var(--ds-status-caution-text); /* orange-800 */
+  --status-caution-border: var(--ds-status-caution-border); /* orange-200 */
+  --status-danger-bg: var(--ds-status-danger-bg);  /* red-100 */
+  --status-danger-fg: var(--ds-status-danger-text);  /* red-700 */
+  --status-info-bg: var(--ds-status-info-bg);    /* blue-100 */
+  --status-info-fg: var(--ds-status-info-text);    /* blue-700 */
   /* Status solids — fills that carry white text (map markers, check tiles).
      Never redefined in dark.css, unlike the -fg tints that flip light. */
   --status-success-solid: #047857;
   --status-info-solid: #1D4ED8;
   /* Status borders — pastel outlines for alert panels and bordered chips. */
-  --status-success-border: #A7F3D0; /* emerald-200 */
-  --status-warning-border: #FDE68A; /* amber-200 */
-  --status-danger-border: #FECACA;  /* red-200 */
-  --status-info-border: #BFDBFE;    /* blue-200 */
-  --status-neutral-bg: #F5F0EB; /* cream */
-  --status-neutral-fg: #404E63; /* enhanced-contrast neutral text */
+  --status-success-border: var(--ds-status-success-border); /* emerald-200 */
+  --status-warning-border: var(--ds-status-warning-border); /* amber-200 */
+  --status-danger-border: var(--ds-status-danger-border);  /* red-200 */
+  --status-info-border: var(--ds-status-info-border);    /* blue-200 */
+  --status-neutral-bg: var(--ds-status-neutral-bg); /* cream */
+  --status-neutral-fg: var(--ds-status-neutral-text); /* enhanced-contrast neutral text */
   /* Accent tones for legacy StatCard color props — not statuses, kept tokenized
      so no component hand-rolls violet/indigo washes. */
-  --status-violet-bg: #EDE9FE;  /* violet-100 */
-  --status-violet-fg: #6D28D9;  /* violet-700 */
-  --status-indigo-bg: #E0E7FF;  /* indigo-100 */
-  --status-indigo-fg: #4338CA;  /* indigo-700 */
-  --status-teal-bg: #CCFBF1;    /* teal-100 */
-  --status-teal-fg: #0F766E;    /* teal-700 */
+  --status-violet-bg: var(--ds-status-violet-bg);  /* violet-100 */
+  --status-violet-fg: var(--ds-status-violet-text);  /* violet-700 */
+  --status-indigo-bg: var(--ds-status-indigo-bg);  /* indigo-100 */
+  --status-indigo-fg: var(--ds-status-indigo-text);  /* indigo-700 */
+  --status-teal-bg: var(--ds-status-teal-bg);    /* teal-100 */
+  --status-teal-fg: var(--ds-status-teal-text);    /* teal-700 */
 
   /* Elevation — exactly three shadow levels. Use these instead of bespoke
      shadow-[...] values: card = resting surface, raised = hover/popover,
      overlay = modals/drawers. */
-  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05); /* v2 soft card shadow */
-  --shadow-raised: 0 4px 20px rgba(0,0,0,0.05);
-  --shadow-overlay: 0 20px 50px rgba(28,28,30,0.22);
+  --shadow-card: var(--ds-shadow-card); /* v2 soft card shadow */
+  --shadow-raised: var(--ds-shadow-raised);
+  --shadow-overlay: var(--ds-shadow-overlay);
 
   /* "Band" surfaces — page banners, slot-row headers, modal headers that
      contrast with the surrounding canvas. Light mode: clean white card so
      the page stays airy. Dark mode: deepest charcoal so they read as their
      own panel. */
-  --color-band-bg: #FFFFFF;
-  --color-band-fg: #1C1C1E;
-  --color-band-fg-muted: #404E63;
+  --color-band-bg: var(--ds-band-bg);
+  --color-band-fg: var(--ds-band-text);
+  --color-band-fg-muted: var(--ds-band-text-muted);
 }
 
 

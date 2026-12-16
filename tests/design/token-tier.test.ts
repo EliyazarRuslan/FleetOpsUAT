@@ -30,3 +30,29 @@ describe('generated theme CSS', () => {
     expect(CHARCOAL_LIGHT['--ds-shadow-card']).toBe('0 1px 2px rgba(16, 24, 40, 0.05)');
   });
 });
+
+import fixture from './fixtures/tokens-925428aa.json';
+import { resolveToken } from './resolve-token';
+
+describe('alias layer', () => {
+  it('every token that existed at 925428aa resolves to the value it had', () => {
+    for (const [name, value] of Object.entries(fixture as Record<string, string>)) {
+      if (value.includes('var(')) continue; // an alias then, still an alias now; its target is checked on its own row
+      expect(resolveToken(name), name).toBe(value);
+    }
+  });
+  it('colour tokens are aliases, not literals', () => {
+    const css = readFileSync('src/app/globals.css', 'utf8');
+    expect(css).toMatch(/--color-primary:\s*var\(--ds-accent\);/);
+    expect(css).toMatch(/--color-cream:\s*var\(--ds-bg-page\);/);
+    expect(css).toMatch(/--status-danger-fg:\s*var\(--ds-status-danger-text\);/);
+    expect(css).toMatch(/--shadow-card:\s*var\(--ds-shadow-card\);/);
+    expect(css).toMatch(/--radius-control:\s*var\(--ds-radius-control\);/);
+  });
+  it('imports the generated tokens first, before palettes and dark mode', () => {
+    const css = readFileSync('src/app/globals.css', 'utf8');
+    const at = (needle: string) => css.indexOf(needle);
+    expect(at('@import "./theme/themes.generated.css"')).toBeGreaterThan(at('@import "tailwindcss"'));
+    expect(at('@import "./theme/themes.generated.css"')).toBeLessThan(at('@import "./palettes.css"'));
+  });
+});
