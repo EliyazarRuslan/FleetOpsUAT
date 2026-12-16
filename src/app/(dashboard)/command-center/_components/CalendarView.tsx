@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtCalendarDay } from '@/lib/format/date';
 import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { cn } from '@/lib/utils';
 import { useRef, useState } from 'react';
@@ -7,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { addDaysIso, fmtIsoDayLabel, monthSg, todaySg } from '@/lib/sgTime';
+import { addDaysIso, monthSg, todaySg } from '@/lib/sgTime';
 import { TIMED_SLOT_META } from '../_lib/constants';
 import {
   addMonths,
@@ -140,7 +141,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
             <dt className="">Busiest</dt>
             <dd className="font-semibold text-ink text-tabular">
               {summary.busiestDate
-                ? `${fmtIsoDayLabel(summary.busiestDate, { day: 'numeric', month: 'short' })} · ${summary.busiestTotal}`
+                ? `${fmtCalendarDay(summary.busiestDate, 'short')} · ${summary.busiestTotal}`
                 : '—'}
             </dd>
           </div>
@@ -167,7 +168,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
               type="button"
               onClick={() => refetch()}
               disabled={isFetching}
-              className={cn('font-semibold underline underline-offset-2 enabled:hover:opacity-80', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+              className={cn('dashboard-touch font-semibold underline underline-offset-2 enabled:hover:opacity-80', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               {isFetching ? 'Retrying…' : 'Retry'}
             </button>

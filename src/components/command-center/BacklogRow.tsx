@@ -30,7 +30,7 @@ function PlateButton({ job, isExpanded, expandable, onClick }: { job: BacklogJob
   if (expandable) {
     return <RowExpandButton expanded={isExpanded} onToggle={onClick} label={label}>{plate}</RowExpandButton>;
   }
-  return <button type="button" onClick={onClick} aria-label={label} className={PLATE_BUTTON}>{plate}</button>;
+  return <button type="button" onClick={onClick} aria-label={label} className={`dashboard-touch ${PLATE_BUTTON}`}>{plate}</button>;
 }
 
 /**

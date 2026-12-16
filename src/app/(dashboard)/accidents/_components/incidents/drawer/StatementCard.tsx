@@ -1,10 +1,10 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useState } from 'react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import StatusBadge from '@/components/ui/StatusBadge';
 import type { StaffStatementDto } from '@/lib/accidents/web/types';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { incidentApi } from '../../../_lib/incidentApi';
 import EmailStatementDialog from './EmailStatementDialog';
 import RevealNricDialog from './RevealNricDialog';
@@ -29,8 +29,8 @@ function CardHeader({ statement }: { statement: StaffStatementDto }) {
     <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
       <span className="text-sm text-neutral-600">Started {statement.startedBy === 'MOBILE' ? 'on mobile' : 'in the office'}</span>
-      {statement.signedAt && <span className="text-sm tabular-nums text-neutral-600">Signed {fmtSgDateTime(statement.signedAt)}</span>}
-      <span className="ml-auto text-xs tabular-nums text-neutral-500">Updated {fmtSgDateTime(statement.updatedAt)}</span>
+      {statement.signedAt && <span className="text-sm tabular-nums text-neutral-600">Signed {fmtDateTime(statement.signedAt)}</span>}
+      <span className="ml-auto text-xs tabular-nums text-neutral-500">Updated {fmtDateTime(statement.updatedAt)}</span>
     </header>
   );
 }
@@ -43,7 +43,7 @@ function Signatures({ signatures }: { signatures: StaffStatementDto['signatures'
         <li key={`${s.role}-${s.signedAt}`} className="flex flex-wrap gap-x-2">
           <span className="text-neutral-500">{signatureRole(s.role)}</span>
           <span className="text-ink">{s.name ?? '—'}</span>
-          <span className="tabular-nums text-neutral-500">{fmtSgDateTime(s.signedAt)}</span>
+          <span className="tabular-nums text-neutral-500">{fmtDateTime(s.signedAt)}</span>
         </li>
       ))}
     </ul>

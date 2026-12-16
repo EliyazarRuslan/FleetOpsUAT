@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FOCUS_RING_INSET } from '../controlStates';
 import { cn } from '@/lib/utils';
@@ -114,7 +115,7 @@ export function TableGroupRow({ colSpan, label, count, children }: { colSpan: nu
       >
         <span className="inline-flex items-center gap-2">
           {label}
-          {count != null && <span className="font-normal tabular-nums text-neutral-500">{count.toLocaleString('en-SG')}</span>}
+          {count != null && <span className="font-normal tabular-nums text-neutral-500">{fmtNumber(count)}</span>}
           {children}
         </span>
       </th>

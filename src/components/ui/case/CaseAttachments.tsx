@@ -38,7 +38,7 @@ const TILE = 'relative block aspect-[4/3] w-full overflow-hidden rounded-md bord
 
 function PdfTile({ url, n }: { url: string; n: number }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className={`${TILE} ${FOCUS_RING} not-focus-visible:hover:ring-2 not-focus-visible:hover:ring-[var(--color-primary)]`} aria-label={`Open document ${n} in a new tab`}>
+    <a href={url} target="_blank" rel="noreferrer" className={`dashboard-touch touch-link ${TILE} ${FOCUS_RING} not-focus-visible:hover:ring-2 not-focus-visible:hover:ring-[var(--color-primary)]`} aria-label={`Open document ${n} in a new tab`}>
       <span className="flex size-full flex-col items-center justify-center gap-1 text-neutral-500">
         <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5A3.375 3.375 0 0010.125 2.25H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
@@ -56,7 +56,7 @@ function MediaTile({ url, n, total, label, onOpen }: { url: string; n: number; t
   const [state, setState] = useState<ThumbState>('loading');
   const ready = () => setState('ready');
   return (
-    <button type="button" onClick={onOpen} aria-label={`Enlarge photo ${n} of ${total}`} className={`${TILE} ${FOCUS_RING} not-focus-visible:hover:ring-2 not-focus-visible:hover:ring-[var(--color-primary)]`}>
+    <button type="button" onClick={onOpen} aria-label={`Enlarge photo ${n} of ${total}`} className={`dashboard-touch ${TILE} ${FOCUS_RING} not-focus-visible:hover:ring-2 not-focus-visible:hover:ring-[var(--color-primary)]`}>
       {state === 'loading' && <Skeleton className="absolute inset-0 rounded-none" />}
       {state === 'failed' && <span className="absolute inset-0 flex items-center justify-center p-1 text-center text-xs text-neutral-500">Preview unavailable</span>}
       <span
@@ -105,7 +105,7 @@ function Tile({ tile, n, total, label, onOpen, onRemove, removingUrl }: { tile: 
   const { mediaIndex } = tile;
   const removing = removingUrl === tile.url;
   return (
-    <li className={`relative min-w-0 ${removing ? '[&>a>span]:opacity-50 [&>button:enabled>span]:opacity-50' : ''}`}>
+    <li className="relative min-w-0" aria-busy={removing}>
       {onRemove && <RemoveButton url={tile.url} n={n} removing={removing} onRemove={onRemove} />}
       {mediaIndex === null ? (
         <PdfTile url={tile.url} n={n} />

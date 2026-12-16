@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -208,7 +209,7 @@ export default function InspectionsPage() {
     {
       key: 'mileage_reading',
       header: 'Mileage',
-      cell: (row) => <span className="text-sm font-medium">{row.mileage_reading != null ? row.mileage_reading.toLocaleString() : '-'}</span>,
+      cell: (row) => <span className="text-sm font-medium">{row.mileage_reading != null ? fmtNumber(row.mileage_reading) : '-'}</span>,
     },
     {
       key: 'damage_count',

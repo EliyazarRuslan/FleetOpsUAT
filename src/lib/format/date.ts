@@ -18,7 +18,6 @@
  * breaks the three-letter column rhythm.
  */
 
-// polish-allow:date Shared dashboard date and time formatting lives here.
 const SG_TIME_ZONE = 'Asia/Singapore';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -164,6 +163,26 @@ export function fmtDateTime(value: DateInput, fallback?: string): string {
   if (!p) return unparsed(value, fallback);
   const time = timeLabel(p);
   return time ? `${dateLabel(p)}, ${time}` : dateLabel(p);
+}
+
+/** Calendar cells and their unabridged accessible labels share the same day. */
+export function fmtCalendarDay(value: DateInput, style: 'short' | 'long' | 'weekday' | 'heading'): string {
+  const p = displayParts(value);
+  if (typeof p === 'string') return p;
+  if (!p) return unparsed(value, '—');
+  const day = `${p.day} ${MONTHS_LONG[p.month - 1]}`;
+  if (style === 'long') return `${day} ${p.year}`;
+  if (style === 'short') return `${p.day} ${MONTHS_SHORT[p.month - 1]}`;
+  const weekday = WEEKDAYS[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()];
+  return style === 'weekday' ? weekday.slice(0, 3) : `${weekday}, ${day}`;
+}
+
+/** Sync logs keep seconds so successive runs are distinguishable. */
+export function fmtDateTimeWithSeconds(value: DateInput): string {
+  const p = displayParts(value);
+  if (typeof p === 'string') return p;
+  if (!p) return unparsed(value, '—');
+  return p.second == null ? dateLabel(p) : `${dateLabel(p)}, ${timeLabel(p)}:${pad2(p.second)}`;
 }
 
 /** "16:29". */

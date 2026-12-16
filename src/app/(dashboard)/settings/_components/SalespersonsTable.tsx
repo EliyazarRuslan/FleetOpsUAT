@@ -38,8 +38,7 @@ function SalespersonsTable({ rows, onEdit, updateMutation }: SalespersonsTablePr
           <tbody className="divide-y divide-neutral-100">
             {rows.map((row) => (
               <tr key={row.id} className="hover:bg-neutral-50/50">
-                {/* polish-allow:uppercase Show names in their stored case. */}
-                <td className="px-4 py-2.5 font-semibold text-ink uppercase">{row.name}</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">{row.name}</td>
                 <td className="px-4 py-2.5">
                   <StatusBadge tone={row.active ? 'success' : 'neutral'} size="sm">
                     {row.active ? 'Active' : 'Inactive'}

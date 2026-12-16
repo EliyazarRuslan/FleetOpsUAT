@@ -30,7 +30,7 @@ export default function CceLeaderboard({ rows }: { rows: CceRow[] }) {
               <td className="px-2 py-2 text-right text-xs tabular-nums">
                 {row.today > 0
                   ? <span className="rounded-sm bg-[color-mix(in_srgb,var(--color-primary)_28%,transparent)] px-1.5 py-0.5 font-semibold text-ink">{int(row.today)}</span>
-                  : <span className="text-neutral-300">—</span>}
+                  : <span className="text-neutral-500">—</span>}
               </td>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-600">{dec1(row.avgPerActiveDay)}</td>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-600">{int(row.dispatched)}</td>

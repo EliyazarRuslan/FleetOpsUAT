@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useEarlyJobs } from '../../_lib/earlyJobs';
 import EarlyJobRow from './EarlyJobRow';
 import EarlyJobReasonDialog from './EarlyJobReasonDialog';
@@ -18,7 +19,7 @@ export default function EarlyJobClaimNote({ jobId, canDecide }: { jobId: string;
     // flat-allow: shared with the completed-case drawer, where it stays a framed amber note; .flat-early-note makes it an amber band on flat pages
     <div className="flat-early-note mt-3 overflow-hidden rounded-lg border border-[color-mix(in_srgb,var(--status-warning-fg)_25%,transparent)] bg-surface-raised">
       <p className="label-th border-b border-[var(--color-warm-border)] px-4 py-1.5">
-        Early Job · ${data.amount} when departed before {data.cutoff}
+        Early Job · {fmtMoney(data.amount)} when departed before {data.cutoff}
       </p>
       <ul>
         <EarlyJobRow

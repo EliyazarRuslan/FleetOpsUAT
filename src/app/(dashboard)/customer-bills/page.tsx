@@ -291,7 +291,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
               key={b.id}
               type="button"
               onClick={() => onRowClick(b)}
-              className={`w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] ${FOCUS_RING_INSET} transition-transform`}
+              className={`dashboard-touch w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] ${FOCUS_RING_INSET} transition-transform`}
               aria-label={`Open bill ${b.billRef} for ${b.customerName}`}
             >
               <div className="flex items-start justify-between gap-2">

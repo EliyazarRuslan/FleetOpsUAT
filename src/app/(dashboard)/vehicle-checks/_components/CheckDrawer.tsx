@@ -1,10 +1,10 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import Dialog from '@/components/ui/Dialog';
 import ErrorState from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { useVehicleCheck } from '../_lib/api';
 import { mapsHref, ROLE_LABEL } from '../_lib/format';
 import type { VehicleCheckDetail } from '../_lib/types';
@@ -43,7 +43,7 @@ function GpsLink({ gps }: { gps: VehicleCheckDetail['condition']['gps'] }) {
       href={mapsHref(gps.lat, gps.lng)}
       target="_blank"
       rel="noopener noreferrer"
-      className="interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
+      className="dashboard-touch touch-link interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
     >
       GPS {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}{gps.accuracyM != null ? ` ±${gps.accuracyM} m` : ''}
     </a>
@@ -65,7 +65,7 @@ function HeaderStatus({ detail }: { detail: VehicleCheckDetail }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {c.lockedAt
-        ? <StatusBadge tone="success" size="sm">Locked {fmtSgDateTime(c.lockedAt)}</StatusBadge>
+        ? <StatusBadge tone="success" size="sm">Locked {fmtDateTime(c.lockedAt)}</StatusBadge>
         : <StatusBadge tone="warning" size="sm">Not locked</StatusBadge>}
       {detail.voucher && <VoucherBadge voucher={detail.voucher} />}
       <GpsLink gps={c.gps} />
@@ -75,7 +75,7 @@ function HeaderStatus({ detail }: { detail: VehicleCheckDetail }) {
 
 function captionOf(c: VehicleCheckDetail['condition']): string {
   // capturedAt is the phone's clock; photo evidence times (server) are on each photo.
-  const deviceTime = fmtSgDateTime(c.capturedAt);
+  const deviceTime = fmtDateTime(c.capturedAt);
   return [deviceTime ? `Device time ${deviceTime}` : 'Time unknown', c.inspectorName, c.agreementNo ? `Agreement ${c.agreementNo}` : null]
     .filter(Boolean)
     .join(' · ');

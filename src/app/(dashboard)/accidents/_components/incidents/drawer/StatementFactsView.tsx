@@ -1,6 +1,6 @@
 'use client';
 
-import { fmtSgDateTime } from '@/lib/sgTime';
+import { fmtDateTime } from '@/lib/format/date';
 import { groupName, type StatementFacts, type StatementPerson } from './statementModel';
 
 interface StatementFactsViewProps {
@@ -41,7 +41,7 @@ export default function StatementFactsView({ facts, onReveal }: StatementFactsVi
   return (
     <div className="space-y-3">
       <dl className="grid gap-3 sm:grid-cols-2">
-        <Fact label="Accident date">{facts.occurredAt ? fmtSgDateTime(facts.occurredAt) : '—'}</Fact>
+        <Fact label="Accident date">{facts.occurredAt ? fmtDateTime(facts.occurredAt) : '—'}</Fact>
         <Fact label="Location">{facts.location ?? '—'}</Fact>
         <Fact label="Passengers">{facts.passengers.length}</Fact>
         <Fact label="Injured persons">{facts.injured.length}</Fact>

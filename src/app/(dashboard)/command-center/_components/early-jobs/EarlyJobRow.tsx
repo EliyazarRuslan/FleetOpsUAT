@@ -1,7 +1,7 @@
 'use client';
 
+import { fmtTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
-import { fmtSgTime } from '@/lib/sgTime';
 import type { EarlyJobAction } from '@/lib/claims/earlyStart';
 import type { EarlyJobItem } from '../../_lib/earlyJobs';
 import EarlyJobActions from './EarlyJobActions';
@@ -18,10 +18,10 @@ interface EarlyJobRowProps {
 
 const departText = (item: EarlyJobItem): string =>
   item.departedAt
-    ? `Depart ${fmtSgTime(item.departedAt)}${item.departLabel ? ` · ${item.departLabel}` : ''}`
+    ? `Depart ${fmtTime(item.departedAt)}${item.departLabel ? ` · ${item.departLabel}` : ''}`
     : 'Not departed yet';
 
-const Sep = () => <span aria-hidden className="text-neutral-300">·</span>;
+const Sep = () => <span aria-hidden className="text-neutral-500">·</span>;
 
 /** Depart verdict, the phone's own time for an offline tap (so Traffic can judge a restore), then Start. */
 function Movement({ item }: { item: EarlyJobItem }) {
@@ -31,13 +31,13 @@ function Movement({ item }: { item: EarlyJobItem }) {
       {item.departReportedAt && (
         <>
           <Sep />
-          <span className="font-medium text-[var(--status-warning-fg)]">phone says {fmtSgTime(item.departReportedAt)}</span>
+          <span className="font-medium text-[var(--status-warning-fg)]">phone says {fmtTime(item.departReportedAt)}</span>
         </>
       )}
       {item.startedAt && (
         <>
           <Sep />
-          <span>Start {fmtSgTime(item.startedAt)}</span>
+          <span>Start {fmtTime(item.startedAt)}</span>
         </>
       )}
     </p>

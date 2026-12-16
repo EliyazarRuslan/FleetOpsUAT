@@ -54,11 +54,13 @@ export default function LegacyQuotationLinkSetting() {
         aria-labelledby="legacy-link-label"
         disabled={busy}
         onClick={() => save.mutate(!(enabled === true))}
-        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:border-warm-border disabled:bg-disabled-bg ${
-          enabled ? 'enabled:border-[var(--color-primary-dark)] enabled:bg-[var(--color-primary)]' : 'enabled:border-[var(--color-warm-border)] enabled:bg-neutral-200'
-        }`}
+        className="interactive group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
       >
-        <span aria-hidden className={`inline-block size-5 rounded-full ${busy ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${
+          enabled ? 'group-enabled/switch:border-[var(--color-primary-dark)] group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:border-[var(--color-warm-border)] group-enabled/switch:bg-neutral-200'
+        }`}>
+          <span aria-hidden className={`inline-block size-5 rounded-full ${busy ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        </span>
       </button>
     </div>
   );

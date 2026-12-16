@@ -55,7 +55,7 @@ function isPdf(url: string, cap: PhotoCaption | undefined): boolean {
 export default function AttachmentGrid({ urls, captions, trailing, onRemove, removingUrl }: AttachmentGridProps) {
   const safeUrls = urls.filter(isSafeUploadUrl);
   if (safeUrls.length === 0 && !trailing) {
-    return <span className="text-xs text-neutral-300">-</span>;
+    return <span className="text-xs text-neutral-500">-</span>;
   }
   return (
     <div className="flex flex-wrap gap-2">
@@ -63,8 +63,7 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
         const cap = captions?.[url];
         const removing = removingUrl === url;
         return (
-          // polish-allow:disabled-fade Removal dims the attachment preview.
-          <div key={url} className={`relative w-16 ${removing ? 'opacity-50' : ''}`}>
+          <div key={url} className="relative w-16" aria-busy={removing}>
             {onRemove && (
               <button
                 type="button"

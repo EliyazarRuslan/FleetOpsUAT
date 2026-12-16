@@ -129,7 +129,7 @@ export default function StepEditor({ step, steps, busy, onStage, onRemove }: Ste
           checked={step.requiresApproval}
           onChange={(e) => onStage({ requiresApproval: e.target.checked })}
           disabled={busy}
-          className="size-4 rounded border-neutral-300 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
+          className="size-4 rounded border-neutral-300 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
         Requires approval
       </label>

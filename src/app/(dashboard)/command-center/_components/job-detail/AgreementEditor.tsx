@@ -1,9 +1,9 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useRef, useState } from 'react';
 import { toast } from '@/components/ui/Toast';
 import { CONTROL_CLS } from '@/components/ui/form/controlStyles';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { agreementStatusLabel } from '@/lib/agreementStatus';
 import { isOpenStatus } from '@/lib/managementDashboard/identity';
 import type { DetailingJob } from '../../_lib/types';
@@ -85,7 +85,7 @@ export default function AgreementEditor({ job, editable, handleSave }: Props) {
   const request = useRef(0);
   const no = job.agreementNo;
   const title = job.agreementSource !== 'MAXIMO' ? 'Typed in FleetOps'
-    : job.agreementCheckedAt ? `From Maximo · checked ${fmtSgDateTime(job.agreementCheckedAt)}` : 'From Maximo';
+    : job.agreementCheckedAt ? `From Maximo · checked ${fmtDateTime(job.agreementCheckedAt)}` : 'From Maximo';
   const chip = 'cc-pill tabular-nums';
   async function verify() {
     setEditing(true);

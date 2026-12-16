@@ -1,11 +1,11 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
 import SaveBar from '@/components/ui/SaveBar';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { stageFlag, withoutKeys, type StagedFlags } from '../_lib/staging';
 import { useSettingsUnsavedGuard } from '../_lib/settingsNavigation';
 
@@ -52,14 +52,16 @@ function RequiredToggle({ checked, disabled, label, onChange }: { checked: boole
       aria-label={`${label} required`}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:border-warm-border disabled:bg-disabled-bg ${
-        checked ? 'enabled:border-[var(--color-primary-dark)] enabled:bg-[var(--color-primary)]' : 'enabled:border-[var(--color-warm-border)] enabled:bg-neutral-200'
-      }`}
+      className="interactive group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
     >
-      <span
-        aria-hidden
-        className={`inline-block size-5 rounded-full ${disabled ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`}
-      />
+      <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${
+        checked ? 'group-enabled/switch:border-[var(--color-primary-dark)] group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:border-[var(--color-warm-border)] group-enabled/switch:bg-neutral-200'
+      }`}>
+        <span
+          aria-hidden
+          className={`inline-block size-5 rounded-full ${disabled ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`}
+        />
+      </span>
     </button>
   );
 }
@@ -86,7 +88,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
         <p className="text-xs text-neutral-500">
           {field.hint ?? (field.required ? 'Must be filled before submit' : 'Optional')}
           {field.updatedBy && field.updatedAt && (
-            <span className="text-neutral-500"> · set by {people.name(field.updatedBy)}, {fmtSgDateTime(field.updatedAt)}</span>
+            <span className="text-neutral-500"> · set by {people.name(field.updatedBy)}, {fmtDateTime(field.updatedAt)}</span>
           )}
         </p>
       </div>

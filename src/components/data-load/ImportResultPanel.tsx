@@ -56,7 +56,7 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
               type="button"
               onClick={() => setErrorsOpen((o) => !o)}
               aria-expanded={errorsOpen}
-              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-md"
+              className="dashboard-touch flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-md"
             >
               <span>{fmtCount(errors.length, 'row')} could not be imported</span>
               <svg

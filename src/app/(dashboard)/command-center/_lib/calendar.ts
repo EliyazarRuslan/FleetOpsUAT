@@ -5,7 +5,8 @@
 // function in this file touches an instant and there is no zone to get wrong —
 // see @/lib/sgTime for the derivation rules that produce them.
 
-import { addDaysIso, fmtIsoDayLabel } from '@/lib/sgTime';
+import { fmtMonth, fmtCalendarDay } from '@/lib/format/date';
+import { addDaysIso } from '@/lib/sgTime';
 import type { PlannerView } from './types';
 
 /** The view a picked day opens in — the legend says "open it on the Board". */
@@ -48,7 +49,7 @@ export function addMonths(month: string, delta: number): string {
 
 /** "July 2026" — the month heading. */
 export function fmtMonthLabel(month: string): string {
-  return fmtIsoDayLabel(monthStart(month), { month: 'long', year: 'numeric' });
+  return fmtMonth(month);
 }
 
 /** Mon-first weekday initials, aligned with {@link MonthCell.weekday}. */
@@ -93,7 +94,7 @@ export function isWeekendColumn(weekday: number): boolean {
 
 /** "31 July 2026, 7 jobs, 2 still open" — the per-cell screen-reader label. */
 export function dayAriaLabel(iso: string, total: number, pastOpen = 0): string {
-  const date = fmtIsoDayLabel(iso, { day: 'numeric', month: 'long', year: 'numeric' });
+  const date = fmtCalendarDay(iso, 'long');
   if (total === 0) return `${date}, no jobs`;
   const base = `${date}, ${total === 1 ? '1 job' : `${total} jobs`}`;
   return pastOpen > 0 ? `${base}, ${pastOpen} still open` : base;

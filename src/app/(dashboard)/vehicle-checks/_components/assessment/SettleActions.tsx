@@ -36,7 +36,7 @@ export default function SettleActions({ view, canSend, dirty, onError }: SettleA
   return (
     <>
       {view.pdfReady && (
-        <a href={pdfHref(view.id)} target="_blank" rel="noopener noreferrer" className="interactive text-sm font-medium text-ink underline underline-offset-2">
+        <a href={pdfHref(view.id)} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link interactive text-sm font-medium text-ink underline underline-offset-2">
           View PDF
         </a>
       )}

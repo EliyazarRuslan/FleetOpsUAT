@@ -15,7 +15,7 @@ interface StatementActionBarProps {
   onVoid: () => void;
 }
 
-const LINK = 'interactive inline-flex h-8 items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink';
+const LINK = 'dashboard-touch interactive inline-flex h-8 items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink';
 
 /** The statement's actions; each shows only when the statement state and role allow it. */
 export default function StatementActionBar({ caseId, reportId, actions, makingPdf, onMakePdf, onEmail, onVoid }: StatementActionBarProps) {

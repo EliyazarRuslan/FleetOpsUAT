@@ -138,7 +138,7 @@ export default function NewQuotationForm({
               onClick={() => removeItem(it.key)}
               disabled={items.length === 1}
               aria-label={`Remove item ${idx + 1}`}
-              className={cn('justify-self-end text-neutral-500 hover:text-[var(--status-danger-fg)] p-1 rounded transition-colors', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+              className={cn('dashboard-touch justify-self-end text-neutral-500 hover:text-[var(--status-danger-fg)] p-1 rounded transition-colors', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

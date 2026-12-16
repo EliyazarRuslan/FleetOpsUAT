@@ -38,7 +38,7 @@ export default function LastServicingField({ v }: { v: FleetVehicle }) {
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Edit last servicing"
-            className="interactive text-xs font-semibold text-[var(--color-primary-accessible)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            className="interactive text-xs font-semibold text-[var(--color-primary-accessible)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             Edit
           </button>

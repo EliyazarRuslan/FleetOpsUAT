@@ -185,7 +185,7 @@ describe('Assessment drawer', () => {
   it('adding a manual line warns it needs a manager', async () => {
     const dialog = await openDrawer();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add manual charge' }));
-    expect(within(dialog).getByText(/manual charge above \$0 needs manager approval/i)).toBeTruthy();
+    expect(within(dialog).getByText(/manual charge above SGD 0\.00 needs manager approval/i)).toBeTruthy();
   });
 
   it('removing a line asks for a reason', async () => {

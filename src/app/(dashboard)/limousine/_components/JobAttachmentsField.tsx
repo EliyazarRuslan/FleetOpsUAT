@@ -85,7 +85,7 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
         <ul aria-labelledby="lj-job-attachments-label" className="grid gap-1">
           {rows.map((document) => (
             <li key={document.id} className={chipClass}>
-              <a href={document.url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-medium text-[var(--color-primary)] underline-offset-2 hover:underline focus-visible:underline">
+              <a href={document.url} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link min-w-0 truncate font-medium text-[var(--color-primary)] underline-offset-2 hover:underline focus-visible:underline">
                 {document.originalName}
               </a>
               <span className="flex shrink-0 items-center gap-2">

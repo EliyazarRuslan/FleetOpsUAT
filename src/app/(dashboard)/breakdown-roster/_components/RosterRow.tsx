@@ -33,7 +33,7 @@ const SLOT_FIELDS: readonly { slot: RosterSlot; field: Exclude<RosterField, 'rem
 
 const CELL = 'px-3 py-1.5 align-middle';
 const INPUT =
-  'kit-text-field h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2.5 [--field-padding:0.625rem] text-xs text-ink placeholder:text-neutral-500 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
+  'kit-text-field h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2.5 [--field-padding:0.625rem] text-xs text-ink placeholder:text-neutral-500 focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 interface SlotCellProps {
   row: RosterRowVm;

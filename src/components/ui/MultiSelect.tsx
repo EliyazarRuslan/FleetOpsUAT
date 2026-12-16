@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from './form/LockedAdornment';
 import { LOCKED_SHELL_CLS } from './form/controlStyles';
 import { DISABLED_CONTROL } from './controlStates';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -161,69 +162,70 @@ export default function MultiSelect({
     <div className={cn('relative', className)}>
       {/* Control: chips + filter input. A <label htmlFor> makes a click anywhere
           on the control focus the input natively; focusing opens the panel. */}
-      <label
-        ref={boxRef}
-        htmlFor={inputId}
-        className={cn(
-          'control-composite flex min-h-11 md:min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 md:pointer-fine:py-1.5 transition-colors',
-          disabled
-            ? `kit-multi-locked border-warm-border ${LOCKED_SHELL_CLS}`
-            : open
-              ? 'border-[var(--color-primary)]'
-              : 'border-neutral-200 hover:border-[var(--color-warm-border)]',
-        )}
-      >
-        {value.map((v) => {
-          const lockedOn = requireOne && value.length === 1;
-          return (
-            <span
-              key={v}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-sm border border-warm-border pl-2.5 md:pointer-fine:pr-2.5 md:pointer-fine:py-1 text-xs font-medium',
-                disabled ? 'bg-muted-bg text-ink' : 'bg-[color-mix(in_srgb,var(--color-cream)_60%,var(--color-surface-raised))] text-ink',
-              )}
-            >
-              {labelOf.get(v) ?? v}
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); toggle(v); }}
-                disabled={disabled || lockedOn}
-                aria-label={`Remove ${labelOf.get(v) ?? v}`}
-                title={lockedOn ? 'At least one is required' : undefined}
-                className={cn('inline-flex size-11 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-700 md:pointer-fine:size-auto', DISABLED_CONTROL)}
-              >
-                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </span>
-          );
-        })}
-        {/* polish-allow:locked-shell The filter shares a wrapping chip row with a trailing magnifier. */}
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="text"
-          value={query}
-          disabled={disabled}
-          onFocus={openPanel}
-          onClick={openPanel}
-          onChange={(e) => { setQuery(e.target.value); setActiveIdx(0); setOpen(true); }}
-          onKeyDown={handleKey}
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={open ? listboxId : undefined}
-          aria-label={ariaLabel ?? 'Filter options'}
-          placeholder={value.length === 0 ? placeholder : ''}
+      <FieldShell locked={disabled}>
+        <label
+          ref={boxRef}
+          htmlFor={inputId}
           className={cn(
-            'min-h-11 min-w-16 flex-1 appearance-none md:pointer-fine:min-h-0 border-none bg-transparent text-sm text-ink placeholder:text-neutral-500',
-            disabled ? 'cursor-default' : DISABLED_CONTROL,
+            'control-composite flex min-h-11 md:min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 md:pointer-fine:py-1.5 transition-colors',
+            disabled
+              ? `kit-multi-locked dashboard:pr-9 border-warm-border ${LOCKED_SHELL_CLS}`
+              : open
+                ? 'border-[var(--color-primary)]'
+                : 'border-neutral-200 hover:border-[var(--color-warm-border)]',
           )}
-        />
-        <svg className="mr-1 size-4 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
-        </svg>
-      </label>
+        >
+          {value.map((v) => {
+            const lockedOn = requireOne && value.length === 1;
+            return (
+              <span
+                key={v}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-sm border border-warm-border pl-2.5 md:pointer-fine:pr-2.5 md:pointer-fine:py-1 text-xs font-medium',
+                  disabled ? 'bg-muted-bg text-ink' : 'bg-[color-mix(in_srgb,var(--color-cream)_60%,var(--color-surface-raised))] text-ink',
+                )}
+              >
+                {labelOf.get(v) ?? v}
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); toggle(v); }}
+                  disabled={disabled || lockedOn}
+                  aria-label={`Remove ${labelOf.get(v) ?? v}`}
+                  title={lockedOn ? 'At least one is required' : undefined}
+                  className={cn('inline-flex size-11 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-700 md:pointer-fine:size-auto', DISABLED_CONTROL)}
+                >
+                  <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </span>
+            );
+          })}
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="text"
+            value={query}
+            disabled={disabled}
+            onFocus={openPanel}
+            onClick={openPanel}
+            onChange={(e) => { setQuery(e.target.value); setActiveIdx(0); setOpen(true); }}
+            onKeyDown={handleKey}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={open ? listboxId : undefined}
+            aria-label={ariaLabel ?? 'Filter options'}
+            placeholder={value.length === 0 ? placeholder : ''}
+            className={cn(
+              'min-h-11 min-w-16 flex-1 appearance-none md:pointer-fine:min-h-0 border-none bg-transparent text-sm text-ink placeholder:text-neutral-500',
+              disabled ? 'cursor-default' : DISABLED_CONTROL,
+            )}
+          />
+          <svg className={cn('mr-1 size-4 shrink-0 text-neutral-500', disabled && 'dashboard:hidden')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+        </label>
+      </FieldShell>
 
       {open && mounted && pos && createPortal(
         // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; keyboard handled on the combobox input

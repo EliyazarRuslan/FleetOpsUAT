@@ -59,7 +59,7 @@ describe('ClaimAllowanceCard', () => {
     expect(m.canDo).toHaveBeenCalledWith('ccr-amend');
   });
 
-  it('notes "Same trip — $0" when this job is a same-trip follower', async () => {
+  it('notes "Same trip — SGD 0.00" when this job is a same-trip follower', async () => {
     m.canDo.mockReturnValue(false);
     const trip = { tripId: 't', canEdit: false, members: [{ jobId: 'J1', isSelf: true, claims: [{ state: 'SAME_TRIP_ZERO' }] }] };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
@@ -72,7 +72,7 @@ describe('ClaimAllowanceCard', () => {
         <ClaimAllowanceCard jobId="J1" />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('Same trip — $0')).toBeTruthy();
+    expect(await screen.findByText('Same trip — SGD 0.00')).toBeTruthy();
   });
 
   it('shows the submissions as plain rows on a flat section, keeping the card shell for other pages', async () => {

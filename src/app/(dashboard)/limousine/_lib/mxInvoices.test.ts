@@ -78,6 +78,8 @@ describe('formatMoney / formatSentAt', () => {
   });
   it('shows the sent time on the Singapore clock', () => {
     expect(formatSentAt('2026-12-14T03:01:00.000Z')).toMatch(/14 Dec 2026.*11:01/);
+    expect(formatSentAt('2026-09-01T07:01:00Z')).toBe('1 Sep 2026, 15:01');
+    expect(formatSentAt('1900-01-01')).toBe('—');
     expect(formatSentAt(null)).toBe('—');
     expect(formatSentAt('nope')).toBe('—');
   });

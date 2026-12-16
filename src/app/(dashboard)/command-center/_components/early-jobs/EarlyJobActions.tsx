@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useId } from 'react';
 import Button from '@/components/ui/Button';
 import type { EarlyJobAction, EarlyJobState } from '@/lib/claims/earlyStart';
@@ -10,7 +11,7 @@ import { earlyResultTone } from '../../_lib/plannerDisplay';
 const LABEL: Record<EarlyJobState, (amount: number) => string> = {
   SCHEDULED: () => 'Scheduled',
   ON_TIME: () => 'On time',
-  LATE: (a) => `Late — $${a} held`,
+  LATE: (a) => `Late — ${fmtMoney(a)} held`,
   RESTORED: () => 'Restored',
   UNTAGGED: () => 'Untagged',
 };
@@ -36,9 +37,9 @@ export function EarlyJobClosedChip({ item }: { item: EarlyJobItem }) {
 function TakeBack({ amount, plate, busy, onAction }: { amount: number; plate: string; busy: boolean; onAction: (a: EarlyJobAction) => void }) {
   return (
     <>
-      <span className="text-xs text-neutral-500">Leave as is to keep the ${amount}</span>
-      <Button size="sm" variant="command" loading={busy} onClick={() => onAction('UNTAG')} aria-label={`Take back Early Job $${amount} for ${plate}`}>
-        Take back ${amount}
+      <span className="text-xs text-neutral-500">Leave as is to keep the {fmtMoney(amount)}</span>
+      <Button size="sm" variant="command" loading={busy} onClick={() => onAction('UNTAG')} aria-label={`Take back Early Job ${fmtMoney(amount)} for ${plate}`}>
+        Take back {fmtMoney(amount)}
       </Button>
     </>
   );
@@ -83,8 +84,8 @@ export function EarlyJobControls({ item, amount, canDecide, busy, onAction }: Ea
     <div className="flex flex-wrap items-center justify-end gap-2">
       {item.jobClosed && <TakeBack amount={amount} plate={plate} busy={busy} onAction={onAction} />}
       {!item.jobClosed && item.state === 'LATE' && (
-        <Button size="sm" variant="primary" loading={busy} onClick={() => onAction('RESTORE')} aria-label={`Restore Early Job $${amount} for ${plate}`}>
-          Restore ${amount}
+        <Button size="sm" variant="primary" loading={busy} onClick={() => onAction('RESTORE')} aria-label={`Restore Early Job ${fmtMoney(amount)} for ${plate}`}>
+          Restore {fmtMoney(amount)}
         </Button>
       )}
       {!item.jobClosed && item.state !== 'UNTAGGED' && (

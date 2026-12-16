@@ -119,7 +119,7 @@ export default function UsersList({
             key={u.id}
             type="button"
             onClick={() => onMobileSelect(u)}
-            className="w-full px-4 py-3 text-left hover:bg-neutral-50/50 transition-colors"
+            className="dashboard-touch w-full px-4 py-3 text-left hover:bg-neutral-50/50 transition-colors"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-2.5">

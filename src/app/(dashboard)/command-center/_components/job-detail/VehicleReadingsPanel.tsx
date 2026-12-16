@@ -24,7 +24,7 @@ function PhotoCell({ r, who, point }: { r: ReadingView; who: string; point: stri
       href={r.photoUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="interactive block size-9 overflow-hidden rounded-md border border-[var(--color-warm-border)]" /* flat-allow: photo thumbnail keeps its frame */
+      className="dashboard-touch interactive block size-9 overflow-hidden rounded-md border border-[var(--color-warm-border)]" /* flat-allow: photo thumbnail keeps its frame */
       aria-label={`Dashboard photo — ${who} ${point}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- /uploads/ served by the app, arbitrary size; next/image would need every upload host configured */}

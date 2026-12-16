@@ -88,7 +88,7 @@ export function TextInput({
             }
           }}
           // flat-allow: input — inline edit control
-          className="kit-text-field h-6 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 [--field-padding:0.5rem] text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-1"
+          className="kit-text-field h-6 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 [--field-padding:0.5rem] text-xs font-medium text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
       </FieldShell>
     </div>
@@ -124,7 +124,7 @@ export function EditCell({
           ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
           : `-mx-1 inline-block min-w-[1.5rem] cursor-not-allowed rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
       >
-        {current || <span className="text-neutral-300">—</span>}
+        {current || <span className="text-neutral-500">—</span>}
       </span>
     );
   }
@@ -141,11 +141,11 @@ export function EditCell({
         className={variant === 'box'
           // flat-allow: input — inline edit control
           ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink ${className}`
-          : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+          : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${className}`}
         aria-label={editFieldLabel(field)}
         title="Click to edit"
       >
-        {current || <span className="text-neutral-300">—</span>}
+        {current || <span className="text-neutral-500">—</span>}
       </button>
     );
   }
@@ -163,7 +163,7 @@ export function EditCell({
         if (e.key === 'Escape') setEditing(false);
       }}
       // flat-allow: input — inline edit control
-      className="w-full min-w-[6rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      className="w-full min-w-[6rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     />
   );
 }
@@ -196,7 +196,7 @@ export function EditDate({
           ? `flex min-h-8 w-full cursor-not-allowed items-center whitespace-nowrap rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
           : `-mx-1 inline-block min-w-[1.5rem] cursor-not-allowed whitespace-nowrap rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
       >
-        {display !== '—' ? display : <span className="text-neutral-300">—</span>}
+        {display !== '—' ? display : <span className="text-neutral-500">—</span>}
       </span>
     );
   }
@@ -212,11 +212,11 @@ export function EditDate({
         className={variant === 'box'
           // flat-allow: input — inline edit control
           ? `interactive flex min-h-8 w-full cursor-pointer items-center whitespace-nowrap rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink ${className}`
-          : `interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+          : `interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${className}`}
         aria-label={editFieldLabel(field)}
         title="Click to edit date"
       >
-        {display !== '—' ? display : <span className="text-neutral-300">—</span>}
+        {display !== '—' ? display : <span className="text-neutral-500">—</span>}
       </button>
     );
   }
@@ -246,7 +246,7 @@ export function EditDate({
         if (e.key === 'Escape') setEditing(false);
       }}
       // flat-allow: input — inline edit control
-      className="w-full min-w-[7.5rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      className="w-full min-w-[7.5rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     />
   );
 }
@@ -272,7 +272,7 @@ export function RemarksArea({ row, value, onSave, disabled = false, variant = 'i
           ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
           : 'block min-h-[1.2rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-500'}
       >
-        {current || <span className="italic text-neutral-300">-</span>}
+        {current || <span className="italic text-neutral-500">-</span>}
       </span>
     );
   }
@@ -289,11 +289,11 @@ export function RemarksArea({ row, value, onSave, disabled = false, variant = 'i
         className={variant === 'box'
           // flat-allow: input — inline edit control
           ? 'interactive block min-h-[3.25rem] w-full whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink'
-          : 'interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
+          : 'interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'}
         aria-label="Edit remarks"
         title="Click to edit remarks"
       >
-        {current || <span className="italic text-neutral-300">-</span>}
+        {current || <span className="italic text-neutral-500">-</span>}
       </button>
     );
   }
@@ -311,7 +311,7 @@ export function RemarksArea({ row, value, onSave, disabled = false, variant = 'i
       }}
       rows={2}
       // flat-allow: input — inline edit control
-      className="w-full resize-y rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      className="w-full resize-y rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     />
   );
 }

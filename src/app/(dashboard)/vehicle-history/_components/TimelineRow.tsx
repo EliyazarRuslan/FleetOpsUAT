@@ -96,7 +96,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
                         onClick={() => setLightboxIndex(index)}
                         aria-label={`Enlarge photo ${index + 1} of ${photos.length}${caption ? `, ${caption}` : ''}`}
                         // flat-allow: photo thumbnail keeps its frame
-                        className={`group block w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] ${FOCUS_RING}`}
+                        className={`dashboard-touch group block w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] ${FOCUS_RING}`}
                       >
                         <span className="block aspect-square w-full transition-transform duration-200 group-hover:scale-[1.03]">
                           <MediaThumb url={url} alt={`${event.title} attachment ${index + 1}`} />

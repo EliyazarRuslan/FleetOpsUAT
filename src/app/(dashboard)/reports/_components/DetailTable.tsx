@@ -139,7 +139,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
                               className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-ink ${numeric ? 'justify-end' : 'justify-start'}`}
                             >
                               {column.label}
-                              <span aria-hidden className={`text-xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>
+                              <span aria-hidden className={`text-xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-500'}`}>
                                 {active && sort.direction === 'desc' ? '▼' : '▲'}
                               </span>
                             </button>

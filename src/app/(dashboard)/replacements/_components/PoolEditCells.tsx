@@ -28,7 +28,7 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
           : 'cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500'}
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <span className="text-neutral-500">-</span>}
       </span>
     );
   }
@@ -60,7 +60,7 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
       onClick={() => setEditing(true)}
       title="Click to edit"
     >
-      {value || <span className="text-neutral-300">-</span>}
+      {value || <span className="text-neutral-500">-</span>}
     </button>
   );
 }
@@ -82,7 +82,7 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
           : 'cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block whitespace-nowrap tabular-nums text-left text-neutral-500'}
       >
-        {value ? fmtDate(value) : <span className="text-neutral-300">-</span>}
+        {value ? fmtDate(value) : <span className="text-neutral-500">-</span>}
       </span>
     );
   }
@@ -115,7 +115,7 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
       onClick={() => { setDraft(toISO(value)); setEditing(true); }}
       title="Click to edit date"
     >
-      {value ? fmtDate(value) : <span className="text-neutral-300">-</span>}
+      {value ? fmtDate(value) : <span className="text-neutral-500">-</span>}
     </button>
   );
 }
@@ -136,7 +136,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
           ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
           : 'block w-full cursor-not-allowed rounded px-1 -mx-1 text-xs text-neutral-500 whitespace-pre-wrap text-left'}
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <span className="text-neutral-500">-</span>}
       </span>
     );
   }
@@ -168,7 +168,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
       onClick={() => setEditing(true)}
       title="Click to edit"
     >
-      {value || <span className="text-neutral-300">-</span>}
+      {value || <span className="text-neutral-500">-</span>}
     </button>
   );
 }

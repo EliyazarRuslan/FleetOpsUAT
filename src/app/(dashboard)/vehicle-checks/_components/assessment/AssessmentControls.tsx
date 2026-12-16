@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useState } from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -36,7 +37,7 @@ function PriceTableSwitch({ view, draft, dispatch, readOnly }: ControlsProps) {
               aria-pressed={active}
               disabled={readOnly || (forced && t.id === 'CONTINENTAL')}
               onClick={() => dispatch({ type: 'priceTable', value: t.id })}
-              className={cn(CHIP, active
+              className={cn('dashboard-touch', CHIP, active
                 ? 'border-inverse bg-inverse text-on-inverse disabled:bg-disabled-bg disabled:inset-ring disabled:inset-ring-disabled-fg'
                 : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]')}
             >
@@ -62,7 +63,7 @@ function AllowanceInput({ view, draft, dispatch, readOnly }: ControlsProps) {
       value={text}
       readOnly={readOnly}
       placeholder="No allowance"
-      hint={driven === null ? 'Distance driven unknown' : `Driven ${driven.toLocaleString('en-SG')} km — leave empty for no mileage charge`}
+      hint={driven === null ? 'Distance driven unknown' : `Driven ${fmtNumber(driven)} km — leave empty for no mileage charge`}
       error={parsed === undefined ? 'Whole kilometres, up to 1,000,000' : undefined}
       onChange={(e) => {
         setText(e.target.value);

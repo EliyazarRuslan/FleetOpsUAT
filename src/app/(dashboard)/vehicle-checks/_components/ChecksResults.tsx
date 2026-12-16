@@ -1,11 +1,11 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Pagination from '@/components/ui/Pagination';
 import SkeletonRow from '@/components/ui/SkeletonRow';
 import { PLATE_COL, PlateCell, TruncCell, RowOpenButton, TD, TH, rowClickProps } from '@/components/ui/table';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { cn } from '@/lib/utils';
 import { useVehicleChecks } from '../_lib/api';
 import type { ChecksFilters } from '../_lib/urlState';
@@ -32,7 +32,7 @@ function Row({ row, selected, onOpen }: { row: VehicleCheckRow; selected: boolea
       className={cn('cursor-pointer border-t border-[var(--color-warm-border)] transition-colors hover:bg-[var(--color-muted-bg)]', selected && 'bg-[var(--color-primary-50)]')}
       {...rowClickProps(() => onOpen(row.conditionId))}
     >
-      <td className={cn(TD, 'whitespace-nowrap text-xs tabular-nums text-neutral-600')}>{fmtSgDateTime(row.capturedAt) || '—'}</td>
+      <td className={cn(TD, 'whitespace-nowrap text-xs tabular-nums text-neutral-600')}>{fmtDateTime(row.capturedAt) || '—'}</td>
       <td className={cn(TD, PLATE_COL)}>
         <RowOpenButton onOpen={() => onOpen(row.conditionId)} label={`${row.plate} check`}>
           <PlateCell plate={row.plate} />
@@ -63,7 +63,7 @@ function Card({ row, onOpen }: { row: VehicleCheckRow; onOpen: (id: string) => v
           <RoleBadge role={row.role} />
         </span>
         <span className="text-xs tabular-nums text-neutral-500">
-          {fmtSgDateTime(row.capturedAt) || '—'}{row.inspector ? ` · ${row.inspector}` : ''}
+          {fmtDateTime(row.capturedAt) || '—'}{row.inspector ? ` · ${row.inspector}` : ''}
         </span>
         <DamageSummary row={row} />
         <span className="flex items-center justify-between gap-3">

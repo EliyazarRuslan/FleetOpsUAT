@@ -70,7 +70,7 @@ function DocRow({ doc, onDelete, deleting }: { doc: LtaDocument; onDelete: () =>
         href={doc.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="interactive shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="dashboard-touch touch-link interactive shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         View
       </a>

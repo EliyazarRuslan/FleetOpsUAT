@@ -61,8 +61,8 @@ describe('JobDraftCard', () => {
 
   it('shows the Early Job tag only on an early Job Time', () => {
     renderCard();
-    expect(within(rowOf('SNR995T')).getByText('Early Job $25')).toBeTruthy();
-    expect(within(rowOf('GBN3713J')).queryByText('Early Job $25')).toBeNull();
+    expect(within(rowOf('SNR995T')).getByText('Early Job SGD 25.00')).toBeTruthy();
+    expect(within(rowOf('GBN3713J')).queryByText('Early Job SGD 25.00')).toBeNull();
   });
 
   it('a created row shows where it landed, is not tickable and has no Edit', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { fmtSgDateTime } from '@/lib/sgTime';
+import { fmtDateTime } from '@/lib/format/date';
 import { sectionLabel } from '@/components/accidents/accidentLabels';
 import IncidentFieldsSection from './IncidentFieldsSection';
 import StatusPipeline from './StatusPipeline';
@@ -16,7 +16,7 @@ export default function SummaryTab({ detail, caseId, canDo, refresh }: IncidentT
     { key: 'mxAccidentNo', label: 'MX accident no.', value: c.mxAccidentNo ?? '' },
     { key: 'section', label: 'Register group', value: c.section ? sectionLabel(c.section) : '' },
     { key: 'daysDown', label: 'Days down', value: c.daysDown == null ? '' : String(c.daysDown) },
-    { key: 'createdAt', label: 'Opened', value: fmtSgDateTime(c.createdAt) },
+    { key: 'createdAt', label: 'Opened', value: fmtDateTime(c.createdAt) },
   ];
   return (
     <div className="space-y-6">

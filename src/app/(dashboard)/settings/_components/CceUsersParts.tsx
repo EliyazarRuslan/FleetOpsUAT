@@ -21,7 +21,7 @@ const FIELDS: { key: keyof CceForm; label: string; type?: string; required?: boo
   { key: 'workPhone', label: 'Work phone', type: 'tel', placeholder: '+65 6xxx xxxx' },
 ];
 
-const inputClass = 'h-9 w-full rounded-md border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
+const inputClass = 'h-9 w-full rounded-md border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 type FieldChange = (k: keyof CceForm, v: string) => void;
 
@@ -99,10 +99,10 @@ function CceUsersTable({
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-neutral-50/50">
                 <td className="px-4 py-2.5 font-semibold text-ink">{u.fullName}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.cce || <span className="text-neutral-300">—</span>}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.email || <span className="text-neutral-300">—</span>}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.mobile || <span className="text-neutral-300">—</span>}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.workPhone || <span className="text-neutral-300">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.cce || <span className="text-neutral-500">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.email || <span className="text-neutral-500">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.mobile || <span className="text-neutral-500">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.workPhone || <span className="text-neutral-500">—</span>}</td>
                 <td className="px-4 py-2.5 text-right">
                   <div className="inline-flex gap-1.5">
                     <Button variant="ghost" size="compact" onClick={() => onEdit(u)} aria-label={`Edit ${u.fullName}`}>Edit</Button>

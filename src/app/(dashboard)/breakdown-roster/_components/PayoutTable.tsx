@@ -12,7 +12,7 @@ const CELL_HEAD = 'label-th whitespace-nowrap px-2 py-2 text-right xl:px-3';
 const XL_COL = 'hidden xl:table-cell';
 
 function CellView({ cell }: { cell: PayoutCell }) {
-  if (cell.days === 0) return <td className={`${NUM} text-neutral-300`}>—</td>;
+  if (cell.days === 0) return <td className={`${NUM} text-neutral-500`}>—</td>;
   return (
     <td className={NUM}>
       {/* Amount stacks under the day count so the 3×3 matrix fits the card at 1280px. */}
@@ -33,7 +33,7 @@ function PayoutRowView({ row }: { row: PayoutRow }) {
       <td className={`${NUM} ${XL_COL} text-neutral-600`} title={`${row.workingDays.WEEKDAY} weekday · ${row.workingDays.SAT} Sat · ${row.workingDays.SUNPH} Sun/PH`}>{days}</td>
       {DAY_TYPES.map((dt) => ROSTER_SLOTS.map((slot) => <CellView key={`${dt}-${slot}`} cell={row.cells[slot][dt]} />))}
       <td className={`${NUM} ${XL_COL} text-ink`}>{formatCurrency(row.dutyAmount)}</td>
-      <td className={`${NUM} ${XL_COL} ${row.adjustments === 0 ? 'text-neutral-300' : row.adjustments > 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]'}`}>
+      <td className={`${NUM} ${XL_COL} ${row.adjustments === 0 ? 'text-neutral-500' : row.adjustments > 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]'}`}>
         {row.adjustments === 0 ? '—' : fmtSigned(row.adjustments, formatCurrency)}
       </td>
       <td className={`${NUM} font-semibold text-ink`}>

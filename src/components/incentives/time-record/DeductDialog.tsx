@@ -95,7 +95,7 @@ export default function DeductDialog({
           </dd>
         </dl>
         <label className="block">
-          <span className={LABEL}>Amount $</span>
+          <span className={LABEL}>Amount (SGD)</span>
           <input
             type="number"
             min="0.01"

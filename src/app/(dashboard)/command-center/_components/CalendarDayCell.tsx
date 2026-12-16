@@ -86,7 +86,7 @@ export default function CalendarDayCell({
       onClick={() => onPick(cell.iso)}
       aria-label={dayAriaLabel(cell.iso, total, pastOpen)}
       aria-current={isSelected ? 'date' : undefined}
-      className={cellClassName(cell, isSelected, pastOpen)}
+      className={`dashboard-touch ${cellClassName(cell, isSelected, pastOpen)}`}
     >
       <span className="flex items-baseline justify-between gap-1">
         <span className={dayNumberClassName(cell, isToday)}>

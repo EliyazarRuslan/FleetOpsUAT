@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { humanizeRole, roleTone } from '../_lib/types';
 
@@ -28,10 +29,6 @@ function relativeFromNow(iso: string | null): string {
   return hrs === 1 ? '1 hr ago' : `${hrs} hr ago`;
 }
 
-const DATE_OPTS: Intl.DateTimeFormatOptions = {
-  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore',
-};
-
 /** Populated sessions list — mobile cards plus desktop/tablet table. */
 export default function ActiveSessionsList({ sessions }: { sessions: ActiveSession[] }) {
   return (
@@ -59,7 +56,7 @@ export default function ActiveSessionsList({ sessions }: { sessions: ActiveSessi
               <span>Active {relativeFromNow(s.last_activity_at)}</span>
               {s.last_login_at && (
                 // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning
-                <span suppressHydrationWarning>Login {new Date(s.last_login_at).toLocaleString('en-SG', DATE_OPTS)}</span>
+                <span suppressHydrationWarning>Login {fmtDateTime(s.last_login_at)}</span>
               )}
             </div>
           </div>
@@ -100,7 +97,7 @@ export default function ActiveSessionsList({ sessions }: { sessions: ActiveSessi
                 <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap">{relativeFromNow(s.last_activity_at)}</td>
                 {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
                 <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" suppressHydrationWarning>
-                  {s.last_login_at ? new Date(s.last_login_at).toLocaleString('en-SG', DATE_OPTS) : '—'}
+                  {s.last_login_at ? fmtDateTime(s.last_login_at) : '—'}
                 </td>
               </tr>
             ))}

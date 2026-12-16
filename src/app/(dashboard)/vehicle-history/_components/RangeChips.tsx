@@ -68,7 +68,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
             type="button"
             aria-pressed={active}
             onClick={() => pickPreset(preset.id)}
-            className={cn(
+            className={cn('dashboard-touch',
               CHIP_BASE,
               active
                 ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
@@ -89,7 +89,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
             setDraft({ from: value.from, to: value.to });
             setOpen((previous) => !previous);
           }}
-          className={cn(
+          className={cn('dashboard-touch',
             CHIP_BASE,
             custom
               ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'

@@ -254,7 +254,7 @@ function IconButton({ label, onClick, hoverClass, path }: IconButtonProps) {
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={`interactive shrink-0 px-2 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${hoverClass}`}
+      className={`interactive shrink-0 px-2 text-neutral-500 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${hoverClass}`}
     >
       <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d={path} />

@@ -148,7 +148,7 @@ function TyreTable({ view }: { view: PreopenCheckDetail }) {
           width and scrolls (focusable, so the arrow keys pan it too); the fade
           and the hint say so instead of slicing a column silently. */}
       <div className="relative">
-        <div role="region" aria-label="Tyres table" tabIndex={0} className="overflow-x-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40">
+        <div role="region" aria-label="Tyres table" tabIndex={0} className="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
           <TyreRows rows={rows} />
         </div>
         <div data-testid="tyres-fade" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-surface-raised to-transparent sm:hidden" />

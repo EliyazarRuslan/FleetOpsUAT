@@ -176,7 +176,7 @@ export default function VendorsSection() {
               onKeyDown={tablistKeyDown(TYPE_TABS.map((x) => x.value), activeType, setActiveType)}
               onClick={() => setActiveType(t.value)}
               className={cn(
-                'rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                'dashboard-touch rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
                 activeType === t.value
                   ? 'border-inverse bg-inverse text-on-inverse'
                   : 'border-neutral-200 bg-surface-raised text-neutral-600 hover:bg-neutral-50',

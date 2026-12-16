@@ -20,7 +20,7 @@ export default function CaseRunnerProgress({ caseId }: { caseId: string }) {
           onClick={() => setCollapsed((v) => !v)}
           aria-expanded={!collapsed}
           aria-controls={bodyId}
-          className="interactive flex min-w-0 items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+          className="interactive flex min-w-0 items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <svg className={`size-3 shrink-0 text-neutral-500 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />

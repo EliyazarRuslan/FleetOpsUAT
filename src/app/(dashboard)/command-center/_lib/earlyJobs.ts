@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useMemo } from 'react';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
@@ -65,7 +66,7 @@ async function postAction({ item, action, note }: EarlyJobVars): Promise<void> {
 
 const DONE: Record<EarlyJobAction, string> = {
   UNTAG: 'Early Job untagged',
-  RESTORE: 'Early Job $25 restored',
+  RESTORE: `Early Job ${fmtMoney(EARLY_JOB_AMOUNT)} restored`,
   RETAG: 'Tagged Early Job',
 };
 

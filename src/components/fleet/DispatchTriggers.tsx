@@ -52,7 +52,7 @@ export default function DispatchTriggers({ vehicleNumber, mode, pending, canRetu
             type="button"
             onClick={open('return')}
             disabled={pending || !canReturn}
-            className={SECONDARY_BUTTON}
+            className={`dashboard-touch ${SECONDARY_BUTTON}`}
             title={canReturn ? 'Mark vehicle returned → customer set to IDLE' : 'Not permitted for your role'}
           >
             Vehicle Return
@@ -75,7 +75,7 @@ export default function DispatchTriggers({ vehicleNumber, mode, pending, canRetu
             type="button"
             onClick={open('register')}
             disabled={pending}
-            className={SECONDARY_BUTTON}
+            className={`dashboard-touch ${SECONDARY_BUTTON}`}
             title="Add to a Vehicle Availability & Replacement register"
           >
             Availability / Replacement

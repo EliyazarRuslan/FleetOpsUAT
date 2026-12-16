@@ -100,7 +100,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
       }}
       rows={3}
       // flat-allow: textarea control
-      className="w-full resize-y rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="w-full resize-y rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     />
   );
 }

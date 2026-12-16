@@ -101,7 +101,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
                   <tr key={row[0]} className="hover:bg-neutral-50/50">
                     {row.map((cell, ci) => (
                       <td key={preview.sample.headers[ci] ?? ci} className="whitespace-nowrap px-4 py-2 text-neutral-600">
-                        {cell || <span className="text-neutral-300">—</span>}
+                        {cell || <span className="text-neutral-500">—</span>}
                       </td>
                     ))}
                   </tr>

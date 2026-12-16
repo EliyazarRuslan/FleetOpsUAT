@@ -352,7 +352,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => clearCcr(i)}
                   title="Clear assignment — back to the CCR button (doesn't revoke a sent link)"
                   aria-label={`Clear CCR assignment for workshop entry ${i + 1}`}
-                  className="interactive flex shrink-0 items-center px-1.5 text-ink/50 hover:bg-[var(--color-primary)]/30 hover:text-ink"
+                  className="interactive flex shrink-0 items-center px-1.5 text-neutral-500 hover:bg-[var(--color-primary)]/30 hover:text-ink"
                 >
                   <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -374,7 +374,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-500"
+                className="dashboard-touch inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-500"
               >
                 Assign to {assignLabel}
               </button>

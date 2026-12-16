@@ -2,17 +2,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import postcss from 'postcss';
 import { listSourceFiles } from './source-files';
 
-type Scope = 'kit' | 'dashboard';
+type Scope = 'kit' | 'dashboard' | 'lib' | 'guide';
 type CssRule = { file: string; selector: string; body: string };
 
 const roots = {
+  guide: ['src/app/guide'],
+  lib: ['src/lib'],
   kit: ['src/components/ui', 'src/components/layout'],
   dashboard: ['src/app/(dashboard)', 'src/app/flat', 'src/app/theme', 'src/components'],
 };
 
 function sourceFiles(scope: Scope, extensions: string[]) {
   const files = listSourceFiles(roots[scope], extensions);
-  if (scope === 'kit') return files;
+  if (scope !== 'dashboard') return files;
   const appCss = readdirSync('src/app', { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.css') && !entry.name.includes('.test.'))
     .map((entry) => 'src/app/' + entry.name);
@@ -31,24 +33,29 @@ export function scopeLines(scope: Scope) {
   return read;
 }
 
+export function allowed(line: string, rule: string): boolean {
+  const marker = line.match(/(?:\/\/|\/\*)\s*polish-allow:([\w-]+)\s+([^*]*)/);
+  return marker?.[1] === rule && (marker[2].match(/\b[\w-]+\b/g)?.length ?? 0) >= 3;
+}
+
 export function scanScope(scope: Scope, pattern: RegExp, rule: string): string[] {
   const match = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''));
-  const marker = 'polish-allow:' + rule;
-  const allowed = (line: string) => line.split(/[\s*/]+/).includes(marker);
   return scopeLines(scope).flatMap(([file, lines]) => {
     return lines.flatMap((line, index) => {
-      if (!match.test(line) || allowed(line) || allowed(lines[index - 1] ?? '')) return [];
+      if (!match.test(line) || allowed(line, rule) || allowed(lines[index - 1] ?? '', rule)) return [];
       return [`${file}:${index + 1}: ${line.trim()}`];
     });
   });
 }
 
-export function cssRules(scope: Scope): CssRule[] {
+export function cssRules(scope: Scope, include: (rule: postcss.Rule) => boolean = () => true): CssRule[] {
   return sourceFiles(scope, ['.css']).flatMap((file) => {
     const root = postcss.parse(readFileSync(file, 'utf8'), { from: file });
     const rules: CssRule[] = [];
     root.walkRules((rule) => {
+      if (!include(rule)) return;
       const body = rule.nodes.flatMap((node) =>
+        node.type === 'atrule' && node.name === 'apply' ? ['@apply ' + node.params + ';'] :
         node.type === 'decl' ? [`${node.prop}: ${node.value}${node.important ? ' !important' : ''};`] : [],
       ).join(' ');
       rules.push({ file, selector: rule.selector, body });
@@ -57,9 +64,14 @@ export function cssRules(scope: Scope): CssRule[] {
   });
 }
 
+export const fadedUtility = /\bopacity-(?:\d{1,2}(?:\.\d+)?(?![\d.])|\[(?:0|0?\.\d+|\d{1,2}(?:\.\d+)?%)\])/;
+
 export function fadedDisabledRules(scope: Scope): string[] {
   return cssRules(scope)
-    .filter((rule) => /:disabled|\[disabled\]|\[aria-disabled|-disabled\b/.test(rule.selector))
-    .filter((rule) => /opacity:\s*(?:0?\.\d+|0)\s*(?:!important\s*)?(?:;|$)/.test(rule.body))
+    .filter((rule) => /:disabled|\[(?:(?:aria|data)-)?disabled\b|-disabled\b/.test(rule.selector))
+    .filter(({ body }) => {
+      if (/@apply/.test(body) && fadedUtility.test(body)) return true;
+      return [...body.matchAll(/\bopacity:\s*([\d.]+)(%?)/g)].some(([, n, pct]) => Number(n) < (pct ? 100 : 1));
+    })
     .map((rule) => `${rule.file}: ${rule.selector}`);
 }

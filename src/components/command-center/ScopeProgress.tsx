@@ -138,7 +138,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
           <p className="mt-0.5 tabular-nums text-xs text-neutral-500">
             {milestones.map((m, i) => (
               <span key={m.label}>
-                {i > 0 && <span className="mx-1 text-neutral-300">→</span>}
+                {i > 0 && <span className="mx-1 text-neutral-500">→</span>}
                 {m.label} {formatStamp(m.at)}
               </span>
             ))}

@@ -145,7 +145,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
             <span className="font-bold text-ink">{root}</span>
             {hops.map((hop) => (
               <Fragment key={hop.eventId}>
-                <span aria-hidden className="text-neutral-300">→</span>
+                <span aria-hidden className="text-neutral-500">→</span>
                 <span className={hop.isActive ? 'font-bold text-[var(--status-success-fg)]' : 'font-semibold text-neutral-600'}>
                   {hop.coveringVehicle}
                   <span className="ml-0.5 font-normal text-neutral-500">

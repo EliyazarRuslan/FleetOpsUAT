@@ -10,6 +10,7 @@
  * decimals by default. Times are 24h — use `fmtTime` from `./date`.
  */
 
+const NUMBER = new Intl.NumberFormat('en-SG');
 const INT = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 0 });
 const MONEY = new Intl.NumberFormat('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -25,6 +26,11 @@ function toNumber(value: NumberInput): number | null {
 /** Singular noun for exactly 1, otherwise the plural (default: noun + "s"). */
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return count === 1 ? singular : pluralForm;
+}
+
+/** Group a reading or metric without forcing it to an integer. */
+export function fmtNumber(value: number): string {
+  return NUMBER.format(value);
 }
 
 /** Whole number with thousands separators: "1,234". */
@@ -67,6 +73,7 @@ export function fmtMoneyShort(value: NumberInput): string {
 /** Chart ticks have less room than KPI tiles: whole dollars, then 1.2k or 12k. */
 export function fmtMoneyAxis(value: number): string {
   const abs = Math.abs(value);
+  if (abs >= 1_000_000) return fmtMoneyCompact(value);
   if (abs < 1000 || !Number.isFinite(value)) return fmtMoneyShort(Math.round(value));
   return `${value < 0 ? '-' : ''}SGD ${(abs / 1000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
 }

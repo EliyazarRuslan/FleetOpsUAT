@@ -51,7 +51,7 @@ export default function CustomerCardList({ customers, expandedId, expandedCode, 
               onClick={() => onToggle(c)}
               aria-expanded={isExpanded}
               className={cn(
-                'w-full px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-primary)]',
+                'dashboard-touch w-full px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
                 isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50',
               )}
             >

@@ -9,7 +9,7 @@ import Pagination from '@/components/ui/Pagination';
 import QueryState from '@/components/ui/QueryState';
 import SearchNoMatches from '@/components/ui/SearchNoMatches';
 import { DEFAULT_PAGE_SIZE, PLATE_COL, paginate } from '@/components/ui/table';
-import { fmtCount } from '@/lib/format/number';
+import { fmtCount, fmtNumber } from '@/lib/format/number';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
@@ -124,7 +124,7 @@ export default function GenericFleetTab(props: GenericFleetTabProps) {
       {allItems.length > 0 && (
         <DataTableToolbar
           search={{ value: url.search.input, onChange: url.search.onChange, onClear: url.search.clear, placeholder: 'Search…', label: `Search ${many}` }}
-          count={url.search.query ? `${fmtCount(sorted.length, one, many)} of ${allItems.length.toLocaleString('en-SG')}` : fmtCount(allItems.length, one, many)}
+          count={url.search.query ? `${fmtCount(sorted.length, one, many)} of ${fmtNumber(allItems.length)}` : fmtCount(allItems.length, one, many)}
           saving={staged.saving}
           exportItem={{ type: `fleet-${tabId}`, label: many.charAt(0).toUpperCase() + many.slice(1), path: `/api/fleet/export/${tabId}`, params: { q: url.search.query, sort: url.sort.key, dir: url.sort.key ? url.sort.dir : '' } }}
           exportRows={sorted.length}

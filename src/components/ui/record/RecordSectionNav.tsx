@@ -23,7 +23,7 @@ export default function RecordSectionNav({ sections, minSections = 6 }: RecordSe
           <li key={section.id}>
             <a
               href={`#${section.id}`}
-              className="interactive inline-flex items-center rounded-sm border border-neutral-200 bg-surface-raised px-3 py-1 text-xs font-semibold text-neutral-600 hover:border-ink hover:text-ink"
+              className="dashboard-touch interactive inline-flex items-center rounded-sm border border-neutral-200 bg-surface-raised px-3 py-1 text-xs font-semibold text-neutral-600 hover:border-ink hover:text-ink"
             >
               {section.label}
             </a>

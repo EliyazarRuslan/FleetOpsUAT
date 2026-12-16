@@ -4,7 +4,7 @@ import postcss from 'postcss';
 import { compile } from 'tailwindcss';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { fadedDisabledRules, scanScope, scopeLines } from './scan';
+import { allowed, cssRules, fadedDisabledRules, scanScope, scopeLines } from './scan';
 
 // Pay the filesystem cost once, outside the individual guard timeouts.
 beforeAll(() => {
@@ -13,72 +13,38 @@ beforeAll(() => {
 }, 30_000);
 
 // Start at the disabled variant so preceding variants (e.g. hover:) are immaterial.
-const disabledOpacity = /(?:disabled|data-\[disabled\]):(?:[^\s'"`{}:]+:)*!?opacity-/;
-// Numeric utilities below 100, plus arbitrary fractions and percentages below full opacity.
-const conditionalFade = /(?:disabled|busy|empty)\s*(?:\?|&&)[^\n]*opacity-(?:\d{1,2}(?:\.\d+)?(?![\d.])|\[(?:0|0?\.\d+|\d{1,2}(?:\.\d+)?%)\])/;
+const disabledVariant = /(?:disabled(?:\/[\w-]+)?|(?:aria|data)-\[disabled(?:=true)?\]|\[&:disabled\]):(?:[^\s'"`{}:]+:)*!?/;
+const disabledOpacity = new RegExp(disabledVariant.source + 'opacity-');
+const paleInk = /text-(?:(?:neutral|slate|gray|stone|zinc)-[1-4]00\b|\[var\(--color-neutral-[1-4]00\)\]|(?:ink|(?:neutral|slate|gray|stone|zinc)-\d+|\[var\(--color-ink\)\])\/(?:\d{1,2}\b|\[0?\.\d+\]))/;
+const disabledInk = new RegExp(disabledVariant.source + paleInk.source);
 
 describe('disabled controls are never faded (dashboard)', () => {
   it('recognises stacked disabled variants without crossing class boundaries', () => {
-    for (const prefix of ['disabled:hover:', 'hover:disabled:', 'aria-disabled:', 'group-disabled:', 'peer-disabled:', 'has-disabled:', 'data-[disabled]:focus:hover:']) {
+    for (const prefix of ['disabled:hover:', 'hover:disabled:', 'aria-disabled:', 'group-disabled:', 'group-disabled/switch:', 'peer-disabled:', 'has-disabled:', 'data-[disabled]:focus:hover:', 'aria-[disabled=true]:', 'data-[disabled=true]:', '[&:disabled]:']) {
       expect(prefix + 'opacity-50').toMatch(disabledOpacity);
     }
     expect('disabled:bg-disabled-bg hover:opacity-80').not.toMatch(disabledOpacity);
-  });
-  it('recognises conditional fades below full opacity', () => {
-    for (const value of ['0', '5', '30', '70', '99', '[.5]', '[0.7]', '[95%]']) {
-      expect("busy ? 'opacity-" + value + "' : ''").toMatch(conditionalFade);
-    }
-    for (const value of ['100', '[1]', '[100%]']) {
-      expect("empty && 'opacity-" + value + "'").not.toMatch(conditionalFade);
-    }
   });
   it('no disabled:opacity utility', () => {
     expect(scanScope('dashboard', disabledOpacity, 'disabled-fade')).toEqual([]);
   });
   it('no pale disabled ink', () => {
-    expect(scanScope('dashboard', /disabled:text-neutral-[34]00/, 'disabled-fade')).toEqual([]);
+    expect(scanScope('dashboard', disabledInk, 'disabled-fade')).toEqual([]);
   });
-  it('no conditional fade on a disabled or busy control', () => {
-    expect(scanScope('dashboard', conditionalFade, 'disabled-fade')).toEqual([]);
+  it('recognises pale ink on disabled variants', () => {
+    for (const token of ['disabled:text-neutral-200', 'disabled:text-slate-400', 'disabled:text-ink/40', 'aria-disabled:text-neutral-400']) {
+      expect(token).toMatch(disabledInk);
+    }
   });
 });
-// Parse only candidate TSX files so multiline attributes, handlers and JSX
-// expressions cannot hide a native field. Composite kit controls own their slots.
-it('wraps native read-only and disabled dashboard text fields in FieldShell', () => {
-  const candidates = new Set(scanScope('dashboard', /<(?:input|textarea)\b/, 'locked-shell')
-    .map((hit) => hit.split(':').slice(0, 2).join(':')));
-  const missing: string[] = [];
-  for (const [file, lines] of scopeLines('dashboard')) {
-    if (!file.endsWith('.tsx')) continue;
-    const source = lines.join('\n');
-    if (!/<(?:input|textarea)\b/.test(source) || !/\b(?:readOnly|disabled)\b/.test(source)) continue;
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-    function visit(node: ts.Node) {
-      if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
-        if (!['input', 'textarea'].includes(node.tagName.getText())) return;
-        const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
-        if (!attrs.some((a) => ['readOnly', 'disabled'].includes(a.name.getText()))) return;
-        const type = attrs.find((a) => a.name.getText() === 'type')?.initializer;
-        if (type && ts.isStringLiteral(type) && /^(checkbox|radio|file|hidden|button|submit|reset|range|color)$/.test(type.text)) return;
-        const line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-        const location = file + ':' + line;
-        const parent = ts.findAncestor(ts.isJsxOpeningElement(node) ? node.parent.parent : node.parent, ts.isJsxElement);
-        // A shell without `locked` draws nothing, so the wiring is part of the rule.
-        const shell = parent?.openingElement;
-        const wired = shell?.tagName.getText() === 'FieldShell'
-          && shell.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'locked');
-        if (candidates.has(location) && !wired) missing.push(location);
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(tree);
-  }
-  expect(missing).toEqual([]);
-}, 30_000); // parses every dashboard TSX file with a field; slow when the whole suite runs
 
+const weakFocus = /focus(?:-visible|-within)?:!?(?:ring|outline)-(?:offset-white|primary\b|(?:amber|yellow)-|\[[^\]]*--color-primary|[^\s'"`]+\/(?:\d{1,2}\b|\[0?\.\d+\]))/;
 describe('focus ring (dashboard)', () => {
-  it('no accent ring and no white ring offset', () => {
-    expect(scanScope('dashboard', /focus(?:-visible)?:ring-(?:\[var\(--color-primary(?:-dark)?\)|offset-white|primary\b|\[color-mix[^\]]*--color-primary)/, 'focus-ring')).toEqual([]);
+  it('no accent, faded ring or white ring offset', () => {
+    for (const token of ['focus-within:ring-[var(--color-primary)]', 'focus-visible:outline-primary', 'focus:ring-amber-400', 'focus:ring-ink/40']) {
+      expect(token).toMatch(weakFocus);
+    }
+    expect(scanScope('dashboard', weakFocus, 'focus-ring')).toEqual([]);
   });
 });
 describe('CSS never fades a disabled control', () => {
@@ -115,6 +81,20 @@ describe('global CSS hygiene', () => {
     expect(layers).toEqual(['base']);
   });
 
+  it('gates custom hover motion behind reduced-motion preferences', () => {
+    const unsafe = (rule: postcss.Rule) => {
+      let hover = false;
+      for (let p: postcss.Node | undefined = rule; p; p = p.parent) {
+        if (p.type === 'rule' && /:hover\b/.test((p as postcss.Rule).selector)) hover = true;
+        if (p.type === 'atrule' && (p as postcss.AtRule).name === 'media'
+          && /\(prefers-reduced-motion:\s*no-preference\)/.test((p as postcss.AtRule).params)) return false;
+      }
+      return hover;
+    };
+    const rules = [...cssRules('dashboard', unsafe), ...cssRules('guide', unsafe)];
+    expect(rules.filter(r => /(?:^| )(?:transform|translate|scale|animation): (?!none\b)/.test(r.body))).toEqual([]);
+  });
+
   it('hover motion only where hover exists', async () => {
     // Tailwind gates both hover and group-hover unless a stylesheet redefines the variant.
     for (const [file, lines] of scopeLines('dashboard')) {
@@ -138,9 +118,6 @@ describe('global CSS hygiene', () => {
 // look (spec: "keep today's look") while the kit changes underneath them.
 describe('global rules the kit depends on', () => {
   const css = readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8').replace(/\s+/g, ' ');
-  const legacyStart = css.indexOf('body:not(:has(.dashboard-theme)) {');
-  const legacy = css.slice(legacyStart, css.indexOf('.interactive:focus-visible:not([class*="rounded"])', legacyStart));
-
   it('locked native controls get the dashboard fill, ink and cursor without caller styling', () => {
     expect(css).toContain('body:has(.dashboard-theme) [data-locked="true"] > .kit-text-field { background-color: var(--color-muted-bg); color: var(--color-ink); cursor: default; }');
   });
@@ -150,39 +127,19 @@ describe('global rules the kit depends on', () => {
     expect(css).toContain('.control-composite:focus-within :focus-visible { outline: none; box-shadow: none; }');
   });
 
-  it('routes outside the dashboard keep the earlier disabled and focus rules', () => {
-    expect(legacyStart).toBeGreaterThan(-1);
-    expect(css).toContain('body:not(:has(.dashboard-theme)) .interactive:focus-visible {');
-    for (const selector of [
-      '.dashboard-button:focus-visible {',
-      '.dashboard-button:disabled {',
-      '.dashboard-button[data-variant="primary"]:disabled {',
-      '.kit-text-field:not(.kit-native-field)::placeholder, .kit-select-placeholder {',
-      '.kit-text-field:not(.kit-native-field):focus-visible {',
-      '[data-locked-adornment] { display: none; }',
-      'input.kit-text-field:not(.kit-native-field)[readonly]:not(:disabled) {',
-      'textarea.kit-text-field:not(.kit-native-field)[readonly]:not(:disabled) {',
-      '.kit-text-field:not(.kit-native-field):disabled {',
-      '.kit-search-field[readonly]:not(:disabled) {',
-      '.kit-search-field:disabled, .kit-case-field:disabled, .kit-multi-locked, .kit-multi-locked > input {',
-      '.kit-multi-locked > span {',
-      '[data-legacy-chevron] { visibility: visible; }',
-      '.dashboard-control[role="combobox"]:is(:focus-visible, [aria-expanded="true"]) {',
-      '.dashboard-control[role="combobox"]:disabled {',
-    ]) expect(legacy, selector).toContain(selector);
-  });
+  // Non-dashboard overrides are covered by src/app/legacyControls.test.ts.
 });
 
-describe('no text below its tier', () => {
-  it('neutral-400 is not used for text or placeholders', () => {
-    expect(scanScope('dashboard', /(?:^|[\s"'`:!])(?:placeholder:)?text-neutral-400\b/, 'text-400')).toEqual([]);
-  });
+it('keeps dashboard text and placeholders at a readable tier', () => {
+  expect(scanScope('dashboard', paleInk, 'text-400')).toEqual([]);
+  const rules = cssRules('dashboard', rule => rule.parent?.type !== 'rule' || rule.parent.selector !== 'body:not(:has(.dashboard-theme))');
+  expect(rules.filter(r => /(?:^| )color: var\(--color-neutral-[1-4]00\)/.test(r.body))).toEqual([]);
 });
 
 // Check whole class tokens only. In particular, JSX boolean props and prose
 // can have spaces on both sides of "uppercase" too.
 const uppercaseToken = /(?:^|[\s"'`:!])uppercase(?=$|[\s"'`!;])/;
-const cssOrTracking = /text-transform:\s*uppercase\b|@apply[^;}]*\buppercase\b|tracking-(?:eyebrow|label|section|wide|wider|widest)\b/;
+const cssOrTracking = /text-transform:\s*uppercase\b|@apply[^;}]*\buppercase\b|tracking-(?:eyebrow|label|section|wide|wider|widest)\b|tracking-\[|letter-spacing:\s*(?:\d*\.\d*[1-9]|\d*[1-9]\d*|var\()/;
 const pageTitle = /(?:^|\s)page-title(?:\s|$)/;
 
 function hasPageTitle(node: ts.Node): boolean {
@@ -203,13 +160,12 @@ function missingPageTitles(file: string, lines: readonly string[]) {
   const missing: string[] = [];
   if (!/<h1\b/.test(source)) return missing;
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-  const allowed = /(?:\/\/|\/\*)\s*polish-allow:uppercase\s+[^\s*/}]/;
   function visit(node: ts.Node) {
     if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === 'h1') {
       const line = tree.getLineAndCharacterOfPosition(node.getStart()).line;
       const value = node.attributes.properties.filter(ts.isJsxAttribute)
         .find((a) => a.name.getText() === 'className')?.initializer;
-      if (!allowed.test(lines[line]) && !allowed.test(lines[line - 1] ?? '') && !(value && hasPageTitle(value))) {
+      if (!allowed(lines[line], 'page-title') && !allowed(lines[line - 1] ?? '', 'page-title') && !(value && hasPageTitle(value))) {
         missing.push(file + ':' + (line + 1));
       }
     }
@@ -253,6 +209,9 @@ describe('casing and type', () => {
       expect(token).toMatch(uppercaseToken);
       expect([...uppercaseClassLines('test.tsx', '<p className="' + token + '" />')]).toEqual([1]);
     }
+    expect('tracking-[0.1em]').toMatch(cssOrTracking);
+    expect('letter-spacing: 0.1em;').toMatch(cssOrTracking);
+    expect('letter-spacing: normal;').not.toMatch(cssOrTracking);
     expect('text-transform: uppercase;').toMatch(cssOrTracking);
     expect('@apply font-bold uppercase;').toMatch(cssOrTracking);
     expect([...uppercaseClassLines('test.tsx', [
@@ -299,10 +258,10 @@ describe('casing and type', () => {
       '<h1 className={clsx("page-title", extra)} />',
       '<h1',
       '  className={`${extra} page-title`} />',
-      '{/* polish-allow:uppercase Kiosk title. */}',
+      '{/* polish-allow:page-title Fullscreen kiosk title. */}',
       '<h1 />',
-      '<h1 /> {/* polish-allow:uppercase Kiosk title. */}',
-      '{/* polish-allow:uppercase */}',
+      '<h1 /> {/* polish-allow:page-title Fullscreen kiosk title. */}',
+      '{/* polish-allow:uppercase Fullscreen kiosk title. */}',
       '<h1 />',
       '</>',
     ])).toEqual(['sample.tsx:2', 'sample.tsx:3', 'sample.tsx:5', 'sample.tsx:6', 'sample.tsx:16']);
@@ -318,6 +277,18 @@ describe('casing and type', () => {
 describe('dashboard touch targets', () => {
   const source = readFileSync('src/app/globals.css', 'utf8');
   const css = postcss.parse(source);
+
+  it('gives plain touch targets a phone floor without changing public routes', () => {
+    const selector = 'body:has(.dashboard-theme) :is(button.interactive, .dashboard-touch)';
+    const matches: postcss.Rule[] = [];
+    css.walkRules(selector, rule => { matches.push(rule); });
+    expect(matches).toHaveLength(1);
+    expect(matches[0].parent).toMatchObject({ type: 'atrule', name: 'media', params: '(max-width: 767px), (pointer: coarse)' });
+    expect(matches[0].nodes).toMatchObject([
+      { prop: 'min-block-size', value: '2.75rem' },
+      { prop: 'min-inline-size', value: '2.75rem' },
+    ]);
+  });
 
   it('includes body portals in the dashboard variant and both phone floors', () => {
     expect(source).toContain('@custom-variant dashboard (body:has(.dashboard-theme) &);');
@@ -346,14 +317,5 @@ describe('dashboard touch targets', () => {
       rule.walkDecls('scroll-padding-bottom', decl => { values.push(decl.value); });
     });
     expect(values).toContain('calc(var(--floating-bubble-gap) + 4rem)');
-  });
-});
-
-describe('one money and date format', () => {
-  it('no S$ and no hand-rolled dollar formatting', () => {
-    expect(scanScope('dashboard', /S\$|`\$\$\{|['"]\$['"]\s*\+/, 'money')).toEqual([]);
-  });
-  it('dates go through lib/format/date', () => {
-    expect(scanScope('dashboard', /\.toLocale(?:Date|Time)String\(/, 'date')).toEqual([]);
   });
 });

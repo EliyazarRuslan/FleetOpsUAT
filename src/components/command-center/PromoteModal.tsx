@@ -1,7 +1,8 @@
 'use client';
 
+import { fmtCalendarDay } from '@/lib/format/date';
 import { useState } from 'react';
-import { todaySg, addDaysIso, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
+import { todaySg, addDaysIso, sgMinutesOfDay } from '@/lib/sgTime';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import Textarea from '@/components/ui/textarea';
@@ -47,7 +48,7 @@ const fmtCutoff = (mins: number) =>
   `${Math.floor(mins / 60).toString().padStart(2, '0')}:${(mins % 60).toString().padStart(2, '0')}`;
 
 /** "31 Jul" for a yyyy-MM-dd date, in Singapore time. */
-const chipLabel = (iso: string) => fmtIsoDayLabel(iso, { day: 'numeric', month: 'short' });
+const chipLabel = (iso: string) => fmtCalendarDay(iso, 'short');
 
 // flat-allow: selectable option button
 const CHOICE_CLS = 'interactive rounded-md border px-3 py-2 text-left text-sm font-semibold transition-colors';
@@ -87,7 +88,7 @@ function DatePicker({ date, setDate, todayIso, tomorrowIso }: { date: string; se
       <legend className="label-section mb-2 text-[var(--color-gb-ink-soft)]">Target date</legend>
       <div className="grid grid-cols-2 gap-2">
         {choices.map((d) => (
-          <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`${CHOICE_CLS} ${choiceStateCls(date === d.value)}`}>
+          <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`dashboard-touch ${CHOICE_CLS} ${choiceStateCls(date === d.value)}`}>
             {d.label}
           </button>
         ))}
@@ -187,7 +188,7 @@ export default function PromoteModal({
                   onClick={() => !st.blocked && setSlot(m.key)}
                   disabled={st.blocked}
                   title={st.title}
-                  className={`${CHOICE_CLS} flex items-center justify-between disabled:cursor-not-allowed disabled:text-disabled-fg ${choiceStateCls(slot === m.key)}`}
+                  className={`dashboard-touch ${CHOICE_CLS} flex items-center justify-between disabled:cursor-not-allowed disabled:text-disabled-fg ${choiceStateCls(slot === m.key)}`}
                 >
                   <span>{m.label}</span>
                   <span className={`tabular-nums text-xs ${st.tone}`}>{st.label}</span>

@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -8,7 +9,6 @@ import { toast } from '@/components/ui/Toast';
 import { plainErrorMessage } from '@/components/ui/errorMessage';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { PREOPEN_MODULE } from '@/lib/preopen/types';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { detailKey, isConflict, pdfHref, useQcMutations, type PreopenCheckDetail } from '../_lib/api';
 import { signStateOf } from '../_lib/format';
 import PreopenSection from './PreopenSection';
@@ -27,11 +27,11 @@ function SignedSummary({ view }: QcPanelProps) {
       <dl className="flex flex-col gap-2">
         <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 text-sm">
           <dt className="text-neutral-500">Signed</dt>
-          <dd className="min-w-0 break-words font-medium text-ink">{`${view.qcSignedByName ?? 'QC Lead'} · ${fmtSgDateTime(view.qcSignedAt)}`}</dd>
+          <dd className="min-w-0 break-words font-medium text-ink">{`${view.qcSignedByName ?? 'QC Lead'} · ${fmtDateTime(view.qcSignedAt)}`}</dd>
         </div>
       </dl>
       {view.pdfReady && (
-        <a href={pdfHref(view.id)} target="_blank" rel="noopener noreferrer" className="interactive self-start text-sm font-medium text-ink underline underline-offset-2">
+        <a href={pdfHref(view.id)} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link interactive self-start text-sm font-medium text-ink underline underline-offset-2">
           View QC Log
         </a>
       )}

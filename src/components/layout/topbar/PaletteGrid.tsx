@@ -42,7 +42,7 @@ export function PaletteGrid({ value, onChange }: { value: PaletteId; onChange: (
             onClick={() => onChange(palette.id)}
             onFocus={() => setFocusIndex(index)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className="group flex flex-col items-center gap-1 rounded-sm p-1 hover:bg-muted-bg"
+            className="dashboard-touch group flex flex-col items-center gap-1 rounded-sm p-1 hover:bg-muted-bg"
           >
             <span
               aria-hidden="true"

@@ -23,7 +23,7 @@ export default function EmptySlotLine({ slotKey, label, maxSlots, booked = 0, on
       <span className="cc-caption">{booked > 0 ? 'No open jobs' : 'No jobs'}</span>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {headerAction}
-        <button type="button" onClick={onAdd} aria-label={`Add a job to ${label}`} className="cc-btn cc-btn-sm">
+        <button type="button" onClick={onAdd} aria-label={`Add a job to ${label}`} className="dashboard-touch cc-btn cc-btn-sm">
           Add to slot
         </button>
       </div>

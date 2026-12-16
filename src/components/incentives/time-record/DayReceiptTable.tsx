@@ -179,10 +179,10 @@ function ReceiptHead() {
         <th className={`${TH} text-center`}>Start</th>
         <th className={`${TH} text-center`}>OT</th>
         <th className={`${TH} text-center`}>No. of Detail</th>
-        <th className={`${TH} text-right`}>Major claim $</th>
-        <th className={`${TH} text-right`}>Detail × $2</th>
-        <th className={`${TH} text-right`}>Trip allow. $</th>
-        <th className={`${TH} text-right`}>Amount $</th>
+        <th className={`${TH} text-right`}>Major claim (SGD)</th>
+        <th className={`${TH} text-right`}>Detail × SGD 2</th>
+        <th className={`${TH} text-right`}>Trip allow. (SGD)</th>
+        <th className={`${TH} text-right`}>Amount (SGD)</th>
         <th className={`${TH} w-16`} aria-label="Actions" />
       </tr>
     </thead>

@@ -54,7 +54,7 @@ describe('EarlyJobsSection', () => {
     mount([item()]);
     expect(await screen.findByText('08:45')).toBeTruthy();
     expect(screen.getByText('08:47 · 17 min late')).toBeTruthy();
-    expect(chipText('Ahmad Rizal')).toBe('Late — $25 held · Ahmad Rizal');
+    expect(chipText('Ahmad Rizal')).toBe('Late — SGD 25.00 held · Ahmad Rizal');
     expect(screen.getByText('1 late')).toBeTruthy();
     expect(screen.getByText('DTL0000412')).toBeTruthy();
   });
@@ -67,9 +67,9 @@ describe('EarlyJobsSection', () => {
 
   it('asks for a reason before restoring', async () => {
     mount([item()]);
-    fireEvent.click(await screen.findByRole('button', { name: /Restore Early Job \$25 for GBF7285T/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Restore Early Job SGD 25\.00 for GBF7285T/ }));
     const dialog = await screen.findByRole('dialog');
-    const confirm = within(dialog).getByRole('button', { name: 'Restore $25' }) as HTMLButtonElement;
+    const confirm = within(dialog).getByRole('button', { name: 'Restore SGD 25.00' }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Jam on PIE' } });
     fireEvent.click(confirm);
@@ -168,10 +168,10 @@ describe('EarlyJobsSection — per-job pending and a11y', () => {
   };
   const btn = (name: RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
   const restore = async (plate: string) => {
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Restore Early Job \\$25 for ${plate}`) }));
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Restore Early Job SGD 25\\.00 for ${plate}`) }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Jam on PIE' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore $25' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore SGD 25.00' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   };
 
@@ -179,12 +179,12 @@ describe('EarlyJobsSection — per-job pending and a11y', () => {
     hang([...two, item({ jobId: 'job-3', vehicleNumber: 'SBA9Z', state: 'LATE' })]);
     await restore('GBF7285T');
     await restore('SGX1234A');
-    await waitFor(() => expect(btn(/Restore Early Job \$25 for GBF7285T/).disabled).toBe(true));
+    await waitFor(() => expect(btn(/Restore Early Job SGD 25\.00 for GBF7285T/).disabled).toBe(true));
     expect(btn(/Untag Early Job GBF7285T/).disabled).toBe(true);
-    expect(btn(/Restore Early Job \$25 for SGX1234A/).disabled).toBe(true);
+    expect(btn(/Restore Early Job SGD 25\.00 for SGX1234A/).disabled).toBe(true);
     expect(btn(/Untag Early Job SGX1234A/).disabled).toBe(true);
-    expect(btn(/Restore Early Job \$25 for SBA9Z/).disabled).toBe(false);
-    expect(btn(/Restore Early Job \$25 for GBF7285T/).getAttribute('aria-busy')).toBe('true');
+    expect(btn(/Restore Early Job SGD 25\.00 for SBA9Z/).disabled).toBe(false);
+    expect(btn(/Restore Early Job SGD 25\.00 for GBF7285T/).getAttribute('aria-busy')).toBe('true');
   });
 
   it('links the blocked reason to Re-tag', async () => {
@@ -203,16 +203,16 @@ describe('EarlyJobsSection — per-job pending and a11y', () => {
   });
 });
 
-describe('EarlyJobsSection — job closed after the $25 was filed', () => {
+describe('EarlyJobsSection — job closed after the SGD 25.00 was filed', () => {
   const closed = (over: Partial<EarlyJobItem> = {}) => item({
     state: 'ON_TIME', departLabel: '12 min before 08:30', jobClosed: true, jobStatus: 'CANCELLED', ...over,
   });
 
-  it('opens by itself and shows the closed chip with Take back $25 and no Re-tag', async () => {
+  it('opens by itself and shows the closed chip with Take back SGD 25.00 and no Re-tag', async () => {
     mount([closed()]);
     expect(await screen.findByText('Job cancelled — Traffic decides')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Take back Early Job \$25 for GBF7285T/ }).textContent).toContain('Take back $25');
-    expect(screen.getByText('Leave as is to keep the $25')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Take back Early Job SGD 25\.00 for GBF7285T/ }).textContent).toContain('Take back SGD 25.00');
+    expect(screen.getByText('Leave as is to keep the SGD 25.00')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Re-tag/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Untag Early Job/ })).toBeNull();
   });
@@ -222,13 +222,13 @@ describe('EarlyJobsSection — job closed after the $25 was filed', () => {
     expect(await screen.findByText('Job failed — Traffic decides')).toBeTruthy();
   });
 
-  it('takes the $25 back only with a reason', async () => {
+  it('takes the SGD 25.00 back only with a reason', async () => {
     mount([closed()]);
-    fireEvent.click(await screen.findByRole('button', { name: /Take back Early Job \$25 for GBF7285T/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Take back Early Job SGD 25\.00 for GBF7285T/ }));
     const dialog = await screen.findByRole('dialog');
     expect(decisionBody()).toBeNull();
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Customer cancelled' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Take back $25' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Take back SGD 25.00' }));
     await waitFor(() => expect(decisionBody()).toEqual({ jobId: 'job-1', decision: 'UNTAG', note: 'Customer cancelled' }));
   });
 });

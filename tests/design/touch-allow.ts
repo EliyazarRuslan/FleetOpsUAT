@@ -1,0 +1,25 @@
+// Only controls with a separately verified hit area belong here. The rendered
+// targets metric in the visual harness remains authoritative.
+export const touchAllow: Record<string, string> = {
+  'src/app/(dashboard)/limousine/_components/AnalyticsHoursReport.tsx:59': 'Shared TAB_BASE uses button.interactive',
+  'src/app/(dashboard)/limousine/_components/CalendarTab.tsx:75': 'Shared TAB_BASE uses button.interactive',
+  'src/components/layout/CollapsedNavSearch.tsx:52': 'Full viewport fixed backdrop',
+  'src/components/layout/topbar/TopBar.tsx:77': 'Desktop sidebar toggle hidden until lg',
+  'src/components/maintenance/MaintenanceActionForm.tsx:203': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/MaintenanceActionForm.tsx:211': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/MaintenanceDialog.tsx:39': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/MaintenanceVehicleDetail.tsx:62': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/MaintenanceVehicleDetail.tsx:70': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/MaintenanceVehicleDetail.tsx:117': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/PlanCard.tsx:103': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/PlanCard.tsx:112': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/maintenance/PlanCard.tsx:124': 'Shared formFields buttonClass uses button.interactive',
+  'src/components/replacements/ViewToggle.tsx:29': 'Shared TAB_BASE uses button.interactive',
+  'src/components/ui/ExportButton.tsx:68': 'triggerClass uses TRIGGER_BASE with dashboard-touch',
+  'src/components/ui/ExportButton.tsx:74': 'triggerClass uses TRIGGER_BASE with dashboard-touch',
+  'src/components/ui/ExportButton.tsx:113': 'triggerClass uses TRIGGER_BASE with dashboard-touch',
+  'src/components/ui/table/RowActions.tsx:142': 'Row size supplies min-h-11 and min-w-11, covered in TouchTargets.test.tsx',
+  'src/components/ui/table/RowActions.tsx:147': 'Row size supplies min-h-11 and min-w-11, covered in TouchTargets.test.tsx',
+  'src/components/ui/tabs/TabButton.tsx:29': 'Shared TAB_BASE uses button.interactive',
+  'src/components/ui/tabs/TabsMoreMenu.tsx:55': 'Shared TAB_BASE uses button.interactive',
+};

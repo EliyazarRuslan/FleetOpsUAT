@@ -33,7 +33,7 @@ export default function CompletedJobRowActions({ job, canReopen, canApproveReope
       : null;
   const actions = [review, reopen].filter((a): a is RowAction => a !== null);
 
-  if (actions.length === 0) return <span className="text-neutral-300">—</span>;
+  if (actions.length === 0) return <span className="text-neutral-500">—</span>;
 
   return (
     // Not a control itself — it keeps clicks on the actions (and the portalled

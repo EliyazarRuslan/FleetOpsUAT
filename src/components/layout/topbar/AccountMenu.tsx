@@ -69,7 +69,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
               rel="noopener noreferrer"
               role="menuitem"
               onClick={close}
-              className="flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-ink hover:bg-muted-bg"
+              className="dashboard-touch flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-ink hover:bg-muted-bg"
             >
               User Guide
             </a>
@@ -77,7 +77,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
               type="button"
               role="menuitem"
               onClick={handleLogout}
-              className="flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+              className="dashboard-touch flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
             >
               Sign Out
             </button>

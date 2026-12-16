@@ -4,8 +4,8 @@ import { cssRules, fadedDisabledRules, scanScope } from './scan';
 // Exercise the real directory walker without writing fixtures into src/.
 const files: Record<string, string> = {
   'src/components/ui/control.tsx': [
-    '  hit /*polish-allow:sample inline */',
-    '// polish-allow:sample above',
+    '  hit /*polish-allow:sample this is inline */',
+    '// polish-allow:sample see reason above',
     'hit',
     '  hit  ',
     'hit // polish-allow:sample-other unrelated',
@@ -21,6 +21,8 @@ const files: Record<string, string> = {
   'src/app/other/page.css': 'hit',
   'src/app/root.css': '.hit {}',
   'src/app/disabled.css': '.faded:disabled { opacity: .5 !important; } .solid:disabled { opacity: 1 !important; }',
+  'src/app/fade.css': '.pct:disabled {opacity: 50%} .apply[aria-disabled=true] {@apply opacity-50;} .full:disabled {opacity: 100%}',
+  'src/components/reasons.ts': '// polish-allow:sample two words\noops\noops /* polish-allow:sample */',
   'src/app/root.ts': 'hit',
   'src/app/root.test.css': '.hit {}',
   'src/app/flat/page.css': '.hit {}',
@@ -51,6 +53,10 @@ describe('scanScope', () => {
     ]);
   });
 
+  it('rejects missing and short reasons', () => {
+    expect(scanScope('dashboard', /oops/, 'sample')).toHaveLength(2);
+  });
+
   it('includes only dashboard roots, top-level app CSS and non-mobile, non-runner components', () => {
     expect(scanScope('dashboard', /hit/, 'sample').map((line) => line.split(':')[0])).toEqual([
       'src/app/(dashboard)/page.tsx', 'src/app/flat/page.css', 'src/app/root.css', 'src/app/theme/page.ts',
@@ -67,5 +73,7 @@ it('flattens media rules and removes CSS comments', () => {
 });
 
 it('reports a disabled fade with !important but allows full opacity', () => {
-  expect(fadedDisabledRules('dashboard')).toEqual(['src/app/disabled.css: .faded:disabled']);
+  expect(fadedDisabledRules('dashboard')).toEqual([
+    'src/app/disabled.css: .faded:disabled', 'src/app/fade.css: .pct:disabled', 'src/app/fade.css: .apply[aria-disabled=true]',
+  ]);
 });

@@ -19,13 +19,12 @@ export default function SortHeaderButton({
     <button
       type="button"
       onClick={onClick}
-      className={`group inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${active ? 'text-ink' : ''}`}
+      className={`dashboard-touch group inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${active ? 'text-ink' : ''}`}
       title={`Sort by ${label.toLowerCase()}`}
     >
       <span className="text-left">{label}</span>
       <span
         aria-hidden
-        // polish-allow:disabled-fade Only the sort arrow appears on hover.
         className={`text-xs leading-none transition-opacity ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}
       >
         {active && descending ? '▼' : '▲'}

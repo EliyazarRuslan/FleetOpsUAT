@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -37,14 +38,7 @@ const SOURCE_LABEL: Record<CronJob['source'], string> = {
 };
 
 function formatSgt(iso: string | Date): string {
-  return new Date(iso).toLocaleString('en-SG', {
-    timeZone: 'Asia/Singapore',
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return fmtDateTime(iso);
 }
 
 function nextRunText(next: Date | null, enabled: boolean): string {

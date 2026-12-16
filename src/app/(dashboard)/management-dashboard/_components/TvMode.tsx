@@ -104,7 +104,7 @@ export default function TvMode({ tabs, initialTab, render, onExit }: TvModeProps
         </CspDiv>
       </div>
 
-      <p className="mt-4 shrink-0 text-center text-xs text-white/40">
+      <p className="mt-4 shrink-0 text-center text-xs text-white/80">
         Esc or the Exit button leaves TV mode · hover to pause
       </p>
     </div>
@@ -122,7 +122,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
         <span className="text-sm font-bold tracking-[var(--tracking-label)] text-[var(--color-primary-on-dark)]">GOLDBELL</span>
         <span className="text-sm font-semibold text-white/70">FleetOps</span>
       </div>
-      {/* polish-allow:uppercase Fullscreen TV title is read at a distance. */}
+      {/* polish-allow:page-title Fullscreen TV title is read at a distance. */}
       <h1 className="text-2xl font-bold text-white">{title}</h1>
       <div className="flex items-center gap-3">
         <span

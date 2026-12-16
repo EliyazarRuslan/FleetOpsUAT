@@ -34,7 +34,7 @@ function Thumb({ file, href, disabled, onRemove }: ThumbProps) {
   const name = file.fileName ?? 'Attachment';
   return (
     <li className="flex flex-col gap-1">
-      <a href={href} target="_blank" rel="noopener noreferrer" className="interactive block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" aria-label={`Open ${name}`}>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="dashboard-touch interactive block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" aria-label={`Open ${name}`}>
         {file.contentType?.startsWith('image/') ? (
           // eslint-disable-next-line @next/next/no-img-element -- access-checked file route; next/image cannot proxy it
           <img src={href} alt={name} loading="lazy" className="aspect-square w-full rounded-lg border border-[var(--color-warm-border)] object-cover" />

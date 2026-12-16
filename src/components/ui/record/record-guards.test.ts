@@ -3,6 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scanScope } from '../../../../tests/design/scan';
 
+const truncation = /\b(?:truncate|line-clamp-\d+|text-ellipsis)\b|\b(overflow-hidden|whitespace-nowrap)\b[^"'\x60]*\b(?!\1)(?:overflow-hidden|whitespace-nowrap)\b/;
+
+it.each(['truncate', 'line-clamp-1', 'text-ellipsis', 'overflow-hidden flex whitespace-nowrap', 'whitespace-nowrap overflow-hidden'])('rejects %s', (token) => {
+  expect(token).toMatch(truncation);
+});
+
 const DIR = 'src/components/ui/record';
 const SOURCES = readdirSync(DIR)
   .filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))
@@ -22,12 +28,12 @@ describe('record components stay CSP- and token-safe', () => {
   });
 
   it.each(SOURCES)('$file never truncates values or adds sticky chrome', ({ src }) => {
-    expect(src).not.toMatch(/\btruncate\b/);
+    expect(src).not.toMatch(truncation);
     expect(src).not.toMatch(/\bsticky\b/);
   });
 });
 
 it('never truncates the PageHeader H1 or its description', () => {
-  const hits = scanScope('kit', /\btruncate\b/, 'page-title-wrap');
+  const hits = scanScope('kit', truncation, 'page-title-wrap');
   expect(hits.filter((hit) => hit.startsWith('src/components/ui/PageHeader.tsx:'))).toEqual([]);
 });

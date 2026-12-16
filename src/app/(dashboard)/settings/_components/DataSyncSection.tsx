@@ -111,7 +111,7 @@ export default function DataSyncSection() {
               type="button"
               disabled={syncing !== null}
               onClick={runWorkshopBackfill}
-              className={`h-8 rounded-md bg-inverse px-3 text-xs font-medium text-on-inverse hover:bg-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${DISABLED_CONTROL}`}
+              className={`dashboard-touch h-8 rounded-md bg-inverse px-3 text-xs font-medium text-on-inverse hover:bg-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${DISABLED_CONTROL}`}
             >
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
@@ -173,7 +173,7 @@ export default function DataSyncSection() {
                   type="button"
                   disabled={syncing !== null}
                   onClick={runImport}
-                  className={`mt-3 h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 ${DISABLED_CONTROL}`}
+                  className={`dashboard-touch mt-3 h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 ${DISABLED_CONTROL}`}
                 >
                   {syncing === item.id ? 'Syncing…' : 'Run Import'}
                 </button>

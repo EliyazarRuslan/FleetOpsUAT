@@ -82,7 +82,8 @@ describe('formatAxisValue', () => {
   it('compacts counts and money for tick labels', () => {
     expect(formatAxisValue(1200, 'int')).toBe('1.2k');
     expect(formatAxisValue(950, 'int')).toBe('950');
-    expect(formatAxisValue(2_400_000, 'sgd')).toBe('$2.4M');
+    expect(formatAxisValue(2_400_000, 'sgd')).toBe('SGD 2.40M');
+    expect(formatAxisValue(-1250, 'sgd')).toBe('-SGD 1.3k');
   });
 
   it('keeps pct and shortens hours to one decimal', () => {

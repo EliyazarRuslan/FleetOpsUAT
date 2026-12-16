@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTimeWithSeconds } from '@/lib/format/date';
 import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -28,15 +29,7 @@ function formatAbsolute(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-SG', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
+  return fmtDateTimeWithSeconds(iso);
 }
 
 interface CronJobState {
@@ -102,7 +95,7 @@ export default function SyncStatusSection() {
           type="button"
           onClick={() => refetch()}
           disabled={loading}
-          className={`h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 ${DISABLED_CONTROL}`}
+          className={`dashboard-touch h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 ${DISABLED_CONTROL}`}
         >
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
@@ -169,7 +162,7 @@ export default function SyncStatusSection() {
                         <button
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : r.source)}
-                          className={`text-xs font-medium ${isError ? 'text-[var(--status-danger-fg)]' : 'text-ink'} hover:underline`}
+                          className={`dashboard-touch text-xs font-medium ${isError ? 'text-[var(--status-danger-fg)]' : 'text-ink'} hover:underline`}
                         >
                           {isOpen ? 'Hide' : isError ? 'View error' : 'View'}
                         </button>

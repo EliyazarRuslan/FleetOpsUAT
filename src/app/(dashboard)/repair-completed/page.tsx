@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useQuery } from '@tanstack/react-query';
 import { useState, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
@@ -114,7 +115,7 @@ export default function RepairCompletedPage() {
     <Page>
       <PageHeader
         title="Repair Completed"
-        description={`${meta.total.toLocaleString()} cases`}
+        description={`${fmtNumber(meta.total)} cases`}
         actions={<ExportButton items={[{ type: 'repair-completed', label: 'Repair-completed cases' }]} rowCount={data && !search ? meta.total : undefined} />}
       />
 
@@ -129,7 +130,7 @@ export default function RepairCompletedPage() {
               placeholder="Search vehicle, accident no, CCE, customer, workshop…"
             />
           </div>
-          <span className="text-xs text-neutral-500 whitespace-nowrap">{meta.total.toLocaleString()} cases</span>
+          <span className="text-xs text-neutral-500 whitespace-nowrap">{fmtNumber(meta.total)} cases</span>
         </div>
 
         {isLoading ? (
@@ -150,7 +151,7 @@ export default function RepairCompletedPage() {
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : r.id)}
                       aria-expanded={isExpanded}
-                      className={`w-full text-left px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
+                      className={`dashboard-touch w-full text-left px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">

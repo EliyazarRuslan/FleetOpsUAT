@@ -98,7 +98,7 @@ describe('EarlyJobClaimNote', () => {
   it('gives Traffic the controls', async () => {
     mount(item({ state: 'LATE', departedAt: '2026-10-14T00:47:00.000Z', departLabel: '17 min late' }),
       <EarlyJobClaimNote jobId="job-1" canDecide />);
-    expect(await screen.findByRole('button', { name: /Restore Early Job \$25/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Restore Early Job SGD 25\.00/ })).toBeTruthy();
   });
 
   it('is hidden when the job is not tagged', async () => {
@@ -163,7 +163,7 @@ describe('shared pending state', () => {
   });
 });
 
-describe('closed job (cancelled after the $25 was filed)', () => {
+describe('closed job (cancelled after the SGD 25.00 was filed)', () => {
   const closed = item({ state: 'ON_TIME', jobClosed: true, jobStatus: 'CANCELLED', departedAt: '2026-10-14T00:12:00.000Z' });
 
   it('disables the drawer switch with the reason and shows the chip', async () => {
@@ -174,9 +174,9 @@ describe('closed job (cancelled after the $25 was filed)', () => {
     expect(screen.getByText('Job cancelled — Traffic decides')).toBeTruthy();
   });
 
-  it('keeps Take back $25 in the claim note for Traffic', async () => {
+  it('keeps Take back SGD 25.00 in the claim note for Traffic', async () => {
     mount(closed, <EarlyJobClaimNote jobId="job-1" canDecide />);
     expect(await screen.findByText('Job cancelled — Traffic decides')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Take back Early Job \$25/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Take back Early Job SGD 25\.00/ })).toBeTruthy();
   });
 });

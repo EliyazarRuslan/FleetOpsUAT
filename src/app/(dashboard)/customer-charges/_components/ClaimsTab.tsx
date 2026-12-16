@@ -283,7 +283,7 @@ export default function ClaimsTab() {
                 key={c.id}
                 type="button"
                 onClick={() => setActiveClaimId(c.id)}
-                className={`block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 ${FOCUS_RING_INSET}`}
+                className={`dashboard-touch block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 ${FOCUS_RING_INSET}`}
                 aria-label={`Review claim ${c.claimRef}`}
               >
                 <div className="flex items-start justify-between gap-2">

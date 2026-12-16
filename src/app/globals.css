@@ -301,9 +301,17 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 
 .dashboard-theme main { scroll-padding-bottom: calc(var(--floating-bubble-gap) + 4rem); }
 
-/* Keep these two floors unlayered so compact utilities cannot shrink touch targets
+/* Keep these floors unlayered so compact utilities cannot shrink touch targets
    or trigger iOS focus zoom. Buttons and filter chips also use dashboard-control. */
 @media (max-width: 767px), (pointer: coarse) {
+  body:has(.dashboard-theme) a.touch-link {
+    display: inline-flex;
+    align-items: center;
+  }
+  body:has(.dashboard-theme) :is(button.interactive, .dashboard-touch) {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
   body:has(.dashboard-theme) :is(.dashboard-control, .dashboard-button, [role="option"], [data-toolbar] :is(button, a)) {
     min-block-size: 2.75rem;
   }

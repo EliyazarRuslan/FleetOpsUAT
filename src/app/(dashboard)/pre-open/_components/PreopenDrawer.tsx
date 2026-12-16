@@ -1,11 +1,11 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import Dialog from '@/components/ui/Dialog';
 import { useDialogClose } from '@/components/ui/dialogClose';
 import ErrorState from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { useCheckDetail, type PreopenCheckDetail } from '../_lib/api';
 import { PREOPEN_TITLE_ID, STATUS_LABEL, STATUS_TONE } from '../_lib/format';
 import PreopenPanel from './PreopenPanel';
@@ -34,7 +34,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 
 function captionOf(v: PreopenCheckDetail): string {
   const by = v.submittedByName ? `Checked by ${v.submittedByName}` : null;
-  const at = v.submittedAt ? fmtSgDateTime(v.submittedAt) : null;
+  const at = v.submittedAt ? fmtDateTime(v.submittedAt) : null;
   return [by, at].filter(Boolean).join(' · ');
 }
 

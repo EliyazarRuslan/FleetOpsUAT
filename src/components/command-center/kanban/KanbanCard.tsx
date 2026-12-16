@@ -18,7 +18,7 @@ interface KanbanCardProps {
 
 function DragHandle() {
   return (
-    <span aria-hidden className="pointer-events-none absolute right-2 top-1.5 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
+    <span aria-hidden className="pointer-events-none absolute right-2 top-1.5 text-neutral-500 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
       <svg className="size-3" fill="currentColor" viewBox="0 0 16 16">
         <path d="M7 2h2v2H7zM7 6h2v2H7zM7 10h2v2H7zM7 14h2v2H7z M4 2h2v2H4zM4 6h2v2H4zM4 10h2v2H4zM4 14h2v2H4z" />
       </svg>
@@ -39,7 +39,6 @@ export default function KanbanCard({ job: j, columnLabel, sourceKey, draggable, 
         onDragStart(j.id);
       }}
       onDragEnd={onDragEnd}
-      // polish-allow:disabled-fade Dragging dims the source card.
       className={`group relative ${dragging ? 'opacity-40' : ''} ${glow}`}
     >
       <button

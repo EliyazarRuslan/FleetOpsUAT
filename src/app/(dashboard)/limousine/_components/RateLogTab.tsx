@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -83,6 +84,12 @@ function RateLogSearchField({ query, items, onQueryChange }: { query: string; it
   );
 }
 
+// Audit entries keep the text recorded at save time. Only format monetary cells.
+function rateLabel(value: string) {
+  const amount = /^S\$(-?\d+\.\d{2})$/.exec(value);
+  return amount ? fmtMoney(amount[1]) : value;
+}
+
 function RateLogTable({ rows }: { rows: RateLogEntry[] }) {
   return (
     <div className="overflow-x-auto">
@@ -102,8 +109,8 @@ function RateLogTable({ rows }: { rows: RateLogEntry[] }) {
               <td className={`${TD} whitespace-nowrap`}>{whenText(r.changedAt)}</td>
               <td className={TD}>{r.changedBy || '—'}</td>
               <td className={TD}><ItemPath path={r.path} /></td>
-              <td className={`${TD} whitespace-pre-wrap`}>{r.oldValue || <span className="text-neutral-500">Not set</span>}</td>
-              <td className={`${TD} whitespace-pre-wrap font-semibold`}>{r.newValue || <span className="font-normal text-neutral-500">Not set</span>}</td>
+              <td className={`${TD} whitespace-pre-wrap`}>{rateLabel(r.oldValue) || <span className="text-neutral-500">Not set</span>}</td>
+              <td className={`${TD} whitespace-pre-wrap font-semibold`}>{rateLabel(r.newValue) || <span className="font-normal text-neutral-500">Not set</span>}</td>
             </tr>
           ))}
         </tbody>

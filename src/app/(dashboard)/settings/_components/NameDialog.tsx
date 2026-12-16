@@ -76,8 +76,6 @@ export default function NameDialog({
           placeholder={placeholder}
           maxLength={maxLength}
           error={error ?? undefined}
-          // polish-allow:uppercase Show the stored case while typing a name.
-          className={uppercase ? '[&_input]:uppercase' : undefined}
         />
       </form>
     </Modal>

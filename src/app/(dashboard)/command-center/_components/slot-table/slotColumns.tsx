@@ -40,7 +40,7 @@ export interface SlotColumn {
   ghost: (ghost: GhostJob) => ReactNode;
 }
 
-const DASH = <span className="text-neutral-300">—</span>;
+const DASH = <span className="text-neutral-500">—</span>;
 
 function VehicleCell({ job, expanded, onToggle }: { job: DetailingJob; expanded: boolean; onToggle: () => void }) {
   const carried = carriedBadge(job);

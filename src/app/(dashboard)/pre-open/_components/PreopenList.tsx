@@ -1,9 +1,9 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import SkeletonRow from '@/components/ui/SkeletonRow';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { PLATE_COL, PlateCell, RefCell, RowOpenButton, TD, TH, rowClickProps } from '@/components/ui/table';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { cn } from '@/lib/utils';
 import type { PreopenListRow } from '../_lib/api';
 import { STATUS_LABEL, STATUS_TONE } from '../_lib/format';
@@ -34,7 +34,7 @@ function Status({ row }: { row: PreopenListRow }) {
 function Submitted({ row }: { row: PreopenListRow }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="whitespace-nowrap text-xs tabular-nums text-neutral-600">{fmtSgDateTime(row.submittedAt) || '—'}</span>
+      <span className="whitespace-nowrap text-xs tabular-nums text-neutral-600">{fmtDateTime(row.submittedAt) || '—'}</span>
       {row.submittedByName && <span className="max-w-[12rem] truncate text-xs text-neutral-500">{row.submittedByName}</span>}
     </span>
   );
@@ -85,7 +85,7 @@ function Card({ row, onOpen }: Omit<RowProps, 'selected'>) {
           {row.workshopCount > 0 && <span className="text-xs text-neutral-600">· Workshop {workshopOf(row)}</span>}
         </span>
         <span className="text-xs tabular-nums text-neutral-500">
-          {fmtSgDateTime(row.submittedAt) || '—'}{row.submittedByName ? ` · ${row.submittedByName}` : ''}
+          {fmtDateTime(row.submittedAt) || '—'}{row.submittedByName ? ` · ${row.submittedByName}` : ''}
         </span>
       </button>
     </li>

@@ -183,9 +183,9 @@ through a `--text-*` token.
 | Section title | `.section-title` 16/24, weight 600. |
 | Casing | Sentence case everywhere: labels, table headers, eyebrows, buttons, tabs, status labels. No `uppercase`, no widened tracking (`tracking-eyebrow/label/section/wide*`). Inside the dashboard `.label-th`, `.label-eyebrow`, `.label-section`, `.crm-caption` resolve to 12/16, `text-transform: none`, `letter-spacing: normal`. |
 
-Exceptions carry a marker on the line or the line above:
-`// polish-allow:uppercase <reason>` (TSX: `{/* polish-allow:uppercase <reason> */}`). For an
-`<h1>` without `page-title` the reason is required; a bare marker does not count.
+Explain casing exceptions with `// polish-allow:uppercase <reason>` on the same or preceding line.
+For a heading outside the page-title tier use `{/* polish-allow:page-title <reason> */}`.
+Every reason must contain at least three words.
 
 ## 4. Spacing
 
@@ -541,7 +541,7 @@ tiers in §3, tables in §7, touch and motion in §10.
 - No `S$`, no `` `$${…}` ``, no `'$' +` in dashboard code (guard).
 - Dates go through `src/lib/format/date.ts`: Singapore time (`Asia/Singapore`) on every
   machine, 24h, fixed three-letter months. Year ≤ 1900 is a placeholder and renders `—`.
-  No `.toLocaleDateString()` / `.toLocaleTimeString()` in dashboard code (guard).
+  Use `fmtNumber` for numeric values and reserve locale date and time methods for the shared formatter.
 - `statusLabel` sentence-cases codes and keeps acronyms (`PENDING_CCE` → "Pending CCE",
   `ShortTerm` → "Short term"); digit-led codes stay one word (`B2B` → "B2b", `4WD` → "4wd").
   Printed vouchers use `statusLabelLegacy`, which keeps the original word boundaries.
@@ -558,20 +558,27 @@ full query must not. No call site passes them today.
 
 ### Guard tests
 
-`tests/design/polish-guards.test.ts` scans the dashboard scope (`src/app/(dashboard)`,
+The guards under `tests/design` scan the dashboard scope (`src/app/(dashboard)`,
 `src/app/flat`, `src/app/theme`, `src/components` minus `mobile/` and `runner/`, plus
-`src/app/*.css`):
+`src/app/*.css`). The formatter guards also cover display helpers in `src/lib`.
+The hover check includes guide styles. `src/app/legacyControls.test.ts` checks the legacy
+control declarations in the non-dashboard CSS block.
 
 | Guard | Fails on | Allow marker |
 |-------|----------|--------------|
-| Disabled fade | `disabled:opacity-*`, pale disabled ink, conditional fades on disabled / busy / empty, CSS `:disabled` opacity < 1 | — |
-| Locked shell | a native read-only / disabled `<input>` / `<textarea>` not wrapped in a wired `FieldShell` | — |
-| Focus ring | accent rings, `ring-offset-white` | `polish-allow:focus-ring` |
-| Text tier | `text-neutral-400`, `placeholder:text-neutral-400` | `polish-allow:text-400` |
+| Disabled fade | disabled variants, pale disabled ink, conditional fades on locked or pending controls, CSS opacity below 1 including percentages and `@apply` | — |
+| Locked shell | a locked native text field or select whose `FieldShell` omits the lock condition | — |
+| Focus ring | accent or faded rings and outlines, including `focus-within`, and `ring-offset-white` | `polish-allow:focus-ring` |
+| Text tier | pale text or placeholders in tiers 100–400 and faded ink | `polish-allow:text-400` |
 | Casing | `uppercase` class tokens, `@apply … uppercase`, `text-transform: uppercase`, widened tracking | `polish-allow:uppercase` |
-| Page title | an `<h1>` without a complete `page-title` class token (multiline tags included) | `polish-allow:uppercase <reason>` |
-| Touch floors | the three unlayered phone rules change shape, or the `dashboard` variant is missing | — |
-| Motion | the reduced-motion reset or the base-layer `touch-action` rule moves or changes | — |
-| Money / dates | `S$`, hand-rolled `$`, `.toLocaleDateString(` / `.toLocaleTimeString(` | `polish-allow:money`, `polish-allow:date` |
+| Page title | an `<h1>` without a complete `page-title` class token (multiline tags included) | `polish-allow:page-title <reason>` |
+| Touch floors | missing dashboard phone rules or plain buttons and links without kit sizing or a 44px phone floor | — |
+| Motion | missing reduced-motion or touch defaults, custom hover motion outside `prefers-reduced-motion: no-preference` | — |
+| Money / dates | literal dollar amounts, legacy or custom currency formatting, locale date methods and `Intl.DateTimeFormat` | `polish-allow:money`, `polish-allow:date` |
 
-Run: `npx vitest run tests/design`.
+On phones and coarse pointers, `button.interactive` and `.dashboard-touch` get a 44px
+minimum in both dimensions. Add `touch-link` to an inline anchor using that floor.
+Record exceptions with a reason in `tests/design/touch-allow.ts`. The visual harness
+measures rendered targets.
+
+Run `npx vitest run tests/design src/components/ui src/app/legacyControls.test.ts`.

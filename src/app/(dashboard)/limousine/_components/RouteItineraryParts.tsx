@@ -47,7 +47,7 @@ export function RouteServiceTypePicker({ value, onChange }: { value: RouteServic
       <h3 id="lj-route-service-type-heading" className="text-xs font-semibold text-ink">Service Type</h3>
       <div role="radiogroup" aria-labelledby="lj-route-service-type-heading" className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
         {ROUTE_SERVICE_TYPES.map((option) => (
-          <button key={option} type="button" role="radio" aria-checked={value === option} onClick={() => onChange(option)} className={routeOptionClass(value === option)}>
+          <button key={option} type="button" role="radio" aria-checked={value === option} onClick={() => onChange(option)} className={`dashboard-touch ${routeOptionClass(value === option)}`}>
             {option}
           </button>
         ))}
@@ -92,7 +92,7 @@ export function RouteStepPicker({ stepTypes, type, wide, canCreate, onType, onCr
       <div className="flex items-center gap-2">
         <div role="radiogroup" aria-label="Step" className={`grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1 ${wide ? 'sm:grid-cols-4' : ''}`}>
           {stepTypes.map((stepType) => (
-            <button key={stepType} type="button" role="radio" aria-checked={type === stepType} onClick={() => onType(stepType)} className={routeOptionClass(type === stepType)}>
+            <button key={stepType} type="button" role="radio" aria-checked={type === stepType} onClick={() => onType(stepType)} className={`dashboard-touch ${routeOptionClass(type === stepType)}`}>
               {stepType}
             </button>
           ))}

@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { cn } from '@/lib/utils';
 import type { TabItem } from './types';
 import { COUNT_TONE, TAB_ACTIVE, TAB_BASE, TAB_IDLE } from './tabStyles';
@@ -9,7 +10,7 @@ export function TabCount({ item }: { item: TabItem }) {
   const tone = item.count > 0 && item.countTone ? item.countTone : 'neutral';
   return (
     <span className={cn('min-w-5 rounded-md px-1.5 text-center text-xs font-semibold tabular-nums', COUNT_TONE[tone])}>
-      {item.count.toLocaleString()}
+      {fmtNumber(item.count)}
     </span>
   );
 }

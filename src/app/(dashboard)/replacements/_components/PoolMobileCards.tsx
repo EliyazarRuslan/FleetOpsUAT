@@ -55,7 +55,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
       <button
         type="button"
         onClick={() => onToggleExpanded(v.id)}
-        className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-[-2px]"
+        className="dashboard-touch w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         aria-haspopup="dialog"
       >
         {/* Top row: vehicle + status */}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDate, fmtDateTime, fmtMonth, fmtTime, fmtUpdated, fmtDateTimeRange } from './date';
+import { fmtCalendarDay, fmtDateTimeWithSeconds, fmtDate, fmtDateTime, fmtMonth, fmtTime, fmtUpdated, fmtDateTimeRange } from './date';
 
 // 2026-10-09 16:29 SGT
 const INSTANT = '2026-10-09T08:29:00Z';
@@ -136,5 +136,18 @@ describe('sentinel dates', () => {
     expect(fmtMonth('1899-01', 'unknown')).toBe('unknown');
     expect(fmtMonth('1901-01')).toBe('January 1901');
     expect(fmtDate('1901-01-01')).toBe('1 Jan 1901');
+  });
+});
+
+describe('dashboard calendar and sync timestamps', () => {
+  it('uses Singapore dates, fixed September and 24-hour time including seconds', () => {
+    const at = '2026-08-31T16:05:07Z';
+    expect(fmtCalendarDay(at, 'short')).toBe('1 Sep');
+    expect(fmtCalendarDay(at, 'weekday')).toBe('Tue');
+    expect(fmtCalendarDay(at, 'long')).toBe('1 September 2026');
+    expect(fmtCalendarDay(at, 'heading')).toBe('Tuesday, 1 September');
+    expect(fmtDateTimeWithSeconds(at)).toBe('1 Sep 2026, 00:05:07');
+    expect(fmtCalendarDay('1900-01-01', 'short')).toBe('—');
+    expect(fmtDateTimeWithSeconds('1900-01-01T00:00:00')).toBe('—');
   });
 });

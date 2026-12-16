@@ -47,7 +47,7 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         aria-label="Move to another date"
         value={draftDate}
         onChange={(e) => setDraftDate(e.target.value)}
-        className="h-7 w-32 rounded border-none bg-transparent text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+        className="h-7 w-32 rounded border-none bg-transparent text-sm tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         title="Pick a date, then press Reschedule"
       />
       <span aria-hidden="true" className="h-5 w-px bg-[var(--color-warm-border)]" />

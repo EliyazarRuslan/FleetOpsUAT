@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button';
 import type { AttachmentKind } from '@/lib/accidents/vocabulary';
 import { acceptFor, videoLinkError } from './attachmentModel';
 
-const PICKER = 'interactive inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-2';
+const PICKER = 'interactive inline-flex min-h-11 md:pointer-fine:min-h-8 cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus';
 
 /** "Upload file" picker for one checklist slot; uploads as soon as a file is chosen. */
 export function SlotUploadButton({ kind, label, busy, onUpload }: { kind: AttachmentKind; label: string; busy: boolean; onUpload: (file: File) => void }) {

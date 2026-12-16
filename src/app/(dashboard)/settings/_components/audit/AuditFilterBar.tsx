@@ -141,7 +141,7 @@ export default function AuditFilterBar({
             onChange={(e) => onChange({ from: e.target.value })}
             className={CONTROL}
           />
-          <span aria-hidden className="text-xs text-neutral-300">–</span>
+          <span aria-hidden className="text-xs text-neutral-500">–</span>
           <label className="sr-only" htmlFor="audit-to">To date</label>
           <input
             id="audit-to"
@@ -235,7 +235,7 @@ function ModuleChip({
     >
       {label}
       {count !== undefined && (
-        <span className={selected ? 'text-white/60' : 'text-neutral-300'}>{count}</span>
+        <span className={selected ? 'text-on-inverse' : 'text-neutral-500'}>{count}</span>
       )}
     </button>
   );

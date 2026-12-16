@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
@@ -69,7 +70,7 @@ export default function ClaimAllowanceCard({
           </svg>
         </span>
         <h4 className="cc-section-title">Claim and allowance</h4>
-        {sameTripZero && <span className="cc-pill" data-tone="muted">Same trip — $0</span>}
+        {sameTripZero && <span className="cc-pill" data-tone="muted">Same trip — {fmtMoney(0)}</span>}
         <span className="ml-auto text-xs text-neutral-500">From the phone · read only</span>
       </button>
       {!collapsed && (

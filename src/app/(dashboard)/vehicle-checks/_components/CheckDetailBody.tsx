@@ -1,7 +1,7 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useMemo } from 'react';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import type { VehicleCheckDetail } from '../_lib/types';
 import ReadOnlyDiagram from './ReadOnlyDiagram';
 import { MarksTable, PhotoGrid, ReadingsPanel, Signatures } from './DetailSections';
@@ -51,7 +51,7 @@ export default function CheckDetailBody({ detail, onOpenCheck, flat = false }: C
           flat={flat}
           title="Voucher"
           aside={voucher.pdfUrl ? (
-            <a href={voucher.pdfUrl} target="_blank" rel="noopener noreferrer" className="interactive rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
+            <a href={voucher.pdfUrl} target="_blank" rel="noopener noreferrer" className="dashboard-touch touch-link interactive rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
               Open PDF
             </a>
           ) : <span className="text-xs text-neutral-500">No PDF yet</span>}
@@ -59,7 +59,7 @@ export default function CheckDetailBody({ detail, onOpenCheck, flat = false }: C
           <Signatures signatures={voucher.signatures} />
           <p className="text-sm text-neutral-600">
             {voucher.sentAt
-              ? <>Sent to <span className="font-medium text-ink">{voucher.sentTo ?? 'customer'}</span> at {fmtSgDateTime(voucher.sentAt)}</>
+              ? <>Sent to <span className="font-medium text-ink">{voucher.sentTo ?? 'customer'}</span> at {fmtDateTime(voucher.sentAt)}</>
               : 'Customer copy not emailed.'}
           </p>
         </Section>

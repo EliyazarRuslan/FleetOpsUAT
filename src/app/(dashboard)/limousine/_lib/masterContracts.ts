@@ -1,16 +1,7 @@
 import { MASTER_CREDITS_MAX } from '@/lib/limousineAccountRates';
 import { formatJobDate } from '@/lib/limousineTrip';
 
-const SINGAPORE_DATE_PARTS = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit',
-});
-
-/** Today in Singapore as YYYY-MM-DD (`now` for tests). */
-export function singaporeDate(now: Date = new Date()): string {
-  const parts = SINGAPORE_DATE_PARTS.formatToParts(now);
-  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
+export { todaySg as singaporeDate } from '@/lib/sgTime';
 
 /** Limousine Credits as typed → whole number, '' → null (none). */
 export function parseCreditsInput(value: string): number | null {

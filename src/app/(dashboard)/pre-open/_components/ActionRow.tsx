@@ -1,12 +1,12 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { SELF_VERIFY_MESSAGE, type ActionOp } from '@/lib/preopen/actionSchemas';
 import { WAIVE_REASON_MIN } from '@/lib/preopen/types';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import type { ActionOpArgs, PreopenCheckDetail } from '../_lib/api';
 import { isOpenWork, isPickable } from '../_lib/actionRules';
 import { ACTION_STATUS_LABEL, ACTION_STATUS_TONE, SOURCE_LABEL } from '../_lib/format';
@@ -50,7 +50,7 @@ const ASK: Readonly<Record<Ask, { title: string; confirm: string; reason: string
 
 const CLOSED_UNVERIFIED = (a: PreopenActionRow): boolean => !isOpenWork(a) && a.verifiedAt === null;
 const byLine = (...parts: Array<string | null>): string => parts.filter(Boolean).join(' · ');
-const at = (iso: string | null): string | null => (iso ? fmtSgDateTime(iso) : null);
+const at = (iso: string | null): string | null => (iso ? fmtDateTime(iso) : null);
 
 /** Notes on the row: QC send-back note, done / waive note with the doer, verifier. */
 function ActionNotes({ action: a }: { action: PreopenActionRow }) {

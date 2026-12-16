@@ -83,7 +83,7 @@ export default function ApprovalHistory({ instanceId, enabled, requester = null 
         <button
           type="button"
           onClick={() => refetch()}
-          className="shrink-0 font-semibold underline-offset-2 hover:underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="dashboard-touch shrink-0 font-semibold underline-offset-2 hover:underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Retry
         </button>

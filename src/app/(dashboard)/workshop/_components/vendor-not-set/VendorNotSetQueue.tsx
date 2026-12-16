@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -7,7 +8,6 @@ import ErrorState from '@/components/ui/ErrorState';
 import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import { useUrlString } from '@/hooks/useUrlState';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import {
   QUEUE_PARAM, QUEUE_VALUE, VENDOR_NOT_SET_KEY, WORKSHOP_VENDORS_KEY,
   assignVendorRequest, fetchVendorNotSet, fetchWorkshopVendors, withoutJob,
@@ -41,7 +41,7 @@ function VendorNotSetRow({ job, vendors, canAssign }: RowProps) {
     <tr>
       <td className="px-4 py-2.5 font-mono font-semibold text-ink">{plate}</td>
       <td className="px-4 py-2.5 text-neutral-600">{job.workshopName ?? <span className="text-neutral-500">Not given</span>}</td>
-      <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-neutral-500">{fmtSgDateTime(job.checkedInAt)}</td>
+      <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-neutral-500">{fmtDateTime(job.checkedInAt)}</td>
       <td className="px-4 py-2.5">
         <div className="flex items-center justify-end gap-2">
           <div className="w-56">

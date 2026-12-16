@@ -28,7 +28,7 @@ export interface ExportButtonProps {
 }
 
 const TRIGGER_BASE =
-  `interactive group inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-ink ${DISABLED_CONTROL} ${FOCUS_RING}`;
+  `dashboard-touch interactive group inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-ink ${DISABLED_CONTROL} ${FOCUS_RING}`;
 const TRIGGER_SIZE = {
   md: 'min-h-11 sm:min-h-10 px-4 py-2 text-sm',
   sm: 'h-8 px-3 text-xs',
@@ -123,7 +123,7 @@ function ExportMenu({ items, label = 'Export (.xlsx)', disabled = false, title, 
           {items.map((item) => (
             <li key={item.type}>
               <a href={exportHref(item)} download onClick={() => setOpen(false)}
-                className={`flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors ${FOCUS_RING_INSET}`}>
+                className={`dashboard-touch flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors ${FOCUS_RING_INSET}`}>
                 <svg className="size-4 text-decor shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                 {item.label}
               </a>

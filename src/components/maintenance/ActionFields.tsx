@@ -56,7 +56,7 @@ export function ScheduleFields({
             Booked for {displayDate(plan.scheduledDate)}
             {plan.workshop ? ` · ${plan.workshop}` : ""}
           </span>
-          <button type="button" className={`${buttonClass} text-[var(--status-danger-fg)]`} onClick={onRemoveBooking}>
+          <button type="button" className={`dashboard-touch ${buttonClass} text-[var(--status-danger-fg)]`} onClick={onRemoveBooking}>
             Remove booking
           </button>
         </div>

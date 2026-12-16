@@ -32,7 +32,7 @@ function QuotationCard({ quotation: q, ...actions }: QuotationActionHandlers & {
       </div>
       <div className="mt-2 flex items-center gap-3 text-xs text-neutral-500">
         <PlateCell plate={q.vehicle_regno} className="text-xs text-neutral-600" />
-        {q.wo_num && <><span className="text-neutral-300">|</span><span className="tabular-nums">WO {q.wo_num}</span></>}
+        {q.wo_num && <><span className="text-neutral-500">|</span><span className="tabular-nums">WO {q.wo_num}</span></>}
       </div>
       <div className="mt-2 flex items-center justify-between">
         <span className="text-sm font-semibold tabular-nums text-ink">{formatCurrency(q.total_amount)}</span>

@@ -85,7 +85,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
 
           <svg
             aria-hidden
-            className={`mt-1 size-3.5 shrink-0 text-neutral-300 transition-transform ${open ? 'rotate-90' : ''}`}
+            className={`mt-1 size-3.5 shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />

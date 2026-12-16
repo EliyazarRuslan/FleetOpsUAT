@@ -169,7 +169,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
               setEditingRemarks(true);
             }}
             className={cn(
-              'w-full truncate rounded-md px-2 py-1 text-left text-xs transition-colors',
+              'dashboard-touch w-full truncate rounded-md px-2 py-1 text-left text-xs transition-colors',
               'hover:bg-neutral-100 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
               row.remarks ? 'text-neutral-700' : 'text-neutral-500 italic',
             )}
@@ -187,7 +187,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
           onClick={() => onOpenDocs(row)}
           aria-label={`Documents for ${row.vehicleNumber}`}
           className={cn(
-            'inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+            'dashboard-touch inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
             'text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
             DISABLED_CONTROL,
             'disabled:bg-transparent disabled:border-transparent',

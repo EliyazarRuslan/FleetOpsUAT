@@ -89,9 +89,9 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
       }}
       className={variant === 'box'
         // flat-allow: input control
-        ? 'flex min-h-9 w-full rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
+        ? 'flex min-h-9 w-full rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
         // flat-allow: input control
-        : 'w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
+        : 'w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'}
     />
   );
 }

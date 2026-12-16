@@ -5,7 +5,6 @@ import { TASK_ROW, s } from './constants';
 /** Dim / highlight a row against the active Needs-you filter. */
 export function needsYouClass(job: DetailingJob, slotKey: string, filter: NeedsYouCategory | null): string {
   if (!filter) return '';
-  // polish-allow:disabled-fade The row falls outside the active filter.
   return jobMatchesNeedsYou(job, slotKey, filter) ? 'bg-[var(--status-danger-bg)]/40' : 'opacity-30';
 }
 

@@ -48,7 +48,7 @@ export default function FieldDiffList({
                   title={change.beforeInferred ? 'Before value taken from the previous logged change' : undefined}
                 >
                   <ValueChips value={oldValue} tone="old" />
-                  <span aria-hidden className="text-neutral-300">→</span>
+                  <span aria-hidden className="text-neutral-500">→</span>
                   <span className="sr-only">changed to</span>
                   <ValueChips value={newValue} tone="new" />
                 </span>

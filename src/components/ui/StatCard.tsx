@@ -90,7 +90,7 @@ function MoneyValue({ exact, compact, clickable }: { exact: string; compact: str
       ) : (
         <button
           type="button"
-          className={cn('max-w-full cursor-pointer text-left wrap-anywhere underline decoration-dotted underline-offset-4', FOCUS_RING)}
+          className={cn('dashboard-touch max-w-full cursor-pointer text-left wrap-anywhere underline decoration-dotted underline-offset-4', FOCUS_RING)}
           title={exact}
           aria-label={expanded ? exact : `${compact} (${exact})`}
           aria-expanded={expanded}

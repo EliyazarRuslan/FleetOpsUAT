@@ -20,7 +20,7 @@ function EvidenceThumbs({ photos }: { photos: NonNullable<BreakdownCase['mobileP
           href={p.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="block size-9 overflow-hidden rounded border border-neutral-200 hover:ring-2 hover:ring-primary"
+          className="dashboard-touch block size-9 overflow-hidden rounded border border-neutral-200 hover:ring-2 hover:ring-primary"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- evidence thumbnail served from /public/uploads */}
           <img src={thumbUrl(p.url, 320)} alt="Mobile evidence" className="size-full object-cover" loading="lazy" /> {/* react-doctor-disable-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}

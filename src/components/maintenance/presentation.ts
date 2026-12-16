@@ -1,3 +1,4 @@
+import { fmtNumber } from '@/lib/format/number';
 import { fmtDate } from "@/lib/format/date";
 import type { MaintenanceStatus } from "@/lib/maintenance/types";
 
@@ -15,5 +16,5 @@ export function displayDate(date: string | null) {
   return fmtDate(date ? date.slice(0, 10) : null, "Not set");
 }
 export function displayKm(km: number | null) {
-  return km === null ? "Not set" : `${km.toLocaleString("en-SG")} km`;
+  return km === null ? "Not set" : `${fmtNumber(km)} km`;
 }

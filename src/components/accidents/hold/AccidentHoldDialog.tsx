@@ -19,7 +19,7 @@ function CaseLink({ caseId }: { caseId: string | null }) {
       href={holdCaseHref(caseId)}
       target="_blank"
       rel="noopener noreferrer"
-      className="interactive inline-block rounded text-sm font-semibold text-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="dashboard-touch interactive inline-block rounded text-sm font-semibold text-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       Open the accident case
     </a>

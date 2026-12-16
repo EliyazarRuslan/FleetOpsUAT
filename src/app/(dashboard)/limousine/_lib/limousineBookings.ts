@@ -1,3 +1,4 @@
+import { fmtNumber } from '@/lib/format/number';
 import type { ChauffeurJob } from '@/lib/chauffeurJobs';
 import { chauffeurJobStatus } from '@/lib/chauffeurJobs';
 import {
@@ -71,7 +72,7 @@ export function fareFactsOf(item: { notes: string | null; start_date: string; en
 
 /** "Start 12,345 · End 12,410 (65)" — whichever readings were recorded. */
 export function mileageSummary(start: number | null, end: number | null): string {
-  const n = (v: number) => v.toLocaleString('en-SG');
+  const n = (v: number) => fmtNumber(v);
   return [start != null && `Start ${n(start)}`, end != null && `End ${n(end)}`].filter(Boolean).join(' · ')
     + (start != null && end != null ? ` (${n(end - start)})` : '');
 }

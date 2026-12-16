@@ -87,8 +87,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
       >
         <span aria-hidden className={cn('size-2 rounded-full', disabled ? 'bg-disabled-fg' : tagged ? 'bg-[var(--color-primary)]' : 'bg-neutral-300')} />
         Early Job
-        {/* polish-allow:disabled-fade Only the enabled switch softens its On/Off caption. */}
-        <span aria-hidden className={cn('font-medium', !disabled && 'opacity-80')}>{tagged ? 'On' : 'Off'}</span>
+        <span aria-hidden className="font-medium">{tagged ? 'On' : 'Off'}</span>
       </button>
       <EarlyJobClosedChip item={item} />
       {blocked && <span id={reasonId} className="text-2xs text-neutral-500">{blocked}</span>}

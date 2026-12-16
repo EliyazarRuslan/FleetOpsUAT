@@ -85,7 +85,7 @@ describe('ProviderList table', () => {
     const [r1, r2] = bodyRows().map((r) => within(r).getAllByRole('cell'));
     expect(r1[2].textContent).toBe('…abcd');
     expect(r1[3].textContent).toContain('Passed');
-    expect(r1[3].textContent).toMatch(/02 Nov.*10:30/);
+    expect(r1[3].textContent).toMatch(/2 Nov 2026, 10:30/);
     expect(r2[3].textContent).toBe('Never tested');
     expect(r1[4].textContent).toBe('Yes');
     expect(r2[4].textContent).toBe('No');

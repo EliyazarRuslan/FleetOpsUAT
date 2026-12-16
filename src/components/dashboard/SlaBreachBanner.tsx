@@ -43,7 +43,7 @@ function VehicleBreaches({ group }: { group: VehicleBreachGroup }) {
           <li key={b.id}>
             <Link
               href={breachHref(b)}
-              className="interactive inline-flex max-w-full items-center gap-1.5 rounded px-1 text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
+              className="interactive inline-flex max-w-full items-center gap-1.5 rounded px-1 text-xs underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <span className={cn('inline-block size-1.5 shrink-0 rounded-full', DOT_CLASS[b.severity])} aria-hidden />
               <span className="truncate">{breachLine(b)}</span>

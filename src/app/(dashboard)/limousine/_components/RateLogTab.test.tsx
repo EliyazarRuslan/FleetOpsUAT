@@ -33,12 +33,12 @@ describe('RateLogTab', () => {
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('26-11-2026 14:30');
+    expect(rows[0].textContent).toContain('26 Nov 2026, 14:30');
     expect(rows[0].textContent).toContain('Ali Tan');
     expect(rows[0].textContent).toContain('Not set');
     expect(rows[1].textContent).toContain('General Rates - Normal Period - 44-Seater - Transfer Standard');
-    expect(rows[1].textContent).toContain('S$120.00');
-    expect(rows[1].textContent).toContain('S$135.00');
+    expect(rows[1].textContent).toContain('SGD 120.00');
+    expect(rows[1].textContent).toContain('SGD 135.00');
   });
 
   it('suggests logged items as you type and searches the server with the words', async () => {

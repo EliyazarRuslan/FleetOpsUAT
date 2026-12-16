@@ -67,7 +67,7 @@ export function ThemePicker() {
               <button
                 type="button"
                 onClick={() => void choosePalette(DEFAULT_PALETTE)}
-                className="text-xs font-medium text-neutral-600 hover:text-ink"
+                className="dashboard-touch text-xs font-medium text-neutral-600 hover:text-ink"
               >
                 Reset to Paper gold
               </button>

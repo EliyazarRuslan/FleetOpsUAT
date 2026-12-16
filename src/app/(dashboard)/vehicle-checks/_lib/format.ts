@@ -1,4 +1,5 @@
 // Display helpers for vehicle checks — pure, so the table and drawer agree.
+import { fmtNumber } from '@/lib/format/number';
 import type { StatusTone } from '@/components/ui/StatusBadge';
 import type { ConditionRole } from './types';
 
@@ -26,7 +27,7 @@ export function comparisonText(c: { fuelShortfallEighths: number | null; kmDrive
   const parts: string[] = [];
   const fuel = c.fuelShortfallEighths;
   if (fuel != null && fuel !== 0) parts.push(`${fuel > 0 ? '−' : '+'}${Math.abs(fuel)}/8 fuel`);
-  if (c.kmDriven != null) parts.push(`${c.kmDriven.toLocaleString('en-SG')} km`);
+  if (c.kmDriven != null) parts.push(`${fmtNumber(c.kmDriven)} km`);
   return parts.length ? parts.join(' · ') : null;
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { todaySg } from '@/lib/sgTime';
 import { useState } from 'react';
 import { ALL_MONTHS } from '../_lib/analyticsView';
 
@@ -12,8 +13,7 @@ export const DRIVER_VIEWS: { id: DriverView; label: string }[] = [
   { id: 'chauffeur', label: 'Chauffeur jobs' },
 ];
 
-const SG_YEAR = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Singapore', year: 'numeric' });
-export const sgYear = () => Number(SG_YEAR.format(new Date()));
+export const sgYear = () => Number(todaySg().slice(0, 4));
 
 /** The hours report's own settings — kept by the Analytics tab, so they survive a trip to Month-To-Date. */
 export function useHoursReportSettings() {

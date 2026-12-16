@@ -60,7 +60,7 @@ export default function SlotPanelHeader({ slotKey, label, count, maxSlots, colla
             aria-label={`Show ${allColumns ? 'essential' : 'all'} columns for ${label}`}
             aria-pressed={allColumns}
             onClick={onToggleColumns}
-            className="cc-btn cc-btn-sm"
+            className="dashboard-touch cc-btn cc-btn-sm"
           >
             {allColumns ? 'Essential columns' : 'All columns'}
           </button>
@@ -68,7 +68,7 @@ export default function SlotPanelHeader({ slotKey, label, count, maxSlots, colla
         {/* Phones have the list's own "Add job" row, so this is md+ only. */}
         {onAdd && (
           <span className="hidden md:inline-flex">
-            <button type="button" onClick={onAdd} aria-label={`Add a job to ${label}`} className="cc-btn cc-btn-sm">
+            <button type="button" onClick={onAdd} aria-label={`Add a job to ${label}`} className="dashboard-touch cc-btn cc-btn-sm">
               Add to slot
             </button>
           </span>

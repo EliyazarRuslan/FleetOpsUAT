@@ -1,3 +1,5 @@
+import { fmtDate, fmtDateTime } from '@/lib/format/date';
+
 /** Limousine New Job trip — a Pickup leg AND a Dropoff leg, each at an Airport
  *  or a Non-airport location. Stored as the leading lines of `bookings.notes`
  *  so they read as "Pickup: Airport — T3 · SQ321" without a schema change. */
@@ -294,19 +296,13 @@ export function formatJobDate(ymd: string): string {
   return match ? `${match[3]}-${match[2]}-${match[1]}` : ymd;
 }
 
-const SG_YMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit' });
-const SG_HM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-/** An instant (ISO timestamp) → its Singapore date, "30-09-2026"; '' when unparseable. */
+/** Dashboard instant labels. Keep the trip card and job code formats separate. */
 export function formatJobDateOfInstant(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : formatJobDate(SG_YMD.format(date));
+  return Number.isNaN(Date.parse(iso)) ? '' : fmtDate(iso);
 }
 
-/** An instant (ISO timestamp) → its Singapore date and time, "30-09-2026 14:05"; '' when unparseable. */
 export function formatJobDateTimeOfInstant(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : `${formatJobDate(SG_YMD.format(date))} ${SG_HM.format(date)}`;
+  return Number.isNaN(Date.parse(iso)) ? '' : fmtDateTime(iso);
 }
 
 /** Stop text on the card — airports as "SIN T3 SQ321", others as typed. */

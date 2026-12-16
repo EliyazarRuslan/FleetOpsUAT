@@ -44,7 +44,7 @@ export function ModeRadioGroup({ value, onChange }: { value: ThemeMode; onChange
           onClick={() => onChange(mode.id)}
           onFocus={() => setFocusIndex(index)}
           onKeyDown={(event) => onKeyDown(event, index)}
-          className="flex-1 py-1.5 text-center hover:bg-muted-bg aria-checked:bg-[var(--color-primary-50)] aria-checked:font-semibold"
+          className="dashboard-touch flex-1 py-1.5 text-center hover:bg-muted-bg aria-checked:bg-[var(--color-primary-50)] aria-checked:font-semibold"
         >
           {mode.label}
         </button>

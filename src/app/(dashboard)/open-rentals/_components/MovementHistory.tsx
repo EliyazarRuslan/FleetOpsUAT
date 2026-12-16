@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { fmtDateTime } from '@/lib/format/date';
 import { useRentalEvents } from './useRentalEvents';
@@ -62,7 +63,7 @@ export default function MovementHistory({ vehicleNumber, enabled = true }: Movem
           </div>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600">
             {ev.mileageReading != null && (
-              <span><span className="font-semibold text-ink">Mileage:</span> {ev.mileageReading.toLocaleString()} km</span>
+              <span><span className="font-semibold text-ink">Mileage:</span> {fmtNumber(ev.mileageReading)} km</span>
             )}
             {ev.fuelLevel && <span><span className="font-semibold text-ink">Fuel:</span> {ev.fuelLevel}</span>}
             {ev.performedByName && <span><span className="font-semibold text-ink">By:</span> {ev.performedByName}</span>}

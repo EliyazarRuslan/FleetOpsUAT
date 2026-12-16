@@ -121,7 +121,7 @@ function PlanCell({
   if (!plan || !isConfigured(plan))
     return (
       <td className={TD} title="Not set up">
-        <span aria-hidden className="text-neutral-300">
+        <span aria-hidden className="text-neutral-500">
           —
         </span>
         <span className="sr-only">Not set up</span>

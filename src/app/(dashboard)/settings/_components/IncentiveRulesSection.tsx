@@ -273,12 +273,12 @@ function RuleRow({
           onChange={(e) => setLabel(e.target.value)}
           placeholder="—"
           maxLength={120}
-          className="h-8 w-full min-w-0 rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
+          className="h-8 w-full min-w-0 rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
       </td>
       <td className="px-4 py-2.5 text-right">
         <div className="flex items-center justify-end gap-1">
-          <span className="text-neutral-500">$</span>
+          <span className="text-neutral-500">SGD</span>
           <input
             type="number"
             inputMode="decimal"
@@ -287,7 +287,7 @@ function RuleRow({
             aria-label={`Amount for ${jobTypeLabel(rule.jobType)} · ${roleLabel(rule.role)}`}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="h-8 w-20 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
+            className="h-8 w-20 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />
         </div>
       </td>
@@ -360,7 +360,7 @@ function RuleMobileRow({
             onChange={(e) => setLabel(e.target.value)}
             placeholder="—"
             maxLength={120}
-            className="h-9 w-full rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
+            className="h-9 w-full rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />
         </label>
         <label className="flex w-24 flex-col gap-1">
@@ -372,7 +372,7 @@ function RuleMobileRow({
             min="0"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="h-9 w-full rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
+            className="h-9 w-full rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />
         </label>
         <Button
@@ -412,16 +412,18 @@ function ActiveToggle({
       aria-label={`${active ? 'Deactivate' : 'Activate'} rule ${label}`}
       disabled={disabled}
       onClick={onToggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border disabled:border-warm-border disabled:bg-disabled-bg ${
-        active ? 'enabled:bg-[var(--color-primary)]' : 'enabled:bg-neutral-300'
-      }`}
+      className="interactive group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
     >
-      <span
-        aria-hidden
-        className={`inline-block size-4 transform rounded-full ${disabled ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${
-          active ? 'translate-x-6' : 'translate-x-1'
-        }`}
-      />
+      <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full transition-colors group-disabled/switch:border group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${
+        active ? 'group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:bg-neutral-300'
+      }`}>
+        <span
+          aria-hidden
+          className={`inline-block size-4 transform rounded-full ${disabled ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${
+            active ? 'translate-x-6' : 'translate-x-1'
+          }`}
+        />
+      </span>
     </button>
   );
 }

@@ -71,8 +71,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]'
                   : 'border-[var(--color-warm-border)] bg-surface-raised hover:border-[var(--color-primary)]/50 hover:bg-[var(--color-muted-bg)]',
                 empty && 'disabled:cursor-not-allowed disabled:text-disabled-fg hover:border-[var(--color-warm-border)] hover:bg-surface-raised',
-                // polish-allow:disabled-fade Selected empty filters remain clickable to clear them.
-                empty && active && 'opacity-50',
+                empty && active && 'border-dashed',
               )}
             >
               <span aria-hidden className={cn('size-2 shrink-0 rounded-full', empty ? 'bg-neutral-300' : TYPE_DOT[type])} />

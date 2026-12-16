@@ -30,7 +30,7 @@ function hasValue(column: ColumnDef, value: unknown): boolean {
 function Resting({ column, value }: { column: ColumnDef; value: unknown }) {
   return hasValue(column, value)
     ? <GenericCellDisplay column={column} value={value} />
-    : <span className="text-neutral-300">—</span>;
+    : <span className="text-neutral-500">—</span>;
 }
 
 function DateEditor({ column, value, rowId, onSave, onDone }: { column: ColumnDef; value: unknown; rowId: string; onSave: SaveFn; onDone: () => void }) {

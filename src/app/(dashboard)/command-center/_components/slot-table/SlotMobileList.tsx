@@ -92,7 +92,7 @@ export default function SlotMobileList(props: SlotMobileListProps) {
                 type="button"
                 onClick={() => setExpandedId(expanded ? null : j.id)}
                 aria-expanded={expanded}
-                className={`min-w-0 flex-1 py-3 pr-4 text-left transition-colors ${reorder ? 'pl-1' : 'pl-4'} ${needsYouClass(j, slotKey, needsYouFilter)} ${taskRowClass(j, false)}`}
+                className={`dashboard-touch min-w-0 flex-1 py-3 pr-4 text-left transition-colors ${reorder ? 'pl-1' : 'pl-4'} ${needsYouClass(j, slotKey, needsYouFilter)} ${taskRowClass(j, false)}`}
               >
                 <CardSummary job={j} expanded={expanded} />
               </button>

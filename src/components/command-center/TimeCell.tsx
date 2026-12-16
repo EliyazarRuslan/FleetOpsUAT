@@ -88,7 +88,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         if (e.key === 'Escape') setEditing(false);
       }}
       // flat-allow: input control
-      className="rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     />
   );
 }

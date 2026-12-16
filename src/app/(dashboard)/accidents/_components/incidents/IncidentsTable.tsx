@@ -1,11 +1,12 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import type { IncidentRow } from '@/lib/accidents/incidentList';
 import { CLAIM_STATUS_LABELS, claimStatusTone, SEVERITY_LABELS, STATUS_TONES } from '@/lib/accidents/labels';
 import { STATUS_LABELS } from '@/lib/accidents/vocabulary';
-import { fmtSgDate, fmtSgDateTime } from '@/lib/sgTime';
+import { fmtSgDate } from '@/lib/sgTime';
 
 const dash = (v: string | null) => v || '—';
 
@@ -33,7 +34,7 @@ const COLUMNS: ResponsiveColumn<IncidentRow>[] = [
   { key: 'insurer', header: 'Insurer', cell: (r) => dash(r.insurer), hideBelowXl: true },
   { key: 'workshop', header: 'Workshop', cell: (r) => dash(r.workshop), hideBelowXl: true },
   { key: 'accidentAt', header: 'Accident', cell: (r) => dash(fmtSgDate(r.accidentAt)), hideOnMd: true, widthClass: 'whitespace-nowrap' },
-  { key: 'updatedAt', header: 'Last update', cell: (r) => fmtSgDateTime(r.updatedAt), widthClass: 'whitespace-nowrap' },
+  { key: 'updatedAt', header: 'Last update', cell: (r) => fmtDateTime(r.updatedAt), widthClass: 'whitespace-nowrap' },
 ];
 
 function MobileCard({ row }: { row: IncidentRow }) {
