@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import postcss from 'postcss';
+import tailwind from '@tailwindcss/postcss';
 import { describe, expect, it } from 'vitest';
 import { buildThemeCss } from '../../src/lib/theme/build';
 import { CHARCOAL_LIGHT } from '../../src/lib/theme/pinned';
 import { DS_TOKENS } from '../../src/lib/theme/tokens';
+import { listSourceFiles } from './source-files';
 
 const generated = readFileSync('src/app/theme/themes.generated.css', 'utf8');
 
@@ -54,5 +58,24 @@ describe('alias layer', () => {
     const at = (needle: string) => css.indexOf(needle);
     expect(at('@import "./theme/themes.generated.css"')).toBeGreaterThan(at('@import "tailwindcss"'));
     expect(at('@import "./theme/themes.generated.css"')).toBeLessThan(at('@import "./palettes.css"'));
+  });
+});
+
+describe('tier gates', () => {
+  it('no source file references a --ds token that is not generated', () => {
+    const known = new Set<string>(DS_TOKENS);
+    const unknown: string[] = [];
+    for (const file of listSourceFiles(['src'], ['.css', '.ts', '.tsx'])) {
+      for (const match of readFileSync(file, 'utf8').matchAll(/var\((--ds-[\w-]+)/g)) {
+        if (!known.has(match[1])) unknown.push(`${file}: ${match[1]}`);
+      }
+    }
+    expect(unknown).toEqual([]);
+  }, 60_000);
+  it('opacity utilities still compile when the colour is a var() chain', async () => {
+    const input = '@import "tailwindcss" source(none); @import "./src/app/theme/themes.generated.css"; @theme { --color-surface-raised: var(--ds-surface); --color-warm-border: var(--ds-border); } @source inline("bg-surface-raised/85 border-warm-border/60");';
+    const { css } = await postcss([tailwind()]).process(input, { from: join(process.cwd(), 'tier-gate.css') });
+    expect(css).toMatch(/\.bg-surface-raised\\\/85\s*\{[^}]*color-mix\(in (?:oklab|srgb), var\(--color-surface-raised\) 85%, transparent\)/);
+    expect(css).toMatch(/\.border-warm-border\\\/60\s*\{[^}]*color-mix\(in (?:oklab|srgb), var\(--color-warm-border\) 60%, transparent\)/);
   });
 });
