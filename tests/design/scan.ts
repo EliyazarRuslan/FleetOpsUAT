@@ -19,12 +19,23 @@ function sourceFiles(scope: Scope, extensions: string[]) {
   return [...appCss, ...files.filter((file) => !/^src\/components\/(mobile|runner)\//.test(file))].sort();
 }
 
+// Each guard scans the whole scope; read the tree once per test file, not once per guard.
+const linesByScope = new Map<Scope, ReadonlyArray<readonly [string, readonly string[]]>>();
+
+function scopeLines(scope: Scope) {
+  const cached = linesByScope.get(scope);
+  if (cached) return cached;
+  const read = sourceFiles(scope, ['.ts', '.tsx', '.css'])
+    .map((file) => [file, readFileSync(file, 'utf8').split('\n')] as const);
+  linesByScope.set(scope, read);
+  return read;
+}
+
 export function scanScope(scope: Scope, pattern: RegExp, rule: string): string[] {
   const match = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''));
   const marker = 'polish-allow:' + rule;
   const allowed = (line: string) => line.split(/[\s*/]+/).includes(marker);
-  return sourceFiles(scope, ['.ts', '.tsx', '.css']).flatMap((file) => {
-    const lines = readFileSync(file, 'utf8').split('\n');
+  return scopeLines(scope).flatMap(([file, lines]) => {
     return lines.flatMap((line, index) => {
       if (!match.test(line) || allowed(line) || allowed(lines[index - 1] ?? '')) return [];
       return [`${file}:${index + 1}: ${line.trim()}`];
