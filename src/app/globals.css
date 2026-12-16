@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "./theme/themes.generated.css";
-@import "./palettes.css";
-/* After palettes.css: equal specificity, so the dark canvas/border wins. */
+@import "./theme/aliases.css";
 @import "./dark.css";
 /* Saved table views: resizable fixed-layout tables (.fc-rt / .fc-cw-N). */
 @import "./table-views.css";
@@ -243,7 +242,7 @@
   --status-info-bg: var(--ds-status-info-bg);    /* blue-100 */
   --status-info-fg: var(--ds-status-info-text);    /* blue-700 */
   /* Status solids — fills that carry white text (map markers, check tiles).
-     Never redefined in dark.css, unlike the -fg tints that flip light. */
+     Keep fixed while the -fg tints flip light in dark mode. */
   --status-success-solid: #047857;
   --status-info-solid: #1D4ED8;
   /* Status borders — pastel outlines for alert panels and bordered chips. */

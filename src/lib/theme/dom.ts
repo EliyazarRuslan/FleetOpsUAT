@@ -1,18 +1,21 @@
-import { DEFAULT_PALETTE, type PaletteId } from './palettes';
+import { DEFAULT_THEME_ID, themeChrome, type ThemeId } from './recipes';
 import type { ResolvedMode, ThemeMode } from './theme';
 
-/**
- * Palette lives on <html> so body-level portals (dialogs, toasts) inherit it.
- * The default palette is "no attribute" — the base @theme.
- */
-export function applyPalette(id: PaletteId): void {
-  const root = document.documentElement;
-  if (id === DEFAULT_PALETTE) delete root.dataset.palette;
-  else root.dataset.palette = id;
+/** Apply the whole look on <html> so body-level portals inherit it too. */
+export function applyLook({ theme, mode }: { theme: ThemeId; mode: ResolvedMode }): void {
+  const { dataset } = document.documentElement;
+  if (theme === DEFAULT_THEME_ID) delete dataset.theme;
+  else dataset.theme = theme;
+  if (mode === 'dark') dataset.mode = mode;
+  else delete dataset.mode;
+  dataset.chrome = themeChrome(theme, mode);
 }
 
-export function clearPalette(): void {
-  delete document.documentElement.dataset.palette;
+export function clearLook(): void {
+  const { dataset } = document.documentElement;
+  delete dataset.theme;
+  delete dataset.mode;
+  delete dataset.chrome;
 }
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -20,17 +23,6 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 export function resolveMode(mode: ThemeMode, systemDark: boolean): ResolvedMode {
   if (mode === 'system') return systemDark ? 'dark' : 'light';
   return mode;
-}
-
-/** Light is "no attribute"; dark sets `<html data-mode="dark">` (src/app/dark.css). */
-export function applyMode(mode: ResolvedMode): void {
-  const root = document.documentElement;
-  if (mode === 'dark') root.dataset.mode = 'dark';
-  else delete root.dataset.mode;
-}
-
-export function clearMode(): void {
-  delete document.documentElement.dataset.mode;
 }
 
 export function systemPrefersDark(): boolean {

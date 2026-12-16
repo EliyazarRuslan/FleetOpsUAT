@@ -22,6 +22,7 @@ for (const rule of postcss.parse(globals).nodes) {
   }
 }
 
+const aliases = readFileSync('src/app/theme/aliases.css', 'utf8');
 const generated = readFileSync('src/app/theme/themes.generated.css', 'utf8');
 
 describe('generated theme CSS', () => {
@@ -35,6 +36,9 @@ describe('generated theme CSS', () => {
   });
   it('pins a value for every token and nothing else', () => {
     expect(Object.keys(CHARCOAL_LIGHT).sort()).toEqual([...DS_TOKENS].sort());
+  });
+  it('pins command active text to the resolved strong accent', () => {
+    expect(CHARCOAL_LIGHT['--ds-command-active-text']).toBe(CHARCOAL_LIGHT['--ds-accent-strong']);
   });
   it('pins the muted status, overlay ring and fixed-dark accent to their light defaults', () => {
     expect(CHARCOAL_LIGHT).toMatchObject({
@@ -61,7 +65,7 @@ import fixture from './fixtures/tokens-925428aa.json';
 // Frozen from d40d46c4 with git show. The fixture stores changed dark values once.
 function charcoalDefaults(mode: 'light' | 'dark') {
   const values = new Map(defaults);
-  const sheet = postcss.parse([generated, darkCss, globals].join('\n'));
+  const sheet = postcss.parse([generated, aliases, darkCss, globals].join('\n'));
   function apply(selector: string) {
     sheet.walkRules(selector, (rule) => {
       for (const node of rule.nodes) {
@@ -70,7 +74,11 @@ function charcoalDefaults(mode: 'light' | 'dark') {
     });
   }
   apply(':root');
-  if (mode === 'dark') apply(':root[data-mode="dark"]');
+  if (mode === 'dark') {
+    apply(":root[data-mode='dark']");
+    apply(':root[data-mode="dark"]');
+    apply(":root[data-mode='dark']:not([data-theme])");
+  }
 
   // Substitute after all overrides so references inside colour mixes see the right mode.
   function expand(value: string, path: string[]): string {
@@ -175,10 +183,10 @@ describe('alias layer', () => {
       '--guide-hero-grid': 'color-mix(in srgb, var(--guide-hero-fg) 5%, transparent)',
     });
   });
-  it('imports the generated tokens first, before palettes and dark mode', () => {
+  it('imports the generated tokens first, before aliases and dark mode', () => {
     const at = (needle: string) => globals.indexOf(needle);
     expect(at('@import "./theme/themes.generated.css"')).toBeGreaterThan(at('@import "tailwindcss"'));
-    expect(at('@import "./theme/themes.generated.css"')).toBeLessThan(at('@import "./palettes.css"'));
+    expect(at('@import "./theme/themes.generated.css"')).toBeLessThan(at('@import "./theme/aliases.css"'));
   });
 });
 
@@ -219,18 +227,17 @@ describe('generated looks', () => {
     const selectors = THEME_RECIPES.map(({ id }) => `html[data-theme='${id}']`);
     const blocks = sheet.nodes.filter((node) => node.type !== 'comment');
     expect(blocks.map((node) => node.type === 'rule' ? node.selector : node.type))
-      .toEqual([':root', ...selectors, 'atrule']);
-    const media = blocks.at(-1);
+      .toEqual([':root', ...selectors, 'atrule', '.light-surface']);
+    const media = blocks.at(-2);
     expect(media).toMatchObject({ type: 'atrule', name: 'media', params: 'screen' });
     if (media?.type !== 'atrule' || !media.nodes) throw new Error('Missing screen query');
     expect(media.nodes.map((node) => node.type === 'rule' ? node.selector : node.type))
-      .toEqual(selectors.map((selector) => `${selector}[data-mode='dark']`));
+      .toEqual([':root', ...selectors].map((selector) => `${selector}[data-mode='dark']`));
   });
 
   it('declares each token exactly once with its resolved value in every emitted rule', () => {
     const sheet = postcss.parse(generated);
     for (const { id, mode, tokens } of looks) {
-      if (id === 'charcoal' && mode === 'dark') continue;
       const base = id === 'charcoal' ? ':root' : `html[data-theme='${id}']`;
       const selector = mode === 'dark' ? `${base}[data-mode='dark']` : base;
       const declarations: [string, string][] = [];

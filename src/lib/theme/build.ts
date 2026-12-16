@@ -1,4 +1,4 @@
-import { resolvedLooks } from './pinned';
+import { CHARCOAL_LIGHT, resolvedLooks } from './pinned';
 import { THEME_IDS } from './recipes';
 import { DS_TOKENS, type DsToken } from './tokens';
 
@@ -16,20 +16,50 @@ function cssBlock(selector: string, tokens: Tokens, indent = ''): string {
   return [...lines, `${indent}}`].join('\n');
 }
 
+// Custom properties inherit computed values. Rebind the aliases on the panel
+// itself so even a nested signature or damage diagram uses the light pins.
+function lightSurfaceCss(): string {
+  const aliases = {
+    '--color-ink': '--ds-text-primary',
+    '--color-focus': '--ds-focus',
+    '--color-neutral-50': '--ds-surface-subtle',
+    '--color-neutral-100': '--ds-bg-page',
+    '--color-neutral-200': '--ds-border',
+    '--color-neutral-300': '--ds-slate-300',
+    '--color-neutral-400': '--ds-slate-400',
+    '--color-neutral-500': '--ds-text-tertiary',
+    '--color-neutral-600': '--ds-text-secondary',
+    '--color-neutral-700': '--ds-slate-700',
+    '--color-warm-border': '--ds-border',
+    '--color-cream': '--ds-bg-page',
+    '--color-surface': '--ds-bg-page',
+    '--color-surface-raised': '--ds-surface',
+    '--color-surface-overlay': '--ds-surface-overlay',
+    '--color-muted-bg': '--ds-surface-subtle',
+    '--color-disabled-bg': '--ds-surface-disabled',
+    '--color-disabled-fg': '--ds-text-disabled',
+    '--color-inverse': '--ds-surface-inverse',
+    '--color-inverse-hover': '--ds-surface-inverse-hover',
+    '--color-on-inverse': '--ds-text-inverse',
+  } as const satisfies Record<string, DsToken>;
+  const pins = DS_TOKENS.filter(name => /^--ds-(?:text-|surface|border|slate-|bg-page|divider|overlay-ring|focus)/.test(name));
+  return [
+    '.light-surface {',
+    ...pins.map(name => `  ${name}: ${CHARCOAL_LIGHT[name]};`),
+    ...Object.entries(aliases).map(([name, target]) => `  ${name}: var(${target});`),
+    '}',
+  ].join('\n');
+}
+
 export function buildThemeCss(): string {
   const light: string[] = [];
   const dark: string[] = [];
   for (const { id, mode, tokens } of resolvedLooks()) {
-    if (id === 'charcoal') {
-      // dark.css still owns the default dark mode.
-      if (mode === 'light') light.push(cssBlock(':root', tokens));
-      continue;
-    }
-    const selector = `html[data-theme='${id}']`;
+    const selector = id === 'charcoal' ? ':root' : `html[data-theme='${id}']`;
     if (mode === 'light') light.push(cssBlock(selector, tokens));
     else dark.push(cssBlock(`${selector}[data-mode='dark']`, tokens, '  '));
   }
-  return [banner, light.join('\n\n'), '', '@media screen {', dark.join('\n\n'), '}', ''].join('\n');
+  return [banner, light.join('\n\n'), '', '@media screen {', dark.join('\n\n'), '}', '', lightSurfaceCss(), ''].join('\n');
 }
 
 function preview(tokens: Tokens) {

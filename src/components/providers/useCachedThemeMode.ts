@@ -1,7 +1,8 @@
 'use client';
 
 import { useLayoutEffect } from 'react';
-import { applyMode, clearMode, readCachedMode } from '@/lib/theme/dom';
+import { DEFAULT_THEME_ID } from '@/lib/theme/recipes';
+import { applyLook, clearLook, readCachedMode } from '@/lib/theme/dom';
 
 /**
  * Dashboard-layout hook: paint the user's last dark mode while the
@@ -11,7 +12,7 @@ import { applyMode, clearMode, readCachedMode } from '@/lib/theme/dom';
  */
 export function useCachedThemeMode(): void {
   useLayoutEffect(() => {
-    if (readCachedMode() === 'dark') applyMode('dark');
-    return clearMode;
+    if (readCachedMode() === 'dark') applyLook({ theme: DEFAULT_THEME_ID, mode: 'dark' });
+    return clearLook;
   }, []);
 }

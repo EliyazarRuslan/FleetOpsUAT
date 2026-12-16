@@ -17,14 +17,16 @@ async function main() {
   const dir = fs.mkdtempSync(path.join(output, command + '-'));
   console.log(dir);
   if (command === 'compare') {
-    const { values, positionals } = parseArgs({ args, options: { threshold: { type: 'string' } }, allowPositionals: true });
+    const { values, positionals } = parseArgs({ args, options: {
+      threshold: { type: 'string' }, map: { type: 'string', multiple: true },
+    }, allowPositionals: true });
     if (positionals.length !== 2) throw Error('Expected before and after directories');
     const { compare } = await import('./compare');
-    return compare(positionals[0], positionals[1], dir, Number(values.threshold ?? 0));
+    return compare(positionals[0], positionals[1], dir, Number(values.threshold ?? 0), values.map);
   }
   const { values } = parseArgs({ args, options: {
     screen: { type: 'string' }, theme: { type: 'string' }, width: { type: 'string' },
-    mode: { type: 'string' }, 'report-only': { type: 'boolean' },
+    'legacy-palette': { type: 'string' }, mode: { type: 'string' }, 'report-only': { type: 'boolean' },
   } });
   const { capture } = await import('./capture');
   await capture(dir, values, command === 'drive');

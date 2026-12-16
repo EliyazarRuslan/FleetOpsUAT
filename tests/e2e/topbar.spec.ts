@@ -3,19 +3,19 @@ import { authedTest, expect, skipWithoutCredentials } from './fixtures';
 authedTest.describe('top bar', () => {
   authedTest.beforeEach(({}, testInfo) => skipWithoutCredentials(testInfo));
 
-  authedTest('palette persists across reload, then resets', async ({ page }) => {
+  authedTest('look persists across reload, then resets', async ({ page }) => {
     await page.goto('/command-center');
     await page.getByRole('button', { name: /^Theme:/ }).click();
     await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/user-preferences') && r.request().method() === 'PUT'),
-      page.getByRole('radio', { name: 'Teal slate' }).click(),
+      page.getByRole('radio', { name: 'Mineral teal' }).click(),
     ]);
-    await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal-slate');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'mineral');
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal-slate');
-    await page.getByRole('button', { name: 'Theme: Teal slate' }).click();
-    await page.getByRole('button', { name: 'Reset to Paper gold' }).click();
-    await expect(page.locator('html')).not.toHaveAttribute('data-palette', /.+/);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'mineral');
+    await page.getByRole('button', { name: 'Theme: Mineral teal' }).click();
+    await page.getByRole('radio', { name: 'Goldbell charcoal' }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
   });
 
   authedTest('Cmd/Ctrl+K jumps to a page', async ({ page }) => {
@@ -34,26 +34,26 @@ authedTest.describe('top bar', () => {
       await page.goto('/command-center');
       const banner = page.getByRole('banner');
       await expect(banner).toBeVisible();
-      await banner.screenshot({ path: testInfo.outputPath(`topbar-${width}-paper-gold.png`) });
+      await banner.screenshot({ path: testInfo.outputPath(`topbar-${width}-charcoal.png`) });
 
       try {
         await page.getByRole('button', { name: /^Theme:/ }).click();
         await Promise.all([
           page.waitForResponse((r) => r.url().includes('/api/user-preferences') && r.request().method() === 'PUT'),
-          page.getByRole('radio', { name: 'Teal slate' }).click(),
+          page.getByRole('radio', { name: 'Mineral teal' }).click(),
         ]);
-        await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal-slate');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'mineral');
         await page.keyboard.press('Escape');
-        await banner.screenshot({ path: testInfo.outputPath(`topbar-${width}-teal-slate.png`) });
+        await banner.screenshot({ path: testInfo.outputPath(`topbar-${width}-mineral.png`) });
       } finally {
-        // Leave the shared test account on the default palette.
-        if (await page.locator('html').getAttribute('data-palette')) {
+        // Leave the shared test account on the default look.
+        if (await page.locator('html').getAttribute('data-theme')) {
           if (!(await page.getByRole('dialog', { name: 'Theme' }).isVisible())) {
             await page.getByRole('button', { name: /^Theme:/ }).click();
           }
           await Promise.all([
             page.waitForResponse((r) => r.url().includes('/api/user-preferences') && r.request().method() === 'PUT'),
-            page.getByRole('button', { name: 'Reset to Paper gold' }).click(),
+            page.getByRole('radio', { name: 'Goldbell charcoal' }).click(),
           ]);
         }
       }

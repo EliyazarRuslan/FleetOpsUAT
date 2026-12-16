@@ -31,19 +31,32 @@ export async function difference(before: string, after: string, output: string) 
   return { pixels, total: width * height };
 }
 
-export async function compare(before: string, after: string, out: string, threshold: number) {
+export async function compare(before: string, after: string, out: string, threshold: number, mappings: string[] = []) {
   if (!Number.isSafeInteger(threshold) || threshold < 0) throw Error('Threshold must be a nonnegative pixel count');
   const files = inventory(before);
-  if (JSON.stringify(files) !== JSON.stringify(inventory(after))) throw Error('Different capture sets');
+  const themes = new Map<string, string>();
+  for (const entry of mappings) {
+    const match = /^([a-z0-9]+(?:-[a-z0-9]+)*)=([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(entry);
+    if (!match || themes.has(match[1])) throw Error('Expected a unique --map before=after');
+    themes.set(match[1], match[2]);
+  }
+  const pairs = files.map(file => {
+    const parts = file.split('--');
+    if (parts.length === 4) parts[1] = themes.get(parts[1]) ?? parts[1];
+    return { file, target: parts.join('--') };
+  });
+  const targets = pairs.map(pair => pair.target).sort();
+  if (JSON.stringify(targets) !== JSON.stringify(inventory(after))) throw Error('Different capture sets');
   const rows = ['# Pixel comparison', '', 'Before ' + before, '', 'After ' + after, '',
     'Allowed changed pixels per image ' + threshold, '', '| Image | Changed | Total | Diff |', '|---|---:|---:|---|'];
   let changed = 0, failed = 0;
-  for (const file of files) {
+  for (const { file, target } of pairs) {
     const png = file + '.png';
-    const { pixels, total } = await difference(path.join(before, png), path.join(after, png), path.join(out, png));
+    const { pixels, total } = await difference(path.join(before, png), path.join(after, target + '.png'), path.join(out, png));
     if (pixels) changed++;
     if (pixels > threshold) failed++;
-    const row = '| ' + file + ' | ' + pixels + ' | ' + total + ' | ' + (pixels ? '[diff](' + png + ')' : '—') + ' |';
+    const label = file === target ? file : file + ' → ' + target;
+    const row = '| ' + label + ' | ' + pixels + ' | ' + total + ' | ' + (pixels ? '[diff](' + png + ')' : '—') + ' |';
     rows.push(row);
     console.log(row);
   }

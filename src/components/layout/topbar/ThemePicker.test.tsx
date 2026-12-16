@@ -5,50 +5,59 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import { ThemeContext } from '@/components/providers/useTheme';
 import type { ThemeMode } from '@/lib/theme/theme';
+import { LookTiles } from './LookTiles';
 import { ThemePicker } from './ThemePicker';
 
 afterEach(cleanup);
 
-function setup(palette: 'paper-gold' | 'teal-slate' = 'paper-gold', mode: ThemeMode = 'light') {
-  const choosePalette = vi.fn(async () => {});
+function setup(theme: 'charcoal' | 'mineral' = 'charcoal', mode: ThemeMode = 'light') {
+  const chooseTheme = vi.fn(async () => {});
   const chooseMode = vi.fn(async () => {});
   render(
     <OverlayProvider>
-      <ThemeContext.Provider value={{ theme: { palette, mode }, choosePalette, chooseMode }}>
+      <ThemeContext.Provider value={{ theme: { theme, mode }, resolvedMode: mode === 'dark' ? 'dark' : 'light', chooseTheme, chooseMode }}>
         <ThemePicker />
       </ThemeContext.Provider>
     </OverlayProvider>,
   );
-  return { choosePalette, chooseMode };
+  return { chooseTheme, chooseMode };
 }
 
 describe('ThemePicker', () => {
-  it('labels the trigger with the current palette and opens a dialog', () => {
-    setup('teal-slate');
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Teal slate' }));
+  it('labels the trigger with the current theme and opens a dialog', () => {
+    setup('mineral');
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Mineral teal' }));
     expect(screen.getByRole('dialog', { name: 'Theme' })).toBeTruthy();
-    expect(screen.getAllByRole('radio', { name: /./ }).filter((r) => r.closest('[aria-label="Palette"]'))).toHaveLength(12);
+    expect(screen.getAllByRole('radio', { name: /./ }).filter((r) => r.closest('[aria-label="Look"]'))).toHaveLength(7);
   });
-  it('marks the current palette checked and chooses on click', () => {
-    const { choosePalette } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold' }));
-    expect(screen.getByRole('radio', { name: 'Paper gold' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('radio', { name: 'Ruby wine' }));
-    expect(choosePalette).toHaveBeenCalledWith('ruby-wine');
+  it('marks the current theme checked and chooses on click', () => {
+    const { chooseTheme } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Goldbell charcoal' }));
+    expect(screen.getByRole('radio', { name: 'Goldbell charcoal' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Blush pink' }));
+    expect(chooseTheme).toHaveBeenCalledWith('pink');
   });
-  it('moves focus with arrow keys across the 4-column grid', () => {
+  it('moves focus with arrow keys across the look list', () => {
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold' }));
-    const first = screen.getByRole('radio', { name: 'Paper gold' });
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Goldbell charcoal' }));
+    const first = screen.getByRole('radio', { name: 'Goldbell charcoal' });
     first.focus();
     fireEvent.keyDown(first, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Graphite' }));
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Materialist brass' }));
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Ruby wine' }));
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Vault green' }));
+  });
+  it('moves the look tab stop when the provider reverts a selection', () => {
+    const { rerender } = render(<LookTiles value="mineral" onChange={() => {}} />);
+    const mineral = screen.getByRole('radio', { name: 'Mineral teal' });
+    expect(mineral.tabIndex).toBe(0);
+    rerender(<LookTiles value="charcoal" onChange={() => {}} />);
+    expect(mineral.tabIndex).toBe(-1);
+    expect(screen.getByRole('radio', { name: 'Goldbell charcoal' }).tabIndex).toBe(0);
   });
   it('selects Dark and System through chooseMode', () => {
     const { chooseMode } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Goldbell charcoal' }));
     const dark = screen.getByRole('radio', { name: 'Dark' });
     expect(dark.getAttribute('aria-disabled')).toBeNull();
     expect(screen.queryByText('soon')).toBeNull();
@@ -58,21 +67,21 @@ describe('ThemePicker', () => {
     expect(chooseMode).toHaveBeenCalledWith('system');
   });
   it('marks the current mode checked', () => {
-    setup('paper-gold', 'dark');
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold · Dark' }));
+    setup('charcoal', 'dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Goldbell charcoal · Dark' }));
     const modes = screen.getAllByRole('radio').filter((r) => r.closest('[aria-label="Mode"]'));
     expect(modes.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
   });
   it('opens with focus on the checked mode, keeping the roving tabindex intact', () => {
-    setup('paper-gold', 'dark');
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold · Dark' }));
+    setup('charcoal', 'dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Goldbell charcoal · Dark' }));
     const modes = screen.getAllByRole('radio').filter((r) => r.closest('[aria-label="Mode"]'));
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Dark' }));
     expect(modes.map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
   });
   it('moves focus across modes with arrow keys, wrapping', () => {
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Goldbell charcoal' }));
     const light = screen.getByRole('radio', { name: 'Light' });
     light.focus();
     fireEvent.keyDown(light, { key: 'ArrowRight' });
@@ -85,14 +94,14 @@ describe('ThemePicker', () => {
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'System' }));
   });
   it('appends the mode to the trigger label when not light', () => {
-    setup('teal-slate', 'system');
-    expect(screen.getByRole('button', { name: 'Theme: Teal slate · System' })).toBeTruthy();
+    setup('mineral', 'system');
+    expect(screen.getByRole('button', { name: 'Theme: Mineral teal · System' })).toBeTruthy();
   });
-  it('resets to paper gold and closes on Escape', () => {
-    const { choosePalette } = setup('teal-slate');
-    fireEvent.click(screen.getByRole('button', { name: 'Theme: Teal slate' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to Paper gold' }));
-    expect(choosePalette).toHaveBeenCalledWith('paper-gold');
+  it('omits the legacy heading and reset action and closes on Escape', () => {
+    setup('mineral');
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Mineral teal' }));
+    expect(screen.queryByText('Palette')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reset/ })).toBeNull();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -100,7 +109,7 @@ describe('ThemePicker', () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
     try {
       setup();
-      const trigger = screen.getByRole('button', { name: 'Theme: Paper gold' });
+      const trigger = screen.getByRole('button', { name: 'Theme: Goldbell charcoal' });
       fireEvent.click(trigger);
       fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
       vi.advanceTimersToNextFrame();

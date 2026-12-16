@@ -4,15 +4,16 @@ import { useRef } from 'react';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { useTheme } from '@/components/providers/useTheme';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { DEFAULT_PALETTE, paletteName } from '@/lib/theme/palettes';
+import { THEMES } from '@/lib/theme/recipes';
 import { IconButton } from './IconButton';
 import { ModeRadioGroup } from './ModeRadioGroup';
-import { PaletteGrid } from './PaletteGrid';
+import { LookTiles } from './LookTiles';
 
 const MODE_SUFFIX = { light: '', dark: ' · Dark', system: ' · System' } as const;
 
 export function ThemePicker() {
-  const { theme, choosePalette, chooseMode } = useTheme();
+  const { theme: preference, chooseTheme, chooseMode } = useTheme();
+  const current = THEMES.find(({ id }) => id === preference.theme)!;
   const { activeOverlay, setActiveOverlay } = useOverlay();
   const open = activeOverlay === 'theme';
   const panelRef = useRef<HTMLDivElement>(null);
@@ -28,7 +29,7 @@ export function ThemePicker() {
     <div className="relative">
       <IconButton
         ref={triggerRef}
-        label={`Theme: ${paletteName(theme.palette)}${MODE_SUFFIX[theme.mode]}`}
+        label={`Theme: ${current.label}${MODE_SUFFIX[preference.mode]}`}
         active={open}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -46,7 +47,7 @@ export function ThemePicker() {
             ref={panelRef}
             role="dialog"
             aria-label="Theme"
-            className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-md border border-warm-border bg-surface-overlay text-ink shadow-[var(--shadow-overlay)]"
+            className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] w-80 overflow-y-auto rounded-md border border-warm-border bg-surface-overlay text-ink shadow-[var(--shadow-overlay)]"
           >
             <div className="flex items-center justify-between border-b border-warm-border px-4 py-3">
               <p className="text-sm font-semibold">Theme</p>
@@ -55,22 +56,11 @@ export function ThemePicker() {
 
             <div className="px-4 pt-3">
               <p className="text-xs font-medium leading-4 text-neutral-500">Mode</p>
-              <ModeRadioGroup value={theme.mode} onChange={(mode) => void chooseMode(mode)} />
+              <ModeRadioGroup value={preference.mode} onChange={(mode) => void chooseMode(mode)} />
             </div>
 
             <div className="px-4 pb-4 pt-3">
-              <p className="mb-1.5 text-xs font-medium leading-4 text-neutral-500">Palette</p>
-              <PaletteGrid value={theme.palette} onChange={(id) => void choosePalette(id)} />
-            </div>
-
-            <div className="border-t border-warm-border px-4 py-2.5">
-              <button
-                type="button"
-                onClick={() => void choosePalette(DEFAULT_PALETTE)}
-                className="touch-hit text-xs font-medium text-neutral-600 hover:text-ink"
-              >
-                Reset to Paper gold
-              </button>
+              <LookTiles value={preference.theme} onChange={(id) => void chooseTheme(id)} />
             </div>
           </div>
         </>

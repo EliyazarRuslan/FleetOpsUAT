@@ -11,7 +11,7 @@ const MODES: ReadonlyArray<{ id: ThemeMode; label: string }> = [
 
 const MOVES: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
-/** Segmented Light/Dark/System radio group with roving tabindex (like PaletteGrid). */
+/** Segmented Light/Dark/System radio group with roving tabindex (like LookTiles). */
 export function ModeRadioGroup({ value, onChange }: { value: ThemeMode; onChange: (mode: ThemeMode) => void }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = Math.max(0, MODES.findIndex((m) => m.id === value));

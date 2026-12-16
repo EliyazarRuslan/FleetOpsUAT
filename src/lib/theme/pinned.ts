@@ -51,7 +51,6 @@ const light = {
   '--ds-command-text': '#4B4540',
   '--ds-command-hover': '#FDF3E1',
   '--ds-command-active': '#F9E8C8',
-  '--ds-command-active-text': 'var(--color-primary-accessible-hover)',
 
   '--ds-band-bg': '#FFFFFF',
   '--ds-band-text': '#1C1C1E',
@@ -142,7 +141,6 @@ const dark = {
   '--ds-command-text': '#C9CDD3',
   '--ds-command-hover': '#222327',
   '--ds-command-active': '#111214',
-  '--ds-command-active-text': darkStrong,
   '--ds-band-bg': '#1A1B1E',
   '--ds-band-text': '#ECEAE6',
   '--ds-band-text-muted': '#B4BAC3',
@@ -216,6 +214,7 @@ function pin(values: typeof light, mode: ResolvedMode): Record<DsToken, string> 
     '--ds-accent-fill': values['--ds-accent'],
     '--ds-link': values['--ds-accent-text'],
     '--ds-link-hover': values['--ds-accent-strong'],
+    '--ds-command-active-text': values['--ds-accent-strong'],
     '--ds-on-solid': '#FFFFFF',
     '--ds-divider': border,
     '--ds-border-strong': hex(mix(parseHex(values['--ds-slate-400']), surface, 0.45)),

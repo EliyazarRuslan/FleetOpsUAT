@@ -30,6 +30,7 @@ import type { Page } from 'playwright';
 import { NAV_ITEMS } from '@/components/layout/nav-config';
 import { visibleNavItems } from '@/components/layout/useVisibleNav';
 import { ACCESS_MODULES } from '@/lib/accessCatalog';
+import { DEFAULT_THEME } from '@/lib/theme/theme';
 import type { Role } from '@/types/auth';
 
 export interface ApiRoute {
@@ -81,7 +82,7 @@ export function defaultApi(scene: Scene): ApiRoute[] {
           roles,
           branch_id: 1,
           must_change_password: false,
-          theme: 'light',
+          theme: DEFAULT_THEME,
         },
       }),
     },

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyMode, clearMode, resolveMode, watchSystemMode } from './dom';
+import { applyLook, clearLook, resolveMode, watchSystemMode } from './dom';
 
 const html = () => document.documentElement;
 
@@ -23,7 +23,7 @@ function mockMatchMedia(initial: boolean) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  delete html().dataset.mode;
+  clearLook();
 });
 
 describe('resolveMode', () => {
@@ -37,17 +37,23 @@ describe('resolveMode', () => {
   });
 });
 
-describe('applyMode / clearMode', () => {
-  it('sets data-mode only for dark', () => {
-    applyMode('dark');
-    expect(html().dataset.mode).toBe('dark');
-    applyMode('light');
-    expect(html().dataset.mode).toBeUndefined();
+describe('applyLook / clearLook', () => {
+  it('cleans up a previous dark look when switching to the light default', () => {
+    applyLook({ theme: 'mineral', mode: 'dark' });
+    expect(html().dataset).toMatchObject({ theme: 'mineral', mode: 'dark', chrome: 'dark' });
+    applyLook({ theme: 'charcoal', mode: 'light' });
+    expect(html().dataset.chrome).toBe('dark');
+    expect(html().hasAttribute('data-theme')).toBe(false);
+    expect(html().hasAttribute('data-mode')).toBe(false);
   });
-  it('clearMode removes the attribute', () => {
-    applyMode('dark');
-    clearMode();
-    expect(html().dataset.mode).toBeUndefined();
+  it('mineral in light has light chrome', () => {
+    applyLook({ theme: 'mineral', mode: 'light' });
+    expect(html().dataset.chrome).toBe('light');
+  });
+  it('clearLook removes all three attributes', () => {
+    applyLook({ theme: 'vault', mode: 'dark' });
+    clearLook();
+    for (const key of ['theme', 'mode', 'chrome']) expect(html().dataset[key]).toBeUndefined();
   });
 });
 

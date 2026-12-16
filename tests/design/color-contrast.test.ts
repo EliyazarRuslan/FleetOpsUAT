@@ -1,9 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PALETTES } from '../../src/lib/theme/palettes';
 import { CAT_PALETTE } from '../../src/components/charts/chart-tokens';
-import { darkBlock, darkCss, darkToken, resolveToken as token } from './resolve-token';
+import { darkCss, darkToken, resolveToken as token } from './resolve-token';
 
 const css = readFileSync('src/app/globals.css', 'utf8');
 function luminance(hex: string): number {
@@ -39,80 +38,21 @@ describe('FleetOps enhanced text contrast', () => {
   });
 });
 
-const paletteCss = readFileSync('src/app/palettes.css', 'utf8');
-
-function paletteBlock(id: string): string {
-  const match = paletteCss.match(new RegExp(`:root\\[data-palette="${id}"\\]\\s*\\{([^}]+)\\}`));
-  if (!match) throw new Error(`Missing palette block ${id}`);
-  return match[1];
-}
-/** Token value inside a palette block, falling back to the base theme. */
-function paletteToken(id: string, name: string): string {
-  const own = paletteBlock(id).match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
-  return own ?? token(name);
-}
 function hexContrast(fgHex: string, bgHex: string): number {
   const a = luminance(fgHex);
   const b = luminance(bgHex);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-describe('palette registry ↔ palettes.css', () => {
-  it('has a CSS block for every non-default palette and a swatch for every palette', () => {
-    for (const { id } of PALETTES) {
-      if (id !== 'paper-gold') expect(() => paletteBlock(id)).not.toThrow();
-      expect(paletteCss).toContain(`.palette-swatch[data-swatch="${id}"]`);
-    }
-  });
-  it('has no CSS block for an unknown palette', () => {
-    const ids = [...paletteCss.matchAll(/:root\[data-palette="([\w-]+)"\]/g)].map((m) => m[1]);
-    expect(ids.every((id) => PALETTES.some((p) => p.id === id))).toBe(true);
-  });
-});
-
 const PRIMARY_FILLS = ['--color-primary', '--color-primary-light', '--color-primary-lighter', '--color-primary-dark', '--color-primary-hover'];
-const REQUIRED_TOKENS = [
-  '--color-primary', '--color-primary-light', '--color-primary-lighter', '--color-primary-dark', '--color-primary-hover',
-  '--color-primary-50', '--color-primary-100', '--color-primary-accessible', '--color-primary-accessible-hover',
-  '--color-on-primary', '--color-primary-on-dark', '--color-cream', '--color-surface', '--color-neutral-100',
-  '--color-warm-border', '--color-neutral-200', '--color-muted-bg', '--color-neutral-50',
-];
-
-describe('every palette block defines every required token', () => {
-  for (const { id } of PALETTES.filter((p) => p.id !== 'paper-gold')) {
-    it(`${id} overrides all ${REQUIRED_TOKENS.length} tokens`, () => {
-      const block = paletteBlock(id);
-      for (const name of REQUIRED_TOKENS) expect(block, name).toMatch(new RegExp(`${name}:\\s*#[0-9A-Fa-f]{6};`));
-    });
-  }
-});
-
-describe('every palette keeps enhanced contrast', () => {
-  const ink = ['--color-charcoal', '--color-ink', '--color-primary-accessible', '--color-primary-accessible-hover', '--color-neutral-500', '--color-neutral-600'];
-  const light = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-primary-50', '--color-primary-100'];
-  for (const { id } of PALETTES.filter((p) => p.id !== 'paper-gold')) {
-    for (const fg of ink) {
-      for (const bg of light) {
-        it(`${id}: ${fg} on ${bg} meets 7:1`, () => {
-          expect(hexContrast(paletteToken(id, fg), paletteToken(id, bg))).toBeGreaterThanOrEqual(7);
-        });
-      }
-    }
-    for (const fill of PRIMARY_FILLS) {
-      it(`${id}: on-primary label on ${fill} meets 4.5:1`, () => {
-        expect(hexContrast(paletteToken(id, '--color-on-primary'), paletteToken(id, fill))).toBeGreaterThanOrEqual(4.5);
-      });
-    }
-    it(`${id}: primary-on-dark on charcoal meets 7:1`, () => {
-      expect(hexContrast(paletteToken(id, '--color-primary-on-dark'), token('--color-charcoal'))).toBeGreaterThanOrEqual(7);
-    });
-  }
+// The contrast matrix gates all seven looks in both modes.
+describe('charcoal accent fills', () => {
   for (const fill of PRIMARY_FILLS) {
-    it(`paper-gold: on-primary label on ${fill} meets 4.5:1`, () => {
+    it(`charcoal: on-primary label on ${fill} meets 4.5:1`, () => {
       expect(contrast('--color-on-primary', fill)).toBeGreaterThanOrEqual(4.5);
     });
   }
-  it('paper-gold on-primary and on-dark defaults are legible', () => {
+  it('charcoal on-primary and on-dark defaults are legible', () => {
     expect(contrast('--color-on-primary', '--color-primary')).toBeGreaterThanOrEqual(4.5);
     expect(contrast('--color-primary-on-dark', '--color-charcoal')).toBeGreaterThanOrEqual(7);
   });
@@ -162,13 +102,6 @@ describe('accent text routes through palette-safe tokens', () => {
       expect(rule![2], selector).toContain(`var(${name})`);
       expect(rule![2], selector).not.toContain('var(--color-primary)');
     }
-  });
-
-  it('legacy palettes keep the same high-contrast mark, focus and separate rail fill', () => {
-    const bridge = paletteCss.match(/:root\[data-palette\]\s*\{([^}]+)\}/)?.[1];
-    expect(bridge).toContain('--ds-chrome-mark: var(--color-primary-on-dark)');
-    expect(bridge).toContain('--ds-chrome-focus: var(--color-primary-on-dark)');
-    expect(paletteCss).toMatch(/:root\[data-palette\] \.nav-link \.bg-chrome-mark\s*\{\s*background-color: var\(--color-primary\)/);
   });
 
   it('charcoal icon tiles use --color-primary-on-dark', () => {
@@ -268,13 +201,15 @@ describe('dark.css structure', () => {
     expect(darkCode).toMatch(/@layer base\s*\{\s*:root\[data-mode="dark"\] \*\s*\{\s*--tw-ring-offset-color:\s*var\(--color-surface-raised\);/);
   });
   it('.light-surface re-pins light text tokens for fixed-white panels', () => {
-    const rule = darkCode.match(/:root\[data-mode="dark"\] \.light-surface\s*\{([^}]*)\}/)?.[1] ?? '';
-    for (const name of ['--color-ink', '--color-neutral-500', '--color-neutral-600', '--color-neutral-700', '--color-warm-border', '--color-neutral-200']) {
-      expect(rule, name).toContain(`${name}:`);
+    const generated = readFileSync('src/app/theme/themes.generated.css', 'utf8');
+    const rule = generated.match(/\.light-surface\s*\{([^}]*)\}/)?.[1] ?? '';
+    const local = new Map([...rule.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2]]));
+    for (const name of ['--color-ink', '--color-neutral-500', '--color-neutral-600', '--color-neutral-700', '--color-warm-border', '--color-neutral-200', '--color-neutral-300', '--color-surface-raised', '--color-focus']) {
+      const target = local.get(name)?.match(/^var\((--ds-[\w-]+)\)$/)?.[1];
+      expect(local.get(target ?? ''), name).toBe(token(name));
     }
     for (const fg of ['--color-ink', '--color-neutral-500', '--color-neutral-600']) {
-      const value = rule.match(new RegExp(`${fg}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
-      expect(hexContrast(value!, '#FFFFFF'), fg).toBeGreaterThanOrEqual(7);
+      expect(hexContrast(token(fg), '#FFFFFF'), fg).toBeGreaterThanOrEqual(7);
     }
   });
   it('restyles Leaflet popups for dark', () => {
@@ -282,16 +217,17 @@ describe('dark.css structure', () => {
   });
 });
 
-describe('dark mode tokens (src/app/dark.css)', () => {
-  it('is imported after palettes.css so it wins the specificity tie', () => {
-    expect(css.indexOf('@import "./dark.css"')).toBeGreaterThan(css.indexOf('@import "./palettes.css"'));
+describe('generated dark mode tokens', () => {
+  it('imports screen-only dark rules after the generated tokens and aliases', () => {
+    expect(css.indexOf('@import "./dark.css"')).toBeGreaterThan(css.indexOf('@import "./theme/aliases.css"'));
+    expect(readFileSync('src/app/theme/aliases.css', 'utf8')).toMatch(/@media screen\s*\{\s*:root\[data-mode='dark'\]\s*\{\s*color-scheme: dark;/);
   });
-  it('never redefines per-palette fill tokens or the charcoal surface', () => {
-    const declared = [...darkBlock.matchAll(/^\s*(--[\w-]+):/gm)].map((m) => m[1]);
+  it('keeps fixed charcoal and default fills and leaves token declarations out of dark.css', () => {
+    expect(darkCode).not.toMatch(/--(?:ds|color|status|gbcr|chart|shadow)-[\w-]+\s*:/);
     for (const name of ['--color-on-primary', '--color-primary-on-dark', '--color-primary', '--color-charcoal']) {
-      expect(declared, name).not.toContain(name);
+      expect(token(name, 'dark')).toBe(token(name));
     }
-    expect(declared.filter((n) => n.startsWith('--color-sidebar'))).toEqual([]);
+    expect(token('--ds-text-primary', 'dark')).toBe('#ECEAE6');
   });
 
   const surfaces = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-surface-overlay'];
@@ -317,7 +253,7 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     expect(CAT_PALETTE).toEqual(LIGHT.map((_, i) => `var(--chart-cat-${i + 1})`));
     LIGHT.forEach((hex, i) => {
       expect(token(`--chart-cat-${i + 1}`)).toBe(hex);
-      const dark = darkBlock.match(new RegExp(`--chart-cat-${i + 1}:\\s*(#[0-9A-Fa-f]{6});`))?.[1] ?? hex;
+      const dark = token(`--chart-cat-${i + 1}`, 'dark');
       expect(hexContrast(dark, darkToken('--color-surface-raised')), `slot ${i + 1}`).toBeGreaterThanOrEqual(3);
     });
   });
@@ -350,16 +286,10 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     expect(hexContrast(darkToken('--color-command-fg'), darkToken('--color-command-bg'))).toBeGreaterThanOrEqual(7);
   });
 
-  const onDark = (id: string) => (id === 'paper-gold' ? token('--color-primary-on-dark') : paletteToken(id, '--color-primary-on-dark'));
-  for (const { id } of PALETTES) {
-    for (const bg of ['--color-surface-raised', '--color-cream']) {
-      it(`${id}: primary-on-dark on dark ${bg} meets 7:1`, () => {
-        expect(hexContrast(onDark(id), darkToken(bg))).toBeGreaterThanOrEqual(7);
-      });
-    }
-    // Muted rows/hover fills: accent text there is secondary; 4.5:1 is the floor.
-    it(`${id}: primary-on-dark on dark muted meets 4.5:1`, () => {
-      expect(hexContrast(onDark(id), darkToken('--color-muted-bg'))).toBeGreaterThanOrEqual(4.5);
+  for (const bg of ['--color-surface-raised', '--color-cream', '--color-muted-bg']) {
+    it(`charcoal accent stays legible on dark ${bg}`, () => {
+      expect(hexContrast(darkToken('--color-primary-on-dark'), darkToken(bg)))
+        .toBeGreaterThanOrEqual(bg === '--color-muted-bg' ? 4.5 : 7);
     });
   }
 

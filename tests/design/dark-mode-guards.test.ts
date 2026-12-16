@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { resolveToken } from './resolve-token';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -122,7 +123,7 @@ describe('dark-mode source guards (dashboard scope)', () => {
     ]) {
       expect(readFileSync(file, 'utf8'), file).not.toMatch(/(?:bg|text|border)-orange-\d/);
     }
-    expect(readFileSync('src/app/dark.css', 'utf8')).toContain('--status-caution-bg');
+    expect(resolveToken('--status-caution-bg', 'dark')).toBe('#3A1E0C');
   });
 
   it('menus, popovers and dialogs use the overlay surface with a visible edge', () => {

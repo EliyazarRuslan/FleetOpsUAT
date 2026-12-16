@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
-import { PALETTE_IDS } from '@/lib/theme/palettes';
+import { THEME_IDS } from '@/lib/theme/recipes';
+import { PALETTE_TO_THEME } from '@/lib/theme/theme';
 import { current } from './service';
 import { names, screen } from './screens';
 import { runShot, type Shot } from './browser';
@@ -11,7 +12,7 @@ import { runShot, type Shot } from './browser';
 const widths = ['320', '375', '568x320', '768', '1024', '1280', '1440', '1920'];
 const defaultWidths = widths.filter(value => !value.includes('x') && value !== '1280');
 const modes = ['light', 'dark'] as const;
-type Filters = { screen?: string; theme?: string; width?: string; mode?: string; 'report-only'?: boolean };
+type Filters = { screen?: string; theme?: string; 'legacy-palette'?: string; width?: string; mode?: string; 'report-only'?: boolean };
 
 function pick<T extends string>(choices: readonly T[], filter?: string): readonly T[] {
   if (filter === undefined) return choices;
@@ -48,14 +49,20 @@ export function classifyFindings(result: Findings) {
 
 export async function matrix(filters: Filters, drive: boolean) {
   const shots: Shot[] = [];
+  const legacyPalette = filters['legacy-palette'];
+  if (legacyPalette !== undefined) {
+    if (drive || !Object.hasOwn(PALETTE_TO_THEME, legacyPalette)) throw Error('Expected a known legacy palette for capture');
+    if (filters.theme && filters.theme !== PALETTE_TO_THEME[legacyPalette]) throw Error('Theme does not match legacy palette');
+  }
+  const selection = legacyPalette === undefined ? filters.theme : PALETTE_TO_THEME[legacyPalette];
   const viewports = parseWidths(filters.width ?? (drive ? '1440' : undefined));
   for (const name of pick(names, drive ? 'command-center' : filters.screen)) {
     const scene = await screen(name);
-    for (const palette of pick(PALETTE_IDS, filters.theme ?? (drive ? PALETTE_IDS[1] : undefined))) {
+    for (const theme of pick(THEME_IDS, selection ?? (drive ? THEME_IDS[1] : undefined))) {
       for (const mode of pick(modes, filters.mode ?? (drive ? 'dark' : undefined))) {
         for (const { width, height } of viewports) {
           const size = defaultWidths.includes(String(width)) ? width : width + 'x' + height;
-          shots.push({ scene, theme: { palette, mode }, width, height, file: [name, palette, mode, size].join('--') });
+          shots.push({ scene, legacyPalette, theme: { theme, mode }, width, height, file: [name, theme, mode, size].join('--') });
         }
       }
     }

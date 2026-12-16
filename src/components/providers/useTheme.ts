@@ -2,18 +2,20 @@
  * provider file exports only a component (React Fast Refresh boundary). */
 
 import { createContext, use } from 'react';
-import { DEFAULT_THEME, type ThemeMode, type ThemePref } from '@/lib/theme/theme';
-import type { PaletteId } from '@/lib/theme/palettes';
+import { DEFAULT_THEME, type ResolvedMode, type ThemeMode, type ThemePref } from '@/lib/theme/theme';
+import type { ThemeId } from '@/lib/theme/recipes';
 
 export interface ThemeContextValue {
   theme: ThemePref;
-  choosePalette: (palette: PaletteId) => Promise<void>;
+  resolvedMode: ResolvedMode;
+  chooseTheme: (id: ThemeId) => Promise<void>;
   chooseMode: (mode: ThemeMode) => Promise<void>;
 }
 
 export const ThemeContext = createContext<ThemeContextValue>({
   theme: DEFAULT_THEME,
-  choosePalette: async () => {},
+  resolvedMode: 'light',
+  chooseTheme: async () => {},
   chooseMode: async () => {},
 });
 

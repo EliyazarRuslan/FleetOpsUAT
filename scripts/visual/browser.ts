@@ -3,8 +3,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import type { Browser, Page } from 'playwright';
 import axe from 'axe-core';
-import { DEFAULT_PALETTE, PALETTE_IDS, paletteName } from '@/lib/theme/palettes';
-import { THEME_PREF_KEY, themeSchema, type ThemePref } from '@/lib/theme/theme';
+import { DEFAULT_THEME_ID, THEME_IDS, THEMES, themeChrome } from '@/lib/theme/recipes';
+import { THEME_PREF_KEY, parseTheme, themeSchema, type ThemePref } from '@/lib/theme/theme';
 import { resolveApi, DEFAULT_ROLES, type Scene } from '../guide/scene';
 import { FREEZE_CSS, GUIDE_TIME, mintToken, RECHARTS_SETTLE_MS } from '../guide/shoot';
 import { finishShift, measureControls, measureStickyHeader, startShift } from './checks';
@@ -12,9 +12,9 @@ import { openPicker, sidebar } from './screens';
 import type { current } from './service';
 
 type Service = Awaited<ReturnType<typeof current>>;
-export type Shot = { scene: Scene; theme: ThemePref; width: number; height: number; file: string };
+export type Shot = { scene: Scene; theme: ThemePref; legacyPalette?: string; width: number; height: number; file: string };
 
-async function fixture(page: Page, service: Service, scene: Scene, initial: ThemePref) {
+async function fixture(page: Page, service: Service, scene: Scene, initial: ThemePref | { palette: string; mode: ThemePref['mode'] }) {
   const errors: string[] = [], writes: ThemePref[] = [], reads: ThemePref[] = [];
   const fallback = new Set<string>();
   let saved = initial;
@@ -46,8 +46,9 @@ async function fixture(page: Page, service: Service, scene: Scene, initial: Them
       if (scene.id === 'loading' && url.pathname === '/api/reports') return;
       const res = resolveApi(scene, req.method(), url);
       if (url.pathname === '/api/auth/me') {
-        (res.body as {data: {theme: ThemePref}}).data.theme = saved;
-        reads.push(saved);
+        const preference = parseTheme(saved);
+        (res.body as {data: {theme: ThemePref}}).data.theme = preference;
+        reads.push(preference);
       } else if (url.pathname === '/api/me/nav') {
         res.body = { success: true, mode: 'v2', data: sidebar };
       } else if (key === 'PUT /api/user-preferences' && req.postDataJSON().key === THEME_PREF_KEY) {
@@ -70,12 +71,15 @@ async function painted(page: Page, theme: ThemePref) {
   const state = await page.evaluate(defaultId => {
     const root = document.documentElement, style = getComputedStyle(root);
     return {
-      theme: { palette: root.dataset.palette ?? defaultId, mode: root.dataset.mode ?? 'light' },
+      theme: { theme: root.dataset.theme ?? defaultId, mode: root.dataset.mode ?? 'light' },
+      chrome: root.dataset.chrome,
       primary: style.getPropertyValue('--color-primary').trim(),
       surface: style.getPropertyValue('--color-surface').trim(),
     };
-  }, DEFAULT_PALETTE);
+  }, DEFAULT_THEME_ID);
   assert.deepEqual(state.theme, theme);
+  assert(theme.mode !== 'system');
+  assert.equal(state.chrome, themeChrome(theme.theme, theme.mode));
   assert(state.primary && state.surface);
   return state;
 }
@@ -178,7 +182,7 @@ async function drivePicker(
   const before = await settle(page, scene, initial);
   await openPicker(page);
   await snap('before');
-  for (const name of [paletteName(theme.palette), theme.mode === 'dark' ? 'Dark' : 'Light']) {
+  for (const name of [THEMES.find(({ id }) => id === theme.theme)!.label, theme.mode === 'dark' ? 'Dark' : 'Light']) {
     const radio = page.getByRole('radio', { name, exact: true });
     await Promise.all([
       page.waitForResponse(r => r.url().endsWith('/api/user-preferences') && r.request().method() === 'PUT' && r.ok()),
@@ -186,7 +190,7 @@ async function drivePicker(
     ]);
     assert.equal(await radio.getAttribute('aria-checked'), 'true');
   }
-  assert.deepEqual(log.writes, [{ ...initial, palette: theme.palette }, theme]);
+  assert.deepEqual(log.writes, [{ ...initial, theme: theme.theme }, theme]);
   const selected = await painted(page, theme);
   assert.notEqual(selected.primary, before.colors.primary);
   assert.notEqual(selected.surface, before.colors.surface);
@@ -215,7 +219,7 @@ async function stablePng(page: Page, file: string, snap: Snap) {
 export async function runShot(browser: Browser, service: Service, shot: Shot, dir: string, drive: boolean) {
   const { scene, theme, width, height, file } = shot;
   const initial: ThemePref = drive
-    ? { palette: PALETTE_IDS.find(id => id !== theme.palette)!, mode: theme.mode === 'dark' ? 'light' : 'dark' }
+    ? { theme: THEME_IDS.find(id => id !== theme.theme)!, mode: theme.mode === 'dark' ? 'light' : 'dark' }
     : theme;
   const { reducedMotion, probeAnimations } = motionSettings();
   const context = await browser.newContext({
@@ -232,7 +236,8 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
     page.setDefaultTimeout(30000);
     let documents = 0;
     page.on('request', req => { if (req.resourceType() === 'document') documents++; });
-    const log = await fixture(page, service, scene, initial);
+    const stored = shot.legacyPalette ? { palette: shot.legacyPalette, mode: theme.mode } : initial;
+    const log = await fixture(page, service, scene, stored);
     const snap = (name: string) => page.screenshot({ path: path.join(dir, name + '.png'), animations: 'disabled', style: FREEZE_CSS });
     try {
       const response = await page.goto(service.base + scene.path, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -247,7 +252,9 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
       assert.deepEqual(await painted(page, theme), state.colors);
       if (scene.id === 'command-center' && width >= 1440) assert(checks.columns >= 8, 'Wide table missing');
       const stickyHeader = await measureStickyHeader(page);
-      return { ...state, ...checks, ...controls, runningAnimations, stickyHeader, steps, errors: log.errors, fallback: [...log.fallback].sort() };
+      if (!drive) assert.deepEqual(log.writes, [], 'Opening the dashboard must not rewrite the theme');
+      const preferences = { stored, reads: log.reads, writes: log.writes };
+      return { ...state, ...checks, ...controls, runningAnimations, stickyHeader, steps, preferences, errors: log.errors, fallback: [...log.fallback].sort() };
     } catch (error) {
       await snap(file + '-failed').catch(() => undefined);
       fs.writeFileSync(path.join(dir, file + '-failed.log'), [String(error), ...log.errors, await page.locator('body').innerText({ timeout: 1000 }).catch(() => '')].join('\n'));

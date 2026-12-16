@@ -7,7 +7,8 @@ import postcss from 'postcss';
 import tailwind from '@tailwindcss/postcss';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PALETTE_IDS } from '@/lib/theme/palettes';
+import { resolvedLooks } from '@/lib/theme/pinned';
+import { THEME_IDS } from '@/lib/theme/recipes';
 import { measureRunningAnimations, motionSettings } from './browser';
 import { classifyFindings, matrix, parseWidths } from './capture';
 import { controlSelector, finishShift, measureControls, measureStickyHeader, startShift } from './checks';
@@ -17,12 +18,12 @@ import { names, sidebar } from './screens';
 describe('dashboard matrix', () => {
   it('loads fixtures for each registered sidebar destination and the extra states', async () => {
     const shots = await matrix({}, false);
-    expect(new Set(shots.map(s => s.file)).size).toBe(names.length * PALETTE_IDS.length * 2 * 6);
+    expect(new Set(shots.map(s => s.file)).size).toBe(names.length * THEME_IDS.length * 2 * 6);
     expect(new Set(shots.map(s => s.scene.path.split('?')[0]))).toEqual(new Set([...sidebar, '/settings/users/100']));
     expect(names).toEqual(expect.arrayContaining(['picker', 'job-form', 'empty', 'error']));
   });
   it('includes all three polish scenes by default without adding a seventh default width', async () => {
-    const shots = await matrix({ theme: PALETTE_IDS[0], mode: 'light' }, false);
+    const shots = await matrix({ theme: THEME_IDS[0], mode: 'light' }, false);
     for (const id of ['assistant-open', 'loading', 'record']) {
       expect(shots.filter(s => s.scene.id === id).map(s => s.width)).toEqual([320, 375, 768, 1024, 1440, 1920]);
     }
@@ -39,11 +40,25 @@ describe('dashboard matrix', () => {
       { width: 375, height: 844 }, { width: 568, height: 320 }, { width: 1440, height: 900 },
     ]);
     expect(() => parseWidths('568')).toThrow('Unknown');
-    const shots = await matrix({ screen: 'picker', mode: 'light', theme: 'paper-gold', width: '375,568x320' }, false);
-    expect(shots.map(s => s.file)).toEqual(['picker--paper-gold--light--375', 'picker--paper-gold--light--568x320']);
+    const shots = await matrix({ screen: 'picker', mode: 'light', theme: 'charcoal', width: '375,568x320' }, false);
+    expect(shots.map(s => s.file)).toEqual(['picker--charcoal--light--375', 'picker--charcoal--light--568x320']);
+  });
+  it('accepts only look IDs and sends the current preference shape', async () => {
+    const [shot] = await matrix({ theme: 'vault', mode: 'dark' }, true);
+    expect(shot.theme).toEqual({ theme: 'vault', mode: 'dark' });
+    await expect(matrix({ theme: 'paper-gold' }, false)).rejects.toThrow('Unknown');
+  });
+  it('can seed a legacy row while expecting its mapped look without a picker drive', async () => {
+    const filters = { screen: 'command-center', width: '1440', 'legacy-palette': 'ruby-wine', mode: 'dark' };
+    const shots = await matrix(filters, false);
+    expect(shots).toHaveLength(1);
+    expect(shots[0]).toMatchObject({ legacyPalette: 'ruby-wine', theme: { theme: 'pink', mode: 'dark' } });
+    await expect(matrix({ ...filters, theme: 'vault' }, false)).rejects.toThrow();
+    await expect(matrix({ ...filters, 'legacy-palette': 'unknown' }, false)).rejects.toThrow();
+    await expect(matrix(filters, true)).rejects.toThrow();
   });
   it('filters all axes and fails on unknown values', async () => {
-    const filters = { screen: 'picker', width: '320,1440', theme: PALETTE_IDS[0], mode: 'dark' };
+    const filters = { screen: 'picker', width: '320,1440', theme: THEME_IDS[0], mode: 'dark' };
     const shots = await matrix(filters, false);
     expect(shots.map(s => s.width)).toEqual([320, 1440]);
     await expect(matrix({ ...filters, theme: 'missing' }, false)).rejects.toThrow('Unknown');
@@ -70,6 +85,22 @@ describe('lossless pixel comparison', () => {
     expect(await difference(a, a, diff)).toEqual({ pixels: 0, total: 2 });
     expect(await difference(a, b, diff)).toEqual({ pixels: 2, total: 2 });
     expect((await sharp(diff).metadata()).width).toBe(2);
+  });
+  it('maps only the theme segment and requires one-to-one capture sets', async () => {
+    const a = temp(), b = temp(), out = temp();
+    async function captures(dir: string, ids: string[]) {
+      const files = ids.map(id => 'paper-gold--' + id + '--dark--320');
+      writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ files, complete: true }));
+      for (const file of files) {
+        await sharp({ create: { width: 1, height: 1, channels: 3, background: 'red' } }).png().toFile(path.join(dir, file + '.png'));
+      }
+    }
+    await captures(a, ['paper-gold', 'royal-indigo']);
+    await captures(b, ['plum', 'charcoal']);
+    await compare(a, b, out, 0, ['paper-gold=charcoal', 'royal-indigo=plum']);
+    expect(readFileSync(path.join(out, 'index.md'), 'utf8')).toContain('2 compared, 0 changed');
+    await expect(compare(a, b, out, 0, ['paper-gold=charcoal', 'royal-indigo=charcoal'])).rejects.toThrow();
+    await expect(compare(a, b, out, 0, ['paper-gold=../bad'])).rejects.toThrow();
   });
   it('rejects incomplete, mismatched and missing images even at high tolerance', async () => {
     const a = temp(), b = temp(), out = temp();
@@ -103,7 +134,15 @@ describe('finding kinds', () => {
 
 describe('browser probes', () => {
   let browser: Browser, page: Page;
-  beforeAll(async () => { browser = await chromium.launch(); });
+  let dashboardCss: string;
+  beforeAll(async () => {
+    const from = path.resolve('src/app/globals.css');
+    const input = readFileSync(from, 'utf8').replace('@import "tailwindcss";', '@import "tailwindcss" source(none);');
+    // Tailwind caches compilation by input path. Compile all probe utilities together.
+    const candidates = '\n@source inline("touch-none text-ink bg-surface-raised bg-primary-100");';
+    dashboardCss = (await postcss([tailwind()]).process(input + candidates, { from })).css;
+    browser = await chromium.launch();
+  });
   beforeEach(async () => { page = await browser.newPage({ viewport: { width: 767, height: 320 } }); });
   afterEach(async () => { await page.close(); });
   afterAll(async () => { await browser.close(); });
@@ -192,16 +231,47 @@ describe('browser probes', () => {
     expect(await measureStickyHeader(page)).toBe(true);
   });
 
+  it('keeps the dark surface, ink and accent aliases local to each look', async () => {
+    await page.setContent('<div class="text-ink bg-surface-raised"></div>');
+    await page.addStyleTag({ content: dashboardCss });
+    for (const { id, mode, tokens } of resolvedLooks()) {
+      if (mode !== 'dark') continue;
+      const actual = await page.evaluate(theme => {
+        const root = document.documentElement;
+        root.dataset.mode = 'dark';
+        if (theme === 'charcoal') delete root.dataset.theme;
+        else root.dataset.theme = theme;
+        const style = getComputedStyle(root);
+        return ['--color-surface-raised', '--color-ink', '--color-primary-100']
+          .map(name => style.getPropertyValue(name).trim().toUpperCase());
+      }, id);
+      expect(actual.slice(0, 2), id).toEqual([tokens['--ds-surface'], tokens['--ds-text-primary']]);
+      if (id !== 'charcoal') expect(actual[2], id).toBe(tokens['--ds-accent-subtle']);
+    }
+  });
+
+  it('resolves local aliases on a fixed white panel inside every dark look', async () => {
+    await page.setContent('<div class="light-surface"><span class="text-ink bg-surface-raised">Signature</span></div>');
+    await page.addStyleTag({ content: dashboardCss });
+    for (const id of THEME_IDS) {
+      const panel = await page.locator('span').evaluate((span, theme) => {
+        const root = document.documentElement;
+        root.dataset.mode = 'dark';
+        if (theme === 'charcoal') delete root.dataset.theme;
+        else root.dataset.theme = theme;
+        const style = getComputedStyle(span);
+        return [getComputedStyle(root).colorScheme, style.colorScheme, style.color, style.backgroundColor];
+      }, id);
+      expect(panel, id).toEqual(['dark', 'light', 'rgb(28, 28, 30)', 'rgb(255, 255, 255)']);
+    }
+  });
   it('keeps touch-none on drag and hold buttons while ordinary buttons allow manipulation', async () => {
-    const from = path.resolve('src/app/globals.css');
-    const input = readFileSync(from, 'utf8').replace('@import "tailwindcss";', '@import "tailwindcss" source(none);');
-    const { css } = await postcss([tailwind()]).process(input + '\n@source inline("touch-none");', { from });
     await page.setContent(`<main class="dashboard-theme">
       <button>Ordinary</button>
       <button class="interactive group touch-none">Reorder</button>
       <button class="dashboard-button dashboard-control touch-none">Hold</button>
     </main>`);
-    await page.addStyleTag({ content: css });
+    await page.addStyleTag({ content: dashboardCss });
     expect(await page.locator('button').evaluateAll(buttons => buttons.map(b => getComputedStyle(b).touchAction)))
       .toEqual(['manipulation', 'none', 'none']);
   });

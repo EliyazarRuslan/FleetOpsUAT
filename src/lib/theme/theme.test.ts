@@ -1,40 +1,41 @@
-import { describe, expect, it } from 'vitest';
-import { PALETTES, DEFAULT_PALETTE } from './palettes';
-import { DEFAULT_THEME, THEME_PREF_KEY, parseStoredTheme, parseTheme, themeSchema } from './theme';
+import { expect, it } from 'vitest';
+import { parseStoredTheme, parseTheme, themeSchema } from './theme';
 
-describe('palette registry', () => {
-  it('has 12 unique palettes with paper-gold first and default', () => {
-    expect(PALETTES).toHaveLength(12);
-    expect(new Set(PALETTES.map((p) => p.id)).size).toBe(12);
-    expect(PALETTES[0].id).toBe('paper-gold');
-    expect(DEFAULT_PALETTE).toBe('paper-gold');
-  });
+it.each([
+  ['paper-gold', 'charcoal'], ['graphite', 'charcoal'], ['midnight-navy', 'charcoal'],
+  ['copper-sand', 'materialist'], ['sunset-amber', 'materialist'],
+  ['teal-slate', 'mineral'], ['clear-sky', 'mineral'], ['royal-indigo', 'plum'],
+  ['ruby-wine', 'pink'], ['rose-gold', 'pink'], ['sage-olive', 'vault'], ['deep-forest', 'vault'],
+])('saved palette %s opens on %s', (palette, theme) => {
+  expect(parseTheme({ palette, mode: 'dark' })).toEqual({ theme, mode: 'dark' });
+});
+it('reads the new shape', () => {
+  expect(parseTheme({ theme: 'vault', mode: 'system', festive: 'on' })).toEqual({ theme: 'vault', mode: 'system', festive: 'on' });
+});
+it.each([
+  null, undefined, 'vault', 42, [], {},
+  { theme: 'nope', mode: 'light' }, { theme: 'vault' }, { theme: 'vault', mode: 'dim' },
+  { palette: '__proto__', mode: 'dark' }, { palette: 'constructor', mode: 'dark' },
+  { palette: 'ruby-wine', mode: 'dark', festive: 'off' }, { theme: 'vault', mode: 'light', festive: 'maybe' },
+  { palette: 'nope', mode: 'light' }, { theme: 'vault', mode: 'light', extra: 1 },
+  { palette: 'teal-slate', mode: 'light', theme: 'vault' },
+])('falls back to the default look for %j', (raw) => {
+  expect(parseTheme(raw)).toEqual({ theme: 'charcoal', mode: 'light' });
+});
+it('parseStoredTheme survives broken JSON', () => {
+  expect(parseStoredTheme('{"theme":')).toEqual({ theme: 'charcoal', mode: 'light' });
 });
 
-describe('theme schema', () => {
-  it('uses the ui:theme preference key', () => {
-    expect(THEME_PREF_KEY).toBe('ui:theme');
-  });
-  it('accepts a known palette in light mode', () => {
-    expect(themeSchema.safeParse({ palette: 'teal-slate', mode: 'light' }).success).toBe(true);
-  });
-  it.each(['dark', 'system'])('accepts %s mode', (mode) => {
-    expect(themeSchema.safeParse({ palette: 'teal-slate', mode }).success).toBe(true);
-  });
-  it('rejects unknown palettes, unknown modes and extra keys', () => {
-    expect(themeSchema.safeParse({ palette: 'neon', mode: 'light' }).success).toBe(false);
-    expect(themeSchema.safeParse({ palette: 'teal-slate', mode: 'sepia' }).success).toBe(false);
-    expect(themeSchema.safeParse({ palette: 'teal-slate' }).success).toBe(false);
-    expect(themeSchema.safeParse({ palette: 'teal-slate', mode: 'light', x: 1 }).success).toBe(false);
-  });
-  it('parseTheme falls back to the default on bad input', () => {
-    expect(parseTheme({ palette: 'neon' })).toEqual(DEFAULT_THEME);
-    expect(parseTheme(null)).toEqual(DEFAULT_THEME);
-    expect(parseTheme({ palette: 'ruby-wine', mode: 'light' })).toEqual({ palette: 'ruby-wine', mode: 'light' });
-  });
-  it('parseStoredTheme handles null, malformed JSON and valid JSON', () => {
-    expect(parseStoredTheme(null)).toEqual(DEFAULT_THEME);
-    expect(parseStoredTheme('{not json')).toEqual(DEFAULT_THEME);
-    expect(parseStoredTheme('{"palette":"graphite","mode":"light"}')).toEqual({ palette: 'graphite', mode: 'light' });
-  });
+it('reads stored JSON without changing the requested mode', () => {
+  expect(parseStoredTheme('{"palette":"ruby-wine","mode":"system"}')).toEqual({ theme: 'pink', mode: 'system' });
+  expect(parseStoredTheme(null)).toEqual({ theme: 'charcoal', mode: 'light' });
+});
+it('only accepts current preferences for writes', () => {
+  expect(themeSchema.safeParse({ palette: 'graphite', mode: 'light' }).success).toBe(false);
+  expect(themeSchema.safeParse({ theme: 'flint', mode: 'light', festive: 'off' }).success).toBe(true);
+});
+
+it('falls back when a property cannot be read', () => {
+  const raw = { get theme() { throw new Error('unreadable'); }, mode: 'dark' };
+  expect(parseTheme(raw)).toEqual({ theme: 'charcoal', mode: 'light' });
 });

@@ -14,7 +14,7 @@ async function readTheme(userId: number): Promise<ThemePref> {
       .input('uid', sql.Int, userId)
       .input('key', sql.NVarChar(100), THEME_PREF_KEY)
       .query('SELECT value FROM fc_user_preferences WHERE user_id = @uid AND pref_key = @key');
-    return parseStoredTheme((result.recordset[0] as { value: string | null } | undefined)?.value);
+    return parseStoredTheme((result.recordset[0] as { value: string | null } | undefined)?.value ?? null);
   } catch (err) {
     console.error('[auth/me] theme read failed:', err);
     return DEFAULT_THEME;

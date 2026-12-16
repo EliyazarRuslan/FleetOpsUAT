@@ -1,0 +1,18 @@
+@media screen {
+  :root[data-mode='dark'] { color-scheme: dark; }
+
+  /* Preserve fractional channels for nested mixes such as selected calendar
+     day hover. The generated hex pins are rounded for the contrast matrix. */
+  :root[data-mode='dark']:not([data-theme]) {
+    --color-primary-50: color-mix(in srgb, var(--ds-accent) 14%, var(--ds-surface));
+    --color-primary-100: color-mix(in srgb, var(--ds-accent) 24%, var(--ds-surface));
+    --color-primary-accessible-hover: color-mix(in srgb, var(--ds-accent-on-dark) 80%, var(--color-white));
+    --color-command-active-fg: var(--color-primary-accessible-hover);
+  }
+}
+
+/* Fixed-white signature and diagram panels use the generated light pins. */
+.light-surface {
+  color-scheme: light;
+  color: var(--color-ink);
+}
