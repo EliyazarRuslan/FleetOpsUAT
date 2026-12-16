@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Browser, BrowserContext, Page, Route } from 'playwright';
+import type { Browser, BrowserContext, Page, Route, Video } from 'playwright';
 import axe from 'axe-core';
-import { DEFAULT_THEME_ID, THEME_IDS, THEMES, themeChrome } from '@/lib/theme/recipes';
+import { DEFAULT_THEME_ID, THEMES, themeChrome } from '@/lib/theme/recipes';
 import { THEME_PREF_KEY, parseTheme, themeSchema, type ThemePref } from '@/lib/theme/theme';
 import { resolveApi, DEFAULT_ROLES, type Scene } from '../guide/scene';
 import { FREEZE_CSS, GUIDE_TIME, mintToken, RECHARTS_SETTLE_MS } from '../guide/shoot';
@@ -14,7 +14,7 @@ import type { current } from './service';
 import { bootPosition, readThemeFrames, startThemeFrames, summarizeFrames, themeFramesDone } from './themeFrames';
 
 type Service = Awaited<ReturnType<typeof current>>;
-export type Shot = { keyboard?: boolean; scene: Scene; theme: ThemePref; legacyPalette?: string; delayMe?: number; width: number; height: number; file: string };
+export type Shot = { videoFile?: string; keyboard?: boolean; scene: Scene; theme: ThemePref; legacyPalette?: string; delayMe?: number; width: number; height: number; file: string };
 
 async function fixture(page: Page, service: Service, scene: Scene, initial: ThemePref | { palette: string; mode: ThemePref['mode'] }) {
   const errors: string[] = [], writes: ThemePref[] = [], reads: ThemePref[] = [];
@@ -233,44 +233,57 @@ export function assertFirstPaint(theme: ThemePref, evidence: EarlyEvidence) {
 const lookOrder = [...THEMES.filter(t => !t.special), ...THEMES.filter(t => t.special)];
 
 async function drivePicker(
-  page: Page, { scene, theme, delayMe, keyboard }: Shot, initial: ThemePref, log: Awaited<ReturnType<typeof fixture>>, snap: Snap,
+  page: Page, { scene, theme, delayMe, keyboard, videoFile }: Shot, initial: ThemePref, looks: typeof THEMES,
+  log: Awaited<ReturnType<typeof fixture>>, snap: Snap,
 ) {
   const before = await settle(page, scene, initial);
   const waitForSave = () => page.waitForResponse(r =>
     r.url().endsWith('/api/user-preferences') && r.request().method() === 'PUT' && r.ok());
+  const trigger = page.getByRole('button', { name: /^Theme:/ });
+  const panel = page.getByRole('dialog', { name: 'Appearance and theme' });
+  const expectedWrites: ThemePref[] = [];
+  if (videoFile) await delay(250);
   if (keyboard) {
-    const trigger = page.getByRole('button', { name: /^Theme:/ });
     await trigger.press('ArrowDown');
-    const panel = page.getByRole('dialog', { name: 'Appearance and theme' });
     await panel.waitFor();
     assert.equal(await panel.locator('input:checked:focus').inputValue(), initial.mode);
     await snap('before');
+    if (videoFile) await delay(250);
     await page.keyboard.press(theme.mode === 'dark' ? 'ArrowRight' : 'ArrowLeft');
-    await page.keyboard.press('Tab');
-    const start = lookOrder.findIndex(t => t.id === initial.theme);
-    for (let i = 0; i < lookOrder.length; i++) {
-      if (i > 0) await page.keyboard.press('ArrowRight');
-      assert.equal(await panel.locator('input:checked:focus').inputValue(), lookOrder[(start + i) % lookOrder.length].id);
+    for (const [index, look] of looks.entries()) {
+      if (videoFile) await delay(250);
+      await page.keyboard.press(index === 0 ? 'Tab' : 'ArrowRight');
+      assert.equal(await panel.locator('input:checked:focus').inputValue(), look.id);
     }
+    if (videoFile) await delay(250);
     assert.deepEqual(log.writes, []);
     await Promise.all([waitForSave(), page.keyboard.press('Escape')]);
-    await panel.waitFor({ state: 'hidden' });
-    assert(await trigger.evaluate(el => el === document.activeElement));
-    assert.deepEqual(log.writes, [theme]);
+    expectedWrites.push(theme);
   } else {
     await openPicker(page);
     await snap('before');
-    for (const name of [THEMES.find(({ id }) => id === theme.theme)!.label, theme.mode === 'dark' ? 'Dark' : 'Light']) {
-      const radio = page.getByRole('radio', { name, exact: true });
+    // Pointer changes save immediately. Only keyboard navigation defers until close.
+    const click = async (name: string, preference: ThemePref) => {
+      if (videoFile) await delay(250);
+      const radio = panel.getByRole('radio', { name, exact: true });
       await Promise.all([waitForSave(), radio.click()]);
       assert(await radio.isChecked());
-    }
-    assert.deepEqual(log.writes, [{ ...initial, theme: theme.theme }, theme]);
+      expectedWrites.push(preference);
+      assert.deepEqual(log.writes, expectedWrites);
+    };
+    for (const look of looks) await click(look.label, { ...initial, theme: look.id });
+    await click(theme.mode === 'dark' ? 'Dark' : 'Light', theme);
+    if (videoFile) await delay(250);
+    await trigger.click();
   }
+  await panel.waitFor({ state: 'hidden' });
+  if (keyboard) assert(await trigger.evaluate(el => el === document.activeElement));
+  assert.deepEqual(log.writes, expectedWrites);
   const selected = await painted(page, theme);
   assert.notEqual(selected.primary, before.colors.primary);
   assert.notEqual(selected.surface, before.colors.surface);
   await snap('selected');
+  if (videoFile) await delay(250);
   const count = log.reads.length;
   const early = delayMe === undefined ? undefined : await reloadEarly(page, delayMe, snap, theme);
   if (!early) await page.reload({ waitUntil: 'domcontentloaded' });
@@ -278,6 +291,7 @@ async function drivePicker(
   assert(log.reads.length > count);
   assert.deepEqual(log.reads.at(-1), theme);
   assert.deepEqual(reloaded, selected);
+  assert.deepEqual(log.writes, expectedWrites);
   return { early, steps: { before: before.colors, selected, reloaded, writes: log.writes } };
 }
 
@@ -310,24 +324,32 @@ export async function configureVisualClock(context: BrowserContext, delayed: boo
 
 export async function runShot(browser: Browser, service: Service, shot: Shot, dir: string, drive: boolean) {
   const { scene, theme, width, height, file } = shot;
-  // Start just after the target so a single pass ends on the requested look.
-  const start = shot.keyboard
-    ? lookOrder[(lookOrder.findIndex(t => t.id === theme.theme) + 1) % lookOrder.length].id
-    : THEME_IDS.find(id => id !== theme.theme)!;
+  // Rotate the tiles so the requested look is last. Tab lands on the first
+  // checked look, whereas the first pointer click must change the selection.
+  const first = lookOrder.findIndex(t => t.id === theme.theme) + 1;
+  const looks = [...lookOrder.slice(first), ...lookOrder.slice(0, first)];
   const initial: ThemePref = drive
-    ? { theme: start, mode: theme.mode === 'dark' ? 'light' : 'dark' }
+    ? { theme: looks[shot.keyboard ? 0 : 1].id, mode: theme.mode === 'dark' ? 'light' : 'dark' }
     : theme;
   const { reducedMotion, probeAnimations } = motionSettings();
+  const viewport = { width, height };
   const context = await browser.newContext({
-    viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block',
+    viewport, deviceScaleFactor: 1, serviceWorkers: 'block',
+    recordVideo: shot.videoFile ? { dir, size: viewport } : undefined,
     timezoneId: 'Asia/Singapore', locale: 'en-SG', reducedMotion, colorScheme: 'light',
   });
+  let video: Video | null = null;
+  let completed = false;
   try {
     await configureVisualClock(context, shot.delayMe !== undefined);
     await context.addInitScript('let seed = 12345; Math.random = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296)');
     const token = await mintToken({ userId: 1, email: 'guide@example.test', role: DEFAULT_ROLES[0], roles: DEFAULT_ROLES }, service.secret);
     await context.addCookies([{ name: 'fleetops_token', value: token, url: service.base }]);
     const page = await context.newPage();
+    if (shot.videoFile) {
+      video = page.video();
+      assert(video, 'Missing Playwright video');
+    }
     await page.addInitScript(startShift);
     page.setDefaultTimeout(30000);
     let documents = 0;
@@ -338,7 +360,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
     try {
       const response = await page.goto(service.base + scene.path, { waitUntil: 'domcontentloaded', timeout: 120000 });
       assert(response?.ok(), 'HTTP ' + response?.status());
-      const driven = drive ? await drivePicker(page, shot, initial, log, snap) : undefined;
+      const driven = drive ? await drivePicker(page, shot, initial, looks, log, snap) : undefined;
       const state = await settle(page, scene, theme);
       const runningAnimations = probeAnimations ? await measureRunningAnimations(page) : undefined;
       await stablePng(page, file, snap);
@@ -350,6 +372,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
       const stickyHeader = await measureStickyHeader(page);
       if (!drive) assert.deepEqual(log.writes, [], 'Opening the dashboard must not rewrite the theme');
       const preferences = { stored, reads: log.reads, writes: log.writes };
+      completed = true;
       return { ...state, ...checks, ...controls, runningAnimations, stickyHeader, steps: driven?.steps, ...driven?.early, preferences, errors: log.errors, fallback: [...log.fallback].sort() };
     } catch (error) {
       await snap(file + '-failed').catch(() => undefined);
@@ -358,5 +381,11 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
     }
   } finally {
     await context.close();
+    if (video && shot.videoFile) {
+      const original = await video.path();
+      // Preserve each failed attempt even if the automatic retry succeeds.
+      const name = completed ? shot.videoFile : file + '-failed-' + path.basename(original);
+      fs.renameSync(original, path.join(dir, name));
+    }
   }
 }

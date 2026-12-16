@@ -58,6 +58,18 @@ describe('dashboard matrix', () => {
     expect((await matrix(parseFilters(args, true), true))[0].keyboard).toBeFalsy();
     expect(() => parseFilters(['--keyboard'], false)).toThrow(/keyboard/);
   });
+  it('opts into video for pointer and keyboard drives without recording the capture matrix', async () => {
+    expect(parseFilters(['--video'], true)).toEqual({ video: true });
+    expect(parseFilters([], true).video).toBeUndefined();
+    const args = ['--theme', 'vault', '--mode', 'dark'];
+    const [pointer] = await matrix(parseFilters([...args, '--video'], true), true);
+    expect(pointer.videoFile).toBe('command-center--vault--dark--1440.webm');
+    const [keyboard] = await matrix(parseFilters([...args, '--keyboard', '--video', '--delay-me', '1500', '--width', '568x320'], true), true);
+    expect(keyboard).toMatchObject({ keyboard: true, delayMe: 1500, videoFile: 'command-center--vault--dark--568x320.webm' });
+    expect((await matrix(parseFilters(args, true), true))[0].videoFile).toBeUndefined();
+    const capture = parseFilters([...args, '--screen', 'picker', '--video'], false);
+    expect((await matrix(capture, false)).every(shot => !shot.videoFile)).toBe(true);
+  });
   it('can seed a legacy row while expecting its mapped look without a picker drive', async () => {
     const filters = { screen: 'command-center', width: '1440', 'legacy-palette': 'ruby-wine', mode: 'dark' };
     const shots = await matrix(filters, false);

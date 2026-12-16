@@ -13,13 +13,13 @@ import { assertFirstPaint, runShot, type Shot } from './browser';
 const widths = ['320', '375', '568x320', '768', '1024', '1280', '1440', '1920'];
 const defaultWidths = widths.filter(value => !value.includes('x') && value !== '1280');
 const modes = ['light', 'dark'] as const;
-type Filters = { keyboard?: boolean; screen?: string; theme?: string; 'legacy-palette'?: string; width?: string; mode?: string; 'report-only'?: boolean; delayMe?: number };
+type Filters = { video?: boolean; keyboard?: boolean; screen?: string; theme?: string; 'legacy-palette'?: string; width?: string; mode?: string; 'report-only'?: boolean; delayMe?: number };
 
 export function parseFilters(args: string[], drive: boolean): Filters {
   const { values } = parseArgs({ args, options: {
     screen: { type: 'string' }, theme: { type: 'string' }, width: { type: 'string' },
     'legacy-palette': { type: 'string' }, mode: { type: 'string' }, 'report-only': { type: 'boolean' },
-    'delay-me': { type: 'string' }, keyboard: { type: 'boolean' },
+    'delay-me': { type: 'string' }, keyboard: { type: 'boolean' }, video: { type: 'boolean' },
   } });
   const { 'delay-me': delay, ...filters } = values;
   if (filters.keyboard && !drive) throw Error('--keyboard requires drive');
@@ -78,7 +78,9 @@ export async function matrix(filters: Filters, drive: boolean) {
       for (const mode of pick(modes, filters.mode ?? (drive ? 'dark' : undefined))) {
         for (const { width, height } of viewports) {
           const size = defaultWidths.includes(String(width)) ? width : width + 'x' + height;
-          shots.push({ scene, legacyPalette, keyboard: filters.keyboard, delayMe: filters.delayMe, theme: { theme, mode }, width, height, file: [name, theme, mode, size].join('--') });
+          const file = [name, theme, mode, size].join('--');
+          const videoFile = drive && filters.video ? file + '.webm' : undefined;
+          shots.push({ scene, legacyPalette, keyboard: filters.keyboard, delayMe: filters.delayMe, theme: { theme, mode }, width, height, file, videoFile });
         }
       }
     }
@@ -114,7 +116,8 @@ async function runGroups(shots: Shot[], workers: number, index: string, run: (sh
           throw error;
         }
       }
-      const row = '| [' + file + '](' + file + '.png) [log](' + file + '.json) | ' + (overflow || '0') + ' | ' +
+      const video = shot.videoFile ? ' [video](' + shot.videoFile + ')' : '';
+      const row = '| [' + file + '](' + file + '.png) [log](' + file + '.json)' + video + ' | ' + (overflow || '0') + ' | ' +
         (issues || 'none') + ' | ' + result.contrast + ' | ' + result.errors.length + ' | ' +
         [result.targets.length, result.clipped.length, result.shift, result.stickyHeader ?? '—'].join(' | ') + ' |';
       fs.appendFileSync(index, row + '\n');
