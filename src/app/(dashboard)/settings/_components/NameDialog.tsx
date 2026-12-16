@@ -19,7 +19,7 @@ interface NameDialogProps {
   initial?: string;
   minLength?: number;
   maxLength?: number;
-  /** polish-allow:uppercase Salesperson names are stored in uppercase. */
+  /** Salesperson names are stored in uppercase. */
   uppercase?: boolean;
   primaryLabel: string;
   saving: boolean;
@@ -35,7 +35,6 @@ interface NameDialogProps {
  */
 export default function NameDialog({
   open, onClose, title, description, label, placeholder, initial = '', minLength = 1, maxLength = 100,
-  // polish-allow:uppercase Salesperson name option.
   uppercase = false, primaryLabel, saving, error, onSubmit,
 }: NameDialogProps) {
   const [value, setValue] = useState(initial);
@@ -73,7 +72,6 @@ export default function NameDialog({
           label={label}
           required
           value={value}
-          // polish-allow:uppercase Normalise the stored salesperson name.
           onChange={(e) => setValue(uppercase ? e.target.value.toUpperCase() : e.target.value)}
           placeholder={placeholder}
           maxLength={maxLength}

@@ -78,8 +78,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
             <span className="ml-2 rounded-sm bg-neutral-100 px-1.5 py-px text-3xs font-bold uppercase tracking-label text-neutral-500">Always required</span>
           )}
           {!field.locked && changed && (
-            // polish-allow:uppercase Tiny change badge.
-            <span className="ml-2 rounded-sm bg-[var(--color-primary-100)] px-1.5 py-px text-3xs font-bold uppercase tracking-label text-[var(--color-primary-accessible)]">
+            <span className="ml-2 rounded-sm bg-[var(--color-primary-100)] px-1.5 py-px text-3xs font-bold text-[var(--color-primary-accessible)]">
               Changed · default {field.defaultRequired ? 'required' : 'optional'}
             </span>
           )}

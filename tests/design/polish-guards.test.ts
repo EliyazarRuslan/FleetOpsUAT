@@ -133,11 +133,137 @@ describe('no text below its tier', () => {
   });
 });
 
+// Check whole class tokens only. In particular, JSX boolean props and prose
+// can have spaces on both sides of "uppercase" too.
+const uppercaseToken = /(?:^|[\s"'`:])uppercase(?=$|[\s"'`])/;
+const cssOrTracking = /text-transform:\s*uppercase\b|tracking-(?:eyebrow|label|section|wide|wider|widest)\b/;
+const pageTitle = /(?:^|\s)page-title(?:\s|$)/;
+
+function hasPageTitle(node: ts.Node): boolean {
+  if (ts.isStringLiteralLike(node)) return pageTitle.test(node.text);
+  if (ts.isJsxExpression(node)) return !!node.expression && hasPageTitle(node.expression);
+  if (ts.isCallExpression(node) && /^(cn|clsx)$/.test(node.expression.getText())) {
+    return node.arguments.some(hasPageTitle);
+  }
+  if (ts.isTemplateExpression(node)) {
+    // A substitution alongside a token may change the class name.
+    return pageTitle.test([node.head.text, ...node.templateSpans.map((s) => s.literal.text)].join('#'));
+  }
+  return false;
+}
+
+function missingPageTitles(file: string, lines: readonly string[]) {
+  const source = lines.join('\n');
+  const missing: string[] = [];
+  if (!/<h1\b/.test(source)) return missing;
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const allowed = /(?:\/\/|\/\*)\s*polish-allow:uppercase\s+[^\s*/}]/;
+  function visit(node: ts.Node) {
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === 'h1') {
+      const line = tree.getLineAndCharacterOfPosition(node.getStart()).line;
+      const value = node.attributes.properties.filter(ts.isJsxAttribute)
+        .find((a) => a.name.getText() === 'className')?.initializer;
+      if (!allowed.test(lines[line]) && !allowed.test(lines[line - 1] ?? '') && !(value && hasPageTitle(value))) {
+        missing.push(file + ':' + (line + 1));
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  return missing;
+}
+
+function uppercaseClassLines(file: string, source: string) {
+  const hits = new Set<number>();
+  if (!uppercaseToken.test(source)) return hits;
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  function visit(node: ts.Node) {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      const text = node.getText();
+      if (!uppercaseToken.test(text)) return;
+      const context = ts.findAncestor(node, (parent) =>
+        ts.isJsxAttribute(parent) || ts.isCallExpression(parent) || ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent));
+      const isClass = context && (ts.isCallExpression(context)
+        ? /^(cn|clsx|cx|twMerge|cva)$/.test(context.expression.getText())
+        : /class|cls|style/i.test(context.name.getText()));
+      // Class constants can have arbitrary names, e.g. SECTION_HEADING.
+      const classList = /\b(?:text|font|bg|tracking|p[xy]?|m[xy]?)-|:uppercase\b/.test(text) || node.text === 'uppercase';
+      if (isClass || (classList && !ts.isJsxAttribute(context ?? node))) {
+        const start = tree.getLineAndCharacterOfPosition(node.getStart()).line;
+        text.split('\n').forEach((line, i) => {
+          if (uppercaseToken.test(line)) hits.add(start + i + 1);
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  return hits;
+}
+
 describe('casing and type', () => {
+  it('distinguishes class tokens and CSS values from identifiers and prose', () => {
+    for (const token of ['uppercase', 'md:uppercase', '[&_input]:uppercase', 'font-bold uppercase text-xs']) {
+      expect(token).toMatch(uppercaseToken);
+      expect([...uppercaseClassLines('test.tsx', '<p className="' + token + '" />')]).toEqual([1]);
+    }
+    expect('text-transform: uppercase;').toMatch(cssOrTracking);
+    expect([...uppercaseClassLines('test.tsx', [
+      "const header = cn('uppercase', extra);",
+      '<p className={`uppercase ${extra}`} />;',
+      "const SECTION_HEADING = 'font-bold uppercase';",
+    ].join('\n'))]).toEqual([1, 2, 3]);
+    expect([...uppercaseClassLines('test.tsx', [
+      'interface Props { uppercase?: boolean }',
+      'const { uppercase, label } = props;',
+      'const options = { uppercase };',
+      'const name = value.toUpperCase();',
+      '<Field uppercase={enabled} />;',
+      '<Field uppercase label="Names stored in uppercase only" />;',
+      '<p>Names are stored in uppercase and renames cascade.</p>;',
+      '<Field className={uppercase ? "bold" : ""} />;',
+    ].join('\n'))]).toEqual([]);
+  });
+
   it('no uppercase and no widened tracking on labels, headers, eyebrows or buttons', () => {
-    expect(scanScope('dashboard', /\buppercase\b|tracking-(?:eyebrow|label|section|wide|wider|widest)|text-transform:\s*uppercase/, 'uppercase')).toEqual([]);
+    const locationOf = (hit: string) => hit.split(':').slice(0, 2).join(':');
+    const hits = new Set(scanScope('dashboard', cssOrTracking, 'uppercase').map(locationOf));
+    const candidates = new Set(scanScope('dashboard', uppercaseToken, 'uppercase').map(locationOf));
+    for (const [file, lines] of scopeLines('dashboard')) {
+      if (!/\.tsx?$/.test(file)) continue;
+      for (const line of uppercaseClassLines(file, lines.join('\n'))) {
+        const location = file + ':' + line;
+        if (candidates.has(location)) hits.add(location);
+      }
+    }
+    expect([...hits]).toEqual([]);
+  }, 30_000);
+
+  it('requires a complete page-title token on the H1 itself, including multiline tags', () => {
+    expect(missingPageTitles('sample.tsx', [
+      '<>',
+      '<h1>Missing class</h1>',
+      '<h1',
+      '  className="other-page-title"><span className="page-title" /></h1>',
+      '<h1 className={cn("text-xl", extra)} />',
+      '<h1 className={`page-title${suffix}`} />',
+      '<h1 className="page-title m-0" />',
+      '<h1 className={cn(extra, "page-title")} />',
+      '<h1 className={clsx("page-title", extra)} />',
+      '<h1',
+      '  className={`${extra} page-title`} />',
+      '{/* polish-allow:uppercase Kiosk title. */}',
+      '<h1 />',
+      '<h1 /> {/* polish-allow:uppercase Kiosk title. */}',
+      '{/* polish-allow:uppercase */}',
+      '<h1 />',
+      '</>',
+    ])).toEqual(['sample.tsx:2', 'sample.tsx:3', 'sample.tsx:5', 'sample.tsx:6', 'sample.tsx:16']);
   });
+
   it('page titles use the page-title rule', () => {
-    expect(scanScope('dashboard', /<h1[^>]*className="[^"]*\btext-(?:lg|xl|2xl|3xl)\b/, 'uppercase')).toEqual([]);
-  });
+    const missing = scopeLines('dashboard').flatMap(([file, lines]) =>
+      file.endsWith('.tsx') ? missingPageTitles(file, lines) : []);
+    expect(missing).toEqual([]);
+  }, 30_000);
 });

@@ -52,7 +52,6 @@ function Bound({ lookup, setQuery, noun, ...rest }: BaseProps & { lookup: Lookup
 
 function PlateLookup(p: BaseProps & { noun: string }) {
   const [q, setQ] = useState('');
-  // polish-allow:uppercase Enable normalisation for plates only.
   return <Bound {...p} uppercase lookup={usePlateOptions(q)} setQuery={setQ} />;
 }
 function CustomerLookup(p: BaseProps & { noun: string }) {

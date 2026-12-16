@@ -43,7 +43,6 @@ export default function SalespersonsSection() {
       eyebrow="Roster"
       title="Salespersons"
       description={
-        // polish-allow:uppercase Explains how names are stored.
         <>Manage the master list of salespeople who appear in the Fleet Listing &ldquo;Salesperson&rdquo; column. Names are stored in uppercase and renames cascade across Fleet Listing.</>
       }
       actions={
@@ -81,12 +80,10 @@ export default function SalespersonsSection() {
         open={dialog !== null}
         onClose={close}
         title={editing ? 'Rename salesperson' : 'New salesperson'}
-        // polish-allow:uppercase Describes the stored name format.
         description={editing ? 'The new name replaces the old one everywhere in Fleet Listing.' : 'Names are stored in uppercase.'}
         label="Name"
         placeholder="e.g. JANE TAN"
         initial={editing?.name ?? ''}
-        // polish-allow:uppercase Enable salesperson name normalisation.
         uppercase
         primaryLabel={editing ? 'Save changes' : 'Create'}
         saving={saving}
