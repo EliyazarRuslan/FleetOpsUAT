@@ -1,4 +1,5 @@
 import type { Rgb } from './color';
+import type { ResolvedMode } from './resolve';
 
 export const THEME_IDS = ['charcoal', 'materialist', 'vault', 'pink', 'flint', 'mineral', 'plum'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -104,6 +105,12 @@ export const THEME_RECIPES: readonly ThemeRecipe[] = [
     rowHeight: 44,
   },
 ];
+
+export function themeChrome(id: ThemeId, mode: ResolvedMode): 'light' | 'dark' {
+  if (mode === 'dark' || id === 'charcoal') return 'dark';
+  const recipe = THEME_RECIPES.find((entry) => entry.id === id);
+  return typeof recipe?.chrome === 'object' ? 'dark' : 'light';
+}
 
 export const THEMES: readonly {
   id: ThemeId;

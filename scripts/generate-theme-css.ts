@@ -1,8 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { buildThemeCss } from '../src/lib/theme/build';
+import { buildThemeCss, buildThemePreviewsSource } from '../src/lib/theme/build';
 
-const output = 'src/app/theme/themes.generated.css';
-mkdirSync(dirname(output), { recursive: true });
-writeFileSync(output, buildThemeCss(), 'utf8');
-process.stdout.write(`Wrote ${output}\n`);
+function writeGenerated(output: string, source: string) {
+  mkdirSync(dirname(output), { recursive: true });
+  writeFileSync(output, source, 'utf8');
+  process.stdout.write(`Wrote ${output}\n`);
+}
+
+writeGenerated('src/app/theme/themes.generated.css', buildThemeCss());
+writeGenerated('src/lib/theme/previews.generated.ts', buildThemePreviewsSource());
