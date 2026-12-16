@@ -377,29 +377,39 @@ describe('dashboard touch targets', () => {
 });
 
 describe('theme picker', () => {
+  const picker = postcss.parse(readFileSync('src/app/theme/picker.css', 'utf8'));
+
   it('keeps native radios over the whole tile and honours hidden panels', () => {
-    const css = postcss.parse(readFileSync('src/app/theme/picker.css', 'utf8'));
     const radios: string[] = [];
-    css.walkRules(/\.tp-radio\b(?!:)/, rule => { radios.push(rule.toString()); });
+    picker.walkRules(/\.tp-radio\b(?!:)/, rule => { radios.push(rule.toString()); });
     const input = radios.join(' ');
     expect(input).toMatch(/position:\s*absolute;/);
     expect(input).toMatch(/opacity:\s*0;/);
     expect(input).toMatch(/inset:\s*0;/);
     expect(input).not.toMatch(/display:\s*none|visibility:\s*hidden/);
-    expect(css.toString()).toMatch(/\[data-theme-panel\]\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
+    expect(picker.toString()).toMatch(/\[data-theme-panel\]\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
   });
 
-  it('uses ink selection, distinct keyboard focus and system colours in forced-colour mode', () => {
-    const css = postcss.parse(readFileSync('src/app/theme/picker.css', 'utf8'));
-    const selected: string[] = [], focused: string[] = [], forced: string[] = [];
-    css.walkRules(/:checked/, rule => { selected.push(rule.toString()); });
-    css.walkRules(/:focus-visible/, rule => { focused.push(rule.toString()); });
-    css.walkAtRules('media', rule => {
+  it('keeps the selection ring separate from the focus outline', () => {
+    const selected: string[] = [];
+    picker.walkRules(/:checked/, rule => { selected.push(rule.toString()); });
+    expect(selected.join(' ')).not.toContain('--ds-accent');
+    const tile = picker.nodes.find(rule => rule.type === 'rule' && rule.selector === '.tp-radio:checked + .tp-tile');
+    expect(tile?.toString()).toContain('box-shadow: 0 0 0 2px var(--ds-text-primary)');
+  });
+
+  it.each(['mode', 'tile'])('shows a dashed focus outline on each %s radio', kind => {
+    const selector = '.tp-radio:focus-visible + .tp-' + kind;
+    const rule = picker.nodes.find(node => node.type === 'rule' && node.selector === selector);
+    expect(rule?.toString()).toContain('outline: 2px dashed var(--ds-focus)');
+    if (kind === 'tile') expect(rule?.toString()).toContain('outline-offset: 4px');
+  });
+
+  it('uses system colours for selection and focus in forced-colour mode', () => {
+    const forced: string[] = [];
+    picker.walkAtRules('media', rule => {
       if (rule.params === '(forced-colors: active)') forced.push(rule.toString());
     });
-    expect(selected.join(' ')).toContain('outline: 2px solid var(--ds-text-primary)');
-    expect(selected.join(' ')).not.toContain('--ds-accent');
-    expect(focused.join(' ')).toContain('outline: 2px dashed var(--ds-focus)');
     expect(forced.join(' ')).toMatch(/:checked[^{]*\{[^}]*Highlight/);
     expect(forced.join(' ')).toMatch(/:focus-visible[^{]*\{[^}]*CanvasText/);
   });

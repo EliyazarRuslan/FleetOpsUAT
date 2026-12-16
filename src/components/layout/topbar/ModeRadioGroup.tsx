@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import type { ThemeMode } from '@/lib/theme/theme';
 import { usePickerRadios, type PickerChange } from './usePickerRadios';
 
@@ -10,10 +11,11 @@ const MODES = [
 ] as const;
 
 export function ModeRadioGroup({ value, onChange }: { value: ThemeMode; onChange: PickerChange<ThemeMode> }) {
+  const labelId = useId();
   const radio = usePickerRadios(MODES, value, onChange);
   return (
-    <div role="radiogroup" aria-label="Appearance">
-      <p className="mb-2 text-sm font-semibold">Appearance</p>
+    <div role="radiogroup" aria-labelledby={labelId}>
+      <p id={labelId} className="mb-2 text-sm font-semibold">Appearance</p>
       <div className="grid grid-cols-3 gap-1 rounded-md bg-muted-bg p-1">
         {MODES.map(({ id, label, icon }) => (
           <label key={id} className="relative">

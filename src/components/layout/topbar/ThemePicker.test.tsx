@@ -7,6 +7,7 @@ import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import { ThemeContext } from '@/components/providers/useTheme';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { CspStyleProvider } from '@/components/security/CspStyleProvider';
+import ToastContainer, { toast } from '@/components/ui/Toast';
 import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub';
 import { THEME_PREVIEWS } from '@/lib/theme/previews.generated';
 import type { ThemeId } from '@/lib/theme/recipes';
@@ -15,6 +16,7 @@ import { ThemePicker } from './ThemePicker';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -23,10 +25,10 @@ function setup(theme: ThemeId = 'charcoal', mode: ThemeMode = 'light') {
   const chooseMode = vi.fn(async () => {});
   const flush = vi.fn(async () => {});
   const behind = vi.fn();
-  render(
+  const { unmount } = render(
     <CspStyleProvider nonce="picker-test">
       <OverlayProvider>
-        <ThemeContext.Provider value={{ theme: { theme, mode }, resolvedMode: mode === 'light' ? 'light' : 'dark', chooseTheme, chooseMode, flush }}>
+        <ThemeContext.Provider value={{ theme: { theme, mode }, resolvedMode: mode === 'light' ? 'light' : 'dark', chooseTheme, chooseMode, setPickerOpen: vi.fn(), flush }}>
           <ThemePicker />
           <button onClick={behind}>Page action</button>
         </ThemeContext.Provider>
@@ -34,7 +36,7 @@ function setup(theme: ThemeId = 'charcoal', mode: ThemeMode = 'light') {
     </CspStyleProvider>,
   );
   const trigger = screen.getByRole('button', { name: /^Theme:/ });
-  return { trigger, chooseTheme, chooseMode, flush, behind };
+  return { trigger, chooseTheme, chooseMode, flush, behind, unmount };
 }
 
 describe('ThemePicker', () => {
@@ -85,6 +87,66 @@ describe('ThemePicker', () => {
     await Promise.resolve();
     expect(put).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(put.mock.calls[0][1]?.body)).value).toEqual({ theme: 'plum', mode: 'dark' });
+  });
+
+  it.each(['Escape', 'pagehide'])('holds slow keyboard choices until %s and writes the last look once', async event => {
+    vi.useFakeTimers();
+    installLocalStorageStub();
+    const put = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+    vi.stubGlobal('fetch', put);
+    render(<OverlayProvider><ThemeProvider initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /^Theme:/ }));
+    screen.getByRole('radio', { name: 'Goldbell charcoal' }).focus();
+    for (const name of ['Materialist brass', 'Vault green', 'Blush pink']) {
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+      expect(screen.getByRole('radio', { name })).toBeChecked();
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect.soft(put).not.toHaveBeenCalled();
+    }
+    if (event === 'pagehide') {
+      window.dispatchEvent(new Event('pagehide'));
+      expect(put).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    }
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledWith('/api/user-preferences', expect.objectContaining({
+      method: 'PUT', keepalive: true, body: JSON.stringify({ key: 'ui:theme', value: { theme: 'pink', mode: 'light' } }),
+    }));
+  });
+
+  it('flushes once when the open picker unmounts', () => {
+    const { trigger, flush, unmount } = setup();
+    fireEvent.click(trigger);
+    expect(flush).not.toHaveBeenCalled();
+    unmount();
+    expect(flush).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the picker open when dismissing a toast through its portal', async () => {
+    vi.useFakeTimers();
+    const { trigger, flush } = setup();
+    render(<ToastContainer />);
+    fireEvent.click(trigger);
+    act(() => { toast.info('Saved'); });
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    fireEvent.pointerDown(dismiss.querySelector('svg')!);
+    fireEvent.click(dismiss);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(flush).not.toHaveBeenCalled();
+  });
+
+  it.each(['Appearance', 'Theme'])('names the %s group from its visible label', name => {
+    const { trigger } = setup();
+    fireEvent.click(trigger);
+    const group = screen.getByRole('radiogroup', { name });
+    const label = screen.getByText(name, { selector: 'p' });
+    expect(label.id).toBeTruthy();
+    expect(group).toHaveAttribute('aria-labelledby', label.id);
+    expect(group).not.toHaveAttribute('aria-label');
   });
 
   it('saves pointer choices immediately and stays open without a backdrop or reset footer', () => {

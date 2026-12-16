@@ -162,7 +162,7 @@ html[data-theme='materialist'] {
   --ds-slate-800: #2C251B; --ds-slate-900: #211B11; --ds-surface-disabled: #F4EDE2;
   --ds-text-disabled: #6E685F; --ds-switch-off: #898781; --ds-switch-off-hover: #898781;
   --ds-focus: #5A3D02; --ds-chrome-focus: #5A3D02; --ds-chrome-bg: #FAF0E1;
-  --ds-chrome-hover: #F0E6D7; --ds-chrome-mark: #B08D57; --ds-chrome-text: #211B11;
+  --ds-chrome-hover: #F0E6D7; --ds-chrome-mark: #886630; --ds-chrome-text: #211B11;
   --ds-chrome-text-secondary: #3A342C; --ds-chrome-text-muted: #656057; --ds-chrome-text-faint: #716B62;
   --ds-chrome-active-bg: #FAEBD5; --ds-chrome-active-text: #67470B; --ds-chrome-border: #E5DED3;
   --ds-header-bg: #FAF0E1; --ds-header-text: #211B11; --ds-header-text-secondary: #3A342C;
@@ -264,7 +264,7 @@ html[data-theme='pink'] {
   --ds-slate-800: #2F2227; --ds-slate-900: #24181C; --ds-surface-disabled: #F7EAEE;
   --ds-text-disabled: #716669; --ds-switch-off: #898688; --ds-switch-off-hover: #898688;
   --ds-focus: #860143; --ds-chrome-focus: #860143; --ds-chrome-bg: #FEEBF2;
-  --ds-chrome-hover: #F4E1E8; --ds-chrome-mark: #DB2777; --ds-chrome-text: #24181C;
+  --ds-chrome-hover: #F4E1E8; --ds-chrome-mark: #D0166E; --ds-chrome-text: #24181C;
   --ds-chrome-text-secondary: #3C3236; --ds-chrome-text-muted: #685D60; --ds-chrome-text-faint: #74686D;
   --ds-chrome-active-bg: #FFE5EC; --ds-chrome-active-text: #9D0250; --ds-chrome-border: #E8DBDF;
   --ds-header-bg: #FEEBF2; --ds-header-text: #24181C; --ds-header-text-secondary: #3C3236;

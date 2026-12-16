@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { THEME_PREVIEWS } from '@/lib/theme/previews.generated';
 import { THEMES, type ThemeId } from '@/lib/theme/recipes';
 import type { ResolvedMode } from '@/lib/theme/theme';
@@ -17,6 +18,7 @@ export function LookTiles({ value, mode, touchFirst, onChange }: LookTilesProps)
   const available = THEMES.filter(theme => !touchFirst || !theme.desktopOnly);
   const standard = available.filter(theme => !theme.special);
   const special = available.filter(theme => theme.special);
+  const labelId = useId();
   const radio = usePickerRadios([...standard, ...special], value, onChange);
 
   function grid(looks: typeof THEMES) {
@@ -39,8 +41,8 @@ export function LookTiles({ value, mode, touchFirst, onChange }: LookTilesProps)
   }
 
   return (
-    <div role="radiogroup" aria-label="Theme">
-      <p className="mb-3 text-sm font-semibold">Theme</p>
+    <div role="radiogroup" aria-labelledby={labelId}>
+      <p id={labelId} className="mb-3 text-sm font-semibold">Theme</p>
       {grid(standard)}
       {special.length > 0 && (
         <>

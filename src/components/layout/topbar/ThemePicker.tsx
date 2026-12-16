@@ -20,7 +20,7 @@ function watchPointer(change: () => void) {
 }
 
 export function ThemePicker() {
-  const { theme, resolvedMode, chooseTheme, chooseMode, flush } = useTheme();
+  const { theme, resolvedMode, chooseTheme, chooseMode, setPickerOpen, flush } = useTheme();
   const touchFirst = useSyncExternalStore(watchPointer, isTouchFirstDevice, serverTouchFirst);
   const applied = effectiveTheme(theme, touchFirst);
   const current = THEMES.find(({ id }) => id === applied)!;
@@ -33,9 +33,11 @@ export function ThemePicker() {
 
   useLayoutEffect(() => {
     if (!open) return;
+    setPickerOpen(true);
     panelRef.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
     function outside(event: PointerEvent) {
       tabbing.current = false;
+      if (event.target instanceof Element && event.target.closest('.toast-region')) return;
       if (event.target instanceof Node && !panelRef.current?.contains(event.target) && !triggerRef.current?.contains(event.target)) {
         setActiveOverlay(null);
       }
@@ -43,9 +45,10 @@ export function ThemePicker() {
     document.addEventListener('pointerdown', outside, true);
     return () => {
       document.removeEventListener('pointerdown', outside, true);
+      setPickerOpen(false);
       void flush();
     };
-  }, [open, setActiveOverlay, flush]);
+  }, [open, setActiveOverlay, setPickerOpen, flush]);
 
   return (
     <div className="relative">

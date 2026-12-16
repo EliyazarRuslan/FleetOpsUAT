@@ -26,7 +26,9 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
   const saveSeq = useRef(0);
   const startedSeq = useRef(0);
   const saveChain = useRef(SETTLED);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pickerOpen = useRef(false);
+  // A picker choice stays pending without a timer until close or pagehide.
+  const deferredSave = useRef<ReturnType<typeof setTimeout> | 'picker' | null>(null);
   const animateNext = useRef(false);
   const printing = useRef(false);
 
@@ -89,16 +91,24 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     return pending;
   }, []);
 
-  const cancelTimer = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
+  const cancelDeferred = useCallback(() => {
+    if (deferredSave.current !== null && deferredSave.current !== 'picker') clearTimeout(deferredSave.current);
+    deferredSave.current = null;
   }, []);
 
+  const setPickerOpen = useCallback((open: boolean) => {
+    pickerOpen.current = open;
+    if (open && deferredSave.current !== null) {
+      cancelDeferred();
+      deferredSave.current = 'picker';
+    }
+  }, [cancelDeferred]);
+
   const flush = useCallback(() => {
-    if (timer.current === null) return saveChain.current;
-    cancelTimer();
+    if (deferredSave.current === null) return saveChain.current;
+    cancelDeferred();
     return save(themeRef.current, saveSeq.current);
-  }, [cancelTimer, save]);
+  }, [cancelDeferred, save]);
 
   const commit = useCallback((patch: Partial<ThemePref>, { animate = true, defer = false }: ThemeChoiceOptions = {}) => {
     const previous = themeRef.current;
@@ -106,19 +116,19 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     if (next.theme === previous.theme && next.mode === previous.mode) return defer ? SETTLED : flush();
 
     // Update the ref synchronously so rapid look and mode picks compose.
-    cancelTimer();
+    cancelDeferred();
     const seq = ++saveSeq.current;
     themeRef.current = next;
     animateNext.current = animate;
     cacheTheme(next);
     setTheme(next);
     if (!defer) return save(next, seq);
-    timer.current = setTimeout(flush, 400);
+    deferredSave.current = pickerOpen.current ? 'picker' : setTimeout(flush, 400);
     return SETTLED;
-  }, [cancelTimer, flush, save]);
+  }, [cancelDeferred, flush, save]);
 
   useEffect(() => {
-    const hasPendingPick = () => timer.current !== null || saveChain.current !== SETTLED;
+    const hasPendingPick = () => deferredSave.current !== null || saveChain.current !== SETTLED;
     const onStorage = (event: StorageEvent) => {
       if (event.key !== THEME_CACHE_KEY || hasPendingPick()) return;
       const next = parseCachedTheme(event.newValue);
@@ -131,7 +141,7 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     };
     const onPageHide = () => {
       if (!hasPendingPick() || saveSeq.current <= startedSeq.current) return;
-      cancelTimer();
+      cancelDeferred();
       void save(themeRef.current, saveSeq.current, true);
     };
     const beforePrint = () => {
@@ -156,12 +166,12 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
       // A late rejection must not roll back the next session's cache or toast there.
       saveSeq.current += 1;
     };
-  }, [cancelTimer, flush, save]);
+  }, [cancelDeferred, flush, save]);
 
   const chooseTheme = useCallback((id: ThemeId, options?: ThemeChoiceOptions) => commit({ theme: id }, options), [commit]);
   const chooseMode = useCallback((mode: ThemeMode, options?: ThemeChoiceOptions) => commit({ mode }, options), [commit]);
 
-  const value = useMemo(() => ({ theme, resolvedMode, chooseTheme, chooseMode, flush }),
-    [theme, resolvedMode, chooseTheme, chooseMode, flush]);
+  const value = useMemo(() => ({ theme, resolvedMode, chooseTheme, chooseMode, setPickerOpen, flush }),
+    [theme, resolvedMode, chooseTheme, chooseMode, setPickerOpen, flush]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

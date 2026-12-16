@@ -20,7 +20,7 @@
 }
 
 .tp-radio:focus-visible + .tp-mode {
-  outline: 2px solid var(--ds-focus);
+  outline: 2px dashed var(--ds-focus);
   outline-offset: 1px;
 }
 
@@ -39,8 +39,7 @@
 }
 
 .tp-radio:checked + .tp-tile {
-  outline: 2px solid var(--ds-text-primary);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--ds-text-primary);
   font-weight: 600;
 }
 
@@ -60,7 +59,7 @@
 
 .tp-radio:focus-visible + .tp-tile {
   outline: 2px dashed var(--ds-focus);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
 
 @media (hover: hover) {
@@ -96,8 +95,16 @@
 .tp-line:last-child { width: 70%; }
 
 @media (forced-colors: active) {
-  .tp-radio:checked + .tp-mode,
-  .tp-radio:checked + .tp-tile { outline: 2px solid Highlight; }
+  /* Forced colours suppress shadows. Keep selection independent of focus. */
+  .tp-radio:checked + .tp-mode::before,
+  .tp-radio:checked + .tp-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid Highlight;
+    border-radius: inherit;
+    pointer-events: none;
+  }
   .tp-radio:checked + .tp-tile .tp-check {
     forced-color-adjust: none;
     background: Highlight;

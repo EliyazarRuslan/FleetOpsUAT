@@ -242,7 +242,9 @@ export function resolveTheme(recipe: ThemeRecipe, mode: ResolvedMode): {
   };
   const chromeActiveBg = chromeIsDark ? mix(white, chromeBg, 0.1) : recipe.chrome === 'desk' ? surface : accentSubtle;
   const chromeActiveText = chromeIsDark ? white : reach(accentText, [chromeActiveBg], 4.6, -1);
-  const chromeMark = chromeIsDark ? oklch(Math.max(seed.l, 0.74), Math.min(seed.c, 0.15), seed.h) : fill;
+  // The tenant name uses this mark as small text on the sidebar.
+  const markSeed = chromeIsDark ? oklch(Math.max(seed.l, 0.74), Math.min(seed.c, 0.15), seed.h) : fill;
+  const chromeMark = reach(markSeed, [chromeBg], 4.5, chromeIsDark ? 1 : -1);
   const chromeBorder = chromeIsDark ? mix(white, chromeBg, 0.1) : recipe.chrome === 'desk' && !recipe.chromeDivider ? chromeBg : border;
   const chromeHover = chromeIsDark ? mix(white, chromeBg, 0.06) : mix(n(950), chromeBg, 0.045);
 

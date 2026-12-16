@@ -34,6 +34,7 @@ export function contrastPairs(tokens: Record<DsToken, string>, mode: ResolvedMod
     check(`--ds-${area}-text`, `--ds-${area}-bg`, 7);
     check(`--ds-${area}-text-secondary`, `--ds-${area}-bg`, 4.5);
   }
+  check('--ds-chrome-mark', '--ds-chrome-bg', 4.5);
   check('--ds-chrome-text-muted', '--ds-chrome-bg', 4.5);
   check('--ds-chrome-text-faint', '--ds-chrome-bg', 4.5);
   check('--ds-chrome-active-text', '--ds-chrome-active-bg', 4.5);

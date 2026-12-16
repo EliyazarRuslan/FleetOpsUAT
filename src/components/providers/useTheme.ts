@@ -15,6 +15,7 @@ export interface ThemeContextValue {
   resolvedMode: ResolvedMode;
   chooseTheme: (id: ThemeId, options?: ThemeChoiceOptions) => Promise<void>;
   chooseMode: (mode: ThemeMode, options?: ThemeChoiceOptions) => Promise<void>;
+  setPickerOpen: (open: boolean) => void;
   flush: () => Promise<void>;
 }
 
@@ -23,6 +24,7 @@ export const ThemeContext = createContext<ThemeContextValue>({
   resolvedMode: 'light',
   chooseTheme: async () => {},
   chooseMode: async () => {},
+  setPickerOpen: () => {},
   flush: async () => {},
 });
 

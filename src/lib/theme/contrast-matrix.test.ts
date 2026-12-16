@@ -16,7 +16,11 @@ describe('contrast matrix: every look, both modes, no exemptions', () => {
     });
     const pairs = contrastPairs(look.tokens, look.mode);
     it(`${look.id}/${look.mode} covers every distinct pair`, () => {
-      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 103 : 99);
+      expect(pairs).toContainEqual({
+        label: '--ds-chrome-mark on --ds-chrome-bg', min: 4.5,
+        fg: look.tokens['--ds-chrome-mark'], bg: look.tokens['--ds-chrome-bg'],
+      });
+      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 104 : 100);
     });
     for (const pair of pairs) {
       it(`${look.id}/${look.mode}: ${pair.label} ≥ ${pair.min}:1`, () => {
