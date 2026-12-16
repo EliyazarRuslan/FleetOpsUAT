@@ -34,8 +34,22 @@ describe('breadcrumbsFor', () => {
     expect(breadcrumbsFor(path).at(-1)).toStrictEqual({ label: 'Details' });
   });
 
-  it('hides both dynamic values in the accident statement trail', () => {
-    expect(breadcrumbsFor('/accidents/incidents/abc/statements/def').map(c => c.label))
-      .toEqual(['Accident', 'Incidents', 'Details', 'Statements', 'Details']);
+  const statement = '/accidents/incidents/abc/statements/def';
+
+  it('links the incident ancestors and masks both identifiers when incidents are enabled', () => {
+    expect(breadcrumbsFor(statement, { incidentsEnabled: true })).toStrictEqual([
+      { label: 'Accident', href: '/accidents' },
+      { label: 'Incidents', href: '/accidents/incidents' },
+      { label: 'Details', href: '/accidents/incidents/abc' },
+      { label: 'Statements', href: '/accidents/incidents/abc/statements' },
+      { label: 'Details' },
+    ]);
+  });
+
+  it('keeps incident ancestors as plain labels when the tab is disabled', () => {
+    expect(breadcrumbsFor(statement, { incidentsEnabled: false })).toStrictEqual([
+      { label: 'Accident', href: '/accidents' },
+      { label: 'Incidents' }, { label: 'Details' }, { label: 'Statements' }, { label: 'Details' },
+    ]);
   });
 });

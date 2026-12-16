@@ -124,6 +124,21 @@ const sizeClasses: Record<Size, string> = {
   lg: 'h-12 min-h-[48px] px-5 text-sm gap-2',
 };
 
+// Links that navigate can share the kit's button styles without nesting controls.
+export function buttonClasses(variant: CanonicalVariant, size: Size, ...overrides: Parameters<typeof cn>) {
+  return cn(
+    // Base — layout, typography, focus, motion
+    'dashboard-button dashboard-control relative inline-flex items-center justify-center rounded-md font-medium',
+    'transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out',
+    FOCUS_RING,
+    DISABLED_CONTROL,
+    // `link` opts out of sizing padding so inline usage stays flush
+    variant === 'link' ? 'h-auto min-h-0 p-0 text-sm gap-1' : sizeClasses[size],
+    variantClasses[variant],
+    ...overrides,
+  );
+}
+
 function Button({
   variant = 'primary',
   size = 'md',
@@ -158,15 +173,9 @@ function Button({
       data-variant={canonical}
       data-size={size}
       style={style}
-      className={cn(
-        // Base — layout, typography, focus, motion
-        'dashboard-button dashboard-control relative inline-flex items-center justify-center rounded-md font-medium',
-        'transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out',
-        FOCUS_RING,
-        DISABLED_CONTROL,
-        // `link` opts out of sizing padding so inline usage stays flush
-        canonical === 'link' ? 'h-auto min-h-0 p-0 text-sm gap-1' : sizeClasses[size],
-        variantClasses[canonical],
+      className={buttonClasses(
+        canonical,
+        size,
         emphasizeClass,
         // Preserve pointer blocking while disabled or loading.
         isDisabled && 'cursor-not-allowed pointer-events-none',

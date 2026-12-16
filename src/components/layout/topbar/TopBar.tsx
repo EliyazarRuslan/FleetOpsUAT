@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { useAssistant } from '@/components/assistant/useAssistant';
 import { FOCUS_RING } from '@/components/ui/controlStates';
+import { accidentSasEnabledInBrowserBundle } from '@/lib/accidents/flag';
 import type { Role } from '@/types/auth';
 import MobileNav from '../MobileNav';
 import { breadcrumbHref, breadcrumbsFor } from './breadcrumbs';
@@ -16,26 +17,31 @@ import { ThemePicker } from './ThemePicker';
 import type { TopBarUser } from './types';
 
 function Breadcrumbs() {
-  const crumbs = breadcrumbsFor(usePathname());
-  const parent = crumbs.at(-1)?.label === 'Details' ? crumbs.at(-2)?.href : undefined;
+  const crumbs = breadcrumbsFor(usePathname(), { incidentsEnabled: accidentSasEnabledInBrowserBundle() });
+  const current = crumbs[crumbs.length - 1];
+  const ancestors = crumbs.slice(0, -1);
+  const parent = current.label === 'Details' ? ancestors.findLast(crumb => crumb.href) : undefined;
 
   return (
     <div className="min-w-0 flex-1 [container-type:inline-size] sm:basis-52">
       <nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
-        {parent && (
-          <Link href={breadcrumbHref(parent)} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-medium text-ink sm:hidden ${FOCUS_RING}`}>
-            Back
+        {parent?.href && (
+          <Link href={breadcrumbHref(parent.href)} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-medium text-ink sm:hidden ${FOCUS_RING}`}>
+            Back{' '}<span className="sr-only">to {parent.label}</span>
           </Link>
         )}
         <ol className={`flex items-center gap-2 ${parent ? 'max-sm:hidden' : ''}`}>
-          {crumbs.map(({ label, href }) => href ? (
-            <li key={href} className="hidden min-w-0 items-center gap-2 @[28rem]:flex">
-              <Link href={breadcrumbHref(href)} className={`truncate rounded-sm hover:text-ink hover:underline ${FOCUS_RING}`}>{label}</Link>
+          {ancestors.map(({ label, href }, index) => (
+            <li key={href ?? index} className="hidden min-w-0 items-center gap-2 @[28rem]:flex">
+              {href ? (
+                <Link href={breadcrumbHref(href)} className={`truncate rounded-sm hover:text-ink hover:underline ${FOCUS_RING}`}>{label}</Link>
+              ) : (
+                <span className="truncate">{label}</span>
+              )}
               <span aria-hidden="true">/</span>
             </li>
-          ) : (
-            <li key="current" aria-current="page" className="truncate font-medium text-ink">{label}</li>
           ))}
+          <li aria-current="page" className="truncate font-medium text-ink">{current.label}</li>
         </ol>
       </nav>
     </div>

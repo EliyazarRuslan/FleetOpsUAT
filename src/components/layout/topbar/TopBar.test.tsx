@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: nav.push }), usePa
 vi.mock('../useVisibleNav', () => ({ useVisibleNav: () => [] }));
 vi.mock('../MobileNav', () => ({ default: () => null }));
 
-afterEach(() => { cleanup(); nav.pathname = '/fleet'; });
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); nav.pathname = '/fleet'; });
 
 function AssistantProbe() {
   return <span data-testid="assistant">{useAssistant().open ? 'open' : 'closed'}</span>;
@@ -59,7 +59,9 @@ describe('TopBar', () => {
     expect(settings.closest('li')?.classList.contains('@[28rem]:flex')).toBe(true);
     expect(within(list).getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/settings?section=users');
     expect(list.querySelector('[aria-current="page"]')?.textContent).toBe('Details');
-    const back = within(trail).getByRole('link', { name: 'Back' });
+    const back = within(trail).getByRole('link', { name: 'Back to Users' });
+    expect(back.firstChild?.textContent).toBe('Back');
+    expect(back.querySelector('.sr-only')?.textContent?.trim()).toBe('to Users');
     expect(back.getAttribute('href')).toBe('/settings?section=users');
     expect(back.classList.contains('sm:hidden')).toBe(true);
   });
@@ -67,13 +69,31 @@ describe('TopBar', () => {
   it('links the phone Back action to the reports list for a dynamic report key', () => {
     nav.pathname = '/reports/fleet-summary';
     render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/reports');
+    expect(screen.getByRole('link', { name: 'Back to Reports' }).getAttribute('href')).toBe('/reports');
   });
 
-  it('returns from a statement to the case instead of a non-page path segment', () => {
+  it('links the Incidents tab and returns to the case when incidents are enabled', () => {
+    vi.stubEnv('NEXT_PUBLIC_ACCIDENT_SAS_ENABLED', 'true');
     nav.pathname = '/accidents/incidents/abc/statements/def';
     render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/accidents?tab=incidents&case=abc');
+    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(trail.getByRole('link', { name: 'Incidents' }).getAttribute('href')).toBe('/accidents?tab=incidents');
+    expect(trail.getByRole('link', { name: 'Back to Statements' }).getAttribute('href')).toBe('/accidents?tab=incidents&case=abc');
+  });
+
+  it('shows disabled incident ancestors as text and returns to the nearest linked page', () => {
+    vi.stubEnv('NEXT_PUBLIC_ACCIDENT_SAS_ENABLED', 'false');
+    nav.pathname = '/accidents/incidents/abc/statements/def';
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    const list = trail.getByRole('list');
+    expect(within(list).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/accidents']);
+    expect(within(list).getByText('Incidents')).toBeTruthy();
+    expect(within(list).getByText('Statements')).toBeTruthy();
+    expect(within(list).getAllByText('Details')).toHaveLength(2);
+    expect(list.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    expect(list.lastElementChild?.getAttribute('aria-current')).toBe('page');
+    expect(trail.getByRole('link', { name: 'Back to Accident' }).getAttribute('href')).toBe('/accidents');
   });
 
   it('reserves 44px phone targets for the top bar actions alongside Back', () => {
