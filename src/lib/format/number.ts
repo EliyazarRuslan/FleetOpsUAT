@@ -62,7 +62,10 @@ export function fmtMoneyCompact(value: NumberInput, fallback = '—'): string {
   const amount = Math.abs(n);
   if (amount < 100_000) return fmtMoneyExact(n);
   const prefix = n < 0 ? '-SGD ' : 'SGD ';
-  if (amount >= 1e9) return `${prefix}${MONEY.format(amount / 1e9)}B`;
-  if (amount >= 1e6) return `${prefix}${MONEY.format(amount / 1e6)}M`;
-  return `${prefix}${THOUSANDS.format(amount / 1e3)}k`;
+  // Round in tenths of a thousand, then hundredths of a million, before choosing the suffix.
+  const thousands = Math.round(amount / 100) / 10;
+  if (thousands < 1000) return `${prefix}${THOUSANDS.format(thousands)}k`;
+  const millions = Math.round(amount / 10_000) / 100;
+  if (millions < 1000) return `${prefix}${MONEY.format(millions)}M`;
+  return `${prefix}${MONEY.format(amount / 1e9)}B`;
 }

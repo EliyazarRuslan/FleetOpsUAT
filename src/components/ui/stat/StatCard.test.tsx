@@ -62,19 +62,21 @@ describe('StatCard', () => {
     const { container } = render(<StatCard label="Total" value={0} loading />);
     expect(screen.queryByText('—')).toBeNull();
     expect(screen.queryByText('0')).toBeNull();
-    expect(container.querySelector('[data-skeleton] .skeleton')).toBeTruthy();
+    expect(container.querySelector('[data-skeleton][aria-hidden="true"] .skeleton')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading');
   });
 
   it('an overflowing money value compacts and reveals the exact amount on press', async () => {
     const resize = stubMoneyWidth();
     render(<StatCard label="Total" money={2450000} />);
-    const button = await screen.findByRole('button', { name: 'SGD 2,450,000.00' });
+    const button = await screen.findByRole('button', { name: 'SGD 2.45M (SGD 2,450,000.00)' });
     expect(button.getAttribute('type')).toBe('button');
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.textContent).toBe('SGD 2.45M');
     fireEvent.click(button);
     expect(button.textContent).toBe('SGD 2,450,000.00');
     expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'SGD 2,450,000.00' })).toBe(button);
     fireEvent.click(button);
     expect(button.textContent).toBe('SGD 2.45M');
     resize(150);
@@ -98,15 +100,42 @@ describe('StatCard', () => {
     expect(screen.getByText('—')).toBeTruthy();
   });
 
-  it('keeps the filter and money disclosure as independent buttons', () => {
-    stubMoneyWidth();
+  it('keeps the native pressed filter and its full name when money overflows', () => {
+    const resize = stubMoneyWidth();
     const onClick = vi.fn();
-    const { container } = render(<StatCard label="Total" money={-2450000} onClick={onClick} />);
-    expect(container.querySelector('button button')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '-SGD 2,450,000.00' }));
-    expect(onClick).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Total/ }));
+    const { container } = render(
+      <StatCard label="Total" money={-2450000} sub="This month" delta={{ value: -3, label: 'vs last month' }} onClick={onClick} selected />
+    );
+    const filter = screen.getByRole('button');
+    expect(filter).toBe(container.querySelector('button.signature-stat'));
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    expect(filter.hasAttribute('aria-expanded')).toBe(false);
+    expect(screen.getByRole('button', { name: /Total .*?-SGD 2,450,000.00.*This month.*-3% vs last month/ })).toBe(filter);
+    fireEvent.click(screen.getByText('-SGD 2.45M'));
     expect(onClick).toHaveBeenCalledOnce();
+    resize(200);
+    expect(screen.getByRole('button')).toBe(filter);
+    expect(screen.getByText('-SGD 2,450,000.00')).toBeTruthy();
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('remeasures the amount when fonts load without a resize', async () => {
+    stubMoneyWidth();
+    let finish!: () => void;
+    const ready = new Promise<void>(resolve => { finish = resolve; });
+    const original = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } });
+    try {
+      render(<StatCard label="Total" money={2450000} />);
+      expect(screen.getByRole('button').textContent).toBe('SGD 2.45M');
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(95);
+      await act(async () => { finish(); await ready; });
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(screen.getByText('SGD 2,450,000.00')).toBeTruthy();
+    } finally {
+      if (original) Object.defineProperty(document, 'fonts', original);
+      else Reflect.deleteProperty(document, 'fonts');
+    }
   });
 
   it('acts as a pressed filter when clickable', () => {
@@ -125,10 +154,14 @@ describe('StatStrip', () => {
     const items = [{ label: 'A', value: 0 }, { label: 'B', money: 0, loading: true }];
     const { container, rerender } = render(<StatStrip items={items} />);
     expect(container.querySelector('[aria-busy="true"] [data-skeleton]')).toBeTruthy();
-    rerender(<StatStrip items={[{ label: 'A', money: 10 }]} loading />);
-    expect(container.querySelector('[aria-busy="true"] [data-skeleton]')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading');
+    rerender(<StatStrip items={items} loading />);
+    expect(container.querySelectorAll('[aria-busy="true"] [data-skeleton][aria-hidden="true"]')).toHaveLength(2);
+    expect(screen.getByRole('status').textContent).toBe('Loading');
+    expect(container.querySelector('.signature-stat [role="status"]')).toBeNull();
     rerender(<StatStrip items={[{ label: 'A', money: 10 }]} />);
     expect(container.querySelector('[aria-busy]')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByText('SGD 10.00')).toBeTruthy();
     rerender(<StatStrip items={[{ label: 'A', money: 0 }]} />);
     expect(container.firstChild).toBeNull();

@@ -30,6 +30,6 @@ describe('shared signature summaries', () => {
     rerender(<StatChipGrid chips={chips} loading />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText('—')).toBeNull();
-    expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading');
   });
 });

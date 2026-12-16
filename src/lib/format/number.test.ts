@@ -70,6 +70,17 @@ describe('fmtMoneyCompact', () => {
     expect(fmtMoneyCompact(1.234e12)).toBe('SGD 1,234.00B');
   });
 
+  it.each([
+    [999_949.99, 'SGD 999.9k'],
+    [999_950, 'SGD 1.00M'],
+    [-999_950, '-SGD 1.00M'],
+    [999_994_999.99, 'SGD 999.99M'],
+    [999_995_000, 'SGD 1.00B'],
+    [-999_995_000, '-SGD 1.00B'],
+  ] as const)('promotes %s only when its rounded unit reaches 1,000', (value, expected) => {
+    expect(fmtMoneyCompact(value)).toBe(expected);
+  });
+
   it.each([undefined, '', '  ', 'abc', 'Infinity', NaN, Infinity])('falls back for %s', value => {
     expect(fmtMoneyCompact(value, 'unknown')).toBe('unknown');
   });
