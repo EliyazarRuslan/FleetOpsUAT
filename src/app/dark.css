@@ -6,11 +6,9 @@
  * dark canvas/border win while the per-palette accent ramp, --color-on-primary
  * and --color-primary-on-dark (not redefined here) stay per palette.
  *
- * Text vs surface: --color-ink (text-ink) flips light; --color-charcoal is a
- * SURFACE (sidebar, bg-charcoal tiles, dark modal bands, TV mode) and keeps its
- * light-mode value, which sits a hair above the dark canvas so the sidebar
- * stays distinct. --color-neutral-300/400 also keep their values: they serve
- * as text on charcoal (sidebar, tiles) and are already legible on dark.
+ * Text vs surface: --color-ink flips light. Fixed charcoal surfaces
+ * (tiles, dark modal bands and TV mode) keep their light-mode value.
+ * The dashboard sidebar has its own chrome tokens in both modes.
  *
  * Everything is wrapped in `@media screen` so printing always uses the light
  * tokens. Rules here are UNLAYERED on purpose: they must beat the @theme
@@ -25,7 +23,7 @@
   :root[data-mode="dark"] {
     color-scheme: dark;
 
-    /* Surfaces — canvas < card < muted, sidebar/charcoal #1C1C1E between. */
+    /* Surfaces — canvas < card < muted, fixed charcoal #1C1C1E between. */
     --color-cream: #111214;
     --color-surface: #111214;
     --color-neutral-100: #111214;
@@ -50,6 +48,15 @@
     --color-neutral-500: #B4BAC3;
     --color-neutral-600: #C9CDD3;
     --color-neutral-700: #D5D9DE;
+
+    /* Bridge the default header until the generator emits the dark root.
+       Scoped full looks have more specific html[data-theme][data-mode] rules. */
+    --ds-header-bg: var(--color-surface-raised);
+    --ds-header-text: var(--color-ink);
+    --ds-header-text-secondary: var(--color-neutral-600);
+    --ds-header-border: var(--color-warm-border);
+    --ds-header-hover: var(--color-muted-bg);
+    --ds-header-focus: var(--color-ink);
 
     /* Accent — text uses the per-palette on-dark tone (7:1 on charcoal and cards). */
     --color-primary-accessible: var(--color-primary-on-dark);

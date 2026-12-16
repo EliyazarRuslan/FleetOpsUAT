@@ -6,6 +6,16 @@
  * src/lib/theme/palettes.ts — tests/design/color-contrast.test.ts enforces
  * parity and 7:1 text contrast.
  */
+/* Until the picker switches to full looks, the icon and focus use the
+   high-contrast accent while the thin active rail keeps the primary fill. */
+:root[data-palette] {
+  --ds-chrome-mark: var(--color-primary-on-dark);
+  --ds-chrome-focus: var(--color-primary-on-dark);
+  --ds-header-border: var(--color-warm-border);
+  --ds-header-hover: var(--color-muted-bg);
+}
+:root[data-palette] .nav-link .bg-chrome-mark { background-color: var(--color-primary); }
+
 :root[data-palette="graphite"] {
   --color-primary: #4B5563; --color-primary-light: #47505D; --color-primary-lighter: #424B57;
   --color-primary-dark: #414955; --color-primary-hover: #414955;

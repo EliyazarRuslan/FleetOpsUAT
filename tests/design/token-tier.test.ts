@@ -4,7 +4,7 @@ import postcss from 'postcss';
 import tailwind from '@tailwindcss/postcss';
 import { describe, expect, it } from 'vitest';
 import { buildThemeCss, buildThemePreviewsSource } from '../../src/lib/theme/build';
-import { CHARCOAL_LIGHT, resolvedLooks } from '../../src/lib/theme/pinned';
+import { CHARCOAL_DARK, CHARCOAL_LIGHT, resolvedLooks } from '../../src/lib/theme/pinned';
 import { THEME_PREVIEWS } from '../../src/lib/theme/previews.generated';
 import { THEME_IDS, THEME_RECIPES, themeChrome } from '../../src/lib/theme/recipes';
 import { DS_TOKENS } from '../../src/lib/theme/tokens';
@@ -85,10 +85,35 @@ function charcoalDefaults(mode: 'light' | 'dark') {
     .map(([name, value]) => [name, expand(value, [name])]));
 }
 
+// Additions since the frozen fixture. Keep checking every historical alias too.
+const shellAliases = {
+  '--color-chrome': '--ds-chrome-bg',
+  '--color-chrome-fg': '--ds-chrome-text',
+  '--color-chrome-muted': '--ds-chrome-text-secondary',
+  '--color-chrome-faint': '--ds-chrome-text-muted',
+  '--color-chrome-border': '--ds-chrome-border',
+  '--color-chrome-hover': '--ds-chrome-hover',
+  '--color-chrome-active': '--ds-chrome-active-bg',
+  '--color-chrome-active-fg': '--ds-chrome-active-text',
+  '--color-chrome-mark': '--ds-chrome-mark',
+  '--color-header': '--ds-header-bg',
+  '--color-header-fg': '--ds-header-text',
+  '--color-header-muted': '--ds-header-text-secondary',
+  '--color-header-border': '--ds-header-border',
+  '--color-header-hover': '--ds-header-hover',
+} as const;
+
 describe('alias layer', () => {
   it.each(['light', 'dark'] as const)('matches the d40d46c4 charcoal defaults in %s mode', (mode) => {
     const expected = mode === 'light' ? charcoal.light : { ...charcoal.light, ...charcoal.darkOverrides };
-    expect(charcoalDefaults(mode)).toEqual(expected);
+    const pins = mode === 'light' ? CHARCOAL_LIGHT : CHARCOAL_DARK;
+    const shell = Object.fromEntries(Object.entries(shellAliases).map(([name, target]) => [name, pins[target]]));
+    expect(charcoalDefaults(mode)).toEqual({ ...expected, ...shell });
+  });
+  it('maps each shell utility to its own theme role', () => {
+    for (const [name, target] of Object.entries(shellAliases)) {
+      expect.soft(defaults.get(name), name).toBe(`var(${target})`);
+    }
   });
   it('every token that existed at 925428aa resolves to the value it had', () => {
     for (const [name, value] of Object.entries(fixture as Record<string, string>)) {

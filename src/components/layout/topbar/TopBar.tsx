@@ -25,9 +25,9 @@ function Breadcrumbs() {
 
   return (
     <div className="min-w-0 flex-1 [container-type:inline-size] sm:basis-52">
-      <nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
+      <nav aria-label="Breadcrumb" className="text-sm shell-muted">
         {back?.href && (
-          <Link href={breadcrumbHref(back.href)} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-medium text-ink sm:hidden ${FOCUS_RING}`}>
+          <Link href={breadcrumbHref(back.href)} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-medium text-header-fg sm:hidden ${FOCUS_RING}`}>
             Back{' '}<span className="sr-only">to {back.label}</span>
           </Link>
         )}
@@ -35,14 +35,14 @@ function Breadcrumbs() {
           {ancestors.map(({ label, href }, index) => (
             <li key={href ?? index} className={`hidden min-w-0 items-center gap-2 ${href && href === parent?.href ? 'sm:flex' : '@[28rem]:flex'}`}>
               {href ? (
-                <Link href={breadcrumbHref(href)} className={`truncate rounded-sm hover:text-ink hover:underline ${FOCUS_RING}`}>{label}</Link>
+                <Link href={breadcrumbHref(href)} className={`truncate rounded-sm hover:text-header-fg hover:underline ${FOCUS_RING}`}>{label}</Link>
               ) : (
                 <span className="truncate">{label}</span>
               )}
               <span aria-hidden="true">/</span>
             </li>
           ))}
-          <li aria-current="page" className="truncate font-medium text-ink">{current.label}</li>
+          <li aria-current="page" className="truncate font-medium text-header-fg">{current.label}</li>
         </ol>
       </nav>
     </div>

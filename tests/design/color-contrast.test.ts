@@ -125,13 +125,15 @@ describe('accent text routes through palette-safe tokens', () => {
     expect(button).not.toMatch(/border-\[var\(--color-primary\)\] text-\[var\(--color-charcoal\)\]/);
   });
 
-  it('accent text on charcoal surfaces uses --color-primary-on-dark', () => {
-    for (const file of [
-      'src/components/layout/Sidebar.tsx',
-      'src/app/(dashboard)/management-dashboard/_components/TvMode.tsx',
-    ]) {
-      expect(readFileSync(file, 'utf8'), file).toContain('text-[var(--color-primary-on-dark)]');
-    }
+  it('keeps the chrome mark legible and separate from the fixed-dark accent', () => {
+    expect(contrast('--color-chrome-mark', '--color-chrome')).toBeGreaterThanOrEqual(7);
+    expect(readFileSync('src/components/layout/Sidebar.tsx', 'utf8')).toContain('text-chrome-mark');
+    expect(readFileSync('src/components/layout/NavItemLink.tsx', 'utf8')).toContain('bg-chrome-mark');
+    const tv = readFileSync('src/app/(dashboard)/management-dashboard/_components/TvMode.tsx', 'utf8');
+    expect(tv).toContain('text-[var(--color-primary-on-dark)]');
+  });
+
+  it('keeps raw accent text off light content bands', () => {
     // Production turned these former charcoal bands light; accent text must not
     // come back as the raw palette colour.
     for (const file of [
@@ -149,17 +151,29 @@ describe('accent text routes through palette-safe tokens', () => {
     }
   });
 
-  it('.dashboard-shell charcoal-surface rules use --color-primary-on-dark', () => {
+  it('uses the chrome mark for the current icon and chrome focus for the outline', () => {
     const rules = [...css.matchAll(/(\.dashboard-shell[^{]*)\{([^}]*)\}/g)];
-    for (const selector of ['.nav-link[aria-current="page"] svg', ':focus-visible']) {
+    for (const [selector, name] of [
+      ['.nav-link[aria-current="page"] svg', '--color-chrome-mark'],
+      [':focus-visible', '--ds-chrome-focus'],
+    ]) {
       const rule = rules.find((m) => m[1].includes(selector));
       expect(rule, selector).toBeTruthy();
-      expect(rule![2], selector).toContain('--color-primary-on-dark');
+      expect(rule![2], selector).toContain(`var(${name})`);
       expect(rule![2], selector).not.toContain('var(--color-primary)');
     }
   });
 
+  it('legacy palettes keep the same high-contrast mark, focus and separate rail fill', () => {
+    const bridge = paletteCss.match(/:root\[data-palette\]\s*\{([^}]+)\}/)?.[1];
+    expect(bridge).toContain('--ds-chrome-mark: var(--color-primary-on-dark)');
+    expect(bridge).toContain('--ds-chrome-focus: var(--color-primary-on-dark)');
+    expect(paletteCss).toMatch(/:root\[data-palette\] \.nav-link \.bg-chrome-mark\s*\{\s*background-color: var\(--color-primary\)/);
+  });
+
   it('charcoal icon tiles use --color-primary-on-dark', () => {
+    expect(token('--color-neutral-800')).toBe(token('--color-charcoal'));
+    expect(readFileSync('src/components/layout/AccessGuard.tsx', 'utf8')).toContain('bg-neutral-800');
     for (const file of ['src/components/layout/AccessGuard.tsx', 'src/app/(dashboard)/settings/_components/SystemSection.tsx']) {
       const src = readFileSync(file, 'utf8');
       expect(src, file).toContain('text-[var(--color-primary-on-dark)]');
@@ -386,7 +400,7 @@ describe('disabled and focus tokens', () => {
   it('disabled text stays quieter than caption text', () => {
     expect(contrast('--color-disabled-fg', '--color-surface-raised')).toBeLessThan(contrast('--color-neutral-500', '--color-surface-raised'));
   });
-  it('chrome focus ring meets 3:1 on the sidebar', () => expect(contrast('--color-focus-chrome', '--color-charcoal')).toBeGreaterThanOrEqual(3));
+  it('chrome focus ring meets 3:1 on the sidebar', () => expect(contrast('--color-focus-chrome', '--color-chrome')).toBeGreaterThanOrEqual(3));
   const darkContrast = (fg: string, bg: string) => hexContrast(darkToken(fg), darkToken(bg));
   for (const bg of [...lightSurfaces, '--color-surface-overlay']) {
     it(`disabled text on ${bg} meets 4.5:1 (dark)`, () => expect(darkContrast('--color-disabled-fg', bg)).toBeGreaterThanOrEqual(4.5));
@@ -394,5 +408,5 @@ describe('disabled and focus tokens', () => {
   }
   it('disabled text stays quieter than caption text (dark)', () =>
     expect(darkContrast('--color-disabled-fg', '--color-surface-raised')).toBeLessThan(darkContrast('--color-neutral-500', '--color-surface-raised')));
-  it('chrome focus ring meets 3:1 on the unchanged sidebar (dark)', () => expect(hexContrast(darkToken('--color-focus-chrome'), token('--color-charcoal'))).toBeGreaterThanOrEqual(3));
+  it('chrome focus ring meets 3:1 on the unchanged sidebar (dark)', () => expect(hexContrast(darkToken('--color-focus-chrome'), token('--color-chrome'))).toBeGreaterThanOrEqual(3));
 });

@@ -41,7 +41,7 @@
   --color-focus-chrome: var(--ds-chrome-focus);
 
   /* Neutrals — charcoal / cream / warm borders */
-  --color-charcoal: #1C1C1E;          /* dark SURFACES: sidebar, bg-charcoal tiles, dark bands */
+  --color-charcoal: #1C1C1E;          /* fixed dark surfaces for tiles, TV mode and dark bands */
   --color-ink: var(--ds-text-primary);               /* TEXT: headings/body (text-ink) — flips light in dark mode */
   /* Inverse CONTROLS: selected chips/tabs/toggles, solid charcoal buttons, own
      chat messages. Equal to charcoal/white in light; flips to light-on-dark in
@@ -89,14 +89,30 @@
   --color-command-active-fg: var(--ds-command-active-text);  /* pressed text */
   --color-primary-lighter: var(--ds-accent-grad-2);    /* primary gradient hover top */
 
-  /* Sidebar — charcoal */
+  /* Dashboard navigation and top bar have independent surfaces. */
+  --color-chrome: var(--ds-chrome-bg);
+  --color-chrome-fg: var(--ds-chrome-text);
+  --color-chrome-muted: var(--ds-chrome-text-secondary);
+  --color-chrome-faint: var(--ds-chrome-text-muted);
+  --color-chrome-border: var(--ds-chrome-border);
+  --color-chrome-hover: var(--ds-chrome-hover);
+  --color-chrome-active: var(--ds-chrome-active-bg);
+  --color-chrome-active-fg: var(--ds-chrome-active-text);
+  --color-chrome-mark: var(--ds-chrome-mark);
+  --color-header: var(--ds-header-bg);
+  --color-header-fg: var(--ds-header-text);
+  --color-header-muted: var(--ds-header-text-secondary);
+  --color-header-border: var(--ds-header-border);
+  --color-header-hover: var(--ds-header-hover);
+
+  /* Compatibility aliases for the original utility names. */
   --color-sidebar: var(--ds-chrome-bg);
   --color-sidebar-bg: var(--ds-chrome-bg);
   --color-sidebar-hover: var(--ds-chrome-hover);
   --color-sidebar-active: var(--ds-chrome-mark);
-  --color-sidebar-fg: var(--ds-chrome-text);         /* text on the charcoal sidebar (never flips) */
-  --color-sidebar-muted: var(--ds-chrome-text-secondary);      /* nav/meta text on the sidebar */
-  --color-sidebar-border: var(--ds-chrome-border);     /* nav search outline on the sidebar */
+  --color-sidebar-fg: var(--ds-chrome-text);
+  --color-sidebar-muted: var(--ds-chrome-text-secondary);
+  --color-sidebar-border: var(--ds-chrome-border);
 
   /* Initials avatar — one neutral identity colour for every person (slate-700
      on white text, 10.4:1). Never hash names to colours or use gold here.
@@ -273,7 +289,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 /* Authenticated Control Room only. Body-level portals must opt in explicitly. */
 .dashboard-theme {
   /* Bands (slot headers, group rows, modal heads) are light inside page
-     content; only the sidebar and top bar stay dark (.dashboard-shell). */
+     content; the sidebar and top bar have their own colours. */
   --color-band-bg: var(--color-surface-raised);
   --color-band-fg: var(--color-ink);
   --color-band-fg-muted: var(--color-neutral-500);
@@ -388,28 +404,36 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   box-shadow: none;
 }
 
-.dashboard-shell {
-  background: var(--color-charcoal);
-  color: var(--color-sidebar-fg);
-  border-color: var(--color-charcoal-light);
+/* The default look has quieter dividers than the search outline and
+   quieter captions than the header controls. Other looks use their own
+   chrome border and secondary header ink for both roles. */
+:root:not([data-theme]), :root[data-theme="charcoal"] {
+  --chrome-divider: var(--ds-chrome-hover);
+  --header-caption: var(--color-neutral-500);
 }
-.dashboard-shell .shell-divider { border-color: var(--color-charcoal-light); }
-.dashboard-shell .shell-muted { color: var(--color-sidebar-muted); }
-.dashboard-shell .shell-control { color: var(--color-sidebar-muted); border-radius: var(--radius-md); }
-.dashboard-shell .shell-control:hover { background: var(--color-charcoal-light); color: var(--color-sidebar-fg); }
+
+.dashboard-shell {
+  background: var(--ds-chrome-bg);
+  color: var(--ds-chrome-text);
+  border-color: var(--chrome-divider, var(--ds-chrome-border));
+}
+.dashboard-shell .shell-divider { border-color: var(--chrome-divider, var(--ds-chrome-border)); }
+.dashboard-shell .shell-muted { color: var(--ds-chrome-text-secondary); }
+.dashboard-shell .shell-control { color: var(--ds-chrome-text-secondary); border-radius: var(--radius-md); }
+.dashboard-shell .shell-control:hover { background: var(--ds-chrome-hover); color: var(--ds-chrome-text); }
 .dashboard-shell .nav-search {
-  background: var(--color-charcoal-light);
-  border-color: var(--color-sidebar-border);
-  color: var(--color-sidebar-fg);
+  background: var(--ds-chrome-hover);
+  border-color: var(--ds-chrome-border);
+  color: var(--ds-chrome-text);
   border-radius: var(--radius-md);
 }
-.dashboard-shell .nav-search::placeholder { color: var(--color-sidebar-muted); }
-.dashboard-shell .nav-link { color: var(--color-sidebar-muted); border-radius: var(--radius-md); }
-.dashboard-shell .nav-link:hover { background: var(--color-charcoal-light); color: var(--color-sidebar-fg); }
-.dashboard-shell .nav-link[aria-current="page"] { background: var(--color-charcoal-light); color: var(--color-sidebar-fg); }
-.dashboard-shell .nav-link[aria-current="page"] svg { color: var(--color-primary-on-dark); }
+.dashboard-shell .nav-search::placeholder { color: var(--ds-chrome-text-secondary); }
+.dashboard-shell .nav-link { color: var(--ds-chrome-text-secondary); border-radius: var(--radius-md); }
+.dashboard-shell .nav-link:hover { background: var(--ds-chrome-hover); color: var(--ds-chrome-text); }
+.dashboard-shell .nav-link[aria-current="page"] { background: var(--ds-chrome-active-bg); color: var(--ds-chrome-active-text); }
+.dashboard-shell .nav-link[aria-current="page"] svg { color: var(--color-chrome-mark); }
 .dashboard-shell :focus-visible {
-  outline: 2px solid var(--color-primary-on-dark);
+  outline: 2px solid var(--ds-chrome-focus);
   outline-offset: 2px;
   box-shadow: none;
 }
@@ -493,11 +517,11 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-theme .signature-stat .signature-reading { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 .dashboard-theme .signature-stat .signature-detail { text-align: left; }
 /* Desktop utility chrome and the full-width operational workspace. */
-.dashboard-header { background: var(--color-surface-raised); color: var(--color-ink); border-color: var(--color-warm-border); }
-.dashboard-header .shell-muted { color: var(--color-neutral-500); }
-.dashboard-header .shell-control { color: var(--color-neutral-600); border-radius: var(--radius-md); }
-.dashboard-header .shell-control:hover { background: var(--color-muted-bg); color: var(--color-ink); }
-.dashboard-header :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.dashboard-header { background: var(--ds-header-bg); color: var(--ds-header-text); border-color: var(--ds-header-border); }
+.dashboard-header .shell-muted { color: var(--header-caption, var(--ds-header-text-secondary)); }
+.dashboard-header .shell-control { color: var(--ds-header-text-secondary); border-radius: var(--radius-md); }
+.dashboard-header .shell-control:hover { background: var(--ds-header-hover); color: var(--ds-header-text); }
+.dashboard-header :focus-visible { outline: 2px solid var(--ds-header-focus); outline-offset: 2px; }
 .dashboard-header .account-menu { color: var(--color-ink); background: var(--color-surface-overlay); box-shadow: var(--shadow-raised); }
 .planner-commandbar { color: var(--color-ink); }
 .planner-commandbar .planner-view[aria-pressed="true"] { color: var(--color-ink); border-bottom-color: var(--color-primary); }

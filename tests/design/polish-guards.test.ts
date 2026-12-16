@@ -53,6 +53,35 @@ describe('CSS never fades a disabled control', () => {
   });
 });
 
+describe('dashboard chrome', () => {
+  // Match utility names and CSS variables, leaving theme IDs in the picker alone.
+  const legacy = /(?:--color-|[\w-]+-)(?:charcoal|sidebar)\b|\bsidebar-/;
+
+  it('keeps fixed dark surfaces and old sidebar utilities out of layout', () => {
+    const layout = scopeLines('kit').filter(([file]) => file.startsWith('src/components/layout/'));
+    expect(layout.length).toBeGreaterThan(0);
+    expect(layout.flatMap(([file, lines]) =>
+      lines.flatMap((line, i) => legacy.test(line) ? [`${file}:${i + 1}: ${line.trim()}`] : []),
+    )).toEqual([]);
+  });
+
+  it('uses independent chrome and header colours in the global shell rules', () => {
+    const css = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
+    const rules = new Map<string, string>();
+    css.walkRules(/\.dashboard-(?:shell|header)\b/, rule => {
+      rules.set(rule.selector, rule.toString());
+      expect.soft(rule.toString(), rule.selector).not.toMatch(legacy);
+    });
+    expect(rules.get('.dashboard-shell')).toContain('var(--ds-chrome-bg)');
+    expect(rules.get('.dashboard-shell .nav-search')).toContain('var(--ds-chrome-border)');
+    const active = rules.get('.dashboard-shell .nav-link[aria-current="page"]');
+    expect(active).toContain('var(--ds-chrome-active-bg)');
+    expect(active).toContain('var(--ds-chrome-active-text)');
+    expect(rules.get('.dashboard-header')).toContain('var(--ds-header-bg)');
+    expect(rules.get('.dashboard-header :focus-visible')).toContain('var(--ds-header-focus)');
+  });
+});
+
 describe('global CSS hygiene', () => {
   const css = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
 
