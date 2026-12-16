@@ -54,7 +54,7 @@ const chipLabel = (iso: string) => fmtCalendarDay(iso, 'short');
 const CHOICE_CLS = 'interactive rounded-md border px-3 py-2 text-left text-sm font-semibold transition-colors';
 const choiceStateCls = (on: boolean) =>
   on
-    ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
+    ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-primary-accessible'
     : 'border-neutral-200 text-neutral-700 hover:border-[var(--color-primary)]/50';
 
 interface SlotState {

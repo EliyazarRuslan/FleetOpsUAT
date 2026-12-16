@@ -60,12 +60,12 @@ describe('GET /api/auth/me theme', () => {
     const body = await (await call()).json();
     expect(body.data.theme.theme).toBe('charcoal');
   });
-  it('still returns the user when the theme read fails', async () => {
+  it('returns the user with an unknown theme when the theme read fails', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     m.prefQuery.mockRejectedValue(new Error('db down'));
     const res = await call();
     expect(res.status).toBe(200);
-    expect((await res.json()).data.theme.theme).toBe('charcoal');
+    expect((await res.json()).data.theme).toBeNull();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
@@ -83,7 +83,7 @@ describe('GET /api/auth/me theme', () => {
     const body = await (await call()).json();
     expect(body.data.theme).toEqual({ theme: 'mineral', mode });
   });
-  it('falls back to the default when the theme read times out', async () => {
+  it('returns an unknown theme when the theme read times out', async () => {
     vi.useFakeTimers();
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
@@ -92,7 +92,7 @@ describe('GET /api/auth/me theme', () => {
       await vi.advanceTimersByTimeAsync(1500);
       const res = await pending;
       expect(res.status).toBe(200);
-      expect((await res.json()).data.theme).toEqual({ theme: 'charcoal', mode: 'light' });
+      expect((await res.json()).data.theme).toBeNull();
       expect(spy).toHaveBeenCalledWith('[auth/me] theme read timed out');
     } finally {
       spy.mockRestore();

@@ -491,8 +491,8 @@ html[data-theme='plum'] {
     --ds-accent: #F5A623; --ds-accent-hover: #D48E1A; --ds-accent-text: #F5A623;
     --ds-accent-strong: #F7B84F; --ds-accent-on-dark: #F5A623; --ds-accent-grad-1: #F6B243;
     --ds-accent-grad-2: #F7BC5B; --ds-accent-wash: #392E1F; --ds-accent-subtle: #4F3C1F;
-    --ds-accent-pastel: #FDF0D5; --ds-accent-pastel-hover: #FBE3B3; --ds-accent-pastel-line: #F0D193;
-    --ds-on-accent: #1C1C1E; --ds-accent-line: #F0D193; --ds-accent-fill: #F5A623;
+    --ds-accent-pastel: #392E1F; --ds-accent-pastel-hover: #4F3C1F; --ds-accent-pastel-line: #704E1B;
+    --ds-on-accent: #1C1C1E; --ds-accent-line: #704E1B; --ds-accent-fill: #F5A623;
     --ds-link: #F5A623; --ds-link-hover: #F7B84F; --ds-on-solid: #FFFFFF;
     --ds-bg-page: #111214; --ds-surface: #1A1B1E; --ds-surface-overlay: #26282C;
     --ds-overlay-ring: #3A3D44; --ds-surface-subtle: #222327; --ds-surface-hover: #26282C;

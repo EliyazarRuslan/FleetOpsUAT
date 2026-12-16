@@ -231,7 +231,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
         'shrink-0 rounded-md border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
         active
           ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-accessible)]'
-          : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',
+          : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-[var(--color-primary)] hover:text-primary-accessible',
       )}
     >
       {label}

@@ -10,7 +10,7 @@ import { DOW_LABELS, type TimesheetDay } from './types';
  * Pure presentational — all derivations come from `dayRowFlags()` in dayRow.helpers.
  * ------------------------------------------------------------------ */
 
-const OT_HIGHLIGHT = 'font-semibold text-primary-dark';
+const OT_HIGHLIGHT = 'font-semibold text-primary-accessible';
 
 export function DayDateCells({
   d,

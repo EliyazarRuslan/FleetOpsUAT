@@ -5,7 +5,7 @@ import { compile } from 'tailwindcss';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TD } from '../../src/components/ui/table/tableClasses';
-import { allowed, cssRules, fadedDisabledRules, scanScope, scopeLines } from './scan';
+import { allowed, cssRules, fadedDisabledRules, fadedUtility, scanScope, scopeLines } from './scan';
 
 // Pay the filesystem cost once, outside the individual guard timeouts.
 beforeAll(() => {
@@ -37,6 +37,40 @@ describe('disabled controls are never faded (dashboard)', () => {
       expect(token).toMatch(disabledInk);
     }
   });
+});
+
+it('keeps the earnings delta percentage at full contrast', () => {
+  const source = readFileSync('src/components/incentives/time-record/EarningsPulse.tsx', 'utf8');
+  expect(source).toContain('delta.pct');
+  expect(source).not.toMatch(fadedUtility);
+});
+
+it('dashboard text uses accent ink instead of fill-only utilities', () => {
+  const fill = /(?<![\w-])text-(?:primary(?:-(?:dark|hover|light|lighter|50|100))?(?![\w-])|\[var\(--(?:color-primary(?:-(?:dark|hover|light|lighter|50|100))?|ds-accent(?:-(?:hover|fill|wash|subtle|grad-[12]))?)\)\])/;
+  for (const value of ['text-primary-dark', 'hover:text-primary', 'text-[var(--color-primary-dark)]', 'text-[var(--ds-accent-fill)]']) {
+    expect(value).toMatch(fill);
+  }
+  expect('text-primary-accessible text-primary-on-dark text-[var(--ds-accent-text)]').not.toMatch(fill);
+  const hits: string[] = [];
+  for (const [file, lines] of scopeLines('dashboard')) {
+    if (!file.endsWith('.tsx') || !lines.some(line => fill.test(line))) continue;
+    const tree = ts.createSourceFile(file, lines.join('\n'), ts.ScriptTarget.Latest, true);
+    function visit(node: ts.Node) {
+      if ((ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) && fill.test(node.text)) {
+        // SVG currentColor, decorative arrows and checkbox ticks are not labels.
+        const tag = ts.findAncestor(node, n => ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n));
+        if (!node.text.includes('text-primary-dark') && tag && (ts.isJsxOpeningElement(tag) || ts.isJsxSelfClosingElement(tag))) {
+          if (/^(?:svg|\w+Icon)$/.test(tag.tagName.getText())) return;
+          if (tag.tagName.getText() === 'input' && /type="checkbox"/.test(tag.getText())) return;
+          if (tag.tagName.getText() === 'span' && /<span aria-hidden\s/.test(tag.getText())) return;
+        }
+        hits.push(file + ':' + (tree.getLineAndCharacterOfPosition(node.getStart()).line + 1));
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+  }
+  expect(hits).toEqual([]);
 });
 
 const weakFocus = /focus(?:-visible|-within)?:!?(?:ring|outline)-(?:offset-white|primary\b|(?:amber|yellow)-|\[[^\]]*--color-primary|[^\s'"`]+\/(?:\d{1,2}\b|\[0?\.\d+\]))/;

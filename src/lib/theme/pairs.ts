@@ -1,18 +1,50 @@
+import type { ThemeId } from './recipes';
 import type { ResolvedMode } from './resolve';
 import type { DsToken } from './tokens';
+
+export type Background = string | { mix: [Background, number, Background] };
+
+interface MixWeights {
+  calendar: number;
+  subtle: number;
+  billing: Record<'success' | 'warning' | 'danger' | 'info' | 'neutral', number>;
+  danger: number;
+}
 
 export interface ContrastPair {
   label: string;
   fg: string;
-  bg: string;
+  bg: Background;
   min: number;
 }
 
-export function contrastPairs(tokens: Record<DsToken, string>, mode: ResolvedMode): ContrastPair[] {
+export function contrastPairs(
+  tokens: Record<DsToken, string>, mode: ResolvedMode, id: ThemeId, weights: MixWeights,
+): ContrastPair[] {
   const pairs: ContrastPair[] = [];
   function check(fg: DsToken, bg: DsToken, min: number) {
     pairs.push({ label: `${fg} on ${bg}`, fg: tokens[fg], bg: tokens[bg], min });
   }
+
+  function mixed(fg: DsToken, state: string, bg: Background) {
+    pairs.push({ label: fg + ' on ' + state, fg: tokens[fg], bg, min: 4.5 });
+  }
+
+  // The charcoal dark alias preserves fractional channels in the inner mix.
+  const accent = tokens['--ds-accent'];
+  const subtle: Background = id === 'charcoal' && mode === 'dark'
+    ? { mix: [accent, weights.subtle, tokens['--ds-surface']] }
+    : tokens['--ds-accent-subtle'];
+  for (const ink of ['--ds-accent-text', '--ds-text-tertiary'] as const) {
+    mixed(ink, 'selected day hover', { mix: [accent, weights.calendar, subtle] });
+  }
+  for (const tone of ['success', 'warning', 'danger', 'info', 'neutral'] as const) {
+    const ink = `--ds-status-${tone}-text` as const;
+    mixed(ink, 'billing action hover', { mix: [tokens[`--ds-status-${tone}-bg`], weights.billing[tone], tokens[ink]] });
+  }
+  mixed('--ds-status-danger-text', 'danger button press', {
+    mix: [tokens['--ds-status-danger-bg'], weights.danger, tokens['--ds-tone-danger']],
+  });
 
   const surfaces = ['--ds-bg-page', '--ds-surface', '--ds-surface-subtle'] as const;
   const rows = [...surfaces, '--ds-surface-hover'] as const;
@@ -32,6 +64,9 @@ export function contrastPairs(tokens: Record<DsToken, string>, mode: ResolvedMod
   check('--ds-text-inverse', '--ds-surface-inverse', 7);
   check('--ds-text-inverse', '--ds-surface-inverse-hover', 7);
   for (const bg of ['--ds-accent', '--ds-accent-hover', '--ds-accent-fill'] as const) check('--ds-on-accent', bg, 4.5);
+
+  check('--ds-accent-text', '--ds-accent-pastel', 4.5);
+  check('--ds-accent-text', '--ds-accent-pastel-hover', 4.5);
 
   for (const bg of surfaces) check('--ds-focus', bg, 3);
   for (const area of ['chrome', 'header'] as const) {

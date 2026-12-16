@@ -81,7 +81,7 @@ function PagerButton({
       disabled={disabled}
       aria-label={ariaLabel}
       // flat-allow: button
-      className={`interactive touch-hit rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
+      className={`interactive touch-hit rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-primary-accessible ${DISABLED_CONTROL}`}
     >
       {label}
     </button>

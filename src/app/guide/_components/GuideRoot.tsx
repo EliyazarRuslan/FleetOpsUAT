@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import QueryProvider from '@/components/providers/QueryProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { useCachedTheme } from '@/components/providers/useCachedTheme';
-import { DEFAULT_THEME, type ThemePref } from '@/lib/theme/theme';
+import type { ThemePref } from '@/lib/theme/theme';
 import Spinner from '@/components/ui/spinner';
 import type { Role } from '@/types/auth';
 import GuideShell from './GuideShell';
@@ -14,7 +14,7 @@ import { GuideAccessProvider } from './useGuideAccess';
 interface GuideUser {
   full_name: string;
   roles: Role[];
-  theme?: ThemePref;
+  theme?: ThemePref | null;
 }
 
 /** Client-side auth gate for the guide: same /api/auth/me probe as the dashboard layout. */
@@ -64,7 +64,7 @@ export default function GuideRoot({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryProvider>
-      <ThemeProvider initial={user.theme ?? DEFAULT_THEME}>
+      <ThemeProvider initial={user.theme ?? null} modeOnly>
         <GuideAccessProvider user={user}>
           <GuideShell>{children}</GuideShell>
         </GuideAccessProvider>

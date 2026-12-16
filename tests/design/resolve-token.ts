@@ -34,3 +34,16 @@ export function darkToken(name: string): string {
   if (!/^#[0-9A-Fa-f]{6}$/.test(value)) throw new Error(`Missing hex dark token ${name}`);
   return value;
 }
+
+/** Read a CSS or Tailwind sRGB mix weight, including its screen-only dark override. */
+export function mixPercent(source: string, start: string, end: string, mode: 'light' | 'dark') {
+  const value = source.split(start)[1]?.split(end)[0];
+  const match = /^(?:var\((--[\w-]+),\s*(\d+)%\)|(\d+)%)$/.exec(value);
+  if (!match || !source.includes(start + value + end)) throw new Error('Missing mix weight after ' + start);
+  const [, name, fallback, fixed] = match;
+  if (!name) return Number(fixed);
+  if (mode === 'light') return Number(fallback);
+  const override = resolveToken(name, mode);
+  if (!/^\d+%$/.test(override)) throw new Error('Invalid dark weight for ' + name);
+  return parseInt(override, 10);
+}

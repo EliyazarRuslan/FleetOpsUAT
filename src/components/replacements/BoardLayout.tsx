@@ -78,7 +78,7 @@ function BoardCardBody({ plate, makeModel, colour, tag, covers, meta }: Omit<Boa
             </span>
           )}
           {covers?.trim() && (
-            <span className="inline-flex rounded-sm bg-[var(--color-primary-50)] px-2 py-0.5 text-xs font-medium text-[var(--color-primary-dark)]">
+            <span className="inline-flex rounded-sm bg-[var(--color-primary-50)] px-2 py-0.5 text-xs font-medium text-primary-accessible">
               covers {covers}
             </span>
           )}

@@ -8,7 +8,7 @@ import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { useCachedTheme } from '@/components/providers/useCachedTheme';
-import { DEFAULT_THEME, type ThemePref } from '@/lib/theme/theme';
+import type { ThemePref } from '@/lib/theme/theme';
 import ToastContainer from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
 import type { Role } from '@/types/auth';
@@ -21,7 +21,7 @@ interface UserData {
   roles?: Role[];
   branch_id: number | null;
   must_change_password: boolean;
-  theme?: ThemePref;
+  theme?: ThemePref | null;
 }
 
 /**
@@ -147,7 +147,7 @@ export default function DashboardClientLayout({
 
   return (
     <QueryProvider>
-      <ThemeProvider initial={user.theme ?? DEFAULT_THEME}>
+      <ThemeProvider initial={user.theme ?? null}>
         <SocketListener />
         <DashboardShell user={user}>{children}</DashboardShell>
         <ToastContainer />

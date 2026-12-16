@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { toast } from '@/components/ui/Toast';
 import {
-  applyLook, cacheTheme, clearLook, effectiveTheme, isTouchFirstDevice, parseCachedTheme,
+  applyLook, cacheTheme, clearLook, effectiveTheme, isTouchFirstDevice, parseCachedTheme, readCachedTheme,
   resolveMode, systemPrefersDark, THEME_CACHE_KEY, watchSystemMode,
 } from '@/lib/theme/dom';
-import { THEME_PREF_KEY, type ResolvedMode, type ThemeMode, type ThemePref } from '@/lib/theme/theme';
+import { DEFAULT_THEME, THEME_PREF_KEY, type ResolvedMode, type ThemeMode, type ThemePref } from '@/lib/theme/theme';
 import type { ThemeId } from '@/lib/theme/recipes';
 import { ThemeContext, type ThemeChoiceOptions } from './useTheme';
 
@@ -14,15 +14,24 @@ const noopUnsubscribe = () => {};
 const serverPrefersDark = () => false;
 const SETTLED: Promise<void> = Promise.resolve();
 
-function paint(pref: ThemePref, mode: ResolvedMode, animate = false) {
-  applyLook({ theme: effectiveTheme(pref, isTouchFirstDevice()), mode }, { animate });
+function sameTheme(a: ThemePref, b: ThemePref) {
+  return a.theme === b.theme && a.mode === b.mode && a.festive === b.festive;
+}
+
+function paint(pref: ThemePref, mode: ResolvedMode, modeOnly: boolean, animate = false) {
+  applyLook({ theme: effectiveTheme(pref, isTouchFirstDevice()), mode }, { animate, modeOnly });
 }
 
 /** The auth response takes over from the pre-paint cache before the shell paints. */
-export function ThemeProvider({ initial, children }: { initial: ThemePref; children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemePref>(initial);
+export function ThemeProvider({ initial, modeOnly = false, children }: {
+  initial: ThemePref | null;
+  modeOnly?: boolean;
+  children: ReactNode;
+}) {
+  const [theme, setTheme] = useState(() => initial ?? readCachedTheme() ?? DEFAULT_THEME);
+  const initialRef = useRef(initial);
   const themeRef = useRef(theme);
-  const savedRef = useRef({ pref: initial, seq: 0 });
+  const savedRef = useRef({ pref: theme, seq: 0 });
   const saveSeq = useRef(0);
   const startedSeq = useRef(0);
   const saveChain = useRef(SETTLED);
@@ -42,20 +51,27 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
   const resolvedMode = resolveMode(theme.mode, systemDark);
 
   useLayoutEffect(() => {
-    paint(theme, printing.current ? 'light' : resolvedMode, animateNext.current);
+    paint(theme, printing.current ? 'light' : resolvedMode, modeOnly, animateNext.current);
     animateNext.current = false;
-  }, [theme, resolvedMode]);
+  }, [theme, resolvedMode, modeOnly]);
 
   useLayoutEffect(() => {
-    cacheTheme(themeRef.current);
+    // An unavailable preference is not a server decision to reset other tabs.
+    if (initialRef.current) cacheTheme(initialRef.current);
     return clearLook;
   }, []);
 
   const save = useCallback((next: ThemePref, seq: number, pageHiding = false) => {
+    // A round trip to the last saved/adopted choice needs no queue or pagehide PUT.
+    const previous = saveChain.current;
+    if (previous === SETTLED && sameTheme(next, savedRef.current.pref)) return SETTLED;
     const send = async () => {
       // Pagehide may have already sent this pick or a newer one.
       if (seq <= startedSeq.current) return;
       startedSeq.current = seq;
+      // Compare after earlier saves settle. During pagehide an in-flight PUT
+      // may still replace the baseline, so send the final choice in that case.
+      if (!pageHiding && sameTheme(next, savedRef.current.pref)) return;
       try {
         const res = await fetch('/api/user-preferences', {
           method: 'PUT',
@@ -82,7 +98,6 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     // Normal saves serialize. Pagehide has to start fetch in this event turn.
     // Join both requests for a restored tab. The server has no ordering guard
     // for an older PUT already in flight when the page goes away.
-    const previous = saveChain.current;
     const request = pageHiding ? Promise.all([previous, send()]).then(() => undefined) : previous.then(send);
     const pending = request.finally(() => {
       if (saveChain.current === pending) saveChain.current = SETTLED;
@@ -113,7 +128,7 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
   const commit = useCallback((patch: Partial<ThemePref>, { animate = true, defer = false }: ThemeChoiceOptions = {}) => {
     const previous = themeRef.current;
     const next = { ...previous, ...patch };
-    if (next.theme === previous.theme && next.mode === previous.mode) return defer ? SETTLED : flush();
+    if (sameTheme(next, previous)) return defer ? SETTLED : flush();
 
     // Update the ref synchronously so rapid look and mode picks compose.
     cancelDeferred();
@@ -146,12 +161,12 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     };
     const beforePrint = () => {
       printing.current = true;
-      paint(themeRef.current, 'light');
+      paint(themeRef.current, 'light', modeOnly);
     };
     const afterPrint = () => {
       printing.current = false;
       const pref = themeRef.current;
-      paint(pref, resolveMode(pref.mode, systemPrefersDark()));
+      paint(pref, resolveMode(pref.mode, systemPrefersDark()), modeOnly);
     };
     window.addEventListener('storage', onStorage);
     window.addEventListener('beforeprint', beforePrint);
@@ -166,7 +181,7 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
       // A late rejection must not roll back the next session's cache or toast there.
       saveSeq.current += 1;
     };
-  }, [cancelDeferred, flush, save]);
+  }, [cancelDeferred, flush, modeOnly, save]);
 
   const chooseTheme = useCallback((id: ThemeId, options?: ThemeChoiceOptions) => commit({ theme: id }, options), [commit]);
   const chooseMode = useCallback((mode: ThemeMode, options?: ThemeChoiceOptions) => commit({ mode }, options), [commit]);

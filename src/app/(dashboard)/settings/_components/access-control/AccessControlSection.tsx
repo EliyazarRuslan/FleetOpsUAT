@@ -124,7 +124,7 @@ export default function AccessControlSection() {
 
           {isSystemAdmin ? (
             <div className="card border-l-2 border-l-[var(--color-primary)] p-5">
-              <p className="label-eyebrow text-[var(--color-primary-dark)]">Full access</p>
+              <p className="label-eyebrow text-primary-accessible">Full access</p>
               <p className="mt-1.5 text-sm font-semibold text-ink">System Admin bypasses every permission check.</p>
               <p className="mt-1 text-xs text-neutral-500">
                 Every module, field and action is granted in code, so there is nothing to configure here.
@@ -144,7 +144,7 @@ export default function AccessControlSection() {
               return (
                 <section key={group} className="space-y-2">
                   <div className="flex items-center gap-3">
-                    <p className="label-eyebrow text-[var(--color-primary-dark)]">{GROUP_LABEL[group]}</p>
+                    <p className="label-eyebrow text-primary-accessible">{GROUP_LABEL[group]}</p>
                     <span className="text-2xs text-neutral-500">{groupMatches.length}</span>
                     <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
                   </div>

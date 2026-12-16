@@ -1,13 +1,40 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contrast, mix, oklch, parseHex } from './color';
-import { contrastPairs } from './pairs';
+import { mixPercent } from '../../../tests/design/resolve-token';
+import { contrast, mix, oklch, parseHex, type Rgb } from './color';
+import { contrastPairs, type Background } from './pairs';
 import { resolvedLooks } from './pinned';
 import { THEME_IDS } from './recipes';
 import { DS_TOKENS, type DsToken } from './tokens';
 
+// Read the shipped percentages so a CSS or Tailwind edit cannot leave the gate stale.
+const calendar = readFileSync('src/app/flat/command-center.css', 'utf8');
+const billing = readFileSync('src/components/billing/rowActionTone.ts', 'utf8');
+const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
+const aliases = readFileSync('src/app/theme/aliases.css', 'utf8');
+
+function weights(mode: 'light' | 'dark') {
+  const row = (tone: string) => mixPercent(billing,
+    `hover:bg-[color-mix(in_srgb,var(--status-${tone}-bg)_`, `,var(--status-${tone}-fg))]`, mode);
+  return {
+    calendar: mixPercent(calendar, 'background: color-mix(in srgb, var(--color-primary) ', ', var(--color-primary-100));', mode),
+    subtle: mixPercent(aliases, '--color-primary-100: color-mix(in srgb, var(--ds-accent) ', ', var(--ds-surface));', mode),
+    billing: { success: row('success'), danger: row('danger'), warning: row('warning'), info: row('info'), neutral: row('neutral') },
+    danger: mixPercent(button, 'active:bg-[color-mix(in_srgb,var(--status-danger-bg)_', ',var(--color-danger))]', mode),
+  };
+}
+
 // Preserve the CSS pins verbatim. Convert label inks and composite translucent
 // table stripes and glass over a card only when measuring contrast.
-function painted(value: string, surface: string) {
+function painted(value: Background, surface: string): Rgb {
+  if (typeof value !== 'string') {
+    // CSS keeps fractional sRGB channels throughout nested color-mix() calls.
+    const [a, pct, b] = value.mix;
+    const top = painted(a, surface);
+    const bottom = painted(b, surface);
+    const channel = (i: number) => (top[i] * pct + bottom[i] * (100 - pct)) / 100;
+    return [channel(0), channel(1), channel(2)];
+  }
   const label = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
   if (label) return oklch(Number(label[1]), Number(label[2]), Number(label[3]));
   const tint = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(value);
@@ -24,18 +51,24 @@ describe('contrast matrix: every look, both modes, no exemptions', () => {
     it(`${look.id}/${look.mode} defines every token`, () => {
       expect(Object.keys(look.tokens).sort()).toEqual([...DS_TOKENS].sort());
     });
-    const pairs = contrastPairs(look.tokens, look.mode);
+    const pairs = contrastPairs(look.tokens, look.mode, look.id, weights(look.mode));
     it(`${look.id}/${look.mode} covers every distinct pair`, () => {
       expect(pairs).toContainEqual({
         label: '--ds-chrome-mark on --ds-chrome-bg', min: 4.5,
         fg: look.tokens['--ds-chrome-mark'], bg: look.tokens['--ds-chrome-bg'],
       });
-      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 120 : 116);
+      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 130 : 126);
     });
     for (const pair of pairs) {
       it(`${look.id}/${look.mode}: ${pair.label} ≥ ${pair.min}:1`, () => {
         const surface = look.tokens['--ds-surface'];
-        expect(contrast(painted(pair.fg, surface), painted(pair.bg, surface))).toBeGreaterThanOrEqual(pair.min);
+        const fg = painted(pair.fg, surface);
+        const bg = painted(pair.bg, surface);
+        expect(contrast(fg, bg)).toBeGreaterThanOrEqual(pair.min);
+        if (typeof pair.bg !== 'string') {
+          const [r, g, b] = bg;
+          expect(contrast(fg, [Math.round(r), Math.round(g), Math.round(b)])).toBeGreaterThanOrEqual(pair.min);
+        }
       });
     }
     it(`${look.id}/${look.mode}: disabled text is quieter than caption text`, () => {

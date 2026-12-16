@@ -1,5 +1,12 @@
 @media screen {
-  :root[data-mode='dark'] { color-scheme: dark; }
+  :root[data-mode='dark'] {
+    color-scheme: dark;
+    /* Light percentages live beside the mixes. Dark surfaces need less
+       calendar tint but can keep the stronger billing and button feedback. */
+    --calendar-hover-accent: 7%;
+    --billing-hover-base: 82%;
+    --danger-press-base: 88%;
+  }
 
   /* Preserve fractional channels for nested mixes such as selected calendar
      day hover. The generated hex pins are rounded for the contrast matrix. */

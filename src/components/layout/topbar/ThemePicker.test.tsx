@@ -72,6 +72,24 @@ describe('ThemePicker', () => {
     expect(document.querySelector('[data-theme-panel]')).toBeNull();
   });
 
+  it.each(['Escape', 'pagehide'])('skips a keyboard round trip to the saved look on %s', async event => {
+    installLocalStorageStub();
+    const put = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+    vi.stubGlobal('fetch', put);
+    render(<OverlayProvider><ThemeProvider initial={{ theme: 'charcoal', mode: 'light' }}><ThemePicker /></ThemeProvider></OverlayProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /^Theme:/ }));
+    const charcoal = screen.getByRole('radio', { name: 'Goldbell charcoal' });
+    charcoal.focus();
+    fireEvent.keyDown(charcoal, { key: 'ArrowRight' });
+    expect(screen.getByRole('radio', { name: 'Materialist brass' })).toBeChecked();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(charcoal).toBeChecked();
+    if (event === 'pagehide') window.dispatchEvent(new Event(event));
+    fireEvent.keyDown(charcoal, { key: 'Escape' });
+    await Promise.resolve();
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it('sends just the final combined choice through the provider when closed', async () => {
     installLocalStorageStub();
     const put = vi.fn<typeof fetch>().mockResolvedValue(new Response());

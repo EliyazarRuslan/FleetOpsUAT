@@ -500,7 +500,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block font-semibold text-ink tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
-                    <span className="text-xs font-semibold text-[var(--color-primary-dark)]">{picked ? 'Added' : 'Add'}</span>
+                    <span className="text-xs font-semibold text-primary-accessible">{picked ? 'Added' : 'Add'}</span>
                   </span>
                 </button>
               </li>

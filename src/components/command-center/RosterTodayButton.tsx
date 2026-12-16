@@ -153,7 +153,7 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
     >
       <span
         className={`w-12 shrink-0 tabular-nums text-xs font-bold ${
-          lead ? 'text-[var(--color-primary-dark)]' : 'text-neutral-500'
+          lead ? 'text-primary-accessible' : 'text-neutral-500'
         }`}
       >
         {SLOT_SHORT[slot]}

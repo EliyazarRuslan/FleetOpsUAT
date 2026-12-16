@@ -13,13 +13,13 @@ import type { SemanticTone } from '@/components/ui/StatusBadge';
  */
 export const ROW_ACTION_TONE: Record<SemanticTone, string> = {
   success:
-    'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_82%,var(--status-success-fg))] hover:text-[var(--status-success-fg)]',
+    'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_var(--billing-hover-base,95%),var(--status-success-fg))] hover:text-[var(--status-success-fg)]',
   warning:
-    'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_82%,var(--status-warning-fg))] hover:text-[var(--status-warning-fg)]',
+    'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_var(--billing-hover-base,85%),var(--status-warning-fg))] hover:text-[var(--status-warning-fg)]',
   danger:
-    'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[color-mix(in_srgb,var(--status-danger-bg)_82%,var(--status-danger-fg))] hover:text-[var(--status-danger-fg)]',
+    'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[color-mix(in_srgb,var(--status-danger-bg)_var(--billing-hover-base,90%),var(--status-danger-fg))] hover:text-[var(--status-danger-fg)]',
   info:
-    'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] hover:bg-[color-mix(in_srgb,var(--status-info-bg)_82%,var(--status-info-fg))] hover:text-[var(--status-info-fg)]',
+    'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] hover:bg-[color-mix(in_srgb,var(--status-info-bg)_var(--billing-hover-base,87%),var(--status-info-fg))] hover:text-[var(--status-info-fg)]',
   neutral:
     'bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] hover:bg-[color-mix(in_srgb,var(--status-neutral-bg)_82%,var(--status-neutral-fg))] hover:text-[var(--status-neutral-fg)]',
 };

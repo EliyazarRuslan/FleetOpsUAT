@@ -48,7 +48,7 @@ export function SettingsSidebarNav({
           if (groupItems.length === 0) return null;
           return (
             <div key={group}>
-              <p className="label-eyebrow mb-1.5 px-3 text-[var(--color-primary-dark)]">
+              <p className="label-eyebrow mb-1.5 px-3 text-primary-accessible">
                 {GROUP_LABEL[group]}
               </p>
               <div className="space-y-0.5">

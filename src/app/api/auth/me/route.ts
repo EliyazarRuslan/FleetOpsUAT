@@ -3,10 +3,10 @@ import { getUserFromRequest } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { rolesOf, parseRolesCsv } from '@/types/auth';
 import type { Role } from '@/types/auth';
-import { DEFAULT_THEME, THEME_PREF_KEY, parseStoredTheme, type ThemePref } from '@/lib/theme/theme';
+import { THEME_PREF_KEY, parseStoredTheme, type ThemePref } from '@/lib/theme/theme';
 
 /** Display preference only — a failure must never block the session probe. */
-async function readTheme(userId: number): Promise<ThemePref> {
+async function readTheme(userId: number): Promise<ThemePref | null> {
   try {
     const pool = await getReadPool();
     const result = await pool
@@ -17,7 +17,7 @@ async function readTheme(userId: number): Promise<ThemePref> {
     return parseStoredTheme((result.recordset[0] as { value: string | null } | undefined)?.value ?? null);
   } catch (err) {
     console.error('[auth/me] theme read failed:', err);
-    return DEFAULT_THEME;
+    return null;
   }
 }
 
@@ -25,12 +25,12 @@ async function readTheme(userId: number): Promise<ThemePref> {
 const THEME_READ_TIMEOUT_MS = 1500;
 
 /** Never rejects: readTheme catches internally and the timer always resolves. */
-async function readThemeWithTimeout(userId: number): Promise<ThemePref> {
+async function readThemeWithTimeout(userId: number): Promise<ThemePref | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<ThemePref>((resolve) => {
+  const timeout = new Promise<ThemePref | null>((resolve) => {
     timer = setTimeout(() => {
       console.error('[auth/me] theme read timed out');
-      resolve(DEFAULT_THEME);
+      resolve(null);
     }, THEME_READ_TIMEOUT_MS);
   });
   try {

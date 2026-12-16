@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
@@ -28,10 +27,12 @@ it('hydrates without provider state and invokes Next retry from the recovery but
   // react-doctor-disable-next-line react-doctor/no-document-write -- test harness: global-error owns <html>, so hydrateRoot(document) needs the SSR markup as the whole document; jsdom only, never shipped
   document.write(`<!DOCTYPE html>${renderToString(tree)}`);
   document.close();
+  Object.assign(document.documentElement.dataset, { theme: 'plum', mode: 'dark', chrome: 'dark' });
   const onRecoverableError = vi.fn();
   let root!: Root;
   try {
     await act(async () => { root = hydrateRoot(document, tree, { onRecoverableError }); });
+    for (const key of ['theme', 'mode', 'chrome']) expect(document.documentElement.dataset[key]).toBeUndefined();
     fireEvent.click(document.querySelector('button')!);
     expect(retry).toHaveBeenCalledOnce();
     expect(onRecoverableError).not.toHaveBeenCalled();

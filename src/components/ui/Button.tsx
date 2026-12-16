@@ -86,7 +86,7 @@ const variantClasses: Record<CanonicalVariant, string> = {
   danger: cn(
     'border border-[color-mix(in_srgb,var(--color-danger)_22%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,var(--color-surface-raised))] text-[var(--status-danger-fg)]',
     'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,var(--color-surface-raised))] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
-    'active:border-[var(--color-danger)] active:bg-[color-mix(in_srgb,var(--status-danger-bg)_88%,var(--color-danger))] active:text-[var(--status-danger-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-danger-fg)_20%,transparent)]',
+    'active:border-[var(--color-danger)] active:bg-[color-mix(in_srgb,var(--status-danger-bg)_var(--danger-press-base,89%),var(--color-danger))] active:text-[var(--status-danger-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-danger-fg)_20%,transparent)]',
   ),
   // Warning's fg token is amber-800 (a brown), so the amber chroma for the
   // border ramp comes from --color-gb-gold (static brand amber): warning is

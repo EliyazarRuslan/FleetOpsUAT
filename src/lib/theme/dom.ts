@@ -19,17 +19,18 @@ let modeVersion = 0;
 /** Apply the whole look on <html> so body-level portals inherit it too. */
 export function applyLook(
   { theme, mode }: { theme: ThemeId; mode: ResolvedMode },
-  { animate = true }: { animate?: boolean } = {},
+  { animate = true, modeOnly = false }: { animate?: boolean; modeOnly?: boolean } = {},
 ): void {
   const { dataset } = document.documentElement;
   const version = ++lookVersion;
   const swap = () => {
     if (version !== lookVersion) return;
-    if (theme === DEFAULT_THEME_ID) delete dataset.theme;
+    if (modeOnly || theme === DEFAULT_THEME_ID) delete dataset.theme;
     else dataset.theme = theme;
     if (mode === 'dark') dataset.mode = mode;
     else delete dataset.mode;
-    dataset.chrome = themeChrome(theme, mode);
+    if (modeOnly) delete dataset.chrome;
+    else dataset.chrome = themeChrome(theme, mode);
   };
 
   if ((dataset.mode ?? 'light') !== mode) {
@@ -39,7 +40,7 @@ export function applyLook(
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (freeze === modeVersion) delete dataset.themeSwapping;
     }));
-  } else if (animate && (dataset.theme ?? DEFAULT_THEME_ID) !== theme &&
+  } else if (!modeOnly && animate && (dataset.theme ?? DEFAULT_THEME_ID) !== theme &&
     typeof document.startViewTransition === 'function' &&
     !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     document.startViewTransition(swap);

@@ -18,7 +18,6 @@ vi.mock('@/components/layout/DashboardShell', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div data-testid="shell">{children}</div>,
 }));
 vi.mock('@/components/providers/QueryProvider', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock('@/components/providers/ThemeProvider', () => ({ ThemeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/components/providers/SocketListener', () => ({ default: () => null }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-nonce': 'test-nonce' }) }));
 vi.mock('@/components/ui/Toast', () => ({ default: () => null }));
@@ -56,6 +55,17 @@ it('renders the nonce-bearing boot script before the dashboard loading screen', 
   expect(root.firstElementChild?.getAttribute('nonce')).toBe('test-nonce');
   expect(root.firstElementChild?.textContent).toBe(THEME_BOOT_SOURCE);
   expect(root.lastElementChild?.textContent).toContain('Loading');
+});
+
+it('keeps the cached look after a successful auth probe with an unknown theme', async () => {
+  const cached = JSON.stringify({ theme: 'plum', mode: 'dark', festive: 'on' });
+  localStorage.setItem('fleetops:theme', cached);
+  vi.stubGlobal('fetch', vi.fn(async () => json({ success: true, data: { ...USER, theme: null } })));
+  render(await DashboardLayout({ children: <p>page</p> }));
+  await screen.findByTestId('shell');
+  expect(document.documentElement.dataset).toMatchObject({ theme: 'plum', mode: 'dark', chrome: 'dark' });
+  expect(localStorage.getItem('fleetops:theme')).toBe(cached);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it('keeps the complete cached look during the auth probe', async () => {

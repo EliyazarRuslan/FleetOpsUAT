@@ -78,7 +78,7 @@ export default function ContactListInput({
         <button
           type="button"
           onClick={add}
-          className="interactive touch-hit mt-1.5 text-xs font-semibold text-primary-dark hover:underline"
+          className="interactive touch-hit mt-1.5 text-xs font-semibold text-primary-accessible hover:underline"
         >
           + Add another number
         </button>

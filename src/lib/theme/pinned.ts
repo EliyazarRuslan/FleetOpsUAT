@@ -127,6 +127,8 @@ const light = {
 // Resolve the three sRGB mixes before any contrast pair reads them.
 const gold = parseHex(light['--ds-accent']);
 const darkSurface = parseHex('#1A1B1E');
+const darkWash = hex(mix(gold, darkSurface, 0.14));
+const darkSubtle = hex(mix(gold, darkSurface, 0.24));
 const darkStrong = hex(mix(gold, parseHex('#FFFFFF'), 0.8));
 const dark = {
   ...light,
@@ -140,8 +142,12 @@ const dark = {
   '--ds-section-text': '#C9CDD3',
   '--ds-accent-text': '#F5A623',
   '--ds-accent-strong': darkStrong,
-  '--ds-accent-wash': hex(mix(gold, darkSurface, 0.14)),
-  '--ds-accent-subtle': hex(mix(gold, darkSurface, 0.24)),
+  '--ds-accent-wash': darkWash,
+  '--ds-accent-subtle': darkSubtle,
+  // Match the resolver's wash/subtle pairing and dark accent line for gold.
+  '--ds-accent-pastel': darkWash,
+  '--ds-accent-pastel-hover': darkSubtle,
+  '--ds-accent-pastel-line': '#704E1B',
   '--ds-bg-page': '#111214',
   '--ds-surface': hex(darkSurface),
   '--ds-surface-overlay': '#26282C',

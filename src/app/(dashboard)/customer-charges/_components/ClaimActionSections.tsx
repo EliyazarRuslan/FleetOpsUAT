@@ -209,7 +209,7 @@ export function ApprovedSection({
           <span className="font-semibold tabular-nums text-ink">{promotedChargeId}</span>
           <Link
             href="/customer-charges"
-            className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"
+            className="font-medium text-primary-accessible underline-offset-2 hover:underline"
           >
             View in Customer Charges
           </Link>
@@ -256,7 +256,7 @@ export function TerminalSection({ claim }: { claim: CustomerClaimDto }) {
           <span className="font-semibold tabular-nums text-ink">{claim.chargeId}</span>
           <Link
             href="/customer-charges"
-            className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"
+            className="font-medium text-primary-accessible underline-offset-2 hover:underline"
           >
             View in Customer Charges
           </Link>

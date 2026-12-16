@@ -3,10 +3,12 @@
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; error boundaries cannot export metadata
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
+import { clearLook } from '@/lib/theme/dom';
 import { isChunkLoadError, reloadForStaleChunks } from '@/lib/chunkErrorRecovery';
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useLayoutEffect(clearLook, []);
   const staleBundle = isChunkLoadError(error);
 
   useEffect(() => {

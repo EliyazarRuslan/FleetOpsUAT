@@ -202,6 +202,41 @@ function mockSystemDark(initial: boolean) {
 }
 
 describe('ThemeProvider mode', () => {
+  it('keeps the cache untouched on an unknown read, then saves the cached look with a mode pick', async () => {
+    const cached = { theme: 'plum', mode: 'light', festive: 'on' };
+    localStorage.setItem(THEME_CACHE_KEY, JSON.stringify(cached));
+    const write = vi.spyOn(localStorage, 'setItem');
+    const remove = vi.spyOn(localStorage, 'removeItem');
+    render(<ThemeProvider initial={null}><ModeProbe /></ThemeProvider>);
+    expect(html().dataset.theme).toBe('plum');
+    expect(write).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async () => screen.getByText('dark').click());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith('/api/user-preferences', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ key: 'ui:theme', value: { ...cached, mode: 'dark' } }),
+    }));
+  });
+  it('uses charcoal locally without broadcasting a default when both sources are unknown', () => {
+    render(<ThemeProvider initial={null}><Probe /></ThemeProvider>);
+    expect(screen.getByTestId('theme').textContent).toBe('charcoal');
+    expect(localStorage.length).toBe(0);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('saves a full pick in mode-only views and keeps dashboard attributes off through print', async () => {
+    render(<ThemeProvider modeOnly initial={{ theme: 'plum', mode: 'dark' }}><Capture onReady={setChoose} /></ThemeProvider>);
+    await act(() => choose('vault'));
+    expect(fetch).toHaveBeenCalledWith('/api/user-preferences', expect.objectContaining({
+      body: JSON.stringify({ key: 'ui:theme', value: { theme: 'vault', mode: 'dark' } }),
+    }));
+    for (const event of ['beforeprint', 'afterprint']) {
+      window.dispatchEvent(new Event(event));
+      expect(html().dataset.mode).toBe(event === 'beforeprint' ? undefined : 'dark');
+      expect(html().dataset.theme).toBeUndefined();
+      expect(html().dataset.chrome).toBeUndefined();
+    }
+  });
   it('applies an initial dark mode and clears data-mode on unmount', () => {
     const { unmount } = render(<ThemeProvider initial={{ theme: 'charcoal', mode: 'dark' }}><ModeProbe /></ThemeProvider>);
     expect(html().dataset.mode).toBe('dark');
@@ -324,6 +359,43 @@ describe('theme runtime', () => {
   const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const receive = (value: string) => act(() => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'fleetops:theme', newValue: value }));
+  });
+
+  it('does not clear the look when a parent recreates its initial prop', () => {
+    const view = () => <ThemeProvider initial={{ theme: 'plum', mode: 'dark' }}><Probe /></ThemeProvider>;
+    const { rerender } = render(view());
+    rerender(view());
+    expect(html().dataset).toMatchObject({ theme: 'plum', mode: 'dark', chrome: 'dark' });
+  });
+
+  it('skips a round trip to the preference adopted from another tab', async () => {
+    const { api } = mount();
+    receive('{"theme":"plum","mode":"dark"}');
+    await act(() => api.chooseTheme('pink', deferred));
+    await act(() => api.chooseTheme('plum', deferred));
+    await act(async () => {
+      const pending = api.flush();
+      window.dispatchEvent(new Event('pagehide'));
+      await pending;
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('restores the original preference if a different save is still in flight at flush', async () => {
+    const { api } = mount();
+    const first = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(first.promise);
+    await act(async () => { void api.chooseTheme('pink'); });
+    await act(() => api.chooseTheme('vault', deferred));
+    await act(async () => {
+      const pending = api.flush();
+      first.resolve(new Response());
+      await pending;
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenLastCalledWith('/api/user-preferences', expect.objectContaining({
+      body: JSON.stringify({ key: 'ui:theme', value: { theme: 'vault', mode: 'light' } }),
+    }));
   });
 
   it('paints and caches now but sends just the last pick after 400 ms of inactivity', async () => {

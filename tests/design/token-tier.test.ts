@@ -116,7 +116,16 @@ describe('alias layer', () => {
     const expected = mode === 'light' ? charcoal.light : { ...charcoal.light, ...charcoal.darkOverrides };
     const pins = mode === 'light' ? CHARCOAL_LIGHT : CHARCOAL_DARK;
     const shell = Object.fromEntries(Object.entries(shellAliases).map(([name, target]) => [name, pins[target]]));
-    expect(charcoalDefaults(mode)).toEqual({ ...expected, ...shell });
+    // Gate-forced dark corrections. Keep the frozen historical fixture intact.
+    const darkCorrections = mode === 'dark' ? {
+      '--color-pastel-action-bg': '#392E1F',
+      '--color-pastel-action-hover-bg': '#4F3C1F',
+      '--color-pastel-action-border': '#704E1B',
+      '--calendar-hover-accent': '7%',
+      '--billing-hover-base': '82%',
+      '--danger-press-base': '88%',
+    } : {};
+    expect(charcoalDefaults(mode)).toEqual({ ...expected, ...shell, ...darkCorrections });
   });
   it('maps each shell utility to its own theme role', () => {
     for (const [name, target] of Object.entries(shellAliases)) {

@@ -96,7 +96,7 @@ function TabHitChip({ group, isCurrent, onJump }: { group: LocateGroup; isCurren
     >
       <span className="font-semibold">{group.label}</span>
       <span className={isCurrent ? 'text-white/80' : 'text-neutral-500'}>{hitSummary(group.hits)}</span>
-      <span className={`rounded-sm px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]'}`}>
+      <span className={`rounded-sm px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-primary-accessible'}`}>
         {group.hits.length}
       </span>
     </button>

@@ -27,7 +27,7 @@ export default function StarRating({ value, onChange, label, disabled = false }:
           >
             <svg
               className={`w-8 h-8 transition-colors ${
-                disabled ? 'text-disabled-fg' : star <= value ? 'text-primary-dark' : 'text-neutral-500'
+                disabled ? 'text-disabled-fg' : star <= value ? 'fill-primary-dark stroke-primary-dark' : 'text-neutral-500'
               }`}
               viewBox="0 0 24 24"
               fill={star <= value ? 'currentColor' : 'none'}

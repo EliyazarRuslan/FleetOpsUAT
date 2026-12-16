@@ -81,7 +81,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
           disabled
             ? 'disabled:cursor-not-allowed disabled:border-warm-border disabled:bg-disabled-bg disabled:text-disabled-fg'
             : tagged
-              ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-primary-accessible'
               : 'border-neutral-200 bg-surface-raised text-neutral-500',
         )}
       >

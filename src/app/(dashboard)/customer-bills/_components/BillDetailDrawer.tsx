@@ -528,7 +528,7 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
                     {stamp}
                   </p>
                 ) : (
-                  isCurrent && <p className="mt-0.5 text-xs text-[var(--color-primary-dark)]">Current</p>
+                  isCurrent && <p className="mt-0.5 text-xs text-primary-accessible">Current</p>
                 )}
               </div>
             </li>

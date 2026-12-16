@@ -9,11 +9,8 @@ export function useCachedTheme({ modeOnly = false }: { modeOnly?: boolean } = {}
   useLayoutEffect(() => {
     const pref = readCachedTheme() ?? DEFAULT_THEME;
     const mode = resolveMode(pref.mode, systemPrefersDark());
-    // The guide historically uses only a dark-mode hint while loading.
-    if (!modeOnly || mode === 'dark') {
-      const theme = modeOnly ? DEFAULT_THEME.theme : effectiveTheme(pref, isTouchFirstDevice());
-      applyLook({ theme, mode }, { animate: false });
-    }
+    const theme = effectiveTheme(pref, isTouchFirstDevice());
+    applyLook({ theme, mode }, { animate: false, modeOnly });
     return clearLook;
   }, [modeOnly]);
 }

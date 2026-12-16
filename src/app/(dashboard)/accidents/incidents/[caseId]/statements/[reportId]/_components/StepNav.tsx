@@ -32,7 +32,7 @@ export default function StepNav({ current, byStep, onGo, locked }: StepNavProps)
               >
                 <span>{i + 1}. {s.label}</span>
                 {!locked && open > 0 && (
-                  <span className={cn('text-xs font-semibold', active ? 'text-[var(--color-primary)]' : 'text-[var(--status-warning-fg)]')}>
+                  <span className={cn('text-xs font-semibold', active ? 'text-on-inverse' : 'text-[var(--status-warning-fg)]')}>
                     {open} to fix
                   </span>
                 )}

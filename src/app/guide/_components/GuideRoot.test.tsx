@@ -5,8 +5,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 
 import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub';
 
+const router = { push: vi.fn() };
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => '/guide',
 }));
 vi.mock('./GuideShell', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -28,6 +29,21 @@ describe('GuideRoot', () => {
     expect(container.querySelector('script')).toBeNull();
     expect(document.documentElement.dataset.mode).toBe('dark');
     expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.chrome).toBeUndefined();
+  });
+  it.each(['server', 'cache'])('uses only the mode from the %s after the auth probe', async source => {
+    const plum = { theme: 'plum', mode: 'dark' };
+    if (source === 'cache') localStorage.setItem('fleetops:theme', JSON.stringify(plum));
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: { role: 'finance', theme: source === 'server' ? plum : null } }),
+    })));
+    render(<GuideRoot>Guide</GuideRoot>);
+    await screen.findByText('Guide');
+    expect(document.documentElement.dataset.mode).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.chrome).toBeUndefined();
+    expect(localStorage.getItem('fleetops:theme')).toBe(JSON.stringify(plum));
   });
   it('does not crash when /api/auth/me has no full_name', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
