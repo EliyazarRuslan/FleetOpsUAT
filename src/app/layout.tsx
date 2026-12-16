@@ -7,6 +7,8 @@ import './csp-static.css';
 import { CspStyleProvider } from '@/components/security/CspStyleProvider';
 import { WebVitals } from '@/components/perf/WebVitals';
 
+import { THEME_BOOT_SOURCE } from '@/lib/theme/boot';
+import DashboardThemeBoot from './DashboardThemeBoot';
 import { TENANT } from '@/lib/tenant';
 // Shared desktop/mobile typography: Inter Tight, with JetBrains Mono for
 // technical readouts. Self-hosted (src/app/fonts) so builds have no
@@ -51,6 +53,11 @@ export default async function RootLayout({
       className={`${interTight.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <DashboardThemeBoot>
+          <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT_SOURCE }} />
+        </DashboardThemeBoot>
+      </head>
       <body className="min-h-full flex flex-col">
         <WebVitals />
         <CspStyleProvider nonce={nonce}>{children}</CspStyleProvider>

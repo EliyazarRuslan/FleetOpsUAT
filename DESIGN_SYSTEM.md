@@ -234,11 +234,12 @@ Server is the source of truth; `localStorage` is a first-paint cache.
 - **Cache.** `fleetops:theme` holds the choice plus the owner's `userId`. Before sign-in any
   valid entry may paint; afterwards only the owner's entry is a baseline. The old
   `fleetops:theme-mode` hint is read when the new key is absent and removed on first write.
-- **Pre-paint.** `src/app/(dashboard)/layout.tsx` (server component) emits
-  `THEME_BOOT_SOURCE` (`boot.ts`) as a nonce'd inline script before
-  `DashboardClientLayout`. It validates the cache strictly, resolves `system`, applies the
-  desktop-only rule and stamps the three attributes; junk or blocked storage falls back to
-  charcoal light. `useCachedTheme` bridges client navigation until `ThemeProvider` mounts.
+- **Pre-paint.** In the root layout (`src/app/layout.tsx`), `DashboardThemeBoot` checks
+  the initial route group. Only `(dashboard)` documents get the nonce-bearing inline
+  `THEME_BOOT_SOURCE` script in `<head>`, so it runs before the body can paint.
+  It validates the cache, resolves `system`, applies the desktop-only rule and stamps
+  the three attributes. Invalid or blocked storage falls back to charcoal light.
+  `useCachedTheme` bridges client navigation until `ThemeProvider` mounts.
 - **Auth.** `GET /api/auth/me` returns `theme`, read with a 1.5s timeout. It is `null` when
   the read fails: the provider then keeps the owner's cache (or the default) and writes no
   cache until a save succeeds.
