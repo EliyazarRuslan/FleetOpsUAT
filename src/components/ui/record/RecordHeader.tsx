@@ -122,7 +122,7 @@ export default function RecordHeader({
       aria-busy={loading || undefined}
       className={cn('flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between', st.root, className)}
     >
-      {loading && <span role="status" className="sr-only">Loading</span>}
+      <span role="status" className="sr-only">{loading ? 'Loading' : ''}</span>
       <div className="min-w-[min(30rem,100%)] flex-1">
         {eyebrow && (loading
           ? <HeaderSkeleton className={cn(st.eyebrow, 'w-20')} />
@@ -132,7 +132,7 @@ export default function RecordHeader({
           {loading ? (
             <HeaderSkeleton className={cn(st.title, 'w-32')} />
           ) : (
-            <Title id={titleId} className={cn('min-w-0 break-words', !isId && 'line-clamp-3', st.title)}>
+            <Title id={titleId} className={cn('min-w-0 break-words', st.title)}>
               {isId ? <span className="whitespace-nowrap">{title}</span> : title}
             </Title>
           )}

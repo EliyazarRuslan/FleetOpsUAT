@@ -22,11 +22,27 @@ describe('RecordHeader', () => {
     expect(id.closest('[class*="min-w-[min(30rem,100%)]"]')).toBeTruthy();
   });
 
-  it('lets names wrap up to three lines', () => {
-    render(<RecordHeader title="A very long customer name" />);
-    const heading = screen.getByRole('heading');
-    expect(heading.classList).toContain('line-clamp-3');
+  it('wraps long names without clipping the full title', () => {
+    const title = 'North Coast Engineering and Transport Services International Operations and Logistics Division';
+    render(<RecordHeader title={title} />);
+    const heading = screen.getByRole('heading', { name: title });
+    expect(heading.classList).toContain('break-words');
+    expect(heading.className).not.toMatch(/line-clamp|truncate|overflow-hidden|whitespace-nowrap/);
     expect(heading.querySelector('.whitespace-nowrap')).toBeNull();
+  });
+
+  it('keeps one status region mounted and updates its text throughout loading', () => {
+    const { rerender } = render(<RecordHeader title="JOB-100" />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+
+    rerender(<RecordHeader title="JOB-100" loading />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).toBe('Loading');
+
+    rerender(<RecordHeader title="JOB-100" />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).toBe('');
   });
 
   it.each(['inline', 'page', 'dialog'] as const)('reserves the %s header slots while loading', (density) => {
