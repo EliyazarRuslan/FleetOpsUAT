@@ -1,9 +1,10 @@
 # FleetOps — Design System & UI Guide
 
 The visual + interaction standard for FleetOps. Binding for designers, developers, and AI
-agents. Source of truth for tokens: `src/app/globals.css`. Reject template UI; build with intent.
+agents. Token values: `src/lib/theme` (generated into `src/app/theme/themes.generated.css`);
+names: `src/app/globals.css`. Reject template UI; build with intent.
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-17_
 
 Field and public routes (`/m`, `/q`, `/r`, `/j`, `/v`, login) keep the legacy look. Every
 polish rule below is scoped to the dashboard (`.dashboard-theme`, or
@@ -19,7 +20,9 @@ of reserving a right-hand column.
 
 ## 2. Color Tokens
 
-All defined as CSS variables in `globals.css`. **Never hardcode hex** — reference the token.
+Defined as CSS variables in `globals.css` `@theme`, each an alias of a generated `--ds-*`
+token (see "Token flow"). Values below are the default look (charcoal, light). **Never
+hardcode hex** — reference the token.
 
 | Token | Value | Use |
 |-------|-------|-----|
@@ -79,63 +82,183 @@ Regression checks: `npx vitest run tests/design/color-contrast.test.ts` verifies
 shared text pairs at the WCAG enhanced 7:1 threshold. This does not certify every
 rendered screen or state.
 
-### Palettes (user theme)
+### Looks (user theme)
 
-Users pick one of 12 palettes from the top-bar theme picker (stored in
-`fc_user_preferences` key `ui:theme`, applied as `<html data-palette="…">`).
-Blocks live in `src/app/palettes.css`; ids in `src/lib/theme/palettes.ts`.
-A palette overrides only the accent ramp (`--color-primary*`) and the canvas /
-border tint (`--color-cream`, `--color-surface`, `--color-warm-border`,
-`--color-muted-bg` and their neutral aliases). Charcoal sidebar, white cards,
-text neutrals and every `--status-*` colour never change.
+Users pick one of seven looks and Light / Dark / System from the top-bar theme picker. The
+choice is stored in `fc_user_preferences` key `ui:theme` as `{ theme, mode }` (an optional
+`festive` field is reserved for stage 4). Ids, labels and picker order live in `THEME_IDS` /
+`THEMES` in `src/lib/theme/recipes.ts`:
 
-| Token | Use |
-|---|---|
-| `--color-on-primary` | Label text on an accent fill (primary Button). Charcoal for gold/amber/sky/rose, white otherwise. |
-| `--color-primary-on-dark` | Accent used as **text on charcoal** (eyebrows in dark modal headers, sidebar tenant). Never use `--color-primary` as text. |
-
-The Button `warning` variant is pinned to the static `--color-gb-gold` and never follows the palette.
-
-Accent-as-text on light surfaces uses `--color-primary-accessible`, and on charcoal uses `--color-primary-on-dark`.
-
-Adding a palette: add the id to `palettes.ts`, a block + `.palette-swatch`
-rule to `palettes.css`, then run `npx vitest run tests/design/color-contrast.test.ts`
-— it enforces parity and 7:1 / 4.5:1 contrast for every palette.
-
-### Dark mode
-
-Users choose **Light / Dark / System** in the same theme picker (stored with the palette in
-`ui:theme` as `mode`). `ThemeProvider` resolves `system` with
-`matchMedia('(prefers-color-scheme: dark)')`, follows OS changes while `system` is selected,
-and sets `<html data-mode="dark">` before paint. The attribute is removed when the dashboard
-unmounts, so login, `/m`, `/q` and public runner pages are always light.
-
-Dark tokens live in `src/app/dark.css`, imported **after** `palettes.css`
-(`:root[data-mode="dark"]` and `:root[data-palette=…]` have equal specificity; source order
-wins). It overrides:
-
-| Token | Dark value | Notes |
+| Id | Label | Notes |
 |---|---|---|
-| `--color-cream` / `--color-surface` / `--color-neutral-100` | `#111214` | canvas (palette canvas tints do not apply in dark) |
-| `--color-surface-raised` | `#1A1B1E` | cards, inputs, menus |
-| `--color-muted-bg` / `--color-neutral-50` | `#222327` | hover, alt rows, table headers |
-| `--color-warm-border` / `--color-neutral-200` | `#33353A` | borders, dividers |
-| `--color-ink` | `#ECEAE6` | text |
-| `--color-neutral-500` / `-600` / `-700` | `#B4BAC3` / `#C9CDD3` / `#D5D9DE` | caption / body / strong text |
-| `--color-primary-accessible` | `var(--color-primary-on-dark)` | accent text, per palette |
-| `--color-primary-50` / `-100` | `color-mix` 14% / 24% of the accent into the card | decorative tints only |
-| `--status-*-bg` / `-fg` / `-border` | deep tints / light tints / mid tints | same hues |
-| `--shadow-card` / `-raised` / `-overlay` | darker, tighter shadows | borders carry separation |
+| `charcoal` | Goldbell charcoal | Default. Same as today: values pinned in `pinned.ts`, light and dark |
+| `materialist` | Materialist brass | Warm stone chrome, brass accent, Fraunces titles |
+| `vault` | Vault green | Dark green chrome, sage ivory paper |
+| `pink` | Blush pink | Blush chrome, pill shapes, 14px cards |
+| `flint` | Flint ink | Stone desk chrome with divider, 3/4px corners, 40px rows |
+| `mineral` | Mineral teal | Paper chrome, petrol-teal accent |
+| `plum` | Dusk plum | Aubergine chrome, alabaster paper |
 
-Band, table-header, command-button and legacy `gb-*` text/surface aliases follow the same
-values. **Unchanged in dark:** `--color-charcoal` and the `--color-sidebar*` tokens (the
-sidebar at `#1C1C1E` sits a hair above the `#111214` canvas, so it stays distinct),
-`--color-neutral-300/400` (they double as text on charcoal and are already legible),
-`--color-on-primary`, `--color-primary-on-dark` and the accent fill ramp (per palette).
-Charts use `CHART.*` tokens from `chart-tokens.ts`; `CHART.charcoal` resolves to ink.
-Categorical series colours (`CAT_PALETTE`) are not re-tuned for dark.
+The six non-default looks are generated from `THEME_RECIPES` (accent, neutral hue, chrome,
+radius, elevation, display font, chart hues, row height) by `resolveTheme()` in
+`resolve.ts`. A stored value that fails `themeSchema` reads as the default
+(`parseTheme` / `parseStoredTheme` in `theme.ts`). A saved legacy palette
+(`{ palette, mode }`) is mapped on read through `PALETTE_TO_THEME` and rewritten only when
+the user next picks; the API rejects the old shape on write. `THEMES` entries may carry
+`desktopOnly` (falls back to charcoal on touch-first devices without overwriting the saved
+choice) and `special` (shown under a "Special" label); no current look sets either.
+
+Label text on an accent fill uses `--color-on-primary` (charcoal on gold, resolved per
+look). The Button `warning` variant is pinned to the static `--color-gb-gold` and never
+follows the look. Status hues keep their meaning in every look.
+
+### Attributes and scope
+
+The look is stamped on `<html>` so body-level portals inherit it:
+
+| Attribute | Value |
+|---|---|
+| `data-theme` | the look id; **absent for charcoal** |
+| `data-mode` | `"dark"` in dark; absent in light (`system` is resolved before stamping) |
+| `data-chrome` | `"light"` or `"dark"`, always set inside the dashboard (`themeChrome()`). Dark for charcoal, Vault, Plum and every look in dark mode |
+
+`applyLook` / `clearLook` (`src/lib/theme/dom.ts`) are the only writers. Reading or
+selecting `data-theme` / `data-palette` is limited to `src/lib/theme`, `src/app/theme` and
+`src/components/providers` (gate). The dashboard layout removes all three attributes on
+unmount, so login, change-password and the field and public routes (`/m`, `/q`, `/r`, `/j`,
+`/v`) never carry a look; their legacy control rules sit under
+`body:not(:has(.dashboard-theme))` in `globals.css`. The guide (`/guide`) applies **mode
+only** (`ThemeProvider modeOnly`, `useCachedTheme({ modeOnly: true })`): no `data-theme`, no
+`data-chrome`, so it is always charcoal. `error.tsx` and `global-error.tsx` call `clearLook`.
+Use the `dashboard:` variant (`@custom-variant dashboard`, `body:has(.dashboard-theme) &`)
+for portal styles that must stay off non-dashboard routes.
+
+### Token flow
+
+```
+recipes.ts / pinned.ts → build.ts → themes.generated.css (--ds-*) → globals.css @theme (--color-*, --status-*, …) → Tailwind utilities
+```
+
+- `DS_TOKENS` (`tokens.ts`) is the full tier and its declaration order. Every look defines
+  every token.
+- `CHARCOAL_LIGHT` / `CHARCOAL_DARK` (`pinned.ts`) pin today's values; charcoal light is
+  emitted on `:root`, each other look on `html[data-theme='<id>']`, and every dark block on
+  `…[data-mode='dark']` inside one `@media screen`.
+- `npm run theme:generate` (`scripts/generate-theme-css.ts`) writes
+  `src/app/theme/themes.generated.css` and `src/lib/theme/previews.generated.ts`. Never
+  hand-edit either; the token-tier gate fails when they differ from the generator.
+- Components use the FleetOps names (`--color-primary`, `--color-ink`, `--status-*`,
+  `--chart-cat-*`, …), which `@theme` maps one-to-one to `var(--ds-*)`. Only theme code and
+  CSS that has no FleetOps alias reads `--ds-*` directly. A `--ds-*` name that is not
+  generated fails the gate.
+- `src/app/theme/aliases.css` holds what is not a token: dark `color-scheme`, charcoal dark
+  `color-mix` aliases, `.light-surface`, the swap freeze and the view transition.
+  `build.ts` also emits `.light-surface`, which re-pins text, surface and border tokens to
+  `CHARCOAL_LIGHT` for fixed-white panels (signatures, damage diagram) in every look.
+
+### Adding a token
+
+1. Add the `--ds-*` name to `DS_TOKENS` in `tokens.ts`.
+2. Give it a value in `resolveTheme()` (`resolve.ts`) for the generated looks.
+3. Add it to both pinned sets in `pinned.ts`. The charcoal value equals the literal it
+   replaces, so the default look does not move (dark inherits light unless overridden).
+4. Alias it in `globals.css` `@theme` as `var(--ds-…)`.
+5. Run `npm run theme:generate`.
+6. If it is text on a surface, add the pair to `pairs.ts` so the contrast matrix checks it.
+
+### Chrome and header
+
+The sidebar reads `--ds-chrome-*` (background, hover, border, text tiers, active fill and
+text, mark, `--ds-chrome-focus`); the top bar reads `--ds-header-*`. Charcoal keeps a dark
+sidebar beside a white header; every generated look uses its chrome for both. Utilities:
+`bg-chrome`, `text-chrome-fg` / `-muted` / `-faint`, `bg-header`, `text-header-fg` /
+`-muted`, `border-chrome-border`, `border-header-border`.
+
+- `bg-chrome`, `text-chrome*` and `bg-header` are reserved for `src/components/layout/`
+  (gate). Page content never paints itself as chrome.
+- Layout code does not use `charcoal` or `sidebar-` names; the `--color-sidebar*` aliases
+  remain only for older references.
+- Accent text on chrome uses `--color-chrome-mark`. `--color-primary-on-dark` is for fixed
+  charcoal surfaces (icon tiles, TV mode); never use `--color-primary` as text.
+- `--color-charcoal` (and `-light` / `-dark`) stays a fixed literal for surfaces that are
+  dark in every look: TV mode, logo and icon tiles, avatars, dark bands.
+
+### Signatures, display font and row height
+
+`src/app/theme/signatures.css` holds per-look rules beyond tokens. Every selector starts
+with `html[data-theme='<id>']` and colours are tokens or `color-mix()` of tokens only.
+
+| Look | Signature |
+|---|---|
+| Materialist | brass-tinted hairline under `.dashboard-header` and under table headers |
+| Vault | chrome-mark waterline under `.dashboard-header` |
+| Pink | `[data-pill]` controls fully rounded (joined segments keep straight inner seams); table headers on `--ds-accent-wash` |
+| Flint | none, intentionally: FleetOps has no sidebar brand glow to remove |
+
+Display text follows `--ds-font-display` through `--font-display` on `.page-title`,
+`.crm-page-title` and `.signature-value` inside `.dashboard-theme`. Only Materialist sets
+Fraunces (`src/app/theme/fonts.css`, local woff2, no preload, fetched only when used);
+every other look uses `var(--font-sans)`. IDs and plates keep tabular sans.
+
+`--ds-row-height` is 44px (Flint 40px). It applies as `min-height` and `height` to default
+kit cells (`table.text-sm:not(.cc-table) .kit-table-cell`) only under `html[data-theme]`.
+Charcoal keeps intrinsic rows (its pinned value records the measured 34.5625px); Command
+Center and tables with their own density are left alone. Radii come from each recipe
+(`--ds-radius-control` / `--ds-radius-card`; charcoal 6 / 8).
+
+### Theme picker and saving
+
+`ThemePicker.tsx` (top bar) opens a non-modal dialog "Appearance and theme": Appearance
+(Light / Dark / System, accessible name "Match system"), then Theme tiles (`LookTiles`,
+four columns) with `MiniPage` previews from `THEME_PREVIEWS` in the resolved mode. Look
+radios share one name (one Tab stop). The selected tile uses `--ds-text-primary`, never the
+accent; keyboard focus is a dashed `--ds-focus` outline; forced colours use `Highlight` /
+`CanvasText`. It opens with focus on the checked mode, `ArrowDown` on the trigger opens it,
+and it closes on Esc (focus back to the trigger), the trigger, Tab out or a pointer-down
+outside.
+
+| Action | Result |
+|---|---|
+| Pointer pick | Paints (160ms cross-fade of `main` for a same-mode look change, none under reduced motion) and saves at once; panel stays open |
+| Arrow keys / Space | Paints without animation; saves once when the picker closes |
+| Close with no net change | No request |
+| Save fails | Reverts to the last server-confirmed choice; one toast "Couldn't save theme. Try again." |
+| Another tab saves | `storage` event on `fleetops:theme` adopts the choice without saving or remounting (ignored while this tab has a save pending) |
+| Light ↔ dark | `data-theme-swapping` freezes transitions for two frames |
+
+Saves go through `PUT /api/user-preferences` (`{ key: 'ui:theme', value }`, serialised,
+`keepalive`; a pending choice is sent on `pagehide`). The route validates `ui:theme`
+case-insensitively against `themeSchema` and returns 400 "Invalid theme" otherwise.
+Server is the source of truth; `localStorage` is a first-paint cache.
+
+- **Cache.** `fleetops:theme` holds the choice plus the owner's `userId`. Before sign-in any
+  valid entry may paint; afterwards only the owner's entry is a baseline. The old
+  `fleetops:theme-mode` hint is read when the new key is absent and removed on first write.
+- **Pre-paint.** `src/app/(dashboard)/layout.tsx` (server component) emits
+  `THEME_BOOT_SOURCE` (`boot.ts`) as a nonce'd inline script before
+  `DashboardClientLayout`. It validates the cache strictly, resolves `system`, applies the
+  desktop-only rule and stamps the three attributes; junk or blocked storage falls back to
+  charcoal light. `useCachedTheme` bridges client navigation until `ThemeProvider` mounts.
+- **Auth.** `GET /api/auth/me` returns `theme`, read with a 1.5s timeout. It is `null` when
+  the read fails: the provider then keeps the owner's cache (or the default) and writes no
+  cache until a save succeeds.
+
+### Dark mode and print
+
+Dark tokens are generated with each look; charcoal dark is pinned to today's values
+(`#111214` canvas, `#1A1B1E` cards, `#222327` muted, `#33353A` borders, `#ECEAE6` ink).
+`src/app/dark.css` holds only non-token dashboard adjustments (skeleton, glass, zebra,
+Recharts, Leaflet, ring offset) and is imported after the generated tokens and
+`aliases.css`.
+
+Printing is always light. `ThemeProvider` repaints the user's look in light on
+`beforeprint` and restores it on `afterprint`. Every `[data-mode='dark']` rule in app and
+component CSS sits inside `@media screen`, and dark Tailwind variants in TSX are
+screen-only (gate).
 
 ### Dark-mode companions (inverse, overlay, caution, solids)
+
+Charcoal values; generated looks resolve their own.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -143,23 +266,40 @@ Categorical series colours (`CAT_PALETTE`) are not re-tuned for dark.
 | `--color-surface-overlay` / `--color-overlay-ring` | `#FFFFFF` / 4% black | `#26282C` / `#3A3D44` | menus, popovers, dialogs |
 | `--status-caution-{bg,fg,border}` | orange-100 / 800 / 200 | `#3A1E0C` / `#FDBA74` / `#7A3A14` | orange severity between warning and danger |
 | `--status-{success,info}-solid` | `#047857` / `#1D4ED8` | unchanged | fills that carry white text |
-| `--chart-cat-1…6` | CAT_PALETTE hex | slots 2/4/6 → blue/violet/pink-400 | categorical chart series |
+| `--chart-cat-1…6` | `--ds-chart-1…6` | slots 2/4/6 → blue/violet/pink-400 | categorical chart series |
 
-Keep `bg-charcoal` only for the sidebar, TV mode, avatars, logo/icon tiles, dark bands and
-table header rows. Fixed-white panels with text inside add `.light-surface`. `dark.css` is
+Keep `bg-charcoal` only for TV mode, avatars, logo/icon tiles, dark bands and table header
+rows. Fixed-white panels with text inside add `.light-surface`. `dark.css` is
 screen-only and unlayered; put rules that utilities should beat in `@layer components`.
+
+### Colour literals
+
+Hex and functional colour literals (`rgb()`, `hsl()`, `oklch()`, `oklab()`, `lab()`,
+`lch()`, `hwb()`, `color()`, including SVG `fill` / `stroke`) are allowed only in the token
+files: `themes.generated.css`, `pinned.ts`, `recipes.ts`, `resolve.ts`, `color.ts` and
+`previews.generated.ts`. Named colours and `color-mix()` of tokens are fine. A literal that
+should follow the look becomes a token (see "Adding a token"); a fixed identity keeps its
+literal with a marker:
+
+```css
+--color-charcoal: #1C1C1E; /* polish-allow:colour-literal pinned charcoal for tiles */
+```
+
+Markers (`tests/design/scan.ts`) take the form `// polish-allow:<rule> <reason>` or
+`/* polish-allow:<rule> <reason> */` on the line or the line above. The reason needs at
+least three words, or the marker does not count.
 
 ### Guard tests
 
-- `tests/design/color-contrast.test.ts` parses `dark.css`: ink and neutral-500/600/700 on
-  dark canvas, card and muted surfaces ≥ 7:1; every palette's `--color-primary-on-dark` on
-  dark card and canvas ≥ 7:1 (muted ≥ 4.5:1); every `--status-*-fg` on its dark `-bg` and on
-  dark cards ≥ 4.5:1. `color-mix` values are not parsed, so they may only drive decorative
-  fills.
-- `tests/design/dark-mode-guards.test.ts` scans `src/app/(dashboard)` and `src/components`
-  (excluding `mobile/` and `runner/`). It rejects `text-charcoal`, `text-neutral-800/900`,
-  state-variant `border/ring/outline-charcoal`, opaque `bg-white`, light `bg-white/50+`,
-  raw status pastels, raw status text and borders, and arbitrary hex classes.
+| Gate | Blocks |
+|---|---|
+| `src/lib/theme/contrast-matrix.test.ts` | Any look × mode missing a token, or any `pairs.ts` pair below its minimum (exact and hex-rounded): 7:1 body, caption, accent and link text on page, card, muted, hover and overlay, and chrome and header text; 4.5:1 labels, chrome and header secondary text, status text, on-accent and on-solid labels; 3:1 focus rings and chart series. Mixed backgrounds (selected-day hover, billing action hover, danger and warning press) must keep text at 4.5:1 **and** differ from their rest state (≥1.15:1, billing 1.2:1). Disabled text must be quieter than captions. No exemptions |
+| `tests/design/token-tier.test.ts` | Stale generated CSS or previews; charcoal pins drifting from today's values; a themeable `@theme` default that is not `var(--ds-*)` outside the fixed allowlist; a referenced `--ds-*` that is not generated; an unguarded dark rule (print safety); wrong import order |
+| `tests/design/color-contrast.test.ts` | Charcoal text pairs below 7:1, light and dark; accent text not routed through `--color-on-primary`, `--color-primary-accessible` or `--color-chrome-mark`; `dark.css` rules outside `@media screen`; a broken `.light-surface` re-pin |
+| `tests/design/dark-mode-guards.test.ts` | `text-charcoal`, `text-neutral-800/900`, opaque `bg-white`, raw status pastels and text, arbitrary hex classes; chrome and header utilities outside `src/components/layout`; `data-theme` / `data-palette` selectors or reads outside the theme owners |
+| `tests/design/polish-guards.test.ts` | `charcoal` / `sidebar-` names in layout, shell rules not reading chrome and header tokens; picker radios hidden or a selection ring on the accent; unscoped or literal signature rules; Fraunces from anywhere but the local file; a missing row floor; colour literals outside the token files |
+
+Run `npx vitest run tests/design src/lib/theme` after any theme change.
 
 ## 3. Typography
 
