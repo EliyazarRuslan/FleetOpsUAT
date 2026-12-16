@@ -138,7 +138,7 @@ const LABELS: Record<string, string> = {
 
 /** Sentence case with acronyms kept: "PENDING_CCE" → "Pending CCE", "Short Term" → "Short term". */
 export function statusLabel(status: string): string {
-  const spaced = status.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
+  const spaced = status.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
   return statusLabelLegacy(spaced);
 }
 

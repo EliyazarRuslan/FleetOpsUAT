@@ -125,6 +125,12 @@ describe('sentinel dates', () => {
     expect(fmtDateTimeRange(value, null, 'unknown')).toBe('unknown');
   });
 
+  it('uses the historical Singapore calendar year at the sentinel boundary', () => {
+    // Midnight at +08:00 was still 31 Dec 1900 in Asia/Singapore.
+    expect(fmtDate('1901-01-01T00:00:00+08:00')).toBe('—');
+    expect(fmtDate('1901-01-01T00:00:00Z')).toBe('1 Jan 1901');
+  });
+
   it('checks year-month inputs and keeps the first valid year', () => {
     expect(fmtMonth('1900-12')).toBe('—');
     expect(fmtMonth('1899-01', 'unknown')).toBe('unknown');

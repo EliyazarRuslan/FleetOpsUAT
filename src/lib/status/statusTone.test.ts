@@ -47,6 +47,8 @@ describe('statusLabel', () => {
   });
 
   it.each([
+    ['B2B', 'B2b'],
+    ['4WD', '4wd'],
     ['EmailOutbound', 'Email outbound'],
     ['IN_PROGRESS', 'In progress'],
     ['pendingQC', 'Pending QC'],
