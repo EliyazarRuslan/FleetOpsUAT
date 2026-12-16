@@ -170,6 +170,7 @@ function Button({
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
+      data-pill
       data-variant={canonical}
       data-size={size}
       style={style}

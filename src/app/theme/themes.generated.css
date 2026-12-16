@@ -141,7 +141,7 @@
   --ds-radius-control: 0.375rem;
   --ds-radius-card: 0.5rem;
   --ds-font-display: var(--font-sans);
-  --ds-row-height: 34px;
+  --ds-row-height: 34.5625px;
 }
 
 html[data-theme='materialist'] {
@@ -499,7 +499,7 @@ html[data-theme='plum'] {
     --ds-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35); --ds-shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.4); --ds-shadow-overlay: 0 20px 50px rgba(0, 0, 0, 0.6);
     --ds-shadow-chrome: none; --ds-shadow-rgb: 0, 0, 0; --ds-scrim: rgba(0, 0, 0, 0.62);
     --ds-radius-control: 0.375rem; --ds-radius-card: 0.5rem; --ds-font-display: var(--font-sans);
-    --ds-row-height: 34px;
+    --ds-row-height: 34.5625px;
   }
 
   html[data-theme='materialist'][data-mode='dark'] {

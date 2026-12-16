@@ -31,6 +31,7 @@ export default function TabButton({ item, active, onSelect, onKeyDown, measuring
       role={measuring ? undefined : 'tab'}
       aria-selected={measuring ? undefined : active}
       tabIndex={measuring ? -1 : active ? 0 : -1}
+      data-pill
       data-tab-id={measuring ? undefined : item.id}
       onClick={onSelect}
       onKeyDown={onKeyDown}

@@ -43,7 +43,7 @@ export default function Tabs<T extends string>({ items, value, onChange, ariaLab
 
   return (
     <div ref={trackRef} className={cn('relative min-w-0', className)}>
-      <div className={cn('inline-flex max-w-full items-center gap-1', TAB_TRACK)}>
+      <div data-pill className={cn('inline-flex max-w-full items-center gap-1', TAB_TRACK)}>
         <div role="tablist" aria-label={ariaLabel} className="flex min-w-0 items-center gap-1">
           {visible.map((item) => (
             <TabButton key={item.id} item={item} active={item.id === value} onSelect={() => onChange(item.id)} onKeyDown={onKeyDown} />

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme/fonts.css";
 @import "./theme/themes.generated.css";
 @import "./theme/aliases.css";
 @import "./dark.css";
@@ -12,6 +13,7 @@
 @import "./flat/replacements.css";
 @import "./flat/utilization.css";
 @import "./flat/inspections.css";
+@import "./theme/signatures.css";
 
 @theme {
   /* =====================================================================
@@ -296,9 +298,8 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
      The mobile app (/m) keeps its own dense scale. */
   --text-3xs: 0.75rem;
   --text-2xs: 0.75rem;
-  /* One family. Serif display and monospace both resolve to the body sans;
-     IDs, plates and refs align through tabular numerals instead. */
-  --font-display: var(--font-sans);
+  /* Only display text follows the look. IDs and plates keep tabular sans. */
+  --font-display: var(--ds-font-display);
   --font-mono: var(--font-sans);
   --gbcr-table-header-bg: var(--table-band-bg);
   --gbcr-table-header-text: var(--color-ink);
@@ -345,10 +346,17 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 }
 
 .dashboard-theme :is(h1, h2, h3, .operational-type) { font-family: var(--font-sans); }
+.dashboard-theme :is(.page-title, .crm-page-title, .signature-value) { font-family: var(--font-display); }
 .dashboard-theme .card:hover { border-color: var(--color-warm-border); box-shadow: var(--shadow-raised); }
 .dashboard-theme .dashboard-control { border-radius: var(--radius-md); }
 .dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .dashboard-theme table { font-variant-numeric: tabular-nums; }
+/* Native table cells use height as a floor even when min-height is ignored.
+   Keep charcoal intrinsic and leave compact tables and custom cells alone. */
+html[data-theme] .dashboard-theme table.text-sm > tbody > tr > .kit-table-cell {
+  min-height: var(--ds-row-height);
+  height: var(--ds-row-height);
+}
 .dashboard-theme tfoot :is(td, th) { white-space: nowrap; }
 .dashboard-theme .dashboard-pager { flex-wrap: wrap; gap: 0.5rem; }
 /* Keep Leaflet's bottom-right corner (tile attribution) clear of the assistant
@@ -474,7 +482,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-theme .signature-stats > .signature-stat:first-child::before { content: ''; position: absolute; top: 0.75rem; left: 1.25rem; width: 1.5rem; height: 0.125rem; background: var(--color-primary); }
 .dashboard-theme .signature-stat :is(.signature-label, .signature-detail) { color: var(--color-neutral-500); }
 .dashboard-theme .signature-stat .signature-label { font-size: var(--text-xs); font-weight: 500; text-transform: none; letter-spacing: normal; }
-.dashboard-theme .signature-stat .signature-value { color: var(--color-ink); font-family: var(--font-sans); font-size: var(--text-summary-value, var(--text-2xl)); font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-theme .signature-stat .signature-value { color: var(--color-ink); font-size: var(--text-summary-value, var(--text-2xl)); font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dashboard-theme .signature-stats > .signature-stat:first-child .signature-value { font-size: var(--text-summary-lead); }
 .dashboard-theme .signature-stat .signature-icon { display: none; }
 .dashboard-theme .signature-stat[data-tone="critical"] .signature-value { color: var(--status-danger-fg); }

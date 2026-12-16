@@ -4,6 +4,7 @@ import postcss from 'postcss';
 import { compile } from 'tailwindcss';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { TD } from '../../src/components/ui/table/tableClasses';
 import { allowed, cssRules, fadedDisabledRules, scanScope, scopeLines } from './scan';
 
 // Pay the filesystem cost once, outside the individual guard timeouts.
@@ -412,5 +413,70 @@ describe('theme picker', () => {
     });
     expect(forced.join(' ')).toMatch(/:checked[^{]*\{[^}]*Highlight/);
     expect(forced.join(' ')).toMatch(/:focus-visible[^{]*\{[^}]*CanvasText/);
+  });
+});
+
+describe('dashboard look signatures', () => {
+  const globals = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
+
+  it('scopes every signature selector to a named look', () => {
+    expect(globals.toString()).toContain('@import "./theme/signatures.css"');
+    const css = postcss.parse(readFileSync('src/app/theme/signatures.css', 'utf8'));
+    const looks = new Set<string>();
+    css.walkRules(rule => {
+      for (const selector of rule.selectors) {
+        const match = /^html\[data-theme='([\w-]+)'\]/.exec(selector);
+        expect(match, selector).toBeTruthy();
+        if (match) looks.add(match[1]);
+      }
+    });
+    expect(looks).toEqual(new Set(['materialist', 'vault', 'flint', 'pink']));
+  });
+
+  it('uses only tokens or mixes of tokens for signature colours', () => {
+    const css = postcss.parse(readFileSync('src/app/theme/signatures.css', 'utf8'));
+    css.walkDecls(decl => {
+      const value = decl.value
+        .replace(/var\(--ds-[\w-]+\)/g, 'TOKEN')
+        .replace(/color-mix\(in srgb, TOKEN \d+%, TOKEN\)/g, 'TOKEN');
+      expect(value, decl.toString()).toMatch(/^(?:none|0|\d+px|(?:1px solid )?TOKEN)$/);
+    });
+  });
+
+  it('loads Fraunces from the local font file only through CSS', () => {
+    expect(globals.toString()).toContain('@import "./theme/fonts.css"');
+    const fonts = readFileSync('src/app/theme/fonts.css', 'utf8');
+    expect(fonts).not.toMatch(/http/i);
+    expect(fonts).toMatch(/@font-face\s*\{[^}]*font-family: 'Fraunces';[^}]*src: url\('\.\.\/fonts\/Fraunces-latin\.woff2'\) format\('woff2'\);/);
+    expect(fonts).toContain('font-weight: 100 900');
+    expect(fonts).toContain('font-display: swap');
+    expect(fonts).toContain("--font-fraunces: 'Fraunces'");
+    expect(readFileSync('src/app/layout.tsx', 'utf8')).not.toMatch(/fraunces/i);
+  });
+
+  it('uses the look display family for dashboard titles and signature values', () => {
+    const families: string[] = [];
+    globals.walkRules('.dashboard-theme', rule => {
+      rule.walkDecls('--font-display', decl => { families.push(decl.value); });
+    });
+    expect(families).toEqual(['var(--ds-font-display)']);
+    const titles = '.dashboard-theme :is(.page-title, .crm-page-title, .signature-value)';
+    globals.walkRules(titles, rule => {
+      rule.walkDecls('font-family', decl => { families.push(decl.value); });
+    });
+    expect(families).toEqual(['var(--ds-font-display)', 'var(--font-display)']);
+    globals.walkRules(/\.signature-value\b/, rule => {
+      rule.walkDecls('font-family', decl => { expect(decl.value).toBe('var(--font-display)'); });
+    });
+  });
+
+  it('applies the row floor only to default kit cells on selected looks', () => {
+    expect(TD.split(' ')).toContain('kit-table-cell');
+    const selector = 'html[data-theme] .dashboard-theme table.text-sm > tbody > tr > .kit-table-cell';
+    const heights: string[] = [];
+    globals.walkRules(selector, rule => {
+      rule.walkDecls(/^(min-)?height$/, decl => { heights.push(decl.toString()); });
+    });
+    expect(heights).toEqual(['min-height: var(--ds-row-height)', 'height: var(--ds-row-height)']);
   });
 });

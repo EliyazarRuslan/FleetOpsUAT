@@ -21,6 +21,7 @@ export default function SegmentedControl<T extends string>({
   return (
     <div
       className="flex w-fit gap-1 rounded-lg bg-neutral-100 p-1"
+      data-pill
       role="group"
       aria-label={ariaLabel}
       title={disabled ? disabledTitle : undefined}
@@ -30,6 +31,7 @@ export default function SegmentedControl<T extends string>({
         return (
           <button
             key={option.key}
+            data-pill
             type="button"
             disabled={disabled}
             aria-pressed={active}

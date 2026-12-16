@@ -1,0 +1,37 @@
+html[data-theme='materialist'] .dashboard-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--ds-accent) 35%, var(--ds-header-border));
+}
+
+/* List and subgrid header bands set important borders and backgrounds. */
+html[data-theme='materialist'] .dashboard-theme thead th {
+  border-bottom: 1px solid color-mix(in srgb, var(--ds-accent) 30%, var(--ds-border)) !important;
+}
+
+html[data-theme='vault'] .dashboard-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--ds-chrome-mark) 45%, var(--ds-chrome-bg));
+}
+
+/* Only suppress decoration on the brand strip, never the mark itself. */
+html[data-theme='flint']:not([data-mode='dark']) .dashboard-shell div.shell-divider::after {
+  display: none;
+}
+
+html[data-theme='pink'] [data-pill],
+html[data-theme='pink'] .dashboard-theme [data-pill] {
+  border-radius: 999px;
+}
+
+/* Joined segments share straight seams. Separate pills keep all four corners. */
+html[data-theme='pink'] [data-pill='joined'] > [data-pill]:not(:first-child) {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+html[data-theme='pink'] [data-pill='joined'] > [data-pill]:not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+html[data-theme='pink'] .dashboard-theme thead th {
+  background: var(--ds-accent-wash) !important;
+}

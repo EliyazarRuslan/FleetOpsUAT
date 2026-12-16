@@ -52,7 +52,7 @@ function DateNav({ date, setDate }: { date: string; setDate: (d: string) => void
           <Chevron d="m9 18 6-6-6-6" />
         </button>
       </div>
-      <button type="button" className="dashboard-touch cc-btn" onClick={() => setDate(todayIso)} disabled={date === todayIso}>
+      <button type="button" data-pill className="dashboard-touch cc-btn" onClick={() => setDate(todayIso)} disabled={date === todayIso}>
         Today
       </button>
     </div>
@@ -81,7 +81,7 @@ function PicFilter({ pics, picFilter, setPicFilter }: Pick<PlannerHeaderProps, '
 function ViewSwitch({ view, setView }: { view: PlannerView; setView: (v: PlannerView) => void }) {
   const onKeyDown = tablistKeyDown(VIEW_TABS.map((t) => t.id), view, setView);
   return (
-    <div role="tablist" aria-label="Planner view" className="cc-group">
+    <div role="tablist" data-pill="joined" aria-label="Planner view" className="cc-group">
       {VIEW_TABS.map((tab) => (
         <button
           key={tab.id}
@@ -89,6 +89,7 @@ function ViewSwitch({ view, setView }: { view: PlannerView; setView: (v: Planner
           role="tab"
           aria-selected={tab.id === view}
           tabIndex={tab.id === view ? 0 : -1}
+          data-pill
           data-tab-id={tab.id}
           onClick={() => setView(tab.id)}
           onKeyDown={onKeyDown}
@@ -122,7 +123,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
           {/* Recovery/Breakdown creation lives on the Recoveries page; replicated
               jobs still land on this board's Breakdown panel. */}
           {canCreate && (
-            <button type="button" className="dashboard-touch cc-btn cc-btn-primary" onClick={onAddJob}>
+            <button type="button" data-pill className="dashboard-touch cc-btn cc-btn-primary" onClick={onAddJob}>
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" d="M12 5v14M5 12h14" />
               </svg>

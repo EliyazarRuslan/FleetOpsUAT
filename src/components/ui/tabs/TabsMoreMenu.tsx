@@ -54,6 +54,7 @@ export default function TabsMoreMenu({ items, value, onChange }: TabsMoreMenuPro
     <div ref={rootRef} className="relative shrink-0">
       <button
         ref={triggerRef}
+        data-pill
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}

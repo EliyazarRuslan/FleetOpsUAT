@@ -230,8 +230,8 @@ function pin(values: typeof light, mode: ResolvedMode): Record<DsToken, string> 
     '--ds-shadow-rgb': isLight ? '28, 28, 30' : '0, 0, 0',
     '--ds-scrim': isLight ? 'rgba(28, 28, 30, 0.45)' : 'rgba(0, 0, 0, 0.62)',
     '--ds-font-display': 'var(--font-sans)',
-    // One 18px line plus the table kit's py-2 on each side.
-    '--ds-row-height': '34px',
+    // Measured single-line text-sm kit cell with py-2, excluding dividers.
+    '--ds-row-height': '34.5625px',
   };
 }
 
