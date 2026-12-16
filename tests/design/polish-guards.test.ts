@@ -76,7 +76,7 @@ it('wraps native read-only and disabled dashboard text fields in FieldShell', ()
 
 describe('focus ring (dashboard)', () => {
   it('no accent ring and no white ring offset', () => {
-    expect(scanScope('dashboard', /focus(?:-visible)?:ring-(?:\[var\(--color-primary\)|offset-white)|focus-visible:ring-\[color-mix[^\]]*--color-primary/, 'focus-ring')).toEqual([]);
+    expect(scanScope('dashboard', /focus(?:-visible)?:ring-(?:\[var\(--color-primary(?:-dark)?\)|offset-white|primary\b|\[color-mix[^\]]*--color-primary)/, 'focus-ring')).toEqual([]);
   });
 });
 describe('CSS never fades a disabled control', () => {
