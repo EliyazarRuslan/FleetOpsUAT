@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import postcss from 'postcss';
+import { compile } from 'tailwindcss';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fadedDisabledRules, scanScope, scopeLines } from './scan';
@@ -82,6 +84,45 @@ describe('focus ring (dashboard)', () => {
 describe('CSS never fades a disabled control', () => {
   it('no :disabled rule with opacity below 1', () => {
     expect(fadedDisabledRules('dashboard')).toEqual([]);
+  });
+});
+
+describe('global CSS hygiene', () => {
+  const css = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
+
+  it('reduced motion stops animations and transitions everywhere', () => {
+    const resets = css.nodes.flatMap(node =>
+      node.type === 'atrule' && node.name === 'media' && node.params === '(prefers-reduced-motion: reduce)' && node.nodes
+        ? node.nodes.filter(rule => rule.type === 'rule' && rule.selector === '*, *::before, *::after')
+        : []);
+    expect(resets).toHaveLength(1);
+    const block = resets[0].toString();
+    expect(block).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
+    expect(block).toMatch(/animation-iteration-count:\s*1\s*!important/);
+    expect(block).toMatch(/transition-duration:\s*0s\s*!important/);
+    expect(block).toMatch(/scroll-behavior:\s*auto\s*!important/);
+    expect(block).not.toMatch(/\.dashboard-theme/);
+  });
+
+  it('taps are not delayed', () => {
+    const controls = css.nodes.find(node => node.type === 'rule' &&
+      node.selector === ':where(a, button, input, select, textarea, [role="button"])');
+    expect(controls?.toString()).toMatch(/touch-action:\s*manipulation;/);
+  });
+
+  it('hover motion only where hover exists', async () => {
+    // Tailwind gates both hover and group-hover unless a stylesheet redefines the variant.
+    for (const [file, lines] of scopeLines('dashboard')) {
+      if (file.endsWith('.css')) expect(lines.join('\n'), file).not.toMatch(/@custom-variant\s+hover\b/);
+    }
+    const compiler = await compile('@tailwind utilities;');
+    const utilities = postcss.parse(compiler.build(['hover:scale-110', 'group-hover:translate-x-[2px]']));
+    const guarded: string[] = [];
+    utilities.walkDecls(/^(scale|translate)$/, decl => {
+      expect(decl.parent).toMatchObject({ type: 'atrule', name: 'media', params: '(hover: hover)' });
+      guarded.push(decl.prop);
+    });
+    expect(guarded.sort()).toEqual(['scale', 'translate']);
   });
 });
 

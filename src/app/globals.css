@@ -523,8 +523,19 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 @media (max-width: 399px) {
   .planner-summary.card { --text-planner-metric: 2rem; }
 }
+
+/* Apply to dashboard, field and public routes alike. */
+:where(a, button, input, select, textarea, [role="button"]) {
+  touch-action: manipulation;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-theme *, .dashboard-theme *::before, .dashboard-theme *::after { transition-duration: 0s; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* =======================================================================
@@ -938,12 +949,9 @@ body {
 .glow-slot { animation: glow-slot 2s ease-in-out 3; position: relative; z-index: 1; }
 .glow-waitlist { animation: glow-waitlist 2s ease-in-out 3; position: relative; z-index: 1; }
 .glow-breakdown { animation: glow-breakdown 2s ease-in-out 3; position: relative; z-index: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .glow-slot, .glow-waitlist, .glow-breakdown { animation: none; }
-}
 
 .animate-fade-in { animation: fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
-/* Voucher editor: blocks rise in with a stagger (animation-delay set inline). */
+/* Cancel the voucher stagger under reduced motion so delayed blocks are visible immediately. */
 @keyframes voucher-rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1271,11 +1279,6 @@ body:not(:has(.dashboard-theme)) {
 [data-kiosk] .dash-sticky-head { background: var(--color-charcoal); }
 [data-kiosk] .dash-rank-1 { background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
 [data-kiosk] :is(.bg-white, .bg-surface-raised) { background: transparent; }
-/* Wallboard: honour reduced motion — no pulsing dot, no sliding progress bar. */
-@media (prefers-reduced-motion: reduce) {
-  [data-kiosk] .animate-pulse { animation: none; }
-  [data-kiosk] [role="progressbar"] > div { transition: none; }
-}
 
 /* Externalised for nonce-based CSP style elements. */
 @keyframes pin-shake {
@@ -1298,11 +1301,6 @@ body:not(:has(.dashboard-theme)) {
 }
 .pin-shake {
   animation: pin-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-@media (prefers-reduced-motion: reduce) {
-  .pin-shake {
-    animation: none;
-  }
 }
 
 @keyframes folder-zoom {
@@ -1450,9 +1448,6 @@ body:not(:has(.dashboard-theme)) {
   0% { box-shadow: 0 0 0 0 var(--color-primary); }
   70% { box-shadow: 0 0 0 10px transparent; }
   100% { box-shadow: 0 0 0 0 transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .notif-badge, .alerts-card-icon-on, .bell-ring, .phone-hint-target { animation: none; }
 }
 
 /* Fields inside a v2 phone form: 13px sentence-case labels, 48px controls

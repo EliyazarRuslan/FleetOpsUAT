@@ -70,12 +70,6 @@
   user-select: none !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fc-resize-handle::after {
-    transition: none;
-  }
-}
-
 .fc-cw-0 { width: var(--fc-cw-0); min-width: var(--fc-cw-0); max-width: var(--fc-cw-0); }
 .fc-cw-1 { width: var(--fc-cw-1); min-width: var(--fc-cw-1); max-width: var(--fc-cw-1); }
 .fc-cw-2 { width: var(--fc-cw-2); min-width: var(--fc-cw-2); max-width: var(--fc-cw-2); }

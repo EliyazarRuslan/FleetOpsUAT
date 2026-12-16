@@ -3,6 +3,7 @@
 // page, so a probe can pass under vitest and still throw in a real capture.
 // visual.test.ts executes this file and checks the JSON it prints.
 import { chromium } from 'playwright';
+import { measureRunningAnimations } from './browser';
 import { finishShift, measureControls, measureStickyHeader, startShift } from './checks';
 
 const PAGE = `<main style="overflow:auto;height:120px"><h1>Title</h1><button style="width:10px">x</button>
@@ -17,7 +18,8 @@ async function main() {
     const controls = await measureControls(page);
     const shift = await page.evaluate(finishShift);
     const stickyHeader = await measureStickyHeader(page);
-    process.stdout.write(JSON.stringify({ targets: controls.targets.length, clipped: controls.clipped.length, shift, stickyHeader }) + '\n');
+    const runningAnimations = await measureRunningAnimations(page);
+    process.stdout.write(JSON.stringify({ targets: controls.targets.length, clipped: controls.clipped.length, shift, stickyHeader, runningAnimations }) + '\n');
   } finally {
     await browser.close();
   }

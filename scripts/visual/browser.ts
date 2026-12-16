@@ -91,12 +91,25 @@ async function inspectJobForm(page: Page) {
   return { readOnly: await field.getAttribute('id'), disabled: await submit.innerText(), fieldBox, submitBox };
 }
 
+export function motionSettings() {
+  // Leave application animations untouched for the reduced-motion probe.
+  const reduced = process.env.VISUAL_REDUCED_MOTION === '1';
+  return {
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
+    settleCss: (reduced ? '' : FREEZE_CSS) + ' html{scrollbar-gutter:auto!important} *{scroll-behavior:auto!important}',
+  } as const;
+}
+
+export function measureRunningAnimations(page: Page) {
+  return page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
+}
+
 async function settle(page: Page, scene: Scene, theme: ThemePref) {
   await page.waitForLoadState('load');
   const colors = await painted(page, theme);
   // macOS switches between overlay and reserved gutters with the pointing device.
   // Only the non-scrolling document is normalized. Keep application scrollbars intact.
-  await page.addStyleTag({ content: FREEZE_CSS + ' html{scrollbar-gutter:auto!important} *{scroll-behavior:auto!important}' });
+  await page.addStyleTag({ content: motionSettings().settleCss });
   if (scene.prepare) await scene.prepare(page);
   await page.mouse.move(0, 0);
   // Traffic loads a stream of tile requests, so use its content as the ready signal.
@@ -203,9 +216,10 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
   const initial: ThemePref = drive
     ? { palette: PALETTE_IDS.find(id => id !== theme.palette)!, mode: theme.mode === 'dark' ? 'light' : 'dark' }
     : theme;
+  const { reducedMotion } = motionSettings();
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block',
-    timezoneId: 'Asia/Singapore', locale: 'en-SG', reducedMotion: 'reduce', colorScheme: 'light',
+    timezoneId: 'Asia/Singapore', locale: 'en-SG', reducedMotion, colorScheme: 'light',
   });
   try {
     await context.clock.setFixedTime(new Date(GUIDE_TIME));
@@ -224,6 +238,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
       assert(response?.ok(), 'HTTP ' + response?.status());
       const steps = drive ? await drivePicker(page, shot, initial, log, snap) : undefined;
       const state = await settle(page, scene, theme);
+      const runningAnimations = reducedMotion === 'reduce' ? await measureRunningAnimations(page) : undefined;
       await stablePng(page, file, snap);
       const controls = await measureControls(page);
       const checks = await audit(page);
@@ -231,7 +246,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
       assert.deepEqual(await painted(page, theme), state.colors);
       if (scene.id === 'command-center' && width >= 1440) assert(checks.columns >= 8, 'Wide table missing');
       const stickyHeader = await measureStickyHeader(page);
-      return { ...state, ...checks, ...controls, stickyHeader, steps, errors: log.errors, fallback: [...log.fallback].sort() };
+      return { ...state, ...checks, ...controls, runningAnimations, stickyHeader, steps, errors: log.errors, fallback: [...log.fallback].sort() };
     } catch (error) {
       await snap(file + '-failed').catch(() => undefined);
       fs.writeFileSync(path.join(dir, file + '-failed.log'), [String(error), ...log.errors, await page.locator('body').innerText({ timeout: 1000 }).catch(() => '')].join('\n'));

@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import sharp from 'sharp';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PALETTE_IDS } from '@/lib/theme/palettes';
+import { measureRunningAnimations, motionSettings } from './browser';
 import { classifyFindings, matrix, parseWidths } from './capture';
 import { controlSelector, finishShift, measureControls, measureStickyHeader, startShift } from './checks';
 import { compare, difference } from './compare';
@@ -183,9 +184,30 @@ describe('browser probes', () => {
     expect(await measureStickyHeader(page)).toBe(true);
   });
 
+  it('checks reduced motion before the screenshot freeze and counts only running animations', async ({ onTestFinished }) => {
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    vi.stubEnv('VISUAL_REDUCED_MOTION', undefined);
+    const normal = motionSettings();
+    vi.stubEnv('VISUAL_REDUCED_MOTION', '1');
+    const reduced = motionSettings();
+    expect(normal.reducedMotion).toBe('no-preference');
+    expect(reduced.reducedMotion).toBe('reduce');
+    await page.emulateMedia({ reducedMotion: reduced.reducedMotion });
+    await page.setContent(`<style>
+      @keyframes pulse { to { opacity: 0.5 } }
+      div { animation: pulse 1s infinite }
+      .paused { animation-play-state: paused }
+      @media (prefers-reduced-motion: reduce) { .safe { animation: none } }
+    </style><div></div><div class="paused"></div><div class="safe"></div>`);
+    await page.addStyleTag({ content: reduced.settleCss });
+    expect(await measureRunningAnimations(page)).toBe(1);
+    await page.addStyleTag({ content: normal.settleCss });
+    expect(await measureRunningAnimations(page)).toBe(0);
+  });
+
   it('runs every probe under tsx, the runner the harness uses', () => {
     const out = execFileSync('npx', ['tsx', 'scripts/visual/probe-smoke.ts'], { encoding: 'utf8' });
-    expect(JSON.parse(out.trim().split('\n').at(-1) ?? '')).toEqual({ targets: 1, clipped: 0, shift: 0, stickyHeader: false });
+    expect(JSON.parse(out.trim().split('\n').at(-1) ?? '')).toEqual({ targets: 1, clipped: 0, shift: 0, stickyHeader: false, runningAnimations: 0 });
   }, 60_000);
 
   it('tracks the largest painted heading movement, even if it returns before settling', async () => {
