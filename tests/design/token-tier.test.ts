@@ -317,7 +317,8 @@ describe('print safety', () => {
     // Screen scope only protects the same utility. Preserve quoted attribute
     // values and decode the underscores used for spaces in Tailwind queries.
     return source.split(/[\s,{}]+/).filter(token => {
-      if (!token.includes(':') || /(?:^|['"`:])screen:/.test(token)) return false;
+      // `screen:` is not a registered variant here, so it gives no protection.
+      if (!token.includes(':')) return false;
       const media = token.match(/(?:^|['"`:])\[@media_([^\]]+)\]:/);
       if (media && screenOnly.test(media[1].replaceAll('_', ' '))) return false;
       const selector = token.replace(/\\(['"])/g, '$1').replace(/\bdata-\[mode\b/g, '[data-mode');
@@ -332,7 +333,7 @@ describe('print safety', () => {
     String.raw`[[data-mode=\"dark\"]_&]:hidden`,
   ])('checks screen scope per Tailwind class for %s', (variant) => {
     const source = `<div className="screen:text-sm ${variant} screen:${variant} [@media_screen]:${variant}" />`;
-    expect(unguardedDarkVariants(source)).toEqual([variant]);
+    expect(unguardedDarkVariants(source)).toEqual([variant, `screen:${variant}`]);
   });
 
   it('accepts screen media conditions but rejects media lists that include print', () => {
