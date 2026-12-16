@@ -8,6 +8,8 @@ import { plainErrorMessage } from './errorMessage';
 export interface ErrorStateProps {
   /** What failed to load, in the plural: "vehicles" → "Couldn't load vehicles". */
   what: string;
+  /** Override the default heading when the section already has established copy. */
+  title?: string;
   /** The thrown error; shown as a plain-language sentence. */
   error?: unknown;
   /** Re-runs the request (TanStack Query `refetch`). Omit only when retrying can't help. */
@@ -24,7 +26,7 @@ export interface ErrorStateProps {
  * really refetches (the button shows "Retrying…" until the request settles).
  * Use instead of an empty table when a request fails — never show "0 rows".
  */
-export default function ErrorState({ what, error, onRetry, compact, bare, className }: ErrorStateProps) {
+export default function ErrorState({ what, title, error, onRetry, compact, bare, className }: ErrorStateProps) {
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     if (!onRetry) return;
@@ -41,7 +43,7 @@ export default function ErrorState({ what, error, onRetry, compact, bare, classN
       compact={compact}
       bare={bare}
       className={className}
-      title={`Couldn't load ${what}`}
+      title={title ?? `Couldn't load ${what}`}
       description={plainErrorMessage(error)}
       action={
         onRetry && (

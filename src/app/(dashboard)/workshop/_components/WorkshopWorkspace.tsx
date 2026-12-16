@@ -93,6 +93,8 @@ export default function WorkshopWorkspace() {
         actions={
           <>
             <ExportButton
+              loadedCount={jobs.length}
+              totalCount={data?.total}
               items={[{ type: 'workshop', label: 'Workshop jobs' }]}
               rowCount={exportCount}
               disabled={!canDo('export')}

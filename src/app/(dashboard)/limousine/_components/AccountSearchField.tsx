@@ -1,8 +1,9 @@
 'use client';
 
-import { createPortal } from 'react-dom';
+import QueryState from '@/components/ui/QueryState';
+import SuggestionPopover from './SuggestionPopover';
 import { accountCode, contactName, contactsFor, type AccountContact, type AccountMatch, type SearchField } from '../_lib/newJobAccountDraft';
-import { POPOVER_DIVIDER, POPOVER_HEAD, POPOVER_PANEL, popoverOptionClass } from './popoverStyles';
+import { POPOVER_DIVIDER, POPOVER_HEAD, popoverOptionClass } from './popoverStyles';
 import type { PopoverPosition } from './useAnchoredPopover';
 
 interface AccountSuggestion {
@@ -15,6 +16,8 @@ export interface AccountSearchState {
   /** The search has an answer to show (typed 2+ characters, not fetching). */
   showResults: boolean;
   isError: boolean;
+  error: unknown;
+  refetch: () => unknown;
   isFetching: boolean;
   matches: AccountMatch[];
   /** The selected account's contacts matching the Billing Contact text. */
@@ -30,62 +33,74 @@ function suggestionsFor(field: SearchField, state: AccountSearchState): AccountS
     : state.matches.flatMap((account) => contactsFor(account).map((contact, index) => ({ account, contact, index })));
 }
 
-function SuggestionTable({ resultsId, suggestions, position, onChoose }: {
-  resultsId: string; suggestions: AccountSuggestion[]; position: PopoverPosition; onChoose: (account: AccountMatch, contact: AccountContact) => void;
+function SuggestionTable({ resultsId, suggestions, onChoose }: {
+  resultsId: string; suggestions: AccountSuggestion[]; onChoose: (account: AccountMatch, contact: AccountContact) => void;
 }) {
-  // Positioned from an effect, so this only renders in the browser.
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <div className={`fixed z-[1000] max-h-64 ${POPOVER_PANEL}`} style={{ left: position.left, top: position.top, width: position.width }}>
-      <table className="w-full table-fixed border-collapse text-sm">
-        <thead className={POPOVER_HEAD}>
-          <tr>
-            <th scope="col" className="w-1/3 px-3 py-2 label-th">Company Account Code</th>
-            <th scope="col" className="w-1/3 px-3 py-2 label-th">Company Name</th>
-            <th scope="col" className="w-1/3 px-3 py-2 label-th">Contact Name</th>
-          </tr>
-        </thead>
-        {/* react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern on the table body: options are the rows (three aligned columns), focusable with Enter/Space; no native drop-in element */}
-        <tbody id={resultsId} role="listbox">
-          {suggestions.map(({ account, contact, index }) => (
-            <tr
-              key={`${account.id}-${contact.email}-${contact.phone}-${index}`}
-              role="option"
-              aria-selected={false}
-              tabIndex={0}
-              onMouseDown={(event) => {
+  return (
+    <table className="w-full table-fixed border-collapse text-sm">
+      <thead className={POPOVER_HEAD}>
+        <tr>
+          <th scope="col" className="w-1/3 px-3 py-2 label-th">Company Account Code</th>
+          <th scope="col" className="w-1/3 px-3 py-2 label-th">Company Name</th>
+          <th scope="col" className="w-1/3 px-3 py-2 label-th">Contact Name</th>
+        </tr>
+      </thead>
+      {/* react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern on the table body: options are the rows (three aligned columns), focusable with Enter/Space; no native drop-in element */}
+      <tbody id={resultsId} role="listbox">
+        {suggestions.map(({ account, contact, index }) => (
+          <tr
+            key={`${account.id}-${contact.email}-${contact.phone}-${index}`}
+            role="option"
+            aria-selected={false}
+            tabIndex={0}
+            onMouseDown={(event) => {
+              event.preventDefault();
+              onChoose(account, contact);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 onChoose(account, contact);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  onChoose(account, contact);
-                }
-              }}
-              className={`interactive cursor-pointer ${POPOVER_DIVIDER} ${popoverOptionClass(false)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink`}
-            >
-              <td className="break-words px-3 py-2 text-xs">{accountCode(account)}</td>
-              <td className="break-words px-3 py-2 text-xs">{account.company_name || 'Unnamed company'}</td>
-              <td className="break-words px-3 py-2 text-xs">{contactName(contact) || 'Unnamed contact'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>,
-    document.body,
+              }
+            }}
+            className={`interactive cursor-pointer ${POPOVER_DIVIDER} ${popoverOptionClass(false)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink`}
+          >
+            <td className="break-words px-3 py-2 text-xs">{accountCode(account)}</td>
+            <td className="break-words px-3 py-2 text-xs">{account.company_name || 'Unnamed company'}</td>
+            <td className="break-words px-3 py-2 text-xs">{contactName(contact) || 'Unnamed contact'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function AccountSuggestions({ field, state, onChoose }: { field: SearchField; state: AccountSearchState; onChoose: (account: AccountMatch, contact: AccountContact) => void }) {
-  if (state.isError) return <p role="alert" className="mt-1 text-sm text-[var(--status-danger-fg)]">Could not search existing accounts.</p>;
-  if (!state.showResults) return null;
+  if (!state.position || (!state.showResults && !state.isError && !state.isFetching)) return null;
   const suggestions = suggestionsFor(field, state);
-  if (!suggestions.length) {
-    return <p className="mt-1 text-sm text-[var(--status-warning-fg)]">{field === 'billing' && state.selectedAccount ? 'No matching billing contacts for this account.' : 'No matching accounts.'}</p>;
-  }
-  if (!state.position) return null;
-  return <SuggestionTable resultsId={`lj-account-${field}-options`} suggestions={suggestions} position={state.position} onChoose={onChoose} />;
+  const hasResults = suggestions.length > 0;
+  return (
+    <SuggestionPopover position={state.position}>
+      <QueryState
+        bare
+        what="accounts"
+        query={{
+          isPending: state.isFetching && !hasResults,
+          isError: state.isError,
+          error: state.error,
+          refetch: state.refetch,
+        }}
+        hasData={hasResults}
+        isEmpty={!hasResults}
+        empty={{
+          title: field === 'billing' && state.selectedAccount ? 'No matching billing contacts for this account.' : 'No matching accounts.',
+          description: 'Try another search.',
+        }}
+      >
+        <SuggestionTable resultsId={`lj-account-${field}-options`} suggestions={suggestions} onChoose={onChoose} />
+      </QueryState>
+    </SuggestionPopover>
+  );
 }
 
 /** Account number / Billing Contact / Company Name — type, then pick an account (and contact) from the table. */

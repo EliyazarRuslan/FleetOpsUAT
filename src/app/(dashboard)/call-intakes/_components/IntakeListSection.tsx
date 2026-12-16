@@ -1,8 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { IntakeRow, IntakeCard } from './IntakeRow';
 import type { Intake } from './types';
@@ -52,33 +51,19 @@ export default function IntakeListSection({
   onCreate,
   rowProps,
 }: IntakeListSectionProps) {
-  if (isLoading) return <SkeletonTable rows={8} cols={8} />;
-
-  if (isError) {
-    return (
-      <ErrorInlineAlert
-        message={error instanceof Error ? error.message : 'Failed to load intakes'}
-        action={
-          <Button variant="ghost" size="sm" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      />
-    );
-  }
-
-  if (intakes.length === 0) {
-    return (
-      <EmptyState
-        title="No intakes"
-        description="No customer intakes match the current filters."
-        action={<Button onClick={onCreate}>+ New intake</Button>}
-      />
-    );
-  }
-
   return (
-    <>
+    <QueryState
+      what="intakes"
+      query={{ isPending: isLoading, isError, error, refetch: onRetry }}
+      hasData={intakes.length > 0}
+      skeleton={<SkeletonTable rows={8} cols={8} />}
+      isEmpty={intakes.length === 0}
+      empty={{
+        title: 'No intakes',
+        description: 'No customer intakes match the current filters.',
+        action: <Button onClick={onCreate}>+ New intake</Button>,
+      }}
+    >
       {/* Desktop */}
       <div className="crm-list-table hidden md:block bg-surface-raised rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
         <div className="overflow-x-auto">
@@ -111,6 +96,6 @@ export default function IntakeListSection({
       <p className="text-xs text-neutral-500 px-1">
         {total} intake{total === 1 ? '' : 's'}
       </p>
-    </>
+    </QueryState>
   );
 }

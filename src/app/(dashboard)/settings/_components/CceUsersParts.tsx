@@ -5,9 +5,8 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
+import QueryState from '@/components/ui/QueryState';
 import SubmitHint from '@/components/ui/form/SubmitHint';
-import { TableRowSkeleton } from './skeletons';
 import type { CceForm, CceUserRow, CceUsersMutations } from './useCceUsers';
 
 import { staffEmailPlaceholder } from '@/lib/tenant';
@@ -119,10 +118,10 @@ function CceUsersTable({
   );
 }
 
-/** Section body: nothing while errored, skeleton while first loading,
- *  empty state when the roster is empty, otherwise the table. */
+/** Search stays available while the roster loads or retries. */
 export function CceUsersBody({
   errorMsg,
+  onRetry,
   showSkeleton,
   users,
   filteredUsers,
@@ -130,26 +129,26 @@ export function CceUsersBody({
   onRemove,
 }: {
   errorMsg: string | null;
+  onRetry: () => unknown;
   showSkeleton: boolean;
   users: CceUserRow[];
   filteredUsers: CceUserRow[];
   onEdit: (row: CceUserRow) => void;
   onRemove: (row: CceUserRow) => void;
 }) {
-  if (errorMsg) return null;
-  if (showSkeleton) {
-    return (
-      <div className="card overflow-hidden p-0">
-        <div aria-busy="true" aria-label="Loading CCE users">
-          {Array.from({ length: 5 }).map((_, i) => <TableRowSkeleton key={i} cols={6} />)}
-        </div>
-      </div>
-    );
-  }
-  if (users.length === 0) {
-    return <EmptyState title="No CCE users yet" description="Use “Add CCE user” to build the CCE roster." />;
-  }
-  return <CceUsersTable users={filteredUsers} onEdit={onEdit} onRemove={onRemove} />;
+  return (
+    <QueryState
+      what="CCE users"
+      query={{ isPending: showSkeleton, isError: Boolean(errorMsg), error: errorMsg, refetch: onRetry }}
+      hasData={users.length > 0}
+      isEmpty={filteredUsers.length === 0}
+      empty={users.length
+        ? { title: 'No matching CCE users', description: 'Try another name or email address.' }
+        : { title: 'No CCE users yet', description: 'Use “Add CCE user” to build the CCE roster.' }}
+    >
+      <CceUsersTable users={filteredUsers} onEdit={onEdit} onRemove={onRemove} />
+    </QueryState>
+  );
 }
 
 /** True when the form differs from the saved row (or from blank, when adding). */

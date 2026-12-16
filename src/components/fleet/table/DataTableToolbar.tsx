@@ -31,6 +31,8 @@ interface DataTableToolbarProps {
   exportItem?: ExportButtonItem;
   /** Rows the export would contain; 0 disables it. */
   exportRows?: number;
+  /** Rows in the current server page, when the list is paged. */
+  loadedCount?: number;
   columns?: ToolbarColumns;
   /** Saved-views control (TableViewManager) beside Columns, when the table has views. */
   views?: ReactNode;
@@ -43,7 +45,7 @@ const COLUMNS_BUTTON =
   'interactive inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 /** Shared toolbar of every Fleet data tab: search · filters · count · columns · export · actions. */
-export default function DataTableToolbar({ search, filters, count, saving, exportItem, exportRows, columns, views, actions }: DataTableToolbarProps) {
+export default function DataTableToolbar({ search, filters, count, saving, exportItem, exportRows, loadedCount, columns, views, actions }: DataTableToolbarProps) {
   const panelId = useId();
   const [showColumns, setShowColumns] = useState(false);
   const hiddenCount = columns?.hidden.size ?? 0;
@@ -70,7 +72,7 @@ export default function DataTableToolbar({ search, filters, count, saving, expor
             </button>
           )}
           {views && <span className="hidden md:inline-flex">{views}</span>}
-          {exportItem && <ExportButton items={[exportItem]} rowCount={exportRows} />}
+          {exportItem && <ExportButton items={[exportItem]} rowCount={exportRows} loadedCount={loadedCount} totalCount={exportRows} />}
           {actions}
         </div>
       </div>

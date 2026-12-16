@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import NewJobAccountFields from './NewJobAccountFields';
 import { SubconPicker } from './SubconRatesTab';
 
+const refetchSearch = vi.fn();
 const accounts = [
   {
     id: 'account-1',
@@ -31,6 +32,15 @@ const { invalidateContactQueries } = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
+    if (queryKey.includes('stale')) {
+      return {
+        isError: true, error: new Error('Offline'), refetch: refetchSearch,
+        data: { data: queryKey[0] === 'limousine-job-contacts' ? bookedByContacts : accounts },
+      };
+    }
+    if (queryKey.includes('offline')) {
+      return { isError: true, error: new Error('Offline'), refetch: refetchSearch };
+    }
     if (queryKey[0] === 'limousine-job-contacts') {
       const query = String(queryKey[3] ?? '').toLowerCase();
       const contacts = query.length === 1
@@ -71,6 +81,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   invalidateContactQueries.mockClear();
+  refetchSearch.mockClear();
 });
 
 describe('NewJobAccountFields', () => {
@@ -273,6 +284,10 @@ describe('NewJobAccountFields', () => {
     fireEvent.change(screen.getByLabelText('Email', { selector: '#lj-new-job-bookedByEmail' }), { target: { value: 'phoebe.new@example.invalid' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'No, save as new' }));
+    fireEvent.change(bookedByName, { target: { value: 'Another name' } });
+    expect(screen.getByRole('button', { name: /Save this Booked By contact/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save as new Booked By contact' })).toBeNull();
+    fireEvent.change(bookedByName, { target: { value: 'Phoebe' } });
     const saveButton = await screen.findByRole('button', { name: 'Save as new Booked By contact' });
     expect(screen.getByRole('option', { name: /Phoebe Tan/ })).toBeTruthy();
     fireEvent.click(saveButton);
@@ -420,4 +435,39 @@ describe('NewJobAccountFields', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'In-House' }));
     expect((screen.getByLabelText('Starting Mileage') as HTMLInputElement).value).toBe('12345');
   });
+});
+
+it.each(['accounts', 'saved contacts'])('offers Retry instead of failed %s suggestions', async (what) => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  if (what === 'saved contacts') {
+    fireEvent.change(company, { target: { value: 'Example Mobility' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  }
+  const input = what === 'accounts' ? company : screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  fireEvent.change(input, { target: { value: 'offline' } });
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.queryByText(/No matching/)).toBeNull();
+  expect(screen.getByRole('alert')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(refetchSearch).toHaveBeenCalledOnce();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy());
+});
+
+it.each(['accounts', 'saved contacts'])('keeps stale %s and Retry together in the positioned popup', (what) => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  if (what === 'saved contacts') {
+    fireEvent.change(company, { target: { value: 'Example Mobility' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  }
+  const input = what === 'accounts' ? company : screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  fireEvent.change(input, { target: { value: 'stale' } });
+  const popup = screen.getByRole('table').closest('.fixed');
+  expect(popup?.contains(screen.getByRole('alert'))).toBe(true);
+  expect(popup?.hasAttribute('style')).toBe(false);
+  const retry = screen.getByRole('button', { name: 'Retry' });
+  expect(fireEvent.mouseDown(retry)).toBe(false);
+  fireEvent.click(retry);
+  expect(refetchSearch).toHaveBeenCalledOnce();
 });

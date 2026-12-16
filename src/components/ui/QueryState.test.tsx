@@ -52,3 +52,16 @@ describe('SearchNoMatches', () => {
     expect(onClear).toHaveBeenCalled();
   });
 });
+
+it('keeps cached rows and offers a refresh retry when the next load fails', () => {
+  const refetch = vi.fn();
+  render(
+    <QueryState query={{ ...base, isError: true, refetch }} what="jobs" hasData>
+      <table><tbody><tr><td>Saved job</td></tr></tbody></table>
+    </QueryState>,
+  );
+  expect(screen.getByRole('table').textContent).toContain('Saved job');
+  expect(screen.getByRole('alert').textContent).toContain("Couldn't refresh jobs");
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(refetch).toHaveBeenCalledOnce();
+});

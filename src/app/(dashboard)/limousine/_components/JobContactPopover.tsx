@@ -1,12 +1,12 @@
 'use client';
 
+import QueryState from '@/components/ui/QueryState';
 import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { cn } from '@/lib/utils';
-import type { ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import SuggestionPopover from './SuggestionPopover';
 import type { LimousineJobContact, LimousineJobContactType } from '@/lib/limousineJobContacts';
 import { CONTACT_FIELDS, CONTACT_TYPE_LABEL, contactFilled, type JobDetails } from '../_lib/newJobAccountDraft';
-import { POPOVER_DIVIDER, POPOVER_HEAD, POPOVER_PANEL, popoverOptionClass } from './popoverStyles';
+import { POPOVER_DIVIDER, POPOVER_HEAD, popoverOptionClass } from './popoverStyles';
 import type { PopoverPosition } from './useAnchoredPopover';
 import type { JobContactSearch } from './useJobContacts';
 
@@ -29,17 +29,6 @@ export interface JobContactPopoverProps {
   onSave: () => void;
   onUpdate: () => void;
   onSaveAsNew: () => void;
-}
-
-function Floating({ position, children }: { position: PopoverPosition; children: ReactNode }) {
-  // Positioned from an effect, so this only renders in the browser.
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <div className={`fixed z-[1000] max-h-64 ${POPOVER_PANEL}`} style={{ left: position.left, top: position.top, width: position.width }}>
-      {children}
-    </div>,
-    document.body,
-  );
 }
 
 function ContactHead() {
@@ -141,26 +130,29 @@ function ContactSearchResults(props: JobContactPopoverProps) {
   const { type, details, search, saveAsNew, saving, onSave, onChoose } = props;
   const { query, matches } = search;
   const complete = contactFilled(details, type).complete;
-  if (query.isError) return <p role="alert" className="px-3 py-2 text-sm text-[var(--status-danger-fg)]">{query.error.message}</p>;
-  if (query.isFetching) return <p className="px-3 py-2 text-sm text-neutral-500">Searching saved contacts…</p>;
-  if (query.isSuccess && matches.length) {
-    const offerSaveAsNew = saveAsNew && complete && settledSearch(search) && query.data?.exactMatch === false;
-    return (
-      <>
-        <ContactOptions type={type} matches={matches} onChoose={onChoose} />
-        {offerSaveAsNew && (
-          <div className={`px-3 py-2 text-sm text-ink ${POPOVER_DIVIDER}`}>
-            <p>No saved contact has this exact name. Save it as a new contact?</p>
-            <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSave} disabled={saving} className={`${LINK_BUTTON} mt-1`}>
-              {saving ? 'Saving contact…' : `Save as new ${CONTACT_TYPE_LABEL[type]} contact`}
-            </button>
-          </div>
-        )}
-      </>
-    );
-  }
-  if (settledSearch(search) && complete) return <NoMatchSave {...props} />;
-  return query.isSuccess ? <p className="px-3 py-2 text-sm text-neutral-500">No matching saved contacts.</p> : null;
+  const offerSaveAsNew = matches.length > 0 && saveAsNew && complete && settledSearch(search) && query.data?.exactMatch === false;
+  const offerSave = settledSearch(search) && complete && !matches.length;
+  return (
+    <QueryState
+      bare
+      what="saved contacts"
+      query={query}
+      hasData={matches.length > 0}
+      isEmpty={query.isSuccess && !matches.length && !offerSave}
+      empty={{ title: 'No matching saved contacts.', description: 'Try another name.' }}
+    >
+      {offerSave && <NoMatchSave {...props} />}
+      {matches.length > 0 && <ContactOptions type={type} matches={matches} onChoose={onChoose} />}
+      {offerSaveAsNew && (
+        <div className={`px-3 py-2 text-sm text-ink ${POPOVER_DIVIDER}`}>
+          <p>No saved contact has this exact name. Save it as a new contact?</p>
+          <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={onSave} disabled={saving} className={`${LINK_BUTTON} mt-1`}>
+            {saving ? 'Saving contact…' : `Save as new ${CONTACT_TYPE_LABEL[type]} contact`}
+          </button>
+        </div>
+      )}
+    </QueryState>
+  );
 }
 
 /**
@@ -170,7 +162,7 @@ function ContactSearchResults(props: JobContactPopoverProps) {
 export default function JobContactPopover(props: JobContactPopoverProps) {
   const { type, details, search, active, changed, position } = props;
   if (!position) return null;
-  if (changed && contactFilled(details, type).any) return <Floating position={position}><UpdatePrompt {...props} /></Floating>;
+  if (changed && contactFilled(details, type).any) return <SuggestionPopover position={position}><UpdatePrompt {...props} /></SuggestionPopover>;
   if (!active || (search.term && search.term.length < 2)) return null;
-  return <Floating position={position}><ContactSearchResults {...props} /></Floating>;
+  return <SuggestionPopover position={position}><ContactSearchResults {...props} /></SuggestionPopover>;
 }

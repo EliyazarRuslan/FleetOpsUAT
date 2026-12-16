@@ -163,6 +163,8 @@ export default function VouchersPage() {
         actions={
           <>
             <ExportButton
+              loadedCount={vouchers.length}
+              totalCount={listData?.meta?.total}
               items={[{ type: 'vouchers', label: 'Vouchers' }]}
               disabled={!userCanExport}
               title={userCanExport ? undefined : 'Not permitted for your role'}

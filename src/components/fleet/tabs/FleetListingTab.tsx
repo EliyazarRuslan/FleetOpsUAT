@@ -175,6 +175,7 @@ export default function FleetListingTab({ variant = 'cce' }: FleetListingTabProp
         count={list.data ? fmtCount(total, 'vehicle') : undefined}
         saving={staged.saving}
         exportItem={{ type: 'fleet-listing', label: variant === 'idle' ? 'Idle vehicles' : 'Fleet listing', path: '/api/fleet/export/cce-fleet-listing', params: exportParams }}
+        loadedCount={vehicles.length}
         exportRows={list.data ? total : undefined}
         columns={cols.toolbar}
         views={cols.manager}

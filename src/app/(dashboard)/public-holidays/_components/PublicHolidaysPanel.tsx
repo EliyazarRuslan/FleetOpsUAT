@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
+import QueryState from '@/components/ui/QueryState';
 import Select from '@/components/ui/Select';
 import { formatJobDate } from '@/lib/limousineTrip';
 import { HOLIDAY_NAME_MAX, weekdayOf, type PublicHoliday } from '@/lib/publicHolidays';
@@ -133,9 +134,15 @@ export default function PublicHolidaysPanel({ canEdit }: { canEdit: boolean }) {
 
       {(message || error) && <p role="status" className={`px-5 pt-3 text-xs ${error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'}`}>{error?.message ?? message}</p>}
 
-      {holidays.isLoading ? <p className="px-5 py-8 text-sm text-neutral-500">Loading public holidays...</p>
-        : holidays.isError ? <EmptyState bare tone="error" title="Could not load public holidays" description={holidays.error.message} />
-        : <YearHolidays all={all} thisYear={thisYear} year={year} onYearChange={setYear} canEdit={canEdit} onDelete={setRemoving} />}
+      <QueryState
+        bare
+        query={holidays}
+        what="public holidays"
+        errorTitle="Could not load public holidays"
+        hasData={all.length > 0}
+      >
+        <YearHolidays all={all} thisYear={thisYear} year={year} onYearChange={setYear} canEdit={canEdit} onDelete={setRemoving} />
+      </QueryState>
 
       <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)} loading={remove.isPending} variant="danger"
         title={removing ? `Remove ${removing.name} (${formatJobDate(removing.date)})?` : 'Remove public holiday?'}

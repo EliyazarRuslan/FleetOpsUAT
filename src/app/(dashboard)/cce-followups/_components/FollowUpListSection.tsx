@@ -1,8 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { FollowUpRow, FollowUpCard } from './FollowUpRow';
 import type { FollowUp } from './types';
@@ -24,10 +23,6 @@ interface Props extends ListActions {
   /** True on the "Done" scope — switches the empty-state copy. */
   showingDone: boolean;
   onCreate: () => void;
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Failed to load follow-ups';
 }
 
 function emptyDescription(showingDone: boolean): string {
@@ -107,27 +102,20 @@ export default function FollowUpListSection({
   onCreate,
   ...actions
 }: Props) {
-  if (phase === 'loading') return <SkeletonTable rows={8} cols={7} />;
-  if (phase === 'error') {
-    return (
-      <ErrorInlineAlert
-        message={errorMessage(error)}
-        action={
-          <Button variant="ghost" size="sm" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      />
-    );
-  }
-  if (followUps.length === 0) {
-    return (
-      <EmptyState
-        title="No follow-ups"
-        description={emptyDescription(showingDone)}
-        action={<Button onClick={onCreate}>+ New follow-up</Button>}
-      />
-    );
-  }
-  return <FollowUpList followUps={followUps} total={total} {...actions} />;
+  return (
+    <QueryState
+      what="follow-ups"
+      query={{ isPending: phase === 'loading', isError: phase === 'error', error, refetch: onRetry }}
+      hasData={followUps.length > 0}
+      skeleton={<SkeletonTable rows={8} cols={7} />}
+      isEmpty={followUps.length === 0}
+      empty={{
+        title: 'No follow-ups',
+        description: emptyDescription(showingDone),
+        action: <Button onClick={onCreate}>+ New follow-up</Button>,
+      }}
+    >
+      <FollowUpList followUps={followUps} total={total} {...actions} />
+    </QueryState>
+  );
 }

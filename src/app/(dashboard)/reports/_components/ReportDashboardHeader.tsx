@@ -3,7 +3,7 @@ import BackToReports from './BackToReports';
 import { fmtRangeLabel } from '../_lib/format';
 import type { ReportDataPayload } from '../_lib/vizTypes';
 
-export default function ReportDashboardHeader({ payload }: { payload: ReportDataPayload | null }) {
+export default function ReportDashboardHeader({ payload, loading }: { payload: ReportDataPayload | null; loading: boolean }) {
   return (
     <div>
       <BackToReports />
@@ -16,9 +16,7 @@ export default function ReportDashboardHeader({ payload }: { payload: ReportData
               {payload.description} Figures cover{' '}
               <span className="font-medium text-ink">{fmtRangeLabel(payload.from, payload.to)}</span>.
             </>
-          ) : (
-            'Loading this report…'
-          )
+          ) : loading ? 'Loading this report…' : undefined
         }
       />
     </div>

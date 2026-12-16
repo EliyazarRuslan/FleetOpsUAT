@@ -1,5 +1,6 @@
 'use client';
 
+import QueryState from '@/components/ui/QueryState';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -211,9 +212,9 @@ export default function JobInvoicePanel({ kind, jobId, id }: { kind: InvoiceJobK
   return (
     <section id={id} aria-labelledby={headingId} className="mt-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-3">
       <h3 id={headingId} className="mb-2 text-sm font-bold text-ink">Maximo invoice</h3>
-      {preview.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{preview.error.message}</p>}
-      {preview.isLoading && <p className="text-sm text-neutral-500">Loading invoice...</p>}
-      {preview.data && <PanelBody preview={preview.data} pending={create.isPending} error={create.isError ? create.error.message : null} onCreate={() => preview.data && create.mutate(preview.data.total)} sendNow={sendNow} />}
+      <QueryState bare what="the invoice" query={preview} hasData={Boolean(preview.data)}>
+        {preview.data && <PanelBody preview={preview.data} pending={create.isPending} error={create.isError ? create.error.message : null} onCreate={() => preview.data && create.mutate(preview.data.total)} sendNow={sendNow} />}
+      </QueryState>
     </section>
   );
 }

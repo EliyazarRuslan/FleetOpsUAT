@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtInt } from '@/lib/format/number';
 import { DISABLED_CONTROL, FOCUS_RING, FOCUS_RING_INSET } from './controlStates';
 import { useState, useEffect, useRef } from 'react';
 import { exportHref, exportScopeText, type ExportButtonItem } from './exportScope';
@@ -19,6 +20,9 @@ export interface ExportButtonProps {
    * button ("Nothing to export"); omit while loading or when unknown.
    */
   rowCount?: number;
+  /** Display only. These counts never change the download URL or availability. */
+  loadedCount?: number;
+  totalCount?: number;
   /** 'md' (default) = 40px (44px on touch widths); 'sm' = 32px, to sit beside 32px filters. */
   size?: 'sm' | 'md';
 }
@@ -39,12 +43,12 @@ function DownloadIcon() {
   );
 }
 
-function SingleExportContent({ item }: { item: ExportButtonItem }) {
+function SingleExportContent({ item, partialLabel }: { item: ExportButtonItem; partialLabel?: string }) {
   return (
     <>
       <DownloadIcon />
-      <span>Export (.xlsx)</span>
-      <span className="text-xs font-normal text-neutral-500 group-disabled:text-disabled-fg">· {exportScopeText(item)}</span>
+      <span>{partialLabel ?? 'Export (.xlsx)'}</span>
+      {!partialLabel && <span className="text-xs font-normal text-neutral-500 group-disabled:text-disabled-fg">· {exportScopeText(item)}</span>}
     </>
   );
 }
@@ -54,18 +58,18 @@ function SingleExportContent({ item }: { item: ExportButtonItem }) {
  * ("All workshop jobs" / "Current filters"). Disabled with a reason when the
  * role can't export or there are no rows.
  */
-function SingleExport({ item, disabled, title, rowCount, size }: Omit<ExportButtonProps, 'items' | 'label'> & { item: ExportButtonItem }) {
+function SingleExport({ item, disabled, title, rowCount, size, partialLabel }: Omit<ExportButtonProps, 'items'> & { item: ExportButtonItem; partialLabel?: string }) {
   const empty = rowCount === 0;
   if (disabled || empty) {
     return (
       <button type="button" disabled title={title ?? (empty ? 'Nothing to export' : undefined)} className={triggerClass(size)}>
-        <SingleExportContent item={item} />
+        <SingleExportContent item={item} partialLabel={partialLabel} />
       </button>
     );
   }
   return (
     <a href={exportHref(item)} download title={title} className={triggerClass(size)}>
-      <SingleExportContent item={item} />
+      <SingleExportContent item={item} partialLabel={partialLabel} />
     </a>
   );
 }
@@ -76,9 +80,12 @@ function SingleExport({ item, disabled, title, rowCount, size }: Omit<ExportButt
  * the page knows how many rows it shows, so an empty list can't be exported.
  */
 export default function ExportButton(props: ExportButtonProps) {
-  const { items } = props;
-  if (items.length === 1) return <SingleExport item={items[0]} disabled={props.disabled} title={props.title} rowCount={props.rowCount} size={props.size} />;
-  return <ExportMenu {...props} />;
+  const { items, loadedCount, totalCount, ...rest } = props;
+  const partialLabel = loadedCount !== undefined && totalCount !== undefined && totalCount > loadedCount
+    ? `Export loaded ${fmtInt(loadedCount)} of ${fmtInt(totalCount)}`
+    : undefined;
+  if (items.length === 1) return <SingleExport {...rest} item={items[0]} partialLabel={partialLabel} />;
+  return <ExportMenu {...props} label={partialLabel ?? props.label} />;
 }
 
 // Several reports: a button that toggles a list of download links to

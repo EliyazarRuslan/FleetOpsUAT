@@ -114,6 +114,8 @@ export default function QuotationsWorkspace() {
         actions={
           <>
             <ExportButton
+              loadedCount={quotations.length}
+              totalCount={pagination?.total}
               items={[{ type: 'quotations', label: 'Quotations' }]}
               rowCount={pagination && !status ? total : undefined}
               disabled={!canDo('export')}

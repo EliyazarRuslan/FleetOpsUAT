@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
 import SearchInput from '@/components/ui/SearchInput';
 import SettingsSection from '@/components/settings/SettingsSection';
-import { ErrorBanner } from './skeletons';
 import { sectionErrorMessage } from './sectionError';
 import {
   EMPTY_CCE_FORM,
@@ -80,10 +79,9 @@ export default function CceUsersSection() {
         </div>
       }
     >
-      {errorMsg && !isLoading && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
-
       <CceUsersBody
         errorMsg={errorMsg}
+        onRetry={refetch}
         showSkeleton={isLoading && !data}
         users={users}
         filteredUsers={filteredUsers}

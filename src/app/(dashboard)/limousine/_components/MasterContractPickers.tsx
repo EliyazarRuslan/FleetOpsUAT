@@ -1,5 +1,6 @@
 'use client';
 
+import QueryState from '@/components/ui/QueryState';
 import { creditsRemaining, type AccountMasterRatePeriod } from '@/lib/limousineAccountRates';
 import { masterAccountLabel, masterPeriodOptionLabel, parseCreditsInput } from '../_lib/masterContracts';
 import type { CustomerAccount } from './CustomerAccountField';
@@ -61,10 +62,23 @@ export function MasterContractStatus({ selection }: { selection: MasterContractS
   return (
     <>
       {createNotice && <p role="alert" className="text-sm text-[var(--status-warning-fg)]">{createNotice}</p>}
-      {account && periods.isLoading && <p className="text-sm text-neutral-500">Loading rate periods...</p>}
-      {account && periods.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{periods.error.message}</p>}
-      {selectedPeriod.isLoading && period && <p className="text-sm text-neutral-500">Loading period rates...</p>}
-      {selectedPeriod.isError && period && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{selectedPeriod.error.message}</p>}
+      {account && (
+        <QueryState
+          bare
+          what="rate periods"
+          query={periods}
+          hasData={Boolean(periods.data?.data.length)}
+          isEmpty={periods.data?.data.length === 0}
+          empty={{ title: 'No rate periods', description: 'This account has no contract periods yet.' }}
+        >
+          {null}
+        </QueryState>
+      )}
+      {period && (
+        <QueryState bare what="period rates" query={selectedPeriod} hasData={Boolean(selection.editorPeriod)}>
+          {null}
+        </QueryState>
+      )}
     </>
   );
 }

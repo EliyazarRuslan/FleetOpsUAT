@@ -9,8 +9,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import FAB from '@/components/ui/fab';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -181,30 +180,26 @@ export default function CustomerBillsPage() {
         onClear={() => { setStatus(''); setCustomerCode(''); setFrom(''); setTo(''); }}
       />
 
-      {isError && (
-        <ErrorInlineAlert
-          message={error instanceof Error ? error.message : 'Failed to load customer bills'}
-          action={<Button variant="ghost" size="compact" onClick={() => refetch()}>Retry</Button>}
-        />
-      )}
-
-      {isPending ? (
-        <SkeletonTable rows={8} cols={6} />
-      ) : bills.length === 0 ? (
-        <EmptyState
-          title="No customer bills"
-          description={hasFilters
+      <QueryState
+        what="customer bills"
+        query={{ isPending, isError, error, refetch }}
+        hasData={bills.length > 0}
+        skeleton={<SkeletonTable rows={8} cols={6} />}
+        isEmpty={bills.length === 0}
+        empty={{
+          title: 'No customer bills',
+          description: hasFilters
             ? 'No bills match the current filters.'
-            : 'Create the first bill to consolidate approved claims and ad-hoc charges into a single request.'}
-          action={canCreate ? <Button onClick={() => setShowForm(true)}>+ New bill</Button> : undefined}
-        />
-      ) : (
+            : 'Create the first bill to consolidate approved claims and ad-hoc charges into a single request.',
+          action: canCreate ? <Button onClick={() => setShowForm(true)}>+ New bill</Button> : undefined,
+        }}
+      >
         <BillsTable
           bills={bills}
           busy={isFetching}
           onRowClick={(b) => setOpenBillId(b.id)}
         />
-      )}
+      </QueryState>
 
       {canCreate && <FAB label="New bill" onClick={() => setShowForm(true)} />}
 

@@ -1,6 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Button from './Button';
+import ErrorInlineAlert from './ErrorInlineAlert';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import SkeletonList from './SkeletonList';
@@ -25,8 +27,11 @@ export interface QueryStateProps {
   query: QueryLike;
   /** Plural noun for loading / error copy: "vehicles". */
   what: string;
+  errorTitle?: string;
   /** True when the loaded data has no rows. */
   isEmpty?: boolean;
+  /** Keep usable cached results visible if a background refresh fails. */
+  hasData?: boolean;
   empty?: QueryEmpty;
   /** Custom loading placeholder; defaults to `SkeletonList`. */
   skeleton?: ReactNode;
@@ -42,21 +47,35 @@ export interface QueryStateProps {
  * the children. With `placeholderData: keepPreviousData` the old rows stay
  * visible while a new page loads.
  */
-export default function QueryState({ query, what, isEmpty = false, empty, skeleton, bare = false, children }: QueryStateProps) {
-  if (query.isError) {
-    return <ErrorState compact bare={bare} what={what} error={query.error} onRetry={query.refetch} />;
-  }
-  if (query.isPending) return <>{skeleton ?? <SkeletonList label={what} />}</>;
-  if (isEmpty) {
+export default function QueryState({
+  query, what, errorTitle, isEmpty = false, hasData = false, empty, skeleton, bare = false, children,
+}: QueryStateProps) {
+  if (query.isError && !hasData) {
     return (
-      <EmptyState
-        compact
-        bare={bare}
-        title={empty?.title ?? `No ${what} yet`}
-        description={empty?.description}
-        action={empty?.action}
-      />
+      <div role="alert">
+        <ErrorState compact bare={bare} what={what} title={errorTitle} error={query.error} onRetry={query.refetch} />
+      </div>
     );
   }
-  return <>{children}</>;
+  if (query.isPending) return <>{skeleton ?? <SkeletonList label={what} />}</>;
+  return (
+    <>
+      {query.isError && (
+        <ErrorInlineAlert
+          tone="warning"
+          message={`Couldn't refresh ${what}. Showing the last available data.`}
+          action={<Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Retry</Button>}
+        />
+      )}
+      {isEmpty ? (
+        <EmptyState
+          compact
+          bare={bare}
+          title={empty?.title ?? `No ${what} yet`}
+          description={empty?.description}
+          action={empty?.action}
+        />
+      ) : children}
+    </>
+  );
 }

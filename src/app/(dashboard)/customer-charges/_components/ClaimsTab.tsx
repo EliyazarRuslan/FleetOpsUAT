@@ -8,8 +8,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import ClaimReviewModal from './ClaimReviewModal';
@@ -208,29 +207,19 @@ export default function ClaimsTab() {
         )}
       </div>
 
-      {isError && (
-        <ErrorInlineAlert
-          message={error instanceof Error ? error.message : 'Failed to load field claims'}
-          action={
-            <Button variant="ghost" size="compact" onClick={() => void refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      )}
-
-      {isPending ? (
-        <SkeletonTable rows={8} cols={7} />
-      ) : claims.length === 0 ? (
-        <EmptyState
-          title="No field claims"
-          description={
-            hasFilters
-              ? 'No claims match the current filters.'
-              : 'Field claims submitted by claimants will appear here for review.'
-          }
-        />
-      ) : (
+      <QueryState
+        what="field claims"
+        query={{ isPending, isError, error, refetch }}
+        hasData={claims.length > 0}
+        skeleton={<SkeletonTable rows={8} cols={7} />}
+        isEmpty={claims.length === 0}
+        empty={{
+          title: 'No field claims',
+          description: hasFilters
+            ? 'No claims match the current filters.'
+            : 'Field claims submitted by claimants will appear here for review.',
+        }}
+      >
         <>
           {/* Desktop table */}
           <div className="crm-list-table hidden overflow-hidden rounded-2xl border border-neutral-200/80 bg-surface-raised shadow-sm shadow-neutral-900/[0.03] md:block">
@@ -320,7 +309,7 @@ export default function ClaimsTab() {
             ))}
           </div>
         </>
-      )}
+      </QueryState>
 
       {isFetching && !isPending && (
         <p className="text-right text-xs text-neutral-500" aria-live="polite">
