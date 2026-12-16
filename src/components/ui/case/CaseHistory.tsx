@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING } from '../controlStates';
 import { useState, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
@@ -62,7 +63,7 @@ function EventRow({ event }: { event: CaseHistoryEvent }) {
 }
 
 function Pager({ start, shown, total, page, pageCount, onPage }: { start: number; shown: number; total: number; page: number; pageCount: number; onPage: (p: number) => void }) {
-  const btn = 'interactive rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40';
+  const btn = `interactive rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] ${DISABLED_CONTROL} ${FOCUS_RING}`;
   return (
     <div className="mt-3 flex items-center justify-between gap-3 border-t border-neutral-100 pt-2">
       <p className="text-xs text-neutral-500">{start + 1}–{start + shown} of {total} · newest first</p>

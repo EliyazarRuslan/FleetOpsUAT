@@ -24,3 +24,12 @@ export function resolveToken(name: string): string {
   }
   throw new Error(`Color token cycle: ${[...chain, current].join(' -> ')}`);
 }
+
+export const darkCss = readFileSync('src/app/dark.css', 'utf8');
+export const darkBlock = darkCss.match(/:root\[data-mode="dark"\]\s*\{([^}]+)\}/)?.[1] ?? '';
+/** Hex value of a token in the dark block (color-mix values are not parseable — not tested). */
+export function darkToken(name: string): string {
+  const value = darkBlock.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6});`))?.[1];
+  if (!value) throw new Error(`Missing hex dark token ${name}`);
+  return value;
+}

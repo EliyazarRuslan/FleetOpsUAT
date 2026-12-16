@@ -28,6 +28,11 @@ export const DS_TOKENS = [
   '--ds-slate-400',
   '--ds-slate-700',
 
+  '--ds-surface-disabled',
+  '--ds-text-disabled',
+  '--ds-focus',
+  '--ds-chrome-focus',
+
   '--ds-chrome-bg',
   '--ds-chrome-hover',
   '--ds-chrome-mark',

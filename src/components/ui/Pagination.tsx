@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING } from './controlStates';
 import { cn } from '@/lib/utils';
 import { pageRange, pageWindow } from './pageWindow';
 
@@ -27,8 +28,10 @@ export interface PaginationProps {
   label?: string;
 }
 
-const cellBase =
-  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const cellBase = cn(
+  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors',
+  FOCUS_RING,
+);
 
 function Chevron({ d }: { d: string }) {
   return (
@@ -86,7 +89,7 @@ export default function Pagination(props: PaginationProps) {
           onClick={() => onPage(page - 1)}
           disabled={page <= 1}
           aria-label="Previous page"
-          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50 disabled:opacity-40')}
+          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50', DISABLED_CONTROL)}
         >
           <Chevron d="M15 19l-7-7 7-7" />
         </button>
@@ -96,7 +99,7 @@ export default function Pagination(props: PaginationProps) {
           onClick={() => onPage(page + 1)}
           disabled={page >= pageCount}
           aria-label="Next page"
-          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50 disabled:opacity-40')}
+          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50', DISABLED_CONTROL)}
         >
           <Chevron d="M9 5l7 7-7 7" />
         </button>

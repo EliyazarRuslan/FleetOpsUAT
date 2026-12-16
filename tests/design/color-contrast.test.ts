@@ -3,12 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/lib/theme/palettes';
 import { CAT_PALETTE } from '../../src/components/charts/chart-tokens';
-import { resolveToken } from './resolve-token';
+import { darkBlock, darkCss, darkToken, resolveToken as token } from './resolve-token';
 
 const css = readFileSync('src/app/globals.css', 'utf8');
-function token(name: string): string {
-  return resolveToken(name);
-}
 function luminance(hex: string): number {
   const rgb = hex.replace('#', '').match(/.{2}/g)!.map((v) => {
     const c = parseInt(v, 16) / 255;
@@ -17,9 +14,7 @@ function luminance(hex: string): number {
   return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
 }
 function contrast(fg: string, bg: string): number {
-  const a = luminance(token(fg));
-  const b = luminance(token(bg));
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return hexContrast(token(fg), token(bg));
 }
 
 describe('FleetOps enhanced text contrast', () => {
@@ -239,15 +234,6 @@ describe('labels on accent fills use --color-on-primary', () => {
   });
 });
 
-const darkCss = readFileSync('src/app/dark.css', 'utf8');
-const darkBlock = darkCss.match(/:root\[data-mode="dark"\]\s*\{([^}]+)\}/)?.[1] ?? '';
-/** Hex value of a token in the dark block (color-mix values are not parseable — not tested). */
-function darkToken(name: string): string {
-  const value = darkBlock.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6});`))?.[1];
-  if (!value) throw new Error(`Missing hex dark token ${name}`);
-  return value;
-}
-
 /** dark.css with comments stripped — for structural assertions. */
 const darkCode = darkCss.replace(/\/\*[\s\S]*?\*\//g, '').trim();
 function closingBrace(text: string, open: number): number {
@@ -389,4 +375,24 @@ describe('sixth status tone (muted) — command center pills', () => {
     expect(hexContrast(darkToken('--status-muted-fg'), darkToken('--status-muted-bg'))).toBeGreaterThanOrEqual(4.5);
     expect(hexContrast(darkToken('--status-muted-fg'), darkToken('--color-surface-raised'))).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+describe('disabled and focus tokens', () => {
+  const lightSurfaces = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-disabled-bg'];
+  for (const bg of lightSurfaces) {
+    it(`disabled text on ${bg} meets 4.5:1 (light)`, () => expect(contrast('--color-disabled-fg', bg)).toBeGreaterThanOrEqual(4.5));
+    it(`focus ring on ${bg} meets 3:1 (light)`, () => expect(contrast('--color-focus', bg)).toBeGreaterThanOrEqual(3));
+  }
+  it('disabled text stays quieter than caption text', () => {
+    expect(contrast('--color-disabled-fg', '--color-surface-raised')).toBeLessThan(contrast('--color-neutral-500', '--color-surface-raised'));
+  });
+  it('chrome focus ring meets 3:1 on the sidebar', () => expect(contrast('--color-focus-chrome', '--color-charcoal')).toBeGreaterThanOrEqual(3));
+  const darkContrast = (fg: string, bg: string) => hexContrast(darkToken(fg), darkToken(bg));
+  for (const bg of [...lightSurfaces, '--color-surface-overlay']) {
+    it(`disabled text on ${bg} meets 4.5:1 (dark)`, () => expect(darkContrast('--color-disabled-fg', bg)).toBeGreaterThanOrEqual(4.5));
+    it(`focus ring on ${bg} meets 3:1 (dark)`, () => expect(darkContrast('--color-focus', bg)).toBeGreaterThanOrEqual(3));
+  }
+  it('disabled text stays quieter than caption text (dark)', () =>
+    expect(darkContrast('--color-disabled-fg', '--color-surface-raised')).toBeLessThan(darkContrast('--color-neutral-500', '--color-surface-raised')));
+  it('chrome focus ring meets 3:1 on the unchanged sidebar (dark)', () => expect(hexContrast(darkToken('--color-focus-chrome'), token('--color-charcoal'))).toBeGreaterThanOrEqual(3));
 });

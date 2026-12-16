@@ -37,6 +37,11 @@
     --color-warm-border: #33353A;
     --color-neutral-200: #33353A;
 
+    --color-disabled-bg: #222327;
+    --color-disabled-fg: #8B93A1;
+    --color-focus: #ECEAE6;
+    --color-focus-chrome: #F5A623;
+
     /* Text */
     --color-ink: #ECEAE6;
     --color-inverse: #ECEAE6;
@@ -146,6 +151,7 @@
      light text and borders inside them. Pair with bg-[var(--color-white)]. */
   :root[data-mode="dark"] .light-surface {
     color-scheme: light;
+    --color-focus: #1C1C1E;
     --color-ink: #1C1C1E;
     --color-neutral-500: #404E63;
     --color-neutral-600: #39465A;

@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING, FOCUS_RING_INSET } from '../controlStates';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
@@ -31,7 +32,11 @@ interface RowActionsProps {
 }
 
 const MENU_WIDTH = 200;
-const BUTTON = 'inline-flex items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON = cn(
+  'inline-flex items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]',
+  FOCUS_RING,
+  DISABLED_CONTROL,
+);
 /** Overrides BUTTON's neutral fill for a primary action with tone 'pastel'. */
 const PASTEL = 'border-[var(--color-pastel-action-border)] bg-[var(--color-pastel-action-bg)] text-[var(--color-primary-accessible)] hover:bg-[var(--color-pastel-action-hover-bg)]';
 const SIZE = {
@@ -86,7 +91,9 @@ function MenuItem({ action, onPick }: { action: RowAction; onPick: (a: RowAction
         title={action.disabled ? action.ariaLabel : undefined}
         onClick={() => onPick(action)}
         className={cn(
-          'block w-full px-3 py-2 text-left text-sm focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-neutral-300',
+          'block w-full px-3 py-2 text-left text-sm focus-visible:bg-neutral-100',
+          FOCUS_RING_INSET,
+          DISABLED_CONTROL,
           action.danger ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]' : 'text-neutral-600 hover:bg-neutral-50 hover:text-ink',
         )}
       >

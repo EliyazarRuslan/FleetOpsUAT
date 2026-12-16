@@ -1,0 +1,43 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import Button from './Button';
+import MultiSelect from './MultiSelect';
+import ResponsiveTable from './ResponsiveTable';
+import SearchInput from './SearchInput';
+import Select from './Select';
+
+afterEach(cleanup);
+
+it('keeps primary and select labels neutral when disabled and uses an outline for focus', () => {
+  render(<>
+    <Button disabled>Save</Button>
+    <Select disabled options={[{ value: 'a', label: 'Alpha' }]} value="a" />
+  </>);
+  for (const control of [screen.getByRole('button'), screen.getByRole('combobox')]) {
+    expect(control.classList).toContain('disabled:bg-disabled-bg');
+    expect(control.classList).toContain('disabled:text-disabled-fg');
+    expect(control.classList).toContain('focus-visible:outline-focus');
+    expect(control.className).not.toMatch(/focus-visible:ring-/);
+  }
+  expect(screen.getByText('Alpha').classList).not.toContain('text-ink');
+});
+
+it('gives search and multi-select a single focus owner around input and buttons', () => {
+  render(<>
+    <SearchInput value="Alpha" onChange={() => {}} onClear={() => {}} />
+    <MultiSelect options={[{ value: 'a', label: 'Alpha' }]} value={['a']} onChange={() => {}} />
+  </>);
+  for (const input of [screen.getByRole('textbox'), screen.getByRole('combobox')]) {
+    const wrapper = input.closest('.control-composite');
+    expect(wrapper?.querySelector('button')).toBeTruthy();
+    expect(wrapper?.querySelector('[class*="focus-visible:ring-"]')).toBeNull();
+  }
+});
+
+it('insets focus on sortable headers inside the clipped table', () => {
+  render(<ResponsiveTable data={['Alpha']} rowKey={(row) => row} mobileCard={(row) => row}
+    columns={[{ key: 'name', header: 'Name', cell: (row) => row, sortable: true }]}
+    onSortChange={() => {}} />);
+  expect(screen.getByRole('columnheader').classList).toContain('focus-visible:-outline-offset-2');
+});

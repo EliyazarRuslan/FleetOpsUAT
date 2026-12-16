@@ -26,6 +26,10 @@
   --ds-slate-300: #CBD5E1;
   --ds-slate-400: #94A3B8;
   --ds-slate-700: #334155;
+  --ds-surface-disabled: #F5F0EB;
+  --ds-text-disabled: #546275;
+  --ds-focus: #1C1C1E;
+  --ds-chrome-focus: #F5A623;
   --ds-chrome-bg: #1C1C1E;
   --ds-chrome-hover: #2A2A2C;
   --ds-chrome-mark: #F5A623;

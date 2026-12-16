@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING } from './controlStates';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
@@ -70,7 +71,7 @@ function deriveSelection(
 }
 
 function triggerStateClass(open: boolean, error: string | undefined): string {
-  if (open) return 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]';
+  if (open) return 'border-[var(--color-primary)]';
   if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]';
   return 'border-[var(--color-control-border)] hover:border-neutral-400';
 }
@@ -314,22 +315,22 @@ export default function Select({
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel ?? label}
         className={cn(
-          'dashboard-control w-full rounded-md border bg-surface-raised text-left transition-colors',
+          'dashboard-control w-full text-ink rounded-md border bg-surface-raised text-left transition-colors',
           'inline-flex items-center justify-between gap-2',
-          'focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]',
-          'disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)] disabled:text-neutral-400',
+          FOCUS_RING,
+          DISABLED_CONTROL,
           triggerStateClass(open, error),
           sizeClasses[selectSize],
         )}
       >
         <span className="flex min-w-0 items-center gap-2">
           {leading}
-          <span className={cn('truncate', selectedLabel ? 'text-ink' : 'text-neutral-400')}>
+          <span className={cn('truncate', !selectedLabel && 'kit-select-placeholder', !selectedLabel && !isDisabled && 'text-neutral-500')}>
             {selectedLabel || placeholder || 'Select…'}
           </span>
         </span>
         <svg
-          className={cn('size-3.5 shrink-0 text-neutral-400 transition-transform', open && 'rotate-180')}
+          className={cn('size-3.5 shrink-0 transition-transform', !isDisabled && 'text-neutral-400', open && 'rotate-180')}
           fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />

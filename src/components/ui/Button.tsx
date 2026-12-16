@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING } from './controlStates';
 import React from 'react';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
@@ -61,8 +62,7 @@ const aliasMap: Record<Variant, CanonicalVariant> = {
   link: 'link',
 };
 
-// Tokens pulled verbatim from DESIGN.md §3. Disabled states intentionally
-// share a neutral stone palette across non-primary variants.
+// All variants share the same disabled surface and ink.
 const variantClasses: Record<CanonicalVariant, string> = {
   primary: cn(
     // rest — flat gold, no gradient, no shadow
@@ -70,8 +70,6 @@ const variantClasses: Record<CanonicalVariant, string> = {
     // hover / active — deeper gold
     'hover:border-[var(--color-primary-dark)] hover:bg-[var(--color-primary-dark)]',
     'active:border-[var(--color-primary-dark)] active:bg-[var(--color-primary-dark)]',
-    // disabled
-    'disabled:border-neutral-300 disabled:bg-neutral-200 disabled:text-neutral-400',
   ),
   command: cn(
     // rest
@@ -80,8 +78,6 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'hover:bg-[var(--color-command-hover-bg)] hover:text-ink',
     // active
     'active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)]',
-    // disabled
-    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Danger/warning stay deliberately tinted (never solid fills) per
   // DESIGN.md §3. The three-step ramp is derived from the --status-* tokens:
@@ -91,7 +87,6 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'border border-[color-mix(in_srgb,var(--color-danger)_22%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,var(--color-surface-raised))] text-[var(--status-danger-fg)]',
     'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,var(--color-surface-raised))] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
     'active:border-[var(--color-danger)] active:bg-[color-mix(in_srgb,var(--status-danger-bg)_88%,var(--color-danger))] active:text-[var(--status-danger-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-danger-fg)_20%,transparent)]',
-    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Warning's fg token is amber-800 (a brown), so the amber chroma for the
   // border ramp comes from --color-gb-gold (static brand amber): warning is
@@ -100,7 +95,6 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'border border-[color-mix(in_srgb,var(--color-gb-gold)_50%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,var(--color-surface-raised))] text-[var(--status-warning-fg)]',
     'hover:border-[color-mix(in_srgb,var(--color-gb-gold)_70%,var(--color-surface-raised))] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
     'active:border-[var(--color-gb-gold)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_78%,var(--color-gb-gold))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
-    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Ghost is command-styled text without the resting background/border — on
   // hover it adopts the command hover tint so it still feels interactive.
@@ -108,12 +102,11 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'border border-transparent bg-transparent text-[var(--color-command-fg)]',
     'hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-accessible)]',
     'active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)]',
-    'disabled:bg-transparent disabled:text-neutral-400',
   ),
   link: cn(
     'bg-transparent text-ink underline-offset-2',
     'hover:underline hover:text-[var(--color-primary-accessible)]',
-    'disabled:text-neutral-400 disabled:no-underline',
+    'disabled:no-underline',
   ),
 };
 
@@ -151,7 +144,7 @@ function Button({
   // that's explicitly banned by DESIGN.md §3.
   const emphasizeClass =
     emphasize && (canonical === 'command' || canonical === 'ghost')
-      ? 'ring-1 ring-[var(--color-warm-border)] ring-offset-0 border-[color:var(--color-primary)]'
+      ? 'not-focus-visible:ring-1 ring-[var(--color-warm-border)] ring-offset-0 border-[color:var(--color-primary)]'
       : '';
 
   return (
@@ -167,13 +160,13 @@ function Button({
         // Base — layout, typography, focus, motion
         'dashboard-button dashboard-control relative inline-flex items-center justify-center rounded-md font-medium',
         'transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-white',
+        FOCUS_RING,
+        DISABLED_CONTROL,
         // `link` opts out of sizing padding so inline usage stays flush
         canonical === 'link' ? 'h-auto min-h-0 p-0 text-sm gap-1' : sizeClasses[size],
         variantClasses[canonical],
         emphasizeClass,
-        // Disabled is driven by :disabled selectors in the variant classes;
-        // this layer blocks the pointer and prevents the active shadow snap.
+        // Preserve pointer blocking while disabled or loading.
         isDisabled && 'cursor-not-allowed pointer-events-none',
         className,
       )}

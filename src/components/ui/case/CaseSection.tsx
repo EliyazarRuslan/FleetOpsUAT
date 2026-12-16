@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING } from '../controlStates';
 import { useId, type ReactNode } from 'react';
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
@@ -22,8 +23,11 @@ interface CaseSectionProps {
   className?: string;
 }
 
-const INPUT_CLS =
-  'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-neutral-100';
+const INPUT_CLS = cn(
+  'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink',
+  FOCUS_RING,
+  DISABLED_CONTROL,
+);
 
 function FieldEditor({ field, edit }: { field: CaseField; edit: CaseEditApi }) {
   const id = useId();

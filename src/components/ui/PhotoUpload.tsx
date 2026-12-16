@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING, FOCUS_RING_INSET } from './controlStates';
 import { useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { thumbUrl } from '@/lib/media/thumbUrl';
@@ -126,7 +127,7 @@ export default function PhotoUpload({
       {uploaded.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {uploaded.map((p, i) => (
-            <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`View uploaded photo ${i + 1}`} className="block size-16 rounded-lg overflow-hidden border border-neutral-200">
+            <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`View uploaded photo ${i + 1}`} className={`block size-16 rounded-lg overflow-hidden border border-neutral-200 ${FOCUS_RING}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
               <img src={thumbUrl(p.url, 160)} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
             </a>
@@ -149,7 +150,7 @@ export default function PhotoUpload({
                   type="button"
                   onClick={() => removePending(idx)}
                   aria-label="Remove"
-                  className="absolute top-1 right-1 flex size-8 lg:size-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  className={`absolute top-1 right-1 flex size-8 lg:size-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80 ${FOCUS_RING_INSET}`}
                 >
                   &times;
                 </button>
@@ -159,7 +160,7 @@ export default function PhotoUpload({
                   value={pf.caption}
                   onChange={(e) => updateCaption(idx, e.target.value)}
                   placeholder="Caption..."
-                  className="w-full border-t border-neutral-200 px-2 py-1.5 text-xs focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                  className={`w-full border-t border-neutral-200 px-2 py-1.5 text-xs ${FOCUS_RING_INSET}`}
                 />
               </div>
             ))}
@@ -170,14 +171,14 @@ export default function PhotoUpload({
               type="button"
               onClick={handleUploadAll}
               disabled={upload.isPending}
-              className="min-h-[40px] flex-1 rounded-md bg-inverse px-4 py-2 text-sm font-medium text-on-inverse hover:bg-inverse disabled:opacity-50"
+              className={`min-h-[40px] flex-1 rounded-md bg-inverse px-4 py-2 text-sm font-medium text-on-inverse hover:bg-inverse ${DISABLED_CONTROL} ${FOCUS_RING}`}
             >
               {upload.isPending ? `Uploading...` : `Upload ${pending.length} photo${pending.length > 1 ? 's' : ''}`}
             </button>
             <button
               type="button"
               onClick={() => { setPending([]); if (inputRef.current) inputRef.current.value = ''; }}
-              className="min-h-[40px] rounded-md border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
+              className={`min-h-[40px] rounded-md border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50 ${FOCUS_RING}`}
             >
               Clear
             </button>

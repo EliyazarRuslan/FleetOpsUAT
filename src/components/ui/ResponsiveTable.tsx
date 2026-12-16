@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING, FOCUS_RING_INSET } from './controlStates';
 import React, { Fragment, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 import Button from './Button';
@@ -106,7 +107,7 @@ function ExpandToggle({ expanded, onToggle, className }: { expanded: boolean; on
       onClick={onToggle}
       aria-expanded={expanded}
       aria-label={expanded ? 'Hide row details' : 'Show row details'}
-      className={cn('interactive -m-1 rounded p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink', className)}
+      className={cn('interactive -m-1 rounded p-1', FOCUS_RING_INSET, className)}
     >
       <ChevronRightIcon className={cn(expanded && 'rotate-90')} />
     </button>
@@ -379,6 +380,7 @@ export default function ResponsiveTable<T>({
                 className={cn(
                   'px-4 py-3',
                   clickable && 'cursor-pointer transition-colors active:bg-neutral-50',
+                  clickable && FOCUS_RING,
                   isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,var(--color-surface-raised))]',
                 )}
               >
@@ -446,6 +448,7 @@ export default function ResponsiveTable<T>({
                         col.alignClass,
                         colVisibilityClass(col as ResponsiveColumn<unknown>),
                         clickable && 'cursor-pointer select-none hover:text-neutral-700',
+                        clickable && FOCUS_RING_INSET,
                       )}
                     >
                       <span className="inline-flex items-center">
@@ -486,6 +489,7 @@ export default function ResponsiveTable<T>({
                       tabIndex={clickable && !expandable ? 0 : undefined}
                       className={cn(
                         'transition-colors',
+                        clickable && FOCUS_RING_INSET,
                         clickable && (variant === 'list'
                           ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_20%,var(--color-surface-raised))]'
                           : 'cursor-pointer hover:bg-neutral-50/60'),

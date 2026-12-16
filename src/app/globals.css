@@ -35,6 +35,11 @@
   --color-on-primary: var(--ds-on-accent);         /* label on accent fills (gold → charcoal) */
   --color-primary-on-dark: var(--ds-chrome-mark);    /* accent used as text on charcoal */
 
+  --color-disabled-bg: var(--ds-surface-disabled);
+  --color-disabled-fg: var(--ds-text-disabled);
+  --color-focus: var(--ds-focus);
+  --color-focus-chrome: var(--ds-chrome-focus);
+
   /* Neutrals — charcoal / cream / warm borders */
   --color-charcoal: #1C1C1E;          /* dark SURFACES: sidebar, bg-charcoal tiles, dark bands */
   --color-ink: var(--ds-text-primary);               /* TEXT: headings/body (text-ink) — flips light in dark mode */
@@ -294,7 +299,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-theme :is(h1, h2, h3, .operational-type) { font-family: var(--font-sans); }
 .dashboard-theme .card:hover { border-color: var(--color-warm-border); box-shadow: var(--shadow-raised); }
 .dashboard-theme .dashboard-control { border-radius: var(--radius-md); }
-.dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .dashboard-theme .dashboard-pager { flex-wrap: wrap; gap: 0.5rem; }
 /* Keep Leaflet's bottom-right corner (tile attribution) clear of the assistant
    bubble when a map is scrolled down to the viewport's bottom-right. */
@@ -303,11 +308,11 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   .dashboard-theme .dashboard-pager .dashboard-control { min-width: 2.75rem; height: 2.75rem; }
   .dashboard-theme .dashboard-pager nav { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 }
-.dashboard-theme .dashboard-button[data-variant="command"]:not(:disabled):is(:hover, :active) {
+.dashboard-theme .dashboard-button[data-variant="command"]:not(:disabled, [aria-disabled="true"]):is(:hover, :active) {
   border-color: var(--color-neutral-300);
   color: var(--color-ink);
 }
-.dashboard-theme .dashboard-button[data-variant="ghost"]:not(:disabled):hover {
+.dashboard-theme .dashboard-button[data-variant="ghost"]:not(:disabled, [aria-disabled="true"]):hover {
   background: var(--color-muted-bg);
   color: var(--color-ink);
 }
@@ -341,6 +346,13 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+/* Put the shared outline before the chrome-specific focus rule below. */
+.interactive:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 .dashboard-shell {
   background: var(--color-charcoal);
   color: var(--color-sidebar-fg);
@@ -551,8 +563,14 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; white-space: nowrap;
 }
 .cc-btn:hover:not(:disabled) { background: var(--color-muted-bg); }
-.cc-btn:focus-visible, .cc-focus:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-.cc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.cc-btn:focus-visible, .cc-focus:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.cc-btn:disabled {
+  opacity: 1;
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-fg);
+  border-color: var(--color-warm-border);
+  cursor: not-allowed;
+}
 .cc-btn-sm { height: 2rem; padding: 0 0.75rem; font-size: 0.8125rem; }
 .cc-btn-primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); font-weight: 600; padding: 0 1rem; }
 .cc-btn-primary:hover:not(:disabled) { background: var(--color-primary-dark); border-color: var(--color-primary-dark); }
@@ -575,14 +593,14 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   border: 0; background: transparent; color: var(--color-neutral-600); font-size: 0.875rem; font-weight: 500;
 }
 .cc-group-btn:hover { background: var(--color-muted-bg); color: var(--color-ink); }
-.cc-group-btn:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+.cc-group-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .cc-group-btn[aria-selected="true"] { background: var(--color-primary-100); color: var(--color-ink); font-weight: 600; }
 .cc-group-btn.cc-group-icon { padding: 0; color: var(--color-ink); }
 .cc-date-input {
   height: 100%; min-width: 0; padding: 0 0.75rem; border: 0; background: transparent;
   color: var(--color-ink); font-size: 0.875rem; font-weight: 500; font-variant-numeric: tabular-nums;
 }
-.cc-date-input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+.cc-date-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 
 /* Summary tiles: 2 → 4 columns, one row once the container is wide enough. */
 .cc-tiles-wrap { container-type: inline-size; }
@@ -993,19 +1011,75 @@ body {
 
 /* Focus ring */
 *:focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* Interactive — smooth transition + double-stroke focus ring for custom clickable
+/* Interactive — smooth transition + focus outline for custom clickable
    elements (edit buttons, status dropdowns, chevron toggles) that do not already
    get the default button focus treatment. */
 .interactive {
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
-.interactive:focus-visible {
+/* Unlayered focus defaults otherwise override Tailwind's inset utility. */
+.focus-visible\:outline-focus.focus-visible\:-outline-offset-2:focus-visible { outline-offset: -2px; }
+
+/* Placeholder utilities set their own colour, even when the field is disabled. */
+body:has(.dashboard-theme) .disabled\:text-disabled-fg:disabled::placeholder {
+  color: var(--color-disabled-fg);
+}
+
+/* The input and clear/remove buttons share one keyboard focus indicator. */
+.control-composite:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.control-composite:focus-within :focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Keep the original field, login and public controls, including body portals.
+   The dashboard shell is present even when its focused dialog is portaled. */
+body:not(:has(.dashboard-theme)) .interactive:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--color-surface-raised), 0 0 0 4px var(--color-primary);
+}
+body:not(:has(.dashboard-theme)) {
+  .dashboard-button:focus-visible {
+    box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-primary);
+  }
+  .dashboard-button:disabled {
+    border-color: var(--color-neutral-200);
+    background: var(--color-neutral-100);
+    color: var(--color-neutral-400);
+  }
+  .dashboard-button[data-variant="primary"]:disabled {
+    border-color: var(--color-neutral-300);
+    background: var(--color-neutral-200);
+  }
+  .dashboard-button[data-variant="ghost"]:disabled { border-color: transparent; background: transparent; }
+  .dashboard-button[data-variant="link"]:disabled { border-color: currentColor; background: transparent; }
+  .kit-text-field::placeholder, .kit-select-placeholder { color: var(--color-neutral-400); }
+  .kit-text-field:focus-visible {
+    box-shadow: 0 0 0 1px var(--color-white), 0 0 0 3px var(--color-ink);
+  }
+  .kit-text-field:disabled {
+    cursor: auto;
+    background: var(--color-surface-raised);
+    border-color: var(--color-control-border);
+    color: var(--color-ink);
+  }
+  .dashboard-control[role="combobox"]:is(:focus-visible, [aria-expanded="true"]) {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 30%, transparent);
+  }
+  .dashboard-control[role="combobox"]:disabled .truncate:not(.kit-select-placeholder) { color: var(--color-ink); }
+  .dashboard-control[role="combobox"]:disabled {
+    background: var(--color-muted-bg);
+    border-color: var(--color-control-border);
+    color: var(--color-neutral-400);
+  }
 }
 /* Only round the ring for elements with no radius of their own, so circular
    controls (rounded-full) keep their shape when focused. */
@@ -1101,7 +1175,9 @@ body {
 .text-tabular { font-variant-numeric: tabular-nums; }
 
 .state-disabled {
-  opacity: 0.5;
+  opacity: 1;
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-fg);
   cursor: not-allowed;
   pointer-events: none;
 }
