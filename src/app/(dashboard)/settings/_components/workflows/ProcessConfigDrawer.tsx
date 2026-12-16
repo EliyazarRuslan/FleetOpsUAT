@@ -190,9 +190,9 @@ function StateToggle({ value, disabled, onChange }: { value: ProcessState; disab
             disabled={disabled}
             onClick={() => onChange(s)}
             className={cn(
-              'interactive rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
+              'interactive rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg',
               value === s
-                ? s === 'ACTIVE' ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-inverse text-on-inverse'
+                ? s === 'ACTIVE' ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-inverse text-on-inverse disabled:bg-disabled-bg disabled:inset-ring disabled:inset-ring-disabled-fg'
                 : 'text-neutral-500 hover:text-ink',
             )}
           >

@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { fmtMoney } from '@/lib/format/number';
@@ -37,7 +39,7 @@ export default function QuotationLineEditor({ line, index, showIssue, canRemove,
           disabled={!canRemove}
           aria-label={`Remove line ${n}`}
           title={canRemove ? `Remove line ${n}` : 'A quotation needs at least one line'}
-          className="rounded-md p-1.5 text-neutral-500 transition-colors hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-30"
+          className={cn('rounded-md p-1.5 text-neutral-500 transition-colors hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

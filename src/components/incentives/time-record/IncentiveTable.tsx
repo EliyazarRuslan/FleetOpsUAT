@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -287,7 +288,7 @@ function IncentiveDraftEditor({
           onClick={addRow}
           disabled={!canAdd}
           title={canAdd ? undefined : 'Every incentive type already has a row'}
-          className="interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+          className={`interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
         >
           + Add incentive
         </button>

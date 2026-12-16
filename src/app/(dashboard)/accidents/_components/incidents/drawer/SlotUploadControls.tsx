@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useId, useState } from 'react';
 import Button from '@/components/ui/Button';
 import type { AttachmentKind } from '@/lib/accidents/vocabulary';
@@ -15,7 +16,7 @@ export function SlotUploadButton({ kind, label, busy, onUpload }: { kind: Attach
     if (file) onUpload(file);
   };
   return (
-    <label className={`${PICKER} ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+    <label aria-disabled={busy} className={`${PICKER} ${DISABLED_CONTROL} ${busy ? 'pointer-events-none' : ''}`}>
       <input type="file" className="sr-only" accept={acceptFor(kind)} onChange={onChange} disabled={busy} aria-label={`Upload a file to ${label}`} />
       <span aria-hidden>{busy ? 'Uploading…' : 'Upload file'}</span>
     </label>

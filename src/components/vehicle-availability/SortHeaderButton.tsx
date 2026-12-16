@@ -25,6 +25,7 @@ export default function SortHeaderButton({
       <span className="text-left">{label}</span>
       <span
         aria-hidden
+        // polish-allow:disabled-fade Only the sort arrow appears on hover.
         className={`text-xs leading-none transition-opacity ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}
       >
         {active && descending ? '▼' : '▲'}

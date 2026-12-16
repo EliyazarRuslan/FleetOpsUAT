@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import StatusMenu from '@/components/ui/StatusMenu';
 
@@ -11,7 +13,7 @@ function stopBubble(e: React.MouseEvent | React.KeyboardEvent): void {
 }
 
 const SECONDARY_BUTTON =
-  'interactive inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-600 hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+  cn('interactive inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-600 hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent');
 
 interface Props {
   vehicleNumber: string;

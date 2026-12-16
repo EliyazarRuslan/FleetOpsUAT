@@ -187,7 +187,7 @@ export default function PromoteModal({
                   onClick={() => !st.blocked && setSlot(m.key)}
                   disabled={st.blocked}
                   title={st.title}
-                  className={`${CHOICE_CLS} flex items-center justify-between disabled:cursor-not-allowed disabled:opacity-50 ${choiceStateCls(slot === m.key)}`}
+                  className={`${CHOICE_CLS} flex items-center justify-between disabled:cursor-not-allowed disabled:text-disabled-fg ${choiceStateCls(slot === m.key)}`}
                 >
                   <span>{m.label}</span>
                   <span className={`tabular-nums text-xs ${st.tone}`}>{st.label}</span>

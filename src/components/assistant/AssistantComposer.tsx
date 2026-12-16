@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import type { KeyboardEvent } from 'react';
 import { SendIcon } from './AssistantIcons';
 
@@ -47,7 +48,7 @@ export default function AssistantComposer({ inputId, value, placeholder, notice,
             onClick={onSend}
             disabled={!canSend}
             aria-label="Send message"
-            className="interactive mb-px inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] text-[var(--color-on-primary)] transition-colors hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50 lg:size-9"
+            className={`interactive mb-px inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] text-[var(--color-on-primary)] transition-colors hover:bg-[var(--color-primary-dark)] lg:size-9 ${DISABLED_CONTROL}`}
           >
             <SendIcon />
           </button>

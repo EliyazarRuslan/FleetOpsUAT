@@ -85,7 +85,7 @@ export function TextInput({
         }
       }}
       // flat-allow: input — inline edit control
-      className="h-6 w-full max-w-[13rem] rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+      className="h-6 w-full max-w-[13rem] rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-1 disabled:cursor-default disabled:bg-muted-bg disabled:text-ink"
     />
   );
 }

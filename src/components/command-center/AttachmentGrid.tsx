@@ -63,6 +63,7 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
         const cap = captions?.[url];
         const removing = removingUrl === url;
         return (
+          // polish-allow:disabled-fade Removal dims the attachment preview.
           <div key={url} className={`relative w-16 ${removing ? 'opacity-50' : ''}`}>
             {onRemove && (
               <button

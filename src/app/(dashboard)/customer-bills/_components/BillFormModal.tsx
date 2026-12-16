@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
@@ -11,7 +12,7 @@ import Textarea from '@/components/ui/textarea';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
-import { formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import type { CustomerBillDto } from '../page';
 
@@ -437,7 +438,7 @@ function LineRow({ line, index, canRemove, canEdit = () => true, onChange, onRem
           onClick={onRemove}
           disabled={!canRemove}
           aria-label={`Remove line ${index + 1}`}
-          className="p-2 rounded-md text-neutral-400 hover:text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-danger-border)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className={cn('p-2 rounded-md text-neutral-400 hover:text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-danger-border)] transition-colors', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -487,7 +488,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                   type="button"
                   onClick={() => onPick(claim)}
                   disabled={picked}
-                  className="flex w-full items-center justify-between gap-3 rounded-md border border-neutral-200/70 bg-surface-raised px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-surface-raised disabled:hover:border-neutral-200/70"
+                  className={`flex w-full items-center justify-between gap-3 rounded-md border border-neutral-200/70 bg-surface-raised px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors ${DISABLED_CONTROL}`}
                   aria-label={`Add claim ${claim.claimRef} (${formatCurrency(claim.amount)})`}
                 >
                   <span className="min-w-0">

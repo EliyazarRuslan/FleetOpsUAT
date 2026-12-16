@@ -165,6 +165,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
   const bodyId = `runner-row-body-${token.token}`;
 
   return (
+    // polish-allow:disabled-fade The timeline step is inactive.
     <div className={active ? '' : 'opacity-60'}>
       <button
         type="button"

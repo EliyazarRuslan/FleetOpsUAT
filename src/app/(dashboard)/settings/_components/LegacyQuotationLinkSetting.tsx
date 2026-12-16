@@ -39,7 +39,7 @@ export default function LegacyQuotationLinkSetting() {
   return (
     <div className="card mb-4 flex items-start gap-4 p-4">
       <div className="min-w-0 flex-1">
-        <p id="legacy-link-label" className="text-sm font-semibold text-ink">Legacy quotation links</p>
+        <p id="legacy-link-label" className={`text-sm font-semibold ${busy ? 'text-disabled-fg' : 'text-ink'}`}>Legacy quotation links</p>
         <p className="mt-0.5 text-xs text-neutral-500">
           Lets staff create a login-free link for a workshop to submit a quote. Switch off once workshops use the vendor
           portal — links already sent keep working until they expire.
@@ -54,7 +54,7 @@ export default function LegacyQuotationLinkSetting() {
         aria-labelledby="legacy-link-label"
         disabled={busy}
         onClick={() => save.mutate(!(enabled === true))}
-        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg ${
           enabled ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
         }`}
       >

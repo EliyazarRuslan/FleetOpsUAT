@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import type { Dispatch, SetStateAction } from 'react';
 import Select from '@/components/ui/Select';
 import Combobox from '@/components/ui/form/Combobox';
@@ -108,7 +109,7 @@ function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePair
               onClick={() => setScopePairs((prev) => (prev.length >= 10 ? prev : [...prev, { workshop: '', scope: '' }]))}
               disabled={scopePairs.length >= 10}
               // flat-allow: dashed add-row button
-              className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink disabled:opacity-40"
+              className={`interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
             >
               <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

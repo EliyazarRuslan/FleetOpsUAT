@@ -32,7 +32,7 @@ function PassFailToggle({
             value === 'pass'
               ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)] ring-2 ring-[var(--status-success-border)]'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
-          } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          } disabled:cursor-not-allowed disabled:text-disabled-fg`}
         >
           <svg className="size-4 shrink-0" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -49,7 +49,7 @@ function PassFailToggle({
             value === 'fail'
               ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)] ring-2 ring-[var(--status-danger-border)]'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
-          } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          } disabled:cursor-not-allowed disabled:text-disabled-fg`}
         >
           <svg className="size-4 shrink-0" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

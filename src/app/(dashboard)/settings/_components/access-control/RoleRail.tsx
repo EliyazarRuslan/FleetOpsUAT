@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { roleTone } from '../../_lib/types';
@@ -181,7 +182,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                 <button
                   type="submit"
                   disabled={createRole.isPending || newLabel.trim().length < 2}
-                  className="interactive flex-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black disabled:cursor-not-allowed disabled:opacity-50"
+                  className={`interactive flex-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black ${DISABLED_CONTROL}`}
                 >
                   {createRole.isPending ? 'Creating…' : 'Create'}
                 </button>

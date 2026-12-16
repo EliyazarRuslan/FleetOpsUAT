@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import Select from '@/components/ui/Select';
 import { statusDisplay } from '@/components/vehicle-availability/statusVocabulary';
@@ -53,7 +54,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
               disabled={!canRelease || releasing != null}
               onClick={() => onRelease(r.rootVehicle, status)}
               // flat-allow: button — release action
-              className="interactive rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
+              className={`interactive rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 ${DISABLED_CONTROL}`}
             >
               {releasing === r.rootVehicle ? 'Releasing…' : 'Release'}
             </button>

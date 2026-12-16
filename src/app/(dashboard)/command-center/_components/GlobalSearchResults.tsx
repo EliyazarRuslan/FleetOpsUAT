@@ -76,6 +76,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                 <button
                   type="button"
                   onClick={() => onGo(h)}
+                  // polish-allow:disabled-fade The result is already on the current board.
                   className={`interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-muted-bg)] sm:px-4 ${isCurrent ? 'opacity-60' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >

@@ -78,7 +78,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
           // flat-allow: the Early Job switch is a button control
           'interactive inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-2xs font-semibold',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-          'disabled:cursor-not-allowed disabled:opacity-60',
+          'disabled:cursor-not-allowed disabled:text-disabled-fg',
           tagged
             ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
             : 'border-neutral-200 bg-surface-raised text-neutral-500',
@@ -86,7 +86,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
       >
         <span aria-hidden className={cn('size-2 rounded-full', tagged ? 'bg-[var(--color-primary)]' : 'bg-neutral-300')} />
         Early Job
-        <span aria-hidden className="font-medium opacity-80">{tagged ? 'On' : 'Off'}</span>
+        <span aria-hidden className={cn('font-medium', !disabled && 'opacity-80')}>{tagged ? 'On' : 'Off'}</span>
       </button>
       <EarlyJobClosedChip item={item} />
       {blocked && <span id={reasonId} className="text-2xs text-neutral-500">{blocked}</span>}

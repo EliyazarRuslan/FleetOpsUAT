@@ -38,7 +38,7 @@ export default function DefaultSortControl({ columns, value, onChange }: Default
           value={value?.dir ?? 'asc'}
           disabled={!value}
           onChange={(e) => value && onChange({ key: value.key, dir: e.target.value === 'desc' ? 'desc' : 'asc' })}
-          className={`${SELECT} disabled:opacity-50`}
+          className={`${SELECT} disabled:cursor-default disabled:bg-muted-bg disabled:text-ink`}
         >
           <option value="asc">Ascending</option>
           <option value="desc">Descending</option>

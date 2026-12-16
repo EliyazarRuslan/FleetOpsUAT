@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import Spinner from '@/components/ui/spinner';
 import JobDetailExpanded from './JobDetailExpanded';
@@ -45,7 +47,7 @@ export default function JobDetailPanel({ jobId, handleSave, setSendTarget }: Job
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="interactive ml-2 font-semibold text-ink underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
+          className={cn('interactive ml-2 font-semibold text-ink underline underline-offset-2 hover:text-neutral-700', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           {isFetching ? 'Retrying…' : 'Retry'}
         </button>

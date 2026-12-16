@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import EmptyState from '@/components/ui/EmptyState';
 import type { SlotPanelState } from '../_lib/slotPanelState';
 
@@ -31,7 +33,7 @@ export default function SlotPanelFallback({ state, isFetching, refetch }: SlotPa
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="text-sm font-medium text-ink underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
+          className={cn('text-sm font-medium text-ink underline underline-offset-2 hover:text-neutral-700', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           {isFetching ? 'Retrying…' : 'Retry'}
         </button>

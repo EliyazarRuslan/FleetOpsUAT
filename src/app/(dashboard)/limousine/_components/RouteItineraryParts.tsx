@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import type { ReactNode } from 'react';
 import { formatHrs } from '@/lib/limousineTrip';
 import { ROUTE_SERVICE_TYPES, type AssignmentStatus, type RouteServiceType, type RouteStep, type RouteStepType } from '../_lib/newJob';
@@ -96,7 +97,7 @@ export function RouteStepPicker({ stepTypes, type, wide, canCreate, onType, onCr
             </button>
           ))}
         </div>
-        <button type="button" onClick={onCreate} disabled={!canCreate} className="interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-on-primary)] disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={onCreate} disabled={!canCreate} className={`interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-on-primary)] ${DISABLED_CONTROL}`}>
           Create
         </button>
       </div>

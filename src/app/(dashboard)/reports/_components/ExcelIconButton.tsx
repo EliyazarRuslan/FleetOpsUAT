@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import Spinner from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
@@ -34,7 +35,7 @@ export default function ExcelIconButton({
       className={cn(
         'interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-500',
         'hover:border-[var(--color-primary)] hover:text-ink',
-        'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--color-warm-border)] disabled:hover:text-neutral-500',
+        DISABLED_CONTROL,
         className,
       )}
     >

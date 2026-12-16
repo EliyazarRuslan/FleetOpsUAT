@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import type { KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { ASSISTANT_TABS, type AssistantTabConfig, type AssistantTabId } from './assistantTabs';
@@ -111,7 +112,7 @@ export default function AssistantHeader({
             disabled={!canClear}
             aria-label={`Clear ${tab.label} conversation`}
             title="Clear this tab's conversation"
-            className="interactive rounded-md px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-muted-bg hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            className={cn('interactive rounded-md px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-muted-bg hover:text-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
           >
             Clear
           </button>

@@ -3,12 +3,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cssRules, scanScope } from './scan';
 
-describe('disabled controls are never faded (kit)', () => {
+describe('disabled controls are never faded (dashboard)', () => {
   it('no disabled:opacity utility', () => {
-    expect(scanScope('kit', /(?:aria-|group-|peer-)?disabled:opacity-/, 'disabled-fade')).toEqual([]);
+    expect(scanScope('dashboard', /(?:aria-|group-|peer-)?disabled:opacity-/, 'disabled-fade')).toEqual([]);
   });
   it('no pale disabled ink', () => {
-    expect(scanScope('kit', /disabled:text-neutral-[34]00/, 'disabled-fade')).toEqual([]);
+    expect(scanScope('dashboard', /disabled:text-neutral-[34]00/, 'disabled-fade')).toEqual([]);
+  });
+  it('no conditional fade on a disabled or busy control', () => {
+    expect(scanScope('dashboard', /(?:disabled|busy|empty)\s*(?:\?|&&)[^\n]*opacity-(?:40|50|60)/, 'disabled-fade')).toEqual([]);
   });
 });
 describe('focus ring (kit)', () => {
@@ -20,7 +23,7 @@ describe('CSS never fades a disabled control', () => {
   it('no :disabled rule with opacity below 1', () => {
     const faded = cssRules('dashboard')
       .filter((rule) => /:disabled|\[disabled\]|\[aria-disabled|-disabled\b/.test(rule.selector))
-      .filter((rule) => /opacity:\s*(?:0?\.\d+|0)\s*(?:;|$)/.test(rule.body))
+      .filter((rule) => /opacity:\s*(?:0?\.\d+|0)\s*(?:!important\s*)?(?:;|$)/.test(rule.body))
       .map((rule) => `${rule.file}: ${rule.selector}`);
     expect(faded).toEqual([]);
   });

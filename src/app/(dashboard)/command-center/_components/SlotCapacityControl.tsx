@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
@@ -154,7 +156,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               disabled={draft <= MIN_CAPACITY}
               aria-label="Decrease capacity"
               // flat-allow: stepper button
-              className="interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink disabled:opacity-40"
+              className={cn('interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               −
             </button>
@@ -165,7 +167,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               disabled={draft >= MAX_CAPACITY}
               aria-label="Increase capacity"
               // flat-allow: stepper button
-              className="interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink disabled:opacity-40"
+              className={cn('interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               +
             </button>
@@ -196,7 +198,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               type="button"
               onClick={save}
               disabled={saving}
-              className="interactive rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-60"
+              className={`interactive rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
             >
               {saving ? 'Saving…' : 'Save'}
             </button>

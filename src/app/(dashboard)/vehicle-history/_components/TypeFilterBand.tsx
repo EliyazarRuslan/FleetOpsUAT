@@ -70,14 +70,16 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
                 active
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]'
                   : 'border-[var(--color-warm-border)] bg-surface-raised hover:border-[var(--color-primary)]/50 hover:bg-[var(--color-muted-bg)]',
-                empty && 'cursor-not-allowed opacity-50 hover:border-[var(--color-warm-border)] hover:bg-surface-raised',
+                empty && 'disabled:cursor-not-allowed disabled:text-disabled-fg hover:border-[var(--color-warm-border)] hover:bg-surface-raised',
+                // polish-allow:disabled-fade Selected empty filters remain clickable to clear them.
+                empty && active && 'opacity-50',
               )}
             >
               <span aria-hidden className={cn('size-2 shrink-0 rounded-full', empty ? 'bg-neutral-300' : TYPE_DOT[type])} />
-              <span className="text-sm font-medium text-neutral-600">
+              <span className={cn('text-sm font-medium', (!empty || active) && 'text-neutral-600')}>
                 {TYPE_LABEL[type]}
               </span>
-              <span className="text-sm font-semibold tabular-nums text-ink">{known ? count : '—'}</span>
+              <span className={cn('text-sm font-semibold tabular-nums', (!empty || active) && 'text-ink')}>{known ? count : '—'}</span>
             </button>
           );
         })}

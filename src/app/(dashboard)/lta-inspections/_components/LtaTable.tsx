@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import { PlateCell } from '@/components/ui/table';
 import Select from '@/components/ui/Select';
@@ -37,7 +38,7 @@ export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave, on
     <div className="overflow-hidden">
       {/* crm-list-table paints the gold list-page thead band (globals.css) */}
       <div className="crm-list-table overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+        <table aria-busy={busy} className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-200">
               <th className="label-th px-4 py-2.5 text-left">Vehicle</th>
@@ -50,7 +51,7 @@ export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave, on
               <th className="label-th px-4 py-2.5 text-right">Docs</th>
             </tr>
           </thead>
-          <tbody className={cn('divide-y divide-neutral-100', busy && 'opacity-60')}>
+          <tbody className="divide-y divide-neutral-100">
             {rows.map((row) => (
               <LtaRow
                 key={row.id}
@@ -184,7 +185,9 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
           aria-label={`Documents for ${row.vehicleNumber}`}
           className={cn(
             'inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
-            'text-ink hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+            'text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+            DISABLED_CONTROL,
+            'disabled:bg-transparent disabled:border-transparent',
           )}
         >
           <svg className="size-4" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

@@ -30,6 +30,7 @@ export default function CapacityBar({
   const { pct, tone, note } = capacityState(count, max);
   return (
     <span
+      // polish-allow:disabled-fade This time slot has passed.
       className={`inline-flex items-center gap-2 ${passed ? 'opacity-50' : ''}`}
       title={`${count} of ${max} booked today, including done and ready-to-return jobs`}
     >

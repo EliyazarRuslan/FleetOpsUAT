@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -101,7 +102,7 @@ export default function SyncStatusSection() {
           type="button"
           onClick={() => refetch()}
           disabled={loading}
-          className="h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 disabled:opacity-50"
+          className={`h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 ${DISABLED_CONTROL}`}
         >
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>

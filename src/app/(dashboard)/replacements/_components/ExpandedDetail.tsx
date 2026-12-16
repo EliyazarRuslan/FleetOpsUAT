@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useId } from 'react';
 import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
@@ -107,7 +108,7 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
                   ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
                   : NO_EDIT_TITLE}
               // flat-allow: button — warning action
-              className="interactive rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--status-warning-border)]"
+              className={`interactive rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-warning-fg)] hover:bg-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 ${DISABLED_CONTROL}`}
             >
               Swap replacement
             </button>

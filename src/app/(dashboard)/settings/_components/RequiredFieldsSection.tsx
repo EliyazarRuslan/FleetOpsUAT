@@ -52,7 +52,7 @@ function RequiredToggle({ checked, disabled, label, onChange }: { checked: boole
       aria-label={`${label} required`}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg ${
         checked ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
       }`}
     >
@@ -71,7 +71,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
   return (
     <li className="flex items-center gap-4 border-t border-[var(--color-warm-border)] py-3 first:border-t-0">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink">
+        <p className={`text-sm font-medium ${field.locked || busy ? 'text-disabled-fg' : 'text-ink'}`}>
           {field.label}
           {field.locked && (
             <span className="ml-2 rounded-sm bg-neutral-100 px-1.5 py-px text-3xs font-bold uppercase tracking-label text-neutral-500">Always required</span>
@@ -89,7 +89,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
           )}
         </p>
       </div>
-      <span className={`w-16 text-right text-xs font-semibold ${field.required ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-400'}`}>
+      <span className={`w-16 text-right text-xs font-semibold ${field.locked || busy ? 'text-disabled-fg' : field.required ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-400'}`}>
         {field.required ? 'Required' : 'Optional'}
       </span>
       <RequiredToggle

@@ -1,3 +1,4 @@
+import { DISABLED_CONTROL } from "@/components/ui/controlStates";
 import { useId, type InputHTMLAttributes } from "react";
 import type { MaintenancePlan } from "@/lib/maintenance/types";
 import { nextDueDefaults } from "./configureDefaults";
@@ -6,7 +7,7 @@ import { displayDate, displayKm } from "./presentation";
 export const inputClass =
   "interactive w-full rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-sm text-ink";
 export const buttonClass =
-  "interactive rounded-md border border-warm-border px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
+  `interactive rounded-md border border-warm-border px-4 py-2 text-sm font-medium ${DISABLED_CONTROL}`;
 export const primaryClass = `${buttonClass} bg-primary text-[var(--color-on-primary)]`;
 
 export function Field({

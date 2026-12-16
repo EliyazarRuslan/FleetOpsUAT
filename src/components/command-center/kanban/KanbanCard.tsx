@@ -39,6 +39,7 @@ export default function KanbanCard({ job: j, columnLabel, sourceKey, draggable, 
         onDragStart(j.id);
       }}
       onDragEnd={onDragEnd}
+      // polish-allow:disabled-fade Dragging dims the source card.
       className={`group relative ${dragging ? 'opacity-40' : ''} ${glow}`}
     >
       <button

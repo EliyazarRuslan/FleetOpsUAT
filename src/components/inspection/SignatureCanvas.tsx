@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import Image from '@/components/security/CspImage';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 
@@ -137,7 +138,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           type="button"
           onClick={saveSignature}
           disabled={!hasDrawn}
-          className="interactive px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-md hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+          className={`interactive px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-md hover:bg-primary-dark touch-manipulation ${DISABLED_CONTROL}`}
         >
           Save Signature
         </button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -151,7 +152,7 @@ function UserList({ users, loading, loadError, selected, onSelect }: {
 
 function userOptionClass(selected: boolean, disabled: boolean): string {
   if (selected) return 'border-[var(--color-primary)] bg-[var(--color-primary-50)]';
-  if (disabled) return 'cursor-not-allowed border-neutral-100 bg-neutral-50 opacity-60';
+  if (disabled) return DISABLED_CONTROL;
   return 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50';
 }
 
@@ -167,8 +168,8 @@ function UserOption({ user: u, selected, onSelect }: { user: MobileUser; selecte
         className={`interactive flex w-full items-start justify-between rounded-md border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${userOptionClass(selected, disabled)}`}
       >
         <span>
-          <span className="block text-sm font-medium text-ink">{u.fullName}</span>
-          <span className="block text-xs text-neutral-500">{u.email}</span>
+          <span className={`block text-sm font-medium ${disabled ? 'text-disabled-fg' : 'text-ink'}`}>{u.fullName}</span>
+          <span className={`block text-xs ${disabled ? 'text-disabled-fg' : 'text-neutral-500'}`}>{u.email}</span>
           {disabled && <span className="mt-1 block text-xs text-[var(--status-danger-fg)]">No web account yet — create one before dispatching.</span>}
         </span>
         <StatusBadge tone="neutral" size="sm">{statusLabel(u.role)}</StatusBadge>

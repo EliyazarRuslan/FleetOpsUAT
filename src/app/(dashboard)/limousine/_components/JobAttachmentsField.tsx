@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -75,7 +76,7 @@ export default function JobAttachmentsField({ jobId, pending, onPendingChange }:
         <input ref={inputRef} type="file" multiple accept={MASTER_RATE_DOCUMENT_ACCEPT} className="sr-only" tabIndex={-1}
           aria-hidden="true" onChange={(event) => onPick(event.target.files)} />
         <button type="button" aria-describedby="lj-job-attachments-label" disabled={upload.isPending} onClick={() => inputRef.current?.click()}
-          className="interactive rounded-lg border border-[var(--color-primary)] px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+          className={`interactive rounded-lg border border-[var(--color-primary)] px-3 py-1 text-xs font-semibold ${DISABLED_CONTROL}`}>
           {upload.isPending ? 'Uploading...' : 'Attach file'}
         </button>
       </div>

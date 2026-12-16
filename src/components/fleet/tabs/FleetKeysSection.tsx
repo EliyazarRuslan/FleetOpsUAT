@@ -6,7 +6,7 @@ import { toDateInput } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
 // flat-allow: input
-const KEY_INPUT = 'block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400';
+const KEY_INPUT = 'block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-default disabled:bg-muted-bg disabled:text-ink';
 const DENIED = 'Not permitted for your role';
 
 interface KeysProps {
@@ -48,14 +48,14 @@ export default function FleetKeysSection({ v, onSave, canEdit }: KeysProps) {
   const p = { v, onSave, canEdit };
 
   const missingToggle = (
-    <label className="flex items-center gap-1.5 text-xs font-medium text-neutral-600">
+    <label className="flex items-center gap-1.5 text-xs font-medium text-neutral-600 has-disabled:cursor-not-allowed has-disabled:text-disabled-fg">
       <input
         type="checkbox"
         checked={Boolean(v.keysMissing)}
         onChange={(e) => onSave(String(v.id), 'keysMissing', e.target.checked ? '1' : '0')}
         disabled={!canEdit('keysMissing')}
         title={canEdit('keysMissing') ? undefined : DENIED}
-        className="size-3.5 accent-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+        className="size-3.5 accent-red-600 disabled:cursor-not-allowed"
       />
       Missing
     </label>

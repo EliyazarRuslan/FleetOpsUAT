@@ -216,6 +216,7 @@ function MonthGrid({ days, month, today, jobs, onOpenWeek, onOpenJob }: { days: 
               {/* Four Job IDs a row, each a quarter of the day's width. */}
               <ul className="grid grid-cols-4 gap-0.5">
                 {shown.map((job) => (
+                  // polish-allow:disabled-fade The job falls outside the displayed month.
                   <li key={job.id} className={`overflow-hidden truncate rounded-sm px-0.5 py-px text-center font-mono text-xs font-bold leading-5 ${fillOf(job)} ${inMonth ? '' : 'opacity-60'}`}>
                     <button type="button" title={`${jobSummary(job)}${job.editable ? ' — click to edit' : ''}`} aria-label={`${job.editable ? 'Edit ' : ''}${jobSummary(job)}`} disabled={!job.editable}
                       onClick={() => onOpenJob(job)} className={`${CHIP_BUTTON} block truncate px-0.5 py-px`}>

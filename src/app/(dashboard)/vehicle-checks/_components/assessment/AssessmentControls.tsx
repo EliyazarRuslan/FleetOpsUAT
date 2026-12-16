@@ -19,7 +19,7 @@ interface ControlsProps {
 }
 
 // flat-allow: option chips keep their frame
-const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg';
 const TABLES: readonly { id: PriceTable; label: string }[] = [{ id: 'ASIAN', label: 'Asian' }, { id: 'CONTINENTAL', label: 'Continental' }];
 
 function PriceTableSwitch({ view, draft, dispatch, readOnly }: ControlsProps) {
@@ -37,7 +37,7 @@ function PriceTableSwitch({ view, draft, dispatch, readOnly }: ControlsProps) {
               disabled={readOnly || (forced && t.id === 'CONTINENTAL')}
               onClick={() => dispatch({ type: 'priceTable', value: t.id })}
               className={cn(CHIP, active
-                ? 'border-inverse bg-inverse text-on-inverse'
+                ? 'border-inverse bg-inverse text-on-inverse disabled:bg-disabled-bg disabled:inset-ring disabled:inset-ring-disabled-fg'
                 : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]')}
             >
               {t.label}

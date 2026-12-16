@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import type { ComponentProps, ReactNode } from 'react';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import Spinner from '@/components/ui/spinner';
@@ -93,7 +95,7 @@ export default function SearchToolbar({
                 type="button"
                 onClick={() => refetch()}
                 disabled={isFetching}
-                className="font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-60"
+                className={cn('font-semibold underline underline-offset-2 enabled:hover:opacity-80', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
               >
                 {isFetching ? 'Retrying…' : 'Retry'}
               </button>

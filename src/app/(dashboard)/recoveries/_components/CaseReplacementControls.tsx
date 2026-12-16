@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import RemoveReplacementButton from '@/app/(dashboard)/command-center/_components/RemoveReplacementButton';
@@ -69,7 +70,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
             type="button"
             onClick={() => setShowAssign(true)}
             disabled={plate === ''}
-            className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+            className={`interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${DISABLED_CONTROL}`}
             title="Assign replacement vehicle"
             aria-label={`Assign replacement vehicle for ${plate || 'job'}`}
           >
@@ -93,7 +94,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
             type="button"
             onClick={() => void saveDecision('NEEDED')}
             disabled={plate === ''}
-            className="interactive inline-flex h-6 items-center px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40"
+            className="interactive inline-flex h-6 items-center px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:text-disabled-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40"
             title="Replacement vehicle needed"
             aria-label={`Replacement needed for ${plate || 'job'}`}
           >
@@ -103,7 +104,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
             type="button"
             onClick={() => void saveDecision('NONE')}
             disabled={plate === ''}
-            className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+            className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:text-disabled-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
             title="No replacement needed"
             aria-label={`No replacement needed for ${plate || 'job'}`}
           >

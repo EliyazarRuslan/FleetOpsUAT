@@ -94,7 +94,7 @@ function MultiDateCalendar({ value, onChange, markDate }: { value: readonly stri
               onPointerEnter={() => { if (drag.current) apply(day, drag.current); }}
               // Pointer presses are handled above; a click with no pointer (detail 0) is the keyboard.
               onClick={(e) => { if (e.detail === 0) apply(day, on ? 'remove' : 'add'); }}
-              className={`interactive h-9 rounded-md text-sm disabled:cursor-not-allowed disabled:opacity-35 ${on ? 'bg-[var(--color-primary)] font-semibold text-[var(--color-on-primary)]' : 'hover:bg-[var(--color-muted-bg)]'} ${day === markDate ? 'ring-1 ring-inset ring-ink' : ''}`}>
+              className={`interactive h-9 rounded-md text-sm disabled:cursor-not-allowed disabled:text-disabled-fg ${on ? 'bg-[var(--color-primary)] font-semibold text-[var(--color-on-primary)] disabled:bg-disabled-bg disabled:inset-ring disabled:inset-ring-disabled-fg' : 'hover:bg-[var(--color-muted-bg)]'} ${day === markDate ? 'ring-1 ring-inset ring-ink' : ''}`}>
               {Number(day.slice(8))}
             </button>
           );

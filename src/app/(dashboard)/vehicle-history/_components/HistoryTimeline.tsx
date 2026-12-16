@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
@@ -224,7 +225,7 @@ function PagerButton({
       onClick={onClick}
       disabled={disabled}
       // flat-allow: pager button
-      className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-raised"
+      className={`interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)] ${DISABLED_CONTROL}`}
     >
       {loading && <Spinner size="sm" />}
       {label}

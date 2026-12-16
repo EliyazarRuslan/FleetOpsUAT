@@ -119,7 +119,7 @@ function ActiveSwitch({ label, active, disabled, onToggle }: { label: string; ac
       aria-label={`${label} active`}
       disabled={disabled}
       onClick={onToggle}
-      className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg ${
         active ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
       }`}
     >

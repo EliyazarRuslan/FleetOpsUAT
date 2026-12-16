@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { LimousineJobContact, LimousineJobContactType } from '@/lib/limousineJobContacts';
@@ -8,7 +10,7 @@ import { POPOVER_DIVIDER, POPOVER_HEAD, POPOVER_PANEL, popoverOptionClass } from
 import type { PopoverPosition } from './useAnchoredPopover';
 import type { JobContactSearch } from './useJobContacts';
 
-const LINK_BUTTON = 'interactive font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)] disabled:opacity-60';
+const LINK_BUTTON = cn('interactive font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent');
 
 export interface JobContactPopoverProps {
   type: LimousineJobContactType;

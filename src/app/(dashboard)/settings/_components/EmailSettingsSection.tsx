@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -202,7 +203,7 @@ export default function EmailSettingsSection() {
               <button
                 type="submit"
                 disabled={!cfg.enabled || testMutation.isPending}
-                className="shrink-0 rounded-md bg-inverse px-4 py-2 text-sm font-medium text-on-inverse transition-colors hover:bg-inverse/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className={`shrink-0 rounded-md bg-inverse px-4 py-2 text-sm font-medium text-on-inverse transition-colors hover:bg-inverse/90 ${DISABLED_CONTROL}`}
               >
                 {testMutation.isPending ? 'Sending…' : 'Send test email'}
               </button>

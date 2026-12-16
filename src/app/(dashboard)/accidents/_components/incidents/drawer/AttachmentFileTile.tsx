@@ -52,6 +52,7 @@ function Preview({ file, slotLabel, onEnlarge }: Pick<AttachmentFileTileProps, '
 export default function AttachmentFileTile({ file, slotLabel, onEnlarge, onRemove, removing = false }: AttachmentFileTileProps) {
   const { view, attachment, fromStatement } = file;
   return (
+    // polish-allow:disabled-fade Removal dims the attachment tile.
     <li className={`flex w-full items-start gap-3 sm:w-[calc(50%-0.375rem)] ${removing ? 'opacity-50' : ''}`}>
       <Preview file={file} slotLabel={slotLabel} onEnlarge={onEnlarge} />
       <div className="min-w-0 flex-1 space-y-0.5">

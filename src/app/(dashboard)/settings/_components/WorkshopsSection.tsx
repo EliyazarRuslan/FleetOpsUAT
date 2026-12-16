@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -45,7 +46,7 @@ function WorkshopRow({ workshop: w, onRename, onToggle, toggling }: {
         disabled={toggling}
         title={inactive ? `Reactivate ${w.label}` : `Deactivate ${w.label} — hides it from suggestions`}
         aria-label={inactive ? `Reactivate ${w.label}` : `Deactivate ${w.label}`}
-        className={`interactive shrink-0 rounded-md border px-2.5 py-1 text-3xs font-extrabold uppercase tracking-label disabled:opacity-50 ${
+        className={`interactive shrink-0 rounded-md border px-2.5 py-1 text-3xs font-extrabold uppercase tracking-label ${DISABLED_CONTROL} ${
           inactive
             ? 'border-[var(--status-success-border)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-bg)]'
             : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-ink'

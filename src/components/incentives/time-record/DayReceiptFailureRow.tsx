@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { fmtSgTime } from '@/lib/sgTime';
 import { RECEIPT_COLUMNS } from './DayReceiptRows';
 import { isFailureReviewed } from './ledger.helpers';
@@ -51,7 +53,7 @@ export function DayReceiptFailureRow({
             onClick={() => onReview(line)}
             disabled={reviewing}
             aria-label={`Keep the failed visit pay for ${line.jobRef ?? 'this job'}`}
-            className="interactive rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10 disabled:opacity-50"
+            className={cn('interactive rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
           >
             OK ✓
           </button>
