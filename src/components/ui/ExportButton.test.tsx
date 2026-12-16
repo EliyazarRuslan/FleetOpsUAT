@@ -57,6 +57,7 @@ const workshop = { type: 'workshop', label: 'Workshop jobs' };
 it('names a partial export with formatted counts without changing the download', () => {
   render(<ExportButton items={[{ ...workshop, params: { q: 'SBA' } }]} loadedCount={1000} totalCount={4210} />);
   const link = screen.getByRole('link', { name: 'Export loaded 1,000 of 4,210' });
+  expect(link.textContent).toContain('· Current filters');
   expect(link.getAttribute('href')).toBe('/api/export/workshop?q=SBA');
   expect(link.hasAttribute('download')).toBe(true);
 });
@@ -73,6 +74,7 @@ it('labels disabled downloads and menu triggers without changing the menu items'
   const name = 'Export loaded 1,000 of 4,210';
   const { rerender } = render(<ExportButton items={[workshop]} disabled {...counts} />);
   expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
+  expect(screen.getByRole('button', { name }).textContent).toContain('· All workshop jobs');
   rerender(<ExportButton items={[workshop, { type: 'jobs', label: 'Jobs' }]} {...counts} />);
   fireEvent.click(screen.getByRole('button', { name }));
   expect(screen.getByRole('link', { name: 'Jobs' }).getAttribute('href')).toBe('/api/export/jobs');

@@ -40,6 +40,22 @@ export interface QueryStateProps {
   children: ReactNode;
 }
 
+type QueryFailureProps = Pick<QueryStateProps, 'query' | 'what' | 'hasData' | 'bare' | 'errorTitle'>;
+
+/** A failed initial load owns the region. A failed refresh leaves cached results usable. */
+export function QueryFailure({ query, what, hasData, bare, errorTitle }: QueryFailureProps) {
+  if (!hasData) {
+    return <ErrorState role="alert" compact bare={bare} what={what} title={errorTitle} error={query.error} onRetry={query.refetch} />;
+  }
+  return (
+    <ErrorInlineAlert
+      tone="warning"
+      message={`Couldn't refresh ${what}. Showing the last available data.`}
+      action={<Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Retry</Button>}
+    />
+  );
+}
+
 /**
  * The one loading / error / empty switch for a TanStack Query result:
  * pending → skeleton (never a false "0 rows"), error → `ErrorState` with a
@@ -50,23 +66,14 @@ export interface QueryStateProps {
 export default function QueryState({
   query, what, errorTitle, isEmpty = false, hasData = false, empty, skeleton, bare = false, children,
 }: QueryStateProps) {
-  if (query.isError && !hasData) {
-    return (
-      <div role="alert">
-        <ErrorState compact bare={bare} what={what} title={errorTitle} error={query.error} onRetry={query.refetch} />
-      </div>
-    );
-  }
+  const failure = query.isError && (
+    <QueryFailure query={query} what={what} hasData={hasData} bare={bare} errorTitle={errorTitle} />
+  );
+  if (failure && !hasData) return failure;
   if (query.isPending) return <>{skeleton ?? <SkeletonList label={what} />}</>;
   return (
     <>
-      {query.isError && (
-        <ErrorInlineAlert
-          tone="warning"
-          message={`Couldn't refresh ${what}. Showing the last available data.`}
-          action={<Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Retry</Button>}
-        />
-      )}
+      {failure}
       {isEmpty ? (
         <EmptyState
           compact

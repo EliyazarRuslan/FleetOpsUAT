@@ -232,12 +232,7 @@ export default function InspectionsPage() {
         title="Inspections"
         actions={
           <>
-            <ExportButton
-              items={[{ type: 'inspections', label: 'Inspections' }]}
-              rowCount={unfilteredTotal(data, hasActiveFilters)}
-              loadedCount={inspections.length}
-              totalCount={data?.data.pagination.total}
-            />
+            <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} rowCount={unfilteredTotal(data, hasActiveFilters)} />
             <Button onClick={() => setShowCreate(true)}>New inspection</Button>
           </>
         }

@@ -1,6 +1,8 @@
 'use client';
 
-import QueryState from '@/components/ui/QueryState';
+import EmptyState from '@/components/ui/EmptyState';
+import { QueryFailure } from '@/components/ui/QueryState';
+import SkeletonList from '@/components/ui/SkeletonList';
 import { creditsRemaining, type AccountMasterRatePeriod } from '@/lib/limousineAccountRates';
 import { masterAccountLabel, masterPeriodOptionLabel, parseCreditsInput } from '../_lib/masterContracts';
 import type { CustomerAccount } from './CustomerAccountField';
@@ -54,30 +56,31 @@ export default function MasterContractPickers({ accounts, selection }: { account
   );
 }
 
+/** Disabled queries can be pending while idle. Only a first fetch needs a skeleton. */
+function RateLoadStatus({ query, what, hasData }: {
+  query: MasterContractSelection['periods'] | MasterContractSelection['selectedPeriod'];
+  what: string;
+  hasData: boolean;
+}) {
+  if (query.isLoading) return <SkeletonList label={what} />;
+  if (query.isError) return <QueryFailure bare query={query} what={what} hasData={hasData} />;
+  return null;
+}
+
 /** Create warning and loading / error lines for the picked account and period. */
 export function MasterContractStatus({ selection }: { selection: MasterContractSelection }) {
   const { createNotice, selectedAccount, periods, selectedPeriod, selectedPeriodId } = selection;
-  const account = Boolean(selectedAccount);
-  const period = Boolean(selectedPeriodId);
   return (
     <>
       {createNotice && <p role="alert" className="text-sm text-[var(--status-warning-fg)]">{createNotice}</p>}
-      {account && (
-        <QueryState
-          bare
-          what="rate periods"
-          query={periods}
-          hasData={Boolean(periods.data?.data.length)}
-          isEmpty={periods.data?.data.length === 0}
-          empty={{ title: 'No rate periods', description: 'This account has no contract periods yet.' }}
-        >
-          {null}
-        </QueryState>
+      {selectedAccount && (
+        <RateLoadStatus query={periods} what="rate periods" hasData={Boolean(periods.data?.data.length)} />
       )}
-      {period && (
-        <QueryState bare what="period rates" query={selectedPeriod} hasData={Boolean(selection.editorPeriod)}>
-          {null}
-        </QueryState>
+      {selectedAccount && !periods.isError && !periods.isLoading && periods.data?.data.length === 0 && (
+        <EmptyState bare compact title="No rate periods" description="This account has no contract periods yet." />
+      )}
+      {selectedAccount && selectedPeriodId && (
+        <RateLoadStatus query={selectedPeriod} what="period rates" hasData={Boolean(selection.editorPeriod)} />
       )}
     </>
   );

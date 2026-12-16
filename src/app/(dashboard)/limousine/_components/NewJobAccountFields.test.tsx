@@ -32,6 +32,9 @@ const { invalidateContactQueries } = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
+    if (queryKey.includes('unmatched')) {
+      return { data: { data: [] }, isSuccess: true, isFetching: false, isError: false };
+    }
     if (queryKey.includes('stale')) {
       return {
         isError: true, error: new Error('Offline'), refetch: refetchSearch,
@@ -470,4 +473,18 @@ it.each(['accounts', 'saved contacts'])('keeps stale %s and Retry together in th
   expect(fireEvent.mouseDown(retry)).toBe(false);
   fireEvent.click(retry);
   expect(refetchSearch).toHaveBeenCalledOnce();
+});
+
+it('uses short headings for empty account and saved contact searches', () => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  fireEvent.change(company, { target: { value: 'unmatched' } });
+  expect(screen.getByText('No matching accounts')).toBeTruthy();
+  expect(screen.getByText(/Try another search\./)).toBeTruthy();
+  fireEvent.change(company, { target: { value: 'Example Mobility' } });
+  fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  const name = screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  fireEvent.change(name, { target: { value: 'unmatched' } });
+  expect(screen.getByText('No matching saved contacts')).toBeTruthy();
+  expect(screen.getByText(/Try another name\./)).toBeTruthy();
 });

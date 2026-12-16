@@ -172,8 +172,6 @@ export default function RecoveryCompletedPage() {
         description={isLoading ? 'Loading…' : jobCountLabel(meta?.total ?? 0)}
         actions={
           <ExportButton
-            loadedCount={data?.data?.length}
-            totalCount={meta?.total}
             items={[{ type: 'recovery-completed', label: 'Completed recovery jobs', params: { ...filters } }]}
             rowCount={meta?.total}
             disabled={!canExport}

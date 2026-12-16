@@ -107,7 +107,6 @@ export default function VehicleMovementHistoryTab({ onSelectVehicle }: VehicleMo
         search={{ value: url.search.input, onChange: url.search.onChange, onClear: url.search.clear, placeholder: 'Search plate or customer…', label: 'Search plate or customer' }}
         count={query.data ? fmtCount(total, 'movement') : undefined}
         exportItem={{ type: 'fleet-movement-history', label: 'Vehicle movements', path: '/api/fleet/export/movement-history', params: { q: url.search.query, sort: url.sort.key, dir: url.sort.key ? url.sort.dir : '' } }}
-        loadedCount={rows.length}
         exportRows={query.data ? total : undefined}
       />
       <QueryState

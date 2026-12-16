@@ -55,14 +55,7 @@ function CustomersWorkspaceInner({ code }: { code: string | null }) {
       <PageHeader
         title="Customers"
         description="Agreement customers, their vehicles and contract terms"
-        actions={(
-          <ExportButton
-            items={[{ type: 'customers', label: 'Customers' }]}
-            rowCount={result.initialLoad ? undefined : result.allCount}
-            loadedCount={result.customers.length}
-            totalCount={result.total}
-          />
-        )}
+        actions={<ExportButton items={[{ type: 'customers', label: 'Customers' }]} rowCount={result.initialLoad ? undefined : result.allCount} />}
       />
 
       <div className="card overflow-hidden">

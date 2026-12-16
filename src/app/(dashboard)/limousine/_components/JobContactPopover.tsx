@@ -139,7 +139,7 @@ function ContactSearchResults(props: JobContactPopoverProps) {
       query={query}
       hasData={matches.length > 0}
       isEmpty={query.isSuccess && !matches.length && !offerSave}
-      empty={{ title: 'No matching saved contacts.', description: 'Try another name.' }}
+      empty={{ title: 'No matching saved contacts', description: 'Try another name.' }}
     >
       {offerSave && <NoMatchSave {...props} />}
       {matches.length > 0 && <ContactOptions type={type} matches={matches} onChoose={onChoose} />}

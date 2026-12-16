@@ -59,8 +59,6 @@ export default function JobCompletedWorkspace() {
         description={`${query.data ? fmtCount(total, 'record') : '—'} · Detailing jobs marked completed`}
         actions={
           <ExportButton
-            loadedCount={rows.length}
-            totalCount={query.data?.total}
             items={[{ type: 'job-completed', label: 'Completed jobs' }]}
             disabled={!perms.canExport}
             title={perms.canExport ? undefined : 'Not permitted for your role'}

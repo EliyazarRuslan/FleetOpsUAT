@@ -82,11 +82,12 @@ beforeEach(() => { storedViews = null; nav.set(''); nav.replace.mockClear(); stu
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('FleetListingTab saved views (CCE listing)', () => {
-  it('labels partial fleet exports with the server total and leaves the download target intact', async () => {
+  it('keeps the filtered fleet export independent of the loaded page', async () => {
+    nav.set('type=PV');
     stubFetch(4210);
     renderTab();
     await screen.findAllByText('SBA1234A');
-    const link = screen.getByRole('link', { name: 'Export loaded 2 of 4,210' });
+    const link = screen.getByRole('link', { name: /Export \(\.xlsx\).*Current filters/ });
     expect(link.getAttribute('href')).toMatch(/^\/api\/fleet\/export\/cce-fleet-listing/);
   });
 

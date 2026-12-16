@@ -69,11 +69,36 @@ it('keeps the master account picker usable when its periods fail', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy());
 });
 
-it('labels the loaded page while preserving the repair report download URL', () => {
+it('keeps the repair export scope independent of the loaded page', () => {
   responses.set('repair-completed', {
     data: { data: [{ id: '1', vehicleNumber: 'SBA123' }], meta: { page: 1, total: 4210, totalPages: 43 } },
   });
   render(<RepairCompleted />);
-  const link = screen.getByRole('link', { name: 'Export loaded 1 of 4,210' });
+  const link = screen.getByRole('link', { name: /Export \(\.xlsx\).*All repair-completed cases/ });
   expect(link.getAttribute('href')).toBe('/api/export/repair-completed');
+});
+
+it('shows a rate period skeleton only during the selected account’s first fetch', () => {
+  responses.set('limousine-accounts', { data: { data: [{ id: 'a', company_name: 'Acme' }] } });
+  const key = 'limousine-account-master-rates';
+  const idle = { isPending: true, isLoading: false, fetchStatus: 'idle' };
+  responses.set(key, idle);
+  const { container, rerender } = render(<MasterRates />);
+  const busy = () => container.querySelector('[aria-busy="true"]');
+  expect(busy()).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Account'), { target: { value: 'a' } });
+  expect(busy()).toBeNull();
+  expect(screen.queryByText('No rate periods')).toBeNull();
+
+  responses.set(key, { isPending: true, isLoading: true, fetchStatus: 'fetching' });
+  rerender(<MasterRates />);
+  expect(busy()?.textContent).toContain('Loading rate periods');
+  expect(screen.queryByText('No rate periods')).toBeNull();
+
+  responses.set(key, { isPending: false, isLoading: false, data: { data: [] } });
+  rerender(<MasterRates />);
+  expect(busy()).toBeNull();
+  expect(screen.getByText('No rate periods')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });

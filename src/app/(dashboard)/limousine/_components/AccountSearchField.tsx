@@ -93,7 +93,7 @@ function AccountSuggestions({ field, state, onChoose }: { field: SearchField; st
         hasData={hasResults}
         isEmpty={!hasResults}
         empty={{
-          title: field === 'billing' && state.selectedAccount ? 'No matching billing contacts for this account.' : 'No matching accounts.',
+          title: field === 'billing' && state.selectedAccount ? 'No matching billing contacts' : 'No matching accounts',
           description: 'Try another search.',
         }}
       >

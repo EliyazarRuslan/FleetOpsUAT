@@ -50,8 +50,6 @@ export default function IncidentsView() {
         <IncidentFilters list={list} />
         <div className="flex shrink-0 flex-wrap gap-2">
           <ExportButton
-            loadedCount={data?.rows.length}
-            totalCount={data?.total}
             items={[{ type: 'accident-incidents', label: 'Accident incidents', path: `${INCIDENTS_BASE}/export`, params: incidentExportParams(list.filters) }]}
             rowCount={data?.total}
             disabled={!canDo('export')}

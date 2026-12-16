@@ -115,14 +115,7 @@ export default function RepairCompletedPage() {
       <PageHeader
         title="Repair Completed"
         description={`${meta.total.toLocaleString()} cases`}
-        actions={(
-          <ExportButton
-            items={[{ type: 'repair-completed', label: 'Repair-completed cases' }]}
-            rowCount={data && !search ? meta.total : undefined}
-            loadedCount={rows.length}
-            totalCount={data?.meta.total}
-          />
-        )}
+        actions={<ExportButton items={[{ type: 'repair-completed', label: 'Repair-completed cases' }]} rowCount={data && !search ? meta.total : undefined} />}
       />
 
       <div className="card overflow-hidden">

@@ -168,8 +168,6 @@ export default function CustomerChargesPage() {
         actions={
           <>
             <ExportButton
-              loadedCount={charges.length}
-              totalCount={data?.meta?.total}
               items={[{ type: 'customer-charges', label: 'Customer charges' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}

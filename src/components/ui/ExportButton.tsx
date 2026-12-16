@@ -20,7 +20,7 @@ export interface ExportButtonProps {
    * button ("Nothing to export"); omit while loading or when unknown.
    */
   rowCount?: number;
-  /** Display only. These counts never change the download URL or availability. */
+  /** Only pass these when the export contains exactly the loaded rows. */
   loadedCount?: number;
   totalCount?: number;
   /** 'md' (default) = 40px (44px on touch widths); 'sm' = 32px, to sit beside 32px filters. */
@@ -48,7 +48,7 @@ function SingleExportContent({ item, partialLabel }: { item: ExportButtonItem; p
     <>
       <DownloadIcon />
       <span>{partialLabel ?? 'Export (.xlsx)'}</span>
-      {!partialLabel && <span className="text-xs font-normal text-neutral-500 group-disabled:text-disabled-fg">· {exportScopeText(item)}</span>}
+      <span className="text-xs font-normal text-neutral-500 group-disabled:text-disabled-fg">· {exportScopeText(item)}</span>
     </>
   );
 }
@@ -60,15 +60,18 @@ function SingleExportContent({ item, partialLabel }: { item: ExportButtonItem; p
  */
 function SingleExport({ item, disabled, title, rowCount, size, partialLabel }: Omit<ExportButtonProps, 'items'> & { item: ExportButtonItem; partialLabel?: string }) {
   const empty = rowCount === 0;
+  const accessibleLabel = partialLabel
+    ? { 'aria-label': partialLabel, 'aria-description': exportScopeText(item) }
+    : {};
   if (disabled || empty) {
     return (
-      <button type="button" disabled title={title ?? (empty ? 'Nothing to export' : undefined)} className={triggerClass(size)}>
+      <button type="button" {...accessibleLabel} disabled title={title ?? (empty ? 'Nothing to export' : undefined)} className={triggerClass(size)}>
         <SingleExportContent item={item} partialLabel={partialLabel} />
       </button>
     );
   }
   return (
-    <a href={exportHref(item)} download title={title} className={triggerClass(size)}>
+    <a href={exportHref(item)} {...accessibleLabel} download title={title} className={triggerClass(size)}>
       <SingleExportContent item={item} partialLabel={partialLabel} />
     </a>
   );
