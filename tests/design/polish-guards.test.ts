@@ -316,11 +316,18 @@ describe('casing and type', () => {
 });
 
 describe('dashboard touch targets', () => {
-  const css = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
+  const source = readFileSync('src/app/globals.css', 'utf8');
+  const css = postcss.parse(source);
+
+  it('includes body portals in the dashboard variant and both phone floors', () => {
+    expect(source).toContain('@custom-variant dashboard (body:has(.dashboard-theme) &);');
+    expect(source).toMatch(/^\s*body:has\(\.dashboard-theme\) :is\(\.dashboard-control,/m);
+    expect(source).toMatch(/^\s*body:has\(\.dashboard-theme\) :is\(\[role="combobox"\],/m);
+  });
 
   it.each([
-    ['(max-width: 767px), (pointer: coarse)', '.dashboard-theme :is(.dashboard-control, .dashboard-button, [data-toolbar] :is(button, a))', 'min-block-size', '2.75rem'],
-    ['(max-width: 767px)', '.dashboard-theme :is([role="combobox"], input.dashboard-control, select.dashboard-control, textarea.dashboard-control, input.kit-text-field, textarea.kit-text-field)', 'font-size', '16px'],
+    ['(max-width: 767px), (pointer: coarse)', 'body:has(.dashboard-theme) :is(.dashboard-control, .dashboard-button, [role="option"], [data-toolbar] :is(button, a))', 'min-block-size', '2.75rem'],
+    ['(max-width: 767px)', 'body:has(.dashboard-theme) :is([role="combobox"], input.dashboard-control, select.dashboard-control, textarea.dashboard-control, input.kit-text-field, textarea.kit-text-field)', 'font-size', '16px'],
   ])('keeps %s above utilities with only the intended declaration', (media, selector, prop, value) => {
     const matches: string[] = [];
     css.walkRules(selector, rule => {

@@ -296,20 +296,20 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   --color-command-active-fg: var(--color-ink);
   background-color: var(--color-cream);
 }
-/* Input and Select also serve login and field routes. Scope their sizing overrides. */
-@custom-variant dashboard (.dashboard-theme &);
+/* Match dashboard portals under body while leaving login and field routes unchanged. */
+@custom-variant dashboard (body:has(.dashboard-theme) &);
 
 .dashboard-theme main { scroll-padding-bottom: calc(var(--floating-bubble-gap) + 4rem); }
 
 /* Keep these two floors unlayered so compact utilities cannot shrink touch targets
    or trigger iOS focus zoom. Buttons and filter chips also use dashboard-control. */
 @media (max-width: 767px), (pointer: coarse) {
-  .dashboard-theme :is(.dashboard-control, .dashboard-button, [data-toolbar] :is(button, a)) {
+  body:has(.dashboard-theme) :is(.dashboard-control, .dashboard-button, [role="option"], [data-toolbar] :is(button, a)) {
     min-block-size: 2.75rem;
   }
 }
 @media (max-width: 767px) {
-  .dashboard-theme :is([role="combobox"], input.dashboard-control, select.dashboard-control, textarea.dashboard-control, input.kit-text-field, textarea.kit-text-field) {
+  body:has(.dashboard-theme) :is([role="combobox"], input.dashboard-control, select.dashboard-control, textarea.dashboard-control, input.kit-text-field, textarea.kit-text-field) {
     font-size: 16px;
   }
 }

@@ -33,15 +33,15 @@ interface RowActionsProps {
 
 const MENU_WIDTH = 200;
 const BUTTON = cn(
-  'inline-flex items-center sm:pointer-coarse:min-h-11 sm:pointer-coarse:min-w-11 whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]',
+  'inline-flex items-center md:pointer-coarse:min-h-11 md:pointer-coarse:min-w-11 whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]',
   FOCUS_RING,
   DISABLED_CONTROL,
 );
 /** Overrides BUTTON's neutral fill for a primary action with tone 'pastel'. */
 const PASTEL = 'border-[var(--color-pastel-action-border)] bg-[var(--color-pastel-action-bg)] text-[var(--color-primary-accessible)] hover:bg-[var(--color-pastel-action-hover-bg)]';
 const SIZE = {
-  row: { base: 'min-h-11 min-w-11 sm:h-8 sm:min-h-8 sm:min-w-8 text-xs', kebab: 'sm:w-8' },
-  toolbar: { base: 'min-h-11 min-w-11 sm:h-9 sm:min-h-9 sm:min-w-9 text-sm text-neutral-700', kebab: 'sm:w-9' },
+  row: { base: 'min-h-11 min-w-11 md:h-8 md:min-h-8 md:min-w-8 text-xs', kebab: 'md:w-8' },
+  toolbar: { base: 'min-h-11 min-w-11 md:h-9 md:min-h-9 md:min-w-9 text-sm text-neutral-700', kebab: 'md:w-9' },
 } as const;
 
 function KebabIcon() {

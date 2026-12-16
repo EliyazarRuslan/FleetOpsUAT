@@ -129,7 +129,7 @@ export default function SubconPicker({ selected, onSelect, label = 'Subcon', com
         onFocus={picker.onFocus}
         onBlur={picker.close}
         onKeyDown={picker.onKeyDown}
-        className={`dashboard-control w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised text-ink placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 ${compact ? 'h-8 px-2 !text-xs' : 'mt-1 h-10 px-3 text-sm'}`}
+        className={`dashboard-control w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised text-ink placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 ${compact ? 'h-8 px-2 md:!text-xs' : 'mt-1 h-10 px-3 text-sm'}`}
       />
       {listShown && <SubconChoiceList picker={picker} listId={listId} selectedId={selected?.id} />}
       <SubconPickerStatus picker={picker} />

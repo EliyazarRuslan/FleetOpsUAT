@@ -115,7 +115,7 @@ export default function AccountSearchField({ field, label, value, active, state,
         onChange={(event) => onType(event.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
-        className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 !text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
+        className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 md:!text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
       {active && <AccountSuggestions field={field} state={state} onChoose={onChoose} />}
     </div>

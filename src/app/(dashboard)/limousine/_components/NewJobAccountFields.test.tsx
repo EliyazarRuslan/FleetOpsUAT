@@ -74,6 +74,19 @@ afterEach(() => {
 });
 
 describe('NewJobAccountFields', () => {
+  it('limits compact field text to desktop so phones can use the dashboard font size', () => {
+    render(<NewJobAccountFields />);
+    const fields = ['Company Name', 'PO/Client Ref', 'Starting Mileage', 'End Mileage']
+      .map(label => screen.getByLabelText(label));
+    fireEvent.click(screen.getByRole('radio', { name: 'Farm-Out' }));
+    fields.push(screen.getByLabelText('Sub-Con'));
+    for (const field of fields) {
+      expect(field.classList).toContain('dashboard-control');
+      expect(field.classList).toContain('md:!text-xs');
+      expect(field.classList).not.toContain('!text-xs');
+    }
+  });
+
   it('links account, billing contact, and company when an account match is selected', () => {
     render(<NewJobAccountFields />);
 

@@ -52,7 +52,7 @@ const sizeClasses: Record<ControlSize, string> = {
   compact: 'h-7 px-2.5 text-xs',
   sm: 'h-8 px-3 text-xs',
   dense: 'h-9 px-3 text-sm',
-  md: 'h-10 dashboard:min-h-11 dashboard:sm:min-h-10 px-3 text-sm',
+  md: 'h-10 dashboard:min-h-11 dashboard:md:min-h-10 px-3 text-sm',
   lg: 'h-11 px-3.5 dashboard:px-4 text-sm',
 };
 

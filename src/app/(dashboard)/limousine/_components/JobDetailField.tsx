@@ -7,7 +7,7 @@ import {
 import JobContactPopover from './JobContactPopover';
 import type { JobContactsPanel } from './useJobContactsPanel';
 
-const INPUT_CLASS = 'dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 !text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
+const INPUT_CLASS = 'dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 md:!text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 
 /** A contact's name field: the saved-contact search under it, and the save result. */
 function ContactNameExtras({ type, parts, panel }: { type: LimousineJobContactType; parts: AccountParts; panel: JobContactsPanel }) {

@@ -165,7 +165,7 @@ export default function MultiSelect({
         ref={boxRef}
         htmlFor={inputId}
         className={cn(
-          'control-composite flex min-h-11 sm:min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 md:pointer-fine:py-1.5 transition-colors',
+          'control-composite flex min-h-11 md:min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 md:pointer-fine:py-1.5 transition-colors',
           disabled
             ? `kit-multi-locked border-warm-border ${LOCKED_SHELL_CLS}`
             : open
