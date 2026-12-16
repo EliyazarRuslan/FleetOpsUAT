@@ -1,6 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { LockedAdornment } from '../form/LockedAdornment';
+import { LOCKED_SHELL_CLS } from '../form/controlStyles';
 import { cn } from '@/lib/utils';
 import { fmtDisplayDate, fmtDisplayDateTime, isMissing } from '@/lib/display';
 
@@ -13,7 +15,7 @@ export interface RecordFieldProps {
   kind?: RecordFieldKind;
   /** Editor/control (EditCell, EditDate…). When present, value/kind are ignored. */
   children?: ReactNode;
-  /** Grey read-only box (the Fleet detail treatment). */
+  /** Locked read-only box (the Fleet detail treatment). */
   readOnlyBox?: boolean;
   /** Placeholder tokens treated as missing for this field. Default none — see `FLEET_MISSING_TOKENS`. */
   missingTokens?: readonly string[];
@@ -39,8 +41,11 @@ const VALUE_TEXT = {
   dialog: 'text-base text-ink',
 } as const;
 
-/** Read-only value box: 36px, control radius, quiet fill so it reads as not editable. */
-const BOX = 'min-h-9 w-full rounded-md border border-[var(--color-control-border)] bg-neutral-100 px-3 py-2 text-sm leading-[1.125rem] text-neutral-700';
+/** Match the 40px control while allowing long values to wrap. */
+const BOX = cn(
+  'min-h-10 w-full rounded-md border border-[var(--color-control-border)] px-3 py-2 text-sm leading-[1.125rem]',
+  LOCKED_SHELL_CLS,
+);
 
 /** The em dash for a missing value, with a spoken name so readers don't hear "em dash". */
 export function MissingValue({ source }: { source?: string }) {
@@ -83,8 +88,10 @@ export function RecordField({
   const missing = !hasEditor && text === '';
   if (missing && hideWhenMissing) return null;
 
+  const locked = readOnlyBox && !hasEditor;
   const valueClass = cn(
-    'mt-1.5 block min-w-0 break-words [overflow-wrap:anywhere]',
+    'block min-w-0 break-words [overflow-wrap:anywhere]',
+    !locked && 'mt-1.5',
     readOnlyBox ? BOX : VALUE_TEXT[density],
     kind === 'multiline' && 'whitespace-pre-wrap',
     kind === 'mono' && 'font-mono',
@@ -94,12 +101,13 @@ export function RecordField({
   return (
     <div className={cn('min-w-0', SPAN[span], className)}>
       <dt className={labelClass}>{label}</dt>
-      <dd className="min-w-0">
+      <dd className={cn('min-w-0', locked && 'relative mt-1.5 w-full @container')} data-locked={locked || undefined}>
         {hasEditor ? (
           <div className="mt-1.5 min-w-0">{children}</div>
         ) : (
           <span className={valueClass}>{missing ? <MissingValue source={source} /> : text}</span>
         )}
+        {locked && <LockedAdornment />}
       </dd>
     </div>
   );

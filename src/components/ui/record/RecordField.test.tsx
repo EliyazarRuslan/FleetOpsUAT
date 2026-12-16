@@ -108,9 +108,13 @@ describe('RecordField', () => {
     expect(container.querySelector('dd > *')!.className).toContain('font-mono');
   });
 
-  it('readOnlyBox draws the grey read-only box', () => {
+  it('RecordField read box is 40px and uses the locked shell', () => {
     const { container } = renderInGrid(<RecordField label="Type" value="PV" readOnlyBox />);
-    expect(container.querySelector('dd > *')!.className).toContain('bg-neutral-100');
+    const box = screen.getByText('PV');
+    expect(box.classList).toContain('min-h-10');
+    expect(box.classList).toContain('bg-muted-bg');
+    expect(box.classList).toContain('text-ink');
+    expect(container.querySelector('[data-locked="true"] [data-locked-adornment]')).toBeTruthy();
   });
 
   it('renders an editor child untouched and ignores value', () => {

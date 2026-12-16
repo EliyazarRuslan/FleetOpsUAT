@@ -1064,6 +1064,17 @@ body:not(:has(.dashboard-theme)) {
   .kit-text-field:focus-visible {
     box-shadow: 0 0 0 1px var(--color-white), 0 0 0 3px var(--color-ink);
   }
+  [data-locked-adornment] { display: none; }
+  [data-legacy-chevron] { display: block; }
+  input.kit-text-field[readonly]:not(:disabled) {
+    background: var(--color-neutral-50);
+    color: var(--color-neutral-600);
+    cursor: revert;
+  }
+  textarea.kit-text-field[readonly]:not(:disabled) {
+    background: var(--color-surface-raised);
+    cursor: revert;
+  }
   .kit-text-field:disabled {
     cursor: auto;
     background: var(--color-surface-raised);
@@ -1076,6 +1087,7 @@ body:not(:has(.dashboard-theme)) {
   }
   .dashboard-control[role="combobox"]:disabled .truncate:not(.kit-select-placeholder) { color: var(--color-ink); }
   .dashboard-control[role="combobox"]:disabled {
+    cursor: not-allowed;
     background: var(--color-muted-bg);
     border-color: var(--color-control-border);
     color: var(--color-neutral-400);

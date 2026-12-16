@@ -50,7 +50,11 @@ describe('global rules the kit depends on', () => {
       '.dashboard-button[data-variant="primary"]:disabled {',
       '.kit-text-field::placeholder, .kit-select-placeholder {',
       '.kit-text-field:focus-visible {',
+      '[data-locked-adornment] { display: none; }',
+      'input.kit-text-field[readonly]:not(:disabled) {',
+      'textarea.kit-text-field[readonly]:not(:disabled) {',
       '.kit-text-field:disabled {',
+      '[data-legacy-chevron] { display: block; }',
       '.dashboard-control[role="combobox"]:is(:focus-visible, [aria-expanded="true"]) {',
       '.dashboard-control[role="combobox"]:disabled {',
     ]) expect(legacy, selector).toContain(selector);

@@ -9,18 +9,19 @@ import Select from './Select';
 
 afterEach(cleanup);
 
-it('keeps primary and select labels neutral when disabled and uses an outline for focus', () => {
+it('distinguishes disabled actions from locked fields and keeps both focus outlines', () => {
   render(<>
     <Button disabled>Save</Button>
     <Select disabled options={[{ value: 'a', label: 'Alpha' }]} value="a" />
   </>);
   for (const control of [screen.getByRole('button'), screen.getByRole('combobox')]) {
-    expect(control.classList).toContain('disabled:bg-disabled-bg');
-    expect(control.classList).toContain('disabled:text-disabled-fg');
     expect(control.classList).toContain('focus-visible:outline-focus');
     expect(control.className).not.toMatch(/focus-visible:ring-/);
   }
-  expect(screen.getByText('Alpha').classList).not.toContain('text-ink');
+  expect(screen.getByRole('button').classList).toContain('disabled:bg-disabled-bg');
+  expect(screen.getByRole('button').classList).toContain('disabled:text-disabled-fg');
+  expect(screen.getByRole('combobox').classList).toContain('text-ink');
+  expect(screen.getByRole('combobox').classList).not.toContain('disabled:text-disabled-fg');
 });
 
 it('gives search and multi-select a single focus owner around input and buttons', () => {
