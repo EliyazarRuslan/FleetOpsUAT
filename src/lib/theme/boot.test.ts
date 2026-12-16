@@ -43,15 +43,19 @@ it.each(['', 'not json', '{"theme":"nope","mode":"light"}', '[]', 'null',
   '{"theme":"vault","mode":"bad"}', '{"theme":"vault","mode":"dark","extra":true}',
   '{"theme":"vault","mode":"dark","festive":false}'])('ignores junk %j even with a legacy hint', (value) => {
   localStorage.setItem('fleetops:theme-mode', 'dark');
+  html.dataset.theme = 'pink';
+  html.dataset.mode = 'dark';
   localStorage.setItem('fleetops:theme', value);
   expect(run).not.toThrow();
   expect(html.dataset.theme).toBeUndefined();
   expect(html.dataset.mode).toBeUndefined();
+  expect(html.dataset.chrome).toBe('dark');
 });
 
 it('survives blocked storage', () => {
   vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new DOMException('denied', 'SecurityError'); });
   expect(run).not.toThrow();
+  expect(html.dataset.chrome).toBe('dark');
 });
 
 it('honours the old dark-mode hint only in the absence of a full preference', () => {

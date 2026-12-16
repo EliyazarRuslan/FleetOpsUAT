@@ -22,8 +22,9 @@ function paint(pref: ThemePref, mode: ResolvedMode, animate = false) {
 export function ThemeProvider({ initial, children }: { initial: ThemePref; children: ReactNode }) {
   const [theme, setTheme] = useState<ThemePref>(initial);
   const themeRef = useRef(theme);
-  const savedRef = useRef(initial);
+  const savedRef = useRef({ pref: initial, seq: 0 });
   const saveSeq = useRef(0);
+  const startedSeq = useRef(0);
   const saveChain = useRef(SETTLED);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const animateNext = useRef(false);
@@ -48,9 +49,11 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     return clearLook;
   }, []);
 
-  // All PUTs share one queue, including a flush while an earlier PUT is in flight.
-  const save = useCallback((next: ThemePref, seq: number) => {
-    saveChain.current = saveChain.current.then(async () => {
+  const save = useCallback((next: ThemePref, seq: number, pageHiding = false) => {
+    const send = async () => {
+      // Pagehide may have already sent this pick or a newer one.
+      if (seq <= startedSeq.current) return;
+      startedSeq.current = seq;
       try {
         const res = await fetch('/api/user-preferences', {
           method: 'PUT',
@@ -60,19 +63,30 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
           body: JSON.stringify({ key: THEME_PREF_KEY, value: next }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        savedRef.current = next;
+        // Only a newer successful save supersedes this rollback target.
+        if (seq > savedRef.current.seq) savedRef.current = { pref: next, seq };
       } catch (err) {
         console.error('[theme] save failed:', err);
         if (seq !== saveSeq.current) return;
         // A previous optimistic pick may itself have failed.
-        themeRef.current = savedRef.current;
+        themeRef.current = savedRef.current.pref;
         animateNext.current = false;
-        cacheTheme(savedRef.current);
-        setTheme(savedRef.current);
+        cacheTheme(savedRef.current.pref);
+        setTheme(savedRef.current.pref);
         toast("Couldn't save theme. Try again.", 'error');
       }
+    };
+
+    // Normal saves serialize. Pagehide has to start fetch in this event turn.
+    // Join both requests for a restored tab. The server has no ordering guard
+    // for an older PUT already in flight when the page goes away.
+    const previous = saveChain.current;
+    const request = pageHiding ? Promise.all([previous, send()]).then(() => undefined) : previous.then(send);
+    const pending = request.finally(() => {
+      if (saveChain.current === pending) saveChain.current = SETTLED;
     });
-    return saveChain.current;
+    saveChain.current = pending;
+    return pending;
   }, []);
 
   const cancelTimer = useCallback(() => {
@@ -104,17 +118,21 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
   }, [cancelTimer, flush, save]);
 
   useEffect(() => {
+    const hasPendingPick = () => timer.current !== null || saveChain.current !== SETTLED;
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== THEME_CACHE_KEY) return;
+      if (event.key !== THEME_CACHE_KEY || hasPendingPick()) return;
       const next = parseCachedTheme(event.newValue);
       if (!next) return;
-      // An incoming choice supersedes unsent local picks. It may still be
-      // optimistic in the other tab, so it isn't a server confirmation.
-      cancelTimer();
-      saveSeq.current += 1;
+      // If the other tab rolls back, its new storage event updates this baseline too.
+      savedRef.current = { pref: next, seq: saveSeq.current };
       themeRef.current = next;
       animateNext.current = false;
       setTheme(next);
+    };
+    const onPageHide = () => {
+      if (!hasPendingPick() || saveSeq.current <= startedSeq.current) return;
+      cancelTimer();
+      void save(themeRef.current, saveSeq.current, true);
     };
     const beforePrint = () => {
       printing.current = true;
@@ -128,17 +146,17 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     window.addEventListener('storage', onStorage);
     window.addEventListener('beforeprint', beforePrint);
     window.addEventListener('afterprint', afterPrint);
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('beforeprint', beforePrint);
       window.removeEventListener('afterprint', afterPrint);
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', onPageHide);
       void flush();
       // A late rejection must not roll back the next session's cache or toast there.
       saveSeq.current += 1;
     };
-  }, [cancelTimer, flush]);
+  }, [cancelTimer, flush, save]);
 
   const chooseTheme = useCallback((id: ThemeId, options?: ThemeChoiceOptions) => commit({ theme: id }, options), [commit]);
   const chooseMode = useCallback((mode: ThemeMode, options?: ThemeChoiceOptions) => commit({ mode }, options), [commit]);

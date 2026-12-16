@@ -11,15 +11,20 @@ export const THEME_BOOT_SOURCE = `(function () {
   try {
     var root = document.documentElement;
     var fallback = ${JSON.stringify(DEFAULT_THEME_ID)};
-    var raw = window.localStorage.getItem('${THEME_CACHE_KEY}');
-    var pref = raw === null ? {
-      theme: fallback,
-      mode: window.localStorage.getItem('${MODE_CACHE_KEY}') === 'dark' ? 'dark' : 'light'
-    } : JSON.parse(raw);
+    var pref;
+    try {
+      var raw = window.localStorage.getItem('${THEME_CACHE_KEY}');
+      pref = raw === null ? {
+        theme: fallback,
+        mode: window.localStorage.getItem('${MODE_CACHE_KEY}') === 'dark' ? 'dark' : 'light'
+      } : JSON.parse(raw);
+    } catch (err) { pref = null; }
     if (!pref || ${JSON.stringify(ids)}.indexOf(pref.theme) < 0 ||
         ${JSON.stringify(THEME_MODES)}.indexOf(pref.mode) < 0 ||
         (pref.festive !== undefined && pref.festive !== 'on' && pref.festive !== 'off') ||
-        Object.keys(pref).length !== (pref.festive === undefined ? 2 : 3)) return;
+        Object.keys(pref).length !== (pref.festive === undefined ? 2 : 3)) {
+      pref = { theme: fallback, mode: 'light' };
+    }
     var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     var touch = coarse || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
     var theme = touch && ${JSON.stringify(desktopOnly)}.indexOf(pref.theme) >= 0 ? fallback : pref.theme;

@@ -83,6 +83,9 @@ export const MODE_CACHE_KEY = 'fleetops:theme-mode';
 
 export function cacheTheme(pref: ThemePref): void {
   try {
+    // Compare the full key only so a legacy mode hint is still migrated on mount.
+    const cached = parseCachedTheme(window.localStorage.getItem(THEME_CACHE_KEY));
+    if (cached?.theme === pref.theme && cached.mode === pref.mode && cached.festive === pref.festive) return;
     window.localStorage.setItem(THEME_CACHE_KEY, JSON.stringify(pref));
     window.localStorage.removeItem(MODE_CACHE_KEY);
   } catch (err) {

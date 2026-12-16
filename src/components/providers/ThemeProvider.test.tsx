@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { ThemeProvider } from './ThemeProvider';
 import { useTheme } from './useTheme';
+import { useCachedTheme } from './useCachedTheme';
 import { parseTheme } from '@/lib/theme/theme';
 import { THEME_CACHE_KEY } from '@/lib/theme/dom';
 import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub';
@@ -434,16 +435,134 @@ describe('theme runtime', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('ignores malformed storage events and supersedes a pending pick on a valid update', async () => {
-    const { api } = mount();
-    await act(() => api.chooseTheme('pink', deferred));
+  it('rolls a failed Vault pick back to the Plum adopted from another tab, even after junk', async () => {
+    const plum = { theme: 'plum', mode: 'light' } as const;
+    render(<ThemeProvider initial={{ theme: 'charcoal', mode: 'light' }}><Capture onReady={setChoose} /></ThemeProvider>);
+    receive(JSON.stringify(plum));
+    expect(html().dataset.theme).toBe('plum');
     receive('not JSON');
     receive('{"theme":"nope","mode":"dark"}');
+    expect(html().dataset.theme).toBe('plum');
+    expect(fetch).not.toHaveBeenCalled();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+    await act(() => choose('vault'));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('theme').textContent).toBe('plum');
+    expect(html().dataset.theme).toBe('plum');
+    expect(localStorage.getItem(THEME_CACHE_KEY)).toBe(JSON.stringify(plum));
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends nothing on an idle pagehide after Strict Mode replays the provider effects', async () => {
+    render(<React.StrictMode><ThemeProvider initial={{ theme: 'vault', mode: 'light' }}><Probe /></ThemeProvider></React.StrictMode>);
+    receive('{"theme":"plum","mode":"light"}');
+    await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('starts the latest keepalive PUT inside pagehide with a save in flight (deferred %s)', async (defer) => {
+    const { api } = mount();
+    const first = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(first.promise);
+    await act(async () => { void api.chooseTheme('pink'); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      void api.chooseTheme('flint');
+      void api.chooseTheme('plum', { defer });
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenLastCalledWith('/api/user-preferences', expect.objectContaining({
+      method: 'PUT', keepalive: true,
+      body: JSON.stringify({ key: 'ui:theme', value: { theme: 'plum', mode: 'light' } }),
+    }));
+    window.dispatchEvent(new Event('pagehide'));
+    await advance(500);
+    await act(async () => {
+      first.resolve(new Response('{}'));
+      await api.flush();
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // A late response to Pink cannot change the rollback target after Plum succeeded.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+    await act(() => api.chooseTheme('vault'));
+    expect(html().dataset.theme).toBe('plum');
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('rolls a failed pagehide save back to the earlier PUT if that PUT succeeded first', async () => {
+    const { api } = mount();
+    const first = Promise.withResolvers<Response>();
+    const last = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => { void api.chooseTheme('pink'); });
+    await act(() => api.chooseTheme('plum', deferred));
+    window.dispatchEvent(new Event('pagehide'));
+    await act(async () => {
+      first.resolve(new Response('{}'));
+      await first.promise;
+      last.reject(new Error('offline'));
+      await api.flush();
+    });
     expect(html().dataset.theme).toBe('pink');
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips writing an equivalent full preference on mount, regardless of JSON key order', () => {
+    localStorage.setItem(THEME_CACHE_KEY, '{"mode":"light","theme":"vault"}');
+    const write = vi.spyOn(localStorage, 'setItem');
+    mount();
+    expect(write).not.toHaveBeenCalled();
+    expect(html().dataset.theme).toBe('vault');
+  });
+
+  it('retains a deferred local pick through another tab’s update and still sends it', async () => {
+    const view = mount();
+    await act(() => view.api.chooseTheme('pink', deferred));
+    receive('{"theme":"plum","mode":"dark"}');
+    expect(html().dataset.theme).toBe('pink');
+    await advance(400);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith('/api/user-preferences', expect.objectContaining({
+      body: JSON.stringify({ key: 'ui:theme', value: { theme: 'pink', mode: 'light' } }),
+    }));
     receive('{"theme":"plum","mode":"dark"}');
     expect(html().dataset).toMatchObject({ theme: 'plum', mode: 'dark' });
-    await advance(500);
-    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('ignores storage while a PUT is in flight and adopts updates once idle again', async () => {
+    const view = mount();
+    const saving = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(saving.promise);
+    await act(async () => { void view.api.chooseTheme('pink'); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    receive('{"theme":"plum","mode":"dark"}');
+    expect(view.api.theme).toEqual({ theme: 'pink', mode: 'light' });
+    await act(async () => {
+      saving.resolve(new Response('{}'));
+      await view.api.flush();
+    });
+    receive('{"theme":"plum","mode":"dark"}');
+    expect(view.api.theme).toEqual({ theme: 'plum', mode: 'dark' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([null, 'not JSON', '{"theme":"bad","mode":"dark"}'])('paints default chrome during auth for cache %j', (raw) => {
+    function Loading() {
+      useCachedTheme();
+      return null;
+    }
+    if (raw !== null) localStorage.setItem(THEME_CACHE_KEY, raw);
+    const { unmount } = render(<Loading />);
+    expect(html().dataset.theme).toBeUndefined();
+    expect(html().dataset.mode).toBeUndefined();
+    expect(html().dataset.chrome).toBe('dark');
+    unmount();
+    expect(html().dataset.chrome).toBeUndefined();
   });
 
   it('prints the same look in light synchronously and restores dark without persisting print mode', async () => {
