@@ -58,7 +58,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
           <button
             type="button"
             onClick={() => void saveDecision('')}
-            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
+            className="interactive text-xs font-semibold text-neutral-500 underline-offset-2 hover:text-ink hover:underline"
             aria-label={`Undo no-replacement decision for ${plate || 'job'}`}
           >
             undo
@@ -82,7 +82,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
           <button
             type="button"
             onClick={() => void saveDecision('')}
-            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
+            className="interactive text-xs font-semibold text-neutral-500 underline-offset-2 hover:text-ink hover:underline"
             aria-label={`Undo replacement-needed decision for ${plate || 'job'}`}
           >
             undo

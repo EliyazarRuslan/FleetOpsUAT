@@ -171,7 +171,7 @@ export default function DamagesSection({
                     <span className="size-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
                     <span className="text-sm font-semibold text-ink capitalize">{d.damage_type.replace('_', ' ')}</span>
                     <StatusBadge tone={SEVERITY_TONE[d.severity] ?? 'neutral'} size="sm">{statusLabel(d.severity)}</StatusBadge>
-                    <span className="text-xs font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
+                    <span className="text-xs font-medium text-neutral-500 capitalize">{d.diagram_view} view</span>
                     {d.is_pre_existing && <StatusBadge tone="warning" size="sm">Pre-existing</StatusBadge>}
                   </div>
                   {d.description && <p className="text-sm font-medium text-neutral-600 ml-8 break-words">{d.description}</p>}
@@ -179,7 +179,7 @@ export default function DamagesSection({
                 {isEditable && (
                   <button type="button" onClick={() => setConfirmDeleteId(d.id)} disabled={deleting === d.id}
                     aria-label={`Delete ${statusLabel(d.severity).toLowerCase()} damage`}
-                    className="ml-3 p-2 rounded-md text-neutral-400 hover:text-[var(--status-danger-fg)] transition-colors touch-manipulation shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+                    className="ml-3 p-2 rounded-md text-neutral-500 hover:text-[var(--status-danger-fg)] transition-colors touch-manipulation shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
                     {deleting === d.id ? <Spinner size="sm" /> : (
                       <svg className="size-5" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />

@@ -119,7 +119,7 @@ export default function VendorUsersPanel({ vendor, onClose }: VendorUsersPanelPr
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {isLoading ? (
-                    <tr><td colSpan={5} className="px-4 py-6 text-center text-sm text-neutral-400">Loading users…</td></tr>
+                    <tr><td colSpan={5} className="px-4 py-6 text-center text-sm text-neutral-500">Loading users…</td></tr>
                   ) : users.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-8">

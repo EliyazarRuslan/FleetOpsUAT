@@ -102,7 +102,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
   if (disabled) {
     return (
       // flat-allow: signature pad (locked)
-      <div className="border border-dashed border-neutral-300 rounded-lg p-4 bg-neutral-50 text-center text-xs text-neutral-400">
+      <div className="border border-dashed border-neutral-300 rounded-lg p-4 bg-neutral-50 text-center text-xs text-neutral-500">
         No signature captured — this inspection is locked.
       </div>
     );
@@ -124,7 +124,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           onTouchEnd={endDraw}
         />
       </div>
-      <p className="text-xs text-neutral-400 text-center">Draw your signature above</p>
+      <p className="text-xs text-neutral-500 text-center">Draw your signature above</p>
       <div className="flex gap-2 justify-end">
         <button
           type="button"

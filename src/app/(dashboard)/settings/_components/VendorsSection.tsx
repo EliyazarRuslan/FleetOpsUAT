@@ -207,7 +207,7 @@ export default function VendorsSection() {
               <tbody className="divide-y divide-neutral-100">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center text-sm text-neutral-400">Loading vendors…</td>
+                    <td colSpan={6} className="px-4 py-6 text-center text-sm text-neutral-500">Loading vendors…</td>
                   </tr>
                 ) : vendors.length === 0 ? (
                   <tr>

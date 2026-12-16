@@ -15,7 +15,7 @@ interface RecordChipProps {
 
 /** The record's readable label, linked when it has a page. The raw id stays copyable beside it. */
 export default function RecordChip({ recordId, table, label, href }: RecordChipProps) {
-  if (!recordId) return <span className="text-xs text-neutral-400">no record</span>;
+  if (!recordId) return <span className="text-xs text-neutral-500">no record</span>;
   const text = label ?? shortRecordId(recordId);
   return (
     <span className="inline-flex max-w-full items-center gap-1">

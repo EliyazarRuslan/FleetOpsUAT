@@ -129,7 +129,7 @@ export default function RepairCompletedPage() {
               placeholder="Search vehicle, accident no, CCE, customer, workshop…"
             />
           </div>
-          <span className="text-xs text-neutral-400 whitespace-nowrap">{meta.total.toLocaleString()} cases</span>
+          <span className="text-xs text-neutral-500 whitespace-nowrap">{meta.total.toLocaleString()} cases</span>
         </div>
 
         {isLoading ? (
@@ -250,7 +250,7 @@ function ExpandedDetail({ row }: { row: AccidentRow }) {
       <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100 flex-wrap">
         <PlateCell plate={row.vehicleNumber} className="text-sm font-bold" />
         {row.mxAccidentNo && <span className="text-xs text-neutral-500 tabular-nums">MX #{row.mxAccidentNo}</span>}
-        <span className="text-xs text-neutral-400">|</span>
+        <span className="text-xs text-decor">|</span>
         <span className="text-xs text-neutral-500">{row.currentCustomer || row.customer || '—'}</span>
         {row.section && <StatusBadge tone="success" size="sm" className="ml-auto">{row.section}</StatusBadge>}
       </div>

@@ -40,7 +40,7 @@ function VendorNotSetRow({ job, vendors, canAssign }: RowProps) {
   return (
     <tr>
       <td className="px-4 py-2.5 font-mono font-semibold text-ink">{plate}</td>
-      <td className="px-4 py-2.5 text-neutral-600">{job.workshopName ?? <span className="text-neutral-400">Not given</span>}</td>
+      <td className="px-4 py-2.5 text-neutral-600">{job.workshopName ?? <span className="text-neutral-500">Not given</span>}</td>
       <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-neutral-500">{fmtSgDateTime(job.checkedInAt)}</td>
       <td className="px-4 py-2.5">
         <div className="flex items-center justify-end gap-2">

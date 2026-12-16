@@ -153,13 +153,13 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
     >
       <span
         className={`w-12 shrink-0 tabular-nums text-xs font-bold ${
-          lead ? 'text-[var(--color-primary-dark)]' : 'text-neutral-400'
+          lead ? 'text-[var(--color-primary-dark)]' : 'text-neutral-500'
         }`}
       >
         {SLOT_SHORT[slot]}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-sm font-semibold ${person ? 'text-ink' : 'text-neutral-400'}`}>
+        <span className={`block truncate text-sm font-semibold ${person ? 'text-ink' : 'text-neutral-500'}`}>
           {person?.name ?? 'Not rostered'}
         </span>
         <span className="block truncate text-xs text-neutral-500">{SLOT_LABEL[slot]}</span>

@@ -39,7 +39,7 @@ export function BoardColumn({
       </div>
       <div className="min-h-[120px] flex-1 space-y-2 overflow-y-auto p-2">
         {count === 0 ? (
-          <p className="py-8 text-center text-xs italic text-neutral-400">Empty</p>
+          <p className="py-8 text-center text-xs italic text-neutral-500">Empty</p>
         ) : (
           children
         )}

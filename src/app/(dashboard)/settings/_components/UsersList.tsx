@@ -136,7 +136,7 @@ export default function UsersList({
             </div>
             <div className="flex flex-wrap items-center gap-1.5 mt-2 min-w-0">
               <RoleBadges roles={userRoles(u)} />
-              <span className="text-xs text-neutral-400 truncate min-w-0 whitespace-nowrap" suppressHydrationWarning>
+              <span className="text-xs text-neutral-500 truncate min-w-0 whitespace-nowrap" suppressHydrationWarning>
                 {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
                 {u.last_login_at ? formatLastLogin(u.last_login_at) : 'Never logged in'}
               </span>

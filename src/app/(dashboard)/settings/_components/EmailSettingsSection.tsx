@@ -33,7 +33,7 @@ interface EmailSettingsResponse {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <p className="text-xs font-semibold uppercase tracking-section text-neutral-400">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-section text-neutral-500">{label}</p>
       <div className="text-sm text-ink">{children}</div>
     </div>
   );
@@ -53,7 +53,7 @@ function StatusValue({ ok, label }: { ok: boolean; label?: string }) {
 function CardHead({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-section text-neutral-400">{eyebrow}</p>
+      <p className="text-xs font-semibold uppercase tracking-section text-neutral-500">{eyebrow}</p>
       <h3 className="mt-0.5 text-base font-semibold text-ink">{title}</h3>
       <p className="mt-1 text-xs text-neutral-500">{description}</p>
     </div>
@@ -141,7 +141,7 @@ export default function EmailSettingsSection() {
                 description="Current outbound transport and sender identity exposed by the server runtime."
               />
               <span className="inline-flex items-center gap-2 rounded-sm border border-neutral-200 bg-surface-raised px-3 py-1.5 text-sm shrink-0">
-                <span className="text-xs font-semibold uppercase tracking-section text-neutral-400">State</span>
+                <span className="text-xs font-semibold uppercase tracking-section text-neutral-500">State</span>
                 <StatusValue ok={cfg.enabled} label={cfg.enabled ? 'Enabled' : 'Disabled'} />
               </span>
             </div>
@@ -201,7 +201,7 @@ export default function EmailSettingsSection() {
                     onChange={(e) => setTestTo(e.target.value)}
                     placeholder="recipient@example.com"
                     disabled={!cfg.enabled || testMutation.isPending}
-                    className="kit-text-field w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    className="kit-text-field w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   />
                 </FieldShell>
               </div>

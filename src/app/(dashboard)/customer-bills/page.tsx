@@ -264,13 +264,13 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-neutral-700">{b.customerName}</div>
-                      <div className="text-xs tabular-nums text-neutral-400">{b.customerCode}</div>
+                      <div className="text-xs tabular-nums text-neutral-500">{b.customerCode}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1 items-start">
                         <StatusBadge status={b.status} />
                         {hint && (
-                          <span className="text-xs text-neutral-400 italic">{hint}</span>
+                          <span className="text-xs text-neutral-500 italic">{hint}</span>
                         )}
                       </div>
                     </td>
@@ -306,10 +306,10 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                 </div>
                 <StatusBadge status={b.status} />
               </div>
-              {hint && <p className="mt-1.5 text-xs text-neutral-400 italic">{hint}</p>}
+              {hint && <p className="mt-1.5 text-xs text-neutral-500 italic">{hint}</p>}
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-sm font-bold text-ink tabular-nums">{formatCurrency(b.totalAmount)}</span>
-                <span className="text-xs text-neutral-400">{ageLabel(b.createdAt)} · {formatDate(b.createdAt)}</span>
+                <span className="text-xs text-neutral-500">{ageLabel(b.createdAt)} · {formatDate(b.createdAt)}</span>
               </div>
             </button>
           );

@@ -41,7 +41,7 @@ interface VehicleMovementHistoryTabProps {
 }
 
 function PlateLabel({ plate, onSelect }: { plate: string | null; onSelect?: (plate: string) => void }) {
-  if (!plate) return <p className="text-neutral-400">—</p>;
+  if (!plate) return <p className="text-decor">—</p>;
   if (!onSelect) return <p className="whitespace-nowrap font-semibold tabular-nums text-ink">{plate}</p>;
   return (
     <button type="button" onClick={() => onSelect(plate)} className="whitespace-nowrap font-semibold tabular-nums text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ink">

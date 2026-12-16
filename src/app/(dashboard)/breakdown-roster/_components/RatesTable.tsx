@@ -21,7 +21,7 @@ export function SlotBand({ slot, count, action }: { slot: RosterSlot; count: num
     <div className="flex items-center justify-between gap-3 border-b border-[var(--color-warm-border)] bg-neutral-50/80 px-4 py-2.5">
       <div className="flex items-baseline gap-2">
         <h3 className="section-title">{SLOT_LABEL[slot]}</h3>
-        <span className="text-xs text-neutral-400">{count} rate{count === 1 ? '' : 's'}</span>
+        <span className="text-xs text-neutral-500">{count} rate{count === 1 ? '' : 's'}</span>
       </div>
       {action}
     </div>
@@ -31,17 +31,17 @@ export function SlotBand({ slot, count, action }: { slot: RosterSlot; count: num
 function RateViewRow({ rate, crew, today }: { rate: RosterRate; crew: readonly RosterCrewMember[]; today: string }) {
   const expired = rate.effectiveTo !== null && rate.effectiveTo < today;
   const upcoming = rate.effectiveFrom > today;
-  const muted = expired ? 'text-neutral-400' : 'text-ink';
+  const muted = expired ? 'text-neutral-500' : 'text-ink';
   return (
     <tr className={`border-t border-[var(--color-warm-border)] ${expired ? 'bg-neutral-50/60' : 'bg-surface-raised'}`}>
       <td className={`px-4 py-2.5 text-sm font-medium ${muted}`}>{DAY_TYPE_LABEL[rate.dayType]}</td>
-      <td className={`px-4 py-2.5 text-sm tabular-nums ${expired ? 'text-neutral-400' : 'font-semibold text-ink'}`}>{formatCurrency(rate.amount)}</td>
+      <td className={`px-4 py-2.5 text-sm tabular-nums ${expired ? 'text-neutral-500' : 'font-semibold text-ink'}`}>{formatCurrency(rate.amount)}</td>
       <td className={`px-4 py-2.5 text-sm tabular-nums ${muted}`}>{fmtDate(rate.effectiveFrom)}</td>
       <td className="px-4 py-2.5 text-sm tabular-nums">
         {rate.effectiveTo ? <span className={muted}>{fmtDate(rate.effectiveTo)}</span> : <StatusBadge tone={upcoming ? 'info' : 'success'} size="sm">{upcoming ? 'Upcoming' : 'Open'}</StatusBadge>}
       </td>
       <td className="px-4 py-2.5 text-sm">
-        {rate.userId ? <span className="font-medium text-ink">{crewName(crew, rate.userId)}</span> : <span className="text-neutral-400">Everyone</span>}
+        {rate.userId ? <span className="font-medium text-ink">{crewName(crew, rate.userId)}</span> : <span className="text-neutral-500">Everyone</span>}
       </td>
       <td className="px-4 py-2.5 text-xs text-neutral-500">{rate.note ?? ''}</td>
     </tr>

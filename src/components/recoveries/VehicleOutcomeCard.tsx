@@ -55,7 +55,7 @@ export default function VehicleOutcomeCard({ outcome, recordedBy, recordedAt }: 
           {copy.title}
           {outcome.destination && (
             <>
-              <span className="mx-1.5 font-normal text-neutral-400" aria-hidden>→</span>
+              <span className="mx-1.5 font-normal text-decor" aria-hidden>→</span>
               <CspSpan style={{ color: tone.fg }}>{outcome.destination}</CspSpan>
             </>
           )}

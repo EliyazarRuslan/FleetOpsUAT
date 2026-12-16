@@ -38,7 +38,7 @@ export function CaseActions({ breakdownCase: c, onCloseCase, closing }: {
 export function VehicleCell({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
   return (
     <span className="flex items-start gap-1.5">
-      <svg className="mt-1 size-3 shrink-0 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+      <svg className="mt-1 size-3 shrink-0 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
       </svg>
       <span className="min-w-0">

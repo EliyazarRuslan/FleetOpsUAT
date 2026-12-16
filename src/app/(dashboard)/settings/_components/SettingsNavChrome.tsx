@@ -41,7 +41,7 @@ export function SettingsSidebarNav({
       </div>
       <div className="space-y-5 px-2">
         {items.length === 0 && (
-          <p className="px-3 text-xs italic text-neutral-400">No setting matches “{filter.trim()}”.</p>
+          <p className="px-3 text-xs italic text-neutral-500">No setting matches “{filter.trim()}”.</p>
         )}
         {GROUP_ORDER.map((group) => {
           const groupItems = items.filter((i) => i.group === group);

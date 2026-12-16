@@ -61,7 +61,7 @@ export default function SearchInput({ inputSize = 'sm', className, type = 'text'
   return (
     <span data-locked={showLock || undefined} className={cn('control-composite relative block rounded-md', className)}>
       <svg
-        className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-neutral-400"
+        className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-decor"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"

@@ -51,7 +51,7 @@ const BOX = cn(
 export function MissingValue({ source }: { source?: string }) {
   return (
     <span title={source ? `Source value: ${source}` : undefined}>
-      <span aria-hidden="true" className="text-neutral-400">—</span>
+      <span aria-hidden="true" className="text-decor">—</span>
       <span className="sr-only">Not recorded</span>
     </span>
   );

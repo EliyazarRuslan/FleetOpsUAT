@@ -71,7 +71,7 @@ export function LineAmount({ line }: { line: LedgerLine }) {
   }
   return (
     <span className="inline-flex flex-col items-end leading-tight">
-      <span className="text-xs text-neutral-400 line-through tabular-nums">{fmtMoney(line.amount)}</span>
+      <span className="text-xs text-neutral-500 line-through tabular-nums">{fmtMoney(line.amount)}</span>
       <span className="font-semibold text-ink tabular-nums">{fmtMoney(remaining)}</span>
     </span>
   );
@@ -83,7 +83,7 @@ export function JobRefLabel({ line }: { line: JobLine }) {
   return (
     <>
       {line.jobRef ?? '—'}
-      {seq > 0 && <span className="text-neutral-400">-{String(seq).padStart(2, '0')}</span>}
+      {seq > 0 && <span className="text-neutral-500">-{String(seq).padStart(2, '0')}</span>}
     </>
   );
 }
@@ -170,7 +170,7 @@ export function DeductionRow({ deduction, canEdit, onDelete }: { deduction: Ledg
             type="button"
             onClick={() => onDelete(deduction)}
             aria-label={`Remove deduction of $${fmtMoney(deduction.amount)}`}
-            className="interactive rounded-sm p-0.5 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+            className="interactive rounded-sm p-0.5 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

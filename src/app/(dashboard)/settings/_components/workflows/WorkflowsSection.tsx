@@ -86,7 +86,7 @@ export default function WorkflowsSection() {
                   <tr key={p.id} className="hover:bg-neutral-50/50">
                     <td className="px-4 py-2.5">
                       <div className="font-semibold text-ink">{p.name}</div>
-                      <div className="text-neutral-400">{p.processKey}</div>
+                      <div className="text-neutral-500">{p.processKey}</div>
                     </td>
                     <td className="px-4 py-2.5 text-neutral-600">{p.description || '—'}</td>
                     <td className="px-4 py-2.5 text-neutral-600">{p.objectType}</td>

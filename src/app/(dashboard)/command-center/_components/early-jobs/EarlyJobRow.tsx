@@ -61,7 +61,7 @@ export default function EarlyJobRow({ item, amount, canDecide, busy, onAction, c
       </div>
       <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className={cn('font-semibold', who ? 'text-ink' : 'text-neutral-400')}>{who ?? 'Unassigned'}</span>
+          <span className={cn('font-semibold', who ? 'text-ink' : 'text-neutral-500')}>{who ?? 'Unassigned'}</span>
           {!compact && <span className="font-medium tabular-nums text-neutral-700">{item.vehicleNumber}</span>}
           {!compact && item.jobRef && <span className="font-mono text-xs text-neutral-500">{item.jobRef}</span>}
         </p>

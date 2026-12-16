@@ -97,7 +97,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
         </ul>
       )}
       {otherDays.length > 0 && (
-        <p className="border-t border-[var(--color-warm-border)] px-3 py-1.5 text-xs text-neutral-400 sm:px-4">
+        <p className="border-t border-[var(--color-warm-border)] px-3 py-1.5 text-xs text-neutral-500 sm:px-4">
           Click a row to jump to that day’s board.
         </p>
       )}

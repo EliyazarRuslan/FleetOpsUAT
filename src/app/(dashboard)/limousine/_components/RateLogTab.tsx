@@ -102,8 +102,8 @@ function RateLogTable({ rows }: { rows: RateLogEntry[] }) {
               <td className={`${TD} whitespace-nowrap`}>{whenText(r.changedAt)}</td>
               <td className={TD}>{r.changedBy || '—'}</td>
               <td className={TD}><ItemPath path={r.path} /></td>
-              <td className={`${TD} whitespace-pre-wrap`}>{r.oldValue || <span className="text-neutral-400">Not set</span>}</td>
-              <td className={`${TD} whitespace-pre-wrap font-semibold`}>{r.newValue || <span className="font-normal text-neutral-400">Not set</span>}</td>
+              <td className={`${TD} whitespace-pre-wrap`}>{r.oldValue || <span className="text-neutral-500">Not set</span>}</td>
+              <td className={`${TD} whitespace-pre-wrap font-semibold`}>{r.newValue || <span className="font-normal text-neutral-500">Not set</span>}</td>
             </tr>
           ))}
         </tbody>

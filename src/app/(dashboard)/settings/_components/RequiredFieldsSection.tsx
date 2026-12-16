@@ -85,11 +85,11 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
         <p className="text-xs text-neutral-500">
           {field.hint ?? (field.required ? 'Must be filled before submit' : 'Optional')}
           {field.updatedBy && field.updatedAt && (
-            <span className="text-neutral-400"> · set by {people.name(field.updatedBy)}, {fmtSgDateTime(field.updatedAt)}</span>
+            <span className="text-neutral-500"> · set by {people.name(field.updatedBy)}, {fmtSgDateTime(field.updatedAt)}</span>
           )}
         </p>
       </div>
-      <span className={`w-16 text-right text-xs font-semibold ${field.required ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-400'}`}>
+      <span className={`w-16 text-right text-xs font-semibold ${field.required ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-500'}`}>
         {field.required ? 'Required' : 'Optional'}
       </span>
       <RequiredToggle

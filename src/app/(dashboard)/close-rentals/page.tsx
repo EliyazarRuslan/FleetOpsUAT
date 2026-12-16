@@ -264,7 +264,7 @@ function OutVehicleCard({ job, onCheckIn, onView, canCheckIn = true }: OutVehicl
             <Button size="sm" variant="outline" onClick={() => onView(vehicle)}>View history</Button>
           </>
         ) : (
-          <span className="text-xs text-neutral-400">No vehicle linked to this job.</span>
+          <span className="text-xs text-neutral-500">No vehicle linked to this job.</span>
         )}
       </div>
     </div>

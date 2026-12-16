@@ -12,7 +12,7 @@ const NO_EDIT_TITLE = 'Your role has no edit permission for this field';
  * LT, sentence case). The label never truncates.
  */
 export function VehicleStatusBadge({ status, size = 'sm' }: { status: string | null | undefined; size?: 'sm' | 'md' }) {
-  if (!status?.trim()) return <span className="text-neutral-400">—</span>;
+  if (!status?.trim()) return <span className="text-decor">—</span>;
   return (
     <StatusBadge tone={statusTone(status)} size={size}>
       {statusDisplay(status)}

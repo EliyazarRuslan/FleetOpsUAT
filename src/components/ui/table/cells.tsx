@@ -15,7 +15,7 @@ export function RefCell({ value, className }: { value: string | number | null | 
  * full text is in the native tooltip.
  */
 export function TruncCell({ text, className }: { text: string | null | undefined; className?: string }) {
-  if (!text) return <span className="text-neutral-400">—</span>;
+  if (!text) return <span className="text-decor">—</span>;
   return (
     <span className={cn('block max-w-[16rem] truncate', className)} title={text}>
       {text}

@@ -40,7 +40,7 @@ export default function FieldDiffList({
               ) : hasPrevious && (change.oldValue ?? '') === (change.newValue ?? '') ? (
                 <span className="flex flex-wrap items-baseline gap-2">
                   <ValueChips value={newValue} tone="new" />
-                  <span className="text-neutral-400">unchanged (saved again)</span>
+                  <span className="text-neutral-500">unchanged (saved again)</span>
                 </span>
               ) : hasPrevious ? (
                 <span
@@ -54,7 +54,7 @@ export default function FieldDiffList({
                 </span>
               ) : (
                 <span className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-neutral-400">set to</span>
+                  <span className="text-neutral-500">set to</span>
                   <ValueChips value={newValue} tone="new" />
                 </span>
               )}

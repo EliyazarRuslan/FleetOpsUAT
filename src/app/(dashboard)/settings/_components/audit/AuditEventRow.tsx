@@ -46,7 +46,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
           <time
             dateTime={event.at}
             suppressHydrationWarning
-            className="w-16 shrink-0 pt-0.5 font-mono text-2xs text-tabular text-neutral-400 sm:w-20"
+            className="w-16 shrink-0 pt-0.5 font-mono text-2xs text-tabular text-neutral-500 sm:w-20"
           >
             {formatTime(event.at)}
           </time>
@@ -75,7 +75,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
                 </span>
               ))}
               {overflow > 0 && (
-                <span className="text-2xs text-neutral-400">+{overflow} more</span>
+                <span className="text-2xs text-neutral-500">+{overflow} more</span>
               )}
               {named.length === 0 && event.summary && (
                 <span className="truncate text-xs text-neutral-500">{event.summary}</span>

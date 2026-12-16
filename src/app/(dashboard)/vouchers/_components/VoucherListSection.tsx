@@ -96,7 +96,7 @@ function VoucherList({
         ))}
       </div>
 
-      <p className="text-xs text-neutral-400 px-1">{total} voucher{total === 1 ? '' : 's'}</p>
+      <p className="text-xs text-neutral-500 px-1">{total} voucher{total === 1 ? '' : 's'}</p>
     </>
   );
 }

@@ -122,7 +122,7 @@ function ChevronRightIcon({ className }: { className?: string }) {
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
-      className={cn('size-3.5 shrink-0 text-neutral-400 transition-transform', className)}
+      className={cn('size-3.5 shrink-0 text-neutral-500 transition-transform', className)}
     >
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
     </svg>

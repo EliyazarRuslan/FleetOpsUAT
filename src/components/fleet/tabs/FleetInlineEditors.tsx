@@ -116,7 +116,7 @@ export function InfoCell({ label, value }: { label: string; value: unknown }) {
   // box, so it reads as non-interactive next to the editable fields.
   return (
     <div>
-      <span className="label-th text-neutral-400">{label}</span>
+      <span className="label-th text-neutral-500">{label}</span>
       <div className="mt-1.5 min-h-8 w-full text-sm leading-[1.125rem] text-ink whitespace-pre-wrap break-words">{v}</div>
     </div>
   );

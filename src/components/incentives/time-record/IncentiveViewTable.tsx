@@ -62,7 +62,7 @@ export default function IncentiveViewTable({
         <tbody>
           {views.map((v, i) => (
             <tr key={v.row.incentiveType} className="bg-surface-raised">
-              <td className={`${CELL} text-center text-neutral-400`}>{i + 1}</td>
+              <td className={`${CELL} text-center text-neutral-500`}>{i + 1}</td>
               <td className={`${CELL} font-medium text-ink`}>{v.row.incentiveType}</td>
               <td className={`${CELL} text-right tabular-nums`}>
                 {v.auto ? <AutoAmount cell={v.auto} type={v.row.incentiveType} onWhy={() => setWhy(v)} /> : v.value != null ? fmtMoney(v.value) : ''}
@@ -115,7 +115,7 @@ function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy
       <span className="rounded bg-[var(--color-primary)]/15 px-1 py-px text-xs font-bold text-[var(--color-primary-accessible)]">Auto</span>
       {cell.deduction > 0 ? (
         <>
-          <span className="text-xs text-neutral-400 line-through">{fmtMoney(cell.gross)}</span>
+          <span className="text-xs text-neutral-500 line-through">{fmtMoney(cell.gross)}</span>
           <span className="text-xs font-semibold text-[var(--status-danger-fg)]">−{fmtMoney(cell.deduction)}</span>
           <span className="font-semibold text-ink">{fmtMoney(cell.net)}</span>
         </>

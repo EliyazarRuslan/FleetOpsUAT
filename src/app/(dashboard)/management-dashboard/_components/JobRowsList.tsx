@@ -32,7 +32,7 @@ function JobRowsHead() {
 /** The jobs behind one expanded day row. */
 export default function JobRowsList({ rows }: { rows: JobRow[] }) {
   if (rows.length === 0) {
-    return <p className="px-4 py-3 text-xs text-neutral-400">No job detail captured for this period.</p>;
+    return <p className="px-4 py-3 text-xs text-neutral-500!">No job detail captured for this period.</p>;
   }
 
   return (

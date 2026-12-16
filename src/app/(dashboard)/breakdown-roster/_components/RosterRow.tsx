@@ -33,7 +33,7 @@ const SLOT_FIELDS: readonly { slot: RosterSlot; field: Exclude<RosterField, 'rem
 
 const CELL = 'px-3 py-1.5 align-middle';
 const INPUT =
-  'kit-text-field h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2.5 [--field-padding:0.625rem] text-xs text-ink placeholder:text-neutral-400 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
+  'kit-text-field h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2.5 [--field-padding:0.625rem] text-xs text-ink placeholder:text-neutral-500 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 interface SlotCellProps {
   row: RosterRowVm;
@@ -50,7 +50,7 @@ function SlotCell({ row, slot, field, crew, edit, clash }: SlotCellProps) {
   if (!edit) {
     const name = crewName(crew, value);
     return (
-      <td className={`${CELL} text-sm ${name ? 'text-ink' : 'text-neutral-400'}`}>
+      <td className={`${CELL} text-sm ${name ? 'text-ink' : 'text-decor'}`}>
         <TruncCell text={name} className="max-w-[7.5rem] xl:max-w-[10rem] 2xl:max-w-[16rem]" />
       </td>
     );

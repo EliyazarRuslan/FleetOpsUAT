@@ -15,7 +15,7 @@ export default function GenericCellDisplay({ column, value }: { column: ColumnDe
   const text = column.format ? column.format(value) : String(value ?? '');
   if (column.kind === 'plate') return <PlateCell plate={text} />;
   if (column.kind === 'long') return <TruncCell text={fixKnownTypos(text)} className={LONG_CAP} />;
-  if (!text) return <span className="text-neutral-400">—</span>;
+  if (!text) return <span className="text-decor">—</span>;
   // Dates and numbers stay on one line; short free text (statuses) may wrap.
   if (column.type === 'date' || column.type === 'number' || column.format) return <span className="whitespace-nowrap">{text}</span>;
   return <span className="inline-block max-w-[8rem]">{text}</span>;

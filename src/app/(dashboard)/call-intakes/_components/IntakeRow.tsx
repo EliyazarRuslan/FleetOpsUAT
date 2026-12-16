@@ -65,7 +65,7 @@ export function IntakeRow(props: IntakeRowProps) {
       <td className="px-4 py-3">{intake.channel ? <StatusBadge status={intake.channel} /> : '—'}</td>
       <td className="px-4 py-3">
         <div className="font-medium text-ink">{intake.customer_name ?? '—'}</div>
-        <div className="text-xs text-neutral-400">
+        <div className="text-xs text-neutral-500">
           {[intake.customer_code, intake.customer_phone].filter(Boolean).join(' · ') || ''}
         </div>
       </td>
@@ -81,12 +81,12 @@ export function IntakeRow(props: IntakeRowProps) {
             )}
           </div>
         ) : (
-          <span className="text-xs text-neutral-400">Unclassified</span>
+          <span className="text-xs text-neutral-500">Unclassified</span>
         )}
       </td>
       <td className="px-4 py-3">
         <StatusBadge status={intake.status} />
-        {outcome && <div className="mt-1 text-xs text-neutral-400">{outcome}</div>}
+        {outcome && <div className="mt-1 text-xs text-neutral-500">{outcome}</div>}
       </td>
       <td className="px-4 py-3 max-w-[240px]">
         <p className="text-xs text-neutral-500 line-clamp-2">{intake.summary ?? ''}</p>
@@ -106,7 +106,7 @@ export function IntakeCard(props: IntakeRowProps) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-medium text-ink">{intake.customer_name ?? 'Unknown customer'}</p>
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-neutral-500">
             {fmtDateTime(intake.received_at, '—')}
             {intake.vehicle_number ? ` · ${intake.vehicle_number}` : ''}
           </p>
@@ -121,7 +121,7 @@ export function IntakeCard(props: IntakeRowProps) {
         {intake.urgency && <StatusBadge status={intake.urgency.replaceAll('_', ' ')} />}
       </div>
       {intake.summary && <p className="text-xs text-neutral-500">{intake.summary}</p>}
-      {outcome && <p className="text-xs text-neutral-400">{outcome}</p>}
+      {outcome && <p className="text-xs text-neutral-500">{outcome}</p>}
       <Actions {...props} />
     </div>
   );

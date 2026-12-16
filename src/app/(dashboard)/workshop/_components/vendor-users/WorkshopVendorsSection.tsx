@@ -51,7 +51,7 @@ export default function WorkshopVendorsSection() {
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {isLoading ? (
-                  <tr><td colSpan={4} className="px-4 py-6 text-center text-sm text-neutral-400">Loading vendors…</td></tr>
+                  <tr><td colSpan={4} className="px-4 py-6 text-center text-sm text-neutral-500">Loading vendors…</td></tr>
                 ) : vendors.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-8">

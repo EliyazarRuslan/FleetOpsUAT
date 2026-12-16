@@ -438,7 +438,7 @@ function LineRow({ line, index, canRemove, canEdit = () => true, onChange, onRem
           onClick={onRemove}
           disabled={!canRemove}
           aria-label={`Remove line ${index + 1}`}
-          className={cn('p-2 rounded-md text-neutral-400 hover:text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-danger-border)] transition-colors', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+          className={cn('p-2 rounded-md text-neutral-500 hover:text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-danger-border)] transition-colors', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -477,7 +477,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
           <Button type="button" variant="ghost" size="compact" onClick={onRetry}>Retry</Button>
         </div>
       ) : claims.length === 0 ? (
-        <p className="text-sm text-neutral-400 py-1">No approved claims available to bill.</p>
+        <p className="text-sm text-neutral-500 py-1">No approved claims available to bill.</p>
       ) : (
         <ul className="max-h-56 space-y-1.5 overflow-y-auto">
           {claims.map((claim) => {

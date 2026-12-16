@@ -102,7 +102,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
     <tr className="hover:bg-neutral-50/50">
       <td className="px-4 py-2.5">
         <div><PlateCell plate={row.vehicleNumber} /></div>
-        {row.model && <div className="text-xs text-neutral-400">{row.model}</div>}
+        {row.model && <div className="text-xs text-neutral-500">{row.model}</div>}
       </td>
 
       <td className="px-4 py-2.5">
@@ -171,7 +171,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
             className={cn(
               'w-full truncate rounded-md px-2 py-1 text-left text-xs transition-colors',
               'hover:bg-neutral-100 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-              row.remarks ? 'text-neutral-700' : 'text-neutral-400 italic',
+              row.remarks ? 'text-neutral-700' : 'text-neutral-500 italic',
             )}
             title={row.remarks ?? 'Click to add remarks'}
           >

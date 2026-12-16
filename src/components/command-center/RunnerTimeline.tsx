@@ -96,7 +96,7 @@ export default function RunnerTimeline({ jobId }: Props) {
         <TokenRow key={t.token} token={t} active />
       ))}
       {active.length === 0 && inactive.length > 0 && (
-        <p className="px-3 py-2 text-xs italic text-neutral-400">No live CCR/SRT link — all previous links expired or were revoked.</p>
+        <p className="px-3 py-2 text-xs italic text-neutral-500">No live CCR/SRT link — all previous links expired or were revoked.</p>
       )}
       {inactive.length > 0 && <InactiveGroup tokens={inactive} />}
     </div>
@@ -112,7 +112,7 @@ function InactiveGroup({ tokens }: { tokens: RunnerToken[] }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-neutral-400 hover:bg-neutral-50 hover:text-neutral-600"
+        className="interactive flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-neutral-500 hover:bg-neutral-50 hover:text-neutral-600"
       >
         <svg aria-hidden className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -129,7 +129,7 @@ function EmptyState() {
     // flat-allow: shared empty state; flat CSS unboxes it
     <div className="flat-unbox rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-center">
       <p className="text-sm font-semibold text-neutral-500">No CCR/SRT links sent yet</p>
-      <p className="mt-1 text-xs text-neutral-400">
+      <p className="mt-1 text-xs text-neutral-500">
         Press Assign to CCR beside a workshop entry to hand this job to a runner.
       </p>
     </div>
@@ -180,7 +180,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
             {token.runnerName || 'Unnamed runner'}
           </span>
           {token.runnerPhone && (
-            <span className="ml-1.5 tabular-nums text-xs text-neutral-400">{token.runnerPhone}</span>
+            <span className="ml-1.5 tabular-nums text-xs text-neutral-500">{token.runnerPhone}</span>
           )}
           <span className="ml-2 hidden text-xs text-neutral-500 sm:inline">{summary}</span>
         </span>
@@ -192,7 +192,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
         <StatusPill status={status} active={active} />
         <svg
           aria-hidden
-          className={`size-3.5 shrink-0 text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`size-3.5 shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -221,7 +221,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
               ))}
             </ol>
           ) : (
-            <div className="border-t border-neutral-100 p-3 text-xs italic text-neutral-400">
+            <div className="border-t border-neutral-100 p-3 text-xs italic text-neutral-500">
               Awaiting runner check-in…
             </div>
           )}
@@ -249,7 +249,7 @@ function dotTone(status: RunnerStatus | null, active: boolean): string {
 function MetaPill({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <span className="inline-flex items-baseline gap-1">
-      <span className="font-semibold text-neutral-400">{label}</span>
+      <span className="font-semibold text-neutral-500">{label}</span>
       <span className="tabular-nums text-neutral-600">{children}</span>
     </span>
   );
@@ -277,7 +277,7 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
         <span className="font-semibold text-ink">{label}</span>
         {event.remarks && <span className="text-neutral-500">· {event.remarks}</span>}
       </div>
-      <p className="tabular-nums text-xs text-neutral-400">
+      <p className="tabular-nums text-xs text-neutral-500">
         {formatRelative(event.createdAt)} · {formatAbsolute(event.createdAt)}
       </p>
     </li>

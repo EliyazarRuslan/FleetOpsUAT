@@ -100,7 +100,7 @@ export default function PlateSearchInput({
       <svg
         aria-hidden
         className={cn(
-          'pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400',
+          'pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-decor',
           hero ? 'size-5' : 'size-4',
         )}
         fill="none"
@@ -134,7 +134,7 @@ export default function PlateSearchInput({
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={cn(
           // flat-allow: search input
-          'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised font-semibold tabular-nums text-ink placeholder:font-normal placeholder:text-neutral-400',
+          'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised font-semibold tabular-nums text-ink placeholder:font-normal placeholder:text-neutral-500',
           'transition-shadow', FOCUS_RING,
           hero ? 'h-11 pl-12 pr-4 text-sm' : 'h-11 pl-10 pr-3 text-sm',
         )}

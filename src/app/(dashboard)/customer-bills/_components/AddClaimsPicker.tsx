@@ -84,7 +84,7 @@ export function ClaimsPickList({
     );
   }
   if (claims.length === 0) {
-    return <p className="text-sm text-neutral-400 py-1">No further approved claims available.</p>;
+    return <p className="text-sm text-neutral-500 py-1">No further approved claims available.</p>;
   }
   return (
     <>

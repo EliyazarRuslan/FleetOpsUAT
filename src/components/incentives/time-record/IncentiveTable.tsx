@@ -176,7 +176,7 @@ export default function IncentiveTable({
 
 /** Number column, type column and the two amounts share one grid so every row lines up and fits the panel. */
 const ROW_GRID = 'grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2';
-const INPUT = 'h-9 w-full min-w-0 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm tabular-nums placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
+const INPUT = 'h-9 w-full min-w-0 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm tabular-nums placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 
 function DraftRowFields({
   row,

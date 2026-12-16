@@ -83,7 +83,7 @@ function MultiDateCalendar({ value, onChange, markDate }: { value: readonly stri
         <button type="button" aria-label="Next month" onClick={() => shift(1)} className="interactive inline-flex size-8 items-center justify-center rounded-md hover:bg-[var(--color-muted-bg)]">›</button>
       </div>
       <div className="grid touch-none select-none grid-cols-7 gap-0.5 text-center" onPointerMove={dragMove}>
-        {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-2xs font-semibold text-neutral-400">{d}</span>)}
+        {WEEKDAYS.map((d) => <span key={d} aria-hidden="true" className="py-1 text-2xs font-semibold text-neutral-500">{d}</span>)}
         {monthCells(view.year, view.month).map((day, i) => {
           if (!day) return <span key={`pad-${i}`} />;
           const on = selected.has(day);
@@ -100,7 +100,7 @@ function MultiDateCalendar({ value, onChange, markDate }: { value: readonly stri
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-neutral-400">Click dates to add or remove them, or drag across dates to select several. The outlined date is the original job&apos;s.</p>
+      <p className="mt-2 text-xs text-neutral-500">Click dates to add or remove them, or drag across dates to select several. The outlined date is the original job&apos;s.</p>
     </div>
   );
 }

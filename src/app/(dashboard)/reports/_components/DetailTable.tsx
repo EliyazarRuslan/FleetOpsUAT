@@ -95,7 +95,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
         >
           {open ? 'Hide rows' : 'Show rows'}
           <svg
-            className={`size-4 text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`size-4 text-decor transition-transform ${open ? 'rotate-180' : ''}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"

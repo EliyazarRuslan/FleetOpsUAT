@@ -194,7 +194,7 @@ export default function SelfCollectPage() {
             {j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? j.title}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500 truncate">{j.title}</p>
-          <p className="mt-0.5 text-xs text-neutral-400">
+          <p className="mt-0.5 text-xs text-neutral-500">
             Scheduled {fmtDateTime(j.scheduledStartAt, '—')}
           </p>
         </div>

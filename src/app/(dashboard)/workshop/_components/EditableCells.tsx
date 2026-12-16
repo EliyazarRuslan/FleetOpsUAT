@@ -10,7 +10,7 @@ const EDIT_TRIGGER =
 
 function PencilIcon() {
   return (
-    <svg className="size-3 shrink-0 text-neutral-400 group-hover:text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <svg className="size-3 shrink-0 text-neutral-500 group-hover:text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.5-1 10.3-10.3a1.87 1.87 0 00-2.65-2.65L5.85 16.35 4 20z" />
     </svg>
   );

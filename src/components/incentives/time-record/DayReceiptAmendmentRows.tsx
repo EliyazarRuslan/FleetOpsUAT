@@ -47,7 +47,7 @@ function RemarksRow({ remarks }: { remarks: string }) {
   return (
     <tr>
       <td className={SUB} colSpan={RECEIPT_COLUMNS}>
-        <span aria-hidden className="mr-1 text-neutral-400">↳</span>
+        <span aria-hidden className="mr-1 text-decor">↳</span>
         <span className="text-neutral-600">remarks: {remarks}</span>
       </td>
     </tr>

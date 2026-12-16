@@ -57,7 +57,7 @@ const NOT_PERMITTED = 'not permitted for your role';
 
 function ChargeRowActions({ c, busy, canDo = () => true, ...handlers }: TableProps & { c: CustomerCharge }) {
   const specs = ROW_ACTIONS[c.status];
-  if (!specs) return <span className="text-xs text-neutral-400">—</span>;
+  if (!specs) return <span className="text-xs text-decor">—</span>;
   const actions: RowAction[] = specs.map((spec) => {
     const allowed = spec.perm ? canDo(spec.perm) : true;
     return {
@@ -101,7 +101,7 @@ export default function ChargesTable(props: TableProps) {
                   <td className="px-4 py-3 text-neutral-600 text-xs tabular-nums">{sourceLabel(c)}</td>
                   <td className="px-4 py-3">
                     <div className="font-medium text-neutral-700">{c.customer_name || '—'}</div>
-                    <div className="text-xs text-neutral-400 tabular-nums">{c.customer_code || ''}</div>
+                    <div className="text-xs text-neutral-500 tabular-nums">{c.customer_code || ''}</div>
                   </td>
                   <td className="px-4 py-3 text-xs"><PlateCell plate={c.vehicle_id} /></td>
                   <td className="px-4 py-3"><StatusBadge tone="neutral">{humanizeCategory(c.category)}</StatusBadge></td>

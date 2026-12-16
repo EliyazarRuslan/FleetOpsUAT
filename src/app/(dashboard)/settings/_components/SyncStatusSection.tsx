@@ -146,7 +146,7 @@ export default function SyncStatusSection() {
                     >
                       <td className="px-3 py-2">
                         <p className="font-semibold text-ink">{label}</p>
-                        <p className="text-2xs text-neutral-400 font-mono">{r.source}</p>
+                        <p className="text-2xs text-neutral-500 font-mono">{r.source}</p>
                         {job && <SyncJobLink label={job.label} enabled={job.enabled} />}
                       </td>
                       <td className="px-3 py-2">
@@ -157,7 +157,7 @@ export default function SyncStatusSection() {
                       </td>
                       <td className="px-3 py-2">
                         <p className="text-ink">{formatRelative(r.lastSyncedAt)}</p>
-                        <p className="text-2xs text-neutral-400">{formatAbsolute(r.lastSyncedAt)}</p>
+                        <p className="text-2xs text-neutral-500">{formatAbsolute(r.lastSyncedAt)}</p>
                       </td>
                       <td className="px-3 py-2 text-right font-mono">
                         {r.lastCount ?? '—'}

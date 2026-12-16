@@ -133,11 +133,11 @@ export default function FleetMappingPanel({
       {/* Summary line */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3 text-sm">
         <span className="font-semibold text-ink">{fileName}</span>
-        <span className="text-neutral-400" aria-hidden>·</span>
+        <span className="text-decor" aria-hidden>·</span>
         <span className="text-neutral-600">{fmtCount(preview.totalRows, 'row')}</span>
-        <span className="text-neutral-400" aria-hidden>·</span>
+        <span className="text-decor" aria-hidden>·</span>
         <span className="text-[var(--status-success-fg)]">{fmtInt(preview.newCount)} new</span>
-        <span className="text-neutral-400" aria-hidden>·</span>
+        <span className="text-decor" aria-hidden>·</span>
         <span className="text-[var(--status-info-fg)]">{fmtInt(preview.updateCount)} will update</span>
       </div>
 
@@ -191,7 +191,7 @@ export default function FleetMappingPanel({
                       <th key={header} className={TH}>
                         {field?.label ?? mapping[header]}
                         {field?.required && <span className="ml-1 text-[var(--status-warning-fg)]">*</span>}
-                        <span className="ml-1.5 font-normal text-neutral-400">({header})</span>
+                        <span className="ml-1.5 font-normal text-neutral-500">({header})</span>
                       </th>
                     );
                   })}

@@ -48,7 +48,7 @@ function EarlyJobTableRow({ item, amount, rows }: { item: EarlyJobItem; amount: 
           </div>
         </div>
       </td>
-      <td className={cn(TD, 'whitespace-nowrap pr-4 text-right tabular-nums', pays ? 'font-semibold text-ink' : 'text-neutral-400')}>
+      <td className={cn(TD, 'whitespace-nowrap pr-4 text-right tabular-nums', pays ? 'font-semibold text-ink' : 'text-decor')}>
         {pays ? fmtSgd(amount) : '—'}
       </td>
     </tr>

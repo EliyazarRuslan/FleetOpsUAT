@@ -135,7 +135,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
           )}
         </div>
         {milestones.length > 0 ? (
-          <p className="mt-0.5 tabular-nums text-xs text-neutral-400">
+          <p className="mt-0.5 tabular-nums text-xs text-neutral-500">
             {milestones.map((m, i) => (
               <span key={m.label}>
                 {i > 0 && <span className="mx-1 text-neutral-300">→</span>}
@@ -144,7 +144,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
             ))}
           </p>
         ) : (
-          <p className="mt-0.5 text-xs italic text-neutral-400">
+          <p className="mt-0.5 text-xs italic text-neutral-500">
             {status === 'PENDING' ? 'Not dispatched yet' : 'Awaiting activity'}
           </p>
         )}
@@ -166,7 +166,7 @@ function HistoryToggle({ jobId }: { jobId: string }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-semibold text-neutral-400 hover:text-neutral-600"
+        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-semibold text-neutral-500 hover:text-neutral-600"
       >
         <svg
           aria-hidden

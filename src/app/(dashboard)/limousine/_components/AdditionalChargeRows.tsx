@@ -69,7 +69,7 @@ export function AdditionalChargeRow({ row, locked, onEdit, onDelete }: {
         {row.item}
       </td>
       <td className={`${TD} font-medium text-ink`}>{money(row.charge)}</td>
-      <td className={`${TD} text-neutral-700`}>{row.description || <span className="text-neutral-400">—</span>}</td>
+      <td className={`${TD} text-neutral-700`}>{row.description || <span className="text-decor">—</span>}</td>
       <td className={`${TD} whitespace-nowrap`}>
         <div className="flex gap-1">
           <Button type="button" variant="outline" size="sm" disabled={locked} onClick={onEdit}>Edit</Button>

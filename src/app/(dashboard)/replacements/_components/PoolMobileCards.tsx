@@ -76,13 +76,13 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           {v.dateReadyToReturn && <span className="w-full font-medium text-ink">Ready to return: {fmtDate(v.dateReadyToReturn)}</span>}
           {v.replacementFor && (
             <span className="min-w-0 truncate">
-              <span className="text-neutral-400">For:</span>{' '}
+              <span className="text-neutral-500">For:</span>{' '}
               <span className="text-neutral-700 font-medium">{s(v.replacementFor)}</span>
             </span>
           )}
           {v.dateOut && (
             <span className="whitespace-nowrap">
-              <span className="text-neutral-400">Out:</span>{' '}
+              <span className="text-neutral-500">Out:</span>{' '}
               {fmtDate(v.dateOut)}
             </span>
           )}
@@ -93,7 +93,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           )}
           {v.customer && (
             <span className="min-w-0 truncate">
-              <span className="text-neutral-400">Cust:</span>{' '}
+              <span className="text-neutral-500">Cust:</span>{' '}
               <span className="text-neutral-700">{s(v.customer)}</span>
             </span>
           )}

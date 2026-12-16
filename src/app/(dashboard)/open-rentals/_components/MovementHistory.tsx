@@ -58,7 +58,7 @@ export default function MovementHistory({ vehicleNumber, enabled = true }: Movem
         >
           <div className="flex items-center justify-between gap-2">
             <StatusBadge tone={eventTone(ev.eventType)} size="sm">{ev.eventType}</StatusBadge>
-            <span className="text-xs text-neutral-400">{fmtDateTime(ev.createdAt)}</span>
+            <span className="text-xs text-neutral-500">{fmtDateTime(ev.createdAt)}</span>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600">
             {ev.mileageReading != null && (

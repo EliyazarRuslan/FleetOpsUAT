@@ -25,7 +25,7 @@ function WorkshopRow({ workshop: w, onRename, onToggle, toggling }: {
   const inactive = w.status === 'INACTIVE';
   return (
     <li className="flex items-center gap-2 px-4 py-2.5">
-      <span className={`min-w-0 flex-1 truncate text-xs font-medium ${inactive ? 'text-neutral-400 line-through decoration-neutral-300' : 'text-ink'}`}>{w.label}</span>
+      <span className={`min-w-0 flex-1 truncate text-xs font-medium ${inactive ? 'text-neutral-500 line-through decoration-neutral-300' : 'text-ink'}`}>{w.label}</span>
       <StatusBadge tone={inactive ? 'neutral' : 'success'} size="sm" className="shrink-0">
         {inactive ? 'Inactive' : 'Active'}
       </StatusBadge>
@@ -34,7 +34,7 @@ function WorkshopRow({ workshop: w, onRename, onToggle, toggling }: {
         onClick={onRename}
         title={`Rename ${w.label}`}
         aria-label={`Rename ${w.label}`}
-        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
+        className="interactive rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -176,7 +176,7 @@ export default function WorkshopsSection() {
       <div className="card p-0 overflow-hidden">
         <ul className="divide-y divide-neutral-100">
           {shown.length === 0 && (
-            <li className="px-4 py-6 text-center text-xs italic text-neutral-400">
+            <li className="px-4 py-6 text-center text-xs italic text-neutral-500">
               {workshops.length === 0 ? 'No workshops yet. Use “Add workshop” to create one.' : 'No workshops match your search.'}
             </li>
           )}

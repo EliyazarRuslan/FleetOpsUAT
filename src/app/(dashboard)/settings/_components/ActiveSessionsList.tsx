@@ -55,7 +55,7 @@ export default function ActiveSessionsList({ sessions }: { sessions: ActiveSessi
                 <StatusBadge key={r} tone={roleTone(r)} size="sm">{humanizeRole(r)}</StatusBadge>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-500">
               <span>Active {relativeFromNow(s.last_activity_at)}</span>
               {s.last_login_at && (
                 // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning
@@ -83,7 +83,7 @@ export default function ActiveSessionsList({ sessions }: { sessions: ActiveSessi
               <tr key={s.id} className="hover:bg-neutral-50/50">
                 <td className="px-3 py-2.5 whitespace-nowrap">
                   <span className="block font-medium text-ink">{s.full_name || s.email}</span>
-                  <span className="block text-neutral-400">{s.email}</span>
+                  <span className="block text-neutral-500">{s.email}</span>
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex flex-wrap gap-1">

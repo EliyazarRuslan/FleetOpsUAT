@@ -267,7 +267,7 @@ export default function ClaimsTab() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-neutral-700">{c.claimantName || '—'}</div>
-                        <div className="text-xs text-neutral-400">{c.claimantEmail || ''}</div>
+                        <div className="text-xs text-neutral-500">{c.claimantEmail || ''}</div>
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={c.status} />
@@ -310,7 +310,7 @@ export default function ClaimsTab() {
                     {formatCurrency(Number(c.amount))}
                   </span>
                 </div>
-                <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-3 text-xs text-neutral-400">
+                <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-3 text-xs text-neutral-500">
                   <PhotoCount count={c.photos?.length ?? 0} />
                   <span className="tabular-nums">{ageLabel(c.createdAt)} · {formatDate(c.createdAt)}</span>
                 </div>
@@ -321,7 +321,7 @@ export default function ClaimsTab() {
       )}
 
       {isFetching && !isPending && (
-        <p className="text-right text-xs text-neutral-400" aria-live="polite">
+        <p className="text-right text-xs text-neutral-500" aria-live="polite">
           Refreshing…
         </p>
       )}

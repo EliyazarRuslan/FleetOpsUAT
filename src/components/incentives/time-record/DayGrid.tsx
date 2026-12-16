@@ -126,7 +126,7 @@ function DayRow({
   onClose: () => void;
 }) {
   const { isSunday, worked, hasOt, remarks, detailingCount, recoveryCount, rowBg } = dayRowFlags(d);
-  const muted = dayHasActivity(d) ? '' : 'text-neutral-400';
+  const muted = dayHasActivity(d) ? '' : 'text-neutral-500';
 
   return (
     <>

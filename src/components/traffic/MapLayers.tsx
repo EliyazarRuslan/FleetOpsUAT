@@ -124,19 +124,19 @@ export function MapLayers({ layers, sortedBands, incidents, cameras, fleetMarker
           <Popup>
             <dl className="m-0 space-y-0.5 text-xs">
               <div>
-                <dt className="inline text-neutral-400">CCR/SRT </dt>
+                <dt className="inline text-neutral-500">CCR/SRT </dt>
                 <dd className="inline m-0 font-bold text-ink">{m.userName || '—'}</dd>
               </div>
               <div>
-                <dt className="inline text-neutral-400">Vehicle </dt>
+                <dt className="inline text-neutral-500">Vehicle </dt>
                 <dd className="inline m-0 whitespace-nowrap font-semibold tabular-nums text-ink">{m.vehicle || '—'}</dd>
               </div>
               <div>
-                <dt className="inline text-neutral-400">Model </dt>
+                <dt className="inline text-neutral-500">Model </dt>
                 <dd className="inline m-0 text-ink">{m.vehicleModel || '—'}</dd>
               </div>
               <div>
-                <dt className="inline text-neutral-400">Job </dt>
+                <dt className="inline text-neutral-500">Job </dt>
                 <dd className="inline m-0 tabular-nums text-ink">{m.jobNumber || '—'}</dd>
               </div>
               <p className="m-0 pt-0.5 tabular-nums text-neutral-500">

@@ -113,7 +113,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
       <div className="card overflow-hidden p-0">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-2.5">
           <p className="label-th">Roles</p>
-          <span className="text-2xs text-neutral-400">{visible.length}</span>
+          <span className="text-2xs text-neutral-500">{visible.length}</span>
         </div>
 
         <ul className="max-h-[26rem] overflow-y-auto py-1 lg:max-h-none">
@@ -135,7 +135,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                   <span className={`size-1.5 shrink-0 rounded-full ${dotClass(r.key)}`} aria-hidden />
                   <span className="min-w-0 flex-1 break-words">{roleLabel(r)}</span>
                   {count > 0 && (
-                    <span className="shrink-0 rounded-sm bg-surface-raised px-1.5 py-0.5 text-3xs font-semibold text-neutral-400 tabular-nums ring-1 ring-[var(--color-warm-border)]">
+                    <span className="shrink-0 rounded-sm bg-surface-raised px-1.5 py-0.5 text-3xs font-semibold text-neutral-500 tabular-nums ring-1 ring-[var(--color-warm-border)]">
                       {count}
                     </span>
                   )}
@@ -230,7 +230,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
               </span>
             ))}
           </div>
-          <p className="mt-2 text-2xs text-neutral-400">Hidden roles disappear from this rail and every role picker. Users holding them keep their access.</p>
+          <p className="mt-2 text-2xs text-neutral-500">Hidden roles disappear from this rail and every role picker. Users holding them keep their access.</p>
         </div>
       )}
 

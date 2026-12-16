@@ -68,6 +68,7 @@
   --color-neutral-200: var(--ds-border);        /* warm border alias */
   --color-neutral-300: var(--ds-slate-300);        /* slate-300 */
   --color-neutral-400: var(--ds-slate-400);        /* slate-400 */
+  --color-decor: var(--color-neutral-400);         /* non-text icons and separators */
   --color-neutral-500: var(--ds-text-tertiary);        /* enhanced-contrast slate — captions */
   --color-neutral-600: var(--ds-text-secondary);        /* enhanced-contrast slate — body */
   --color-neutral-700: var(--ds-slate-700);        /* slate-700 */
@@ -1256,8 +1257,7 @@ body:not(:has(.dashboard-theme)) {
 [data-kiosk] .text-ink {
   color: var(--color-white);
 }
-[data-kiosk] .text-neutral-500,
-[data-kiosk] .text-neutral-400 {
+[data-kiosk] .text-neutral-500 {
   color: rgba(255, 255, 255, 0.6);
 }
 /* Leaderboard chrome: light by default, transparent/tinted on the kiosk ground. */

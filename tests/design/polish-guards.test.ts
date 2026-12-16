@@ -126,3 +126,9 @@ describe('global rules the kit depends on', () => {
     ]) expect(legacy, selector).toContain(selector);
   });
 });
+
+describe('no text below its tier', () => {
+  it('neutral-400 is not used for text or placeholders', () => {
+    expect(scanScope('dashboard', /(?:^|[\s"'`:])(?:placeholder:)?text-neutral-400\b/, 'text-400')).toEqual([]);
+  });
+});

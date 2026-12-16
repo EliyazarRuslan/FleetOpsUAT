@@ -43,12 +43,12 @@ function CardSummary({ job: j, expanded }: { job: DetailingJob; expanded: boolea
           </div>
           <p className="mt-0.5 truncate text-xs text-neutral-500">
             {s(j.company) || '—'}
-            {s(j.jobPic) && <span className="text-neutral-400"> · Job PIC {s(j.jobPic)}</span>}
+            {s(j.jobPic) && <span className="text-neutral-500"> · Job PIC {s(j.jobPic)}</span>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <JobStatusPill status={j.status} />
-          <svg className={`size-4 text-neutral-400 transition-transform ${expanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+          <svg className={`size-4 text-neutral-500 transition-transform ${expanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
         </div>
       </div>
       {(s(j.pickUpBy) || s(j.replacementVehicle)) && (

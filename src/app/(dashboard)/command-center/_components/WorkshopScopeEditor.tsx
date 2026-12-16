@@ -333,7 +333,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             disabled={!canEditScopes}
             title={canEditScopes ? 'Remove this workshop entry' : 'Not permitted for your role'}
             aria-label={`Remove workshop entry ${i + 1}`}
-            className={cn('interactive shrink-0 rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+            className={cn('interactive shrink-0 rounded p-1 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -374,7 +374,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-400"
+                className="inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-500"
               >
                 Assign to {assignLabel}
               </button>
@@ -409,7 +409,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             const canToggle = Boolean(r.unsuccessful || r.ccr?.trim());
             return (
               <label
-                className={`flex h-8 shrink-0 select-none items-center gap-1.5 px-1 text-sm font-normal ${canToggle ? 'cursor-pointer text-neutral-700' : 'cursor-not-allowed text-neutral-400'}`}
+                className={`flex h-8 shrink-0 select-none items-center gap-1.5 px-1 text-sm font-normal ${canToggle ? 'cursor-pointer text-neutral-700' : 'cursor-not-allowed text-neutral-500'}`}
                 title={canToggle ? "CCR won't proceed with this job — vehicle needs to be returned" : 'Assign a CCR first — a job without an assignee cannot fail'}
               >
                 <input

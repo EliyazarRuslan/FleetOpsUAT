@@ -26,7 +26,7 @@ export default function MobileInspectionForm({ children }: MobileInspectionFormP
 
   // Guard: nothing to render if no children were provided
   if (totalSteps === 0) {
-    return <div className="text-center text-sm text-neutral-400 py-12">No steps configured.</div>;
+    return <div className="text-center text-sm text-neutral-500 py-12">No steps configured.</div>;
   }
 
   return (

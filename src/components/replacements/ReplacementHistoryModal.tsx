@@ -69,7 +69,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
       {/* Source header */}
       <div className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="label-section text-neutral-400">Original vehicle</span>
+          <span className="label-section text-neutral-500">Original vehicle</span>
           <span className="font-bold text-sm text-ink">{chain.sourceVehicle}</span>
           {chain.sourceMakeModel && (
             <span className="text-xs text-neutral-500 truncate">· {chain.sourceMakeModel}</span>
@@ -81,7 +81,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
         </div>
         {chain.customer && (
           <p className="mt-1 text-xs text-neutral-600">
-            <span className="text-neutral-400">Customer:</span> {chain.customer}
+            <span className="text-neutral-500">Customer:</span> {chain.customer}
           </p>
         )}
       </div>
@@ -140,11 +140,11 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
 
                 <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div className="flex gap-1.5 min-w-0">
-                    <dt className="text-neutral-400 shrink-0">Assigned:</dt>
+                    <dt className="text-neutral-500 shrink-0">Assigned:</dt>
                     <dd className="text-neutral-700 truncate">{fmtDateTime(ev.assignedAt, '—')}</dd>
                   </div>
                   <div className="flex gap-1.5 min-w-0">
-                    <dt className="text-neutral-400 shrink-0">
+                    <dt className="text-neutral-500 shrink-0">
                       {ev.isActive ? 'Duration:' : 'Released:'}
                     </dt>
                     <dd className="text-neutral-700 truncate">
@@ -152,21 +152,21 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                         ? durationDays(ev.assignedAt, null)
                         : fmtDateTime(ev.releasedAt, '—')}
                       {!ev.isActive && ev.assignedAt && ev.releasedAt && (
-                        <span className="text-neutral-400 ml-1">
+                        <span className="text-neutral-500 ml-1">
                           ({durationDays(ev.assignedAt, ev.releasedAt)})
                         </span>
                       )}
                       {!ev.isActive && ev.releasedStatus && (
-                        <span className="text-neutral-400 ml-1">→ {statusDisplay(ev.releasedStatus)}</span>
+                        <span className="text-neutral-500 ml-1">→ {statusDisplay(ev.releasedStatus)}</span>
                       )}
                     </dd>
                   </div>
                   <div className="flex gap-1.5 min-w-0">
-                    <dt className="text-neutral-400 shrink-0">By:</dt>
+                    <dt className="text-neutral-500 shrink-0">By:</dt>
                     <dd className="text-neutral-700 truncate">
                       {ev.assignedBy ? people.name(ev.assignedBy) : (
                         <span
-                          className="text-neutral-400 italic"
+                          className="text-neutral-500 italic"
                           title="Recorded before the audit trail — no user captured"
                         >
                           Unknown
@@ -175,20 +175,20 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     </dd>
                   </div>
                   <div className="flex gap-1.5 min-w-0">
-                    <dt className="text-neutral-400 shrink-0">Reason:</dt>
-                    <dd className={`truncate ${reason.label === '—' ? 'text-neutral-400' : 'text-neutral-700'}`} title={reason.label}>
+                    <dt className="text-neutral-500 shrink-0">Reason:</dt>
+                    <dd className={`truncate ${reason.label === '—' ? 'text-decor' : 'text-neutral-700'}`} title={reason.label}>
                       {reason.label}
                     </dd>
                   </div>
                   {ev.breakdownCaseId && (
                     <div className="flex gap-1.5 min-w-0">
-                      <dt className="text-neutral-400 shrink-0">Case:</dt>
+                      <dt className="text-neutral-500 shrink-0">Case:</dt>
                       <dd className="text-neutral-700 truncate" title={ev.breakdownCaseId}>{ev.breakdownCaseId}</dd>
                     </div>
                   )}
                   {ev.poolStatus && (
                     <div className="flex gap-1.5 min-w-0">
-                      <dt className="text-neutral-400 shrink-0">Status:</dt>
+                      <dt className="text-neutral-500 shrink-0">Status:</dt>
                       <dd className="text-neutral-700 truncate">{statusDisplay(ev.poolStatus)}</dd>
                     </div>
                   )}
@@ -234,7 +234,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
       <div className="space-y-4">
         {/* Search */}
         <div>
-          <label htmlFor="replacement-history-search" className="label-section text-neutral-400">Search by customer, original or replacement vehicle</label>
+          <label htmlFor="replacement-history-search" className="label-section text-neutral-500">Search by customer, original or replacement vehicle</label>
           <Input
             id="replacement-history-search"
             type="text"
@@ -243,7 +243,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
             onChange={(e) => setQuery(e.target.value)}
             className="mt-1"
           />
-          <p className="text-xs text-neutral-400 mt-1.5">
+          <p className="text-xs text-neutral-500 mt-1.5">
             Minimum 2 characters. Partial match on the customer name, the original vehicle or any replacement vehicle.
           </p>
         </div>

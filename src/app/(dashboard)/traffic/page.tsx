@@ -18,7 +18,7 @@ const TrafficLiveMap = dynamic(() => import('@/components/traffic/TrafficLiveMap
   ssr: false,
   loading: () => (
     <div className="card flex h-[566px] items-center justify-center">
-      <p className="text-sm text-neutral-400">Loading live traffic map…</p>
+      <p className="text-sm text-neutral-500">Loading live traffic map…</p>
     </div>
   ),
 });

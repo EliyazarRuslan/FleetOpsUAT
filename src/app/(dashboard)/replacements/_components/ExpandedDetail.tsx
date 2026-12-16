@@ -30,7 +30,7 @@ function PoolMoveActions({ v }: { v: ReplacementVehicle }) {
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <span className="label-section text-neutral-400">{label}</span>
+      <span className="label-section text-neutral-500">{label}</span>
       <div className="mt-0.5 text-xs text-neutral-700 min-w-0 break-words">{children}</div>
     </div>
   );
@@ -91,7 +91,7 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
       <div className="mt-4 pt-3 border-t border-[var(--color-warm-border)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="label-section text-neutral-400">Replacement &amp; rental</span>
+            <span className="label-section text-neutral-500">Replacement &amp; rental</span>
             <ChainChip root={s(v.replacementFor)} summary={chainSummary} />
             <CoverLoadChip load={load} />
           </span>
@@ -143,7 +143,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
 
       {/* Remarks (prominent) */}
       <div className="mb-4 border-b border-[var(--color-warm-border)] pb-4">
-        <span className="label-section text-neutral-400">Remarks</span>
+        <span className="label-section text-neutral-500">Remarks</span>
         <div className="mt-1">
           <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('remarks')} />
         </div>

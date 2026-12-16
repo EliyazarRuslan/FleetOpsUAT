@@ -66,7 +66,7 @@ export interface SlotDesktopTableProps {
 /** Read-only tombstone for a job carried forward out of this slot. */
 function GhostRow({ ghost: g, runOrder, layout }: { ghost: GhostJob; runOrder: boolean; layout: SlotTableLayout }) {
   return (
-    <tr className="bg-neutral-50/70 text-sm text-neutral-400">
+    <tr className="bg-neutral-50/70 text-sm text-neutral-500">
       {runOrder && <td className="px-3 py-2" />}
       {layout.keys.map((key) => {
         const col = SLOT_COLUMNS[key];

@@ -116,7 +116,7 @@ function ReadyCell(props: CellProps) {
       <EditableReadyDate value={job.estimatedReadyAt} onSave={(iso) => actions.onUpdate(job.id, { estimatedReadyAt: iso })} />
       {stackNext && job.nextWorkshopJob && (
         <span className={`${BELOW_WIDE} mt-0.5 flex items-baseline gap-1 whitespace-normal`}>
-          <span className="text-neutral-400">Next:</span>
+          <span className="text-neutral-500">Next:</span>
           <NextJobEditor {...props} />
         </span>
       )}

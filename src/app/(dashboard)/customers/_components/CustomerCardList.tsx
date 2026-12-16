@@ -31,7 +31,7 @@ function CustomerCardSummary({ customer: c }: { customer: Customer }) {
       </div>
       {c.assetRegistrationNos && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-neutral-600">
-          <span className="text-neutral-400">Reg no</span> <RegNosCell raw={c.assetRegistrationNos} />
+          <span className="text-neutral-500">Reg no</span> <RegNosCell raw={c.assetRegistrationNos} />
         </p>
       )}
     </>

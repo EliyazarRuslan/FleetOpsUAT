@@ -52,7 +52,7 @@ function PageButtons({ page, pageCount, onPage }: Pick<PaginationProps, 'page' |
   return pageWindow(page, pageCount).map((p) => {
     if (p === null) {
       gap += 1;
-      return <span key={`gap-${gap}`} className="px-1 text-xs text-neutral-400" aria-hidden>…</span>;
+      return <span key={`gap-${gap}`} className="px-1 text-xs text-decor" aria-hidden>…</span>;
     }
     const current = p === page;
     return (

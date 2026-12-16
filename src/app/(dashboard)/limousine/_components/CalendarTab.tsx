@@ -208,7 +208,7 @@ function MonthGrid({ days, month, today, jobs, onOpenWeek, onOpenJob }: { days: 
               className={`flex min-h-56 flex-col gap-1 border-b border-[var(--color-warm-border)] p-1.5 ${i % 7 ? 'border-l' : ''} ${inMonth ? 'bg-surface-raised' : 'bg-[var(--color-cream)]'} ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="flex items-center justify-between">
                 <button type="button" onClick={() => onOpenWeek(ymd)} title="Open this week"
-                  className={`interactive inline-flex size-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? 'bg-inverse text-on-inverse' : inMonth ? 'text-ink hover:bg-neutral-100' : 'text-neutral-400 hover:bg-neutral-100'}`}>
+                  className={`interactive inline-flex size-7 items-center justify-center rounded-full text-xs font-semibold ${isToday ? 'bg-inverse text-on-inverse' : inMonth ? 'text-ink hover:bg-neutral-100' : 'text-neutral-500 hover:bg-neutral-100'}`}>
                   {Number(ymd.slice(8))}
                 </button>
                 {dayJobs.length > 0 && <span className="text-2xs font-medium text-neutral-500">{dayJobs.length}</span>}

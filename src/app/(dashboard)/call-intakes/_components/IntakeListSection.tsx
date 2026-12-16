@@ -108,7 +108,7 @@ export default function IntakeListSection({
         ))}
       </div>
 
-      <p className="text-xs text-neutral-400 px-1">
+      <p className="text-xs text-neutral-500 px-1">
         {total} intake{total === 1 ? '' : 's'}
       </p>
     </>

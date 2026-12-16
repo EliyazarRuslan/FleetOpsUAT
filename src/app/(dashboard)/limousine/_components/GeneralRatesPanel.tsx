@@ -48,7 +48,7 @@ function ChauffeurRatesTable({ values, draft, onChange }: {
               <td key={f.key} className={TD}>
                 {draft
                   ? <CellInput id={`lj-chauffeur-${f.key}`} label={`${f.label} (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.chauffeur[f.key]} valid={isRateValueValid(draft.chauffeur[f.key])} onChange={(v) => onChange(f.key, v)} />
-                  : <span className={values.chauffeur[f.key] ? 'font-semibold text-ink' : 'text-neutral-400'}>{perHour(values.chauffeur[f.key])}</span>}
+                  : <span className={values.chauffeur[f.key] ? 'font-semibold text-ink' : 'text-decor'}>{perHour(values.chauffeur[f.key])}</span>}
               </td>
             ))}
           </tr>
@@ -73,12 +73,12 @@ function MalaysiaRateRow({ destination: d, values, draft, onChange }: {
       <td className={TD}>
         {draft
           ? <CellInput id={`lj-my-${d}-min`} label={`${label} minimum booking (hours)`} suffix="hours" value={draft.malaysia[d].minHours} valid={hoursValid(draft.malaysia[d].minHours)} onChange={(v) => onChange(d, 'minHours', v)} />
-          : <span className={row.minHours ? 'text-ink' : 'text-neutral-400'}>{row.minHours ? `${row.minHours} hours` : '—'}</span>}
+          : <span className={row.minHours ? 'text-ink' : 'text-decor'}>{row.minHours ? `${row.minHours} hours` : '—'}</span>}
       </td>
       <td className={TD}>
         {draft
           ? <CellInput id={`lj-my-${d}-rate`} label={`${label} rate (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.malaysia[d].rate} valid={isRateValueValid(draft.malaysia[d].rate)} onChange={(v) => onChange(d, 'rate', v)} />
-          : <span className={row.rate ? 'font-semibold text-ink' : 'text-neutral-400'}>{perHour(row.rate)}</span>}
+          : <span className={row.rate ? 'font-semibold text-ink' : 'text-decor'}>{perHour(row.rate)}</span>}
       </td>
     </tr>
   );

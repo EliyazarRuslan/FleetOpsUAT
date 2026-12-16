@@ -52,7 +52,7 @@ function DamageRateRow({ row, onSave, pending }: { row: RateRow; onSave: SaveRat
     <tr className={active ? 'hover:bg-neutral-50/50' : 'bg-neutral-50/60 text-neutral-500'}>
       <td className="px-4 py-2.5">
         <span className="font-medium text-ink">{row.label}</span>
-        <span className="block font-mono text-2xs text-neutral-400">{row.code}</span>
+        <span className="block font-mono text-2xs text-neutral-500">{row.code}</span>
       </td>
       <td className="px-4 py-2.5 text-neutral-700">{PRICE_TABLE_LABELS[row.priceTable]}</td>
       <td className="px-4 py-2.5 text-neutral-700">{UNIT_LABELS[row.unit]}</td>
@@ -82,7 +82,7 @@ function RateCell({ row, pending, onSave }: { row: RateRow; pending: boolean; on
 
   return (
     <form onSubmit={submit} className="flex items-center gap-2">
-      <span className="text-neutral-400" aria-hidden>$</span>
+      <span className="text-neutral-500" aria-hidden>$</span>
       <input
         type="text"
         inputMode="decimal"

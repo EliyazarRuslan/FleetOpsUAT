@@ -52,7 +52,7 @@ function TotalsRow({ rows }: { rows: readonly PayoutRow[] }) {
   return (
     <tr className="border-t-2 border-[var(--color-warm-border)] bg-neutral-50/80">
       <th scope="row" className="px-4 py-2.5 text-left text-sm font-semibold text-neutral-600">Total</th>
-      <td className={`${NUM} ${XL_COL} text-neutral-400`} />
+      <td className={`${NUM} ${XL_COL} text-decor`} />
       {DAY_TYPES.map((dt) => ROSTER_SLOTS.map((slot) => (
         <td key={`${dt}-${slot}`} className={`${NUM} font-semibold text-neutral-600`}>{t.days[slot][dt] > 0 ? `${t.days[slot][dt]}d` : '—'}</td>
       )))}

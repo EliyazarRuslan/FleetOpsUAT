@@ -114,7 +114,7 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
                 <p className="tabular-nums text-xs font-semibold leading-tight text-neutral-600" title={fmtStamp(cap.at)}>
                   {fmtTime(cap.at)}
                 </p>
-                <p className="truncate tabular-nums text-xs leading-tight text-neutral-400" title={fmtStamp(cap.at)}>
+                <p className="truncate tabular-nums text-xs leading-tight text-neutral-500" title={fmtStamp(cap.at)}>
                   {fmtDay(cap.at)}
                 </p>
               </>

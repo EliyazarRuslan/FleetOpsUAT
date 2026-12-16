@@ -338,7 +338,7 @@ export default function Select({
           <svg
             data-select-chevron={!isDisabled || undefined}
             data-legacy-chevron={isDisabled || undefined}
-            className={cn('size-3.5 shrink-0 transition-transform', isDisabled ? 'invisible' : 'text-neutral-400', open && 'rotate-180')}
+            className={cn('size-3.5 shrink-0 transition-transform', isDisabled ? 'invisible' : 'text-decor', open && 'rotate-180')}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />

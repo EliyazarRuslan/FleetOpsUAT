@@ -65,7 +65,7 @@ function VehicleCell({ vehicle }: { vehicle: MaintenanceVehicle }) {
         className="max-w-[8rem] text-xs text-neutral-500 xl:max-w-[12rem]"
       />
       {missing > 0 && (
-        <p className="text-xs text-neutral-400">{missing} not set up</p>
+        <p className="text-xs text-neutral-500">{missing} not set up</p>
       )}
       <div className="mt-1 text-xs text-neutral-600 xl:hidden">
         <MileageValue vehicle={vehicle} />

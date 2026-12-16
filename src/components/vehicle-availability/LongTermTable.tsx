@@ -246,7 +246,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               </span>
               <span className="mt-0.5 block truncate text-xs text-neutral-500">{displayText(r.company)}</span>
               <span className="mt-0.5 block text-xs">
-                <span className="text-neutral-400">Contract end: </span>
+                <span className="text-neutral-500">Contract end: </span>
                 <span className={contractEndClass(r.contractEndDate)}>{displayDate(r.contractEndDate)}</span>
               </span>
             </button>

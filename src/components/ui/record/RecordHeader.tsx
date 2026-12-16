@@ -115,7 +115,7 @@ export default function RecordHeader({
             {items.map((item, i) => (
               // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- context items are arbitrary ReactNodes (usually short strings such as model/customer that may repeat) with no identity; the list is positional, never reordered, and its spans hold no state, so position is the stable key
               <Fragment key={i}>
-                {i > 0 && <span aria-hidden="true" className="text-neutral-400">·</span>}
+                {i > 0 && <span aria-hidden="true" className="text-decor">·</span>}
                 <span className="min-w-0 break-words">{item}</span>
               </Fragment>
             ))}

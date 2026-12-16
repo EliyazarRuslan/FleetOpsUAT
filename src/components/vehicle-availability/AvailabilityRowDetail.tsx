@@ -25,7 +25,7 @@ function InfoCell({ label, value, editor }: DetailField) {
   if (!v && !editor) return null;
   return (
     <div>
-      <span className="label-th text-neutral-400">{label}</span>
+      <span className="label-th text-neutral-500">{label}</span>
       {editor ? (
         <div className="mt-0.5">{editor}</div>
       ) : (
@@ -160,7 +160,7 @@ function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext &
         )}
         {onSave && (
           <span className="flex items-center gap-1.5">
-            <span className="label-th text-neutral-400">Category</span>
+            <span className="label-th text-neutral-500">Category</span>
             <CategorySelect row={row} value={row.category} options={categoryOptions} onSave={onSave} disabled={!canEdit('category')} />
           </span>
         )}

@@ -30,7 +30,7 @@ export function WorklistCard({ title, accent, total, rows, href }: {
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {total > 0
           ? <StatusBadge tone={accent === 'red' ? 'danger' : 'warning'} size="sm">{total.toLocaleString('en-SG')}</StatusBadge>
-          : <span className="text-xs tabular-nums text-neutral-400">0</span>}
+          : <span className="text-xs tabular-nums text-neutral-500">0</span>}
       </div>
       {total === 0 ? (
         <EmptyState compact bare tone="success" title="All clear" />
@@ -117,7 +117,7 @@ export function CceWorkload({ rows }: { rows: DashboardData['charts']['cceWorklo
         const name = cceLabel(r.cce);
         return (
           <li key={String(r.cce)} className="flex items-center gap-3">
-            <span className={`w-32 shrink-0 truncate text-sm ${cleanCce(r.cce) ? 'font-medium text-ink' : 'text-neutral-400'}`} title={name}>{name}</span>
+            <span className={`w-32 shrink-0 truncate text-sm ${cleanCce(r.cce) ? 'font-medium text-ink' : 'text-neutral-500'}`} title={name}>{name}</span>
             <div className="h-4 flex-1 overflow-hidden rounded bg-neutral-100">
               <CspDiv className="h-full rounded bg-neutral-500" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
             </div>

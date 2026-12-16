@@ -317,7 +317,7 @@ export default function InspectionsPage() {
                   <span className="text-xs font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
                 </div>
                 {row.inspector_name && (
-                  <p className="text-xs font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
+                  <p className="text-xs font-bold text-neutral-500 mt-1">Inspector: {row.inspector_name}</p>
                 )}
               </div>
             )}

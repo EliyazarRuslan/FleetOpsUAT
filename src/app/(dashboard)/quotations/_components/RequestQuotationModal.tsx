@@ -64,9 +64,9 @@ function JobRow({ job, minting, canMint, onMint }: { job: WorkshopJob; minting: 
 }
 
 function PickerMessage({ state, empty }: { state: PickerState; empty: boolean }) {
-  if (state.loading) return <p className="py-6 text-center text-sm text-neutral-400">Loading open workshop jobs…</p>;
+  if (state.loading) return <p className="py-6 text-center text-sm text-neutral-500">Loading open workshop jobs…</p>;
   if (state.isError) return <p role="alert" className="py-6 text-center text-sm text-[var(--status-danger-fg)]">Couldn&apos;t load open workshop jobs. Close and try again.</p>;
-  if (empty) return <p className="py-6 text-center text-sm text-neutral-400">No open workshop jobs.</p>;
+  if (empty) return <p className="py-6 text-center text-sm text-neutral-500">No open workshop jobs.</p>;
   return null;
 }
 

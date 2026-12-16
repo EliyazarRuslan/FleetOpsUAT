@@ -145,9 +145,9 @@ function CronJobCard({ job }: { job: CronJob }) {
           <span className="font-semibold text-neutral-500">Next run</span>{' '}
           {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- computed from the client clock; element suppresses hydration warning */}
           <span className="font-medium text-ink" suppressHydrationWarning>{nextRunText(nextRun, enabled)}</span>
-          {dirty && <span className="ml-1 text-neutral-400">(after save)</span>}
+          {dirty && <span className="ml-1 text-neutral-500">(after save)</span>}
           {job.updatedAt && (
-            <span className="ml-3 text-neutral-400">
+            <span className="ml-3 text-neutral-500">
               Updated {formatSgt(job.updatedAt)}
               {job.updatedBy ? ` by ${people.name(job.updatedBy)}` : ''}
             </span>

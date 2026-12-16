@@ -165,7 +165,7 @@ export default function BookingsPage() {
                       <td className="px-4 py-3"><PlateCell plate={b.assetnum} className="font-semibold" /></td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
                         <div className="font-medium truncate">{b.customer_name}</div>
-                        <div className="text-xs text-neutral-400 truncate">{b.customer_code}</div>
+                        <div className="text-xs text-neutral-500 truncate">{b.customer_code}</div>
                       </td>
                       <td className="px-4 py-3 text-neutral-500 text-xs whitespace-nowrap tabular-nums">
                         {fmtDate(b.start_date, '—')}
@@ -198,7 +198,7 @@ export default function BookingsPage() {
                     <div className="min-w-0 flex-1">
                       <p><PlateCell plate={b.assetnum} className="font-semibold" /></p>
                       <p className="text-xs text-neutral-500 truncate">{b.customer_name}</p>
-                      <p className="text-xs text-neutral-400">{b.customer_code}</p>
+                      <p className="text-xs text-neutral-500">{b.customer_code}</p>
                     </div>
                     <StatusMenu
                       value={b.status}

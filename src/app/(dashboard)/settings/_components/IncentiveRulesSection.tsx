@@ -278,7 +278,7 @@ function RuleRow({
       </td>
       <td className="px-4 py-2.5 text-right">
         <div className="flex items-center justify-end gap-1">
-          <span className="text-neutral-400">$</span>
+          <span className="text-neutral-500">$</span>
           <input
             type="number"
             inputMode="decimal"
@@ -342,7 +342,7 @@ function RuleMobileRow({
           <p className="text-sm font-semibold text-ink">{jobTypeLabel(rule.jobType)}</p>
           <p className="font-mono text-xs text-neutral-500">{rule.jobType}</p>
           <p className="mt-0.5 text-xs text-neutral-500">{roleLabel(rule.role)}</p>
-          <p className="text-2xs text-neutral-400">Current: {formatCurrency(rule.amount)}</p>
+          <p className="text-2xs text-neutral-500">Current: {formatCurrency(rule.amount)}</p>
         </div>
         <ActiveToggle
           active={rule.active}
