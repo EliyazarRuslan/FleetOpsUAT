@@ -7,9 +7,12 @@ import postcss from 'postcss';
 import tailwind from '@tailwindcss/postcss';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GUIDE_TIME } from '../guide/shoot';
+import { THEME_BOOT_SOURCE } from '@/lib/theme/boot';
 import { resolvedLooks } from '@/lib/theme/pinned';
 import { THEME_IDS } from '@/lib/theme/recipes';
-import { assertFirstPaint, measureRunningAnimations, motionSettings, reloadEarly } from './browser';
+import { assertFirstPaint, configureVisualClock, measureRunningAnimations, motionSettings, reloadEarly } from './browser';
+import { bootPosition, summarizeFrames } from './themeFrames';
 import { classifyFindings, matrix, parseFilters, parseWidths } from './capture';
 import { controlSelector, finishShift, measureControls, measureStickyHeader, startShift } from './checks';
 import { compare, difference } from './compare';
@@ -68,7 +71,11 @@ describe('dashboard matrix', () => {
 
 describe('delayed auth on picker reload', () => {
   const selected = { theme: 'plum', mode: 'dark' } as const;
-  const evidence = { firstPaint: { ...selected, chrome: 'dark' }, meFulfilledAfterEarly: true, errors: [] };
+  const frame = {
+    ...selected, chrome: 'dark', atMs: 10,
+    bodyBackground: 'rgb(18, 17, 21)', htmlBackground: 'rgba(0, 0, 0, 0)',
+  };
+  const evidence = { firstPaint: frame, frameCount: 1, firstMismatchingFrame: null, meFulfilledAfterEarly: true, errors: [] };
 
   it('parses the drive option in milliseconds and leaves normal drives unchanged', async () => {
     const args = ['--theme', 'plum', '--mode', 'dark'];
@@ -89,6 +96,40 @@ describe('delayed auth on picker reload', () => {
     }
     expect(() => assertFirstPaint(selected, { ...evidence, meFulfilledAfterEarly: false })).toThrow(/auth/);
     expect(() => assertFirstPaint(selected, { errors: [] })).toThrow();
+  });
+
+  it('fails on a single bad frame between two correct frames, including a background-only flash', () => {
+    for (const mismatch of [
+      { theme: 'charcoal' }, { mode: 'light' }, { chrome: null }, { chrome: 'light' },
+      { bodyBackground: 'rgb(245, 244, 247)' }, { bodyBackground: 'rgba(0, 0, 0, 0)' },
+      { bodyBackground: 'rgb(17, 18, 20)' },
+    ]) {
+      const bad = { ...frame, ...mismatch, atMs: 26 };
+      const result = summarizeFrames(selected, [frame, bad, { ...frame, atMs: 42 }]);
+      expect(result.firstPaint).toEqual(frame);
+      expect(result.frameCount).toBe(3);
+      expect(result.firstMismatchingFrame).toEqual({ index: 1, ...bad });
+      expect(() => assertFirstPaint(selected, { ...evidence, ...result })).toThrow(/frame/i);
+    }
+    expect(() => assertFirstPaint(selected, { ...evidence, ...summarizeFrames(selected, []) })).toThrow(/frame/i);
+  });
+
+  it('accepts the selected page and surface pins, including a transparent body over a themed root', () => {
+    const result = summarizeFrames(selected, [frame, { ...frame, bodyBackground: 'rgb(29, 27, 31)' },
+      { ...frame, bodyBackground: 'rgba(0, 0, 0, 0)', htmlBackground: frame.bodyBackground }]);
+    expect(result.firstMismatchingFrame).toBeNull();
+    expect(() => assertFirstPaint(selected, { ...evidence, ...result })).not.toThrow();
+  });
+
+  it('locates the actual inline boot in served HTML past other nonce scripts and before the loading surface', () => {
+    const html = '<html><head><script nonce="a">self.__next_f.push("fleetops:theme data-chrome")</script></head>' +
+      '<body class="app"><script nonce="b">' + THEME_BOOT_SOURCE + '</script><div class="flex bg-surface">Loading</div></body></html>';
+    const beforeBody = { ...frame, bodyBackground: null };
+    expect(bootPosition(html, [beforeBody, frame])).toMatchObject({
+      bootScriptIndex: html.indexOf('<script nonce="b"'), bootTextIndex: html.indexOf(THEME_BOOT_SOURCE),
+      firstBackgroundIndex: html.indexOf('<body'), firstBackgroundTag: 'body', loadingSurfaceIndex: html.indexOf('<div'),
+    });
+    expect(bootPosition('<html><body></body></html>', [frame]).bootScriptIndex).toBe(-1);
   });
 
   it('fails on either CSP message while leaving unrelated findings to the normal audit', () => {
@@ -181,6 +222,7 @@ describe('browser probes', () => {
   afterAll(async () => { await browser.close(); });
 
   it('takes the early image on the new document while the fixture auth request is blocked', async () => {
+    await configureVisualClock(page.context(), true);
     const origin = 'https://fixture.invalid';
     let documents = 0, authResponses = 0;
     await page.route('**/*', async route => {
@@ -190,20 +232,49 @@ describe('browser probes', () => {
       }
       documents++;
       return route.fulfill({ contentType: 'text/html', body:
-        '<html data-chrome="dark"><body>Document ' + documents +
-        '<script>fetch("/api/auth/me").then(() => document.body.dataset.ready = "yes")</script></body></html>' });
+        '<html data-chrome="dark"><body style="background:#f5f0eb">Document ' + documents +
+        '<script>fetch("/api/auth/me").then(() => {document.body.dataset.ready = "yes";document.body.style.background="red"})</script></body></html>' });
     });
     await page.goto(origin);
     await page.locator('body[data-ready]').waitFor();
+    const fixed = new Date(GUIDE_TIME).getTime();
+    expect(await page.evaluate(() => [Date.now(), new Date().getTime(), new Date(123).getTime()])).toEqual([fixed, fixed, 123]);
+    // Picker interaction can take longer than the entire delayed reload.
+    await page.waitForFunction(() => performance.now() > 200);
     const snap = vi.fn(async () => {
       expect(authResponses).toBe(1);
       expect(await page.locator('body').innerText()).toBe('Document 2');
       return page.screenshot();
     });
-    const result = await reloadEarly(page, 10, snap);
+    const result = await reloadEarly(page, 80, snap, { theme: 'charcoal', mode: 'light' });
     expect(snap).toHaveBeenCalledWith('reload-early');
     expect(authResponses).toBe(2);
-    expect(result).toEqual({ firstPaint: { theme: 'charcoal', mode: 'light', chrome: 'dark' }, meFulfilledAfterEarly: true });
+    expect(result).toMatchObject({
+      firstPaint: { theme: 'charcoal', mode: 'light', chrome: 'dark', bodyBackground: 'rgb(245, 240, 235)' },
+      meFulfilledAfterEarly: true, firstMismatchingFrame: null,
+    });
+    expect(result.frameCount).toBeGreaterThan(0);
+    await page.locator('body[data-ready]').waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await page.evaluate('window.__themeFrames.length')).toBe(result.frameCount);
+  });
+
+  it('records a pre-auth flash before the delayed capture even when the final dataset is correct', async () => {
+    const html = '<html data-theme="plum" data-mode="dark" data-chrome="dark"><body style="background:#121115">' +
+      '<script>window.probeInstalled = Array.isArray(window.__themeFrames);' +
+      'requestAnimationFrame(() => {document.body.style.background="white"; requestAnimationFrame(() => {' +
+      'document.body.style.background="#121115";fetch("/api/auth/me")})})</script></body></html>';
+    await page.route('**/*', route => route.request().url().endsWith('/api/auth/me')
+      ? route.fulfill({ json: { success: true } })
+      : route.fulfill({ contentType: 'text/html', body: html }));
+    await page.goto('https://fixture.invalid/');
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.endsWith('/api/auth/me')));
+    const selected = { theme: 'plum', mode: 'dark' } as const;
+    const result = await reloadEarly(page, 40, () => page.screenshot(), selected);
+    expect(await page.evaluate('window.probeInstalled')).toBe(true);
+    expect(result.frameCount).toBeGreaterThanOrEqual(2);
+    expect(result.firstMismatchingFrame).toMatchObject({ bodyBackground: 'rgb(255, 255, 255)' });
+    expect(() => assertFirstPaint(selected, { ...result, errors: [] })).toThrow(/frame/i);
   });
 
   it('prefers an id and accessible label, otherwise the first class and compact text', async () => {

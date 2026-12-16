@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Browser, Page, Route } from 'playwright';
+import type { Browser, BrowserContext, Page, Route } from 'playwright';
 import axe from 'axe-core';
 import { DEFAULT_THEME_ID, THEME_IDS, THEMES, themeChrome } from '@/lib/theme/recipes';
 import { THEME_PREF_KEY, parseTheme, themeSchema, type ThemePref } from '@/lib/theme/theme';
@@ -11,6 +11,7 @@ import { FREEZE_CSS, GUIDE_TIME, mintToken, RECHARTS_SETTLE_MS } from '../guide/
 import { finishShift, measureControls, measureStickyHeader, startShift } from './checks';
 import { openPicker, sidebar } from './screens';
 import type { current } from './service';
+import { bootPosition, readThemeFrames, startThemeFrames, summarizeFrames, themeFramesDone } from './themeFrames';
 
 type Service = Awaited<ReturnType<typeof current>>;
 export type Shot = { scene: Scene; theme: ThemePref; legacyPalette?: string; delayMe?: number; width: number; height: number; file: string };
@@ -179,7 +180,8 @@ type Snap = (name: string) => Promise<Buffer>;
 
 // Install only for the drive reload. Fallback preserves the existing fake API,
 // including its saved preference and read log, even for duplicate auth probes.
-export async function reloadEarly(page: Page, delayMe: number, snap: Snap) {
+export async function reloadEarly(page: Page, delayMe: number, snap: Snap, theme: ThemePref) {
+  await page.addInitScript(startThemeFrames, DEFAULT_THEME_ID);
   const origin = new URL(page.url()).origin;
   const isMe = (url: URL) => url.origin === origin && url.pathname === '/api/auth/me';
   const captured = Promise.withResolvers<void>();
@@ -191,24 +193,25 @@ export async function reloadEarly(page: Page, delayMe: number, snap: Snap) {
   await page.route(isMe, hold);
   const capture = async () => {
     try {
-      await page.reload({ waitUntil: 'commit' });
-      const firstPaint = await page.locator('body').evaluate((body, defaultId) => {
-        const { dataset } = body.ownerDocument.documentElement;
-        return { theme: dataset.theme ?? defaultId, mode: dataset.mode ?? 'light', chrome: dataset.chrome ?? null };
-      }, DEFAULT_THEME_ID);
+      const response = await page.reload({ waitUntil: 'commit' });
+      assert(response && response.ok(), 'Reload failed');
+      await page.locator('body').waitFor({ state: 'attached' });
       await snap('reload-early');
       earlyTaken = true;
-      return firstPaint;
+      return response;
     } finally {
       captured.resolve();
     }
   };
   try {
-    const [meFulfilledAfterEarly, firstPaint] = await Promise.all([
+    const [meFulfilledAfterEarly, response] = await Promise.all([
       page.waitForResponse(response => isMe(new URL(response.url())), { timeout: 30_000 + delayMe }).then(() => earlyTaken),
       capture(),
     ]);
-    return { firstPaint, meFulfilledAfterEarly };
+    await page.waitForFunction(themeFramesDone);
+    const [frames, html] = await Promise.all([page.evaluate(readThemeFrames), response.text()]);
+    const summary = summarizeFrames(theme, frames);
+    return { ...summary, meFulfilledAfterEarly, bootPosition: bootPosition(html, frames) };
   } finally {
     await page.unroute(isMe, hold);
   }
@@ -220,8 +223,11 @@ export function assertFirstPaint(theme: ThemePref, evidence: EarlyEvidence) {
   const csp = evidence.errors.find(error => /Content Security Policy|Refused to execute inline script/i.test(error));
   assert(!csp, 'CSP error: ' + csp);
   assert(evidence.meFulfilledAfterEarly, 'Expected /api/auth/me to finish after the early screenshot');
+  assert(evidence.frameCount && evidence.firstPaint, 'No pre-auth frames recorded');
+  assert.equal(evidence.firstMismatchingFrame, null, 'Unexpected pre-auth frame: ' + JSON.stringify(evidence.firstMismatchingFrame));
   assert(theme.mode !== 'system');
-  assert.deepEqual(evidence.firstPaint, { theme: theme.theme, mode: theme.mode, chrome: themeChrome(theme.theme, theme.mode) });
+  const { theme: id, mode, chrome } = evidence.firstPaint;
+  assert.deepEqual({ theme: id, mode, chrome }, { theme: theme.theme, mode: theme.mode, chrome: themeChrome(theme.theme, theme.mode) });
 }
 
 async function drivePicker(
@@ -244,7 +250,7 @@ async function drivePicker(
   assert.notEqual(selected.surface, before.colors.surface);
   await snap('selected');
   const count = log.reads.length;
-  const early = delayMe === undefined ? undefined : await reloadEarly(page, delayMe, snap);
+  const early = delayMe === undefined ? undefined : await reloadEarly(page, delayMe, snap, theme);
   if (!early) await page.reload({ waitUntil: 'domcontentloaded' });
   const reloaded = await painted(page, theme);
   assert(log.reads.length > count);
@@ -265,6 +271,21 @@ async function stablePng(page: Page, file: string, snap: Snap) {
   }
 }
 
+export async function configureVisualClock(context: BrowserContext, delayed: boolean) {
+  const fixed = new Date(GUIDE_TIME);
+  if (!delayed) return context.clock.setFixedTime(fixed);
+  // Playwright's clock also replaces rAF and carries performance.now() across
+  // navigations. Keep native frame and Resource Timing clocks on the same origin.
+  await context.addInitScript(ms => {
+    const NativeDate = Date;
+    window.Date = new Proxy(NativeDate, {
+      apply() { return new NativeDate(ms).toString(); },
+      construct(target, args, newTarget) { return Reflect.construct(target, args.length ? args : [ms], newTarget); },
+    });
+    Date.now = () => ms;
+  }, fixed.getTime());
+}
+
 export async function runShot(browser: Browser, service: Service, shot: Shot, dir: string, drive: boolean) {
   const { scene, theme, width, height, file } = shot;
   const initial: ThemePref = drive
@@ -276,7 +297,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
     timezoneId: 'Asia/Singapore', locale: 'en-SG', reducedMotion, colorScheme: 'light',
   });
   try {
-    await context.clock.setFixedTime(new Date(GUIDE_TIME));
+    await configureVisualClock(context, shot.delayMe !== undefined);
     await context.addInitScript('let seed = 12345; Math.random = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296)');
     const token = await mintToken({ userId: 1, email: 'guide@example.test', role: DEFAULT_ROLES[0], roles: DEFAULT_ROLES }, service.secret);
     await context.addCookies([{ name: 'fleetops_token', value: token, url: service.base }]);
