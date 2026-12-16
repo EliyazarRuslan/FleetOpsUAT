@@ -1,4 +1,6 @@
-// LTA SpeedBand 1 (0–9 km/h) → 8 (≥70 km/h). Leaflet and the legend share this scale.
+// LTA SpeedBand 1 (0–9 km/h) → 8 (≥70 km/h). The endpoints match the original danger and success colours.
+// Leaflet writes each colour directly to the SVG stroke attribute. Keep all
+// eight stops literal so the map and legend share the same scale in every look.
 export const BAND_COLORS: Record<number, string> = {
   1: '#DC2626', 2: '#EF4444', 3: '#F59E0B', 4: '#FBBF24', // polish-allow:colour-literal Fixed Leaflet speed bands match the traffic legend
   5: '#A3E635', 6: '#4ADE80', 7: '#22C55E', 8: '#15803D',

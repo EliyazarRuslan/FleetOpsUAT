@@ -25,7 +25,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
   const max = Math.max(...matrix.flat(), 1);
   const empty = !matrix.flat().some((v) => v > 0);
 
-  const color = (v: number) => {
+  const cellBackground = (v: number) => {
     if (v === 0) return 'var(--color-neutral-50)';
     const t = v / max;
     // ramp from primary-50 → primary-dark alpha
@@ -74,7 +74,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
                 <CspDiv key={`c-${di}-${h}`}
                   onMouseEnter={() => setHover({ d: di, h })} onMouseLeave={() => setHover(null)}
                   className="relative aspect-square rounded-[2px] cursor-default transition-transform hover:scale-[1.4] hover:z-10"
-                  style={{ background: color(v), boxShadow: isHover ? `0 0 0 1px ${CHART.primary}` : undefined }}
+                  style={{ background: cellBackground(v), boxShadow: isHover ? `0 0 0 1px ${CHART.primary}` : undefined }}
                   title={`${d} ${h}:00 — ${v} ${unit}`}
                 />
               );

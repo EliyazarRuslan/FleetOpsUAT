@@ -161,6 +161,7 @@ describe('look boundaries', () => {
   const shell = /(?<![\w-])(?:bg-chrome|text-chrome[\w-]*|bg-header)(?![\w-])/g;
   const attribute = new RegExp([
     /\bdata-(?:theme|palette)(?![\w-])/.source,
+    /\bdata-\[(?:theme|palette)\b/.source,
     /\bdataset\s*\??\.\s*(?:theme|palette)\b/.source,
     /\bdataset\s*(?:\?\.\s*)?\[\s*['"`](?:theme|palette)['"`]\s*\]/.source,
     /\{[^{}]*\b(?:theme|palette)\b[^{}]*\}\s*=\s*[\w.?!]*\bdataset\b/.source,
@@ -182,16 +183,30 @@ describe('look boundaries', () => {
     expect(hits).toEqual([]);
   });
 
-  it('recognises look selectors and dataset reads without matching picker state', () => {
-    for (const access of ['[data-theme]', 'getAttribute("data-palette")', 'dataset.theme', "dataset?.['palette']"]) {
-      expect(access).toMatch(attribute);
+  function lookViolations({ file, src }: { file: string; src: string }) {
+    if (/^src\/(?:lib\/theme|app\/theme|components\/providers)\//.test(file)) return [];
+    return [...src.matchAll(attribute)].map(([name]) => `${file}: ${name}`);
+  }
+
+  it.each([
+    '[data-theme]', '[data-palette]', 'dataset.theme', 'dataset.palette', "dataset?.['palette']",
+    "getAttribute('data-theme')", 'getAttribute("data-palette")',
+    'data-[theme=pink]:bg-white', 'group-data-[palette=blue]:flex',
+    'in-data-[theme=vault]:hidden', 'peer-data-[theme=flint]:block',
+  ])('restricts %s to the look owners', (src) => {
+    for (const dir of ['src/lib/theme', 'src/app/theme', 'src/components/providers']) {
+      expect(lookViolations({ file: dir + '/example.tsx', src })).toEqual([]);
     }
+    for (const dir of ['src/components/layout', 'src/app/(dashboard)', 'src/lib/theme-extra']) {
+      expect(lookViolations({ file: dir + '/example.tsx', src })).toHaveLength(1);
+    }
+  });
+
+  it('ignores unrelated picker state', () => {
     expect('data-theme-panel dataset.themeSwapping').not.toMatch(attribute);
   });
 
   it('reserves theme and palette attributes for theme code and providers', () => {
-    const hits = sources.filter(({ file }) => !/^src\/(?:lib\/theme|app\/theme|components\/providers)\//.test(file))
-      .flatMap(({ file, src }) => [...src.matchAll(attribute)].map(([name]) => `${file}: ${name}`));
-    expect(hits).toEqual([]);
+    expect(sources.flatMap(lookViolations)).toEqual([]);
   });
 });

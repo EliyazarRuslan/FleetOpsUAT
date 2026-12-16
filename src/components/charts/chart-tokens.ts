@@ -63,7 +63,10 @@ export function heatColor(alpha: number): string {
 // six-check validator — lightness band, chroma floor, adjacent-pair CVD
 // separation (worst ΔE 13.0 deutan), normal-vision floor (worst ΔE 24.5) and
 // ≥3:1 contrast all pass. Re-run the validator before changing any value.
-// The chart slots follow the look and mode. Use color-mix for transparency.
+// The --chart-cat-1…6 slots follow the look and mode.
+// polish-allow:colour-literal Document the validated Charcoal light series order
+// Charcoal light uses #B45309 #1D4ED8 #047857 #7C3AED #0891B2 #BE185D.
+// Never append hex alpha to these variables. Use color-mix(in srgb, <slot> N%, transparent).
 export const CAT_PALETTE = [
   'var(--chart-cat-1)', 'var(--chart-cat-2)', 'var(--chart-cat-3)',
   'var(--chart-cat-4)', 'var(--chart-cat-5)', 'var(--chart-cat-6)',

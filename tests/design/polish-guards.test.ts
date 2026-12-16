@@ -494,8 +494,19 @@ describe('dashboard look signatures', () => {
 
 describe('colour literals live in the token files only', () => {
   const TOKEN_FILES = ['src/app/theme/themes.generated.css', 'src/lib/theme/pinned.ts', 'src/lib/theme/recipes.ts', 'src/lib/theme/resolve.ts', 'src/lib/theme/color.ts', 'src/lib/theme/previews.generated.ts'];
-  it('no hex, rgb(), hsl() or oklch() elsewhere in dashboard CSS and TSX', () => {
-    const hits = scanScope('dashboard', /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/, 'colour-literal')
+  const colour = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\(/i;
+  it.each(['lab(30% 0 0)', 'lch(40% 5 10)', 'hwb(0 5% 10%)', 'color(display-p3 1 0 0)'])(
+    'recognises %s in styles and SVG attributes', (value) => {
+      expect(`fill="${value}"`).toMatch(colour);
+      expect(`background: ${value};`).toMatch(colour);
+    },
+  );
+  it('leaves named colours and token mixes out of scope', () => {
+    expect('color: white; background: color-mix(in srgb, var(--ds-surface), transparent)').not.toMatch(colour);
+  });
+
+  it('no hex or functional colour literals elsewhere in dashboard CSS and TSX', () => {
+    const hits = scanScope('dashboard', colour, 'colour-literal')
       .filter((hit) => !TOKEN_FILES.some((file) => hit.startsWith(file)));
     expect(hits).toEqual([]);
   });
