@@ -64,7 +64,12 @@ export async function capture(dir: string, filters: Filters, drive: boolean) {
     const measure = async (shot: Shot) => {
       const { file } = shot;
       try {
-        const result = await runShot(browser, service, shot, dir, drive);
+        // One retry: a loaded machine can miss the 30 s page-ready wait, and a
+        // single miss would mark a 75-minute capture incomplete.
+        const result = await runShot(browser, service, shot, dir, drive).catch((error: unknown) => {
+          console.error('retry', file, String(error).slice(0, 120));
+          return runShot(browser, service, shot, dir, drive);
+        });
         const issues = result.violations.map(v => v.id + ' (' + v.nodes.length + ')').join(', ');
         const overflow = Object.entries(result.overflow).map(([k, v]) => k + ' +' + v).join(', ');
         if (issues || overflow || result.errors.length) findings++;
