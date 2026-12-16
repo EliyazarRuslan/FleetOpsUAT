@@ -42,7 +42,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
         aria-label="Account menu"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="interactive flex size-10 items-center justify-center rounded-full"
+        className="interactive flex size-11 items-center justify-center rounded-full sm:size-10"
       >
         {/* The one slate initials avatar (UAT); its token never flips in dark mode. */}
         <Avatar name={user.full_name} size="md" />

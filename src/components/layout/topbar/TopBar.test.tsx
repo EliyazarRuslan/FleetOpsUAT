@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { AssistantProvider } from '@/components/assistant/AssistantProvider';
@@ -10,12 +10,12 @@ import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub'
 import { ASSISTANT_OPEN_KEY, historyKey } from '@/components/assistant/assistantTabs';
 import TopBar from './TopBar';
 
-const nav = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: nav.push }), usePathname: () => '/fleet' }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), pathname: '/fleet' }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: nav.push }), usePathname: () => nav.pathname }));
 vi.mock('../useVisibleNav', () => ({ useVisibleNav: () => [] }));
 vi.mock('../MobileNav', () => ({ default: () => null }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); nav.pathname = '/fleet'; });
 
 function AssistantProbe() {
   return <span data-testid="assistant">{useAssistant().open ? 'open' : 'closed'}</span>;
@@ -39,6 +39,56 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /notification/i })).toBeNull();
   });
+  it('shows a single current crumb on a list and leaves the heading to the page', () => {
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(trail.querySelector('[aria-current="page"]')?.textContent).toBe('Fleet');
+    expect(within(trail).queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('links the user trail and swaps it for Back on phones', () => {
+    nav.pathname = '/settings/users/42';
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(trail.parentElement?.classList.contains('[container-type:inline-size]')).toBe(true);
+    const list = within(trail).getByRole('list');
+    expect(list.classList.contains('max-sm:hidden')).toBe(true);
+    const settings = within(list).getByRole('link', { name: 'Settings' });
+    expect(settings.getAttribute('href')).toBe('/settings');
+    expect(settings.closest('li')?.classList.contains('@[28rem]:flex')).toBe(true);
+    expect(within(list).getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/settings?section=users');
+    expect(list.querySelector('[aria-current="page"]')?.textContent).toBe('Details');
+    const back = within(trail).getByRole('link', { name: 'Back' });
+    expect(back.getAttribute('href')).toBe('/settings?section=users');
+    expect(back.classList.contains('sm:hidden')).toBe(true);
+  });
+
+  it('links the phone Back action to the reports list for a dynamic report key', () => {
+    nav.pathname = '/reports/fleet-summary';
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/reports');
+  });
+
+  it('returns from a statement to the case instead of a non-page path segment', () => {
+    nav.pathname = '/accidents/incidents/abc/statements/def';
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/accidents?tab=incidents&case=abc');
+  });
+
+  it('reserves 44px phone targets for the top bar actions alongside Back', () => {
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    for (const name of ['Open search', 'Ask FleetOps Assistant', /^Theme:/, 'Account menu']) {
+      expect(screen.getByRole('button', { name }).classList.contains('size-11')).toBe(true);
+    }
+  });
+
+  it('keeps a 15rem search field beside the shrinking breadcrumb from sm up', () => {
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    const field = screen.getByRole('combobox', { name: 'Search pages and records' });
+    expect(field.closest('label')?.parentElement?.classList.contains('sm:min-w-60')).toBe(true);
+  });
+
   it('assistant button shows at every breakpoint (no hidden / lg-only classes)', () => {
     render(<OverlayProvider><AssistantProvider><TopBar user={user} /></AssistantProvider></OverlayProvider>);
     const tokens = screen.getByRole('button', { name: 'Ask FleetOps Assistant' }).className.split(/\s+/);

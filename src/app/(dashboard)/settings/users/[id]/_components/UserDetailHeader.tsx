@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import Button from '@/components/ui/Button';
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { humanizeRole, type UserRow } from '../../../_lib/types';
 import { displayName, userRoles } from '../../../_components/userDisplay.helpers';
@@ -27,8 +27,12 @@ export default function UserDetailHeader({ target }: { target: UserRow }) {
         <StatusBadge tone={target.status === 'active' ? 'success' : 'neutral'} className="capitalize">
           {target.status}
         </StatusBadge>
-        <Link href="/settings?section=users">
-          <Button variant="command" size="sm">← Back to Users</Button>
+        <Link
+          href="/settings?section=users"
+          data-variant="command"
+          className={`dashboard-button dashboard-control hidden min-h-8 items-center justify-center rounded-md border border-[var(--color-control-border)] bg-[var(--color-command-bg)] px-3 text-xs font-medium text-[var(--color-command-fg)] transition-colors hover:bg-[var(--color-command-hover-bg)] active:bg-[var(--color-command-active-bg)] sm:inline-flex ${FOCUS_RING}`}
+        >
+          ← Back to users
         </Link>
       </div>
     </div>

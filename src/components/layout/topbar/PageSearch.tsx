@@ -22,7 +22,7 @@ import { IconButton } from './IconButton';
  */
 /** Phones: the open field spreads across the top bar; closed, only the icon shows. */
 const shellClass = (expanded: boolean) =>
-  cn('relative min-w-0 sm:max-w-md sm:flex-1', expanded && 'max-sm:absolute max-sm:inset-x-3 max-sm:top-3 max-sm:z-30');
+  cn('relative min-w-0 sm:min-w-60 sm:max-w-md sm:flex-1', expanded && 'max-sm:absolute max-sm:inset-x-3 max-sm:top-3 max-sm:z-30');
 const fieldClass = (expanded: boolean) =>
   cn('flex h-10 items-center gap-2 rounded-md border border-[var(--color-primary-100)] bg-surface-raised px-3 text-sm focus-within:border-[var(--color-primary)]', !expanded && 'max-sm:hidden');
 

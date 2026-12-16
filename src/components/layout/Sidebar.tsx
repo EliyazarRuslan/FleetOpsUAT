@@ -23,7 +23,7 @@ export default function Sidebar({ userRoles, collapsed }: SidebarProps) {
         )}
       </div>
 
-      <nav className={`flex-1 overflow-y-auto py-4 space-y-1 ${collapsed ? 'px-2' : 'px-3'}`}>
+      <nav className={`min-h-0 flex-1 basis-0 overflow-y-auto overscroll-contain touch-pan-y py-4 space-y-1 ${collapsed ? 'px-2' : 'px-3'}`}>
         <NavList userRoles={userRoles} variant="sidebar" collapsed={collapsed} />
       </nav>
 
