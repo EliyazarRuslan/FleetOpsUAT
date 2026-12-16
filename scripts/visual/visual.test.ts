@@ -110,6 +110,10 @@ describe('delayed auth on picker reload', () => {
 
   it('requires the selected theme, mode, matching chrome and a later auth response', () => {
     expect(() => assertFirstPaint(selected, evidence)).not.toThrow();
+    const head = { bootScriptIndex: 40, bootTextIndex: 60, htmlIndex: 0, bodyIndex: 900, loadingSurfaceIndex: 950, firstBackgroundTag: 'body', firstBackgroundIndex: 900 };
+    expect(() => assertFirstPaint(selected, { ...evidence, bootPosition: head })).not.toThrow();
+    expect(() => assertFirstPaint(selected, { ...evidence, bootPosition: { ...head, bootScriptIndex: 1000 } })).toThrow(/head/);
+    expect(() => assertFirstPaint(selected, { ...evidence, bootPosition: { ...head, bootScriptIndex: -1 } })).toThrow(/head/);
     for (const mismatch of [{ theme: 'vault' }, { mode: 'light' }, { chrome: 'light' }, { chrome: null }]) {
       expect(() => assertFirstPaint(selected, { ...evidence, firstPaint: { ...evidence.firstPaint, ...mismatch } })).toThrow();
     }

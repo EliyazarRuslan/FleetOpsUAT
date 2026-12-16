@@ -226,6 +226,10 @@ export function assertFirstPaint(theme: ThemePref, evidence: EarlyEvidence) {
   assert(evidence.frameCount && evidence.firstPaint, 'No pre-auth frames recorded');
   assert.equal(evidence.firstMismatchingFrame, null, 'Unexpected pre-auth frame: ' + JSON.stringify(evidence.firstMismatchingFrame));
   assert(theme.mode !== 'system');
+  if (evidence.bootPosition) {
+    const { bootScriptIndex, bodyIndex } = evidence.bootPosition;
+    assert(bootScriptIndex >= 0 && bootScriptIndex < bodyIndex, 'Boot script must run in <head>, before <body> opens');
+  }
   const { theme: id, mode, chrome } = evidence.firstPaint;
   assert.deepEqual({ theme: id, mode, chrome }, { theme: theme.theme, mode: theme.mode, chrome: themeChrome(theme.theme, theme.mode) });
 }
