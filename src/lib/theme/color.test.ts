@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { contrast, hex, mix, oklch, parseHex, reach, toOklch } from './color';
 
 const WHITE = parseHex('#FFFFFF');
@@ -22,6 +22,16 @@ describe('colour engine', () => {
     expect(mapped.l).toBeCloseTo(0.7, 2);
     expect(mapped.c).toBeLessThan(0.4);
   });
+  it('keeps the hue of chromatic colours near black when reducing chroma', () => {
+    for (let h = 0; h < 360; h += 30) {
+      for (const c of [0.05, 0.1, 0.15, 0.2, 0.25]) {
+        const mapped = toOklch(oklch(0.08, c, h));
+        if (mapped.c <= 0.01) continue;
+        const delta = Math.abs(mapped.h - h);
+        expect(Math.min(delta, 360 - delta), `C=${c} h=${h}`).toBeLessThanOrEqual(12);
+      }
+    }
+  });
   it('mixes and formats', () => {
     expect(hex(mix(WHITE, BLACK, 0.5))).toBe('#808080');
     expect(() => parseHex('rgb(0,0,0)')).toThrow('Not a hex colour: rgb(0,0,0)');
@@ -33,6 +43,28 @@ describe('colour engine', () => {
   });
   it('reach() returns the input when it already passes', () => {
     expect(hex(reach(parseHex('#1C1C1E'), [WHITE], 7, -1))).toBe('#1C1C1E');
+  });
+  it('reach() searches the full lightness range for high contrast', () => {
+    const solved = reach(parseHex('#0A0A0A'), [BLACK], 19, 1);
+    expect(contrast(solved, BLACK)).toBeGreaterThanOrEqual(19);
+  });
+  it('reach() leaves white unchanged when lightening', () => {
+    expect(reach(WHITE, [WHITE], 21, 1)).toEqual(WHITE);
+  });
+  it('reach() leaves black unchanged when darkening', () => {
+    expect(reach(BLACK, [BLACK], 21, -1)).toEqual(BLACK);
+  });
+  it('reach() throws if rounding still violates the clamp after 20 corrections', () => {
+    // Force the initial RGB triple and 20 corrections to black, then allow recovery.
+    const round = Math.round;
+    let channels = 0;
+    const rounding = vi.spyOn(Math, 'round').mockImplementation((n) => ++channels <= 21 * 3 ? 0 : round(n));
+    try {
+      expect(() => reach(parseHex('#777777'), [WHITE], 21, -1)).toThrow('Lightness clamp not reachable');
+      expect(channels).toBe(21 * 3);
+    } finally {
+      rounding.mockRestore();
+    }
   });
   it('reach() stops inside the lightness clamp', () => {
     const solved = toOklch(reach(parseHex('#777777'), [parseHex('#777777')], 21, 1));

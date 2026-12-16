@@ -33,7 +33,7 @@
   --color-primary-accessible: var(--ds-accent-text); /* >= 7:1 text/icon on light surfaces */
   --color-primary-accessible-hover: var(--ds-accent-strong);
   --color-on-primary: var(--ds-on-accent);         /* label on accent fills (gold → charcoal) */
-  --color-primary-on-dark: var(--ds-chrome-mark);    /* accent used as text on charcoal */
+  --color-primary-on-dark: var(--ds-accent-on-dark);    /* accent used as text on charcoal */
 
   --color-disabled-bg: var(--ds-surface-disabled);
   --color-disabled-fg: var(--ds-text-disabled);
@@ -55,7 +55,7 @@
   --color-surface: var(--ds-bg-page);            /* alias: page bg (cream) */
   --color-surface-raised: var(--ds-surface);
   --color-surface-overlay: var(--ds-surface-overlay);    /* menus, popovers, dialogs — lifts above cards in dark */
-  --color-overlay-ring: rgba(0, 0, 0, 0.04); /* hairline edge on overlay surfaces */
+  --color-overlay-ring: var(--ds-overlay-ring); /* hairline edge on overlay surfaces */
   --color-warm-border: var(--ds-border);
   --color-muted-bg: var(--ds-surface-subtle);           /* card hover, alt row */
 
@@ -157,7 +157,7 @@
 
   /* GBCR aliases — legacy `gb-*` names retained so existing class refs
      don't break while components migrate to canonical tokens above. */
-  --color-gb-gold: var(--ds-accent);
+  --color-gb-gold: #F5A623; /* Warning buttons always use amber. */
   --color-gb-gold-deep: var(--ds-accent-hover);
   --color-gb-gold-soft: var(--ds-accent-wash);
   --color-gb-ink: var(--ds-text-primary);
@@ -600,8 +600,8 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   /* Selected row / expanded record: gold tint with a 3px gold inset. */
   --row-selected-bg: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-raised));
   /* Sixth status tone (closed / cancelled). */
-  --status-muted-bg: #F1F2F4;
-  --status-muted-fg: #5B6472;
+  --status-muted-bg: var(--ds-status-muted-bg);
+  --status-muted-fg: var(--ds-status-muted-text);
 }
 
 /* Controls */
@@ -1418,11 +1418,11 @@ body:not(:has(.dashboard-theme)) {
   --guide-mark-ring: var(--color-primary-100);
   --guide-hero-bg: var(--color-charcoal);
   --guide-rail: var(--color-primary);
-  /* Text on the charcoal hero: the sidebar pair never flips with the theme. */
-  --guide-hero-fg: var(--color-sidebar-fg);
-  --guide-hero-muted: var(--color-sidebar-muted);
+  /* The guide hero stays charcoal even when the sidebar changes. */
+  --guide-hero-fg: #FFFFFF;
+  --guide-hero-muted: #CBD5E1;
   --guide-hero-line: var(--color-gb-dark-3);
-  --guide-hero-grid: color-mix(in srgb, var(--color-sidebar-fg) 5%, transparent);
+  --guide-hero-grid: color-mix(in srgb, var(--guide-hero-fg) 5%, transparent);
   /* Screenshot frames: browser chrome bar and phone bezel. */
   --guide-frame-bar: var(--color-neutral-50);
   --guide-frame-edge: var(--color-warm-border);

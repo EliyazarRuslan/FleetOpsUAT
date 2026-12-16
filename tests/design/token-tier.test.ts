@@ -8,6 +8,16 @@ import { CHARCOAL_LIGHT } from '../../src/lib/theme/pinned';
 import { DS_TOKENS } from '../../src/lib/theme/tokens';
 import { listSourceFiles } from './source-files';
 
+const globals = readFileSync('src/app/globals.css', 'utf8');
+const defaults = new Map<string, string>();
+for (const rule of postcss.parse(globals).nodes) {
+  if ((rule.type === 'atrule' && rule.name === 'theme') || (rule.type === 'rule' && rule.selector === ':root')) {
+    for (const node of rule.nodes ?? []) {
+      if (node.type === 'decl') defaults.set(node.prop, node.value);
+    }
+  }
+}
+
 const generated = readFileSync('src/app/theme/themes.generated.css', 'utf8');
 
 describe('generated theme CSS', () => {
@@ -22,6 +32,14 @@ describe('generated theme CSS', () => {
   });
   it('pins a value for every token and nothing else', () => {
     expect(Object.keys(CHARCOAL_LIGHT).sort()).toEqual([...DS_TOKENS].sort());
+  });
+  it('pins the muted status, overlay ring and fixed-dark accent to their light defaults', () => {
+    expect(CHARCOAL_LIGHT).toMatchObject({
+      '--ds-status-muted-bg': '#F1F2F4',
+      '--ds-status-muted-text': '#5B6472',
+      '--ds-overlay-ring': 'rgba(0, 0, 0, 0.04)',
+      '--ds-accent-on-dark': '#F5A623',
+    });
   });
   it("pins today's values", () => {
     expect(CHARCOAL_LIGHT['--ds-accent']).toBe('#F5A623');
@@ -62,28 +80,61 @@ describe('alias layer', () => {
     }
     expect(checked).toContain('--color-command-active-fg');
   });
-  it('colour tokens are aliases, not literals', () => {
-    const css = readFileSync('src/app/globals.css', 'utf8');
-    expect(css).toMatch(/--color-primary:\s*var\(--ds-accent\);/);
-    expect(css).toMatch(/--color-cream:\s*var\(--ds-bg-page\);/);
-    expect(css).toMatch(/--status-danger-fg:\s*var\(--ds-status-danger-text\);/);
-    expect(css).toMatch(/--shadow-card:\s*var\(--ds-shadow-card\);/);
-    expect(css).toMatch(/--radius-control:\s*var\(--ds-radius-control\);/);
+  it('uses tier aliases for every themeable default outside the fixed literal allowlist', () => {
+    const fixed = new Set([
+      '--color-white', '--color-charcoal', '--color-charcoal-light', '--color-charcoal-dark',
+      '--color-gb-dark', '--color-gb-dark-2', '--color-gb-dark-3', '--color-gb-gold',
+      '--color-avatar-bg', '--color-rank-silver', '--color-rank-bronze',
+      '--color-neutral-800', '--color-neutral-900', '--status-success-solid', '--status-info-solid',
+      '--radius-badge', '--radius-xs', '--radius-mobile-card', '--radius-mobile-control', '--shadow-mobile-card',
+    ]);
+    // These deliberately build on the FleetOps names instead of a direct tier token.
+    const derived = new Set([
+      '--color-avatar-fg', '--color-decor', '--color-control-border',
+      '--radius-sm', '--radius-md', '--radius-lg', '--radius-xl', '--radius-2xl', '--radius-3xl',
+    ]);
+    for (const [name, value] of defaults) {
+      if (!/^--(?:color|status|gbcr|chart|shadow|radius)-/.test(name)) continue;
+      if (fixed.has(name)) expect.soft(value, name).not.toContain('var(');
+      else if (derived.has(name)) expect.soft(value, name).toMatch(/var\(\s*--(?:color|radius)-/);
+      else expect.soft(value, name).toMatch(/^var\(\s*--ds-[\w-]+\s*\)$/);
+    }
+  });
+  it('separates muted status, overlay, fixed-dark accent and sidebar roles', () => {
+    expect(Object.fromEntries(defaults)).toMatchObject({
+      '--status-muted-bg': 'var(--ds-status-muted-bg)',
+      '--status-muted-fg': 'var(--ds-status-muted-text)',
+      '--color-overlay-ring': 'var(--ds-overlay-ring)',
+      '--color-primary-on-dark': 'var(--ds-accent-on-dark)',
+      '--color-sidebar-active': 'var(--ds-chrome-mark)',
+    });
+  });
+  it('keeps warning amber and the charcoal guide hero independent of the look', () => {
+    expect(Object.fromEntries(defaults)).toMatchObject({
+      '--color-gb-gold': '#F5A623',
+      '--guide-hero-fg': '#FFFFFF',
+      '--guide-hero-muted': '#CBD5E1',
+      '--guide-hero-grid': 'color-mix(in srgb, var(--guide-hero-fg) 5%, transparent)',
+    });
   });
   it('imports the generated tokens first, before palettes and dark mode', () => {
-    const css = readFileSync('src/app/globals.css', 'utf8');
-    const at = (needle: string) => css.indexOf(needle);
+    const at = (needle: string) => globals.indexOf(needle);
     expect(at('@import "./theme/themes.generated.css"')).toBeGreaterThan(at('@import "tailwindcss"'));
     expect(at('@import "./theme/themes.generated.css"')).toBeLessThan(at('@import "./palettes.css"'));
   });
 });
 
 describe('tier gates', () => {
+  const tierReference = /var\(\s*(--ds-[\w-]+)/g;
+  it('scans tier references with leading whitespace inside var()', () => {
+    const matches = 'var( --ds-missing)'.matchAll(tierReference);
+    expect([...matches].map((match) => match[1])).toEqual(['--ds-missing']);
+  });
   it('no source file references a --ds token that is not generated', () => {
     const known = new Set<string>(DS_TOKENS);
     const unknown: string[] = [];
     for (const file of listSourceFiles(['src'], ['.css', '.ts', '.tsx'])) {
-      for (const match of readFileSync(file, 'utf8').matchAll(/var\((--ds-[\w-]+)/g)) {
+      for (const match of readFileSync(file, 'utf8').matchAll(tierReference)) {
         if (!known.has(match[1])) unknown.push(`${file}: ${match[1]}`);
       }
     }
@@ -96,7 +147,6 @@ describe('tier gates', () => {
     expect(css).toMatch(/\.border-warm-border\\\/60\s*\{[^}]*color-mix\(in (?:oklab|srgb), var\(--color-warm-border\) 60%, transparent\)/);
     // The compile uses a two-token theme to stay fast. These tie it to the real alias layer:
     // the same declarations, in a plain (not inline) @theme block.
-    const globals = readFileSync('src/app/globals.css', 'utf8');
     expect(globals).toMatch(/--color-surface-raised:\s*var\(--ds-surface\);/);
     expect(globals).toMatch(/--color-warm-border:\s*var\(--ds-border\);/);
     expect(globals).not.toMatch(/@theme\s+inline/);

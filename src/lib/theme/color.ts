@@ -25,7 +25,7 @@ const linearSrgbToOklab = (r: number, g: number, b: number): readonly [number, n
   ];
 };
 
-const inGamut = (rgb: readonly number[]) => rgb.every((c) => c >= -0.0005 && c <= 1.0005);
+const inGamut = (rgb: readonly number[]) => rgb.every((c) => c >= -1e-7 && c <= 1 + 1e-7);
 
 /** OKLCH (L 0..1, C 0..0.4, h degrees) to an in-gamut 8-bit sRGB triple. */
 export function oklch(l: number, c: number, h: number): Rgb {
@@ -36,8 +36,25 @@ export function oklch(l: number, c: number, h: number): Rgb {
     chroma = Math.max(0, chroma - 0.002);
     linear = oklabToLinearSrgb(l, chroma * Math.cos(rad), chroma * Math.sin(rad));
   }
-  const channel = (v: number) => Math.round(Math.min(1, Math.max(0, fromLinear(v))) * 255);
-  return [channel(linear[0]), channel(linear[1]), channel(linear[2])];
+  const channels = linear.map((v) => Math.min(1, Math.max(0, fromLinear(v))) * 255);
+  const rgb: Rgb = [Math.round(channels[0]), Math.round(channels[1]), Math.round(channels[2])];
+  if (chroma === c) return rgb;
+
+  // Near black, rounding one channel can shift the hue even after gamut mapping.
+  // Try the opposite rounding of one channel, keeping the result chromatic.
+  const hueError = (degrees: number) => {
+    const delta = Math.abs((degrees - h) % 360);
+    return Math.min(delta, 360 - delta);
+  };
+  const rounded = toOklch(rgb);
+  if (rounded.c <= 0.01 || hueError(rounded.h) <= 12) return rgb;
+  for (let i = 0; i < 3; i += 1) {
+    const alternate: [number, number, number] = [...rgb];
+    alternate[i] += Math.sign(channels[i] - rgb[i]);
+    const candidate = toOklch(alternate);
+    if (candidate.c > 0.01 && hueError(candidate.h) <= 12) return alternate;
+  }
+  return rgb;
 }
 
 /** sRGB triple to OKLCH. */
@@ -84,7 +101,10 @@ function boundedColor(l: number, c: number, h: number): Rgb {
   let target = l;
   let rgb = oklch(target, c, h);
   let actual = toOklch(rgb).l;
+  let corrections = 0;
   while (actual < MIN_LIGHTNESS || actual > MAX_LIGHTNESS) {
+    if (corrections >= 20) throw new Error('Lightness clamp not reachable');
+    corrections += 1;
     target += actual < MIN_LIGHTNESS ? 0.001 : -0.001;
     rgb = oklch(target, c, h);
     actual = toOklch(rgb).l;
@@ -92,11 +112,16 @@ function boundedColor(l: number, c: number, h: number): Rgb {
   return rgb;
 }
 
+/**
+ * Move toward the requested contrast, returning the last colour even if the
+ * ratio is unreachable. The theme contrast matrix checks for unmet ratios.
+ */
 export function reach(color: Rgb, backgrounds: readonly Rgb[], ratio: number, direction: 1 | -1): Rgb {
   const { l, c, h } = toOklch(color);
+  if (direction === 1 ? l >= MAX_LIGHTNESS : l <= MIN_LIGHTNESS) return color;
   let lightness = l;
   let current = color;
-  for (let i = 0; i < 80 && backgrounds.some((bg) => contrast(current, bg) < ratio); i += 1) {
+  for (let i = 0; i < 95 && backgrounds.some((bg) => contrast(current, bg) < ratio); i += 1) {
     lightness = Math.min(MAX_LIGHTNESS, Math.max(MIN_LIGHTNESS, lightness + direction * 0.01));
     current = boundedColor(lightness, c, h);
     if (lightness === (direction === 1 ? MAX_LIGHTNESS : MIN_LIGHTNESS)) break;
