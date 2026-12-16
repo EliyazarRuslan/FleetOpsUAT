@@ -45,6 +45,23 @@ describe('alias layer', () => {
       expect(resolveToken(name), name).toBe(value);
     }
   });
+  it('a token that was already an alias at 925428aa still ends at the same value', () => {
+    const then = fixture as Record<string, string>;
+    const wholeAlias = /^var\(\s*(--[\w-]+)\s*\)$/;
+    const follow = (name: string): string | undefined => {
+      const target = then[name]?.match(wholeAlias)?.[1];
+      return target === undefined ? then[name] : follow(target);
+    };
+    const checked: string[] = [];
+    for (const [name, value] of Object.entries(then)) {
+      if (!wholeAlias.test(value)) continue;
+      const end = follow(name);
+      if (end === undefined || end.includes('var(')) continue; // the chain leaves the fixture (a font variable) or ends in a compound value
+      expect(resolveToken(name), name).toBe(end);
+      checked.push(name);
+    }
+    expect(checked).toContain('--color-command-active-fg');
+  });
   it('colour tokens are aliases, not literals', () => {
     const css = readFileSync('src/app/globals.css', 'utf8');
     expect(css).toMatch(/--color-primary:\s*var\(--ds-accent\);/);
