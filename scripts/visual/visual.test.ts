@@ -9,8 +9,8 @@ import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvedLooks } from '@/lib/theme/pinned';
 import { THEME_IDS } from '@/lib/theme/recipes';
-import { measureRunningAnimations, motionSettings } from './browser';
-import { classifyFindings, matrix, parseWidths } from './capture';
+import { assertFirstPaint, measureRunningAnimations, motionSettings, reloadEarly } from './browser';
+import { classifyFindings, matrix, parseFilters, parseWidths } from './capture';
 import { controlSelector, finishShift, measureControls, measureStickyHeader, startShift } from './checks';
 import { compare, difference } from './compare';
 import { names, sidebar } from './screens';
@@ -63,6 +63,39 @@ describe('dashboard matrix', () => {
     expect(shots.map(s => s.width)).toEqual([320, 1440]);
     await expect(matrix({ ...filters, theme: 'missing' }, false)).rejects.toThrow('Unknown');
     await expect(matrix(filters, true)).rejects.toThrow('Drive');
+  });
+});
+
+describe('delayed auth on picker reload', () => {
+  const selected = { theme: 'plum', mode: 'dark' } as const;
+  const evidence = { firstPaint: { ...selected, chrome: 'dark' }, meFulfilledAfterEarly: true, errors: [] };
+
+  it('parses the drive option in milliseconds and leaves normal drives unchanged', async () => {
+    const args = ['--theme', 'plum', '--mode', 'dark'];
+    const [shot] = await matrix(parseFilters([...args, '--delay-me', '1500'], true), true);
+    expect(shot).toMatchObject({ theme: selected, delayMe: 1500 });
+    expect((await matrix(parseFilters(args, true), true))[0].delayMe).toBeUndefined();
+    expect(() => parseFilters(['--delay-me', '1500'], false)).toThrow(/delay-me/);
+    expect(() => parseFilters(['--delay-me'], true)).toThrow();
+    for (const value of ['', '-1', '1.5', 'NaN', '1500ms', '2147483648']) {
+      expect(() => parseFilters(['--delay-me=' + value], true)).toThrow(/delay-me/);
+    }
+  });
+
+  it('requires the selected theme, mode, matching chrome and a later auth response', () => {
+    expect(() => assertFirstPaint(selected, evidence)).not.toThrow();
+    for (const mismatch of [{ theme: 'vault' }, { mode: 'light' }, { chrome: 'light' }, { chrome: null }]) {
+      expect(() => assertFirstPaint(selected, { ...evidence, firstPaint: { ...evidence.firstPaint, ...mismatch } })).toThrow();
+    }
+    expect(() => assertFirstPaint(selected, { ...evidence, meFulfilledAfterEarly: false })).toThrow(/auth/);
+    expect(() => assertFirstPaint(selected, { errors: [] })).toThrow();
+  });
+
+  it('fails on either CSP message while leaving unrelated findings to the normal audit', () => {
+    for (const message of ['Violates Content Security Policy directive', 'Refused to execute inline script because ...']) {
+      expect(() => assertFirstPaint(selected, { ...evidence, errors: [message] })).toThrow(/CSP/);
+    }
+    expect(() => assertFirstPaint(selected, { ...evidence, errors: ['Other error'] })).not.toThrow();
   });
 });
 
@@ -146,6 +179,32 @@ describe('browser probes', () => {
   beforeEach(async () => { page = await browser.newPage({ viewport: { width: 767, height: 320 } }); });
   afterEach(async () => { await page.close(); });
   afterAll(async () => { await browser.close(); });
+
+  it('takes the early image on the new document while the fixture auth request is blocked', async () => {
+    const origin = 'https://fixture.invalid';
+    let documents = 0, authResponses = 0;
+    await page.route('**/*', async route => {
+      if (route.request().url() === origin + '/api/auth/me') {
+        authResponses++;
+        return route.fulfill({ json: { success: true } });
+      }
+      documents++;
+      return route.fulfill({ contentType: 'text/html', body:
+        '<html data-chrome="dark"><body>Document ' + documents +
+        '<script>fetch("/api/auth/me").then(() => document.body.dataset.ready = "yes")</script></body></html>' });
+    });
+    await page.goto(origin);
+    await page.locator('body[data-ready]').waitFor();
+    const snap = vi.fn(async () => {
+      expect(authResponses).toBe(1);
+      expect(await page.locator('body').innerText()).toBe('Document 2');
+      return page.screenshot();
+    });
+    const result = await reloadEarly(page, 10, snap);
+    expect(snap).toHaveBeenCalledWith('reload-early');
+    expect(authResponses).toBe(2);
+    expect(result).toEqual({ firstPaint: { theme: 'charcoal', mode: 'light', chrome: 'dark' }, meFulfilledAfterEarly: true });
+  });
 
   it('prefers an id and accessible label, otherwise the first class and compact text', async () => {
     expect(controlSelector({ tag: 'button', id: 'go', firstClass: 'btn', label: 'Go', text: 'x' })).toBe('button#go "Go"');

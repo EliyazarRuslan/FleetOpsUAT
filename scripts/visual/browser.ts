@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
-import type { Browser, Page } from 'playwright';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Browser, Page, Route } from 'playwright';
 import axe from 'axe-core';
 import { DEFAULT_THEME_ID, THEME_IDS, THEMES, themeChrome } from '@/lib/theme/recipes';
 import { THEME_PREF_KEY, parseTheme, themeSchema, type ThemePref } from '@/lib/theme/theme';
@@ -12,7 +13,7 @@ import { openPicker, sidebar } from './screens';
 import type { current } from './service';
 
 type Service = Awaited<ReturnType<typeof current>>;
-export type Shot = { scene: Scene; theme: ThemePref; legacyPalette?: string; width: number; height: number; file: string };
+export type Shot = { scene: Scene; theme: ThemePref; legacyPalette?: string; delayMe?: number; width: number; height: number; file: string };
 
 async function fixture(page: Page, service: Service, scene: Scene, initial: ThemePref | { palette: string; mode: ThemePref['mode'] }) {
   const errors: string[] = [], writes: ThemePref[] = [], reads: ThemePref[] = [];
@@ -176,8 +177,55 @@ async function audit(page: Page) {
 
 type Snap = (name: string) => Promise<Buffer>;
 
+// Install only for the drive reload. Fallback preserves the existing fake API,
+// including its saved preference and read log, even for duplicate auth probes.
+export async function reloadEarly(page: Page, delayMe: number, snap: Snap) {
+  const origin = new URL(page.url()).origin;
+  const isMe = (url: URL) => url.origin === origin && url.pathname === '/api/auth/me';
+  const captured = Promise.withResolvers<void>();
+  let earlyTaken = false;
+  const hold = async (route: Route) => {
+    await Promise.all([delay(delayMe), captured.promise]);
+    await route.fallback();
+  };
+  await page.route(isMe, hold);
+  const capture = async () => {
+    try {
+      await page.reload({ waitUntil: 'commit' });
+      const firstPaint = await page.locator('body').evaluate((body, defaultId) => {
+        const { dataset } = body.ownerDocument.documentElement;
+        return { theme: dataset.theme ?? defaultId, mode: dataset.mode ?? 'light', chrome: dataset.chrome ?? null };
+      }, DEFAULT_THEME_ID);
+      await snap('reload-early');
+      earlyTaken = true;
+      return firstPaint;
+    } finally {
+      captured.resolve();
+    }
+  };
+  try {
+    const [meFulfilledAfterEarly, firstPaint] = await Promise.all([
+      page.waitForResponse(response => isMe(new URL(response.url())), { timeout: 30_000 + delayMe }).then(() => earlyTaken),
+      capture(),
+    ]);
+    return { firstPaint, meFulfilledAfterEarly };
+  } finally {
+    await page.unroute(isMe, hold);
+  }
+}
+
+type EarlyEvidence = Partial<Awaited<ReturnType<typeof reloadEarly>>> & { errors: readonly string[] };
+
+export function assertFirstPaint(theme: ThemePref, evidence: EarlyEvidence) {
+  const csp = evidence.errors.find(error => /Content Security Policy|Refused to execute inline script/i.test(error));
+  assert(!csp, 'CSP error: ' + csp);
+  assert(evidence.meFulfilledAfterEarly, 'Expected /api/auth/me to finish after the early screenshot');
+  assert(theme.mode !== 'system');
+  assert.deepEqual(evidence.firstPaint, { theme: theme.theme, mode: theme.mode, chrome: themeChrome(theme.theme, theme.mode) });
+}
+
 async function drivePicker(
-  page: Page, { scene, theme }: Shot, initial: ThemePref, log: Awaited<ReturnType<typeof fixture>>, snap: Snap,
+  page: Page, { scene, theme, delayMe }: Shot, initial: ThemePref, log: Awaited<ReturnType<typeof fixture>>, snap: Snap,
 ) {
   const before = await settle(page, scene, initial);
   await openPicker(page);
@@ -196,12 +244,13 @@ async function drivePicker(
   assert.notEqual(selected.surface, before.colors.surface);
   await snap('selected');
   const count = log.reads.length;
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  const early = delayMe === undefined ? undefined : await reloadEarly(page, delayMe, snap);
+  if (!early) await page.reload({ waitUntil: 'domcontentloaded' });
   const reloaded = await painted(page, theme);
   assert(log.reads.length > count);
   assert.deepEqual(log.reads.at(-1), theme);
   assert.deepEqual(reloaded, selected);
-  return { before: before.colors, selected, reloaded, writes: log.writes };
+  return { early, steps: { before: before.colors, selected, reloaded, writes: log.writes } };
 }
 
 async function stablePng(page: Page, file: string, snap: Snap) {
@@ -242,7 +291,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
     try {
       const response = await page.goto(service.base + scene.path, { waitUntil: 'domcontentloaded', timeout: 120000 });
       assert(response?.ok(), 'HTTP ' + response?.status());
-      const steps = drive ? await drivePicker(page, shot, initial, log, snap) : undefined;
+      const driven = drive ? await drivePicker(page, shot, initial, log, snap) : undefined;
       const state = await settle(page, scene, theme);
       const runningAnimations = probeAnimations ? await measureRunningAnimations(page) : undefined;
       await stablePng(page, file, snap);
@@ -254,7 +303,7 @@ export async function runShot(browser: Browser, service: Service, shot: Shot, di
       const stickyHeader = await measureStickyHeader(page);
       if (!drive) assert.deepEqual(log.writes, [], 'Opening the dashboard must not rewrite the theme');
       const preferences = { stored, reads: log.reads, writes: log.writes };
-      return { ...state, ...checks, ...controls, runningAnimations, stickyHeader, steps, preferences, errors: log.errors, fallback: [...log.fallback].sort() };
+      return { ...state, ...checks, ...controls, runningAnimations, stickyHeader, steps: driven?.steps, ...driven?.early, preferences, errors: log.errors, fallback: [...log.fallback].sort() };
     } catch (error) {
       await snap(file + '-failed').catch(() => undefined);
       fs.writeFileSync(path.join(dir, file + '-failed.log'), [String(error), ...log.errors, await page.locator('body').innerText({ timeout: 1000 }).catch(() => '')].join('\n'));

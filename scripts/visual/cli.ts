@@ -24,12 +24,9 @@ async function main() {
     const { compare } = await import('./compare');
     return compare(positionals[0], positionals[1], dir, Number(values.threshold ?? 0), values.map);
   }
-  const { values } = parseArgs({ args, options: {
-    screen: { type: 'string' }, theme: { type: 'string' }, width: { type: 'string' },
-    'legacy-palette': { type: 'string' }, mode: { type: 'string' }, 'report-only': { type: 'boolean' },
-  } });
-  const { capture } = await import('./capture');
-  await capture(dir, values, command === 'drive');
+  const { capture, parseFilters } = await import('./capture');
+  const drive = command === 'drive';
+  await capture(dir, parseFilters(args, drive), drive);
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });
