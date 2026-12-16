@@ -52,13 +52,13 @@ const STYLES = {
   page: {
     root: '',
     eyebrow: 'text-xs font-medium text-[var(--color-primary-accessible)]',
-    title: 'mt-1 text-tabular font-semibold leading-7 text-ink [font-size:1.375rem]',
+    title: 'page-title mt-1 text-tabular',
     context: 'mt-1 text-sm text-neutral-600',
   },
   dialog: {
     root: 'pr-10',
     eyebrow: 'font-display text-xs font-medium text-[var(--color-primary-accessible)]',
-    title: 'font-display mt-1 text-3xl font-semibold tracking-tight',
+    title: 'page-title font-display mt-1',
     context: 'mt-0.5 text-sm text-neutral-500',
   },
 } as const;

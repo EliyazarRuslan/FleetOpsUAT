@@ -82,7 +82,7 @@ export default function TableViewManager({ views, label, compact = false, defaul
         ariaLabelledBy={headingId}
         header={(
           <div>
-            <p className="text-3xs font-bold uppercase tracking-eyebrow text-neutral-500">Table views</p>
+            <p className="text-3xs font-bold text-neutral-500">Table views</p>
             <h2 id={headingId} className="text-base font-semibold text-ink">{label}</h2>
           </div>
         )}

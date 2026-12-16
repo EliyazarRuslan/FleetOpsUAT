@@ -43,7 +43,7 @@ export default function JobSubconCost({ jobId, liveLines = null }: { jobId: stri
   const chargeLines = liveLines ?? charges.data?.data.lines ?? [];
   return (
     <section aria-label="Subcon cost" className="mt-2 rounded-lg border border-[var(--color-warm-border)] p-3 text-sm">
-      <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Charges vs subcon cost — {saved.subconName}</h3>
+      <h3 className="mb-2 text-sm font-bold text-ink">Charges vs subcon cost — {saved.subconName}</h3>
       {charges.isLoading && !liveLines ? <p className="text-xs text-neutral-500">Loading charges...</p>
         : chargeLines.length
           ? <CostComparisonList comparison={compareCosts(costLines(chargeLines), costLines(saved.lines))} subconName={saved.subconName} />

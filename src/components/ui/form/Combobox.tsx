@@ -42,6 +42,7 @@ interface ComboboxProps {
   allowFreeText?: boolean;
   freeTextLabel?: (query: string) => string;
   /** Upper-case what is typed (plates). */
+  // polish-allow:uppercase Plate normalisation option.
   uppercase?: boolean;
   onBlur?: () => void;
   className?: string;
@@ -135,6 +136,7 @@ function ComboboxMenu({ listId, idPrefix, label, pos, rows, active, value, statu
  * Pair with the `use*Options` hooks in `./lookups`.
  */
 export default function Combobox(props: ComboboxProps) {
+  // polish-allow:uppercase Read the plate normalisation option.
   const { id, value, onChange, options, label, required, disabled, placeholder, uppercase } = props;
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const { open, query, active, setActive, pos, rows, inputRef, menuRef, show, settle, commit, onKeyDown, pendingText } = useCombobox({
@@ -168,6 +170,7 @@ export default function Combobox(props: ComboboxProps) {
         disabled={disabled}
         placeholder={placeholder}
         value={open ? query : pendingText || selectedLabel(options, value)}
+        // polish-allow:uppercase Normalise plate input.
         onChange={(e) => show(uppercase ? e.target.value.toUpperCase() : e.target.value)}
         onClick={() => { if (!open) show(pendingText); }}
         onKeyDown={onKeyDown}

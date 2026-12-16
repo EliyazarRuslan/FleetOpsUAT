@@ -8,7 +8,7 @@ export default function UnassignedJobsNotice({ jobs, now, onOpen }: { jobs: Unas
   if (!jobs.length) return null;
   return (
     <section role="status" aria-labelledby="lj-unassigned-notice-heading" className="card border-l-4 border-l-[var(--color-danger)] px-5 py-4">
-      <h2 id="lj-unassigned-notice-heading" className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--status-danger-fg)]">
+      <h2 id="lj-unassigned-notice-heading" className="text-sm font-bold text-[var(--status-danger-fg)]">
         {jobs.length === 1 ? '1 job unassigned' : `${jobs.length} jobs unassigned`} — starting within 24 hours
       </h2>
       <ul className="mt-2 flex flex-wrap gap-2">

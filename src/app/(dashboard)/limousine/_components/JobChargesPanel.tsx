@@ -47,7 +47,7 @@ function ChargesSection({ jobId, children }: { jobId: string; children: ReactNod
   const headingId = `lj-charges-heading-${jobId}`;
   return (
     <section className="mt-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-3" aria-labelledby={headingId}>
-      <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Job charges</h3>
+      <h3 id={headingId} className="text-sm font-bold text-ink">Job charges</h3>
       {children}
     </section>
   );

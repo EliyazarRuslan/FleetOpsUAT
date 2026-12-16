@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils';
 
 interface SettingsSectionProps {
-  /** Small uppercase tag shown above the title. Optional. */
+  /** Small tag shown above the title. Optional. */
   eyebrow?: string;
   /** Primary section title. */
   title: string;

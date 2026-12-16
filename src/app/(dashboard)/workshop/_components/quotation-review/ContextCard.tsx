@@ -11,7 +11,7 @@ export default function ContextCard({ ctx }: { ctx: ApproverContext }) {
     <section aria-label="Quote context" className="card space-y-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-2xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">Vehicle</p>
+          <p className="text-2xs font-semibold text-[var(--color-primary-accessible)]">Vehicle</p>
           <p className="text-xl font-semibold tabular-nums text-ink">{ctx.vehicle.plate ?? '—'}</p>
           <p className="text-sm text-neutral-600">{ctx.vehicle.model ?? 'Model not recorded'}</p>
         </div>

@@ -70,11 +70,11 @@ export default function IncentiveTypeCategoryEditor({
         <div className="flex items-baseline gap-2">
           <h4
             id={`incentive-types-${category}`}
-            className="text-sm font-extrabold tracking-[var(--tracking-label)] text-ink uppercase"
+            className="text-sm font-extrabold text-ink"
           >
             {title}
           </h4>
-          <span className="text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">
+          <span className="text-2xs font-semibold text-neutral-500">
             {hint}
           </span>
         </div>

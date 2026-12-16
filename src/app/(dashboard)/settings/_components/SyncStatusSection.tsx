@@ -118,7 +118,7 @@ export default function SyncStatusSection() {
         <div className="overflow-x-auto rounded-xl border border-neutral-200">
           <table className="w-full text-xs">
             <thead>
-              <tr className="bg-neutral-50 text-left text-neutral-500 uppercase tracking-section">
+              <tr className="bg-neutral-50 text-left text-neutral-500">
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2">Last Sync</th>
@@ -181,7 +181,7 @@ export default function SyncStatusSection() {
                         <td colSpan={6} className="px-3 py-3">
                           {isError ? (
                             <div className="space-y-1">
-                              <p className="text-2xs uppercase tracking-section text-[var(--status-danger-fg)] font-semibold">
+                              <p className="text-2xs text-[var(--status-danger-fg)] font-semibold">
                                 Error
                               </p>
                               <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-lg p-3">

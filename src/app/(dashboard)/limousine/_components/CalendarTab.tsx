@@ -266,6 +266,7 @@ function WeekTimeline({ days, today, nowMinute, jobs, onOpenJob }: { days: strin
             <div key={ymd} aria-current={isToday ? 'date' : undefined} data-today={isToday || undefined}
               className={`grid grid-cols-[8.5rem_minmax(0,1fr)] border-b border-[var(--color-warm-border)] bg-surface-raised last:border-b-0 ${isToday ? 'relative z-[1] rounded-sm ring-2 ring-inset ring-[var(--color-danger)]' : ''}`}>
               <div className="px-3 py-2">
+                {/* polish-allow:uppercase Tiny Today badge. */}
                 <p className="text-sm font-semibold text-ink">{dayLabel(ymd, weekdayShortFormat)} {formatJobDate(ymd)}{isToday && <span className="ml-1.5 rounded-sm bg-inverse px-1.5 py-0.5 text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-on-inverse">Today</span>}</p>
                 <p className="text-xs text-neutral-500">{dayJobs.length ? `${dayJobs.length} job${dayJobs.length === 1 ? '' : 's'}` : 'No jobs'}</p>
               </div>

@@ -57,7 +57,7 @@ export default function EarlyJobRow({ item, amount, canDecide, busy, onAction, c
     )}>
       <div className="flex flex-col">
         <span className="text-lg font-semibold leading-none tabular-nums text-ink">{item.jobTime ?? '—'}</span>
-        <span className="mt-1 text-2xs font-medium uppercase tracking-label text-neutral-500">Job Time</span>
+        <span className="mt-1 text-2xs font-medium text-neutral-500">Job Time</span>
       </div>
       <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm">

@@ -40,7 +40,7 @@ export default function ValueChips({ value, tone }: { value: ParsedValue; tone: 
                 : 'border-[var(--color-warm-border)] bg-surface-raised text-ink',
             )}
           >
-            <span className="text-3xs uppercase tracking-[var(--tracking-label)] text-neutral-500">
+            <span className="text-3xs text-neutral-500">
               {humanizeKey(pair.key)}
             </span>
             <span className="font-mono text-xs">{pair.value}</span>

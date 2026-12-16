@@ -28,7 +28,7 @@ export default function InspectionHeader({ data, isEditable, submitting, onSubmi
           Back to inspections
         </Link>
         <div className="flex items-center gap-2 flex-wrap">
-          <h1 className="text-xl sm:text-2xl font-semibold text-ink">
+          <h1 className="page-title">
             Inspection #{data.id}
           </h1>
           <StatusBadge tone={typeTone(data.inspection_type)} size="sm">

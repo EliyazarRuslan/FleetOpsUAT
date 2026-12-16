@@ -150,11 +150,10 @@
   --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
   --font-display: var(--font-sans);
 
-  /* Letter-spacing scale — consolidated to 3 canonical tracking values.
-     Generates .tracking-label / .tracking-section / .tracking-eyebrow utilities. */
-  --tracking-label: 0.08em;     /* form labels, table headers */
-  --tracking-section: 0.12em;   /* section labels, badges */
-  --tracking-eyebrow: 0.25em;   /* eyebrow tags, brand marks */
+  /* Tracking utilities for public and field screens and small badges. */
+  --tracking-label: 0.08em;     /* polish-allow:uppercase Small badge and public label token. */
+  --tracking-section: 0.12em;   /* polish-allow:uppercase Field section and badge token. */
+  --tracking-eyebrow: 0.25em;   /* polish-allow:uppercase Public wordmark token. */
 
   /* GBCR aliases — legacy `gb-*` names retained so existing class refs
      don't break while components migrate to canonical tokens above. */
@@ -384,8 +383,8 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 /* Signature visual language shared by every authenticated desktop module.
    Opt-in summary hooks keep operational work surfaces and CCR /m light. */
 .dashboard-theme .signature-page-header { padding-bottom: 1rem; border-bottom: 1px solid var(--color-warm-border); }
-.dashboard-theme .signature-page-header h1 { letter-spacing: -0.035em; }
-.dashboard-theme .signature-eyebrow { display: flex; align-items: center; gap: 0.5rem; letter-spacing: var(--tracking-label); }
+.dashboard-theme .signature-page-header h1 { letter-spacing: -0.01em; }
+.dashboard-theme .signature-eyebrow { display: flex; align-items: center; gap: 0.5rem; text-transform: none; letter-spacing: normal; }
 .dashboard-theme .signature-eyebrow::before { content: ''; width: 1rem; height: 0.125rem; background: var(--color-primary); }
 .dashboard-theme .signature-stats {
   --text-summary-lead: 2.25rem;
@@ -742,8 +741,8 @@ body {
 .crm-caption {
   font-size: 0.6875rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--color-neutral-500);
 }
 
@@ -1156,31 +1155,37 @@ body:not(:has(.dashboard-theme)) {
   border-radius: var(--radius-sm);
 }
 
-/* Typography utility classes — kill text-[11px]/tracking-[0.xxem] repetition.
-   Letter-spacing references consolidated --tracking-* tokens so eyebrow / th / section
-   share the same scale as raw .tracking-eyebrow / .tracking-label / .tracking-section utilities. */
+/* Typography utilities for labels and table headers. */
 .label-eyebrow {
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-eyebrow);
+  text-transform: none;
+  letter-spacing: normal;
   color: oklch(0.45 0.01 260);
 }
 .label-th {
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-section);
+  text-transform: none;
+  letter-spacing: normal;
   color: oklch(0.45 0.01 260);
 }
 .label-section {
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
+  text-transform: none;
+  letter-spacing: normal;
   color: oklch(0.35 0.01 260);
 }
 
+/* Keep the original label styles outside the dashboard. :where keeps
+   specificity low so mobile form overrides still win. */
+:where(body:not(:has(.dashboard-theme))) :is(.label-eyebrow, .label-th, .label-section, .crm-caption) {
+  text-transform: uppercase; /* polish-allow:uppercase Preserve field and public labels. */
+}
+:where(body:not(:has(.dashboard-theme))) .label-eyebrow { letter-spacing: var(--tracking-eyebrow); } /* polish-allow:uppercase Account security eyebrow. */
+:where(body:not(:has(.dashboard-theme))) .label-th { letter-spacing: var(--tracking-section); } /* polish-allow:uppercase Field form labels. */
+:where(body:not(:has(.dashboard-theme))) :is(.label-section, .crm-caption) { letter-spacing: var(--tracking-label); } /* polish-allow:uppercase Runner sections and mobile allowance caption. */
 
 /* Status chips — bordered pill washes on the --status-* tokens. One source
    of truth for the success/warning/danger/info swatches previously hand-hexed

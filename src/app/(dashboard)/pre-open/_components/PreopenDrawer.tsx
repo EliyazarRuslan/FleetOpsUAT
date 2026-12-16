@@ -43,7 +43,7 @@ function PreopenHeader({ view, onClose }: { view: PreopenCheckDetail | undefined
   return (
     <header className="flex items-start justify-between gap-4 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-6 py-5 text-[var(--color-band-fg)]">
       <div className="min-w-0">
-        <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
+        <p className="text-2xs font-semibold text-[var(--color-primary-accessible)]">
           Pre-open check{view && <>{' · '}<span className="whitespace-nowrap">{view.ref}</span></>}
         </p>
         <h2 id={PREOPEN_TITLE_ID} className="mt-1 text-2xl font-semibold tabular-nums">{view?.vehicleNumber ?? 'Loading…'}</h2>

@@ -132,3 +132,12 @@ describe('no text below its tier', () => {
     expect(scanScope('dashboard', /(?:^|[\s"'`:!])(?:placeholder:)?text-neutral-400\b/, 'text-400')).toEqual([]);
   });
 });
+
+describe('casing and type', () => {
+  it('no uppercase and no widened tracking on labels, headers, eyebrows or buttons', () => {
+    expect(scanScope('dashboard', /\buppercase\b|tracking-(?:eyebrow|label|section|wide|wider|widest)|text-transform:\s*uppercase/, 'uppercase')).toEqual([]);
+  });
+  it('page titles use the page-title rule', () => {
+    expect(scanScope('dashboard', /<h1[^>]*className="[^"]*\btext-(?:lg|xl|2xl|3xl)\b/, 'uppercase')).toEqual([]);
+  });
+});

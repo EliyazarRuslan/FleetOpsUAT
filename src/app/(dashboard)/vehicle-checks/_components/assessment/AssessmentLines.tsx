@@ -21,7 +21,7 @@ function RemovedLines({ lines, readOnly, dispatch }: { lines: readonly RemovedAd
   if (lines.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 border-t border-[var(--color-warm-border)] pt-3">
-      <h4 className="text-xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500">Removed</h4>
+      <h4 className="text-xs font-semibold text-neutral-500">Removed</h4>
       <ul className="flex flex-col">
         {lines.map((l) => (
           <li key={l.lineKey} className="flex items-start justify-between gap-3 py-1.5 text-sm">
@@ -55,7 +55,7 @@ export default function AssessmentLines({ view, preview, dispatch, readOnly }: A
       {groups.length === 0 && <EmptyState compact bare title="No charges" description="Nothing on this check-in is billable." />}
       {groups.map((g) => (
         <div key={g.id} className="flex flex-col">
-          <h4 className="text-xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500">{g.title}</h4>
+          <h4 className="text-xs font-semibold text-neutral-500">{g.title}</h4>
           <ul className="flex flex-col">
             {g.lines.map((l) => (
               <LineRow key={l.lineKey} line={l} numbers={numbers} readOnly={readOnly} dispatch={dispatch} priceNeededThreshold={view.priceNeededManagerThreshold} />

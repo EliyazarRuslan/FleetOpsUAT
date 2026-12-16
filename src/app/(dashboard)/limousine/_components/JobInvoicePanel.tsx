@@ -210,7 +210,7 @@ export default function JobInvoicePanel({ kind, jobId, id }: { kind: InvoiceJobK
   const headingId = `${id}-heading`;
   return (
     <section id={id} aria-labelledby={headingId} className="mt-2 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] p-3">
-      <h3 id={headingId} className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Maximo invoice</h3>
+      <h3 id={headingId} className="mb-2 text-sm font-bold text-ink">Maximo invoice</h3>
       {preview.isError && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{preview.error.message}</p>}
       {preview.isLoading && <p className="text-sm text-neutral-500">Loading invoice...</p>}
       {preview.data && <PanelBody preview={preview.data} pending={create.isPending} error={create.isError ? create.error.message : null} onCreate={() => preview.data && create.mutate(preview.data.total)} sendNow={sendNow} />}

@@ -49,7 +49,7 @@ function FarmOutChauffeurCharges({ job: j }: { job: ChauffeurJob }) {
       chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia, accountId: j.accountId }}
       trailing={(liveLines) => (
         <section aria-label="Subcon cost" className="mt-2 rounded-lg border border-[var(--color-warm-border)] p-3 text-sm">
-          <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
+          <h3 className="mb-2 text-sm font-bold text-ink">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
           {!j.subconId ? <p className="text-xs text-neutral-500">Pick a Sub-Con in Edit Details to see the margin.</p>
             : !subconCost || !liveLines ? <p className="text-xs text-neutral-500">Pricing...</p>
             : !subconCost.ok ? <p className="text-xs text-[var(--status-warning-fg)]">{subconCost.error}</p>

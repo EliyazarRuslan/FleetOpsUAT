@@ -173,7 +173,7 @@ export default function GeneralRatesSection({ part }: { part: GeneralRatesPart }
     <section className="space-y-3 border-b border-[var(--color-warm-border)] px-5 py-4" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{part === 'chauffeur' ? 'Chauffeur Hourly Rates' : 'Malaysia Disposal'}</h3>
+          <h3 id={headingId} className="text-sm font-bold text-ink">{part === 'chauffeur' ? 'Chauffeur Hourly Rates' : 'Malaysia Disposal'}</h3>
         </div>
         <EditActions editor={editor} />
       </div>

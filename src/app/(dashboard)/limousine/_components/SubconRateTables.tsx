@@ -9,7 +9,7 @@ import {
 } from '../_lib/subconSheet';
 import { RATE_TD, RATE_TH, RateInput } from './RateInput';
 
-const SECTION_HEADING = 'pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink';
+const SECTION_HEADING = 'pb-2 text-sm font-bold text-ink';
 
 /** Vehicle Type × Subcon rate columns for one period. */
 export function SubconVehicleTable({ rates, models, period, periodLabel, editing, onCell }: {

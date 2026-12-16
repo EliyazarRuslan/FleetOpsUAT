@@ -13,7 +13,7 @@ interface PageHeaderProps {
 }
 
 /**
- * The one page header: 24px semibold title, optional one-line description,
+ * The one page header: 22px semibold title, optional one-line description,
  * right-aligned actions. No eyebrow/kicker and no logo badge — the sidebar
  * already says where you are.
  */
@@ -22,7 +22,7 @@ export default function PageHeader({ title, description, actions, className }: P
     <header className={cn('signature-page-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', className)}>
       <div className="min-w-0">
         <h1 className="page-title truncate">{title}</h1>
-        {description && <p className="mt-0.5 truncate text-base text-neutral-500">{description}</p>}
+        {description && <p className="mt-0.5 truncate text-sm text-neutral-500">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>

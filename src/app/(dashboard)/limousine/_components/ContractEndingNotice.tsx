@@ -23,7 +23,7 @@ export default function ContractEndingNotice({ onView }: { onView: () => void })
   return (
     <section role="status" aria-labelledby="lj-contract-notice-heading" className="card flex flex-wrap items-start justify-between gap-3 border-l-4 border-l-[var(--color-primary)] px-5 py-4">
       <div className="min-w-0 space-y-2">
-        <h2 id="lj-contract-notice-heading" className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-primary)]">
+        <h2 id="lj-contract-notice-heading" className="text-sm font-bold text-[var(--color-primary)]">
           {contracts.length === 1 ? 'Master contract ending soon' : `${contracts.length} Master contracts ending soon`}
         </h2>
         <ul className="space-y-1 text-sm">

@@ -118,9 +118,11 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
   return (
     <header className="flex flex-wrap items-baseline justify-between gap-4">
       <div className="flex items-baseline gap-4">
+        {/* polish-allow:uppercase Fullscreen TV wordmark. */}
         <span className="text-sm font-bold tracking-[var(--tracking-label)] text-[var(--color-primary-on-dark)]">GOLDBELL</span>
         <span className="text-sm font-semibold text-white/70">FleetOps</span>
       </div>
+      {/* polish-allow:uppercase Fullscreen TV title is read at a distance. */}
       <h1 className="text-2xl font-bold text-white">{title}</h1>
       <div className="flex items-center gap-3">
         <span

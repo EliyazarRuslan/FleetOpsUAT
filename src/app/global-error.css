@@ -27,7 +27,9 @@
   color: var(--color-neutral-500, rgb(64 78 99));
   font-size: 12px;
   font-weight: 600;
+  /* polish-allow:uppercase Standalone root failure document shared by all routes. */
   letter-spacing: var(--tracking-eyebrow, 0.25em);
+  /* polish-allow:uppercase Keep the standalone failure wordmark outside the dashboard. */
   text-transform: uppercase;
 }
 

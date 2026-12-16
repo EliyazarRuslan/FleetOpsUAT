@@ -48,6 +48,7 @@ export default function TempPasswordBox({ username, password, onDismiss }: TempP
       <div className="flex flex-wrap items-center gap-2">
         <code
           data-testid="temp-password"
+          // polish-allow:uppercase Space the temporary password for transcription.
           className="select-all rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2 font-mono text-base tracking-wide text-ink"
         >
           {password}
