@@ -66,7 +66,9 @@ const ROOT = path.resolve(__dirname, '../..');
 const FIXTURES_DIR = path.join(__dirname, 'fixtures');
 const SHOTS_DIR = path.join(ROOT, 'public/guide/shots');
 const META_DIR = path.join(ROOT, 'src/app/guide/_content/shot-meta');
-const RECHARTS_SETTLE_MS = 1200;
+export const FREEZE_CSS = '*,*::before,*::after{caret-color:transparent!important;animation:none!important;transition:none!important}nextjs-portal{display:none!important}.stagger-in>*{opacity:1!important;transform:none!important}';
+export const GUIDE_TIME = '2026-12-03T10:00:00+08:00';
+export const RECHARTS_SETTLE_MS = 1200;
 const MAX_BYTES = 450 * 1024;
 const MOBILE_TOKEN_KEY = 'fleetops_mobile_token';
 const MOBILE_USER_KEY = 'fleetops_mobile_user';
@@ -92,7 +94,7 @@ function allFixtureNames(): string[] {
     .sort();
 }
 
-async function loadFixture(file: string): Promise<{ file: string; scenes: Scene[] }> {
+export async function loadFixture(file: string): Promise<{ file: string; scenes: Scene[] }> {
   const p = path.join(FIXTURES_DIR, `${file}.ts`);
   if (!fs.existsSync(p)) throw new Error(`no fixture file: scripts/guide/fixtures/${file}.ts`);
   const mod = (await import(pathToFileURL(p).href)) as { scenes?: Scene[] };
@@ -141,8 +143,7 @@ export function writeIndex(): void {
   writeAtomic(path.join(META_DIR, 'index.ts'), body);
 }
 
-async function mintToken(claims: Record<string, unknown>): Promise<string> {
-  const secret = process.env.JWT_SECRET;
+export async function mintToken(claims: Record<string, unknown>, secret = process.env.JWT_SECRET): Promise<string> {
   if (!secret || secret.length < 32) throw new Error('JWT_SECRET (>= 32 chars) must be set to the same value the dev server uses');
   return new SignJWT(claims).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('2h').sign(new TextEncoder().encode(secret));
 }
@@ -200,7 +201,7 @@ async function shootScene(browser: Browser, scene: Scene, base: string): Promise
     locale: 'en-SG',
   });
   // "Today" is pinned to the fake-data anchor (2026-12-03 SGT) so dates line up.
-  await context.clock.setFixedTime(new Date('2026-12-03T10:00:00+08:00'));
+  await context.clock.setFixedTime(new Date(GUIDE_TIME));
   try {
     const web = await mintToken({ userId: 1, email: 'guide@example.test', role: roles[0], roles });
     await context.addCookies([{ name: 'fleetops_token', value: web, url: base }]);
@@ -224,7 +225,7 @@ async function shootScene(browser: Browser, scene: Scene, base: string): Promise
     const finalPath = new URL(page.url()).pathname;
     if (finalPath !== new URL(scene.path, base).pathname) throw new Error(`landed on ${finalPath}, expected ${scene.path} (redirect or error page)`);
     await page.addStyleTag({
-      content: '*,*::before,*::after{caret-color:transparent!important;animation:none!important;transition:none!important}nextjs-portal{display:none!important}.stagger-in>*{opacity:1!important;transform:none!important}',
+      content: FREEZE_CSS,
     });
     await page.evaluate(() => document.fonts.ready);
     if (scene.prepare) await scene.prepare(page);

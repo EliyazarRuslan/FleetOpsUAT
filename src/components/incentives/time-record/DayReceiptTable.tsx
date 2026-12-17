@@ -126,7 +126,7 @@ export function DayReceiptTable({
         onClose={() => setRemoving(null)}
         onConfirm={() => removing && removeMutation.mutate(removing)}
         title="Remove this deduction?"
-        description={removing ? `−$${fmtMoney(removing.amount)} · ${removing.remarks}. The line goes back to its full amount.` : undefined}
+        description={removing ? `${fmtMoney(-removing.amount)} · ${removing.remarks}. The line goes back to its full amount.` : undefined}
         confirmLabel="Remove"
         variant="danger"
         loading={removeMutation.isPending}
@@ -179,10 +179,10 @@ function ReceiptHead() {
         <th className={`${TH} text-center`}>Start</th>
         <th className={`${TH} text-center`}>OT</th>
         <th className={`${TH} text-center`}>No. of Detail</th>
-        <th className={`${TH} text-right`}>Major claim $</th>
-        <th className={`${TH} text-right`}>Detail × $2</th>
-        <th className={`${TH} text-right`}>Trip allow. $</th>
-        <th className={`${TH} text-right`}>Amount $</th>
+        <th className={`${TH} text-right`}>Major claim (SGD)</th>
+        <th className={`${TH} text-right`}>Detail × SGD 2</th>
+        <th className={`${TH} text-right`}>Trip allow. (SGD)</th>
+        <th className={`${TH} text-right`}>Amount (SGD)</th>
         <th className={`${TH} w-16`} aria-label="Actions" />
       </tr>
     </thead>
@@ -244,7 +244,7 @@ function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
       {totals.deductions > 0 && (
         <tr className="bg-[var(--color-cream)]/60 text-[var(--status-danger-fg)]">
           <td className={`${TD} font-semibold`} colSpan={RECEIPT_COLUMNS - 2}>Deductions</td>
-          <td className={`${TD} text-right font-semibold tabular-nums`}>−{fmtMoney(totals.deductions)}</td>
+          <td className={`${TD} text-right font-semibold tabular-nums`}>{fmtMoney(-totals.deductions)}</td>
           <td className={TD} />
         </tr>
       )}

@@ -76,7 +76,7 @@ export function statusChipClass(status: string): string {
 
 /** "Days left" colour thresholds shared between desktop + mobile. */
 export function daysLeftTone(days: number | null): string {
-  if (days == null) return 'text-neutral-400';
+  if (days == null) return 'text-decor';
   if (days < 0) return 'text-[var(--status-danger-fg)] font-semibold';
   if (days < 14) return 'text-[var(--status-warning-fg)] font-semibold';
   return 'text-neutral-700';

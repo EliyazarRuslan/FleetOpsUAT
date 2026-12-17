@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NewJobAccountFields from './NewJobAccountFields';
 import { SubconPicker } from './SubconRatesTab';
 
+const refetchSearch = vi.fn();
 const accounts = [
   {
     id: 'account-1',
@@ -31,6 +32,18 @@ const { invalidateContactQueries } = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
+    if (queryKey.includes('unmatched')) {
+      return { data: { data: [] }, isSuccess: true, isFetching: false, isError: false };
+    }
+    if (queryKey.includes('stale')) {
+      return {
+        isError: true, error: new Error('Offline'), refetch: refetchSearch,
+        data: { data: queryKey[0] === 'limousine-job-contacts' ? bookedByContacts : accounts },
+      };
+    }
+    if (queryKey.includes('offline')) {
+      return { isError: true, error: new Error('Offline'), refetch: refetchSearch };
+    }
     if (queryKey[0] === 'limousine-job-contacts') {
       const query = String(queryKey[3] ?? '').toLowerCase();
       const contacts = query.length === 1
@@ -71,9 +84,23 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   invalidateContactQueries.mockClear();
+  refetchSearch.mockClear();
 });
 
 describe('NewJobAccountFields', () => {
+  it('limits compact field text to desktop so phones can use the dashboard font size', () => {
+    render(<NewJobAccountFields />);
+    const fields = ['Company Name', 'PO/Client Ref', 'Starting Mileage', 'End Mileage']
+      .map(label => screen.getByLabelText(label));
+    fireEvent.click(screen.getByRole('radio', { name: 'Farm-Out' }));
+    fields.push(screen.getByLabelText('Sub-Con'));
+    for (const field of fields) {
+      expect(field.classList).toContain('dashboard-control');
+      expect(field.classList).toContain('md:!text-xs');
+      expect(field.classList).not.toContain('!text-xs');
+    }
+  });
+
   it('links account, billing contact, and company when an account match is selected', () => {
     render(<NewJobAccountFields />);
 
@@ -260,6 +287,10 @@ describe('NewJobAccountFields', () => {
     fireEvent.change(screen.getByLabelText('Email', { selector: '#lj-new-job-bookedByEmail' }), { target: { value: 'phoebe.new@example.invalid' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'No, save as new' }));
+    fireEvent.change(bookedByName, { target: { value: 'Another name' } });
+    expect(screen.getByRole('button', { name: /Save this Booked By contact/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save as new Booked By contact' })).toBeNull();
+    fireEvent.change(bookedByName, { target: { value: 'Phoebe' } });
     const saveButton = await screen.findByRole('button', { name: 'Save as new Booked By contact' });
     expect(screen.getByRole('option', { name: /Phoebe Tan/ })).toBeTruthy();
     fireEvent.click(saveButton);
@@ -407,4 +438,85 @@ describe('NewJobAccountFields', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'In-House' }));
     expect((screen.getByLabelText('Starting Mileage') as HTMLInputElement).value).toBe('12345');
   });
+});
+
+it.each(['accounts', 'saved contacts'])('offers Retry instead of failed %s suggestions', async (what) => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  if (what === 'saved contacts') {
+    fireEvent.change(company, { target: { value: 'Example Mobility' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  }
+  const input = what === 'accounts' ? company : screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  fireEvent.change(input, { target: { value: 'offline' } });
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.queryByText(/No matching/)).toBeNull();
+  expect(screen.getByRole('alert')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(refetchSearch).toHaveBeenCalledOnce();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy());
+});
+
+it.each(['accounts', 'saved contacts'])('keeps stale %s and Retry together in the positioned popup', (what) => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  if (what === 'saved contacts') {
+    fireEvent.change(company, { target: { value: 'Example Mobility' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  }
+  const input = what === 'accounts' ? company : screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  fireEvent.change(input, { target: { value: 'stale' } });
+  const popup = screen.getByRole('table').closest('.fixed');
+  expect(popup?.contains(screen.getByRole('alert'))).toBe(true);
+  expect(popup?.hasAttribute('style')).toBe(false);
+  const retry = screen.getByRole('button', { name: 'Retry' });
+  expect(fireEvent.mouseDown(retry)).toBe(false);
+  fireEvent.click(retry);
+  expect(refetchSearch).toHaveBeenCalledOnce();
+});
+
+it('uses short headings for empty account and saved contact searches', () => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  fireEvent.change(company, { target: { value: 'unmatched' } });
+  expect(screen.getByText('No matching accounts')).toBeTruthy();
+  expect(screen.getByText(/Try another search\./)).toBeTruthy();
+  fireEvent.change(company, { target: { value: 'Example Mobility' } });
+  fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  const name = screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  fireEvent.change(name, { target: { value: 'unmatched' } });
+  expect(screen.getByText('No matching saved contacts')).toBeTruthy();
+  expect(screen.getByText(/Try another name\./)).toBeTruthy();
+});
+
+it.each(['accounts', 'saved contacts'])('tabs to portaled Retry and back for %s', async (what) => {
+  render(<NewJobAccountFields />);
+  const company = screen.getByLabelText('Company Name');
+  if (what === 'saved contacts') {
+    fireEvent.change(company, { target: { value: 'Example Mobility' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Alex Example/ }));
+  }
+  const input = what === 'accounts' ? company : screen.getByLabelText('Name', { selector: '#lj-new-job-bookedByName' });
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: 'offline' } });
+  const retry = screen.getByRole('button', { name: 'Retry' });
+  vi.useFakeTimers();
+  try {
+    fireEvent.keyDown(input, { key: 'Tab' });
+    act(() => vi.advanceTimersByTime(200));
+    expect(document.activeElement).toBe(retry);
+    fireEvent.keyDown(retry, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(document.activeElement).toBe(retry);
+    await act(async () => { fireEvent.click(retry); });
+    expect(refetchSearch).toHaveBeenCalledOnce();
+    // A retry can replace the button with a loading indicator.
+    expect(document.activeElement).toBe(input);
+    act(() => screen.getByLabelText('PO/Client Ref').focus());
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

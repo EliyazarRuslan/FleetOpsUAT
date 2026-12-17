@@ -37,7 +37,7 @@ const STACKED = `${STACKED_BASE} text-neutral-500`;
 /** Detailing versus Recovery mix for one crew member. */
 function SplitBar({ detailing, recovery }: { detailing: number; recovery: number }) {
   const total = detailing + recovery;
-  if (total === 0) return <span className="text-xs text-neutral-300">—</span>;
+  if (total === 0) return <span className="text-xs text-neutral-500">—</span>;
   return (
     <span className="flex items-center justify-end gap-2" title={`${detailing} detailing · ${recovery} recovery`}>
       <span className="flex h-1.5 w-16 overflow-hidden rounded-xs" aria-hidden>
@@ -95,7 +95,7 @@ export default function CrewLeaderboard({ rows }: { rows: CrewRow[] }) {
                 <td className={`${XL_COL} px-2 py-2 text-right text-xs tabular-nums`}>
                   {row.failed > 0
                     ? <span className="font-semibold text-[var(--status-danger-fg)]">{int(row.failed)}</span>
-                    : <span className="text-neutral-300">0</span>}
+                    : <span className="text-neutral-500">0</span>}
                 </td>
               </tr>
             ))}

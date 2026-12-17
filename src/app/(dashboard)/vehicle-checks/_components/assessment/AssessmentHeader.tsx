@@ -13,7 +13,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={guardedClose}
       aria-label="Close"
-      className="interactive shrink-0 rounded-md p-1 text-[var(--color-band-fg-muted)] hover:text-[var(--color-band-fg)]"
+      className="interactive touch-hit shrink-0 rounded-md p-1 text-[var(--color-band-fg-muted)] hover:text-[var(--color-band-fg)]"
     >
       <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -31,7 +31,7 @@ export default function AssessmentHeader({ view, onClose }: { view: AssessmentVi
   return (
     <header className="flex items-start justify-between gap-4 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-6 py-5 text-[var(--color-band-fg)]">
       <div className="min-w-0">
-        <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
+        <p className="text-2xs font-semibold text-[var(--color-primary-accessible)]">
           Damage assessment{view ? ` · ${view.ref}` : ''}
         </p>
         <h2 id={ASSESSMENT_TITLE_ID} className="mt-1 text-2xl font-semibold tabular-nums">{view?.vehicleNumber ?? 'Loading…'}</h2>

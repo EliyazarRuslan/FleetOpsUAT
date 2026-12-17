@@ -1,11 +1,14 @@
 'use client';
 
+import { fmtCalendarDay } from '@/lib/format/date';
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { addDaysIso, fmtIsoDayLabel, monthSg, todaySg } from '@/lib/sgTime';
+import { addDaysIso, monthSg, todaySg } from '@/lib/sgTime';
 import { TIMED_SLOT_META } from '../_lib/constants';
 import {
   addMonths,
@@ -103,7 +106,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
             type="button"
             onClick={() => setMonth(addMonths(month, -1))}
             aria-label="Previous month"
-            className="interactive inline-flex size-9 items-center justify-center rounded-md bg-neutral-100 hover:bg-neutral-200"
+            className="interactive touch-hit inline-flex size-9 items-center justify-center rounded-md bg-neutral-100 hover:bg-neutral-200"
           >
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
           </button>
@@ -114,7 +117,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
             type="button"
             onClick={() => setMonth(addMonths(month, 1))}
             aria-label="Next month"
-            className="interactive inline-flex size-9 items-center justify-center rounded-md bg-neutral-100 hover:bg-neutral-200"
+            className="interactive touch-hit inline-flex size-9 items-center justify-center rounded-md bg-neutral-100 hover:bg-neutral-200"
           >
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
           </button>
@@ -124,7 +127,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           type="button"
           onClick={() => setMonth(monthSg())}
           title="Jump to this month"
-          className="interactive rounded-md bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-ink"
+          className="interactive touch-hit rounded-md bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-ink"
         >
           Today
         </button>
@@ -138,7 +141,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
             <dt className="">Busiest</dt>
             <dd className="font-semibold text-ink text-tabular">
               {summary.busiestDate
-                ? `${fmtIsoDayLabel(summary.busiestDate, { day: 'numeric', month: 'short' })} · ${summary.busiestTotal}`
+                ? `${fmtCalendarDay(summary.busiestDate, 'short')} · ${summary.busiestTotal}`
                 : '—'}
             </dd>
           </div>
@@ -165,7 +168,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
               type="button"
               onClick={() => refetch()}
               disabled={isFetching}
-              className="font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-60"
+              className={cn('touch-hit font-semibold underline underline-offset-2 enabled:hover:opacity-80', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               {isFetching ? 'Retrying…' : 'Retry'}
             </button>

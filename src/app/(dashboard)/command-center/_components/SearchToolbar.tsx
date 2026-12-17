@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import type { ComponentProps, ReactNode } from 'react';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import Spinner from '@/components/ui/spinner';
@@ -59,7 +61,7 @@ export default function SearchToolbar({
   const exportScope = boardExport({ date, picFilter, search, dayTotal });
   return (
     <div className="cc-toolbar flat-toolbar space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-toolbar className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-[200px] max-w-[26.25rem] flex-[1_1_17.5rem] items-center gap-2">
           <SearchInput
             inputSize="md"
@@ -93,7 +95,7 @@ export default function SearchToolbar({
                 type="button"
                 onClick={() => refetch()}
                 disabled={isFetching}
-                className="font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-60"
+                className={cn('font-semibold underline underline-offset-2 enabled:hover:opacity-80', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
               >
                 {isFetching ? 'Retrying…' : 'Retry'}
               </button>

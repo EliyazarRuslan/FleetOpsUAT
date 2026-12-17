@@ -172,7 +172,7 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
       <button
         type="button"
         onClick={() => onDismiss(item.id)}
-        className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
+        className="touch-hit shrink-0 opacity-60 hover:opacity-100 transition-opacity"
         aria-label="Dismiss"
       >
         <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

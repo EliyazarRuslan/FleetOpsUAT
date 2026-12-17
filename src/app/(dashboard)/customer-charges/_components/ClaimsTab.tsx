@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -7,8 +8,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import ClaimReviewModal from './ClaimReviewModal';
@@ -159,8 +159,9 @@ export default function ClaimsTab() {
       </div>
 
       {/* Filter bar */}
-      <div className="flex flex-wrap items-end gap-2">
+      <div data-toolbar className="flex flex-wrap items-end gap-2">
         <Select
+          facet
           value={status}
           onChange={(e) => setStatus(e.target.value as ClaimStatus | '')}
           options={STATUS_OPTIONS.map((s) => ({ label: s.label, value: s.value }))}
@@ -168,6 +169,7 @@ export default function ClaimsTab() {
           aria-label="Filter by status"
         />
         <Select
+          facet
           value={category}
           onChange={(e) => setCategory(e.target.value as ClaimCategory | '')}
           options={[
@@ -205,29 +207,19 @@ export default function ClaimsTab() {
         )}
       </div>
 
-      {isError && (
-        <ErrorInlineAlert
-          message={error instanceof Error ? error.message : 'Failed to load field claims'}
-          action={
-            <Button variant="ghost" size="compact" onClick={() => void refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      )}
-
-      {isPending ? (
-        <SkeletonTable rows={8} cols={7} />
-      ) : claims.length === 0 ? (
-        <EmptyState
-          title="No field claims"
-          description={
-            hasFilters
-              ? 'No claims match the current filters.'
-              : 'Field claims submitted by claimants will appear here for review.'
-          }
-        />
-      ) : (
+      <QueryState
+        what="field claims"
+        query={{ isPending, isError, error, refetch }}
+        hasData={claims.length > 0}
+        skeleton={<SkeletonTable rows={8} cols={7} />}
+        isEmpty={claims.length === 0}
+        empty={{
+          title: 'No field claims',
+          description: hasFilters
+            ? 'No claims match the current filters.'
+            : 'Field claims submitted by claimants will appear here for review.',
+        }}
+      >
         <>
           {/* Desktop table */}
           <div className="crm-list-table hidden overflow-hidden rounded-2xl border border-neutral-200/80 bg-surface-raised shadow-sm shadow-neutral-900/[0.03] md:block">
@@ -266,7 +258,7 @@ export default function ClaimsTab() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-neutral-700">{c.claimantName || '—'}</div>
-                        <div className="text-xs text-neutral-400">{c.claimantEmail || ''}</div>
+                        <div className="text-xs text-neutral-500">{c.claimantEmail || ''}</div>
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={c.status} />
@@ -291,7 +283,7 @@ export default function ClaimsTab() {
                 key={c.id}
                 type="button"
                 onClick={() => setActiveClaimId(c.id)}
-                className="block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                className={`dashboard-touch block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 ${FOCUS_RING_INSET}`}
                 aria-label={`Review claim ${c.claimRef}`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -309,7 +301,7 @@ export default function ClaimsTab() {
                     {formatCurrency(Number(c.amount))}
                   </span>
                 </div>
-                <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-3 text-xs text-neutral-400">
+                <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-3 text-xs text-neutral-500">
                   <PhotoCount count={c.photos?.length ?? 0} />
                   <span className="tabular-nums">{ageLabel(c.createdAt)} · {formatDate(c.createdAt)}</span>
                 </div>
@@ -317,10 +309,10 @@ export default function ClaimsTab() {
             ))}
           </div>
         </>
-      )}
+      </QueryState>
 
       {isFetching && !isPending && (
-        <p className="text-right text-xs text-neutral-400" aria-live="polite">
+        <p className="text-right text-xs text-neutral-500" aria-live="polite">
           Refreshing…
         </p>
       )}

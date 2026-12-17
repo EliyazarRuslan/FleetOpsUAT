@@ -15,16 +15,16 @@ describe('CostComparisonList', () => {
     render(<CostComparisonList comparison={comparison} subconName="Top Limo" />);
 
     const line = screen.getByText('Transfer — standard').nextElementSibling!;
-    expect(line.textContent).toBe('S$60.00(S$50.00)');
+    expect(line.textContent).toBe('SGD 60.00(SGD 50.00)');
     const bracket = line.querySelector('[class*="status-caution-fg"]')!;
-    expect(bracket.textContent).toBe('(S$50.00)');
+    expect(bracket.textContent).toBe('(SGD 50.00)');
 
-    expect(screen.getByText('Total').nextElementSibling!.textContent).toBe('S$60.00');
+    expect(screen.getByText('Total').nextElementSibling!.textContent).toBe('SGD 60.00');
     const subconTotal = screen.getByText('Subcon total');
-    expect(subconTotal.nextElementSibling!.textContent).toBe('S$50.00');
+    expect(subconTotal.nextElementSibling!.textContent).toBe('SGD 50.00');
     expect(subconTotal.parentElement!.className).toContain('text-[var(--status-caution-fg)]');
     const margin = screen.getByText('Margin');
-    expect(margin.nextElementSibling!.textContent).toBe('S$10.00');
+    expect(margin.nextElementSibling!.textContent).toBe('SGD 10.00');
     expect(margin.parentElement!.className).toContain('text-[var(--status-success-fg)]');
     // S$10 margin over the S$60 Total.
     expect(screen.getByText('Margin percentage').nextElementSibling!.textContent).toBe('16.7%');
@@ -34,6 +34,6 @@ describe('CostComparisonList', () => {
   it('marks a line the subcon does not charge with a dash', () => {
     const comparison = compareCosts([{ chargeType: 'OTHER', description: 'Parking', cents: 500 }], []);
     render(<CostComparisonList comparison={comparison} subconName="Top Limo" />);
-    expect(screen.getByText('Parking').nextElementSibling!.textContent).toBe('S$5.00(—)');
+    expect(screen.getByText('Parking').nextElementSibling!.textContent).toBe('SGD 5.00(—)');
   });
 });

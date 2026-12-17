@@ -10,7 +10,7 @@ const fmt = (c: DiffChange, v: number | string) => (c.field === 'unitPrice' && t
 
 /** What changed since the previous revision — approvers review the delta, not the whole quote. */
 export default function RevisionDiff({ diff }: { diff: NonNullable<ApproverContext['diff']> }) {
-  const delta = diff.subtotalDelta;
+  const delta = Math.abs(diff.subtotalDelta) < 0.005 ? 0 : diff.subtotalDelta;
   return (
     <section aria-labelledby="diff-heading" className="card space-y-3 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

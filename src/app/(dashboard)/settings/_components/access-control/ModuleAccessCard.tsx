@@ -45,15 +45,15 @@ export default function ModuleAccessCard({
           onClick={onToggleExpanded}
           aria-expanded={expanded}
           aria-controls={bodyId}
-          className="interactive flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--color-muted-bg)]"
+          className="interactive touch-hit flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--color-muted-bg)]"
         >
           <svg
-            className={`size-3.5 shrink-0 text-neutral-400 transition-transform ${expanded ? 'rotate-90' : ''}`}
+            className={`size-3.5 shrink-0 text-neutral-500 transition-transform ${expanded ? 'rotate-90' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
-          <span className={`min-w-0 break-words text-sm font-semibold ${canView ? 'text-ink' : 'text-neutral-400'}`}>
+          <span className={`min-w-0 break-words text-sm font-semibold ${canView ? 'text-ink' : 'text-neutral-500'}`}>
             {mod.label}
           </span>
         </button>
@@ -127,7 +127,7 @@ function CountChip({ value, total, noun }: { value: number; total: number; noun:
       className={`rounded-sm px-2 py-0.5 text-3xs font-semibold tabular-nums ring-1 ${
         lit
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
-          : 'bg-surface-raised text-neutral-400 ring-[var(--color-warm-border)]'
+          : 'bg-surface-raised text-neutral-500 ring-[var(--color-warm-border)]'
       }`}
     >
       {value}/{total} {noun}
@@ -149,7 +149,7 @@ function StateToggle({ label, on, offLabel, onClick }: StateToggleProps) {
       onClick={onClick}
       role="switch"
       aria-checked={on}
-      className={`interactive flex h-9 items-center gap-1.5 rounded-md px-2 text-2xs font-semibold ring-1 sm:h-7 ${
+      className={`interactive touch-hit flex h-9 items-center gap-1.5 rounded-md px-2 text-2xs font-semibold ring-1 sm:h-7 ${
         on
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
           : 'bg-surface-raised text-neutral-500 ring-[var(--color-warm-border)]'
@@ -194,7 +194,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <p className="label-th">{title}</p>
-        <p className="min-w-0 flex-1 text-2xs text-neutral-400">
+        <p className="min-w-0 flex-1 text-2xs text-neutral-500">
           {gridHint({ noun, hint, empty, partial, total, shown: items.length })}
         </p>
         {total > 0 && (
@@ -213,7 +213,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               onClick={item.onClick}
               role="switch"
               aria-checked={item.granted}
-              className={`interactive flex min-h-10 items-center gap-2 rounded-md bg-surface-raised px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
+              className={`interactive dashboard-touch flex min-h-10 items-center gap-2 rounded-md bg-surface-raised px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
                 item.granted
                   ? 'text-ink ring-[var(--status-success-fg)]/40'
                   : 'text-neutral-500 ring-[var(--color-warm-border)] hover:ring-neutral-300'
@@ -231,7 +231,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               </span>
               <span className="min-w-0 flex-1 break-words">{item.label}</span>
               {item.sensitive && (
-                <span className="shrink-0 rounded bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--status-warning-fg)]">
+                <span className="shrink-0 rounded bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-xs font-bold text-[var(--status-warning-fg)]">
                   Sensitive
                 </span>
               )}
@@ -266,7 +266,7 @@ function BulkButton({ label, onClick, tone }: { label: string; onClick: () => vo
     <button
       type="button"
       onClick={onClick}
-      className={`interactive h-8 rounded-md bg-surface-raised px-2 text-3xs font-semibold ring-1 sm:h-6 ${
+      className={`interactive touch-hit h-8 rounded-md bg-surface-raised px-2 text-3xs font-semibold ring-1 sm:h-6 ${
         tone === 'grant'
           ? 'text-[var(--status-success-fg)] ring-[var(--status-success-fg)]/30 hover:bg-[var(--status-success-bg)]'
           : 'text-[var(--status-danger-fg)] ring-[var(--status-danger-fg)]/30 hover:bg-[var(--status-danger-bg)]'

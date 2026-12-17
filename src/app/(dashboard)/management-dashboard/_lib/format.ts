@@ -3,17 +3,12 @@
 import { fmtInt } from '@/lib/format/number';
 import { formatCurrency } from '@/lib/utils';
 
-/** "$1,234.00" — the money convention (SGD dollars, never cents). */
+/** "SGD 1,234.00" — the money convention (SGD dollars, never cents). */
 export function money(value: number | null | undefined): string {
   return formatCurrency(value ?? 0);
 }
 
-/** "$1.2k" — chart value labels, where a full amount would collide. */
-export function moneyCompact(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1000) return `$${(value / 1000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
-  return `$${Math.round(value)}`;
-}
+export { fmtMoneyAxis as moneyCompact } from '@/lib/format/number';
 
 /** "92.4%" — percentages arrive 0–100 from the folds. */
 export function pct(value: number | null | undefined, digits = 1): string {

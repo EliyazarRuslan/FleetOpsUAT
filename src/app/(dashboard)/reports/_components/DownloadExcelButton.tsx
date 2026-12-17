@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import Spinner from '@/components/ui/spinner';
 import { NO_EXPORT_RIGHT } from '../_lib/reportCatalog';
 
@@ -18,7 +19,7 @@ export default function DownloadExcelButton({ canExport, downloading, rangeInval
       onClick={onClick}
       disabled={!canExport || downloading || rangeInvalid}
       title={canExport ? 'Download this report as Excel' : NO_EXPORT_RIGHT}
-      className="interactive inline-flex h-9 items-center justify-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--color-warm-border)] disabled:hover:bg-surface-raised"
+      className={`interactive touch-hit inline-flex h-9 items-center justify-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] ${DISABLED_CONTROL}`}
     >
       {downloading ? (
         <Spinner size="sm" />

@@ -1,0 +1,51 @@
+@media screen {
+  :root[data-mode='dark'] {
+    color-scheme: dark;
+    /* Light percentages live beside the mixes. Dark surfaces need less
+       calendar tint and retain the full status ink on billing hover. */
+    --calendar-hover-accent: 9%;
+    --billing-hover-tone: 100%;
+    --danger-press-base: 88%;
+  }
+
+  /* Preserve fractional channels for nested mixes such as selected calendar
+     day hover. The generated hex pins are rounded for the contrast matrix. */
+  :root[data-mode='dark']:not([data-theme]) {
+    --color-primary-50: color-mix(in srgb, var(--ds-accent) 14%, var(--ds-surface));
+    --color-primary-100: color-mix(in srgb, var(--ds-accent) 24%, var(--ds-surface));
+    --color-primary-accessible-hover: color-mix(in srgb, var(--ds-accent-on-dark) 80%, var(--color-white));
+    --color-command-active-fg: var(--color-primary-accessible-hover);
+  }
+}
+
+/* Fixed-white signature and diagram panels use the generated light pins. */
+.light-surface {
+  color-scheme: light;
+  color: var(--color-ink);
+}
+
+html[data-theme-swapping] *,
+html[data-theme-swapping] *::before,
+html[data-theme-swapping] *::after {
+  transition: none !important;
+}
+
+html:has([data-theme-panel]) { view-transition-name: none; }
+html:has([data-theme-panel]) main { view-transition-name: theme-body; }
+::view-transition-group(theme-body) { animation-duration: 160ms; }
+html:has([data-theme-panel])::view-transition { pointer-events: none; }
+
+/* Native table cells use height as a floor even when min-height is ignored.
+   Keep charcoal intrinsic and respect compact and Command Center densities. */
+html[data-theme] .dashboard-theme table.text-sm:not(.cc-table) > tbody > tr > .kit-table-cell {
+  min-height: var(--ds-row-height);
+  height: var(--ds-row-height);
+}
+
+/* The default look has quieter dividers than the search outline and
+   quieter captions than the header controls. Other looks use their own
+   chrome border and secondary header ink for both roles. */
+:root:not([data-theme]), :root[data-theme="charcoal"] {
+  --chrome-divider: var(--ds-chrome-hover);
+  --header-caption: var(--color-neutral-500);
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -208,7 +209,7 @@ export default function InspectionsPage() {
     {
       key: 'mileage_reading',
       header: 'Mileage',
-      cell: (row) => <span className="text-sm font-medium">{row.mileage_reading != null ? row.mileage_reading.toLocaleString() : '-'}</span>,
+      cell: (row) => <span className="text-sm font-medium">{row.mileage_reading != null ? fmtNumber(row.mileage_reading) : '-'}</span>,
     },
     {
       key: 'damage_count',
@@ -249,6 +250,7 @@ export default function InspectionsPage() {
         />
         <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
           <Select
+            facet
             options={typeOptions}
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
@@ -256,6 +258,7 @@ export default function InspectionsPage() {
             className="shrink-0 w-44 text-sm font-medium"
           />
           <Select
+            facet
             options={statusOptions}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -295,6 +298,7 @@ export default function InspectionsPage() {
           <ResponsiveTable<Inspection>
             columns={columns}
             data={rows}
+            resetKey={JSON.stringify([page, appliedSearch, appliedType, appliedStatus])}
             rowKey={(row) => String(row.id)}
             loading={isLoading}
             emptyTitle="No inspections found."
@@ -317,7 +321,7 @@ export default function InspectionsPage() {
                   <span className="text-xs font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
                 </div>
                 {row.inspector_name && (
-                  <p className="text-xs font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
+                  <p className="text-xs font-bold text-neutral-500 mt-1">Inspector: {row.inspector_name}</p>
                 )}
               </div>
             )}

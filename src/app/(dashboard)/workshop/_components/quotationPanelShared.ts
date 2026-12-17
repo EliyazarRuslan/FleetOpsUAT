@@ -1,3 +1,5 @@
+import { fmtMoney } from '@/lib/format/number';
+
 /* ----------------------------------------------------------------------------
  * QuotationPanel — shared types, formatters and fetch helpers used by the
  * panel, the new-quotation form and the quotation card.
@@ -45,8 +47,7 @@ export type NewQuotationPayload = {
 
 export const GST_RATE = 0.09;
 
-export const fmtMoney = (n: number) =>
-  `$${n.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export { fmtMoney };
 export { fmtDate } from '@/lib/format/date';
 
 /** Throw a typed error carrying the HTTP status so callers can detect 403. */
@@ -99,6 +100,6 @@ export function isBlankItem(it: DraftItem): boolean {
 /** Why Submit is disabled, or '' when every line is complete. */
 export function quotationLinesHint(items: readonly DraftItem[]): string {
   if (items.some((it) => !it.description.trim())) return 'Each line needs a description.';
-  if (items.some((it) => lineTotalCents(it) <= 0)) return 'Each line needs a quantity and a price above $0.';
+  if (items.some((it) => lineTotalCents(it) <= 0)) return `Each line needs a quantity and a price above ${fmtMoney(0)}.`;
   return '';
 }

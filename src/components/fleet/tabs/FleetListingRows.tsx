@@ -73,7 +73,7 @@ export function ServicingCell({ v }: { v: FleetVehicle }) {
   const raw = s(v.servicingOverdue).trim();
   const badge = servicingBadge(raw);
   if (badge) return <StatusBadge tone={badge.tone} size="sm">{badge.text}</StatusBadge>;
-  return raw ? <StatusBadge tone="neutral" size="sm">{servicingLabel(raw)}</StatusBadge> : <span className="text-neutral-400">—</span>;
+  return raw ? <StatusBadge tone="neutral" size="sm">{servicingLabel(raw)}</StatusBadge> : <span className="text-decor">—</span>;
 }
 
 export function DispatchFor({ v, mode }: { v: FleetVehicle; mode: 'fleet' | 'idle' }) {

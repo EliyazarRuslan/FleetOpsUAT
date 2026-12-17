@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -56,7 +57,7 @@ function resolveRegisterView(rawTab: string | null): RegisterView {
 }
 
 function headerDescription(statsLoading: boolean, total: number | undefined, tabLabel: string): string {
-  return statsLoading ? 'Loading cases…' : `${(total ?? 0).toLocaleString('en-SG')} cases · ${tabLabel.toLowerCase()}`;
+  return statsLoading ? 'Loading cases…' : `${fmtNumber(total ?? 0)} cases · ${tabLabel.toLowerCase()}`;
 }
 
 /** Inline table edits are staged and flushed via SaveBar. */

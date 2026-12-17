@@ -1,5 +1,7 @@
 'use client';
 
+import { monthSg } from '@/lib/sgTime';
+import { fmtMonth } from '@/lib/format/date';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -10,21 +12,17 @@ import { readCheckedJson, type ApiEnvelope } from '../_lib/limoFetch';
 import { WEEKLY_TARGET_HOURS, type MonthToDate } from '@/lib/limousineMonthToDate';
 import { CarUsageTable, DriverUtilisationTable, JobMixTable } from './MonthToDateTables';
 
-const SG_YEAR_MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit' });
-const MONTH_YEAR = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const TARGET_HOURS = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 1 });
-const sgMonth = () => SG_YEAR_MONTH.format(new Date()).slice(0, 7);
 const dateText = formatJobDate;
-const monthText = (ym: string) => MONTH_YEAR.format(new Date(`${ym}-01T00:00:00Z`));
 
 /** The report's basis: the dates covered, working days and the hours target. */
 function MonthToDateBasis({ d, current }: { d: MonthToDate; current: boolean }) {
   return (
     <p className="text-sm text-neutral-600" data-testid="lj-mtd-basis">
       {d.to ? <>
-        {current ? 'Month-to-date' : monthText(d.month)}: {dateText(d.from)} – {dateText(d.to)} · {d.workingDays} working day{d.workingDays === 1 ? '' : 's'} (Mon–Fri, less public holidays)
+        {current ? 'Month-to-date' : fmtMonth(d.month)}: {dateText(d.from)} – {dateText(d.to)} · {d.workingDays} working day{d.workingDays === 1 ? '' : 's'} (Mon–Fri, less public holidays)
         · Target {TARGET_HOURS.format(d.targetHours)} hrs ({WEEKLY_TARGET_HOURS} hrs a week)
-      </> : `${monthText(d.month)} has not started yet.`}
+      </> : `${fmtMonth(d.month)} has not started yet.`}
     </p>
   );
 }
@@ -39,7 +37,7 @@ async function fetchMonthToDate(month: string): Promise<MonthToDate> {
 /** Limousine → Analytics → Month-To-Date: job mix, GBCR driver utilisation
  *  (44-hour week, to the current day) and in-house car usage. */
 export default function MonthToDateReport() {
-  const thisMonth = sgMonth();
+  const thisMonth = monthSg();
   const [month, setMonth] = useState(thisMonth);
   const query = useQuery<MonthToDate>({
     queryKey: ['limousine-analytics', 'month-to-date', month],

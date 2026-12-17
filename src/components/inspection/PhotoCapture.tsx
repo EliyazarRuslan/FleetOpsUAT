@@ -36,7 +36,7 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
       aria-modal="true"
       aria-label="Photo lightbox"
     >
-      <button type="button" onClick={onClose} aria-label="Close lightbox" className="absolute top-4 right-4 size-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white z-10">
+      <button type="button" onClick={onClose} aria-label="Close lightbox" className="touch-hit absolute top-4 right-4 size-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white z-10">
         <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
       </button>
       <div
@@ -138,7 +138,7 @@ export default function PhotoCapture({
 
   const placeholderBody = (
     <>
-      <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg className="size-8 text-decor" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
       </svg>
@@ -161,7 +161,7 @@ export default function PhotoCapture({
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
                   // flat-allow: round control floating over the photo
-                  className="absolute bottom-1 left-1 size-7 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+                  className="touch-hit absolute bottom-1 left-1 size-7 after:translate-x-1 after:-translate-y-1 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
                   aria-label="Enlarge photo"
                   title="Enlarge photo"
                 >
@@ -174,7 +174,7 @@ export default function PhotoCapture({
                     {/* Replace overlay */}
                     <button
                       type="button"
-                      className="absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition"
+                      className="dashboard-touch absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition"
                       onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
                       aria-label={`Replace ${label} photo`}
                     >
@@ -185,7 +185,7 @@ export default function PhotoCapture({
                       type="button"
                       onClick={handleDeleteClick}
                       // flat-allow: round control floating over the photo
-                      className="absolute top-1 right-1 size-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+                      className="touch-hit absolute top-1 right-1 size-7 after:-translate-x-1 after:translate-y-1 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
                       aria-label="Delete photo"
                       title="Delete photo"
                     >
@@ -201,7 +201,7 @@ export default function PhotoCapture({
               <button
                 type="button"
                 onClick={() => setLightboxOpen(true)}
-                className="absolute inset-0"
+                className="dashboard-touch absolute inset-0"
                 aria-label="Enlarge photo"
                 title="Enlarge photo"
               >
@@ -218,13 +218,13 @@ export default function PhotoCapture({
           <button
             type="button"
             onClick={handleTileActivate}
-            className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-400"
+            className="dashboard-touch absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-500"
             aria-label={`${label} photo — tap to capture`}
           >
             {placeholderBody}
           </button>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-400">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-500">
             {placeholderBody}
           </div>
         )}

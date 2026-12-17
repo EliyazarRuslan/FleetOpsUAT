@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import type { Dispatch, SetStateAction } from 'react';
 import Select from '@/components/ui/Select';
 import Combobox from '@/components/ui/form/Combobox';
@@ -94,7 +95,7 @@ function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePair
                     onClick={() => setScopePairs((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))}
                     title="Remove this workshop entry"
                     aria-label={`Remove workshop entry ${i + 1}`}
-                    className="interactive mt-1.5 shrink-0 rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+                    className="interactive touch-hit mt-1.5 shrink-0 rounded p-1 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
                   >
                     <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -108,7 +109,7 @@ function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePair
               onClick={() => setScopePairs((prev) => (prev.length >= 10 ? prev : [...prev, { workshop: '', scope: '' }]))}
               disabled={scopePairs.length >= 10}
               // flat-allow: dashed add-row button
-              className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink disabled:opacity-40"
+              className={`interactive touch-hit inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
             >
               <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

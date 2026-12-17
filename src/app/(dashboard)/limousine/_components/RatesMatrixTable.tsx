@@ -23,7 +23,7 @@ function RatesMatrixRow({ row, editor, changed }: { row: MatrixRow; editor: Rate
         <td key={f.key} className={`${TD} text-center`}>
           {editor.editing
             ? <RateInput id={`lj-rate-${key}-${f.key}`} label={`${row.name} — ${f.label}`} field={f} value={values[f.key]} onChange={(v) => editor.setCell(row, f.key, v)} />
-            : <span className={values[f.key] ? 'font-medium text-ink' : 'text-neutral-400'}>{cellText(f, values[f.key])}</span>}
+            : <span className={values[f.key] ? 'font-medium text-ink' : 'text-decor'}>{cellText(f, values[f.key])}</span>}
         </td>
       ))}
       <td className={`${TD} text-center`}>

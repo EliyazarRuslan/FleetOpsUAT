@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
@@ -37,8 +38,8 @@ export function FleetHealthBand({
       <StatStrip
         hideWhenAllZero={false}
         items={[
-          { label: 'Total fleet', value: totalVehicles, sub: `${assigned.toLocaleString('en-SG')} assigned`, onClick: () => router.push('/fleet?tab=cce-fleet-listing') },
-          { label: 'Utilization', value: `${utilPct}%`, sub: `${idle.toLocaleString('en-SG')} idle`, tone: utilPct >= 90 ? 'success' : 'warning', onClick: () => router.push('/fleet?tab=idle-vehicle') },
+          { label: 'Total fleet', value: totalVehicles, sub: `${fmtNumber(assigned)} assigned`, onClick: () => router.push('/fleet?tab=cce-fleet-listing') },
+          { label: 'Utilization', value: `${utilPct}%`, sub: `${fmtNumber(idle)} idle`, tone: utilPct >= 90 ? 'success' : 'warning', onClick: () => router.push('/fleet?tab=idle-vehicle') },
           { label: 'Action items', value: actionTotal, sub: 'Overdue across fleet', tone: 'danger' },
         ]}
       />
@@ -150,11 +151,11 @@ export function AccidentSummarySection({ accidents }: { accidents: Kpis['acciden
   return (
     <p className="flat-section flex flex-wrap items-center gap-x-2 text-sm text-neutral-700">
       <span>
-        <span className="font-semibold tabular-nums text-ink">{n.toLocaleString('en-SG')}</span> active {n === 1 ? 'accident' : 'accidents'}
+        <span className="font-semibold tabular-nums text-ink">{fmtNumber(n)}</span> active {n === 1 ? 'accident' : 'accidents'}
         {accidents.longStay > 0 && <span className="text-neutral-500"> · {accidents.longStay} over 30 days in workshop</span>}
         {n > 0 && <span className="text-neutral-500"> · avg {accidents.avgDaysInWs} days in workshop</span>}
       </span>
-      <Link href="/accidents" className="font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+      <Link href="/accidents" className="font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         View →
       </Link>
     </p>

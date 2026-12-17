@@ -89,7 +89,7 @@ describe('approver review drawer', () => {
     expect(screen.getByText('86%')).toBeInTheDocument();
     expect(screen.getByText('2.5 h')).toBeInTheDocument();
     const meter = screen.getByRole('meter');
-    expect(meter).toHaveAccessibleName('$1,240 of $1,000 → Manager approval');
+    expect(meter).toHaveAccessibleName('SGD 1,240 of SGD 1,000 → Manager approval');
     expect(screen.getByAltText('Vehicle condition, 1 of 1')).toHaveAttribute('loading', 'lazy');
   });
 
@@ -99,9 +99,9 @@ describe('approver review drawer', () => {
     const diff = (await screen.findByRole('heading', { name: 'Changes r1 → r2' })).closest('section') as HTMLElement;
     expect(within(diff).getByText('Added:', { exact: false }).parentElement).toHaveTextContent('Respray');
     expect(within(diff).getByText('Polish').closest('span')).toHaveClass('line-through');
-    expect(within(diff).getByText(/\$720\.00/)).toBeInTheDocument();
+    expect(within(diff).getByText(/SGD 720\.00/)).toBeInTheDocument();
     expect(within(diff).getByLabelText('down')).toBeInTheDocument();
-    expect(within(diff).getByText('Subtotal −$80.00')).toBeInTheDocument();
+    expect(within(diff).getByText('Subtotal −SGD 80.00')).toBeInTheDocument();
   });
 
   it('toggles markup per line, applies shortcuts, shows totals + margin and saves the payload', async () => {
@@ -112,8 +112,8 @@ describe('approver review drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: '×1.5 all parts' }));
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Markup for Respray' })).getByRole('radio', { name: '×1.3' }));
     expect(within(screen.getByRole('radiogroup', { name: 'Markup for Headlamp' })).getByRole('radio', { name: '×1.5' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText('$1,740.00')).toBeInTheDocument(); // 960 + 780
-    expect(screen.getByText('$500.00 · 40.3%')).toBeInTheDocument();
+    expect(screen.getByText('SGD 1,740.00')).toBeInTheDocument(); // 960 + 780
+    expect(screen.getByText('SGD 500.00 · 40.3%')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save markup' }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Markup saved'));
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({

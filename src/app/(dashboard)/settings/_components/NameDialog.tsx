@@ -19,7 +19,7 @@ interface NameDialogProps {
   initial?: string;
   minLength?: number;
   maxLength?: number;
-  /** Names stored in uppercase (Salespersons). */
+  /** Salesperson names are stored in uppercase. */
   uppercase?: boolean;
   primaryLabel: string;
   saving: boolean;
@@ -76,7 +76,6 @@ export default function NameDialog({
           placeholder={placeholder}
           maxLength={maxLength}
           error={error ?? undefined}
-          className={uppercase ? '[&_input]:uppercase' : undefined}
         />
       </form>
     </Modal>

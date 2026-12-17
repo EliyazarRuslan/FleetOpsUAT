@@ -1,11 +1,12 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useId, useState } from 'react';
 import Button from '@/components/ui/Button';
 import type { AttachmentKind } from '@/lib/accidents/vocabulary';
 import { acceptFor, videoLinkError } from './attachmentModel';
 
-const PICKER = 'interactive inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-2';
+const PICKER = 'interactive inline-flex min-h-11 md:pointer-fine:min-h-8 cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus';
 
 /** "Upload file" picker for one checklist slot; uploads as soon as a file is chosen. */
 export function SlotUploadButton({ kind, label, busy, onUpload }: { kind: AttachmentKind; label: string; busy: boolean; onUpload: (file: File) => void }) {
@@ -15,7 +16,7 @@ export function SlotUploadButton({ kind, label, busy, onUpload }: { kind: Attach
     if (file) onUpload(file);
   };
   return (
-    <label className={`${PICKER} ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+    <label aria-disabled={busy} className={`${PICKER} ${DISABLED_CONTROL} ${busy ? 'pointer-events-none' : ''}`}>
       <input type="file" className="sr-only" accept={acceptFor(kind)} onChange={onChange} disabled={busy} aria-label={`Upload a file to ${label}`} />
       <span aria-hidden>{busy ? 'Uploading…' : 'Upload file'}</span>
     </label>

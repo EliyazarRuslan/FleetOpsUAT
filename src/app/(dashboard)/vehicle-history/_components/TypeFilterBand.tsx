@@ -35,7 +35,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
             type="button"
             onClick={onClear}
             // flat-allow: text button focus radius
-            className="interactive rounded-md text-xs font-medium text-neutral-500 hover:text-[var(--color-primary-accessible)]"
+            className="interactive touch-hit rounded-md text-xs font-medium text-neutral-500 hover:text-[var(--color-primary-accessible)]"
           >
             Show all types
           </button>
@@ -50,7 +50,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
         className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-x-visible"
       >
         {/* flat-allow: filter chip keeps its frame */}
-        <button type="button" onClick={onClear} aria-pressed={!filtering} className={cn('interactive min-h-11 shrink-0 rounded-md border px-3 text-sm font-semibold', !filtering ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]' : 'border-[var(--color-warm-border)] bg-surface-raised')}>All activity</button>
+        <button type="button" onClick={onClear} aria-pressed={!filtering} className={cn('interactive min-h-11 min-w-11 shrink-0 rounded-md border px-3 text-sm font-semibold', !filtering ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]' : 'border-[var(--color-warm-border)] bg-surface-raised')}>All activity</button>
         {visible.map((type) => {
           const count = counts?.[type] ?? 0;
           const known = counts !== undefined && !failedSet.has(type);
@@ -66,15 +66,16 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
               onClick={() => onToggle(type)}
               className={cn(
                 // flat-allow: filter chip keeps its frame
-                'interactive flex min-h-11 shrink-0 items-center gap-2 rounded-md border px-3 py-2',
+                'interactive flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-md border px-3 py-2',
                 active
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)]'
                   : 'border-[var(--color-warm-border)] bg-surface-raised hover:border-[var(--color-primary)]/50 hover:bg-[var(--color-muted-bg)]',
-                empty && 'cursor-not-allowed opacity-50 hover:border-[var(--color-warm-border)] hover:bg-surface-raised',
+                empty && 'disabled:cursor-not-allowed disabled:text-disabled-fg hover:border-[var(--color-warm-border)] hover:bg-surface-raised',
+                empty && active && 'border-dashed',
               )}
             >
               <span aria-hidden className={cn('size-2 shrink-0 rounded-full', empty ? 'bg-neutral-300' : TYPE_DOT[type])} />
-              <span className="text-sm font-medium text-neutral-600">
+              <span className={cn('text-sm font-medium', (!empty || active) && 'text-neutral-600')}>
                 {TYPE_LABEL[type]}
               </span>
               <span className="text-sm font-semibold tabular-nums text-ink">{known ? count : '—'}</span>
@@ -82,7 +83,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
           );
         })}
         {/* flat-allow: text button */}
-        <button type="button" aria-expanded={showMore} onClick={() => setShowMore(value => !value)} className="interactive min-h-11 shrink-0 rounded-md px-3 text-xs font-semibold text-neutral-600">{showMore ? 'Fewer filters' : 'More filters'}</button>
+        <button type="button" aria-expanded={showMore} onClick={() => setShowMore(value => !value)} className="interactive min-h-11 min-w-11 shrink-0 rounded-md px-3 text-xs font-semibold text-neutral-600">{showMore ? 'Fewer filters' : 'More filters'}</button>
       </div>
     </div>
   );

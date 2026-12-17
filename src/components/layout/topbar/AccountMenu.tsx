@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearThemeCache } from '@/lib/theme/dom';
 import { clearAssistantStorage } from '@/components/assistant/assistantTabs';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -30,6 +31,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
     }
     // The assistant history lives in localStorage; never leave it for the next user.
     clearAssistantStorage();
+    clearThemeCache();
     router.push('/login');
   }
 
@@ -42,7 +44,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
         aria-label="Account menu"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="interactive flex size-10 items-center justify-center rounded-full"
+        className="interactive flex size-11 items-center justify-center rounded-full sm:size-10"
       >
         {/* The one slate initials avatar (UAT); its token never flips in dark mode. */}
         <Avatar name={user.full_name} size="md" />
@@ -69,7 +71,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
               rel="noopener noreferrer"
               role="menuitem"
               onClick={close}
-              className="flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-ink hover:bg-muted-bg"
+              className="dashboard-touch flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-ink hover:bg-muted-bg"
             >
               User Guide
             </a>
@@ -77,7 +79,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
               type="button"
               role="menuitem"
               onClick={handleLogout}
-              className="flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+              className="dashboard-touch flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
             >
               Sign Out
             </button>

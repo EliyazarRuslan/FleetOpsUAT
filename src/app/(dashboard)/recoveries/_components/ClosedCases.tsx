@@ -20,7 +20,7 @@ function EvidenceThumbs({ photos }: { photos: NonNullable<BreakdownCase['mobileP
           href={p.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="block size-9 overflow-hidden rounded border border-neutral-200 hover:ring-2 hover:ring-primary"
+          className="dashboard-touch block size-9 overflow-hidden rounded border border-neutral-200 hover:ring-2 hover:ring-primary"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- evidence thumbnail served from /public/uploads */}
           <img src={thumbUrl(p.url, 320)} alt="Mobile evidence" className="size-full object-cover" loading="lazy" /> {/* react-doctor-disable-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
@@ -73,7 +73,7 @@ export default function ClosedCases({ cases, meta, forceOpen }: ClosedCasesProps
           type="button"
           aria-expanded={open}
           onClick={() => setExpanded(!open)}
-          className="interactive rounded text-sm font-semibold text-neutral-500 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="interactive dashboard-touch rounded text-sm font-semibold text-neutral-500 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           {open ? 'Hide' : 'Show'} {heading.title}
           {heading.note && <span className="font-normal"> · {heading.note}</span>}

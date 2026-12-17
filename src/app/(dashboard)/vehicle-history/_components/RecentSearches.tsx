@@ -18,7 +18,7 @@ export default function RecentSearches({ onSelect }: { onSelect: (vehicleNumber:
               type="button"
               onClick={() => onSelect(plate)}
               // flat-allow: recent-plate chip keeps its frame
-              className="interactive inline-flex h-8 items-center whitespace-nowrap rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium tabular-nums text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
+              className="interactive touch-hit inline-flex h-8 items-center whitespace-nowrap rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium tabular-nums text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
             >
               {plate}
             </button>

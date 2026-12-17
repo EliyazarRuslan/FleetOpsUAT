@@ -168,7 +168,7 @@ function AuditLogShell({
       title="Audit Log"
       description="Every data change, grouped by the edit that produced it. Expand an entry to see each field's before and after."
       actions={
-        <span className="text-xs text-neutral-400">
+        <span className="text-xs text-neutral-500">
           {total === undefined ? '— entries' : fmtCount(total, 'entry', 'entries')}
         </span>
       }

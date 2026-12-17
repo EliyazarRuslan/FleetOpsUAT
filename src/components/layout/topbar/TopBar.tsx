@@ -1,11 +1,14 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useAssistant } from '@/components/assistant/useAssistant';
+import { FOCUS_RING } from '@/components/ui/controlStates';
+import { accidentSasEnabledInBrowserBundle } from '@/lib/accidents/flag';
 import type { Role } from '@/types/auth';
 import MobileNav from '../MobileNav';
-import { NAV_ITEMS } from '../nav-config';
+import { breadcrumbHref, breadcrumbsFor } from './breadcrumbs';
 import { AccountMenu } from './AccountMenu';
 import { IconButton } from './IconButton';
 import { LiveStatusPill } from './LiveStatusPill';
@@ -13,7 +16,38 @@ import { PageSearch } from './PageSearch';
 import { ThemePicker } from './ThemePicker';
 import type { TopBarUser } from './types';
 
-const SORTED_NAV = NAV_ITEMS.toSorted((a, b) => b.href.length - a.href.length);
+function Breadcrumbs() {
+  const crumbs = breadcrumbsFor(usePathname(), { incidentsEnabled: accidentSasEnabledInBrowserBundle() });
+  const current = crumbs[crumbs.length - 1];
+  const ancestors = crumbs.slice(0, -1);
+  const parent = ancestors.findLast(crumb => crumb.href);
+  const back = current.label === 'Details' ? parent : undefined;
+
+  return (
+    <div className="min-w-0 flex-1 [container-type:inline-size] sm:basis-52">
+      <nav aria-label="Breadcrumb" className="text-sm shell-muted">
+        {back?.href && (
+          <Link href={breadcrumbHref(back.href)} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-medium text-header-fg sm:hidden ${FOCUS_RING}`}>
+            Back{' '}<span className="sr-only">to {back.label}</span>
+          </Link>
+        )}
+        <ol className={`flex items-center gap-2 ${back?.href ? 'max-sm:hidden' : ''}`}>
+          {ancestors.map(({ label, href }, index) => (
+            <li key={href ?? index} className={`hidden min-w-0 items-center gap-2 ${href && href === parent?.href ? 'sm:flex' : '@[28rem]:flex'}`}>
+              {href ? (
+                <Link href={breadcrumbHref(href)} className={`truncate rounded-sm hover:text-header-fg hover:underline ${FOCUS_RING}`}>{label}</Link>
+              ) : (
+                <span className="truncate">{label}</span>
+              )}
+              <span aria-hidden="true">/</span>
+            </li>
+          ))}
+          <li aria-current="page" className="truncate font-medium text-header-fg">{current.label}</li>
+        </ol>
+      </nav>
+    </div>
+  );
+}
 
 interface TopBarProps {
   user: TopBarUser;
@@ -22,18 +56,13 @@ interface TopBarProps {
 }
 
 export default function TopBar({ user, sidebarCollapsed, onToggleSidebar }: TopBarProps) {
-  const pathname = usePathname();
   const { open: assistantOpen, toggle: toggleAssistant, triggerRef: assistantTriggerRef } = useAssistant();
   const [navOpen, setNavOpen] = useState(false);
   const roles = user.roles ?? [user.role as Role];
-  const title = useMemo(
-    () => SORTED_NAV.find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps',
-    [pathname],
-  );
 
   return (
     <>
-      <header className="dashboard-header relative flex h-16 shrink-0 items-center gap-3 border-b px-4 shadow-[inset_0_2px_0_var(--color-primary)] sm:px-6 csp-static-799a0552b1b9">
+      <header className="dashboard-header relative flex h-16 shrink-0 items-center gap-1 border-b px-2 sm:gap-3 sm:px-6 shadow-[inset_0_2px_0_var(--color-primary)] csp-static-799a0552b1b9">
         <button
           type="button"
           onClick={() => setNavOpen(true)}
@@ -48,7 +77,7 @@ export default function TopBar({ user, sidebarCollapsed, onToggleSidebar }: TopB
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="shell-control hidden size-9 items-center justify-center lg:inline-flex"
+            className="shell-control touch-hit hidden size-9 items-center justify-center lg:inline-flex"
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
@@ -57,15 +86,10 @@ export default function TopBar({ user, sidebarCollapsed, onToggleSidebar }: TopB
             </svg>
           </button>
         )}
-        <p className="hidden min-w-0 shrink-0 items-center gap-2 text-sm text-neutral-500 md:flex">
-          <span>FleetOps</span>
-          <span aria-hidden="true">/</span>
-          <span className="truncate font-medium text-ink">{title}</span>
-        </p>
-
+        <Breadcrumbs />
         <PageSearch userRoles={roles} />
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <LiveStatusPill />
           <IconButton
             ref={assistantTriggerRef}

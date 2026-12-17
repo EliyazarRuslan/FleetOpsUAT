@@ -60,7 +60,7 @@ function AmountBreakdown({ cell }: { cell: AutoCell }) {
   return (
     <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-warm-border)] text-center">
       <Stat label="Auto" value={fmtMoney(cell.gross)} />
-      <Stat label="Deductions" value={cell.deduction > 0 ? `−${fmtMoney(cell.deduction)}` : '—'} tone={cell.deduction > 0 ? 'danger' : 'muted'} />
+      <Stat label="Deductions" value={cell.deduction > 0 ? fmtMoney(-cell.deduction) : '—'} tone={cell.deduction > 0 ? 'danger' : 'muted'} />
       <Stat label="Net" value={fmtMoney(cell.net)} tone="strong" />
     </dl>
   );
@@ -70,7 +70,7 @@ const STAT_TONE = {
   default: 'text-ink',
   strong: 'text-ink font-extrabold',
   danger: 'text-[var(--status-danger-fg)]',
-  muted: 'text-neutral-400',
+  muted: 'text-decor',
 } as const;
 
 function Stat({ label, value, tone = 'default' }: { label: string; value: string; tone?: keyof typeof STAT_TONE }) {
@@ -89,7 +89,7 @@ function EvidenceItem({ row, onOpen }: { row: EvidenceRow; onOpen: () => void })
       <button
         type="button"
         onClick={onOpen}
-        className="interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-primary)]/5"
+        className="interactive dashboard-touch flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-primary)]/5"
       >
         <span className="w-14 shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtDayShort(row.date)}</span>
         <span className="w-8 shrink-0 text-xs font-medium text-neutral-500">{DOW_LABELS[weekday]}</span>

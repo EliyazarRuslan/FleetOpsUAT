@@ -76,7 +76,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                 <button
                   type="button"
                   onClick={() => onGo(h)}
-                  className={`interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-muted-bg)] sm:px-4 ${isCurrent ? 'opacity-60' : ''}`}
+                  className={`interactive dashboard-touch flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-muted-bg)] sm:px-4 ${isCurrent ? 'bg-muted-bg' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
                   <span className="w-24 shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-ink">{fmtDate(h.jobDate)}</span>
@@ -96,7 +96,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
         </ul>
       )}
       {otherDays.length > 0 && (
-        <p className="border-t border-[var(--color-warm-border)] px-3 py-1.5 text-xs text-neutral-400 sm:px-4">
+        <p className="border-t border-[var(--color-warm-border)] px-3 py-1.5 text-xs text-neutral-500 sm:px-4">
           Click a row to jump to that day’s board.
         </p>
       )}

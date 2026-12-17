@@ -3,7 +3,7 @@ import { DAILY_WD_AMOUNT, SATURDAY_AMOUNT } from '@/lib/earningsLedger/rules';
 import { DETAIL_RATE, KPI_AMOUNT, KPI_JOB_TARGET } from '@/server/timesheet/autoIncentives';
 import type { StatStripItem } from '@/components/ui/stat/StatStrip';
 import { fmtDate } from '@/lib/format/date';
-import { fmtCount } from '@/lib/format/number';
+import { fmtCount, fmtMoney, fmtMoneyShort } from '@/lib/format/number';
 import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, IncentiveRow, LedgerLine, LedgerTargetKind, TimesheetDay } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -12,7 +12,7 @@ import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, In
  * ------------------------------------------------------------------ */
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
-export const fmtMoney = (n: number): string => n.toFixed(2);
+export { fmtMoney };
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -175,7 +175,7 @@ function submittedRows(days: readonly TimesheetDay[], category: IncentiveCategor
 function detailRows(days: readonly TimesheetDay[]): EvidenceRow[] {
   return days.flatMap((d) => {
     const n = Math.max(d.detailCount - d.recoveryFormDetails, 0);
-    return n === 0 ? [] : [{ date: d.date, label: `${plural(n, 'detail')} × $${DETAIL_RATE}`, amount: n * DETAIL_RATE }];
+    return n === 0 ? [] : [{ date: d.date, label: `${plural(n, 'detail')} × ${fmtMoneyShort(DETAIL_RATE)}`, amount: n * DETAIL_RATE }];
   });
 }
 
@@ -184,11 +184,11 @@ const SATURDAY = [6] as const;
 
 const WHY_BUILDERS: Readonly<Record<AutoKey, (days: readonly TimesheetDay[], category: IncentiveCategory) => WhyAmount>> = {
   dailyWd: (days, category) => ({
-    rule: `$${DAILY_WD_AMOUNT} for every Mon–Fri on which the CCE assigned at least one ${CATEGORY_WORD[category]} job — a submitted report is not required.`,
+    rule: `${fmtMoneyShort(DAILY_WD_AMOUNT)} for every Mon–Fri on which the CCE assigned at least one ${CATEGORY_WORD[category]} job — a submitted report is not required.`,
     rows: assignedRows(days, category, WEEKDAYS, DAILY_WD_AMOUNT),
   }),
   saturday: (days, category) => ({
-    rule: `$${SATURDAY_AMOUNT} for every Saturday on which the CCE assigned at least one ${CATEGORY_WORD[category]} job.`,
+    rule: `${fmtMoneyShort(SATURDAY_AMOUNT)} for every Saturday on which the CCE assigned at least one ${CATEGORY_WORD[category]} job.`,
     rows: assignedRows(days, category, SATURDAY, SATURDAY_AMOUNT),
   }),
   breakdown: (days) => ({
@@ -200,13 +200,13 @@ const WHY_BUILDERS: Readonly<Record<AutoKey, (days: readonly TimesheetDay[], cat
     rows: submittedRows(days, category),
   }),
   detailing: (days) => ({
-    rule: `$${DETAIL_RATE} × No. of Detailing keyed on the month's detailing reports.`,
+    rule: `${fmtMoneyShort(DETAIL_RATE)} × No. of Detailing keyed on the month's detailing reports.`,
     rows: detailRows(days),
   }),
   kpi: (days, category) => {
     const total = days.reduce((s, d) => s + submittedForCategory(d, category), 0);
     return {
-      rule: `$${KPI_AMOUNT} once the ${CATEGORY_WORD[category]} table reaches ${KPI_JOB_TARGET} jobs in the month (${total} so far).`,
+      rule: `${fmtMoneyShort(KPI_AMOUNT)} once the ${CATEGORY_WORD[category]} table reaches ${KPI_JOB_TARGET} jobs in the month (${total} so far).`,
       rows: [],
     };
   },
@@ -228,8 +228,8 @@ export function dayDeductionTotal(d: TimesheetDay): number {
 /* ── Receipt lines ─────────────────────────────────────────────────── */
 
 const LINE_LABEL: Readonly<Record<Exclude<LedgerLine['kind'], 'JOB'>, string>> = {
-  DAILY_WD: `$${DAILY_WD_AMOUNT} Daily WD incentive`,
-  SATURDAY: `$${SATURDAY_AMOUNT} Saturday incentive`,
+  DAILY_WD: `${fmtMoneyShort(DAILY_WD_AMOUNT)} Daily WD incentive`,
+  SATURDAY: `${fmtMoneyShort(SATURDAY_AMOUNT)} Saturday incentive`,
   ROSTER_DUTY: 'Breakdown roster duty',
 };
 
@@ -302,9 +302,9 @@ export function pulseDelta(monthToDate: number, previousMonth: number | null): P
   return { amount, pct, direction };
 }
 
-/** "$24.00" / "−$5.00" — a money figure for a KPI tile. */
+/** "SGD 24.00" / "-SGD 5.00" — a money figure for a KPI tile. */
 export function fmtDollars(n: number, negative = false): string {
-  return `${negative && n > 0 ? '−' : ''}$${fmtMoney(Math.abs(n))}`;
+  return fmtMoney(negative ? -Math.abs(n) : n);
 }
 
 /** True when `month` (YYYY-MM) ended before `today` (YYYY-MM-DD). */

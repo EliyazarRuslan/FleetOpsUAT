@@ -30,14 +30,14 @@ export default function NeedsYouStrip({ slots, activeFilter, onFilter, backToBac
           type="button"
           aria-pressed={activeFilter === item.key}
           onClick={() => onFilter?.(activeFilter === item.key ? null : item.key)}
-          className="interactive cc-chip"
+          className="interactive touch-hit cc-chip"
         >
           <span className="font-bold tabular-nums">{item.count}</span>
           <span>{item.label}</span>
         </button>
       ))}
       {activeFilter && (
-        <button type="button" onClick={() => onFilter?.(null)} className="interactive cc-focus h-8 rounded-md px-2 text-left text-sm font-medium text-neutral-600 underline underline-offset-2">Clear filter</button>
+        <button type="button" onClick={() => onFilter?.(null)} className="interactive touch-hit cc-focus h-8 rounded-md px-2 text-left text-sm font-medium text-neutral-600 underline underline-offset-2">Clear filter</button>
       )}
     </div>
   );

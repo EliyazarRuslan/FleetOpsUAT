@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useId, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -27,7 +28,7 @@ export default function ManualLineForm({ dispatch, onDone }: ManualLineFormProps
         <Input
           id={`${id}-amount`}
           label="Amount"
-          unit="S$, before GST"
+          unit="SGD, before GST"
           inputMode="decimal"
           inputSize="sm"
           value={text}
@@ -37,7 +38,7 @@ export default function ManualLineForm({ dispatch, onDone }: ManualLineFormProps
       </div>
       <Input id={`${id}-reason`} label="Reason (required)" inputSize="sm" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       <p role="status" className="chip-warning border-x-0! border-t-0! px-3 py-2 text-xs">
-        A manual charge above $0 needs manager approval before the settlement can be signed.
+        A manual charge above {fmtMoney(0)} needs manager approval before the settlement can be signed.
       </p>
       <div className="flex justify-end gap-2">
         <Button variant="command" size="sm" onClick={onDone}>Cancel</Button>

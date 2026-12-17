@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { TEST_LABEL, TEST_TONE, TOOLS_TONE, testState } from './aiProviderTones';
@@ -7,10 +8,6 @@ import { PROVIDER_TYPE_LABEL, USAGE_TITLE, type AiProviderView } from './types';
 
 /* Cell renderers shared by the Providers table and its stacked-card layout,
  * so both always show the same facts and wire the same actions. */
-
-const SGT_FORMAT = new Intl.DateTimeFormat('en-SG', {
-  timeZone: 'Asia/Singapore', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
-});
 
 export function ProviderIdentity({ p }: { p: AiProviderView }) {
   const type = PROVIDER_TYPE_LABEL[p.type];
@@ -48,7 +45,7 @@ export function LastTest({ p }: { p: AiProviderView }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
       <StatusBadge tone={TEST_TONE[state]} size="sm">{TEST_LABEL[state]}</StatusBadge>
-      {p.lastTestedAt && <span className="text-2xs text-neutral-500">{SGT_FORMAT.format(new Date(p.lastTestedAt))}</span>}
+      {p.lastTestedAt && <span className="text-2xs text-neutral-500">{fmtDateTime(p.lastTestedAt)}</span>}
       {p.lastTestMessage && (
         <details className="max-w-full text-2xs text-neutral-500">
           <summary className="interactive cursor-pointer rounded-sm font-medium text-neutral-600 hover:text-ink">Details</summary>

@@ -30,7 +30,7 @@ export default function ActiveSessionsSection() {
       description="Users who have been active in the last 30 minutes. Online means active within the last 5 minutes. Refreshes automatically."
       actions={
         !errorMsg && !(isLoading && !data) ? (
-          <span className="text-xs text-neutral-400 shrink-0">
+          <span className="text-xs text-neutral-500 shrink-0">
             {onlineCount} online · {sessions.length} active
           </span>
         ) : undefined

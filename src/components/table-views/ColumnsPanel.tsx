@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING_INSET } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { useId } from 'react';
 import type { ManagerColumn } from '@/hooks/useTableViews';
 
@@ -19,7 +21,7 @@ function MoveButton({ label, path, disabled, onClick }: { label: string; path: s
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="interactive inline-flex size-9 items-center justify-center rounded-md text-neutral-500 hover:bg-muted-bg hover:text-ink disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+      className={cn('interactive touch-hit inline-flex size-9 items-center justify-center rounded-md text-neutral-500 hover:bg-muted-bg hover:text-ink', FOCUS_RING_INSET, DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
     >
       <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d={path} />
@@ -49,9 +51,9 @@ export default function ColumnsPanel({ columns, onToggle, onMove }: ColumnsPanel
               checked={col.visible}
               disabled={!col.hideable || lastVisible}
               onChange={(e) => onToggle(col.key, e.target.checked)}
-              className="size-4 accent-[var(--color-primary)] disabled:opacity-50"
+              className="size-4 accent-[var(--color-primary)] peer disabled:cursor-not-allowed"
             />
-            <label htmlFor={id} className="min-w-0 flex-1 truncate text-sm text-ink">
+            <label htmlFor={id} className="min-w-0 flex-1 truncate text-sm text-ink peer-disabled:cursor-not-allowed peer-disabled:text-disabled-fg">
               {col.label}
               {col.locked && <span className="ml-2 text-xs text-neutral-500">Fixed</span>}
             </label>

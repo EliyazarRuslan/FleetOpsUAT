@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import { useEffect, useState } from 'react';
 import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import Button from '@/components/ui/Button';
@@ -75,8 +76,10 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
         >
           <div className="min-w-0 flex-1 basis-32">
             <label htmlFor="new-job-pic" className="label-th block mb-1">Job PIC</label>
-            {/* flat-allow: read-only input */}
-            <input id="new-job-pic" value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink" />
+            <FieldShell locked>
+              {/* flat-allow: read-only input */}
+              <input id="new-job-pic" value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-md border border-neutral-200 kit-text-field cursor-default bg-muted-bg px-2 [--field-padding:0.5rem] text-xs text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink" />
+            </FieldShell>
           </div>
           {/* Picked from the master lists; a plate or company outside them
               is accepted only via the explicit "Use 'x'" row. */}
@@ -108,13 +111,13 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
           <div className="shrink-0">
             <span className="label-th block mb-1" id="new-job-repl-label">Repl. vehicle<span className="text-[var(--status-danger-fg)]" aria-hidden="true">*</span></span>
             {/* flat-allow: segmented control */}
-            <div role="group" aria-labelledby="new-job-repl-label" className="inline-flex h-9 sm:h-7 overflow-hidden rounded-md border border-neutral-200 bg-surface-raised">
+            <div role="group" aria-labelledby="new-job-repl-label" className="inline-flex h-9 sm:h-7 rounded-md [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md border border-neutral-200 bg-surface-raised">
               <button
                 type="button"
                 onClick={() => setReplacementDecision((d) => (d === 'NEEDED' ? '' : 'NEEDED'))}
                 aria-pressed={replacementDecision === 'NEEDED'}
                 title="Replacement vehicle needed"
-                className={`interactive inline-flex items-center px-3 text-xs font-semibold ${replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                className={`interactive touch-hit inline-flex items-center px-3 text-xs font-semibold ${replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
               >
                 Yes
               </button>
@@ -123,7 +126,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
                 onClick={() => setReplacementDecision((d) => (d === 'NONE' ? '' : 'NONE'))}
                 aria-pressed={replacementDecision === 'NONE'}
                 title="No replacement needed"
-                className={`interactive inline-flex items-center border-l border-neutral-200 px-3 text-xs font-semibold ${replacementDecision === 'NONE' ? 'bg-inverse text-on-inverse' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                className={`interactive touch-hit inline-flex items-center border-l border-neutral-200 px-3 text-xs font-semibold ${replacementDecision === 'NONE' ? 'bg-inverse text-on-inverse' : 'text-neutral-700 hover:bg-neutral-50'}`}
               >
                 No
               </button>
@@ -133,7 +136,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
             {saving ? 'Saving...' : 'Add'}
           </Button>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          {maxSlots && <span className="text-xs text-neutral-400">{currentCount}/{maxSlots} booked</span>}
+          {maxSlots && <span className="text-xs text-neutral-500">{currentCount}/{maxSlots} booked</span>}
           {error && <span className="text-xs text-[var(--status-danger-fg)] font-semibold">{error}</span>}
         </div>
       </td>

@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { fmtDate } from '@/lib/format/date';
@@ -67,7 +68,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
             type="button"
             aria-pressed={active}
             onClick={() => pickPreset(preset.id)}
-            className={cn(
+            className={cn('dashboard-touch',
               CHIP_BASE,
               active
                 ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
@@ -88,7 +89,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
             setDraft({ from: value.from, to: value.to });
             setOpen((previous) => !previous);
           }}
-          className={cn(
+          className={cn('dashboard-touch',
             CHIP_BASE,
             custom
               ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
@@ -145,7 +146,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                 type="button"
                 onClick={applyCustom}
                 disabled={draftInvalid || (!draft.from && !draft.to)}
-                className="interactive h-9 w-full rounded-md bg-[var(--color-primary)] text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+                className={`interactive dashboard-touch h-9 w-full rounded-md bg-[var(--color-primary)] text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
               >
                 Apply range
               </button>

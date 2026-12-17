@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { TruncCell } from '@/components/ui/table';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -175,7 +176,7 @@ export default function VendorsSection() {
               onKeyDown={tablistKeyDown(TYPE_TABS.map((x) => x.value), activeType, setActiveType)}
               onClick={() => setActiveType(t.value)}
               className={cn(
-                'rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                'dashboard-touch rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
                 activeType === t.value
                   ? 'border-inverse bg-inverse text-on-inverse'
                   : 'border-neutral-200 bg-surface-raised text-neutral-600 hover:bg-neutral-50',
@@ -207,7 +208,7 @@ export default function VendorsSection() {
               <tbody className="divide-y divide-neutral-100">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center text-sm text-neutral-400">Loading vendors…</td>
+                    <td colSpan={6} className="px-4 py-6 text-center text-sm text-neutral-500">Loading vendors…</td>
                   </tr>
                 ) : vendors.length === 0 ? (
                   <tr>
@@ -221,7 +222,7 @@ export default function VendorsSection() {
                       <td className="px-4 py-2.5 font-medium text-ink">{v.name}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.contactPerson || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.phone || '—'}</td>
-                      <td className="px-4 py-2.5 text-neutral-600 max-w-[220px] truncate" title={v.services ?? ''}>{v.services || '—'}</td>
+                      <td className="px-4 py-2.5 text-neutral-600 max-w-[220px]"><TruncCell text={v.services} className="max-w-[220px]" /></td>
                       <td className="px-4 py-2.5 text-center">
                         <StatusBadge tone={v.active ? 'success' : 'neutral'} size="sm">
                           {v.active ? 'Active' : 'Inactive'}

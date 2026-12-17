@@ -1,3 +1,5 @@
+import { fmtMoney } from '@/lib/format/number';
+
 /* ----------------------------------------------------------------------------
  * New quotation form — draft lines, totals and the save gate. Pure; no React.
  * Money is worked in whole cents so the preview matches what the API stores.
@@ -57,7 +59,7 @@ export function draftTotals(lines: readonly DraftLine[]): DraftTotals {
 export function lineIssue(l: DraftLine): string | null {
   if (!l.description.trim()) return 'Add a description';
   if (num(l.quantity) <= 0) return 'Enter a quantity above 0';
-  if (num(l.unitPrice) <= 0 || lineCents(l) <= 0) return 'Enter a price above $0';
+  if (num(l.unitPrice) <= 0 || lineCents(l) <= 0) return `Enter a price above ${fmtMoney(0)}`;
   return null;
 }
 

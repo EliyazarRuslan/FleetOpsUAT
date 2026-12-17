@@ -20,7 +20,8 @@ export default function SegmentedControl<T extends string>({
 }: Props<T>) {
   return (
     <div
-      className={`flex w-fit gap-1 rounded-lg bg-neutral-100 p-1 ${disabled ? 'opacity-50' : ''}`}
+      className="flex w-fit gap-1 rounded-lg bg-neutral-100 p-1"
+      data-pill
       role="group"
       aria-label={ariaLabel}
       title={disabled ? disabledTitle : undefined}
@@ -30,11 +31,12 @@ export default function SegmentedControl<T extends string>({
         return (
           <button
             key={option.key}
+            data-pill
             type="button"
             disabled={disabled}
             aria-pressed={active}
             onClick={() => onChange(option.key)}
-            className={`interactive shrink-0 rounded-sm px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed ${
+            className={`interactive dashboard-touch shrink-0 rounded-sm px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:text-disabled-fg ${
               active ? 'bg-surface-raised text-ink shadow-sm' : 'text-neutral-500 hover:bg-surface-raised/60 hover:text-ink'
             }`}
           >

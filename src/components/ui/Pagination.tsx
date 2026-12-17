@@ -1,5 +1,9 @@
 'use client';
 
+import type { RefObject } from 'react';
+import { preferredScrollBehavior } from '@/lib/a11y';
+import { fmtInt } from '@/lib/format/number';
+import { DISABLED_CONTROL, FOCUS_RING } from './controlStates';
 import { cn } from '@/lib/utils';
 import { pageRange, pageWindow } from './pageWindow';
 
@@ -25,10 +29,16 @@ export interface PaginationProps {
   noun?: string;
   /** Legacy: noun already in the plural, appended as-is ("vehicles"). */
   label?: string;
+  /** The server stopped counting at total. */
+  countCapped?: boolean;
+  /** Scroll the list heading into view when changing pages. */
+  scrollTargetRef?: RefObject<HTMLElement | null>;
 }
 
-const cellBase =
-  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const cellBase = cn(
+  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors',
+  FOCUS_RING,
+);
 
 function Chevron({ d }: { d: string }) {
   return (
@@ -38,8 +48,9 @@ function Chevron({ d }: { d: string }) {
   );
 }
 
-function readout({ page, total, pageSize, noun, label }: PaginationProps): string {
+function readout({ page, total, pageSize, noun, label, countCapped }: PaginationProps): string {
   if (total == null || pageSize == null) return '';
+  if (countCapped) return `${pageRange(page, pageSize, total)} loaded · ${fmtInt(total)}+ total`;
   const text = pageRange(page, pageSize, total, noun);
   return label ? `${text} ${label}` : text;
 }
@@ -49,7 +60,7 @@ function PageButtons({ page, pageCount, onPage }: Pick<PaginationProps, 'page' |
   return pageWindow(page, pageCount).map((p) => {
     if (p === null) {
       gap += 1;
-      return <span key={`gap-${gap}`} className="px-1 text-xs text-neutral-400" aria-hidden>…</span>;
+      return <span key={`gap-${gap}`} className="px-1 text-xs text-decor" aria-hidden>…</span>;
     }
     const current = p === page;
     return (
@@ -73,9 +84,16 @@ function PageButtons({ page, pageCount, onPage }: Pick<PaginationProps, 'page' |
 }
 
 export default function Pagination(props: PaginationProps) {
-  const { pageCount, onPage } = props;
+  const { pageCount, scrollTargetRef } = props;
   if (pageCount <= 1) return null;
   const page = Math.min(Math.max(1, props.page), pageCount);
+
+  function onPage(next: number) {
+    props.onPage(next);
+    if (next !== page) {
+      scrollTargetRef?.current?.scrollIntoView({ block: 'start', behavior: preferredScrollBehavior() });
+    }
+  }
 
   return (
     <div className="dashboard-pager flex items-center justify-between gap-3 border-t border-neutral-100 px-4 py-2">
@@ -86,7 +104,7 @@ export default function Pagination(props: PaginationProps) {
           onClick={() => onPage(page - 1)}
           disabled={page <= 1}
           aria-label="Previous page"
-          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50 disabled:opacity-40')}
+          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50', DISABLED_CONTROL)}
         >
           <Chevron d="M15 19l-7-7 7-7" />
         </button>
@@ -96,7 +114,7 @@ export default function Pagination(props: PaginationProps) {
           onClick={() => onPage(page + 1)}
           disabled={page >= pageCount}
           aria-label="Next page"
-          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50 disabled:opacity-40')}
+          className={cn(cellBase, 'text-neutral-500 hover:bg-neutral-50', DISABLED_CONTROL)}
         >
           <Chevron d="M9 5l7 7-7 7" />
         </button>

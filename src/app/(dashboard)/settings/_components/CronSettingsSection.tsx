@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -37,14 +38,7 @@ const SOURCE_LABEL: Record<CronJob['source'], string> = {
 };
 
 function formatSgt(iso: string | Date): string {
-  return new Date(iso).toLocaleString('en-SG', {
-    timeZone: 'Asia/Singapore',
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return fmtDateTime(iso);
 }
 
 function nextRunText(next: Date | null, enabled: boolean): string {
@@ -145,9 +139,9 @@ function CronJobCard({ job }: { job: CronJob }) {
           <span className="font-semibold text-neutral-500">Next run</span>{' '}
           {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- computed from the client clock; element suppresses hydration warning */}
           <span className="font-medium text-ink" suppressHydrationWarning>{nextRunText(nextRun, enabled)}</span>
-          {dirty && <span className="ml-1 text-neutral-400">(after save)</span>}
+          {dirty && <span className="ml-1 text-neutral-500">(after save)</span>}
           {job.updatedAt && (
-            <span className="ml-3 text-neutral-400">
+            <span className="ml-3 text-neutral-500">
               Updated {formatSgt(job.updatedAt)}
               {job.updatedBy ? ` by ${people.name(job.updatedBy)}` : ''}
             </span>

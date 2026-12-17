@@ -1,16 +1,11 @@
+import { hex, mix, parseHex } from '../../src/lib/theme/color';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PALETTES } from '../../src/lib/theme/palettes';
 import { CAT_PALETTE } from '../../src/components/charts/chart-tokens';
+import { darkCss, darkToken, mixPercent, resolveToken as token } from './resolve-token';
 
 const css = readFileSync('src/app/globals.css', 'utf8');
-function token(name: string): string {
-  const value = css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1];
-  if (!value) throw new Error(`Missing color token ${name}`);
-  const alias = value.match(/^var\((--[\w-]+)\)$/);
-  return alias ? token(alias[1]) : value;
-}
 function luminance(hex: string): number {
   const rgb = hex.replace('#', '').match(/.{2}/g)!.map((v) => {
     const c = parseInt(v, 16) / 255;
@@ -19,9 +14,7 @@ function luminance(hex: string): number {
   return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
 }
 function contrast(fg: string, bg: string): number {
-  const a = luminance(token(fg));
-  const b = luminance(token(bg));
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return hexContrast(token(fg), token(bg));
 }
 
 describe('FleetOps enhanced text contrast', () => {
@@ -46,80 +39,21 @@ describe('FleetOps enhanced text contrast', () => {
   });
 });
 
-const paletteCss = readFileSync('src/app/palettes.css', 'utf8');
-
-function paletteBlock(id: string): string {
-  const match = paletteCss.match(new RegExp(`:root\\[data-palette="${id}"\\]\\s*\\{([^}]+)\\}`));
-  if (!match) throw new Error(`Missing palette block ${id}`);
-  return match[1];
-}
-/** Token value inside a palette block, falling back to the base theme. */
-function paletteToken(id: string, name: string): string {
-  const own = paletteBlock(id).match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
-  return own ?? token(name);
-}
 function hexContrast(fgHex: string, bgHex: string): number {
   const a = luminance(fgHex);
   const b = luminance(bgHex);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-describe('palette registry ↔ palettes.css', () => {
-  it('has a CSS block for every non-default palette and a swatch for every palette', () => {
-    for (const { id } of PALETTES) {
-      if (id !== 'paper-gold') expect(() => paletteBlock(id)).not.toThrow();
-      expect(paletteCss).toContain(`.palette-swatch[data-swatch="${id}"]`);
-    }
-  });
-  it('has no CSS block for an unknown palette', () => {
-    const ids = [...paletteCss.matchAll(/:root\[data-palette="([\w-]+)"\]/g)].map((m) => m[1]);
-    expect(ids.every((id) => PALETTES.some((p) => p.id === id))).toBe(true);
-  });
-});
-
 const PRIMARY_FILLS = ['--color-primary', '--color-primary-light', '--color-primary-lighter', '--color-primary-dark', '--color-primary-hover'];
-const REQUIRED_TOKENS = [
-  '--color-primary', '--color-primary-light', '--color-primary-lighter', '--color-primary-dark', '--color-primary-hover',
-  '--color-primary-50', '--color-primary-100', '--color-primary-accessible', '--color-primary-accessible-hover',
-  '--color-on-primary', '--color-primary-on-dark', '--color-cream', '--color-surface', '--color-neutral-100',
-  '--color-warm-border', '--color-neutral-200', '--color-muted-bg', '--color-neutral-50',
-];
-
-describe('every palette block defines every required token', () => {
-  for (const { id } of PALETTES.filter((p) => p.id !== 'paper-gold')) {
-    it(`${id} overrides all ${REQUIRED_TOKENS.length} tokens`, () => {
-      const block = paletteBlock(id);
-      for (const name of REQUIRED_TOKENS) expect(block, name).toMatch(new RegExp(`${name}:\\s*#[0-9A-Fa-f]{6};`));
-    });
-  }
-});
-
-describe('every palette keeps enhanced contrast', () => {
-  const ink = ['--color-charcoal', '--color-ink', '--color-primary-accessible', '--color-primary-accessible-hover', '--color-neutral-500', '--color-neutral-600'];
-  const light = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-primary-50', '--color-primary-100'];
-  for (const { id } of PALETTES.filter((p) => p.id !== 'paper-gold')) {
-    for (const fg of ink) {
-      for (const bg of light) {
-        it(`${id}: ${fg} on ${bg} meets 7:1`, () => {
-          expect(hexContrast(paletteToken(id, fg), paletteToken(id, bg))).toBeGreaterThanOrEqual(7);
-        });
-      }
-    }
-    for (const fill of PRIMARY_FILLS) {
-      it(`${id}: on-primary label on ${fill} meets 4.5:1`, () => {
-        expect(hexContrast(paletteToken(id, '--color-on-primary'), paletteToken(id, fill))).toBeGreaterThanOrEqual(4.5);
-      });
-    }
-    it(`${id}: primary-on-dark on charcoal meets 7:1`, () => {
-      expect(hexContrast(paletteToken(id, '--color-primary-on-dark'), token('--color-charcoal'))).toBeGreaterThanOrEqual(7);
-    });
-  }
+// The contrast matrix gates all seven looks in both modes.
+describe('charcoal accent fills', () => {
   for (const fill of PRIMARY_FILLS) {
-    it(`paper-gold: on-primary label on ${fill} meets 4.5:1`, () => {
+    it(`charcoal: on-primary label on ${fill} meets 4.5:1`, () => {
       expect(contrast('--color-on-primary', fill)).toBeGreaterThanOrEqual(4.5);
     });
   }
-  it('paper-gold on-primary and on-dark defaults are legible', () => {
+  it('charcoal on-primary and on-dark defaults are legible', () => {
     expect(contrast('--color-on-primary', '--color-primary')).toBeGreaterThanOrEqual(4.5);
     expect(contrast('--color-primary-on-dark', '--color-charcoal')).toBeGreaterThanOrEqual(7);
   });
@@ -132,13 +66,15 @@ describe('accent text routes through palette-safe tokens', () => {
     expect(button).not.toMatch(/border-\[var\(--color-primary\)\] text-\[var\(--color-charcoal\)\]/);
   });
 
-  it('accent text on charcoal surfaces uses --color-primary-on-dark', () => {
-    for (const file of [
-      'src/components/layout/Sidebar.tsx',
-      'src/app/(dashboard)/management-dashboard/_components/TvMode.tsx',
-    ]) {
-      expect(readFileSync(file, 'utf8'), file).toContain('text-[var(--color-primary-on-dark)]');
-    }
+  it('keeps the chrome mark legible and separate from the fixed-dark accent', () => {
+    expect(contrast('--color-chrome-mark', '--color-chrome')).toBeGreaterThanOrEqual(7);
+    expect(readFileSync('src/components/layout/Sidebar.tsx', 'utf8')).toContain('text-chrome-mark');
+    expect(readFileSync('src/components/layout/NavItemLink.tsx', 'utf8')).toContain('bg-chrome-mark');
+    const tv = readFileSync('src/app/(dashboard)/management-dashboard/_components/TvMode.tsx', 'utf8');
+    expect(tv).toContain('text-[var(--color-primary-on-dark)]');
+  });
+
+  it('keeps raw accent text off light content bands', () => {
     // Production turned these former charcoal bands light; accent text must not
     // come back as the raw palette colour.
     for (const file of [
@@ -156,17 +92,22 @@ describe('accent text routes through palette-safe tokens', () => {
     }
   });
 
-  it('.dashboard-shell charcoal-surface rules use --color-primary-on-dark', () => {
+  it('uses the chrome mark for the current icon and chrome focus for the outline', () => {
     const rules = [...css.matchAll(/(\.dashboard-shell[^{]*)\{([^}]*)\}/g)];
-    for (const selector of ['.nav-link[aria-current="page"] svg', ':focus-visible']) {
+    for (const [selector, name] of [
+      ['.nav-link[aria-current="page"] svg', '--color-chrome-mark'],
+      [':focus-visible', '--ds-chrome-focus'],
+    ]) {
       const rule = rules.find((m) => m[1].includes(selector));
       expect(rule, selector).toBeTruthy();
-      expect(rule![2], selector).toContain('--color-primary-on-dark');
+      expect(rule![2], selector).toContain(`var(${name})`);
       expect(rule![2], selector).not.toContain('var(--color-primary)');
     }
   });
 
   it('charcoal icon tiles use --color-primary-on-dark', () => {
+    expect(token('--color-neutral-800')).toBe(token('--color-charcoal'));
+    expect(readFileSync('src/components/layout/AccessGuard.tsx', 'utf8')).toContain('bg-neutral-800');
     for (const file of ['src/components/layout/AccessGuard.tsx', 'src/app/(dashboard)/settings/_components/SystemSection.tsx']) {
       const src = readFileSync(file, 'utf8');
       expect(src, file).toContain('text-[var(--color-primary-on-dark)]');
@@ -217,13 +158,14 @@ function tsxFiles(dir: string): string[] {
 }
 
 const ACCENT_FILLS = new Set(['bg-primary', 'bg-[var(--color-primary)]', 'bg-[var(--color-primary-dark)]']);
-const CHARCOAL_TEXT = new Set(['text-charcoal', 'text-[var(--color-charcoal)]', 'text-ink']);
+const FIXED_OR_BODY_TEXT = new Set(['text-black', 'text-charcoal', 'text-[var(--color-charcoal)]', 'text-ink']);
 
 describe('labels on accent fills use --color-on-primary', () => {
-  it('no className string pairs an accent fill with charcoal text', () => {
+  it('no className string pairs an accent fill with black, charcoal or body text', () => {
     const offenders: string[] = [];
     for (const file of [...tsxFiles('src/components'), ...tsxFiles('src/app/(dashboard)')]) {
       const src = readFileSync(file, 'utf8');
+      if (![...ACCENT_FILLS].some(fill => src.includes(fill))) continue;
       // Pass 1: whole literals (backtick templates included). Pass 2: every quoted
       // literal on its own, so strings nested inside `${...}` are still checked.
       const literals = [
@@ -232,23 +174,14 @@ describe('labels on accent fills use --color-on-primary', () => {
       ].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '');
       for (const literal of literals) {
         const tokens = literal.split(/\s+/);
-        if (tokens.some((t) => ACCENT_FILLS.has(t)) && tokens.some((t) => CHARCOAL_TEXT.has(t))) {
+        if (tokens.some((t) => ACCENT_FILLS.has(t)) && tokens.some((t) => FIXED_OR_BODY_TEXT.has(t))) {
           offenders.push(`${file}: ${literal.slice(0, 80)}`);
         }
       }
     }
     expect(offenders).toEqual([]);
-  });
+  }, 30_000);
 });
-
-const darkCss = readFileSync('src/app/dark.css', 'utf8');
-const darkBlock = darkCss.match(/:root\[data-mode="dark"\]\s*\{([^}]+)\}/)?.[1] ?? '';
-/** Hex value of a token in the dark block (color-mix values are not parseable — not tested). */
-function darkToken(name: string): string {
-  const value = darkBlock.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6});`))?.[1];
-  if (!value) throw new Error(`Missing hex dark token ${name}`);
-  return value;
-}
 
 /** dark.css with comments stripped — for structural assertions. */
 const darkCode = darkCss.replace(/\/\*[\s\S]*?\*\//g, '').trim();
@@ -270,13 +203,15 @@ describe('dark.css structure', () => {
     expect(darkCode).toMatch(/@layer base\s*\{\s*:root\[data-mode="dark"\] \*\s*\{\s*--tw-ring-offset-color:\s*var\(--color-surface-raised\);/);
   });
   it('.light-surface re-pins light text tokens for fixed-white panels', () => {
-    const rule = darkCode.match(/:root\[data-mode="dark"\] \.light-surface\s*\{([^}]*)\}/)?.[1] ?? '';
-    for (const name of ['--color-ink', '--color-neutral-500', '--color-neutral-600', '--color-neutral-700', '--color-warm-border', '--color-neutral-200']) {
-      expect(rule, name).toContain(`${name}:`);
+    const generated = readFileSync('src/app/theme/themes.generated.css', 'utf8');
+    const rule = generated.match(/\.light-surface\s*\{([^}]*)\}/)?.[1] ?? '';
+    const local = new Map([...rule.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2]]));
+    for (const name of ['--color-ink', '--color-neutral-500', '--color-neutral-600', '--color-neutral-700', '--color-warm-border', '--color-neutral-200', '--color-neutral-300', '--color-surface-raised', '--color-focus']) {
+      const target = local.get(name)?.match(/^var\((--ds-[\w-]+)\)$/)?.[1];
+      expect(local.get(target ?? ''), name).toBe(token(name));
     }
     for (const fg of ['--color-ink', '--color-neutral-500', '--color-neutral-600']) {
-      const value = rule.match(new RegExp(`${fg}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
-      expect(hexContrast(value!, '#FFFFFF'), fg).toBeGreaterThanOrEqual(7);
+      expect(hexContrast(token(fg), '#FFFFFF'), fg).toBeGreaterThanOrEqual(7);
     }
   });
   it('restyles Leaflet popups for dark', () => {
@@ -284,16 +219,17 @@ describe('dark.css structure', () => {
   });
 });
 
-describe('dark mode tokens (src/app/dark.css)', () => {
-  it('is imported after palettes.css so it wins the specificity tie', () => {
-    expect(css.indexOf('@import "./dark.css"')).toBeGreaterThan(css.indexOf('@import "./palettes.css"'));
+describe('generated dark mode tokens', () => {
+  it('imports screen-only dark rules after the generated tokens and aliases', () => {
+    expect(css.indexOf('@import "./dark.css"')).toBeGreaterThan(css.indexOf('@import "./theme/aliases.css"'));
+    expect(readFileSync('src/app/theme/aliases.css', 'utf8')).toMatch(/@media screen\s*\{\s*:root\[data-mode='dark'\]\s*\{\s*color-scheme: dark;/);
   });
-  it('never redefines per-palette fill tokens or the charcoal surface', () => {
-    const declared = [...darkBlock.matchAll(/^\s*(--[\w-]+):/gm)].map((m) => m[1]);
+  it('keeps fixed charcoal and default fills and leaves token declarations out of dark.css', () => {
+    expect(darkCode).not.toMatch(/--(?:ds|color|status|gbcr|chart|shadow)-[\w-]+\s*:/);
     for (const name of ['--color-on-primary', '--color-primary-on-dark', '--color-primary', '--color-charcoal']) {
-      expect(declared, name).not.toContain(name);
+      expect(token(name, 'dark')).toBe(token(name));
     }
-    expect(declared.filter((n) => n.startsWith('--color-sidebar'))).toEqual([]);
+    expect(token('--ds-text-primary', 'dark')).toBe('#ECEAE6');
   });
 
   const surfaces = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-surface-overlay'];
@@ -319,21 +255,22 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     expect(CAT_PALETTE).toEqual(LIGHT.map((_, i) => `var(--chart-cat-${i + 1})`));
     LIGHT.forEach((hex, i) => {
       expect(token(`--chart-cat-${i + 1}`)).toBe(hex);
-      const dark = darkBlock.match(new RegExp(`--chart-cat-${i + 1}:\\s*(#[0-9A-Fa-f]{6});`))?.[1] ?? hex;
+      const dark = token(`--chart-cat-${i + 1}`, 'dark');
       expect(hexContrast(dark, darkToken('--color-surface-raised')), `slot ${i + 1}`).toBeGreaterThanOrEqual(3);
     });
   });
-  it('warning Button pressed state keeps its label ≥4.5:1 in both themes', () => {
-    const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
-    const pct = Number(button.match(/active:bg-\[color-mix\(in_srgb,var\(--status-warning-bg\)_(\d+)%,var\(--color-gb-gold\)\)\]/)?.[1]);
-    expect(pct).toBeGreaterThanOrEqual(75);
-    const mix = (a: string, b: string, p: number) => '#' + [1, 3, 5]
-      .map((i) => Math.round(p * parseInt(a.slice(i, i + 2), 16) + (1 - p) * parseInt(b.slice(i, i + 2), 16)).toString(16).padStart(2, '0'))
-      .join('');
-    const gold = token('--color-gb-gold');
-    expect(hexContrast(token('--status-warning-fg'), mix(token('--status-warning-bg'), gold, pct / 100))).toBeGreaterThanOrEqual(4.5);
-    expect(hexContrast(darkToken('--status-warning-fg'), mix(darkToken('--status-warning-bg'), gold, pct / 100))).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each([['warning', '--color-gb-gold'], ['danger', '--color-danger']])(
+    '%s Button pressed state keeps its label ≥4.5:1 in both themes', (tone, fill) => {
+      const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
+      for (const mode of ['light', 'dark'] as const) {
+        const pct = mixPercent(button, `active:bg-[color-mix(in_srgb,var(--status-${tone}-bg)_`, `,var(${fill}))]`, mode);
+        expect(pct).toBeGreaterThanOrEqual(75);
+        const base = token(`--status-${tone}-bg`, mode);
+        const bg = hex(mix(parseHex(base), parseHex(token(fill, mode)), pct / 100));
+        expect(hexContrast(token('--status-' + tone + '-fg', mode), bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
   it('popovers sit visibly above cards', () => {
     expect(token('--color-surface-overlay')).toBe('#FFFFFF');
     expect(luminance(darkToken('--color-surface-overlay'))).toBeGreaterThan(luminance(darkToken('--color-surface-raised')));
@@ -352,16 +289,10 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     expect(hexContrast(darkToken('--color-command-fg'), darkToken('--color-command-bg'))).toBeGreaterThanOrEqual(7);
   });
 
-  const onDark = (id: string) => (id === 'paper-gold' ? token('--color-primary-on-dark') : paletteToken(id, '--color-primary-on-dark'));
-  for (const { id } of PALETTES) {
-    for (const bg of ['--color-surface-raised', '--color-cream']) {
-      it(`${id}: primary-on-dark on dark ${bg} meets 7:1`, () => {
-        expect(hexContrast(onDark(id), darkToken(bg))).toBeGreaterThanOrEqual(7);
-      });
-    }
-    // Muted rows/hover fills: accent text there is secondary; 4.5:1 is the floor.
-    it(`${id}: primary-on-dark on dark muted meets 4.5:1`, () => {
-      expect(hexContrast(onDark(id), darkToken('--color-muted-bg'))).toBeGreaterThanOrEqual(4.5);
+  for (const bg of ['--color-surface-raised', '--color-cream', '--color-muted-bg']) {
+    it(`charcoal accent stays legible on dark ${bg}`, () => {
+      expect(hexContrast(darkToken('--color-primary-on-dark'), darkToken(bg)))
+        .toBeGreaterThanOrEqual(bg === '--color-muted-bg' ? 4.5 : 7);
     });
   }
 
@@ -391,4 +322,24 @@ describe('sixth status tone (muted) — command center pills', () => {
     expect(hexContrast(darkToken('--status-muted-fg'), darkToken('--status-muted-bg'))).toBeGreaterThanOrEqual(4.5);
     expect(hexContrast(darkToken('--status-muted-fg'), darkToken('--color-surface-raised'))).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+describe('disabled and focus tokens', () => {
+  const lightSurfaces = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-disabled-bg'];
+  for (const bg of lightSurfaces) {
+    it(`disabled text on ${bg} meets 4.5:1 (light)`, () => expect(contrast('--color-disabled-fg', bg)).toBeGreaterThanOrEqual(4.5));
+    it(`focus ring on ${bg} meets 3:1 (light)`, () => expect(contrast('--color-focus', bg)).toBeGreaterThanOrEqual(3));
+  }
+  it('disabled text stays quieter than caption text', () => {
+    expect(contrast('--color-disabled-fg', '--color-surface-raised')).toBeLessThan(contrast('--color-neutral-500', '--color-surface-raised'));
+  });
+  it('chrome focus ring meets 3:1 on the sidebar', () => expect(contrast('--color-focus-chrome', '--color-chrome')).toBeGreaterThanOrEqual(3));
+  const darkContrast = (fg: string, bg: string) => hexContrast(darkToken(fg), darkToken(bg));
+  for (const bg of [...lightSurfaces, '--color-surface-overlay']) {
+    it(`disabled text on ${bg} meets 4.5:1 (dark)`, () => expect(darkContrast('--color-disabled-fg', bg)).toBeGreaterThanOrEqual(4.5));
+    it(`focus ring on ${bg} meets 3:1 (dark)`, () => expect(darkContrast('--color-focus', bg)).toBeGreaterThanOrEqual(3));
+  }
+  it('disabled text stays quieter than caption text (dark)', () =>
+    expect(darkContrast('--color-disabled-fg', '--color-surface-raised')).toBeLessThan(darkContrast('--color-neutral-500', '--color-surface-raised')));
+  it('chrome focus ring meets 3:1 on the unchanged sidebar (dark)', () => expect(hexContrast(darkToken('--color-focus-chrome'), token('--color-chrome'))).toBeGreaterThanOrEqual(3));
 });

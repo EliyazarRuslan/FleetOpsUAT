@@ -74,7 +74,7 @@ function MappingRow({ header, target, options, disabled, onChange }: MappingRowP
           {header}
         </label>
       </div>
-      <svg className="hidden size-4 shrink-0 text-neutral-300 sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+      <svg className="hidden size-4 shrink-0 text-neutral-500 sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
       </svg>
       <div className="flex flex-1 items-center gap-2">
@@ -133,11 +133,11 @@ export default function FleetMappingPanel({
       {/* Summary line */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3 text-sm">
         <span className="font-semibold text-ink">{fileName}</span>
-        <span className="text-neutral-400" aria-hidden>·</span>
+        <span className="text-decor" aria-hidden>·</span>
         <span className="text-neutral-600">{fmtCount(preview.totalRows, 'row')}</span>
-        <span className="text-neutral-400" aria-hidden>·</span>
+        <span className="text-decor" aria-hidden>·</span>
         <span className="text-[var(--status-success-fg)]">{fmtInt(preview.newCount)} new</span>
-        <span className="text-neutral-400" aria-hidden>·</span>
+        <span className="text-decor" aria-hidden>·</span>
         <span className="text-[var(--status-info-fg)]">{fmtInt(preview.updateCount)} will update</span>
       </div>
 
@@ -191,7 +191,7 @@ export default function FleetMappingPanel({
                       <th key={header} className={TH}>
                         {field?.label ?? mapping[header]}
                         {field?.required && <span className="ml-1 text-[var(--status-warning-fg)]">*</span>}
-                        <span className="ml-1.5 font-normal text-neutral-400">({header})</span>
+                        <span className="ml-1.5 font-normal text-neutral-500">({header})</span>
                       </th>
                     );
                   })}
@@ -203,7 +203,7 @@ export default function FleetMappingPanel({
                   <tr key={JSON.stringify(row)} className="hover:bg-neutral-50/50">
                     {mappedHeaders.map((header) => (
                       <td key={header} className="whitespace-nowrap px-4 py-2 text-neutral-600">
-                        {formatCell(row[header]) || <span className="text-neutral-300">—</span>}
+                        {formatCell(row[header]) || <span className="text-neutral-500">—</span>}
                       </td>
                     ))}
                   </tr>

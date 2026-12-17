@@ -8,13 +8,14 @@ const theme = () => css.match(/\.dashboard-theme\s*\{([^}]+)\}/)?.[1] ?? '';
 describe('Control Room presentation contract', () => {
   it('isolates the dashboard theme from public, login and field layouts', () => {
     // The dashboard layout renders DashboardShell, which carries the opt-in class.
-    expect(source('src/app/(dashboard)/layout.tsx')).toContain('<DashboardShell');
+    expect(source('src/app/(dashboard)/layout.tsx')).toContain('<DashboardClientLayout');
+    expect(source('src/app/(dashboard)/DashboardClientLayout.tsx')).toContain('<DashboardShell');
     expect(source('src/components/layout/DashboardShell.tsx')).toContain('dashboard-theme');
     for (const path of ['src/app/(auth)/layout.tsx', 'src/app/m/layout.tsx', 'src/app/r/[token]/layout.tsx']) {
       expect(source(path)).not.toContain('dashboard-theme');
     }
   });
-  it('uses light bands inside page content; only the shell stays dark', () => {
+  it('uses page surface colours for content bands', () => {
     expect(theme()).toContain('--color-band-bg: var(--color-surface-raised)');
     expect(theme()).toContain('--color-band-fg: var(--color-ink)');
     expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-500)');
@@ -27,7 +28,7 @@ describe('Control Room presentation contract', () => {
   it('explicitly themes the shell and the portaled mobile drawer', () => {
     expect(source('src/components/layout/Sidebar.tsx')).toContain('dashboard-shell');
     expect(source('src/components/layout/topbar/TopBar.tsx')).toContain('dashboard-header');
-    expect(css).toContain('.dashboard-header { background: var(--color-surface-raised)');
+    expect(css).toContain('.dashboard-header { background: var(--ds-header-bg)');
     expect(source('src/components/layout/MobileNav.tsx')).toContain('dashboard-theme dashboard-shell');
     expect(css).toContain('.dashboard-shell :focus-visible');
   });

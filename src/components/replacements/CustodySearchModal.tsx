@@ -93,7 +93,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
           }}
         >
           <div className="flex-1 min-w-0">
-            <label htmlFor="custody-vehicle" className="label-section text-neutral-400">
+            <label htmlFor="custody-vehicle" className="label-section text-neutral-500">
               Vehicle number
             </label>
             <Input
@@ -107,7 +107,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
             />
           </div>
           <div className="flex-1 min-w-0">
-            <label htmlFor="custody-at" className="label-section text-neutral-400">
+            <label htmlFor="custody-at" className="label-section text-neutral-500">
               At time (optional)
             </label>
             <Input
@@ -122,7 +122,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
             Search
           </Button>
         </form>
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-neutral-500">
           Leave the time blank to see every custody leg for the vehicle, newest first.
         </p>
 

@@ -18,7 +18,7 @@ afterEach(cleanup);
 describe('EarlyJobClaimNote', () => {
   it('keeps its amber framed look by default (completed-case drawer is not a flat page)', () => {
     render(<EarlyJobClaimNote jobId="J1" canDecide={false} />);
-    const note = screen.getByText(/Early Job · \$25/).parentElement as HTMLElement;
+    const note = screen.getByText(/Early Job · SGD 25\.00/).parentElement as HTMLElement;
     expect(note.className).toContain('rounded-lg');
     expect(note.className).toContain('border border-[color-mix(in_srgb,var(--status-warning-fg)_25%,transparent)]');
     expect(note.className).toContain('overflow-hidden');
@@ -26,7 +26,7 @@ describe('EarlyJobClaimNote', () => {
 
   it('carries the flat hook so a flat page renders it as an amber band', () => {
     render(<EarlyJobClaimNote jobId="J1" canDecide={false} />);
-    const note = screen.getByText(/Early Job · \$25/).parentElement as HTMLElement;
+    const note = screen.getByText(/Early Job · SGD 25\.00/).parentElement as HTMLElement;
     expect(note.classList.contains('flat-early-note')).toBe(true);
   });
 });

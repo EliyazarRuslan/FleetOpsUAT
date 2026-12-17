@@ -1,0 +1,8 @@
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../fonts/Fraunces-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root { --font-fraunces: 'Fraunces'; }

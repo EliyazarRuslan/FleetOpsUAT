@@ -23,7 +23,7 @@ export default function ContractEndingNotice({ onView }: { onView: () => void })
   return (
     <section role="status" aria-labelledby="lj-contract-notice-heading" className="card flex flex-wrap items-start justify-between gap-3 border-l-4 border-l-[var(--color-primary)] px-5 py-4">
       <div className="min-w-0 space-y-2">
-        <h2 id="lj-contract-notice-heading" className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-primary)]">
+        <h2 id="lj-contract-notice-heading" className="text-sm font-bold text-primary-accessible">
           {contracts.length === 1 ? 'Master contract ending soon' : `${contracts.length} Master contracts ending soon`}
         </h2>
         <ul className="space-y-1 text-sm">
@@ -31,13 +31,13 @@ export default function ContractEndingNotice({ onView }: { onView: () => void })
             <li key={c.periodId} className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold text-ink">{c.accountName}</span>
               <span className="text-neutral-500">{contractPeriodText(c.from, c.to)}</span>
-              <span className={`font-semibold tabular-nums ${c.daysLeft <= 3 ? 'text-[var(--status-danger-fg)]' : 'text-[var(--color-primary)]'}`}>· {daysLeftText(c.daysLeft)}</span>
+              <span className={`font-semibold tabular-nums ${c.daysLeft <= 3 ? 'text-[var(--status-danger-fg)]' : 'text-primary-accessible'}`}>· {daysLeftText(c.daysLeft)}</span>
             </li>
           ))}
         </ul>
       </div>
       <button type="button" onClick={onView}
-        className="interactive shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-sm font-semibold text-ink hover:border-[var(--color-primary)]">
+        className="interactive touch-hit shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-sm font-semibold text-ink hover:border-[var(--color-primary)]">
         View Master Contracts
       </button>
     </section>

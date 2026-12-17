@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { earlyEarnedSummary, earlyResultTone, fmtSgd, jobStatusTone, plannerDayLine, slotMeter, slotTileFoot } from './plannerDisplay';
 
 describe('plannerDayLine', () => {
+  it('does not add a weekday to a placeholder or impossible date', () => {
+    expect(plannerDayLine('1900-01-01')).toBe('—');
+    expect(plannerDayLine('2026-02-30')).toBe('2026-02-30');
+  });
   it('names the weekday and the job count', () => {
     expect(plannerDayLine('2026-11-29', 46)).toBe('Sunday 29 Nov 2026 · 46 jobs');
     expect(plannerDayLine('2026-11-28', 1)).toBe('Saturday 28 Nov 2026 · 1 job');
@@ -54,6 +58,7 @@ describe('money and early job results', () => {
     expect(fmtSgd(25)).toBe('SGD 25.00');
     expect(fmtSgd(1234.5)).toBe('SGD 1,234.50');
     expect(fmtSgd(-12)).toBe('-SGD 12.00');
+    expect(fmtSgd(-0.001)).toBe('SGD 0.00');
   });
   it('tones the result by whether it pays', () => {
     expect(earlyResultTone('ON_TIME')).toBe('success');

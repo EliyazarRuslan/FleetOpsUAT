@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-08-ai-create-job-design.md` (read it first).
 
-Worktree: `/Users/eliyazar/Documents/MX Project/FleetOps/fleetops-ai-jobs`, branch `feat/ai-create-job` off uat main 51808cc7. `node_modules` is a symlink to `../fleetops-ui-flat/node_modules` — never stage it.
+Worktree: `<WORKTREE>`, branch `feat/ai-create-job` off uat main 51808cc7. `node_modules` is a symlink to `../fleetops-ui-flat/node_modules` — never stage it.
 
 ## Global Constraints
 

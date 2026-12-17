@@ -1,6 +1,8 @@
 'use client';
 
-import { fmtSgTime } from '@/lib/sgTime';
+import { fmtTime } from '@/lib/format/date';
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { RECEIPT_COLUMNS } from './DayReceiptRows';
 import { isFailureReviewed } from './ledger.helpers';
 import type { LedgerLine } from './types';
@@ -28,7 +30,7 @@ export function DayReceiptFailureRow({
   if (!f) return null;
   const reviewed = isFailureReviewed(line);
   const reviewedNote = f.reviewedAt
-    ? `Reviewed by ${f.reviewedBy ?? 'CCE'} · ${fmtSgTime(f.reviewedAt)}`
+    ? `Reviewed by ${f.reviewedBy ?? 'CCE'} · ${fmtTime(f.reviewedAt)}`
     : line.deductions.length > 0
       ? 'Reviewed — deducted below'
       : 'Paid unless deducted — check the reason, then OK or Deduct.';
@@ -36,9 +38,9 @@ export function DayReceiptFailureRow({
     <tr className="text-xs">
       <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1.5 pl-6" colSpan={RECEIPT_COLUMNS - 1}>
         <span aria-hidden className="mr-1 text-[var(--status-danger-fg)]">⤷</span>
-        <span className="font-semibold text-ink">Failed {fmtSgTime(f.at)}</span>
+        <span className="font-semibold text-ink">Failed {fmtTime(f.at)}</span>
         {f.by && <span className="text-neutral-600"> by {f.by}</span>}
-        <span className="mx-1.5 text-neutral-300">·</span>
+        <span className="mx-1.5 text-neutral-500">·</span>
         <span className="italic text-neutral-700">{f.reason ? `“${f.reason}”` : 'No reason given'}</span>
         <span className={`ml-3 text-xs ${reviewed ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-warning-fg)]'}`}>
           {reviewedNote}
@@ -51,7 +53,7 @@ export function DayReceiptFailureRow({
             onClick={() => onReview(line)}
             disabled={reviewing}
             aria-label={`Keep the failed visit pay for ${line.jobRef ?? 'this job'}`}
-            className="interactive rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10 disabled:opacity-50"
+            className={cn('interactive touch-hit rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
           >
             OK ✓
           </button>

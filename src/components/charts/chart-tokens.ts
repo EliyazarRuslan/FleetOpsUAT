@@ -2,8 +2,7 @@
 // Single source of truth for chart geometry + color, extracted verbatim from
 // the analytics page so every chart surface stays visually consistent. Colors
 // reference CSS custom properties so a palette change in globals.css cascades
-// to every chart without edits here. Raw rgb is retained only where we need to
-// interpolate alpha in JS (heat grid).
+// to every chart without edits here.
 
 import { fmtDate } from '@/lib/format/date';
 
@@ -24,19 +23,18 @@ export const CHART_TEXT_MIN = 12;
 
 // ── Tokens (sourced from globals.css @theme brand palette) ────
 // Color strings use CSS custom properties so a palette change in
-// globals.css cascades to every chart without edits here. Raw rgb is
-// retained only where we need to interpolate alpha in JS (heat grid).
+// globals.css cascades to every chart without edits here.
 export const CHART = {
-  primary: 'var(--color-primary-dark)',          // #D48E1A — Goldbell deep
-  primaryLight: 'var(--color-primary)',          // #F5A623 — Goldbell gold
+  primary: 'var(--color-primary-dark)',
+  primaryLight: 'var(--color-primary)',
   // Ink, not the charcoal surface token: chart marks/labels must flip light in
-  // dark mode (#1C1C1E in light, #ECEAE6 in dark).
+  // dark mode.
   charcoal: 'var(--color-ink)',
   emerald: 'var(--status-success-fg)',           // semantic success
   amber: 'var(--color-primary-dark)',            // warning → brand deep
   sky: 'var(--status-info-fg)',                  // semantic info
   red: 'var(--status-danger-fg)',                // semantic danger
-  orange: 'var(--color-warning)',                // #92400E
+  orange: 'var(--color-warning)',
   neutral: 'var(--color-neutral-400)',
   grid: 'var(--color-neutral-200)',
   text: 'var(--color-neutral-500)',
@@ -48,9 +46,11 @@ export const CHART = {
   cursor: 'color-mix(in srgb, var(--color-ink) 5%, transparent)',
 };
 
-// Raw rgb triplet for the primary-dark token (#D48E1A) — used only for the
-// heat grid alpha ramp where `rgba()` requires channel values inline.
-export const CHART_PRIMARY_RGB = '212, 142, 26';
+// Cells and legend share the same accent. Keep the old three-decimal alpha.
+export function heatColor(alpha: number): string {
+  const percent = (Number(alpha.toFixed(3)) * 100).toFixed(1);
+  return `color-mix(in srgb, ${CHART.primary} ${percent}%, transparent)`;
+}
 
 // ── Categorical series palette ────────────────────────────────
 // THE ORDER IS LOAD-BEARING. Slot 0 is the first series, slot 1 the second, and
@@ -59,14 +59,14 @@ export const CHART_PRIMARY_RGB = '212, 142, 26';
 // are on screen and the same entity wears the same hue across every chart in a
 // dashboard.
 //
-// Validated against the cream chart surface (#F5F0EB) with the dataviz
+// Validated against the cream chart surface with the dataviz
 // six-check validator — lightness band, chroma floor, adjacent-pair CVD
 // separation (worst ΔE 13.0 deutan), normal-vision floor (worst ΔE 24.5) and
 // ≥3:1 contrast all pass. Re-run the validator before changing any value.
-// Values live in CSS (--chart-cat-1…6 in globals.css; brighter dark-mode
-// slots in dark.css) so series stay ≥3:1 on dark cards. Light hex:
-// #B45309 #1D4ED8 #047857 #7C3AED #0891B2 #BE185D. Never append hex alpha to
-// these — use color-mix(in srgb, <slot> N%, transparent).
+// The --chart-cat-1…6 slots follow the look and mode.
+// polish-allow:colour-literal Document the validated Charcoal light series order
+// Charcoal light uses #B45309 #1D4ED8 #047857 #7C3AED #0891B2 #BE185D.
+// Never append hex alpha to these variables. Use color-mix(in srgb, <slot> N%, transparent).
 export const CAT_PALETTE = [
   'var(--chart-cat-1)', 'var(--chart-cat-2)', 'var(--chart-cat-3)',
   'var(--chart-cat-4)', 'var(--chart-cat-5)', 'var(--chart-cat-6)',

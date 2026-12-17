@@ -108,7 +108,7 @@ describe('whyAmount evidence', () => {
 
   it('Detailing $2 evidence excludes recovery-form details', () => {
     const rows = whyAmount('Detailing $2', 'DETAILING', days)?.rows ?? [];
-    expect(rows).toEqual([{ date: '2026-09-07', label: '3 details × $2', amount: 6 }]);
+    expect(rows).toEqual([{ date: '2026-09-07', label: '3 details × SGD 2', amount: 6 }]);
   });
 
   it('returns null for non-auto types', () => {
@@ -127,7 +127,7 @@ describe('receipt line helpers', () => {
 
   it('labels lines and resolves the deduction targetRef per kind', () => {
     expect(lineLabel(job)).toBe('CRSVC00194');
-    expect(lineLabel(daily)).toBe('$10 Daily WD incentive');
+    expect(lineLabel(daily)).toBe('SGD 10 Daily WD incentive');
     expect(lineLabel(duty)).toBe('Breakdown roster duty · No. 2');
     expect(deductionTargetRef(job)).toBe('r1');
     expect(deductionTargetRef(daily)).toBe('RECOVERY');
@@ -142,7 +142,7 @@ describe('receipt line helpers', () => {
   it('validateDeduction rejects empty / zero / over-remaining / missing reason', () => {
     expect(validateDeduction('', 'reason', 10)).toMatch(/above 0/);
     expect(validateDeduction('0', 'reason', 10)).toMatch(/above 0/);
-    expect(validateDeduction('10.01', 'reason', 10)).toMatch(/Only 10.00/);
+    expect(validateDeduction('10.01', 'reason', 10)).toMatch(/Only SGD 10\.00/);
     expect(validateDeduction('5', 'ok', 10)).toMatch(/reason/);
     expect(validateDeduction('5', 'job disputed', 10)).toBeNull();
   });

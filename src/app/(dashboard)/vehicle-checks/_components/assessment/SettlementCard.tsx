@@ -1,4 +1,4 @@
-import { fmtSgDateTime } from '@/lib/sgTime';
+import { fmtDateTime } from '@/lib/format/date';
 import type { AssessmentView } from '../../_lib/assessment/types';
 import AssessmentPanel from './AssessmentPanel';
 
@@ -17,8 +17,8 @@ export default function SettlementCard({ view }: { view: AssessmentView }) {
   return (
     <AssessmentPanel title="Settlement">
       <dl className="flex flex-col gap-2">
-        {view.signedAt && <Row label="Signed">{view.signedByName ?? 'CCE'} · {fmtSgDateTime(view.signedAt)}</Row>}
-        {view.sentAt && <Row label="Sent">{view.sentTo.join(', ')} · {fmtSgDateTime(view.sentAt)}</Row>}
+        {view.signedAt && <Row label="Signed">{view.signedByName ?? 'CCE'} · {fmtDateTime(view.signedAt)}</Row>}
+        {view.sentAt && <Row label="Sent">{view.sentTo.join(', ')} · {fmtDateTime(view.sentAt)}</Row>}
         {view.charge && <Row label="Customer charge">{view.charge.ref} · {view.charge.status.toLowerCase()}</Row>}
         {view.outcomeNote && <Row label="Outcome note">{view.outcomeNote}</Row>}
       </dl>

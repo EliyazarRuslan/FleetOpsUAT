@@ -50,7 +50,7 @@ function AccountRow({ item, expanded, onToggle }: { item: LimousineAccount; expa
           aria-expanded={expanded}
           aria-controls={`account-details-${item.id}`}
           onClick={onToggle}
-          className="interactive inline-flex shrink-0 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] px-3 py-2 text-sm font-semibold text-ink hover:border-[var(--color-primary)]"
+          className="interactive dashboard-touch inline-flex shrink-0 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] px-3 py-2 text-sm font-semibold text-ink hover:border-[var(--color-primary)]"
         >
           {expanded ? 'Hide details' : 'Details'}
           <svg className={`size-4 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">

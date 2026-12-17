@@ -53,10 +53,10 @@ function SortButton<T>({ col, sort, onSort }: { col: DataColumn<T> & { sortKey: 
       type="button"
       onClick={() => onSort(col.sortKey)}
       aria-label={`Sort by ${col.label}`}
-      className="interactive flex w-full items-center gap-1 whitespace-nowrap px-3 py-2 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+      className="interactive dashboard-touch flex w-full items-center gap-1 whitespace-nowrap px-3 py-2 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
     >
       {col.label}
-      <span aria-hidden className={cn('text-xs leading-none', active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300')}>
+      <span aria-hidden className={cn('text-xs leading-none', active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-500')}>
         {active && sort ? SORT_GLYPH[sort.dir] : '⇅'}
       </span>
     </button>

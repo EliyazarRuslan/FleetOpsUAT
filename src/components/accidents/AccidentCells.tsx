@@ -10,7 +10,7 @@ import type { AccidentRow } from './types';
 const DAYS_IN_WS_DANGER = 30;
 
 function Dash() {
-  return <span className="text-neutral-300">—</span>;
+  return <span className="text-neutral-500">—</span>;
 }
 
 export function ClaimCell({ row }: { row: AccidentRow }) {

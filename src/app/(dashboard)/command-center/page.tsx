@@ -13,6 +13,7 @@ import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
 import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Page from '@/components/ui/Page';
+import { preferredScrollBehavior } from '@/lib/a11y';
 
 import type { CancelledJob, DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
@@ -175,7 +176,7 @@ function CommandCenterPageInner() {
   const toggleCollapse = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
 
   // KPI tile clicks → jump to the matching section (table view only renders
-  // them): switch view, force the section open, then smooth-scroll to it.
+  // them): switch view, force the section open, then scroll to it.
   const [readyReturnOpenSignal, setReadyReturnOpenSignal] = useState(0);
   const [backlogOpenSignal, setBacklogOpenSignal] = useState(0);
   const jumpToSection = (id: string, prepare?: () => void) => {
@@ -192,7 +193,7 @@ function CommandCenterPageInner() {
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;
       const top = container.scrollTop + el.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
-      container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      container.scrollTo({ top: Math.max(0, top), behavior: preferredScrollBehavior() });
     }, 100);
   };
   const jumpToBreakdowns = () =>

@@ -1,7 +1,8 @@
 import type { InputHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 import FormField from './FormField';
-import { CONTROL_CLS } from './controlStyles';
+import { FieldShell } from './LockedAdornment';
+import { CONTROL_CLS, NATIVE_FIELD_CLS } from './controlStyles';
 
 interface DateFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> {
   id: string;
@@ -18,17 +19,19 @@ interface DateFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'ty
 function DateInput({ kind, id, label, value, onChange, required, hint, error, className, ...rest }: DateFieldProps & { kind: 'date' | 'datetime-local' }) {
   return (
     <FormField label={label} htmlFor={id} required={required} hint={hint} error={error} className={className}>
-      <input
-        {...rest}
-        id={id}
-        type={kind}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        aria-required={required || undefined}
-        aria-invalid={error ? true : undefined}
-        className={cn(CONTROL_CLS, 'tabular-nums', error && 'border-[var(--color-danger)]')}
-      />
+      <FieldShell locked={rest.disabled || rest.readOnly}>
+        <input
+          {...rest}
+          id={id}
+          type={kind}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          required={required}
+          aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
+          className={cn(CONTROL_CLS, NATIVE_FIELD_CLS, 'tabular-nums', error && 'border-[var(--color-danger)]')}
+        />
+      </FieldShell>
     </FormField>
   );
 }

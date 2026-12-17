@@ -125,8 +125,8 @@ function DayRow({
   onToggle: () => void;
   onClose: () => void;
 }) {
-  const { isSunday, worked, hasOt, remarks, detailingCount, recoveryCount, rowBg } = dayRowFlags(d);
-  const muted = dayHasActivity(d) ? '' : 'text-neutral-400';
+  const { worked, hasOt, remarks, detailingCount, recoveryCount, rowBg } = dayRowFlags(d);
+  const muted = dayHasActivity(d) ? '' : 'text-neutral-500';
 
   return (
     <>
@@ -144,7 +144,7 @@ function DayRow({
         className={['interactive cursor-pointer hover:bg-[var(--color-primary)]/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink', rowBg, muted].join(' ')}
         title={d.publicHoliday ?? undefined}
       >
-        <DayDateCells d={d} isSunday={isSunday} dateLabel={fmtDayShort(d.date)} />
+        <DayDateCells d={d} dateLabel={fmtDayShort(d.date)} />
         <DayTimeCells d={d} worked={worked} hasOt={hasOt} />
         <DayOtReasonCell d={d} />
         <td className={`${CELL} font-semibold text-ink`}>{detailingCount > 0 ? detailingCount : ''}</td>

@@ -20,7 +20,7 @@ function CheckLink({ checkId }: { checkId: string | null }) {
       href={preopenCheckHref(checkId)}
       target="_blank"
       rel="noopener noreferrer"
-      className="interactive inline-block rounded text-sm font-semibold text-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="touch-hit interactive inline-block rounded text-sm font-semibold text-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       Open the pre-open check
     </a>

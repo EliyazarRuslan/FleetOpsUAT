@@ -28,11 +28,11 @@ function PassFailToggle({
           onClick={() => onChange('pass')}
           aria-pressed={value === 'pass'}
           // flat-allow: pass/fail toggle button
-          className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md font-bold transition-colors touch-manipulation border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+          className={`dashboard-touch inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md font-bold transition-colors touch-manipulation border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
             value === 'pass'
               ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)] ring-2 ring-[var(--status-success-border)]'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
-          } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          } disabled:cursor-not-allowed disabled:text-disabled-fg`}
         >
           <svg className="size-4 shrink-0" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -45,11 +45,11 @@ function PassFailToggle({
           onClick={() => onChange('fail')}
           aria-pressed={value === 'fail'}
           // flat-allow: pass/fail toggle button
-          className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md font-bold transition-colors touch-manipulation border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+          className={`dashboard-touch inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md font-bold transition-colors touch-manipulation border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
             value === 'fail'
               ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)] ring-2 ring-[var(--status-danger-border)]'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
-          } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          } disabled:cursor-not-allowed disabled:text-disabled-fg`}
         >
           <svg className="size-4 shrink-0" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

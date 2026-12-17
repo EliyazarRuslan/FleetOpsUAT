@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { PhotoCaption } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { MediaThumb } from '@/components/ui/MediaThumb';
+import Spinner from '@/components/ui/spinner';
 import { fmtDate, fmtDateTime, fmtTime as fmtClock } from '@/lib/format/date';
 
 interface AttachmentGridProps {
@@ -16,7 +17,7 @@ interface AttachmentGridProps {
   trailing?: ReactNode;
   /** When provided, each tile gets a remove control (permission-gated by the caller). */
   onRemove?: (url: string) => void;
-  /** URL currently being removed — its tile dims and the control disables. */
+  /** URL currently being removed — its remove control disables and shows a spinner. */
   removingUrl?: string | null;
 }
 
@@ -55,7 +56,7 @@ function isPdf(url: string, cap: PhotoCaption | undefined): boolean {
 export default function AttachmentGrid({ urls, captions, trailing, onRemove, removingUrl }: AttachmentGridProps) {
   const safeUrls = urls.filter(isSafeUploadUrl);
   if (safeUrls.length === 0 && !trailing) {
-    return <span className="text-xs text-neutral-300">-</span>;
+    return <span className="text-xs text-neutral-500">-</span>;
   }
   return (
     <div className="flex flex-wrap gap-2">
@@ -63,7 +64,7 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
         const cap = captions?.[url];
         const removing = removingUrl === url;
         return (
-          <div key={url} className={`relative w-16 ${removing ? 'opacity-50' : ''}`}>
+          <div key={url} className="relative w-16" aria-busy={removing}>
             {onRemove && (
               <button
                 type="button"
@@ -72,11 +73,13 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
                 aria-label={`Remove attachment ${i + 1}`}
                 title="Remove attachment"
                 // flat-allow: remove badge floating on a photo thumbnail
-                className="interactive absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-inverse text-on-inverse shadow hover:bg-[var(--color-danger)] disabled:cursor-default"
+                className="interactive touch-hit absolute -right-1.5 -top-1.5 z-10 flex size-5 after:-translate-x-3 after:translate-y-3 items-center justify-center rounded-full bg-inverse text-on-inverse shadow hover:bg-[var(--color-danger)] disabled:cursor-default"
               >
-                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                {removing ? <Spinner size="sm" className="border-current border-t-transparent" /> : (
+                  <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                )}
               </button>
             )}
             <a
@@ -113,7 +116,7 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
                 <p className="tabular-nums text-xs font-semibold leading-tight text-neutral-600" title={fmtStamp(cap.at)}>
                   {fmtTime(cap.at)}
                 </p>
-                <p className="truncate tabular-nums text-xs leading-tight text-neutral-400" title={fmtStamp(cap.at)}>
+                <p className="truncate tabular-nums text-xs leading-tight text-neutral-500" title={fmtStamp(cap.at)}>
                   {fmtDay(cap.at)}
                 </p>
               </>

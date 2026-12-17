@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+
 /**
  * Fixed-height pager for the backlog lanes — same anatomy as the Job Journey
  * timeline's pager (range counter + prev/next + page indicator), so a long
@@ -79,7 +81,7 @@ function PagerButton({
       disabled={disabled}
       aria-label={ariaLabel}
       // flat-allow: button
-      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
+      className={`interactive touch-hit rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-primary-accessible ${DISABLED_CONTROL}`}
     >
       {label}
     </button>

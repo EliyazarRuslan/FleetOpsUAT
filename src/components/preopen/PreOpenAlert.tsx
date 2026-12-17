@@ -38,7 +38,7 @@ export default function PreOpenAlert({ state, className }: PreOpenAlertProps) {
           href={preopenCheckHref(state.checkId)}
           target="_blank"
           rel="noopener noreferrer"
-          className="interactive whitespace-nowrap rounded font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+          className="touch-hit interactive whitespace-nowrap rounded font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
         >
           Open check
         </a>

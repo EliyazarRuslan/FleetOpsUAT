@@ -40,7 +40,7 @@ export default function FieldDiffList({
               ) : hasPrevious && (change.oldValue ?? '') === (change.newValue ?? '') ? (
                 <span className="flex flex-wrap items-baseline gap-2">
                   <ValueChips value={newValue} tone="new" />
-                  <span className="text-neutral-400">unchanged (saved again)</span>
+                  <span className="text-neutral-500">unchanged (saved again)</span>
                 </span>
               ) : hasPrevious ? (
                 <span
@@ -48,13 +48,13 @@ export default function FieldDiffList({
                   title={change.beforeInferred ? 'Before value taken from the previous logged change' : undefined}
                 >
                   <ValueChips value={oldValue} tone="old" />
-                  <span aria-hidden className="text-neutral-300">→</span>
+                  <span aria-hidden className="text-neutral-500">→</span>
                   <span className="sr-only">changed to</span>
                   <ValueChips value={newValue} tone="new" />
                 </span>
               ) : (
                 <span className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-neutral-400">set to</span>
+                  <span className="text-neutral-500">set to</span>
                   <ValueChips value={newValue} tone="new" />
                 </span>
               )}

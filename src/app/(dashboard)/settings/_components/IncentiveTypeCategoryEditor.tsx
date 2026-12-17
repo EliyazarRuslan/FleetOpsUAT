@@ -18,7 +18,7 @@ interface DraftType {
 }
 
 const pill =
-  'h-10 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 text-sm focus:border-ink focus:outline-none';
+  'h-10 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 text-sm focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /**
  * One incentive table's type list (DETAILING or RECOVERY) — view as pills,
@@ -70,11 +70,11 @@ export default function IncentiveTypeCategoryEditor({
         <div className="flex items-baseline gap-2">
           <h4
             id={`incentive-types-${category}`}
-            className="text-sm font-extrabold tracking-[var(--tracking-label)] text-ink uppercase"
+            className="text-sm font-extrabold text-ink"
           >
             {title}
           </h4>
-          <span className="text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">
+          <span className="text-2xs font-semibold text-neutral-500">
             {hint}
           </span>
         </div>
@@ -97,20 +97,20 @@ export default function IncentiveTypeCategoryEditor({
               className={`flex items-center gap-2 rounded-sm border px-3.5 py-1.5 text-sm ${
                 t.active
                   ? 'border-[var(--color-warm-border)] bg-surface-raised text-ink'
-                  : 'border-dashed border-neutral-300 bg-neutral-50 text-neutral-400 line-through'
+                  : 'border-dashed border-neutral-300 bg-neutral-50 text-neutral-500 line-through'
               }`}
             >
-              <span className="text-2xs font-semibold text-neutral-400 tabular-nums">{i + 1}</span>
+              <span className="text-2xs font-semibold text-neutral-500 tabular-nums">{i + 1}</span>
               {t.label}
             </li>
           ))}
-          {types.length === 0 && <li className="text-sm text-neutral-400">No types yet.</li>}
+          {types.length === 0 && <li className="text-sm text-neutral-500">No types yet.</li>}
         </ul>
       ) : (
         <div className="space-y-2 rounded-2xl border border-[var(--color-warm-border)] bg-surface-raised p-4">
           {draft.map((r, i) => (
             <div key={i} className="flex items-center gap-2"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity */}
-              <span className="w-6 shrink-0 text-xs text-neutral-400 tabular-nums">{i + 1}</span>
+              <span className="w-6 shrink-0 text-xs text-neutral-500 tabular-nums">{i + 1}</span>
               <input
                 type="text"
                 maxLength={100}
@@ -132,7 +132,7 @@ export default function IncentiveTypeCategoryEditor({
                 type="button"
                 onClick={() => setDraft((prev) => (prev ? prev.filter((_, idx) => idx !== i) : prev))}
                 aria-label="Remove type"
-                className="interactive shrink-0 rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+                className="interactive touch-hit shrink-0 rounded p-1 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
               >
                 <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

@@ -7,7 +7,7 @@ import type { FormLayout } from './sectionStyles';
 export const INPUT_CLS = CONTROL_CLS;
 export const LABEL_CLS = 'label-th mb-1 block';
 // flat-allow: textarea control
-export const TEXTAREA_CLS = 'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 resize-y';
+export const TEXTAREA_CLS = 'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 resize-y';
 
 
 /** Every section reads the flat form record and writes back one key at a time. */

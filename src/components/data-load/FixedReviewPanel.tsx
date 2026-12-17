@@ -41,17 +41,17 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3 text-sm">
         <span className="font-semibold text-ink">{fileName}</span>
-        <span className="text-neutral-400" aria-hidden>·</span>
+        <span className="text-decor" aria-hidden>·</span>
         <span className="text-neutral-600">{fmtCount(preview.totalRows, 'row')}</span>
         {preview.newCount != null && (
           <>
-            <span className="text-neutral-400" aria-hidden>·</span>
+            <span className="text-decor" aria-hidden>·</span>
             <span className="text-[var(--status-success-fg)]">{fmtInt(preview.newCount)} new</span>
           </>
         )}
         {preview.updateCount != null && (
           <>
-            <span className="text-neutral-400" aria-hidden>·</span>
+            <span className="text-decor" aria-hidden>·</span>
             <span className="text-[var(--status-info-fg)]">{fmtInt(preview.updateCount)} will update</span>
           </>
         )}
@@ -101,7 +101,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
                   <tr key={row[0]} className="hover:bg-neutral-50/50">
                     {row.map((cell, ci) => (
                       <td key={preview.sample.headers[ci] ?? ci} className="whitespace-nowrap px-4 py-2 text-neutral-600">
-                        {cell || <span className="text-neutral-300">—</span>}
+                        {cell || <span className="text-neutral-500">—</span>}
                       </td>
                     ))}
                   </tr>

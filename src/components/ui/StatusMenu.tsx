@@ -153,7 +153,7 @@ export default function StatusMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel ?? 'Change status'}
-        className="inline-flex items-center gap-1 rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="dashboard-touch inline-flex items-center gap-1 rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         {trigger}
         <svg className="size-3 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>

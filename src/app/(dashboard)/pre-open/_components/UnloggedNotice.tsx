@@ -1,10 +1,10 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { plainErrorMessage } from '@/components/ui/errorMessage';
 import { PlateCell } from '@/components/ui/table';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { useLogVoucher, type UnloggedVoucher } from '../_lib/api';
 
 interface UnloggedNoticeProps {
@@ -24,7 +24,7 @@ function VoucherItem({ voucher, canLog, logging, onLog }: { voucher: UnloggedVou
         <span className="text-xs font-semibold tabular-nums">{voucher.voucherNo}</span>
         <PlateCell plate={voucher.plate} className="text-[var(--status-warning-fg)]" />
         <span className="text-xs tabular-nums">
-          Signed {fmtSgDateTime(voucher.signedAt) || '—'}{voucher.createdByName ? ` · ${voucher.createdByName}` : ''}
+          Signed {fmtDateTime(voucher.signedAt) || '—'}{voucher.createdByName ? ` · ${voucher.createdByName}` : ''}
         </span>
       </span>
       {canLog && (

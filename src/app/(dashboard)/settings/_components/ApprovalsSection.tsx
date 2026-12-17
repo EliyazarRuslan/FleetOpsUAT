@@ -4,13 +4,12 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
-import EmptyState from '@/components/ui/EmptyState';
+import QueryState from '@/components/ui/QueryState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { fmtCount } from '@/lib/format/number';
 
 import { useSettingsUsers } from '../_lib/useSettingsUsers';
-import { ErrorBanner, TableRowSkeleton } from './skeletons';
 import ServiceAccountBadge from './ServiceAccountBadge';
 import LegacyQuotationLinkSetting from './LegacyQuotationLinkSetting';
 
@@ -33,7 +32,7 @@ export default function ApprovalsSection() {
   const [selectedUserId, setSelectedUserId] = useState('');
   const [actionError, setActionError] = useState('');
 
-  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Approver[] }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Approver[] }>({
     // includeService: admins must still see (and remove) a service login already in the pool.
     queryKey: ['quotation-approvers', 'admin'],
     queryFn: async () => {
@@ -99,7 +98,6 @@ export default function ApprovalsSection() {
       description={`Users allowed to approve or reject workshop quotations. A quotation routed to a specific person can only be decided by them (or a super admin). Empty list = role-based approval. Service and test logins are never offered.${approvers.length ? ` · ${fmtCount(approvers.length, 'approver')}` : ''}`}
     >
       <LegacyQuotationLinkSetting />
-      {isError && <ErrorBanner message="Failed to load approvers" onRetry={() => refetch()} />}
       {actionError && <ErrorInlineAlert className="mb-3" message={actionError} />}
 
       {/* Add approver */}
@@ -125,16 +123,16 @@ export default function ApprovalsSection() {
       </div>
 
       {/* Approver list */}
-      {isLoading && !data ? (
-        <div className="card overflow-hidden p-0" aria-busy="true" aria-label="Loading approvers">
-          {Array.from({ length: 3 }).map((_, i) => <TableRowSkeleton key={i} cols={3} />)}
-        </div>
-      ) : approvers.length === 0 ? (
-        <EmptyState
-          title="No approvers configured"
-          description="Quotation approval falls back to role-based rules (managers, CCE) until approvers are added."
-        />
-      ) : (
+      <QueryState
+        what="approvers"
+        query={{ isPending: isLoading, isError, error, refetch }}
+        hasData={approvers.length > 0}
+        isEmpty={approvers.length === 0}
+        empty={{
+          title: 'No approvers configured',
+          description: 'Quotation approval uses role-based rules until approvers are added.',
+        }}
+      >
         <div className="card overflow-hidden p-0">
           <table className="w-full text-xs">
             <thead>
@@ -167,7 +165,7 @@ export default function ApprovalsSection() {
             </tbody>
           </table>
         </div>
-      )}
+      </QueryState>
     </SettingsSection>
   );
 }

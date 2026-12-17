@@ -83,7 +83,7 @@ export default function UsersList({
                     onClick={() => onEdit(u)}
                     title="Edit roles"
                     aria-label={`Edit roles for ${displayName(u)}`}
-                    className="interactive flex max-w-full flex-wrap gap-1.5 rounded-md p-0.5 text-left hover:bg-neutral-100"
+                    className="interactive touch-hit flex max-w-full flex-wrap gap-1.5 rounded-md p-0.5 text-left hover:bg-neutral-100"
                   >
                     <RoleBadges roles={userRoles(u)} />
                   </button>
@@ -119,7 +119,7 @@ export default function UsersList({
             key={u.id}
             type="button"
             onClick={() => onMobileSelect(u)}
-            className="w-full px-4 py-3 text-left hover:bg-neutral-50/50 transition-colors"
+            className="dashboard-touch w-full px-4 py-3 text-left hover:bg-neutral-50/50 transition-colors"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -136,7 +136,7 @@ export default function UsersList({
             </div>
             <div className="flex flex-wrap items-center gap-1.5 mt-2 min-w-0">
               <RoleBadges roles={userRoles(u)} />
-              <span className="text-xs text-neutral-400 truncate min-w-0 whitespace-nowrap" suppressHydrationWarning>
+              <span className="text-xs text-neutral-500 truncate min-w-0 whitespace-nowrap" suppressHydrationWarning>
                 {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
                 {u.last_login_at ? formatLastLogin(u.last_login_at) : 'Never logged in'}
               </span>

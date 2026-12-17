@@ -11,7 +11,7 @@ export default function ContextCard({ ctx }: { ctx: ApproverContext }) {
     <section aria-label="Quote context" className="card space-y-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-2xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">Vehicle</p>
+          <p className="text-2xs font-semibold text-[var(--color-primary-accessible)]">Vehicle</p>
           <p className="text-xl font-semibold tabular-nums text-ink">{ctx.vehicle.plate ?? '—'}</p>
           <p className="text-sm text-neutral-600">{ctx.vehicle.model ?? 'Model not recorded'}</p>
         </div>
@@ -65,7 +65,7 @@ export default function ContextCard({ ctx }: { ctx: ApproverContext }) {
           <ul className="flex gap-2 overflow-x-auto pb-1">
             {ctx.photos.map((url, i) => (
               <li key={url} className="shrink-0">
-                <a href={url} target="_blank" rel="noreferrer" className="interactive block overflow-hidden rounded-md border border-[var(--color-warm-border)]">
+                <a href={url} target="_blank" rel="noreferrer" className="dashboard-touch interactive block overflow-hidden rounded-md border border-[var(--color-warm-border)]">
                   {/* eslint-disable-next-line @next/next/no-img-element -- /uploads served by the app (auth-gated media proxy); arbitrary sizes */}
                   <img src={thumbUrl(url, 320)} alt={`Vehicle condition, ${i + 1} of ${ctx.photos.length}`} width={96} height={96} loading="lazy" decoding="async" className="size-24 object-cover" />
                 </a>

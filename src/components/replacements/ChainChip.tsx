@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
@@ -33,7 +34,7 @@ function HopReasons({ hops }: { hops: ChainHop[] }) {
             {hop.isActive ? (
               <span className="ml-1.5 font-semibold text-[var(--status-success-fg)]">· current</span>
             ) : (
-              hop.days != null && <span className="ml-1.5 text-neutral-400">· {dayLabel(hop.days)}</span>
+              hop.days != null && <span className="ml-1.5 text-neutral-500">· {dayLabel(hop.days)}</span>
             )}
           </dd>
         </div>
@@ -111,7 +112,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
         aria-label={`${label} for ${root} — show cover history`}
         title={`${root} has been covered by ${hopCount} vehicles — click for the trail`}
         // flat-allow: chip — cover chain
-        className="interactive inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-xs font-semibold text-ink hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        className={`interactive touch-hit inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-xs font-semibold text-ink hover:bg-[var(--color-primary)]/25 ${FOCUS_RING_INSET}`}
       >
         <svg className="size-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
@@ -144,10 +145,10 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
             <span className="font-bold text-ink">{root}</span>
             {hops.map((hop) => (
               <Fragment key={hop.eventId}>
-                <span aria-hidden className="text-neutral-300">→</span>
+                <span aria-hidden className="text-neutral-500">→</span>
                 <span className={hop.isActive ? 'font-bold text-[var(--status-success-fg)]' : 'font-semibold text-neutral-600'}>
                   {hop.coveringVehicle}
-                  <span className="ml-0.5 font-normal text-neutral-400">
+                  <span className="ml-0.5 font-normal text-neutral-500">
                     ({hop.isActive ? 'current' : dayLabel(hop.days) || '—'})
                   </span>
                 </span>

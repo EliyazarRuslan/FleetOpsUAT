@@ -146,7 +146,7 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
       <td className="px-4 py-3 text-neutral-700">
         <div className="font-medium">{voucher.customer_name || '—'}</div>
         {voucher.customer_code && (
-          <div className="text-xs text-neutral-400 tabular-nums">{voucher.customer_code}</div>
+          <div className="text-xs text-neutral-500 tabular-nums">{voucher.customer_code}</div>
         )}
       </td>
       <td className="px-4 py-3 text-xs">
@@ -188,7 +188,7 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
         <span className="text-sm font-bold text-ink">
           {amountLabel(voucher.amount)}
         </span>
-        <span className="text-xs text-neutral-400" suppressHydrationWarning>
+        <span className="text-xs text-neutral-500" suppressHydrationWarning>
           {relativeTime(voucher.issued_at)}
         </span>
       </div>

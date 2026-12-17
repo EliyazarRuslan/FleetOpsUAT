@@ -1,4 +1,5 @@
-import { fmtDate } from '@/lib/format/date';
+import { fmtMoney } from '@/lib/format/number';
+import { fmtDateWithWeekday } from '@/lib/format/date';
 import { statusTone } from '@/lib/status/statusTone';
 import { earlyJobPays, type EarlyJobState } from '@/lib/claims/earlyStart';
 
@@ -15,11 +16,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** "Saturday 29 Nov 2026 · 46 jobs"; the count is left out while it loads. */
 export function plannerDayLine(date: string, total?: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  const weekday = m
-    ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
-    : '';
-  const day = [weekday, fmtDate(date)].filter(Boolean).join(' ');
+  const day = fmtDateWithWeekday(date);
   return total == null ? day : `${day} · ${plural(total, 'job')}`;
 }
 
@@ -59,12 +56,7 @@ export function jobStatusTone(status: string | null | undefined): PillTone {
   return statusTone(status);
 }
 
-const MONEY = new Intl.NumberFormat('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/** "SGD 1,234.56" (negatives "-SGD 12.00"). */
-export function fmtSgd(amount: number): string {
-  return `${amount < 0 ? '-' : ''}SGD ${MONEY.format(Math.abs(amount))}`;
-}
+export { fmtMoney as fmtSgd };
 
 /** Early job result → pill tone: paid states green, a held $ amber, the rest muted. */
 export function earlyResultTone(state: EarlyJobState): PillTone {
@@ -76,5 +68,5 @@ export function earlyResultTone(state: EarlyJobState): PillTone {
 /** Header total of the Early jobs card: "2 earned · SGD 50.00". */
 export function earlyEarnedSummary(states: readonly EarlyJobState[], amount: number): string {
   const earned = states.filter(earlyJobPays).length;
-  return `${earned} earned · ${fmtSgd(earned * amount)}`;
+  return `${earned} earned · ${fmtMoney(earned * amount)}`;
 }

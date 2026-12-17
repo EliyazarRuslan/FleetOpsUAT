@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import type { ReactNode } from 'react';
 
 /**
@@ -38,7 +39,7 @@ export function BoardColumn({
       </div>
       <div className="min-h-[120px] flex-1 space-y-2 overflow-y-auto p-2">
         {count === 0 ? (
-          <p className="py-8 text-center text-xs italic text-neutral-400">Empty</p>
+          <p className="py-8 text-center text-xs italic text-neutral-500">Empty</p>
         ) : (
           children
         )}
@@ -77,7 +78,7 @@ function BoardCardBody({ plate, makeModel, colour, tag, covers, meta }: Omit<Boa
             </span>
           )}
           {covers?.trim() && (
-            <span className="inline-flex rounded-sm bg-[var(--color-primary-50)] px-2 py-0.5 text-xs font-medium text-[var(--color-primary-dark)]">
+            <span className="inline-flex rounded-sm bg-[var(--color-primary-50)] px-2 py-0.5 text-xs font-medium text-primary-accessible">
               covers {covers}
             </span>
           )}
@@ -101,7 +102,7 @@ export function BoardCard({ onOpen, ...body }: BoardCardProps) {
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className={`${CARD_CLASS} interactive hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]`}
+      className={`${CARD_CLASS} interactive dashboard-touch hover:border-ink ${FOCUS_RING_INSET}`}
     >
       <BoardCardBody {...body} />
     </button>

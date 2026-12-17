@@ -95,7 +95,7 @@ export default function ActionsPanel({ view, selected, onSelectionChange }: Acti
       {groups.length === 0 && <p className="text-sm text-neutral-600">No prep actions — this check goes straight to QC.</p>}
       {groups.map(({ category, items }) => (
         <div key={category} className="flex flex-col">
-          <h4 className="text-xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500">{CATEGORY_LABEL[category]}</h4>
+          <h4 className="text-xs font-semibold text-neutral-500">{CATEGORY_LABEL[category]}</h4>
           <ul aria-label={CATEGORY_LABEL[category]} className="flex flex-col">
             {items.map((a) => (
               <ActionRow

@@ -1,3 +1,4 @@
+import { fmtNumber } from '@/lib/format/number';
 import { displayPerson } from '@/lib/format/person';
 import type { CompletedRecovery } from './types';
 
@@ -16,5 +17,5 @@ export function replacementLabel(row: Pick<CompletedRecovery, 'replacement_vehic
 
 /** "41 completed recovery jobs". */
 export function jobCountLabel(total: number): string {
-  return `${total.toLocaleString('en-SG')} completed recovery job${total === 1 ? '' : 's'}`;
+  return `${fmtNumber(total)} completed recovery job${total === 1 ? '' : 's'}`;
 }

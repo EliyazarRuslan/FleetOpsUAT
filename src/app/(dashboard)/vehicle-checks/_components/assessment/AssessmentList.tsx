@@ -1,9 +1,9 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import SkeletonRow from '@/components/ui/SkeletonRow';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { PLATE_COL, PlateCell, RowOpenButton, TD, TH, rowClickProps } from '@/components/ui/table';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { cn } from '@/lib/utils';
 import { billableSummary, money, STATUS_LABEL, STATUS_TONE } from '../../_lib/assessment/format';
 import type { AssessListRow } from '../../_lib/assessment/types';
@@ -56,7 +56,7 @@ function Row({ row, selected, opening, openable, onOpen }: RowProps) {
       className={cn('border-t border-[var(--color-warm-border)] transition-colors', openable && 'cursor-pointer hover:bg-[var(--color-muted-bg)]', selected && 'bg-[var(--color-primary-50)]')}
       {...(openable ? rowClickProps(open) : {})}
     >
-      <td className={cn(TD, 'whitespace-nowrap text-xs tabular-nums text-neutral-600')}>{fmtSgDateTime(row.lockedAt ?? row.capturedAt) || '—'}</td>
+      <td className={cn(TD, 'whitespace-nowrap text-xs tabular-nums text-neutral-600')}>{fmtDateTime(row.lockedAt ?? row.capturedAt) || '—'}</td>
       <td className={cn(TD, PLATE_COL)}>
         {openable
           ? <RowOpenButton onOpen={open} label={`${row.plate} assessment`}><PlateCell plate={row.plate} /></RowOpenButton>
@@ -78,14 +78,14 @@ function Card({ row, opening, openable, onOpen }: Omit<RowProps, 'selected'>) {
         aria-haspopup="dialog"
         disabled={!openable}
         onClick={() => onOpen(row)}
-        className="interactive flex w-full flex-col gap-2 border-t border-[var(--color-warm-border)] px-4 py-3 text-left hover:bg-[var(--color-muted-bg)] disabled:cursor-default"
+        className="interactive dashboard-touch flex w-full flex-col gap-2 border-t border-[var(--color-warm-border)] px-4 py-3 text-left hover:bg-[var(--color-muted-bg)] disabled:cursor-default"
       >
         <span className="flex items-center justify-between gap-3">
           <PlateCell plate={row.plate} />
           <span className="text-sm font-semibold tabular-nums text-ink">{totalOf(row)}</span>
         </span>
         <span className="text-xs tabular-nums text-neutral-500">
-          {fmtSgDateTime(row.lockedAt ?? row.capturedAt) || '—'}{row.assessment?.customerName ? ` · ${row.assessment.customerName}` : ''}
+          {fmtDateTime(row.lockedAt ?? row.capturedAt) || '—'}{row.assessment?.customerName ? ` · ${row.assessment.customerName}` : ''}
         </span>
         <AssessmentCell row={row} opening={opening} />
         <span className="text-xs text-neutral-600">{billableSummary(row)}</span>

@@ -1,5 +1,8 @@
+import postcss from 'postcss';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { listSourceFiles } from './source-files';
+import { resolveToken } from './resolve-token';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -122,7 +125,7 @@ describe('dark-mode source guards (dashboard scope)', () => {
     ]) {
       expect(readFileSync(file, 'utf8'), file).not.toMatch(/(?:bg|text|border)-orange-\d/);
     }
-    expect(readFileSync('src/app/dark.css', 'utf8')).toContain('--status-caution-bg');
+    expect(resolveToken('--status-caution-bg', 'dark')).toBe('#3A1E0C');
   });
 
   it('menus, popovers and dialogs use the overlay surface with a visible edge', () => {
@@ -152,5 +155,71 @@ describe('dark-mode source guards (dashboard scope)', () => {
     expect(mapIcons).not.toMatch(/background:\s*var\(--status-\w+-fg\)/);
     const dark = readFileSync('src/app/dark.css', 'utf8');
     expect(dark).not.toMatch(/--status-\w+-solid:/);
+  });
+});
+
+describe('look boundaries', () => {
+  const shell = /(?<![\w-])(?:bg|text|border(?:-[xytrblse])?|ring(?:-offset)?|outline|divide|fill|stroke|from|via|to|accent|caret|decoration|shadow)-(?:focus-)?(?:chrome|header)(?:-[\w-]+)?(?![\w-])|var\(\s*--(?:ds|color)-(?:focus-)?(?:chrome|header)(?:-[\w-]+)?\s*[,)]/g;
+  const attribute = new RegExp([
+    /\bdata-(?:theme|palette|chrome)(?![\w-])/.source,
+    /\bdata-\[(?:theme|palette|chrome)\b/.source,
+    /\bdataset\s*\??\.\s*(?:theme|palette|chrome)\b/.source,
+    /\bdataset\s*(?:\?\.\s*)?\[\s*['"`](?:theme|palette|chrome)['"`]\s*\]/.source,
+    /\{[^{}]*\b(?:theme|palette|chrome)\b[^{}]*\}\s*=\s*[\w.?!]*\bdataset\b/.source,
+  ].join('|'), 'g');
+  const sources = listSourceFiles(['src'], ['.ts', '.tsx', '.css']).map((file) =>
+    ({ file, src: readFileSync(file, 'utf8') }),
+  );
+
+  it('recognises shell variants, opacity modifiers and destructured dataset reads', () => {
+    for (const token of ['bg-chrome/50', 'hover:!text-chrome-muted', 'md:bg-header', 'bg-chrome-active', 'text-header-muted',
+      'border-header-border', 'border-b-header-border', 'outline-focus-chrome', 'var(--ds-header-focus, red)', 'bg-header-hover', 'ring-chrome-border', 'var(--ds-chrome-mark)', 'var( --ds-header-bg)']) {
+      expect(token).toMatch(shell);
+    }
+    expect('const { theme: selected } = root.dataset').toMatch(attribute);
+  });
+
+  it('reserves shell utilities for layout components', () => {
+    const hits = sources.filter(({ file }) => !file.startsWith('src/components/layout/'))
+      .flatMap(({ file, src }) => {
+        // Only the token declarations and shell selectors own these variables in CSS.
+        if (file === 'src/app/globals.css' || file.startsWith('src/app/theme/')) {
+          const css = postcss.parse(src);
+          css.walkAtRules('theme', rule => { rule.remove(); });
+          css.walkRules(/\.dashboard-(?:shell|header)\b/, rule => { rule.remove(); });
+          if (file === 'src/app/theme/aliases.css') css.walkDecls('--chrome-divider', decl => { decl.remove(); });
+          return [...css.toString().matchAll(shell)].map(([name]) => `${file}: ${name}`);
+        }
+        return [...src.matchAll(shell)].map(([name]) => `${file}: ${name}`);
+      });
+    expect(hits).toEqual([]);
+  });
+
+  function lookViolations({ file, src }: { file: string; src: string }) {
+    if (/^src\/(?:lib\/theme|app\/theme|components\/providers)\//.test(file)) return [];
+    return [...src.matchAll(attribute)].map(([name]) => `${file}: ${name}`);
+  }
+
+  it.each([
+    '[data-chrome]', 'dataset.chrome', 'data-[chrome=dark]:block', "dataset['chrome']",
+    '[data-theme]', '[data-palette]', 'dataset.theme', 'dataset.palette', "dataset?.['palette']",
+    "getAttribute('data-theme')", 'getAttribute("data-palette")',
+    'data-[theme=pink]:bg-white', 'group-data-[palette=blue]:flex',
+    'in-data-[theme=vault]:hidden', 'peer-data-[theme=flint]:block',
+  ])('restricts %s to the look owners', (src) => {
+    for (const dir of ['src/lib/theme', 'src/app/theme', 'src/components/providers']) {
+      expect(lookViolations({ file: dir + '/example.tsx', src })).toEqual([]);
+    }
+    for (const dir of ['src/components/layout', 'src/app/(dashboard)', 'src/lib/theme-extra']) {
+      expect(lookViolations({ file: dir + '/example.tsx', src })).toHaveLength(1);
+    }
+  });
+
+  it('ignores unrelated picker state', () => {
+    expect('data-theme-panel dataset.themeSwapping').not.toMatch(attribute);
+  });
+
+  it('reserves theme and palette attributes for theme code and providers', () => {
+    expect(sources.flatMap(lookViolations)).toEqual([]);
   });
 });

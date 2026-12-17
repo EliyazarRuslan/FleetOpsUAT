@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import Combobox from '@/components/ui/form/Combobox';
 import FormField from '@/components/ui/form/FormField';
 import { jobFieldVisible } from '../../_lib/jobFormFields';
@@ -33,7 +34,9 @@ function JobPicField({ form, set, breakdownFlow, ccrRoster = [], jobPic, idPrefi
   }
   return (
     <FormField label="Job PIC" htmlFor={`${idPrefix}-jobPic`} hint="From the vehicle's fleet CCE, else you">
-      <input id={`${idPrefix}-jobPic`} value={jobPic ?? ''} readOnly className={`${INPUT_CLS} bg-neutral-50 text-neutral-600`} />
+      <FieldShell locked>
+        <input id={`${idPrefix}-jobPic`} value={jobPic ?? ''} readOnly className={`${INPUT_CLS} kit-text-field`} />
+      </FieldShell>
     </FormField>
   );
 }

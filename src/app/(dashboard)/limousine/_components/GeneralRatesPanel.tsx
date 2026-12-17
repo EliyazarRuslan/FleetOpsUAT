@@ -47,8 +47,8 @@ function ChauffeurRatesTable({ values, draft, onChange }: {
             {CHAUFFEUR_RATE_FIELDS.map((f) => (
               <td key={f.key} className={TD}>
                 {draft
-                  ? <CellInput id={`lj-chauffeur-${f.key}`} label={`${f.label} (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.chauffeur[f.key]} valid={isRateValueValid(draft.chauffeur[f.key])} onChange={(v) => onChange(f.key, v)} />
-                  : <span className={values.chauffeur[f.key] ? 'font-semibold text-ink' : 'text-neutral-400'}>{perHour(values.chauffeur[f.key])}</span>}
+                  ? <CellInput id={`lj-chauffeur-${f.key}`} label={`${f.label} (SGD per hour)`} prefix="SGD" suffix="/ hour" value={draft.chauffeur[f.key]} valid={isRateValueValid(draft.chauffeur[f.key])} onChange={(v) => onChange(f.key, v)} />
+                  : <span className={values.chauffeur[f.key] ? 'font-semibold text-ink' : 'text-decor'}>{perHour(values.chauffeur[f.key])}</span>}
               </td>
             ))}
           </tr>
@@ -73,12 +73,12 @@ function MalaysiaRateRow({ destination: d, values, draft, onChange }: {
       <td className={TD}>
         {draft
           ? <CellInput id={`lj-my-${d}-min`} label={`${label} minimum booking (hours)`} suffix="hours" value={draft.malaysia[d].minHours} valid={hoursValid(draft.malaysia[d].minHours)} onChange={(v) => onChange(d, 'minHours', v)} />
-          : <span className={row.minHours ? 'text-ink' : 'text-neutral-400'}>{row.minHours ? `${row.minHours} hours` : '—'}</span>}
+          : <span className={row.minHours ? 'text-ink' : 'text-decor'}>{row.minHours ? `${row.minHours} hours` : '—'}</span>}
       </td>
       <td className={TD}>
         {draft
-          ? <CellInput id={`lj-my-${d}-rate`} label={`${label} rate (S$ per hour)`} prefix="S$" suffix="/ hour" value={draft.malaysia[d].rate} valid={isRateValueValid(draft.malaysia[d].rate)} onChange={(v) => onChange(d, 'rate', v)} />
-          : <span className={row.rate ? 'font-semibold text-ink' : 'text-neutral-400'}>{perHour(row.rate)}</span>}
+          ? <CellInput id={`lj-my-${d}-rate`} label={`${label} rate (SGD per hour)`} prefix="SGD" suffix="/ hour" value={draft.malaysia[d].rate} valid={isRateValueValid(draft.malaysia[d].rate)} onChange={(v) => onChange(d, 'rate', v)} />
+          : <span className={row.rate ? 'font-semibold text-ink' : 'text-decor'}>{perHour(row.rate)}</span>}
       </td>
     </tr>
   );
@@ -173,7 +173,7 @@ export default function GeneralRatesSection({ part }: { part: GeneralRatesPart }
     <section className="space-y-3 border-b border-[var(--color-warm-border)] px-5 py-4" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{part === 'chauffeur' ? 'Chauffeur Hourly Rates' : 'Malaysia Disposal'}</h3>
+          <h3 id={headingId} className="text-sm font-bold text-ink">{part === 'chauffeur' ? 'Chauffeur Hourly Rates' : 'Malaysia Disposal'}</h3>
         </div>
         <EditActions editor={editor} />
       </div>

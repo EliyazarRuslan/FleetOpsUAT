@@ -25,7 +25,7 @@ export default function ReportCatalog({ reports, query, onClearQuery, ...actions
           <button
             type="button"
             onClick={onClearQuery}
-            className="interactive rounded-md text-sm font-medium text-[var(--color-primary-accessible)] hover:underline"
+            className="interactive touch-hit rounded-md text-sm font-medium text-[var(--color-primary-accessible)] hover:underline"
           >
             Clear search
           </button>

@@ -46,7 +46,7 @@ export default function LineEditForm({ line, priceNeededThreshold, onApply, onCa
         <Input
           id={`${id}-amount`}
           label="Amount"
-          unit="S$, before GST"
+          unit="SGD, before GST"
           inputMode="decimal"
           inputSize="sm"
           value={text}

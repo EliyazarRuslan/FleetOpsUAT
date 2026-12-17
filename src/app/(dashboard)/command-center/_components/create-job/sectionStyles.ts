@@ -10,7 +10,7 @@ export type FormLayout = 'flat' | undefined;
 const CARD_CLS = 'card p-5';
 // Flat: plain utilities — a rule between sections (heading + fields), never a bordered sub-panel.
 export const SECTION_CLS = 'py-5 first:pt-0 last:pb-0';
-export const SECTION_TITLE_CLS = 'text-xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500';
+export const SECTION_TITLE_CLS = 'text-xs font-semibold text-neutral-500';
 
 /** Section shell, heading and field-grid offset for a layout. */
 export function sectionStyles(layout: FormLayout) {

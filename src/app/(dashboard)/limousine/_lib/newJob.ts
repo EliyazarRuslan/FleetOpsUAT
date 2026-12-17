@@ -1,6 +1,7 @@
 /** New Job (Account · Assignment · Route panels) → the POST /api/bookings body
  *  and the facts the fare / subcon cost are priced from. Pure, so it is tested
  *  on its own and the form, estimate and create all read the same mapping. */
+import { fmtNumber } from '@/lib/format/number';
 import {
   GUEST_PHONE_RE, hhmmToTime, isJobTypeComplete, MAX_MILEAGE, MAX_STOPS_PER_LEG, minutesBetween, normalizeFlightNo, TRIP_DETAIL_MAX,
   transferDropoffDate, VEHICLE_NAME_MAX, type AdditionalItems, type JobType, type MalaysiaDestination, type ParsedLimousineJob,
@@ -110,7 +111,7 @@ export function mileageOf(a: Pick<NewJobAccount, 'startMileage' | 'endMileage'>)
     if (!raw) continue;
     if (!/^\d+$/.test(raw)) return { error: `${label} must be a whole number.` };
     const n = Number(raw);
-    if (n > MAX_MILEAGE) return { error: `${label} is at most ${MAX_MILEAGE.toLocaleString('en-SG')}.` };
+    if (n > MAX_MILEAGE) return { error: `${label} is at most ${fmtNumber(MAX_MILEAGE)}.` };
     out[key] = n;
   }
   if (out.startMileage != null && out.endMileage != null && out.endMileage < out.startMileage) {

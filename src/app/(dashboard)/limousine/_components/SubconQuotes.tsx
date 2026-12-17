@@ -1,6 +1,6 @@
 'use client';
 
-import { formatSgd } from '@/lib/limousineCharges';
+import { formatCharge } from '../_lib/formatCharge';
 import { formatMarginPercent } from '@/lib/limousineCostComparison';
 import type { FareResult } from '@/lib/limousineRates';
 import type { LimousineSubcon } from '@/lib/limousineSubconRates';
@@ -30,7 +30,7 @@ export default function SubconQuotes({ charges, quotes, selectedId, onSelect, em
         <p className="text-xs text-neutral-700">
           Goldbell charge{' '}
           <span className="font-semibold tabular-nums text-ink">
-            {chargeCents !== null ? formatSgd(chargeCents) : charges && !charges.ok ? '—' : '...'}
+            {chargeCents !== null ? formatCharge(chargeCents) : charges && !charges.ok ? '—' : '...'}
           </span>
         </p>
       </div>
@@ -61,9 +61,9 @@ export default function SubconQuotes({ charges, quotes, selectedId, onSelect, em
                     <td colSpan={3} className="py-1.5 pr-2 text-right text-[var(--status-warning-fg)]">{quote.cost.error}</td>
                   ) : (
                     <>
-                      <td className={`py-1.5 pr-2 text-right tabular-nums ${SUBCON_COST_TEXT}`}>{formatSgd(quote.cost.totalCents)}</td>
+                      <td className={`py-1.5 pr-2 text-right tabular-nums ${SUBCON_COST_TEXT}`}>{formatCharge(quote.cost.totalCents)}</td>
                       <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${marginTextClass(margin)}`}>
-                        {margin === null ? '—' : formatSgd(margin)}
+                        {margin === null ? '—' : formatCharge(margin)}
                       </td>
                       <td className={`py-1.5 pr-2 text-right font-semibold tabular-nums ${marginTextClass(margin)}`}>
                         {margin === null || chargeCents === null ? '—' : formatMarginPercent(margin, chargeCents)}
@@ -74,7 +74,7 @@ export default function SubconQuotes({ charges, quotes, selectedId, onSelect, em
                     <button type="button" aria-pressed={selected} disabled={selected}
                       onClick={() => onSelect(quote.subcon)}
                       aria-label={selected ? `${quote.subcon.name} selected` : `Select ${quote.subcon.name}`}
-                      className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${selected ? `border border-[var(--status-info-border)] ${jobStatusClass('FARM_OUT')}` : 'border border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]'}`}>
+                      className={`interactive touch-hit rounded-md px-2.5 py-1 text-xs font-semibold ${selected ? `border border-[var(--status-info-border)] ${jobStatusClass('FARM_OUT')}` : 'border border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]'}`}>
                       {selected ? 'Selected' : 'Select'}
                     </button>
                   </td>

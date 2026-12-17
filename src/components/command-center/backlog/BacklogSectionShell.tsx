@@ -30,7 +30,7 @@ export default function BacklogSectionShell({ id, title, subtitle, count, badges
         onClick={onToggle}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive cc-panel-head cc-lane-head w-full justify-between text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
+        className={`interactive dashboard-touch cc-panel-head cc-lane-head w-full justify-between text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <span aria-hidden="true" className="cc-chevron">

@@ -32,7 +32,7 @@ function InHouseDetails({ details, onDetails }: { details: AssignmentDetails; on
             <input id={`lj-${key}`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={7}
               value={details[key]}
               onChange={(event) => { const value = event.target.value.replace(/\D/g, '').slice(0, 7); onDetails(() => ({ [key]: value })); }}
-              className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 !text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1" />
+              className="dashboard-control h-8 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-2 md:!text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1" />
           </div>
         ))}
       </div>
@@ -64,7 +64,7 @@ export default function AssignmentPanel({ parts, update, linkedSubcon, farmOutQu
               role="radio"
               aria-checked={assignmentType === option.value}
               onClick={() => update({ assignmentType: option.value })}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentType === option.value ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
+              className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${assignmentType === option.value ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-100'}`}
             >
               {option.label}
             </button>

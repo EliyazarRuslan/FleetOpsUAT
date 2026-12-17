@@ -39,7 +39,7 @@ function NoAccessPanel() {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center py-16 text-center">
       <div className="card flex flex-col items-center gap-5 px-8 py-10">
-        <div className="flex size-14 items-center justify-center rounded-2xl bg-charcoal">
+        <div className="flex size-14 items-center justify-center rounded-2xl bg-neutral-800">
           <svg
             className="size-7 text-[var(--color-primary-on-dark)]"
             fill="none"
@@ -57,7 +57,7 @@ function NoAccessPanel() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold text-ink">No access to this module</h1>
+          <h1 className="page-title">No access to this module</h1>
           <p className="text-sm leading-relaxed text-neutral-500">
             Your account isn&apos;t granted this part of FleetOps. If you need it for your work,
             ask a System Admin to grant the module under Settings → Access Control.

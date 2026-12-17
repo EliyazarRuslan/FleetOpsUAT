@@ -155,7 +155,7 @@
   background: var(--color-primary); transform: scaleX(0); transform-origin: left;
 }
 .ug-card:hover { border-color: var(--color-pastel-action-border); box-shadow: var(--shadow-raised); }
-.ug-card:hover::before, .ug-card:focus-visible::before { transform: scaleX(1); }
+.ug-card:focus-visible::before { transform: scaleX(1); }
 .ug-card-top { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
 .ug-card-icon {
   display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none;
@@ -361,6 +361,9 @@
 .ug-print-part { display: flex; flex-direction: column; gap: 2rem; padding-top: 2rem; border-top: 2px solid var(--color-ink); }
 
 /* ── Motion ───────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  .ug-card:hover::before { transform: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .ug-btn, .ug-card, .ug-pager-link, .ug-onpage-link, .ug-az-link, .ug-flow-dot, .ug-recipe, .ug-phonehelp-link {
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 200ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -369,6 +372,9 @@
   .ug-btn svg, .ug-card-cta svg { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
   .ug-btn:hover svg, .ug-card:hover .ug-card-cta svg { transform: translateX(3px); }
   .ug-card:hover, .ug-pager-link:hover { transform: translateY(-2px); }
+  @media (hover: hover) {
+    .ug-card:hover::before { transform: scaleX(1); }
+  }
   .ug-card::before { transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1); }
   .ug-flow-node:hover .ug-flow-dot { transform: scale(1.08); }
   .ug-recipe-icon { transition: transform 200ms ease, background-color 150ms ease; }

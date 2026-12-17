@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import Avatar from '@/components/ui/Avatar';
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -76,7 +77,7 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
             <p className="text-xs tabular-nums text-neutral-500">
               {driver.totalJobs} jobs · {completionPct}% done
               {driver.incentiveEarned > 0 && (
-                <span className="ml-1 font-medium text-[var(--status-success-fg)]">${driver.incentiveEarned}</span>
+                <span className="ml-1 font-medium text-[var(--status-success-fg)]">{fmtMoney(driver.incentiveEarned)}</span>
               )}
             </p>
           </div>

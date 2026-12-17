@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -60,7 +62,7 @@ export default function CategoryBandControls({
         aria-label={`Move ${name} up`}
         title="Move category up (your view only)"
         onClick={onMoveUp}
-        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
+        className="interactive touch-hit rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" /></svg>
       </button>
@@ -69,7 +71,7 @@ export default function CategoryBandControls({
         aria-label={`Move ${name} down`}
         title="Move category down (your view only)"
         onClick={onMoveDown}
-        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
+        className="interactive touch-hit rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
       </button>
@@ -80,7 +82,7 @@ export default function CategoryBandControls({
           title="Delete this category"
           disabled={del.isPending}
           onClick={() => setConfirmDelete(true)}
-          className="interactive rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] disabled:opacity-50"
+          className={cn('interactive touch-hit rounded p-1 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
         >
           <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>

@@ -30,7 +30,7 @@ function SubconSheetToolbar({ subcon, sheet, valid }: { subcon: LimousineSubcon;
       <div role="tablist" aria-label={`${subcon.name} rate periods`} className="flex gap-1 border-b border-[var(--color-warm-border)]">
         {SUBCON_PERIODS.map((p) => (
           <button key={p.id} type="button" role="tab" aria-selected={period === p.id} onClick={() => sheet.setPeriod(p.id)}
-            className={`interactive -mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${period === p.id ? 'border-[var(--color-primary)] text-ink' : 'border-transparent text-neutral-500 hover:text-ink'}`}>
+            className={`interactive dashboard-touch -mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${period === p.id ? 'border-[var(--color-primary)] text-ink' : 'border-transparent text-neutral-500 hover:text-ink'}`}>
             {p.label}
           </button>
         ))}

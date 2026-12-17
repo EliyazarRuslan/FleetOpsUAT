@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoneyShort } from '@/lib/format/number';
 import { Fragment } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { PlateCell, RowActions, TruncCell } from '@/components/ui/table';
@@ -14,7 +15,7 @@ function QuoteSummary({ job: j }: { job: WorkshopJob }) {
     <span className="inline-flex flex-col items-start gap-1">
       {j.quotationAmount ? (
         <span className="font-medium text-neutral-700 tabular-nums">
-          ${j.quotationAmount.toLocaleString('en-SG')}
+          {fmtMoneyShort(j.quotationAmount)}
         </span>
       ) : null}
       {j.quotationStatus ? (
@@ -34,7 +35,7 @@ function JobCard({ job: j, actions }: { job: WorkshopJob; actions: JobRowActions
           <button
             type="button"
             title={`Open job details for ${j.vehicle.vehicleNumber}`}
-            className="interactive cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            className="interactive dashboard-touch cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             onClick={() => actions.onOpen(j)}
           >
             <PlateCell plate={j.vehicle.vehicleNumber} className="font-semibold" />

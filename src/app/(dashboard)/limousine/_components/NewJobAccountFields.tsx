@@ -63,6 +63,8 @@ function useAccountSearch(activeField: SearchField | null, searchText: string, s
   return {
     showResults: activeField !== null && term.length >= 2 && search.isSuccess && !search.isFetching,
     isError: search.isError,
+    error: search.error,
+    refetch: search.refetch,
     isFetching: search.isFetching,
     matches: search.data?.data ?? [],
     billingMatches,

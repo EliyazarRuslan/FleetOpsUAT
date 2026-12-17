@@ -56,7 +56,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
     <div>
       <div className="mb-2 flex items-center justify-between">
         <h4 className="text-xs font-semibold text-ink">Workshop history</h4>
-        {rows.length > 0 && <span className="text-xs text-neutral-400">{rows.length} visit{rows.length !== 1 ? 's' : ''}</span>}
+        {rows.length > 0 && <span className="text-xs text-neutral-500">{rows.length} visit{rows.length !== 1 ? 's' : ''}</span>}
       </div>
 
       {isLoading ? (
@@ -64,7 +64,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
       ) : isError ? (
         <p className="text-xs text-[var(--status-danger-fg)]">Failed to load history</p>
       ) : rows.length === 0 ? (
-        <p className="text-xs text-neutral-400">No workshop visits recorded.</p>
+        <p className="text-xs text-neutral-500">No workshop visits recorded.</p>
       ) : (
         <ul className="space-y-2">
           {rows.map((j) => {
@@ -88,7 +88,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
                     {j.status.replace(/_/g, ' ')}
                   </StatusBadge>
                 </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-neutral-400">
+                <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-neutral-500">
                   <span>In: {formatDate(j.checkedInAt)}</span>
                   {j.completedAt ? (
                     <span>Out: {formatDate(j.completedAt)}</span>

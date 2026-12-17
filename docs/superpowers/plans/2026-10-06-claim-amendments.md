@@ -12,7 +12,7 @@
 
 **Spec deviation (decided while planning):** `fc_runner_submissions` has a unique index on `(job_id, mobile_user_id)`, so a REJECTED claim cannot get a second PENDING row. An amendment on a REJECTED claim flips the same row back to `PENDING` with recomputed totals and clears `rejection_reason` / `approved_by`; the old rejection stays in `fc_audit_log`.
 
-**Worktree:** `/Users/eliyazar/Documents/MX Project/fleetops-claim-amendments` on branch `feat/claim-amendments`. Run every command from there. `.env.local` is present. Never run a migration against UAT/PROD without the user's explicit sign-off.
+**Worktree:** `<WORKTREE>` on branch `feat/claim-amendments`. Run every command from there. `.env.local` is present. Never run a migration against UAT/PROD without the user's explicit sign-off.
 
 ---
 

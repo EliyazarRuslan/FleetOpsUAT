@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import { useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -41,7 +42,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
               onClick={() => setExpanded((previous) => !previous)}
               aria-expanded={expanded}
               aria-controls={detailId}
-              className="interactive min-w-0 flex-1 rounded-md text-left"
+              className="interactive dashboard-touch min-w-0 flex-1 rounded-md text-left"
             >
               <RowSummary event={event} expandable expanded={expanded} />
             </button>
@@ -95,7 +96,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
                         onClick={() => setLightboxIndex(index)}
                         aria-label={`Enlarge photo ${index + 1} of ${photos.length}${caption ? `, ${caption}` : ''}`}
                         // flat-allow: photo thumbnail keeps its frame
-                        className="group block w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                        className={`dashboard-touch group block w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] ${FOCUS_RING}`}
                       >
                         <span className="block aspect-square w-full transition-transform duration-200 group-hover:scale-[1.03]">
                           <MediaThumb url={url} alt={`${event.title} attachment ${index + 1}`} />

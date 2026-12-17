@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useMemo } from 'react';
-import { PlateCell, RowOpenButton, rowClickProps } from '@/components/ui/table';
+import { PlateCell, TruncCell, RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
@@ -37,7 +37,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
             type="button"
             onClick={onToggle}
             aria-expanded={!collapsed}
-            className="interactive flex flex-1 items-center gap-3 text-left"
+            className="interactive dashboard-touch flex flex-1 items-center gap-3 text-left"
           >
             <CategoryBandLabel name={groupName} count={rowCount} />
             <svg
@@ -54,7 +54,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
                 aria-label={`Move ${groupName} up`}
                 title="Move category up (your view only)"
                 onClick={() => onMove(-1)}
-                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
+                className="interactive dashboard-touch inline-flex items-center justify-center rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
               >
                 <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" /></svg>
               </button>
@@ -63,7 +63,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
                 aria-label={`Move ${groupName} down`}
                 title="Move category down (your view only)"
                 onClick={() => onMove(1)}
-                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
+                className="interactive dashboard-touch inline-flex items-center justify-center rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
               >
                 <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
               </button>
@@ -73,7 +73,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
                   aria-label={`Delete category ${groupName}`}
                   title="Delete this category"
                   onClick={onDelete}
-                  className="interactive rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+                  className="interactive dashboard-touch inline-flex items-center justify-center rounded p-1 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
                 >
                   <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
@@ -129,12 +129,12 @@ function PoolRowLg({ v, row, cols }: PoolRowLgProps) {
         {assignVehicle && (
           <PoolAssignCell v={v} assignVehicle={assignVehicle} isAssigning={assigningId === v.id} onAssign={onAssign} canEdit={canEdit} canAssign={canAssign} />
         )}
-        {cols.allocation && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-600 truncate`} title={s(v.allocation) || undefined}>{s(v.allocation) || '—'}</td>}
-        {cols.carPark && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-500 truncate`} title={s(v.carParkLocation) || undefined}>{s(v.carParkLocation) || '—'}</td>}
+        {cols.allocation && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-600`}><TruncCell text={s(v.allocation)} /></td>}
+        {cols.carPark && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-500`}><TruncCell text={s(v.carParkLocation)} /></td>}
         <PoolVehicleCell v={v} onOpen={open} />
         <td className={`${VIS.xl} px-3 py-2.5 min-w-0`} title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
           <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>
-          {v.colour && <span className="block truncate text-xs text-neutral-400">{s(v.colour)}</span>}
+          {v.colour && <span className="block truncate text-xs text-neutral-500">{s(v.colour)}</span>}
         </td>
         <td className={`${VIS.ord} px-3 py-2.5 text-neutral-500 whitespace-nowrap`}>{v.ord ? fmtDate(v.ord) : '—'}</td>
         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>

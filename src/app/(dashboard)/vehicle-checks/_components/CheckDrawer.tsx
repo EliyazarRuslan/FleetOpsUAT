@@ -1,10 +1,10 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import Dialog from '@/components/ui/Dialog';
 import ErrorState from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { useVehicleCheck } from '../_lib/api';
 import { mapsHref, ROLE_LABEL } from '../_lib/format';
 import type { VehicleCheckDetail } from '../_lib/types';
@@ -25,7 +25,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={onClose}
       aria-label="Close"
-      className="interactive shrink-0 rounded-md p-1 text-[var(--color-band-fg-muted)] hover:text-[var(--color-band-fg)]"
+      className="interactive touch-hit shrink-0 rounded-md p-1 text-[var(--color-band-fg-muted)] hover:text-[var(--color-band-fg)]"
     >
       <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -43,7 +43,7 @@ function GpsLink({ gps }: { gps: VehicleCheckDetail['condition']['gps'] }) {
       href={mapsHref(gps.lat, gps.lng)}
       target="_blank"
       rel="noopener noreferrer"
-      className="interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
+      className="touch-hit interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
     >
       GPS {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}{gps.accuracyM != null ? ` ±${gps.accuracyM} m` : ''}
     </a>
@@ -65,7 +65,7 @@ function HeaderStatus({ detail }: { detail: VehicleCheckDetail }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {c.lockedAt
-        ? <StatusBadge tone="success" size="sm">Locked {fmtSgDateTime(c.lockedAt)}</StatusBadge>
+        ? <StatusBadge tone="success" size="sm">Locked {fmtDateTime(c.lockedAt)}</StatusBadge>
         : <StatusBadge tone="warning" size="sm">Not locked</StatusBadge>}
       {detail.voucher && <VoucherBadge voucher={detail.voucher} />}
       <GpsLink gps={c.gps} />
@@ -75,7 +75,7 @@ function HeaderStatus({ detail }: { detail: VehicleCheckDetail }) {
 
 function captionOf(c: VehicleCheckDetail['condition']): string {
   // capturedAt is the phone's clock; photo evidence times (server) are on each photo.
-  const deviceTime = fmtSgDateTime(c.capturedAt);
+  const deviceTime = fmtDateTime(c.capturedAt);
   return [deviceTime ? `Device time ${deviceTime}` : 'Time unknown', c.inspectorName, c.agreementNo ? `Agreement ${c.agreementNo}` : null]
     .filter(Boolean)
     .join(' · ');
@@ -86,7 +86,7 @@ function HeaderBand({ detail, onClose }: { detail: VehicleCheckDetail | undefine
   return (
     <header className="flex items-start justify-between gap-4 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-6 py-5 text-[var(--color-band-fg)]">
       <div className="min-w-0">
-        <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
+        <p className="text-2xs font-semibold text-[var(--color-primary-accessible)]">
           {detail ? ROLE_LABEL[detail.condition.role] : 'Vehicle check'}
         </p>
         <h2 id={TITLE_ID} className="mt-1 text-2xl font-semibold tabular-nums">{detail?.condition.vehicleNumber ?? 'Loading…'}</h2>

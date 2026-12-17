@@ -1,5 +1,8 @@
 'use client';
 
+import { FOCUS_RING } from './controlStates';
+import { FieldShell } from './form/LockedAdornment';
+import { LOCKED_SHELL_CLS } from './form/controlStyles';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
@@ -23,6 +26,8 @@ interface SelectProps {
   options: SelectOption[];
   error?: string;
   placeholder?: string;
+  /** A filter placeholder names the active scope (e.g. “All statuses”). */
+  facet?: boolean;
   required?: boolean;
   className?: string;
   id?: string;
@@ -47,8 +52,8 @@ const sizeClasses: Record<ControlSize, string> = {
   compact: 'h-7 px-2.5 text-xs',
   sm: 'h-8 px-3 text-xs',
   dense: 'h-9 px-3 text-sm',
-  md: 'h-10 px-3 text-sm',
-  lg: 'h-11 px-3.5 text-sm',
+  md: 'h-10 dashboard:min-h-11 dashboard:md:min-h-10 px-3 text-sm',
+  lg: 'h-11 px-3.5 dashboard:px-4 text-sm',
 };
 
 const MENU_MAX_HEIGHT = 288;
@@ -70,9 +75,9 @@ function deriveSelection(
 }
 
 function triggerStateClass(open: boolean, error: string | undefined): string {
-  if (open) return 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]';
+  if (open) return 'border-[var(--color-primary)]';
   if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]';
-  return 'border-[var(--color-control-border)] hover:border-neutral-400';
+  return 'border-[var(--color-control-border)] enabled:hover:border-neutral-400';
 }
 
 function optionStateClass(selected: boolean, active: boolean): string {
@@ -184,6 +189,7 @@ export default function Select({
   options,
   error,
   placeholder,
+  facet,
   required,
   className,
   id,
@@ -199,6 +205,7 @@ export default function Select({
 }: SelectProps) {
   const { selectId, strValue, selectedIdx, selectedLabel, listboxId } = deriveSelection(options, value, label, id);
 
+  const isDisabled = disabled || tooFewOptions(options, disableWhenFewerThan, strValue);
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [pos, setPos] = useState<MenuPos | null>(null);
@@ -213,10 +220,11 @@ export default function Select({
   // Position the portaled menu under the trigger (flip above when cramped).
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
+    if (isDisabled) return closeMenu();
     const rect = triggerRef.current.getBoundingClientRect();
     const wanted = Math.min(MENU_MAX_HEIGHT, options.length * 44 + 16);
     setPos(menuGeometry(rect, { width: window.innerWidth, height: window.innerHeight }, wanted));
-  }, [open, options.length]);
+  }, [open, options.length, isDisabled]);
 
   function closeMenu() {
     setOpen(false);
@@ -253,6 +261,7 @@ export default function Select({
   }, [open, activeIdx]);
 
   function openMenu() {
+    if (isDisabled) return;
     setActiveIdx(selectedIdx >= 0 ? selectedIdx : 0);
     setOpen(true);
   }
@@ -295,46 +304,51 @@ export default function Select({
   }
 
   if (tooFewOptions(options, hideWhenFewerThan, strValue)) return null;
-  const isDisabled = disabled || tooFewOptions(options, disableWhenFewerThan, strValue);
+  const displayText = selectedLabel || placeholder || 'Select…';
+  const placeholderClass = facet ? 'kit-select-placeholder text-ink' : 'kit-select-placeholder text-neutral-500';
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label && <FieldLabel htmlFor={selectId} label={label} unit={unit} required={required} />}
-      <button
-        ref={triggerRef}
-        type="button"
-        id={selectId}
-        disabled={isDisabled}
-        aria-required={required || undefined}
-        onClick={() => (open ? closeMenu() : openMenu())}
-        onKeyDown={handleKey}
-        role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listboxId : undefined}
-        aria-label={ariaLabel ?? label}
-        className={cn(
-          'dashboard-control w-full rounded-md border bg-surface-raised text-left transition-colors',
-          'inline-flex items-center justify-between gap-2',
-          'focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]',
-          'disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)] disabled:text-neutral-400',
-          triggerStateClass(open, error),
-          sizeClasses[selectSize],
-        )}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          {leading}
-          <span className={cn('truncate', selectedLabel ? 'text-ink' : 'text-neutral-400')}>
-            {selectedLabel || placeholder || 'Select…'}
-          </span>
-        </span>
-        <svg
-          className={cn('size-3.5 shrink-0 text-neutral-400 transition-transform', open && 'rotate-180')}
-          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
+      <FieldShell locked={isDisabled}>
+        <button
+          ref={triggerRef}
+          type="button"
+          id={selectId}
+          disabled={isDisabled}
+          aria-required={required || undefined}
+          onClick={() => (open ? closeMenu() : openMenu())}
+          onKeyDown={handleKey}
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={open ? listboxId : undefined}
+          aria-label={ariaLabel ?? label}
+          className={cn(
+            'dashboard-control w-full text-ink rounded-md border bg-surface-raised text-left transition-colors',
+            'inline-flex items-center justify-between gap-2',
+            FOCUS_RING,
+            sizeClasses[selectSize],
+            isDisabled && LOCKED_SHELL_CLS,
+            triggerStateClass(open, error),
+          )}
         >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
+          <span className="flex min-w-0 items-center gap-2">
+            {leading}
+            <span className={cn('truncate', !selectedLabel && placeholderClass)}>
+              {displayText}
+            </span>
+          </span>
+          <svg
+            data-select-chevron={!isDisabled || undefined}
+            data-legacy-chevron={isDisabled || undefined}
+            className={cn('size-3.5 shrink-0 transition-transform', isDisabled ? 'invisible' : 'text-decor', open && 'rotate-180')}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </FieldShell>
 
       {open && mounted && pos && (
         <SelectMenu

@@ -4,7 +4,7 @@
 // number reads.
 
 import { CAT_OTHER_LABEL } from '@/components/charts/chart-tokens';
-import { fmtMoney } from '@/lib/format/number';
+import { fmtMoney, fmtMoneyAxis } from '@/lib/format/number';
 import { sgDateString } from '@/lib/sgTime';
 import type { VizFormat } from './vizTypes';
 
@@ -25,14 +25,6 @@ export function toNumber(value: unknown): number {
   }
   if (typeof value === 'boolean') return value ? 1 : 0;
   return 0;
-}
-
-/**
- * Compact money for axis ticks, sign outside the symbol like `fmtMoney`:
- * a credit reads `-$1.2k`, never `$-1.2k`.
- */
-function compactMoney(value: number): string {
-  return `${value < 0 ? '-' : ''}$${compactNumber(Math.abs(value))}`;
 }
 
 /** Hours as `12h 30m` — whole hours and minutes, never a bare decimal. */
@@ -73,7 +65,7 @@ export function formatValue(value: number, format: VizFormat = 'int'): string {
 export function formatAxisValue(value: number, format: VizFormat = 'int'): string {
   switch (format) {
     case 'sgd':
-      return compactMoney(value);
+      return fmtMoneyAxis(value);
     case 'pct':
       return `${ONE_DP.format(value)}%`;
     case 'hours':

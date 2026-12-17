@@ -25,7 +25,7 @@ interface ProviderDialogProps {
 }
 
 const INPUT_CLASS =
-  'dashboard-control interactive h-9 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
+  'dashboard-control interactive h-9 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 
 type Failure = { message: string; test: ProbeResultView | null };
 

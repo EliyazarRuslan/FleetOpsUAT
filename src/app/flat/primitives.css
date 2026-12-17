@@ -69,11 +69,11 @@
 }
 
 .dashboard-theme [data-layout="flat"] .section-title {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 1rem; /* 16px section tier (spec R2.1); --text-base is 14px here */
+  line-height: 1.5rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--color-neutral-500);
 }
 

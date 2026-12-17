@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
@@ -61,7 +62,7 @@ export default function ClaimAllowanceCard({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={`claim-allowance-${jobId}`}
-        className={`flat-toggle interactive flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
+        className={`flat-toggle interactive dashboard-touch flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${collapsed ? '' : 'border-b border-[var(--color-warm-border)]'}`}
       >
         <span aria-hidden="true" className="cc-chevron">
           <svg className={`size-3.5 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -69,7 +70,7 @@ export default function ClaimAllowanceCard({
           </svg>
         </span>
         <h4 className="cc-section-title">Claim and allowance</h4>
-        {sameTripZero && <span className="cc-pill" data-tone="muted">Same trip — $0</span>}
+        {sameTripZero && <span className="cc-pill" data-tone="muted">Same trip — {fmtMoney(0)}</span>}
         <span className="ml-auto text-xs text-neutral-500">From the phone · read only</span>
       </button>
       {!collapsed && (

@@ -5507,7 +5507,7 @@ Nothing imports the v1 modules after Tasks 6, 13 and 20; this task deletes them 
 Run:
 
 ```bash
-cd "/Users/eliyazar/Documents/MX Project/fleetops-early-start" && grep -rnE "earlyStartList|earlyStartDecide|earlyStartStore|_lib/earlyStarts|early-starts/Early|classifyEarlyStart|withEarlyStartTier|withoutEarlyStartTier|startedBeforeCutoff|minutesBeforeCutoff|EARLY_START_(CUTOFF|TIER|AMOUNT|TABLE_DDL)|EarlyStartDecision|EarlyStartState|EarlyStartVisit" src scripts --include='*.ts' --include='*.tsx' | grep -vE "src/server/claims/earlyStart(List|Decide|Store)|command-center/_lib/earlyStarts.ts|_components/early-starts/|src/lib/claims/earlyStart(\.test)?\.ts"
+cd "<WORKTREE>" && grep -rnE "earlyStartList|earlyStartDecide|earlyStartStore|_lib/earlyStarts|early-starts/Early|classifyEarlyStart|withEarlyStartTier|withoutEarlyStartTier|startedBeforeCutoff|minutesBeforeCutoff|EARLY_START_(CUTOFF|TIER|AMOUNT|TABLE_DDL)|EarlyStartDecision|EarlyStartState|EarlyStartVisit" src scripts --include='*.ts' --include='*.tsx' | grep -vE "src/server/claims/earlyStart(List|Decide|Store)|command-center/_lib/earlyStarts.ts|_components/early-starts/|src/lib/claims/earlyStart(\.test)?\.ts"
 ```
 
 Expected: no output. If a line prints, repoint that import to the Early Job module named in this plan before deleting.
@@ -5515,7 +5515,7 @@ Expected: no output. If a line prints, repoint that import to the Early Job modu
 - [ ] **Step 2: Delete the v1 files**
 
 ```bash
-cd "/Users/eliyazar/Documents/MX Project/fleetops-early-start" && git rm src/server/claims/earlyStartList.ts src/server/claims/earlyStartList.test.ts src/server/claims/earlyStartDecide.ts src/server/claims/earlyStartDecide.test.ts src/server/claims/earlyStartStore.ts "src/app/(dashboard)/command-center/_lib/earlyStarts.ts" && git rm -r "src/app/(dashboard)/command-center/_components/early-starts"
+cd "<WORKTREE>" && git rm src/server/claims/earlyStartList.ts src/server/claims/earlyStartList.test.ts src/server/claims/earlyStartDecide.ts src/server/claims/earlyStartDecide.test.ts src/server/claims/earlyStartStore.ts "src/app/(dashboard)/command-center/_lib/earlyStarts.ts" && git rm -r "src/app/(dashboard)/command-center/_components/early-starts"
 ```
 
 - [ ] **Step 3: Trim `src/lib/claims/earlyStart.ts` to the Early Job block**
@@ -5583,7 +5583,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 Run:
 
 ```bash
-cd "/Users/eliyazar/Documents/MX Project/fleetops-early-start" && npm run lint && npx tsc --noEmit && npm test
+cd "<WORKTREE>" && npm run lint && npx tsc --noEmit && npm test
 ```
 
 Expected: all three succeed; vitest reports 0 failed.

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CheckStatus } from '@/lib/preopen/types';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import type { PreopenCheckDetail } from '../_lib/api';
 import { detailKey, LIST_KEY } from '../_lib/api';
 
@@ -196,7 +195,7 @@ describe('QcPanel — after signing', () => {
     renderPanel(SIGNED);
     const dl = screen.getByRole('term').closest('dl') as HTMLElement;
     expect(within(dl).getByText('Signed')).toBeTruthy();
-    expect(within(dl).getByText(`QC Tan · ${fmtSgDateTime(SIGNED_AT)}`)).toBeTruthy();
+    expect(within(dl).getByText('QC Tan · 4 Nov 2026, 17:30')).toBeTruthy();
     const link = screen.getByRole('link', { name: 'View QC Log' }) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe(`/api/pre-open/${CHECK_ID}/pdf`);
     expect(link.getAttribute('target')).toBe('_blank');
@@ -223,7 +222,7 @@ describe('QcPanel — permissions', () => {
   it('viewers still see the signature and the QC Log link', () => {
     perms.allowed = new Set();
     renderPanel(SIGNED);
-    expect(screen.getByText(`QC Tan · ${fmtSgDateTime(SIGNED_AT)}`)).toBeTruthy();
+    expect(screen.getByText('QC Tan · 4 Nov 2026, 17:30')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'View QC Log' })).toBeTruthy();
   });
 

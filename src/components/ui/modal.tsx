@@ -19,7 +19,7 @@ interface ModalProps {
   footer?: React.ReactNode;
   /** Unsaved input: closing asks "Discard changes?" first. */
   dirty?: boolean;
-  /** Body padding; turn off for edge-to-edge content (tables, galleries). */
+  /** Turn off the body inset for tables and galleries. The focus gutter remains. */
   padded?: boolean;
   children: React.ReactNode;
 }
@@ -63,7 +63,8 @@ export default function Modal({
         footer={footer}
         dirty={dirty}
       >
-        {padded ? <div className="px-6 py-5">{children}</div> : children}
+        {/* The shared scrollport already contributes 4px on each side. */}
+        {padded ? <div className={title || footer ? 'px-5 py-4' : 'px-6 py-5'}>{children}</div> : children}
       </Dialog>
     </LookupDraftScope>
   );

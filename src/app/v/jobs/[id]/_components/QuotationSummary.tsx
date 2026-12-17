@@ -1,5 +1,5 @@
 import StatusBadge from '@/components/ui/StatusBadge';
-import { fmtMoney } from '@/lib/format/number';
+import { fmtMoneyLegacy } from '@/lib/format/number';
 import { quotationTone } from '../../../_lib/jobPresentation';
 import type { VendorLineDto, VendorQuotationDto } from '../../../_lib/types';
 import styles from '../../../_components/vendorShell.module.css';
@@ -59,14 +59,14 @@ export default function QuotationSummary({ quotation, title = 'Quote' }: { quota
                   <span className="block text-charcoal">{l.description}</span>
                   <span className="text-mobile-label text-neutral-500">
                     {TYPE_LABEL[l.itemType] ?? l.itemType}
-                    <span className="font-mono tabular-nums sm:hidden"> · {l.quantity} × {fmtMoney(l.unitPrice)}</span>
+                    <span className="font-mono tabular-nums sm:hidden"> · {l.quantity} × {fmtMoneyLegacy(l.unitPrice)}</span>
                   </span>
                 </td>
                 <td className="hidden whitespace-nowrap px-2 py-2.5 text-right align-top font-mono tabular-nums text-neutral-600 sm:table-cell">
-                  {l.quantity} × {fmtMoney(l.unitPrice)}
+                  {l.quantity} × {fmtMoneyLegacy(l.unitPrice)}
                 </td>
                 <td className="whitespace-nowrap px-5 py-2.5 text-right align-top font-mono tabular-nums text-charcoal">
-                  {fmtMoney(l.totalPrice)}
+                  {fmtMoneyLegacy(l.totalPrice)}
                 </td>
               </tr>
             ))}
@@ -86,7 +86,7 @@ function Total({ label, value, strong = false }: { label: string; value: number;
   return (
     <div className={`flex justify-between gap-4 py-0.5 ${strong ? 'mt-1 border-t border-double border-charcoal pt-2 text-mobile-body font-semibold text-charcoal' : 'text-neutral-600'}`}>
       <dt className="font-sans">{label}</dt>
-      <dd>{fmtMoney(value)}</dd>
+      <dd>{fmtMoneyLegacy(value)}</dd>
     </div>
   );
 }

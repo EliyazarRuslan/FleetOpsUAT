@@ -1,5 +1,7 @@
 'use client';
 
+import { useLayoutEffect } from 'react';
+import { clearLook } from '@/lib/theme/dom';
 import './global-error.css';
 
 /** Root-layout failures replace the whole document, including its providers. */
@@ -7,8 +9,10 @@ export default function GlobalError({ error, retry }: {
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useLayoutEffect(clearLook, []);
+
   return (
-    <html lang="en-GB">
+    <html lang="en-GB" suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>FleetOps — Something went wrong</title>

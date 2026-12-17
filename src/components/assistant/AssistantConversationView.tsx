@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useEffect, useRef } from 'react';
 import type { AssistantTabConfig } from './assistantTabs';
 import type { AssistantConversation, AssistantMessage } from './useAssistantConversation';
@@ -33,7 +34,7 @@ function EmptyState({ tab, firstName, disabled, onSelect }: {
               type="button"
               disabled={disabled}
               onClick={() => onSelect(prompt)}
-              className="interactive group flex min-h-11 w-full items-center gap-3 rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-left text-sm text-ink transition-colors hover:border-[var(--color-primary)] hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className={`interactive group flex min-h-11 w-full items-center gap-3 rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-left text-sm text-ink transition-colors hover:border-[var(--color-primary)] hover:bg-primary-50 ${DISABLED_CONTROL}`}
             >
               <span className="min-w-0 flex-1">{prompt}</span>
               <span className="shrink-0 text-neutral-500 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-accessible motion-reduce:transition-none motion-reduce:group-hover:translate-x-0">

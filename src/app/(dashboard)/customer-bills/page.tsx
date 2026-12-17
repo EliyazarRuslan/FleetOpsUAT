@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -8,8 +9,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import FAB from '@/components/ui/fab';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -180,30 +180,26 @@ export default function CustomerBillsPage() {
         onClear={() => { setStatus(''); setCustomerCode(''); setFrom(''); setTo(''); }}
       />
 
-      {isError && (
-        <ErrorInlineAlert
-          message={error instanceof Error ? error.message : 'Failed to load customer bills'}
-          action={<Button variant="ghost" size="compact" onClick={() => refetch()}>Retry</Button>}
-        />
-      )}
-
-      {isPending ? (
-        <SkeletonTable rows={8} cols={6} />
-      ) : bills.length === 0 ? (
-        <EmptyState
-          title="No customer bills"
-          description={hasFilters
+      <QueryState
+        what="customer bills"
+        query={{ isPending, isError, error, refetch }}
+        hasData={bills.length > 0}
+        skeleton={<SkeletonTable rows={8} cols={6} />}
+        isEmpty={bills.length === 0}
+        empty={{
+          title: 'No customer bills',
+          description: hasFilters
             ? 'No bills match the current filters.'
-            : 'Create the first bill to consolidate approved claims and ad-hoc charges into a single request.'}
-          action={canCreate ? <Button onClick={() => setShowForm(true)}>+ New bill</Button> : undefined}
-        />
-      ) : (
+            : 'Create the first bill to consolidate approved claims and ad-hoc charges into a single request.',
+          action: canCreate ? <Button onClick={() => setShowForm(true)}>+ New bill</Button> : undefined,
+        }}
+      >
         <BillsTable
           bills={bills}
           busy={isFetching}
           onRowClick={(b) => setOpenBillId(b.id)}
         />
-      )}
+      </QueryState>
 
       {canCreate && <FAB label="New bill" onClick={() => setShowForm(true)} />}
 
@@ -234,7 +230,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
   return (
     <>
       {/* Desktop table */}
-      <div className={`crm-list-table hidden md:block bg-surface-raised rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03] ${busy ? 'opacity-70 transition-opacity' : ''}`}>
+      <div aria-busy={busy} className="crm-list-table hidden md:block bg-surface-raised rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -263,13 +259,13 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-neutral-700">{b.customerName}</div>
-                      <div className="text-xs tabular-nums text-neutral-400">{b.customerCode}</div>
+                      <div className="text-xs tabular-nums text-neutral-500">{b.customerCode}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1 items-start">
                         <StatusBadge status={b.status} />
                         {hint && (
-                          <span className="text-xs text-neutral-400 italic">{hint}</span>
+                          <span className="text-xs text-neutral-500 italic">{hint}</span>
                         )}
                       </div>
                     </td>
@@ -287,7 +283,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
       </div>
 
       {/* Mobile cards */}
-      <div className={`md:hidden space-y-3 ${busy ? 'opacity-70 transition-opacity' : ''}`}>
+      <div aria-busy={busy} className="md:hidden space-y-3">
         {bills.map((b) => {
           const hint = workflowHint(b);
           return (
@@ -295,7 +291,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
               key={b.id}
               type="button"
               onClick={() => onRowClick(b)}
-              className="w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-transform"
+              className={`dashboard-touch w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] ${FOCUS_RING_INSET} transition-transform`}
               aria-label={`Open bill ${b.billRef} for ${b.customerName}`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -305,10 +301,10 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                 </div>
                 <StatusBadge status={b.status} />
               </div>
-              {hint && <p className="mt-1.5 text-xs text-neutral-400 italic">{hint}</p>}
+              {hint && <p className="mt-1.5 text-xs text-neutral-500 italic">{hint}</p>}
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-sm font-bold text-ink tabular-nums">{formatCurrency(b.totalAmount)}</span>
-                <span className="text-xs text-neutral-400">{ageLabel(b.createdAt)} · {formatDate(b.createdAt)}</span>
+                <span className="text-xs text-neutral-500">{ageLabel(b.createdAt)} · {formatDate(b.createdAt)}</span>
               </div>
             </button>
           );

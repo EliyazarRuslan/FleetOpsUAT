@@ -55,14 +55,14 @@ export default function IncentiveViewTable({
           <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-xs font-semibold text-neutral-600">
             <th className="w-10 rounded-tl-lg px-3 py-2">S/N</th>
             <th className="px-3 py-2 text-left">CCR incentive type</th>
-            <th className="w-36 px-3 py-2 text-right">Amount $ (CCR)</th>
-            <th className="w-40 rounded-tr-lg px-3 py-2 text-right">Amount $ (admin check)</th>
+            <th className="w-36 px-3 py-2 text-right">CCR amount (SGD)</th>
+            <th className="w-40 rounded-tr-lg px-3 py-2 text-right">Admin check (SGD)</th>
           </tr>
         </thead>
         <tbody>
           {views.map((v, i) => (
             <tr key={v.row.incentiveType} className="bg-surface-raised">
-              <td className={`${CELL} text-center text-neutral-400`}>{i + 1}</td>
+              <td className={`${CELL} text-center text-neutral-500`}>{i + 1}</td>
               <td className={`${CELL} font-medium text-ink`}>{v.row.incentiveType}</td>
               <td className={`${CELL} text-right tabular-nums`}>
                 {v.auto ? <AutoAmount cell={v.auto} type={v.row.incentiveType} onWhy={() => setWhy(v)} /> : v.value != null ? fmtMoney(v.value) : ''}
@@ -74,7 +74,7 @@ export default function IncentiveViewTable({
             <tr className="bg-[var(--status-danger-bg)]/50 text-[var(--status-danger-fg)]">
               <td className={CELL} />
               <td className={`${CELL} text-xs font-semibold`}>Less job / day deductions</td>
-              <td className={`${CELL} text-right font-semibold tabular-nums`}>−{fmtMoney(otherDeductions)}</td>
+              <td className={`${CELL} text-right font-semibold tabular-nums`}>{fmtMoney(-otherDeductions)}</td>
               <td className={CELL} />
             </tr>
           )}
@@ -110,13 +110,13 @@ function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy
       aria-haspopup="dialog"
       aria-label={`Why ${type} is ${fmtMoney(cell.net)}`}
       title="Auto-calculated — click for the rule and evidence days"
-      className="interactive inline-flex items-baseline gap-1 rounded-sm px-1 py-px hover:bg-[var(--color-primary)]/10"
+      className="interactive touch-hit inline-flex items-baseline gap-1 rounded-sm px-1 py-px hover:bg-[var(--color-primary)]/10"
     >
       <span className="rounded bg-[var(--color-primary)]/15 px-1 py-px text-xs font-bold text-[var(--color-primary-accessible)]">Auto</span>
       {cell.deduction > 0 ? (
         <>
-          <span className="text-xs text-neutral-400 line-through">{fmtMoney(cell.gross)}</span>
-          <span className="text-xs font-semibold text-[var(--status-danger-fg)]">−{fmtMoney(cell.deduction)}</span>
+          <span className="text-xs text-neutral-500 line-through">{fmtMoney(cell.gross)}</span>
+          <span className="text-xs font-semibold text-[var(--status-danger-fg)]">{fmtMoney(-cell.deduction)}</span>
           <span className="font-semibold text-ink">{fmtMoney(cell.net)}</span>
         </>
       ) : (

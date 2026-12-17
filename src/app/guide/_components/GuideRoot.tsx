@@ -4,17 +4,18 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QueryProvider from '@/components/providers/QueryProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
-import { useCachedThemeMode } from '@/components/providers/useCachedThemeMode';
-import { DEFAULT_THEME, type ThemePref } from '@/lib/theme/theme';
+import { useCachedTheme } from '@/components/providers/useCachedTheme';
+import type { ThemePref } from '@/lib/theme/theme';
 import Spinner from '@/components/ui/spinner';
 import type { Role } from '@/types/auth';
 import GuideShell from './GuideShell';
 import { GuideAccessProvider } from './useGuideAccess';
 
 interface GuideUser {
+  id: number;
   full_name: string;
   roles: Role[];
-  theme?: ThemePref;
+  theme?: ThemePref | null;
 }
 
 /** Client-side auth gate for the guide: same /api/auth/me probe as the dashboard layout. */
@@ -22,7 +23,7 @@ export default function GuideRoot({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<GuideUser | null>(null);
   const router = useRouter();
   // Paint the cached dark mode while /me loads; ThemeProvider takes over after.
-  useCachedThemeMode();
+  useCachedTheme({ modeOnly: true });
 
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- auth gate runs before QueryProvider mounts; cannot use useQuery here
   // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- session cookie + must-change-password redirect requires client-side runtime, not a server component
@@ -47,7 +48,7 @@ export default function GuideRoot({ children }: { children: React.ReactNode }) {
           return;
         }
         const roles: Role[] = data.data.roles?.length ? data.data.roles : [data.data.role];
-        setUser({ full_name: data.data.full_name ?? '', roles, theme: data.data.theme });
+        setUser({ id: data.data.id, full_name: data.data.full_name ?? '', roles, theme: data.data.theme });
       })
       // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate / session-expiry redirect from client-side session state
       .catch(() => { if (!cancelled) router.push('/login'); });
@@ -64,7 +65,7 @@ export default function GuideRoot({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryProvider>
-      <ThemeProvider initial={user.theme ?? DEFAULT_THEME}>
+      <ThemeProvider key={user.id} userId={user.id} initial={user.theme ?? null} modeOnly>
         <GuideAccessProvider user={user}>
           <GuideShell>{children}</GuideShell>
         </GuideAccessProvider>

@@ -31,7 +31,7 @@ function CustomerCardSummary({ customer: c }: { customer: Customer }) {
       </div>
       {c.assetRegistrationNos && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-neutral-600">
-          <span className="text-neutral-400">Reg no</span> <RegNosCell raw={c.assetRegistrationNos} />
+          <span className="text-neutral-500">Reg no</span> <RegNosCell raw={c.assetRegistrationNos} />
         </p>
       )}
     </>
@@ -51,7 +51,7 @@ export default function CustomerCardList({ customers, expandedId, expandedCode, 
               onClick={() => onToggle(c)}
               aria-expanded={isExpanded}
               className={cn(
-                'w-full px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-primary)]',
+                'dashboard-touch w-full px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
                 isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50',
               )}
             >

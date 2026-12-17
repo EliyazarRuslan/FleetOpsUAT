@@ -29,6 +29,7 @@ describe('shared signature summaries', () => {
     expect(onClick).toHaveBeenCalledOnce();
     rerender(<StatChipGrid chips={chips} loading />);
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.queryByText('—')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Loading');
   });
 });

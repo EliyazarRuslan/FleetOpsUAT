@@ -56,7 +56,7 @@ export default function RosterTodayButton() {
         onClick={() => setOpen(true)}
         title="Today's breakdown roster"
         // flat-allow: trigger button
-        className="interactive flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-ink transition-colors"
+        className="interactive touch-hit flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-ink transition-colors"
       >
         <CrownIcon className="size-3.5 text-[var(--color-primary-dark)]" />
         <PillLabel data={data} isError={isError} />
@@ -153,13 +153,13 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
     >
       <span
         className={`w-12 shrink-0 tabular-nums text-xs font-bold ${
-          lead ? 'text-[var(--color-primary-dark)]' : 'text-neutral-400'
+          lead ? 'text-primary-accessible' : 'text-neutral-500'
         }`}
       >
         {SLOT_SHORT[slot]}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-sm font-semibold ${person ? 'text-ink' : 'text-neutral-400'}`}>
+        <span className={`block truncate text-sm font-semibold ${person ? 'text-ink' : 'text-neutral-500'}`}>
           {person?.name ?? 'Not rostered'}
         </span>
         <span className="block truncate text-xs text-neutral-500">{SLOT_LABEL[slot]}</span>

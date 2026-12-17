@@ -75,7 +75,7 @@ function QuotationListBody({
   return (
     <>
       {quotations.length === 0 && !showForm && (
-        <p className="py-6 text-center text-sm text-neutral-400">
+        <p className="py-6 text-center text-sm text-neutral-500">
           No quotations yet for this job.
         </p>
       )}

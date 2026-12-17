@@ -18,7 +18,7 @@ describe('draftTotals', () => {
 
 describe('lineIssue', () => {
   it('flags a line that would cost $0', () => {
-    expect(lineIssue(line({ description: 'Wash', quantity: '1', unitPrice: '0' }))).toBe('Enter a price above $0');
+    expect(lineIssue(line({ description: 'Wash', quantity: '1', unitPrice: '0' }))).toBe('Enter a price above SGD 0.00');
     expect(lineIssue(line({ description: 'Wash', quantity: '0', unitPrice: '5' }))).toBe('Enter a quantity above 0');
   });
   it('asks for a description', () => {

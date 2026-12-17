@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { useState, useRef, useId } from 'react';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/textarea';
@@ -136,7 +138,7 @@ export default function NewQuotationForm({
               onClick={() => removeItem(it.key)}
               disabled={items.length === 1}
               aria-label={`Remove item ${idx + 1}`}
-              className="justify-self-end text-neutral-400 hover:text-[var(--status-danger-fg)] disabled:opacity-30 disabled:hover:text-neutral-400 p-1 rounded transition-colors"
+              className={cn('touch-hit justify-self-end text-neutral-500 hover:text-[var(--status-danger-fg)] p-1 rounded transition-colors', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
             >
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

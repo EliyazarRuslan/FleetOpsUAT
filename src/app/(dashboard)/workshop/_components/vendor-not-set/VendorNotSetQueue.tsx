@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -7,7 +8,6 @@ import ErrorState from '@/components/ui/ErrorState';
 import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import { useUrlString } from '@/hooks/useUrlState';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import {
   QUEUE_PARAM, QUEUE_VALUE, VENDOR_NOT_SET_KEY, WORKSHOP_VENDORS_KEY,
   assignVendorRequest, fetchVendorNotSet, fetchWorkshopVendors, withoutJob,
@@ -40,8 +40,8 @@ function VendorNotSetRow({ job, vendors, canAssign }: RowProps) {
   return (
     <tr>
       <td className="px-4 py-2.5 font-mono font-semibold text-ink">{plate}</td>
-      <td className="px-4 py-2.5 text-neutral-600">{job.workshopName ?? <span className="text-neutral-400">Not given</span>}</td>
-      <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-neutral-500">{fmtSgDateTime(job.checkedInAt)}</td>
+      <td className="px-4 py-2.5 text-neutral-600">{job.workshopName ?? <span className="text-neutral-500">Not given</span>}</td>
+      <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-neutral-500">{fmtDateTime(job.checkedInAt)}</td>
       <td className="px-4 py-2.5">
         <div className="flex items-center justify-end gap-2">
           <div className="w-56">
@@ -91,7 +91,7 @@ export default function VendorNotSetQueue({ canAssign }: { canAssign: boolean })
           aria-pressed={open}
           aria-controls="vendor-not-set-queue"
           onClick={() => setQueue(open ? null : QUEUE_VALUE)}
-          className={`interactive inline-flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${open ? 'border-inverse bg-inverse text-on-inverse' : 'border-[var(--color-warning)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:border-ink'}`}
+          className={`interactive touch-hit inline-flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${open ? 'border-inverse bg-inverse text-on-inverse' : 'border-[var(--color-warning)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:border-ink'}`}
         >
           <span aria-hidden className={`size-1.5 rounded-full ${open ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-warning)]'}`} />
           Vendor not set ({jobs.length})

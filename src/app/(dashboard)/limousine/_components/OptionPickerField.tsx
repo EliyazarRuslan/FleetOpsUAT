@@ -161,7 +161,7 @@ export default function OptionPickerField({ kind, value, onChange, label, requir
         onFocus={() => setOpen(true)}
         onBlur={settle}
         placeholder={`Pick or type a ${meta.noun}`}
-        className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
+        className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
 
       {showList && <OptionList id={`${inputId}-options`} suggestions={suggestions} selectedId={exact?.id} onPick={pick} />}

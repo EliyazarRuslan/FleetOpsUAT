@@ -17,7 +17,7 @@ interface CaseFiltersProps {
 /** Search (plate / customer / reporter / SRT) and the one-status filter (every status, Cancelled included). */
 export default function CaseFilters({ query, status, onQuery, onClearQuery, onStatus, uniformNote }: CaseFiltersProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-toolbar className="flex flex-wrap items-center gap-2">
       <SearchInput
         inputSize="md"
         className="w-full sm:w-72"
@@ -28,6 +28,7 @@ export default function CaseFilters({ query, status, onQuery, onClearQuery, onSt
         aria-label="Search recovery cases"
       />
       <Select
+        facet
         className="w-full sm:w-48"
         aria-label="Status"
         options={CASE_STATUS_FILTER_OPTIONS}

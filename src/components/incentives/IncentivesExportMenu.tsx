@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
@@ -77,7 +79,7 @@ export default function IncentivesExportMenu({ items, disabled, title }: { items
                   triggerRef.current?.focus();
                   item.onSelect();
                 }}
-                className="block w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-neutral-300"
+                className={cn('dashboard-touch block w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
               >
                 {item.label}
               </button>

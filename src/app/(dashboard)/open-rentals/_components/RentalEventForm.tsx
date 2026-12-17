@@ -136,7 +136,6 @@ export default function RentalEventForm({ value, onChange, disabled, canEdit = (
               placeholder="e.g. 50.00"
               disabled={disabled || !canEdit('voucherAmount')}
               title={canEdit('voucherAmount') ? undefined : 'Not permitted for your role'}
-              className="disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
             />
           </div>
         )}

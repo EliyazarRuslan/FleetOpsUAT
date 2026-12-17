@@ -1,5 +1,7 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
+import { cn } from '@/lib/utils';
 import React from 'react';
 
 interface StarRatingProps {
@@ -20,12 +22,12 @@ export default function StarRating({ value, onChange, label, disabled = false }:
             type="button"
             onClick={() => onChange(star)}
             disabled={disabled}
-            className="p-1 touch-manipulation disabled:cursor-not-allowed disabled:opacity-60"
+            className={cn('dashboard-touch p-1 touch-manipulation', DISABLED_CONTROL, 'disabled:border disabled:p-0.75')}
             aria-label={`${star} star${star > 1 ? 's' : ''}`}
           >
             <svg
               className={`w-8 h-8 transition-colors ${
-                star <= value ? 'text-primary-dark' : 'text-neutral-300'
+                disabled ? 'text-disabled-fg' : star <= value ? 'fill-primary-dark stroke-primary-dark' : 'text-neutral-500'
               }`}
               viewBox="0 0 24 24"
               fill={star <= value ? 'currentColor' : 'none'}

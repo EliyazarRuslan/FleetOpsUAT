@@ -39,7 +39,7 @@ export default function LegacyQuotationLinkSetting() {
   return (
     <div className="card mb-4 flex items-start gap-4 p-4">
       <div className="min-w-0 flex-1">
-        <p id="legacy-link-label" className="text-sm font-semibold text-ink">Legacy quotation links</p>
+        <p id="legacy-link-label" className={`text-sm font-semibold ${busy ? 'text-disabled-fg' : 'text-ink'}`}>Legacy quotation links</p>
         <p className="mt-0.5 text-xs text-neutral-500">
           Lets staff create a login-free link for a workshop to submit a quote. Switch off once workshops use the vendor
           portal — links already sent keep working until they expire.
@@ -54,11 +54,13 @@ export default function LegacyQuotationLinkSetting() {
         aria-labelledby="legacy-link-label"
         disabled={busy}
         onClick={() => save.mutate(!(enabled === true))}
-        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-          enabled ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
-        }`}
+        className="interactive dashboard-touch group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
       >
-        <span aria-hidden className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${
+          enabled ? 'group-enabled/switch:border-[var(--color-primary-dark)] group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:border-[var(--color-warm-border)] group-enabled/switch:bg-neutral-200'
+        }`}>
+          <span aria-hidden className={`inline-block size-5 rounded-full ${busy ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        </span>
       </button>
     </div>
   );

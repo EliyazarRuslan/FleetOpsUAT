@@ -2,19 +2,16 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { PlateCell } from '@/components/ui/table';
+import { PlateCell, TruncCell } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
-import EmptyState from '@/components/ui/EmptyState';
+import QueryState from '@/components/ui/QueryState';
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import ExportButton from '@/components/ui/ExportButton';
-import ErrorState from '@/components/ui/ErrorState';
 import { fmtCount, fmtMoney } from '@/lib/format/number';
-import { Skeleton } from '@/components/ui/Skeleton';
 import BookingFormModal from './_components/BookingFormModal';
 
 interface Booking {
@@ -77,7 +74,7 @@ export default function BookingsPage() {
     <Page>
       <PageHeader
         title="Rental bookings"
-        description={isLoading ? 'Loading…' : fmtCount(bookings.length, 'booking')}
+        description={isLoading ? 'Loading…' : isError && !data ? undefined : fmtCount(bookings.length, 'booking')}
         actions={
           <>
             <ExportButton items={[{ type: 'bookings', label: 'Bookings' }]} rowCount={data ? bookings.length : undefined} />
@@ -93,55 +90,15 @@ export default function BookingsPage() {
 
       {showCreate && <BookingFormModal onClose={() => setShowCreate(false)} />}
 
-      {isError && (
-        <ErrorInlineAlert
-          className="w-full"
-          message={
-            <span className="min-w-0">
-              <span className="block font-semibold">Couldn&apos;t load bookings</span>
-              <span className="mt-0.5 block text-xs opacity-80">The bookings service is unavailable.</span>
-            </span>
-          }
-          action={<Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>}
-        />
-      )}
-
       <div className="card overflow-hidden p-0">
-        {isLoading ? (
-          <>
-            <output className="hidden md:block" aria-busy="true" aria-label="Loading bookings">
-              <div className="divide-y divide-neutral-100">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="flex items-center gap-4 px-4 py-3">
-                    <Skeleton className="h-4 w-20" />
-                    <Skeleton className="h-4 flex-1" />
-                    <Skeleton className="hidden lg:block h-4 w-24" />
-                    <Skeleton className="h-4 w-16" />
-                    <Skeleton className="h-4 w-16" />
-                  </div>
-                ))}
-              </div>
-            </output>
-            <output className="block md:hidden divide-y divide-neutral-100" aria-busy="true" aria-label="Loading bookings">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="px-4 py-3 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <Skeleton className="h-4 w-24" />
-                      <Skeleton className="h-3 w-32" />
-                    </div>
-                    <Skeleton className="h-5 w-16 rounded-sm" />
-                  </div>
-                  <Skeleton className="h-3 w-3/4" />
-                </div>
-              ))}
-            </output>
-          </>
-        ) : isError ? (
-          <ErrorState bare what="bookings" error={error} onRetry={refetch} />
-        ) : bookings.length === 0 ? (
-          <EmptyState bare title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
-        ) : (
+        <QueryState
+          bare
+          what="bookings"
+          query={{ isPending: isLoading, isError, error, refetch }}
+          hasData={bookings.length > 0}
+          isEmpty={bookings.length === 0}
+          empty={{ title: 'No bookings yet', description: 'Bookings from GBCR Platform will appear here once created.' }}
+        >
           <>
             {/* Desktop / tablet table — gold list-page header band.
                  rt-scroll gives the shell an overflow shadow affordance and
@@ -165,7 +122,7 @@ export default function BookingsPage() {
                       <td className="px-4 py-3"><PlateCell plate={b.assetnum} className="font-semibold" /></td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
                         <div className="font-medium truncate">{b.customer_name}</div>
-                        <div className="text-xs text-neutral-400 truncate">{b.customer_code}</div>
+                        <div className="text-xs text-neutral-500 truncate">{b.customer_code}</div>
                       </td>
                       <td className="px-4 py-3 text-neutral-500 text-xs whitespace-nowrap tabular-nums">
                         {fmtDate(b.start_date, '—')}
@@ -183,7 +140,7 @@ export default function BookingsPage() {
                           ariaLabel={`Booking status: ${b.status}`}
                         />
                       </td>
-                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-500 max-w-[200px] truncate text-xs">{b.notes ?? '—'}</td>
+                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-500 max-w-[200px] text-xs"><TruncCell text={b.notes} className="max-w-[200px]" /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -198,7 +155,7 @@ export default function BookingsPage() {
                     <div className="min-w-0 flex-1">
                       <p><PlateCell plate={b.assetnum} className="font-semibold" /></p>
                       <p className="text-xs text-neutral-500 truncate">{b.customer_name}</p>
-                      <p className="text-xs text-neutral-400">{b.customer_code}</p>
+                      <p className="text-xs text-neutral-500">{b.customer_code}</p>
                     </div>
                     <StatusMenu
                       value={b.status}
@@ -222,7 +179,7 @@ export default function BookingsPage() {
               ))}
             </div>
           </>
-        )}
+        </QueryState>
       </div>
     </Page>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import type { ReactNode } from 'react';
 import { formatHrs } from '@/lib/limousineTrip';
 import { ROUTE_SERVICE_TYPES, type AssignmentStatus, type RouteServiceType, type RouteStep, type RouteStepType } from '../_lib/newJob';
@@ -52,7 +53,7 @@ export function RouteStatusPicker({ status, locked, onPick, completion }: {
                 if (completed && option === status) { completion?.onToggle(); return; }
                 if (!locked) onPick(option);
               }}
-              className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${selected ? SELECTED_STATUS_CLASS[option] : UNSELECTED_STATUS_CLASS}`}
+              className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${selected ? SELECTED_STATUS_CLASS[option] : UNSELECTED_STATUS_CLASS}`}
             >
               {option}
             </button>
@@ -66,7 +67,7 @@ export function RouteStatusPicker({ status, locked, onPick, completion }: {
             aria-disabled={completedDisabled || undefined}
             title={completedTitle(completion)}
             onClick={() => { if (!completedDisabled) completion.onToggle(); }}
-            className={`interactive rounded-md px-2 py-1.5 text-xs font-semibold ${completed ? jobStatusClass('COMPLETED') : UNSELECTED_STATUS_CLASS} ${completedDisabled && !completed ? 'cursor-not-allowed opacity-50' : ''}`}
+            className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${completed ? jobStatusClass('COMPLETED') : `${UNSELECTED_STATUS_CLASS} ${completedDisabled ? DISABLED_CONTROL : ''}`}`}
           >
             Completed
           </button>
@@ -82,7 +83,7 @@ export function RouteServiceTypePicker({ value, onChange }: { value: RouteServic
       <h3 id="lj-route-service-type-heading" className="text-xs font-semibold text-ink">Service Type</h3>
       <div role="radiogroup" aria-labelledby="lj-route-service-type-heading" className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
         {ROUTE_SERVICE_TYPES.map((option) => (
-          <button key={option} type="button" role="radio" aria-checked={value === option} onClick={() => onChange(option)} className={routeOptionClass(value === option)}>
+          <button key={option} type="button" role="radio" aria-checked={value === option} onClick={() => onChange(option)} className={`dashboard-touch ${routeOptionClass(value === option)}`}>
             {option}
           </button>
         ))}
@@ -127,12 +128,12 @@ export function RouteStepPicker({ stepTypes, type, wide, canCreate, onType, onCr
       <div className="flex items-center gap-2">
         <div role="radiogroup" aria-label="Step" className={`grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1 ${wide ? 'sm:grid-cols-4' : ''}`}>
           {stepTypes.map((stepType) => (
-            <button key={stepType} type="button" role="radio" aria-checked={type === stepType} onClick={() => onType(stepType)} className={routeOptionClass(type === stepType)}>
+            <button key={stepType} type="button" role="radio" aria-checked={type === stepType} onClick={() => onType(stepType)} className={`dashboard-touch ${routeOptionClass(type === stepType)}`}>
               {stepType}
             </button>
           ))}
         </div>
-        <button type="button" onClick={onCreate} disabled={!canCreate} className="interactive rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-on-primary)] disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={onCreate} disabled={!canCreate} className={`interactive dashboard-touch rounded-lg bg-[var(--color-primary)] shrink-0 self-stretch px-4 text-xs font-semibold text-[var(--color-on-primary)] ${DISABLED_CONTROL}`}>
           Create
         </button>
       </div>
@@ -171,7 +172,7 @@ function RouteStepItem({ step, index, transfer, onRemove }: { step: RouteStep; i
           <DetailRow term="Notes:"><dd className="break-words">{step.notes || '—'}</dd></DetailRow>
         </dl>
       </div>
-      <button type="button" aria-label={`Remove itinerary step ${index + 1}`} onClick={onRemove} className="interactive rounded-md px-1 text-neutral-600 hover:text-ink">
+      <button type="button" aria-label={`Remove itinerary step ${index + 1}`} onClick={onRemove} className="interactive touch-hit rounded-md px-1 text-neutral-600 hover:text-ink">
         Remove
       </button>
     </li>

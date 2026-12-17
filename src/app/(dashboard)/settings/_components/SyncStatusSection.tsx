@@ -1,5 +1,7 @@
 'use client';
 
+import { fmtDateTimeWithSeconds } from '@/lib/format/date';
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -27,15 +29,7 @@ function formatAbsolute(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-SG', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
+  return fmtDateTimeWithSeconds(iso);
 }
 
 interface CronJobState {
@@ -101,7 +95,7 @@ export default function SyncStatusSection() {
           type="button"
           onClick={() => refetch()}
           disabled={loading}
-          className="h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 disabled:opacity-50"
+          className={`dashboard-touch h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 ${DISABLED_CONTROL}`}
         >
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
@@ -117,7 +111,7 @@ export default function SyncStatusSection() {
         <div className="overflow-x-auto rounded-xl border border-neutral-200">
           <table className="w-full text-xs">
             <thead>
-              <tr className="bg-neutral-50 text-left text-neutral-500 uppercase tracking-section">
+              <tr className="bg-neutral-50 text-left text-neutral-500">
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2">Last Sync</th>
@@ -145,7 +139,7 @@ export default function SyncStatusSection() {
                     >
                       <td className="px-3 py-2">
                         <p className="font-semibold text-ink">{label}</p>
-                        <p className="text-2xs text-neutral-400 font-mono">{r.source}</p>
+                        <p className="text-2xs text-neutral-500 font-mono">{r.source}</p>
                         {job && <SyncJobLink label={job.label} enabled={job.enabled} />}
                       </td>
                       <td className="px-3 py-2">
@@ -156,7 +150,7 @@ export default function SyncStatusSection() {
                       </td>
                       <td className="px-3 py-2">
                         <p className="text-ink">{formatRelative(r.lastSyncedAt)}</p>
-                        <p className="text-2xs text-neutral-400">{formatAbsolute(r.lastSyncedAt)}</p>
+                        <p className="text-2xs text-neutral-500">{formatAbsolute(r.lastSyncedAt)}</p>
                       </td>
                       <td className="px-3 py-2 text-right font-mono">
                         {r.lastCount ?? '—'}
@@ -168,7 +162,7 @@ export default function SyncStatusSection() {
                         <button
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : r.source)}
-                          className={`text-xs font-medium ${isError ? 'text-[var(--status-danger-fg)]' : 'text-ink'} hover:underline`}
+                          className={`touch-hit text-xs font-medium ${isError ? 'text-[var(--status-danger-fg)]' : 'text-ink'} hover:underline`}
                         >
                           {isOpen ? 'Hide' : isError ? 'View error' : 'View'}
                         </button>
@@ -180,7 +174,7 @@ export default function SyncStatusSection() {
                         <td colSpan={6} className="px-3 py-3">
                           {isError ? (
                             <div className="space-y-1">
-                              <p className="text-2xs uppercase tracking-section text-[var(--status-danger-fg)] font-semibold">
+                              <p className="text-2xs text-[var(--status-danger-fg)] font-semibold">
                                 Error
                               </p>
                               <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-lg p-3">

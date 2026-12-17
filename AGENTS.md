@@ -33,17 +33,23 @@ billing, incentives. See `ARCHITECTURE.md` and `docs/SYSTEM-OVERVIEW.md` for the
 
 ## Design System (critical)
 
-Tokens live in `src/app/globals.css` as CSS variables. See `DESIGN_SYSTEM.md`. Never hardcode
-hex; use the tokens.
+Token names live in `src/app/globals.css` `@theme`; each is an alias of a generated `--ds-*`
+token. Users pick one of seven looks (`charcoal` default, `materialist`, `vault`, `pink`,
+`flint`, `mineral`, `plum`) × light/dark. Values come from `src/lib/theme` (recipes, pinned
+charcoal) and `npm run theme:generate` writes `src/app/theme/themes.generated.css`; never
+hand-edit it. See `DESIGN_SYSTEM.md` §2 "Looks". Never hardcode hex; colour literals belong
+in the theme token files only (exceptions carry `polish-allow:colour-literal <reason>`).
+Values below are the default look (charcoal, light).
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `--color-primary` | `#F5A623` (gold) | brand, primary action, active nav |
-| `--color-charcoal` | `#1C1C1E` | headings, sidebar, dark bands |
+| `--color-primary` | `#F5A623` (gold) | brand and action fills. Active navigation uses `--color-chrome-mark` and `--ds-chrome-active-bg` |
+| `--color-ink` | `#1C1C1E` | heading/body text (flips in dark) |
+| `--color-charcoal` | `#1C1C1E` | fixed dark surfaces: TV mode, tiles, dark bands (sidebar and top bar use chrome/header tokens) |
 | `--color-cream` / `--color-surface` | `#F5F0EB` | page background |
 | `--color-warm-border` | `#E8E0D8` | borders, dividers |
 | `--color-success/warning/danger` | `#15803D` / `#92400E` / `#DC2626` | status |
-| `--tracking-eyebrow` / `--tracking-label` | `0.25em` / `0.08em` | eyebrow tags / labels |
+| `--tracking-eyebrow` / `--tracking-label` | `0.25em` / `0.08em` | field and public routes only. Dashboard labels use normal tracking |
 
 Use `StatusBadge` (tone prop) for statuses, the `.card` shell for panels, `.interactive` for
 hover/focus affordances. Don't ship default-template UI (see `DESIGN_SYSTEM.md` §"What NOT to do").
@@ -91,3 +97,39 @@ sign-off; it is an outward, hard-to-reverse action.
 - Don't add form fields just because a DB column exists.
 - Don't swallow errors silently — fire-and-forget side effects must still `console.error`.
 - Don't break the dual-master cascade or the money convention.
+
+## Dashboard visual checks (fixtures only)
+
+Use a checkout without Next development env files, with Playwright Chromium installed.
+Run from the repo root. Set `VISUAL_OUTPUT` to a persistent directory outside Git
+for shared evidence (default OS temp). `VISUAL_WORKERS` controls parallel browser
+contexts per screen (1–8, default 4). Each run prints its own output directory.
+
+```bash
+npm run visual -- start
+npm run visual -- drive --theme vault --mode dark --report-only
+npm run visual -- capture --screen command-center,picker,job-form,empty,error --theme charcoal --mode light,dark --width 320,1440 --report-only
+npm run visual -- compare BEFORE_DIR AFTER_DIR --threshold 0
+npm run visual -- stop
+```
+
+Start binds free loopback ports (override with `VISUAL_PORT` and `VISUAL_SOCKET_PORT`).
+Stop before building. The development-only Pre-Open QC layout fixture skips its schema
+probe. API responses, preference storage, map tiles and Socket.IO are local fakes.
+Use a real account separately for login, persistence and live events.
+
+`--theme` takes look ids. `drive` runs one look, mode and width on Command Center (default
+`materialist`, dark, 1440): it picks through the theme picker, reloads and checks the look
+held. Drive-only flags: `--keyboard` (cycle with arrow keys, save on close), `--video`
+(record a `.webm`), `--delay-me <ms>` (hold `/api/auth/me` and fail if the first paint is
+not the cached look). `capture --legacy-palette <old id>` seeds a legacy `{ palette, mode }`
+preference and captures its mapped look. `compare --map before=after` (repeatable) pairs
+renamed theme ids in file names, e.g. `--map paper-gold=charcoal` against pre-looks captures.
+
+Omit capture filters for every sidebar fixture and extra state × all seven looks ×
+light/dark × 320,375,768,1024,1440,1920. Use the same machine, Chromium and filters
+for both runs. Keep source files still during a run. Check `index.md` and per-shot JSON
+for overflow, axe (including contrast and incomplete checks), console errors and fallback
+routes. Findings fail by default. `--report-only` records them while still failing broken
+captures. Compare counts exact changed pixels per image, writes magenta diffs and fails
+above the threshold (default zero) or on missing, incomplete or mismatched captures.

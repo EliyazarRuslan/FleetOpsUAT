@@ -51,7 +51,7 @@ export default function ReplacementsTabFrame({
       {stats}
       <section aria-label="Search and filters" className="flat-toolbar space-y-3">
         {search}
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-toolbar className="flex flex-wrap items-center gap-2">
           {filters}
           <span className="mr-auto text-xs text-neutral-500" aria-live="polite">{summary}</span>
           {actions}

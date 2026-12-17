@@ -40,3 +40,20 @@ it('renders a custom editor in edit mode and saves its value', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save Case' }));
   await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith({ claimType: 'TP' }));
 });
+
+it('locks the built-in editors while saving and puts the notes lock at the top', () => {
+  function SavingSection() {
+    const edit = useCaseEdit({ values: { name: 'A', notes: 'B' }, onSave: vi.fn() });
+    return <CaseSection title="Case" fields={[
+      { key: 'name', label: 'Name', value: 'A', edit: {} },
+      { key: 'notes', label: 'Notes', value: 'B', edit: { kind: 'textarea' } },
+    ]} edit={{ ...edit, editing: true, saving: true }} />;
+  }
+  render(<SavingSection />);
+  for (const field of screen.getAllByRole('textbox')) {
+    expect(field.classList).toContain('kit-text-field');
+    expect(field.parentElement?.dataset.locked).toBe('true');
+    const lock = field.parentElement?.querySelector('[data-locked-adornment]');
+    expect(lock?.classList).toContain(field.tagName === 'TEXTAREA' ? 'top-3' : 'top-1/2');
+  }
+});

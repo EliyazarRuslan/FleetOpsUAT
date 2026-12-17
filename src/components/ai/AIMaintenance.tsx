@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { SkeletonTable } from '@/components/ui/Skeleton';
@@ -49,7 +50,7 @@ function MaintenanceRow({ item }: { item: MaintenanceItem }) {
       <td className={cn(TD, PLATE_COL)}>
         <Link
           href={`/fleet/${item.assetnum}`}
-          className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          className={`rounded hover:underline ${FOCUS_RING_INSET}`}
         >
           <PlateCell plate={item.gb_regno || item.assetnum} />
         </Link>

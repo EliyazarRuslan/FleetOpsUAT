@@ -141,7 +141,7 @@ export default function QuotationCard({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="text-xs font-medium text-neutral-500 hover:text-ink transition-colors"
+        className="touch-hit text-xs font-medium text-neutral-500 hover:text-ink transition-colors"
       >
         {expanded ? '▾ Hide' : '▸ Show'} {q.items.length} item{q.items.length === 1 ? '' : 's'}
       </button>

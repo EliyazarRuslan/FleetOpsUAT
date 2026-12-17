@@ -131,3 +131,11 @@ describe('Combobox', () => {
     expect(screen.getByText('Pick a workshop from the list · Missing: Driver')).toBeTruthy();
   });
 });
+
+it.each(['Workshop', undefined])('locks the disabled lookup with label %s and keeps its error border', (label) => {
+  const { input } = setup({ label, 'aria-label': 'Workshop', disabled: true, error: 'Required' });
+  expect(input.classList).toContain('kit-text-field');
+  expect(input.classList).toContain('border-[var(--color-danger)]');
+  expect(input.parentElement?.dataset.locked).toBe('true');
+  expect(input.parentElement?.querySelector('[data-locked-adornment]')).toBeTruthy();
+});

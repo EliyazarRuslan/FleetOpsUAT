@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { fmtMoney } from '@/lib/format/number';
+import { fmtMoneyLegacy } from '@/lib/format/number';
 import { NEW_SUPPLEMENTARY } from './quote-editor/editorModel';
 import QuoteEditor from './quote-editor/QuoteEditor';
 import { useTemplates } from './quote-editor/useTemplates';
@@ -29,7 +29,7 @@ export default function SupplementaryButton({ jobId, approvedSubtotal }: { jobId
         <p className="text-mobile-body font-semibold text-charcoal">Found more work?</p>
         <p className="text-mobile-support text-neutral-600">
           Send an additional quote — Goldbell approves it separately. Approved so far:{' '}
-          <span className="font-mono tabular-nums text-charcoal">{fmtMoney(approvedSubtotal)}</span>{' '}
+          <span className="font-mono tabular-nums text-charcoal">{fmtMoneyLegacy(approvedSubtotal)}</span>{' '}
           before GST.
         </p>
       </div>

@@ -4,6 +4,7 @@ import {
   dayKey,
   fieldLabel,
   formatDayHeading,
+  formatTime,
   humanizeKey,
   moduleLabel,
   shortRecordId,
@@ -60,6 +61,12 @@ describe('actionTone', () => {
   it('falls back to neutral for anything unexpected', () => {
     expect(actionTone('MERGE')).toBe('neutral');
   });
+});
+
+it('shows audit events to the second on the Singapore clock', () => {
+  expect(formatTime('2026-09-08T16:05:09Z')).toBe('00:05:09');
+  expect(formatTime('1900-01-01T00:00:00Z')).toBe('—');
+  expect(formatTime('nonsense')).toBe('—');
 });
 
 describe('formatDayHeading', () => {

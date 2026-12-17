@@ -5,9 +5,8 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
+import QueryState from '@/components/ui/QueryState';
 import SubmitHint from '@/components/ui/form/SubmitHint';
-import { TableRowSkeleton } from './skeletons';
 import type { CceForm, CceUserRow, CceUsersMutations } from './useCceUsers';
 
 import { staffEmailPlaceholder } from '@/lib/tenant';
@@ -22,7 +21,7 @@ const FIELDS: { key: keyof CceForm; label: string; type?: string; required?: boo
   { key: 'workPhone', label: 'Work phone', type: 'tel', placeholder: '+65 6xxx xxxx' },
 ];
 
-const inputClass = 'h-9 w-full rounded-md border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
+const inputClass = 'h-9 w-full rounded-md border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 type FieldChange = (k: keyof CceForm, v: string) => void;
 
@@ -100,10 +99,10 @@ function CceUsersTable({
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-neutral-50/50">
                 <td className="px-4 py-2.5 font-semibold text-ink">{u.fullName}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.cce || <span className="text-neutral-300">—</span>}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.email || <span className="text-neutral-300">—</span>}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.mobile || <span className="text-neutral-300">—</span>}</td>
-                <td className="px-4 py-2.5 text-neutral-600">{u.workPhone || <span className="text-neutral-300">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.cce || <span className="text-neutral-500">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.email || <span className="text-neutral-500">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.mobile || <span className="text-neutral-500">—</span>}</td>
+                <td className="px-4 py-2.5 text-neutral-600">{u.workPhone || <span className="text-neutral-500">—</span>}</td>
                 <td className="px-4 py-2.5 text-right">
                   <div className="inline-flex gap-1.5">
                     <Button variant="ghost" size="compact" onClick={() => onEdit(u)} aria-label={`Edit ${u.fullName}`}>Edit</Button>
@@ -119,10 +118,10 @@ function CceUsersTable({
   );
 }
 
-/** Section body: nothing while errored, skeleton while first loading,
- *  empty state when the roster is empty, otherwise the table. */
+/** Search stays available while the roster loads or retries. */
 export function CceUsersBody({
   errorMsg,
+  onRetry,
   showSkeleton,
   users,
   filteredUsers,
@@ -130,26 +129,26 @@ export function CceUsersBody({
   onRemove,
 }: {
   errorMsg: string | null;
+  onRetry: () => unknown;
   showSkeleton: boolean;
   users: CceUserRow[];
   filteredUsers: CceUserRow[];
   onEdit: (row: CceUserRow) => void;
   onRemove: (row: CceUserRow) => void;
 }) {
-  if (errorMsg) return null;
-  if (showSkeleton) {
-    return (
-      <div className="card overflow-hidden p-0">
-        <div aria-busy="true" aria-label="Loading CCE users">
-          {Array.from({ length: 5 }).map((_, i) => <TableRowSkeleton key={i} cols={6} />)}
-        </div>
-      </div>
-    );
-  }
-  if (users.length === 0) {
-    return <EmptyState title="No CCE users yet" description="Use “Add CCE user” to build the CCE roster." />;
-  }
-  return <CceUsersTable users={filteredUsers} onEdit={onEdit} onRemove={onRemove} />;
+  return (
+    <QueryState
+      what="CCE users"
+      query={{ isPending: showSkeleton, isError: Boolean(errorMsg), error: errorMsg, refetch: onRetry }}
+      hasData={users.length > 0}
+      isEmpty={filteredUsers.length === 0}
+      empty={users.length
+        ? { title: 'No matching CCE users', description: 'Try another name or email address.' }
+        : { title: 'No CCE users yet', description: 'Use “Add CCE user” to build the CCE roster.' }}
+    >
+      <CceUsersTable users={filteredUsers} onEdit={onEdit} onRemove={onRemove} />
+    </QueryState>
+  );
 }
 
 /** True when the form differs from the saved row (or from blank, when adding). */

@@ -33,10 +33,10 @@ describe('JobSubconCost', () => {
       { chargeType: 'BASE_FARE', description: 'Transfer — standard', amount: '100.00' },
       { chargeType: 'OTHER', description: 'Parking', amount: '20.00' },
     ]);
-    expect((await screen.findByText('Total')).nextElementSibling!.textContent).toBe('S$120.00');
-    expect(screen.getByText('Margin').nextElementSibling!.textContent).toBe('S$70.00');
+    expect((await screen.findByText('Total')).nextElementSibling!.textContent).toBe('SGD 120.00');
+    expect(screen.getByText('Margin').nextElementSibling!.textContent).toBe('SGD 70.00');
     // S$70 margin over the S$120 Total.
     expect(screen.getByText('Margin percentage').nextElementSibling!.textContent).toBe('58.3%');
-    expect(screen.getByText('Parking').nextElementSibling!.textContent).toBe('S$20.00(—)');
+    expect(screen.getByText('Parking').nextElementSibling!.textContent).toBe('SGD 20.00(—)');
   });
 });

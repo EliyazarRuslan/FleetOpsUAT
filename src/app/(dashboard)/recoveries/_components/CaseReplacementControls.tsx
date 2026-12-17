@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import RemoveReplacementButton from '@/app/(dashboard)/command-center/_components/RemoveReplacementButton';
@@ -57,7 +58,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
           <button
             type="button"
             onClick={() => void saveDecision('')}
-            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
+            className="interactive touch-hit text-xs font-semibold text-neutral-500 underline-offset-2 hover:text-ink hover:underline"
             aria-label={`Undo no-replacement decision for ${plate || 'job'}`}
           >
             undo
@@ -69,7 +70,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
             type="button"
             onClick={() => setShowAssign(true)}
             disabled={plate === ''}
-            className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+            className={`interactive touch-hit inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
             title="Assign replacement vehicle"
             aria-label={`Assign replacement vehicle for ${plate || 'job'}`}
           >
@@ -81,19 +82,19 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
           <button
             type="button"
             onClick={() => void saveDecision('')}
-            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
+            className="interactive touch-hit text-xs font-semibold text-neutral-500 underline-offset-2 hover:text-ink hover:underline"
             aria-label={`Undo replacement-needed decision for ${plate || 'job'}`}
           >
             undo
           </button>
         </>
       ) : (
-        <span className="inline-flex overflow-hidden rounded-md border border-neutral-200">
+        <span className="inline-flex rounded-md [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md border border-neutral-200">
           <button
             type="button"
             onClick={() => void saveDecision('NEEDED')}
             disabled={plate === ''}
-            className="interactive inline-flex h-6 items-center px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40"
+            className={`interactive dashboard-touch inline-flex h-6 items-center justify-center px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:text-disabled-fg ${FOCUS_RING_INSET}`}
             title="Replacement vehicle needed"
             aria-label={`Replacement needed for ${plate || 'job'}`}
           >
@@ -103,7 +104,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
             type="button"
             onClick={() => void saveDecision('NONE')}
             disabled={plate === ''}
-            className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+            className={`interactive dashboard-touch inline-flex h-6 items-center justify-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:text-disabled-fg ${FOCUS_RING_INSET}`}
             title="No replacement needed"
             aria-label={`No replacement needed for ${plate || 'job'}`}
           >

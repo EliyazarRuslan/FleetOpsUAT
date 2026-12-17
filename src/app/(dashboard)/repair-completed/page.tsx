@@ -1,7 +1,9 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useQuery } from '@tanstack/react-query';
 import { useState, Fragment } from 'react';
+import ErrorState from '@/components/ui/ErrorState';
 import EmptyState from '@/components/ui/EmptyState';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
@@ -11,7 +13,7 @@ import { usePageParam } from '@/hooks/useUrlState';
 import ExportButton from '@/components/ui/ExportButton';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
+import { PlateCell, TruncCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 
 interface AccidentRow {
@@ -96,7 +98,7 @@ export default function RepairCompletedPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const limit = 100;
 
-  const { data, isLoading, isError } = useQuery<RepairCompletedResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<RepairCompletedResponse>({
     queryKey: ['repair-completed', search, page],
     queryFn: async () => {
       const params = new URLSearchParams({ page: String(page), limit: String(limit) });
@@ -114,12 +116,12 @@ export default function RepairCompletedPage() {
     <Page>
       <PageHeader
         title="Repair Completed"
-        description={`${meta.total.toLocaleString()} cases`}
+        description={`${fmtNumber(meta.total)} cases`}
         actions={<ExportButton items={[{ type: 'repair-completed', label: 'Repair-completed cases' }]} rowCount={data && !search ? meta.total : undefined} />}
       />
 
       <div className="card overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-3">
+        <div data-toolbar className="flex items-center gap-2 border-b border-neutral-100 px-4 py-3">
           <div className="flex-1">
             <Input
               type="text"
@@ -129,13 +131,13 @@ export default function RepairCompletedPage() {
               placeholder="Search vehicle, accident no, CCE, customer, workshop…"
             />
           </div>
-          <span className="text-xs text-neutral-400 whitespace-nowrap">{meta.total.toLocaleString()} cases</span>
+          <span className="text-xs text-neutral-500 whitespace-nowrap">{fmtNumber(meta.total)} cases</span>
         </div>
 
         {isLoading ? (
           <div className="flex items-center justify-center py-16"><Spinner /></div>
         ) : isError ? (
-          <EmptyState bare tone="error" title="Failed to load repair completed cases" />
+          <ErrorState bare role="alert" what="repair completed cases" title="Failed to load repair completed cases" error={error} onRetry={refetch} />
         ) : rows.length === 0 ? (
           <EmptyState bare title="No repair completed cases" description="Try a different search." />
         ) : (
@@ -150,7 +152,7 @@ export default function RepairCompletedPage() {
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : r.id)}
                       aria-expanded={isExpanded}
-                      className={`w-full text-left px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
+                      className={`dashboard-touch w-full text-left px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -207,9 +209,9 @@ export default function RepairCompletedPage() {
                           </td>
                           <td className="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap text-neutral-600">{r.mxAccidentNo || '—'}</td>
                           <td className="px-4 py-2.5 text-neutral-700 font-medium">{r.cce || '—'}</td>
-                          <td className="px-4 py-2.5 text-neutral-600 max-w-[260px] truncate" title={r.currentCustomer || r.customer || ''}>{r.currentCustomer || r.customer || '—'}</td>
+                          <td className="px-4 py-2.5 text-neutral-600 max-w-[260px]"><TruncCell text={r.currentCustomer || r.customer} className="max-w-[260px]" /></td>
                           <td className="px-4 py-2.5 text-neutral-500 text-xs whitespace-nowrap tabular-nums">{fmtCaseDate(r.dateOfAccident)}</td>
-                          <td className="px-4 py-2.5 text-neutral-600 max-w-[200px] truncate" title={r.workshop || ''}>{r.workshop || '—'}</td>
+                          <td className="px-4 py-2.5 text-neutral-600 max-w-[200px]"><TruncCell text={r.workshop} className="max-w-[200px]" /></td>
                         </tr>
 
                         {isExpanded && (
@@ -250,7 +252,7 @@ function ExpandedDetail({ row }: { row: AccidentRow }) {
       <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100 flex-wrap">
         <PlateCell plate={row.vehicleNumber} className="text-sm font-bold" />
         {row.mxAccidentNo && <span className="text-xs text-neutral-500 tabular-nums">MX #{row.mxAccidentNo}</span>}
-        <span className="text-xs text-neutral-400">|</span>
+        <span className="text-xs text-decor">|</span>
         <span className="text-xs text-neutral-500">{row.currentCustomer || row.customer || '—'}</span>
         {row.section && <StatusBadge tone="success" size="sm" className="ml-auto">{row.section}</StatusBadge>}
       </div>

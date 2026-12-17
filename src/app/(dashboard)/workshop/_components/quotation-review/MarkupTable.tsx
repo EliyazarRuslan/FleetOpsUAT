@@ -116,7 +116,7 @@ function CustomerPricing({ pricing, factors, onChange, editable, dirty, saving, 
         </dl>
         <div className="flex flex-col items-start justify-between gap-3 sm:items-end">
           <p className="text-sm text-neutral-600">
-            Margin <span className="text-2xs uppercase tracking-label text-neutral-500">(staff only)</span>{' '}
+            Margin <span className="text-2xs text-neutral-500">(staff only)</span>{' '}
             <span className="font-semibold tabular-nums text-ink">
               {margin ? `${money(margin.amount)}${margin.percent == null ? '' : ` · ${margin.percent}%`}` : '—'}
             </span>
@@ -169,8 +169,8 @@ function FactorToggle({ label, value, disabled, onChange }: { label: string; val
           disabled={disabled}
           onClick={() => onChange(f)}
           onKeyDown={(e) => onKey(e, i)}
-          className={`interactive h-8 min-w-12 rounded-sm px-2 text-xs font-semibold tabular-nums disabled:cursor-not-allowed disabled:opacity-60 ${
-            value === f ? 'bg-inverse text-on-inverse' : 'text-neutral-600 hover:bg-[var(--color-command-hover-bg)]'
+          className={`interactive touch-hit h-8 min-w-12 rounded-sm px-2 text-xs font-semibold tabular-nums disabled:cursor-not-allowed disabled:text-disabled-fg ${
+            value === f ? 'bg-inverse text-on-inverse disabled:bg-disabled-bg disabled:inset-ring disabled:inset-ring-disabled-fg' : 'text-neutral-600 hover:bg-[var(--color-command-hover-bg)]'
           }`}
         >
           {fLabel(f)}

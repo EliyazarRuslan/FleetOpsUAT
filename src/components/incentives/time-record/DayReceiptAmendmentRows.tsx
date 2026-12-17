@@ -1,8 +1,8 @@
 'use client';
 
+import { fmtTime } from '@/lib/format/date';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { RowActions } from '@/components/ui/table';
-import { fmtSgTime } from '@/lib/sgTime';
 import { RECEIPT_COLUMNS } from './DayReceiptRows';
 import { plural } from '@/lib/format/number';
 import { fmtMoney } from './ledger.helpers';
@@ -21,9 +21,9 @@ function AmendmentRow({ amendment: a }: { amendment: LineAmendment }) {
         <span aria-hidden className="mr-1 text-[var(--color-primary-dark)]">↳</span>
         <span className="font-semibold text-ink">amended {a.fromDetails} → {a.toDetails}</span>
         {a.by && <span className="text-neutral-600"> · {a.by}</span>}
-        <span className="text-neutral-500"> · {fmtSgTime(a.at)}</span>
+        <span className="text-neutral-500"> · {fmtTime(a.at)}</span>
         {a.via && <span className="ml-1 rounded-sm bg-neutral-100 px-1 py-px text-xs text-neutral-500">{a.via}</span>}
-        <span className="mx-1.5 text-neutral-300">·</span>
+        <span className="mx-1.5 text-neutral-500">·</span>
         <span className="italic text-neutral-700">“{a.reason}”</span>
       </td>
     </tr>
@@ -47,7 +47,7 @@ function RemarksRow({ remarks }: { remarks: string }) {
   return (
     <tr>
       <td className={SUB} colSpan={RECEIPT_COLUMNS}>
-        <span aria-hidden className="mr-1 text-neutral-400">↳</span>
+        <span aria-hidden className="mr-1 text-decor">↳</span>
         <span className="text-neutral-600">remarks: {remarks}</span>
       </td>
     </tr>
@@ -66,7 +66,7 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
     <tr className="text-xs">
       <td className={`${SUB} font-semibold text-ink`} colSpan={RECEIPT_COLUMNS - 2}>
         <span aria-hidden className="mr-1 text-[var(--status-warning-fg)]">↳</span>
-        <span className="tabular-nums">{`${sign}${delta.detailsDelta} ${plural(Math.abs(delta.detailsDelta), 'detail')} · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
+        <span className="tabular-nums">{`${sign}${delta.detailsDelta} ${plural(Math.abs(delta.detailsDelta), 'detail')} · ${fmtMoney(delta.amountDelta)}`}</span>
         <StatusBadge status={delta.approvalStatus} size="sm" className="ml-2" />
         <span className="ml-2 font-normal italic text-neutral-600">“{delta.reason}”</span>
       </td>

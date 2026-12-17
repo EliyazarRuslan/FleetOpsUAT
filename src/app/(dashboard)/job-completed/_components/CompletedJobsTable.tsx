@@ -96,7 +96,7 @@ const mobileCard = (r: CompletedJob) => (
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
         <PlateCell plate={r.vehicleNumber} className="text-sm font-semibold" />
-        <TruncCell text={r.company} className="mt-0.5 text-xs text-neutral-500" />
+        <TruncCell interactive={false} text={r.company} className="mt-0.5 text-xs text-neutral-500" />
         <p className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-neutral-500">{jobDateLabel(r.jobDate, r.timeSlot)}</p>
       </div>
       {r.claimApprovalStatus && <StatusBadge status={r.claimApprovalStatus} />}
@@ -114,16 +114,18 @@ const mobileCard = (r: CompletedJob) => (
 
 interface CompletedJobsTableProps extends ColumnHandlers {
   rows: CompletedJob[];
+  resetKey: string;
   loading: boolean;
   filtered: boolean;
   onOpen: (job: CompletedJob) => void;
 }
 
 /** Completed jobs list: desktop table + mobile cards; a row opens the detail drawer. */
-export default function CompletedJobsTable({ rows, loading, filtered, onOpen, ...handlers }: CompletedJobsTableProps) {
+export default function CompletedJobsTable({ rows, resetKey, loading, filtered, onOpen, ...handlers }: CompletedJobsTableProps) {
   return (
     <ResponsiveTable<CompletedJob>
       data={rows}
+      resetKey={resetKey}
       columns={buildColumns(handlers)}
       rowKey={(r) => r.id}
       mobileCard={mobileCard}

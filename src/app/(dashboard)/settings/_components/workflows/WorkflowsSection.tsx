@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
+import QueryState from '@/components/ui/QueryState';
 import SettingsSection from '@/components/settings/SettingsSection';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
@@ -14,7 +14,6 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import SubmitHint from '@/components/ui/form/SubmitHint';
 import { fmtCount } from '@/lib/format/number';
 
-import { ErrorBanner, TableRowSkeleton } from '../skeletons';
 import ProcessConfigDrawer from './ProcessConfigDrawer';
 import { useCreateProcess, useWorkflowProcesses } from './useWorkflowAdmin';
 import { PROCESS_STATE_LABEL, processState } from './workflowState';
@@ -32,7 +31,7 @@ const OBJECT_TYPES = [
  * process definition.
  */
 export default function WorkflowsSection() {
-  const { data: processes = [], isLoading, isError, refetch } = useWorkflowProcesses();
+  const { data: processes = [], isLoading, isError, error, refetch } = useWorkflowProcesses();
 
   // Keep only the id, so the drawer always sees the live row (state changes
   // after Publish land in the list cache).
@@ -51,23 +50,18 @@ export default function WorkflowsSection() {
         </Button>
       }
     >
-      {isError && <ErrorBanner message="Failed to load workflow processes" onRetry={() => refetch()} />}
 
-      {isLoading ? (
-        <div className="card overflow-hidden p-0" aria-busy="true" aria-label="Loading processes">
-          {Array.from({ length: 4 }).map((_, i) => <TableRowSkeleton key={i} cols={6} />)}
-        </div>
-      ) : processes.length === 0 ? (
-        <EmptyState
-          title="No workflow processes yet"
-          description="Create your first process to start defining approval and routing flows."
-          action={
-            <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>
-              + New process
-            </Button>
-          }
-        />
-      ) : (
+      <QueryState
+        what="workflow processes"
+        query={{ isPending: isLoading, isError, error, refetch }}
+        hasData={processes.length > 0}
+        isEmpty={processes.length === 0}
+        empty={{
+          title: 'No workflow processes yet',
+          description: 'Create your first process to start defining approval and routing flows.',
+          action: <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ New process</Button>,
+        }}
+      >
         <div className="card overflow-hidden p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -86,7 +80,7 @@ export default function WorkflowsSection() {
                   <tr key={p.id} className="hover:bg-neutral-50/50">
                     <td className="px-4 py-2.5">
                       <div className="font-semibold text-ink">{p.name}</div>
-                      <div className="text-neutral-400">{p.processKey}</div>
+                      <div className="text-neutral-500">{p.processKey}</div>
                     </td>
                     <td className="px-4 py-2.5 text-neutral-600">{p.description || '—'}</td>
                     <td className="px-4 py-2.5 text-neutral-600">{p.objectType}</td>
@@ -112,7 +106,7 @@ export default function WorkflowsSection() {
             </table>
           </div>
         </div>
-      )}
+      </QueryState>
 
       {/* Per-process step drawer — key forces a clean remount per process. */}
       <ProcessConfigDrawer

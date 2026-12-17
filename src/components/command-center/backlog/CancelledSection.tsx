@@ -129,7 +129,7 @@ export default function CancelledSection({ jobs, onJobClick, onReopen, canReopen
       {shown.length === 0 ? (
         <div className="flex items-center justify-between gap-2 px-4 py-3 text-xs text-neutral-500">
           <span>No cancelled jobs match your filters</span>
-          <button type="button" onClick={() => setFilter(NO_FILTER)} className="interactive rounded-sm px-1 font-semibold text-ink underline">Clear filters</button>
+          <button type="button" onClick={() => setFilter(NO_FILTER)} className="interactive touch-hit rounded-sm px-1 font-semibold text-ink underline">Clear filters</button>
         </div>
       ) : (
         <ul className="divide-y divide-neutral-100">

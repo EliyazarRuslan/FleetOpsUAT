@@ -82,8 +82,8 @@ export default function MasterRateDocuments({ accountId, periodId }: { accountId
             {rows.map((document) => (
               <li key={document.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <a href={document.url} target="_blank" rel="noopener noreferrer"
-                  className="min-w-0 truncate font-medium text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:underline">
-                  {document.originalName}
+                  className="touch-hit min-w-0 font-medium text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:underline">
+                  <span className="block truncate">{document.originalName}</span>
                 </a>
                 <span className="flex items-center gap-3 text-xs text-neutral-500">
                   <span className="tabular-nums">{formatSize(document.sizeBytes)}</span>

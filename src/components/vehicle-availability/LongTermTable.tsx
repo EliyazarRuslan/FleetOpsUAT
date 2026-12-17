@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import { VehicleStatusBadge } from './StatusPicker';
-import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
+import { PlateCell, TruncCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import TablePager from '@/components/ui/TablePager';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { contractEndClass, displayDate, displayText } from './helpers';
@@ -48,10 +48,10 @@ function SortableTh({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className="label-th interactive flex w-full items-center gap-1 p-3 text-left"
+        className="label-th interactive dashboard-touch flex w-full items-center gap-1 p-3 text-left"
       >
         {label}
-        <span className={active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'} aria-hidden>
+        <span className={active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-500'} aria-hidden>
           {active ? (sort.dir === 1 ? '▲' : '▼') : '⇅'}
         </span>
       </button>
@@ -156,10 +156,10 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                     </span>
                   )}
                 </td>
-                <td className={`max-w-[200px] truncate px-3 py-2.5 text-neutral-600 ${MODEL_COL}`} title={r.makeModel ?? undefined}>
-                  {displayText(r.makeModel)}
+                <td className={`max-w-[200px] px-3 py-2.5 text-neutral-600 ${MODEL_COL}`}>
+                  <TruncCell text={displayText(r.makeModel)} className="max-w-[200px]" />
                 </td>
-                <td className={`truncate px-3 py-2.5 text-neutral-600 ${WIDE_COL}`}>{displayText(r.colour)}</td>
+                <td className={`px-3 py-2.5 text-neutral-600 ${WIDE_COL}`}><TruncCell text={displayText(r.colour)} /></td>
                 <td className="px-3 py-2.5 text-neutral-600" title={r.company ?? undefined}>
                   {onSave
                     ? <EditCell row={r} field="company" value={r.company} onSave={onSave} className={NAME_CAP} disabled={!canEdit('company')} />
@@ -213,8 +213,8 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                     <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} />
                   </td>
                 )}
-                <td className={`truncate px-3 py-2.5 tabular-nums text-neutral-500 ${WIDE_COL}`}>
-                  {displayText(r.obuUnit)}
+                <td className={`px-3 py-2.5 tabular-nums text-neutral-500 ${WIDE_COL}`}>
+                  <TruncCell text={displayText(r.obuUnit)} nowrap />
                 </td>
               </tr>
               {expandedId === r.id && (
@@ -238,7 +238,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               type="button"
               onClick={() => toggleRow(r.id)}
               aria-expanded={expandedId === r.id}
-              className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-[var(--color-primary-50)]' : ''}`}
+              className={`interactive dashboard-touch block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-[var(--color-primary-50)]' : ''}`}
             >
               <span className="flex items-center gap-2">
                 <PlateCell plate={r.vehicleNo} className="font-semibold" />
@@ -246,7 +246,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               </span>
               <span className="mt-0.5 block truncate text-xs text-neutral-500">{displayText(r.company)}</span>
               <span className="mt-0.5 block text-xs">
-                <span className="text-neutral-400">Contract end: </span>
+                <span className="text-neutral-500">Contract end: </span>
                 <span className={contractEndClass(r.contractEndDate)}>{displayDate(r.contractEndDate)}</span>
               </span>
             </button>

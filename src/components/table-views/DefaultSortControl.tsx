@@ -1,5 +1,7 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import { useId } from 'react';
 import type { ViewSort } from '@/lib/tableViews/schema';
 
@@ -9,7 +11,7 @@ interface DefaultSortControlProps {
   onChange: (next: ViewSort) => void;
 }
 
-const SELECT = 'h-11 w-full min-w-0 rounded-md border border-warm-border bg-surface-raised px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]';
+const SELECT = `h-11 w-full min-w-0 rounded-md border border-warm-border bg-surface-raised px-3 text-sm text-ink ${FOCUS_RING}`;
 
 /**
  * The view's default sort for tables whose header sort is per panel. Every
@@ -33,16 +35,18 @@ export default function DefaultSortControl({ columns, value, onChange }: Default
           {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
         <label htmlFor={`${id}-dir`} className="sr-only">Default sort direction</label>
-        <select
-          id={`${id}-dir`}
-          value={value?.dir ?? 'asc'}
-          disabled={!value}
-          onChange={(e) => value && onChange({ key: value.key, dir: e.target.value === 'desc' ? 'desc' : 'asc' })}
-          className={`${SELECT} disabled:opacity-50`}
-        >
-          <option value="asc">Ascending</option>
-          <option value="desc">Descending</option>
-        </select>
+        <FieldShell locked={!value}>
+          <select
+            id={`${id}-dir`}
+            value={value?.dir ?? 'asc'}
+            disabled={!value}
+            onChange={(e) => value && onChange({ key: value.key, dir: e.target.value === 'desc' ? 'desc' : 'asc' })}
+            className={`${SELECT} disabled:appearance-none disabled:pr-9 disabled:cursor-default disabled:bg-muted-bg disabled:text-ink`}
+          >
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+          </select>
+        </FieldShell>
       </div>
       <p className="mt-2 text-xs text-neutral-500">Column header sorts are temporary; set the default sort here.</p>
     </fieldset>

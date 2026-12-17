@@ -25,7 +25,7 @@ export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
         <button
           type="button"
           onClick={onRetry}
-          className="shrink-0 rounded-md border border-[var(--status-danger-border)] bg-surface-raised px-2.5 py-1 text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+          className="dashboard-touch shrink-0 rounded-md border border-[var(--status-danger-border)] bg-surface-raised px-2.5 py-1 text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
         >
           Retry
         </button>

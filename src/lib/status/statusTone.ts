@@ -138,6 +138,12 @@ const LABELS: Record<string, string> = {
 
 /** Sentence case with acronyms kept: "PENDING_CCE" → "Pending CCE", "Short Term" → "Short term". */
 export function statusLabel(status: string): string {
+  const spaced = status.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
+  return statusLabelLegacy(spaced);
+}
+
+/** Printed vouchers retain the original word boundaries. */
+export function statusLabelLegacy(status: string): string {
   const special = LABELS[normalizeStatus(status)];
   if (special) return special;
   const words = status.trim().replace(/[_\s]+/g, ' ').split(' ');

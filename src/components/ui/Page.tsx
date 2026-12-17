@@ -12,10 +12,10 @@ import { cn } from '@/lib/utils';
 export default function Page({ children, className, layout }: { children: ReactNode; className?: string; layout?: 'flat' }) {
   if (layout === 'flat') {
     return (
-      <div data-layout="flat" className={cn('page-flat animate-fade-in flex min-h-full flex-col', className)}>
+      <div data-layout="flat" className={cn('page-flat animate-fade-in flex min-h-full flex-col [container:list-page/inline-size]', className)}>
         {children}
       </div>
     );
   }
-  return <div className={cn('page-container-fluid animate-fade-in space-y-5', className)}>{children}</div>;
+  return <div className={cn('page-container-fluid animate-fade-in space-y-5 [container:list-page/inline-size]', className)}>{children}</div>;
 }

@@ -3,6 +3,7 @@
 import { cn } from '@/lib/utils';
 
 interface EmptyStateProps {
+  role?: 'status' | 'alert';
   icon?: React.ReactNode;
   tone?: 'neutral' | 'success' | 'error';
   title: string;
@@ -32,9 +33,9 @@ function InboxIcon({ className }: { className: string }) {
   );
 }
 
-function CompactEmpty({ icon, tone = 'neutral', title, description, action, bare, className }: EmptyStateProps) {
+function CompactEmpty({ role = 'status', icon, tone = 'neutral', title, description, action, bare, className }: EmptyStateProps) {
   return (
-    <div role="status" className={cn('empty-state', !bare && 'card', 'flex items-center gap-3 px-4 py-3 text-sm', className)}>
+    <div role={role} className={cn('empty-state', !bare && 'card', 'flex items-center gap-3 px-4 py-3 text-sm', className)}>
       <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full [&>svg]:size-4', TONE_ICON[tone])}>
         {icon ?? <InboxIcon className="size-4" />}
       </span>
@@ -50,9 +51,9 @@ function CompactEmpty({ icon, tone = 'neutral', title, description, action, bare
 /** The one empty state. Never leave a table, chart or section blank. */
 export default function EmptyState(props: EmptyStateProps) {
   if (props.compact) return <CompactEmpty {...props} />;
-  const { icon, tone = 'neutral', title, description, action, bare = false, className } = props;
+  const { role = 'status', icon, tone = 'neutral', title, description, action, bare = false, className } = props;
   return (
-    <div role="status" className={cn('empty-state', !bare && 'card', 'flex flex-col items-center justify-center gap-3 px-6 py-8 text-center', className)}>
+    <div role={role} className={cn('empty-state', !bare && 'card', 'flex flex-col items-center justify-center gap-3 px-6 py-8 text-center', className)}>
       <div className={cn('flex size-10 items-center justify-center rounded-full', TONE_ICON[tone])}>
         {icon ?? <InboxIcon className="size-5" />}
       </div>

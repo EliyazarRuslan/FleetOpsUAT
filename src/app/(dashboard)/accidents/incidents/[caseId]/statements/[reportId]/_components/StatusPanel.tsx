@@ -1,14 +1,14 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import { fileHref } from '@/app/(dashboard)/accidents/_lib/incidentApi';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import type { StaffStatementDto } from '@/lib/accidents/web/types';
 import { caseHref } from '../_lib/editorModel';
 import type { StatementEditor } from '../_lib/useStatementEditor';
 
-const LINK = 'interactive inline-flex min-h-10 items-center rounded-md px-3 text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const LINK = 'dashboard-touch interactive inline-flex min-h-10 items-center rounded-md px-3 text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 const ROLE: Record<string, string> = { DRIVER: 'Driver', POLICYHOLDER: 'Policyholder', WITNESS: 'Witness' };
 
@@ -18,7 +18,7 @@ function Signatures({ list }: { list: StaffStatementDto['signatures'] }) {
     <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-neutral-700">
       {list.map((s) => (
         <li key={`${s.role}-${s.signedAt}`}>
-          {ROLE[s.role] ?? s.role}{s.name ? ` · ${s.name}` : ''} — {fmtSgDateTime(s.signedAt)}
+          {ROLE[s.role] ?? s.role}{s.name ? ` · ${s.name}` : ''} — {fmtDateTime(s.signedAt)}
         </li>
       ))}
     </ul>
@@ -52,7 +52,7 @@ export default function StatusPanel({ e }: { e: StatementEditor }) {
       </section>
     );
   }
-  const signedAt = dto?.signedAt ? fmtSgDateTime(dto.signedAt) : null;
+  const signedAt = dto?.signedAt ? fmtDateTime(dto.signedAt) : null;
   return (
     <section aria-labelledby="status-heading" className="card flex flex-col gap-3 border-l-4 border-l-[var(--color-success)] p-4">
       <h2 id="status-heading" className="m-0 text-base font-semibold text-ink">

@@ -1,7 +1,9 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING } from '../controlStates';
 import { useState, type ReactNode } from 'react';
 import { MediaThumb } from '@/components/ui/MediaThumb';
+import Spinner from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/Skeleton';
 import PhotoLightbox from '@/components/ui/PhotoLightbox';
 import { fmtDateTime } from '@/lib/format/date';
@@ -21,7 +23,7 @@ interface CaseAttachmentsProps {
   children?: ReactNode;
   /** Adds a remove control to each tile (permission-gated by the caller). */
   onRemove?: (url: string) => void;
-  /** URL being removed — its tile dims and its remove control disables. */
+  /** URL being removed — its remove control disables and shows a spinner. */
   removingUrl?: string | null;
   /** Hide the heading when the surrounding card already labels the grid. */
   showTitle?: boolean;
@@ -34,11 +36,10 @@ interface RemoveProps {
 
 /** v2 thumb: fills its grid column at 4:3, control radius. */
 const TILE = 'relative block aspect-[4/3] w-full overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]';
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
 
 function PdfTile({ url, n }: { url: string; n: number }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className={`${TILE} ${FOCUS} hover:ring-2 hover:ring-[var(--color-primary)]`} aria-label={`Open document ${n} in a new tab`}>
+    <a href={url} target="_blank" rel="noreferrer" className={`dashboard-touch ${TILE} ${FOCUS_RING} not-focus-visible:hover:ring-2 not-focus-visible:hover:ring-[var(--color-primary)]`} aria-label={`Open document ${n} in a new tab`}>
       <span className="flex size-full flex-col items-center justify-center gap-1 text-neutral-500">
         <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5A3.375 3.375 0 0010.125 2.25H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
@@ -56,7 +57,7 @@ function MediaTile({ url, n, total, label, onOpen }: { url: string; n: number; t
   const [state, setState] = useState<ThumbState>('loading');
   const ready = () => setState('ready');
   return (
-    <button type="button" onClick={onOpen} aria-label={`Enlarge photo ${n} of ${total}`} className={`${TILE} ${FOCUS} hover:ring-2 hover:ring-[var(--color-primary)]`}>
+    <button type="button" onClick={onOpen} aria-label={`Enlarge photo ${n} of ${total}`} className={`dashboard-touch ${TILE} ${FOCUS_RING} not-focus-visible:hover:ring-2 not-focus-visible:hover:ring-[var(--color-primary)]`}>
       {state === 'loading' && <Skeleton className="absolute inset-0 rounded-none" />}
       {state === 'failed' && <span className="absolute inset-0 flex items-center justify-center p-1 text-center text-xs text-neutral-500">Preview unavailable</span>}
       <span
@@ -83,7 +84,7 @@ function Caption({ caption }: { caption?: AttachmentCaption }) {
   );
 }
 
-/** Remove control inside the tile's top-right corner: 24px disc, 32px hit area (the ::before pad). */
+/** Remove control inside the tile's top-right corner: 24px disc with a 32px hit area, extended to 44px on touch. */
 function RemoveButton({ url, n, removing, onRemove }: { url: string; n: number; removing: boolean; onRemove: (url: string) => void }) {
   return (
     <button
@@ -92,11 +93,13 @@ function RemoveButton({ url, n, removing, onRemove }: { url: string; n: number; 
       disabled={removing}
       aria-label={`Remove attachment ${n}`}
       title="Remove attachment"
-      className={`interactive absolute right-1 top-1 z-10 flex size-6 items-center justify-center rounded-full bg-inverse/85 text-on-inverse shadow before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--color-danger)] disabled:cursor-default ${FOCUS}`}
+      className={`interactive touch-hit absolute right-1 top-1 z-10 flex size-6 after:-translate-x-1.5 after:translate-y-1.5 items-center justify-center rounded-full bg-inverse/85 text-on-inverse shadow before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--color-danger)] ${DISABLED_CONTROL} ${FOCUS_RING}`}
     >
-      <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-      </svg>
+      {removing ? <Spinner size="sm" className="border-current border-t-transparent" /> : (
+        <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      )}
     </button>
   );
 }
@@ -105,7 +108,7 @@ function Tile({ tile, n, total, label, onOpen, onRemove, removingUrl }: { tile: 
   const { mediaIndex } = tile;
   const removing = removingUrl === tile.url;
   return (
-    <li className={`relative min-w-0 ${removing ? 'opacity-50' : ''}`}>
+    <li className="relative min-w-0" aria-busy={removing}>
       {onRemove && <RemoveButton url={tile.url} n={n} removing={removing} onRemove={onRemove} />}
       {mediaIndex === null ? (
         <PdfTile url={tile.url} n={n} />

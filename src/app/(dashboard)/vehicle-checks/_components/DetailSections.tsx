@@ -1,10 +1,11 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
+import { fmtDateTime } from '@/lib/format/date';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { MediaThumb } from '@/components/ui/MediaThumb';
 import { TD, TH } from '@/components/ui/table';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { cn } from '@/lib/utils';
 import { comparisonText, DAMAGE_LABEL, energyText, MARK_STATUS_LABEL, ROLE_LABEL, VIEW_LABEL } from '../_lib/format';
 import type { CheckMark, CheckPhoto, CheckSignature, VehicleCheckDetail } from '../_lib/types';
@@ -64,7 +65,7 @@ export function PhotoGrid({ photos, numbers, captionOf = photoCaption }: PhotoGr
         return (
           <li key={p.id} className="flex flex-col gap-1">
             {/* flat-allow: photo thumbnail keeps its frame */}
-            <a href={p.url} target="_blank" rel="noopener noreferrer" className="interactive block aspect-[4/3] overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
+            <a href={p.url} target="_blank" rel="noopener noreferrer" className="dashboard-touch interactive block aspect-[4/3] overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
               <MediaThumb url={p.url} alt={`${caption} (stamped)`} />
             </a>
             <span className="flex items-center justify-between gap-2 text-xs text-neutral-600">
@@ -72,12 +73,12 @@ export function PhotoGrid({ photos, numbers, captionOf = photoCaption }: PhotoGr
                 <span className="truncate">{caption}</span>
                 {p.takenAt && (
                   <time dateTime={p.takenAt} title="Server time when the photo reached FleetOps (evidence time)" className="tabular-nums text-neutral-500">
-                    Taken {fmtSgDateTime(p.takenAt)}
+                    Taken {fmtDateTime(p.takenAt)}
                   </time>
                 )}
               </span>
               {p.originalHref && (
-                <a href={p.originalHref} className="interactive shrink-0 rounded-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
+                <a href={p.originalHref} className="touch-hit interactive shrink-0 rounded-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
                   Original
                 </a>
               )}
@@ -98,7 +99,7 @@ function Reading({ label, value }: { label: string; value: string }) {
   );
 }
 
-const km = (v: number | null) => (v == null ? '—' : `${v.toLocaleString('en-SG')} km`);
+const km = (v: number | null) => (v == null ? '—' : `${fmtNumber(v)} km`);
 
 export function ReadingsPanel({ detail, onOpenCheck }: { detail: VehicleCheckDetail; onOpenCheck: (id: string) => void }) {
   const { readings, baseline, compare } = detail;
@@ -112,7 +113,7 @@ export function ReadingsPanel({ detail, onOpenCheck }: { detail: VehicleCheckDet
         <Reading label="Change" value={compare.odometerWentBackwards ? 'Odometer went backwards' : delta ?? '—'} />
       </dl>
       {baseline && (
-        <button type="button" onClick={() => onOpenCheck(baseline.id)} className="interactive self-start rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
+        <button type="button" onClick={() => onOpenCheck(baseline.id)} className="interactive touch-hit self-start rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
           View baseline {ROLE_LABEL[baseline.role].toLowerCase()}
         </button>
       )}
@@ -127,7 +128,7 @@ export function Signatures({ signatures }: { signatures: readonly CheckSignature
       {signatures.map((s) => (
         <li key={s.slotKey} className="flex items-center justify-between gap-3 text-sm">
           <span className="font-medium text-ink">{s.name || 'Signed'}</span>
-          <span className="text-xs tabular-nums text-neutral-500">{fmtSgDateTime(s.signedAt) || '—'}</span>
+          <span className="text-xs tabular-nums text-neutral-500">{fmtDateTime(s.signedAt) || '—'}</span>
         </li>
       ))}
     </ul>

@@ -9,7 +9,7 @@ import {
 } from '../_lib/subconSheet';
 import { RATE_TD, RATE_TH, RateInput } from './RateInput';
 
-const SECTION_HEADING = 'pb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink';
+const SECTION_HEADING = 'pb-2 text-sm font-bold text-ink';
 
 /** Vehicle Type × Subcon rate columns for one period. */
 export function SubconVehicleTable({ rates, models, period, periodLabel, editing, onCell }: {
@@ -41,7 +41,7 @@ export function SubconVehicleTable({ rates, models, period, periodLabel, editing
                     <td key={f.key} className={`${RATE_TD} text-center`}>
                       {editing
                         ? <RateInput id={`lj-subcon-${period}-${model}-${f.key}`} label={`${periodLabel} ${model} — ${f.label}`} field={f} value={values[f.key]} onChange={(v) => onCell(model, f.key, v)} />
-                        : <span className={values[f.key] ? 'font-medium text-ink' : 'text-neutral-400'}>{cellText(f, values[f.key])}</span>}
+                        : <span className={values[f.key] ? 'font-medium text-ink' : 'text-decor'}>{cellText(f, values[f.key])}</span>}
                     </td>
                   ))}
                 </tr>
@@ -78,12 +78,12 @@ function SubconMalaysiaRow({ destination, cell, period, periodLabel, editing, on
               className={`dashboard-control h-8 w-16 rounded-md border bg-surface-raised px-2 text-right text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${hoursOk ? 'border-[var(--color-control-border)]' : 'border-[var(--color-danger)]'}`} />
             <span className="text-xs text-neutral-500" aria-hidden="true">hrs</span>
           </div>
-        ) : <span className={cell.minHours ? 'font-medium text-ink' : 'text-neutral-400'}>{malaysiaHoursText(cell.minHours)}</span>}
+        ) : <span className={cell.minHours ? 'font-medium text-ink' : 'text-decor'}>{malaysiaHoursText(cell.minHours)}</span>}
       </td>
       <td className={`${RATE_TD} text-center`}>
         {editing
           ? <RateInput id={`lj-subcon-${period}-${destination}-rate`} label={`${periodLabel} ${label} rate per hour`} field={MONEY} value={cell.rate} onChange={(v) => onChange(destination, 'rate', v)} />
-          : <span className={cell.rate ? 'font-medium text-ink' : 'text-neutral-400'}>{cellText(MONEY, cell.rate)}</span>}
+          : <span className={cell.rate ? 'font-medium text-ink' : 'text-decor'}>{cellText(MONEY, cell.rate)}</span>}
       </td>
     </tr>
   );
@@ -143,8 +143,8 @@ export function SubconChauffeurTable({ chauffeur, editing, onChange }: {
               {CHAUFFEUR_RATE_FIELDS.map((f) => (
                 <td key={f.key} className={`${RATE_TD} text-center`}>
                   {editing
-                    ? <RateInput id={`lj-subcon-chauffeur-${f.key}`} label={`Chauffeur ${f.label} (S$ per hour)`} field={MONEY} value={chauffeur[f.key]} onChange={(v) => onChange(f.key, v)} />
-                    : <span className={chauffeur[f.key] ? 'font-medium text-ink' : 'text-neutral-400'}>{chauffeurText(chauffeur[f.key])}</span>}
+                    ? <RateInput id={`lj-subcon-chauffeur-${f.key}`} label={`Chauffeur ${f.label} (SGD per hour)`} field={MONEY} value={chauffeur[f.key]} onChange={(v) => onChange(f.key, v)} />
+                    : <span className={chauffeur[f.key] ? 'font-medium text-ink' : 'text-decor'}>{chauffeurText(chauffeur[f.key])}</span>}
                 </td>
               ))}
             </tr>

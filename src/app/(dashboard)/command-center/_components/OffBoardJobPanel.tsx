@@ -17,7 +17,7 @@ export default function OffBoardJobPanel({ jobId, onClose, handleSave, setSendTa
         <button
           type="button"
           onClick={onClose}
-          className="interactive rounded-sm px-2 py-1 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)]"
+          className="interactive touch-hit rounded-sm px-2 py-1 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)]"
         >
           Close
         </button>

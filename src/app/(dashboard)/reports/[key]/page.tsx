@@ -2,6 +2,8 @@
 
 import { useParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
+import StatStrip from '@/components/ui/stat/StatStrip';
+import { kpiStripItems } from '../_lib/kpiStrip';
 import Page from '@/components/ui/Page';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import BackToReports from '../_components/BackToReports';
@@ -45,8 +47,9 @@ export default function ReportDashboardPage() {
   }
 
   return (
-    <Page>
-      <ReportDashboardHeader payload={dashboard.payload} />
+    <Page className="space-y-4">
+      <ReportDashboardHeader payload={dashboard.payload} loading={dashboard.isLoading} />
+      {dashboard.hasAnyRows && <StatStrip items={kpiStripItems(dashboard.kpis)} />}
 
       <DateRangeBar
         from={from ?? ''}

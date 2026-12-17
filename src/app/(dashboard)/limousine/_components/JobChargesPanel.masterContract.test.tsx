@@ -74,7 +74,7 @@ describe('Repeat Jobs — copied charges vs Master contract windows', () => {
     it.each(['2026-12-01', '2026-12-15', '2026-12-31'])('copy on %s (inside, boundaries inclusive) — contract rate, charges match', async (date) => {
       renderCopy(date);
       const text = await status();
-      expect(text).toContain('Calculated from the S-Class rates: S$80.00');
+      expect(text).toContain('Calculated from the S-Class rates: SGD 80.00');
       expect(text).not.toContain('don’t match');
       // The copied lines are kept exactly, manual parking included.
       expect((screen.getAllByLabelText(/Amount/i) as HTMLInputElement[]).map((i) => i.value)).toEqual(['80.00', '5.00']);
@@ -83,7 +83,7 @@ describe('Repeat Jobs — copied charges vs Master contract windows', () => {
     it.each(['2026-11-30', '2027-01-01'])('copy on %s (outside) — keeps S$80, flagged against the general S$100', async (date) => {
       renderCopy(date);
       const text = await status();
-      expect(text).toContain('don’t match the current calculation from the S-Class rates (S$100.00)');
+      expect(text).toContain('don’t match the current calculation from the S-Class rates (SGD 100.00)');
       expect((screen.getAllByLabelText(/Amount/i) as HTMLInputElement[]).map((i) => i.value)).toEqual(['80.00', '5.00']);
       expect(screen.getByRole('button', { name: 'Recalculate' })).toBeTruthy();
     });
@@ -95,13 +95,13 @@ describe('Repeat Jobs — copied charges vs Master contract windows', () => {
     it('copy outside the window — general rate, charges match', async () => {
       renderCopy('2027-02-10');
       const text = await status();
-      expect(text).toContain('Calculated from the S-Class rates: S$100.00');
+      expect(text).toContain('Calculated from the S-Class rates: SGD 100.00');
       expect(text).not.toContain('don’t match');
     });
 
     it('copy inside the window — keeps S$100, flagged against the contract S$80', async () => {
       renderCopy('2026-12-10');
-      expect(await status()).toContain('don’t match the current calculation from the S-Class rates (S$80.00)');
+      expect(await status()).toContain('don’t match the current calculation from the S-Class rates (SGD 80.00)');
     });
   });
 });

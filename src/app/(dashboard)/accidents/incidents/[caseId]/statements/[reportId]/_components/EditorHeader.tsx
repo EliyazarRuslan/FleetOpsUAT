@@ -38,7 +38,7 @@ export default function EditorHeader({ e }: { e: StatementEditor }) {
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="m-0 text-xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-neutral-600">
+          <p className="m-0 text-xs font-semibold text-neutral-600">
             {dto?.incidentNo ?? 'Incident'}{dto?.vehicleNo ? ` · ${dto.vehicleNo}` : ''}
           </p>
           <h1 className="page-title m-0">Accident statement</h1>

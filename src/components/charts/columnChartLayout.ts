@@ -146,7 +146,7 @@ export function computeColumnLayout({
   const niceMax = axis.max;
 
   // Left pad grows with the widest tick label, so a formatted money value like
-  // "S$172.3k" can't be clipped by a fixed gutter.
+  // "SGD 172.3k" can't be clipped by a fixed gutter.
   const tickLabels = axis.ticks.map(tick);
   const padL = Math.max(MIN_PAD_L, Math.max(...tickLabels.map((l) => l.length)) * CHAR_W + 10);
 

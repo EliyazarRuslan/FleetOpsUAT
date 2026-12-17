@@ -19,6 +19,14 @@ describe('cn', () => {
     expect(cn('text-mobile-label text-neutral-600', 'text-charcoal')).toBe('text-mobile-label text-charcoal');
   });
 
+  it('merges control colours within each state, preserving outline width and offset', () => {
+    expect(cn('text-ink disabled:text-ink disabled:bg-primary', 'disabled:text-disabled-fg disabled:bg-disabled-bg'))
+      .toBe('text-ink disabled:text-disabled-fg disabled:bg-disabled-bg');
+    expect(cn('focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink', 'focus-visible:outline-focus'))
+      .toBe('focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus');
+    expect(cn('outline-focus', 'outline-focus-chrome')).toBe('outline-focus-chrome');
+  });
+
   it('merges the tracking tokens', () => {
     expect(cn('tracking-label', 'tracking-eyebrow')).toBe('tracking-eyebrow');
     expect(cn('tracking-eyebrow', 'tracking-tight')).toBe('tracking-tight');

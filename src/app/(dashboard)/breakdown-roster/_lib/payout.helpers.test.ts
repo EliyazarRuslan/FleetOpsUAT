@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatCurrency } from '@/lib/utils';
 import type { PayoutRow, RosterAdjustment } from '@/lib/breakdownRoster/types';
 import { adjustmentFormError, fmtSigned, groupAdjustments, missingDatesMessage, parseSignedAmount, payoutProjection, payoutTotals } from './payout.helpers';
 
@@ -62,10 +63,12 @@ describe('adjustments', () => {
   });
 
   it('formats signed money', () => {
-    const fmt = (n: number) => `$${n.toFixed(2)}`;
-    expect(fmtSigned(20, fmt)).toBe('+$20.00');
-    expect(fmtSigned(-15, fmt)).toBe('−$15.00');
-    expect(fmtSigned(0, fmt)).toBe('$0.00');
+    expect(fmtSigned(20, formatCurrency)).toBe('+SGD 20.00');
+    expect(fmtSigned(-15, formatCurrency)).toBe('-SGD 15.00');
+    expect(fmtSigned(0.001, formatCurrency)).toBe('SGD 0.00');
+    expect(fmtSigned(0.005, formatCurrency)).toBe('+SGD 0.01');
+    expect(fmtSigned(-0.001, formatCurrency)).toBe('SGD 0.00');
+    expect(fmtSigned(0, formatCurrency)).toBe('SGD 0.00');
   });
 });
 

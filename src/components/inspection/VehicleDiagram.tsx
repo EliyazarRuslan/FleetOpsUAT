@@ -30,10 +30,11 @@ const VIEW_LABELS: Record<DiagramView, string> = {
   right: 'Right Side',
 };
 
+const PRE_EXISTING = '#16a34a'; // polish-allow:colour-literal Fixed green identifies pre-existing damage
 const SEVERITY_COLORS = {
-  minor: '#d97706',
+  minor: '#d97706', // polish-allow:colour-literal Fixed amber and orange match the damage legend
   moderate: '#ea580c',
-  severe: '#dc2626',
+  severe: '#dc2626', // polish-allow:colour-literal Fixed red matches the severe damage legend
 };
 
 export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, activeView, onViewChange }: VehicleDiagramProps) {
@@ -57,7 +58,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
             type="button"
             onClick={() => onViewChange(view)}
             aria-pressed={activeView === view}
-            className={`px-3 py-2 text-sm rounded-md whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+            className={`dashboard-touch px-3 py-2 text-sm rounded-md whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
               activeView === view
                 ? 'bg-primary text-[var(--color-on-primary)]'
                 : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
@@ -117,7 +118,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
               aria-label={`Damage ${i + 1}`}
               className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
             >
-              <circle r="12" fill={d.is_pre_existing ? '#16a34a' : (SEVERITY_COLORS[d.severity as keyof typeof SEVERITY_COLORS] || '#dc2626')} opacity="0.9" />
+              <circle r="12" fill={d.is_pre_existing ? PRE_EXISTING : (SEVERITY_COLORS[d.severity as keyof typeof SEVERITY_COLORS] || SEVERITY_COLORS.severe)} opacity="0.9" />
               <circle r="12" fill="none" stroke="white" strokeWidth="2" />
               <text x="0" y="1" textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="10" fontWeight="bold">
                 {i + 1}
@@ -147,106 +148,116 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
 }
 
 // --- SVG Vehicle Outlines ---
+const PAINT = {
+  outline: '#94a3b8', // polish-allow:colour-literal Fixed vehicle outline and body on white paper
+  body: '#f8fafc',
+  glass: '#dbeafe', // polish-allow:colour-literal Fixed window and trim colours in inspection artwork
+  trim: '#e2e8f0',
+  tyre: '#64748b', // polish-allow:colour-literal Fixed wheel colours in inspection artwork
+  wheel: '#475569',
+  headlight: '#fef9c3', // polish-allow:colour-literal Fixed lamp colours distinguish front from rear
+  taillight: '#fca5a5',
+};
 
 function TopView() {
   return (
-    <g stroke="#94a3b8" strokeWidth="1.5" fill="#f8fafc">
+    <g stroke={PAINT.outline} strokeWidth="1.5" fill={PAINT.body}>
       {/* Car body outline - top view */}
       <path d="M140,30 L260,30 Q280,30 285,50 L295,80 Q300,95 300,110 L300,170 Q300,185 295,200 L285,220 Q280,230 260,230 L140,230 Q120,230 115,220 L105,200 Q100,185 100,170 L100,110 Q100,95 105,80 L115,50 Q120,30 140,30 Z" />
       {/* Windshield */}
-      <path d="M145,65 L255,65 L270,100 L130,100 Z" fill="#dbeafe" stroke="#94a3b8" />
+      <path d="M145,65 L255,65 L270,100 L130,100 Z" fill={PAINT.glass} stroke={PAINT.outline} />
       {/* Rear window */}
-      <path d="M150,195 L250,195 L260,170 L140,170 Z" fill="#dbeafe" stroke="#94a3b8" />
+      <path d="M150,195 L250,195 L260,170 L140,170 Z" fill={PAINT.glass} stroke={PAINT.outline} />
       {/* Roof */}
-      <rect x="135" y="105" width="130" height="60" rx="8" fill="#e2e8f0" stroke="#94a3b8" />
+      <rect x="135" y="105" width="130" height="60" rx="8" fill={PAINT.trim} stroke={PAINT.outline} />
       {/* Side mirrors */}
-      <ellipse cx="95" cy="85" rx="10" ry="6" fill="#e2e8f0" />
-      <ellipse cx="305" cy="85" rx="10" ry="6" fill="#e2e8f0" />
+      <ellipse cx="95" cy="85" rx="10" ry="6" fill={PAINT.trim} />
+      <ellipse cx="305" cy="85" rx="10" ry="6" fill={PAINT.trim} />
       {/* Wheels */}
-      <rect x="88" y="55" width="18" height="30" rx="4" fill="#64748b" />
-      <rect x="294" y="55" width="18" height="30" rx="4" fill="#64748b" />
-      <rect x="88" y="175" width="18" height="30" rx="4" fill="#64748b" />
-      <rect x="294" y="175" width="18" height="30" rx="4" fill="#64748b" />
+      <rect x="88" y="55" width="18" height="30" rx="4" fill={PAINT.tyre} />
+      <rect x="294" y="55" width="18" height="30" rx="4" fill={PAINT.tyre} />
+      <rect x="88" y="175" width="18" height="30" rx="4" fill={PAINT.tyre} />
+      <rect x="294" y="175" width="18" height="30" rx="4" fill={PAINT.tyre} />
     </g>
   );
 }
 
 function FrontView() {
   return (
-    <g stroke="#94a3b8" strokeWidth="1.5" fill="#f8fafc">
+    <g stroke={PAINT.outline} strokeWidth="1.5" fill={PAINT.body}>
       {/* Car body - front view */}
       <path d="M100,230 L100,140 Q100,120 120,110 L140,80 Q155,55 200,55 Q245,55 260,80 L280,110 Q300,120 300,140 L300,230 Z" />
       {/* Windshield */}
-      <path d="M145,78 L255,78 L275,115 L125,115 Z" fill="#dbeafe" stroke="#94a3b8" />
+      <path d="M145,78 L255,78 L275,115 L125,115 Z" fill={PAINT.glass} stroke={PAINT.outline} />
       {/* Grille */}
-      <rect x="140" y="170" width="120" height="25" rx="4" fill="#e2e8f0" stroke="#94a3b8" />
+      <rect x="140" y="170" width="120" height="25" rx="4" fill={PAINT.trim} stroke={PAINT.outline} />
       {/* Headlights */}
-      <ellipse cx="120" cy="160" rx="18" ry="14" fill="#fef9c3" stroke="#94a3b8" />
-      <ellipse cx="280" cy="160" rx="18" ry="14" fill="#fef9c3" stroke="#94a3b8" />
+      <ellipse cx="120" cy="160" rx="18" ry="14" fill={PAINT.headlight} stroke={PAINT.outline} />
+      <ellipse cx="280" cy="160" rx="18" ry="14" fill={PAINT.headlight} stroke={PAINT.outline} />
       {/* Bumper */}
-      <rect x="105" y="200" width="190" height="20" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+      <rect x="105" y="200" width="190" height="20" rx="6" fill={PAINT.trim} stroke={PAINT.outline} />
       {/* Wheels */}
-      <rect x="90" y="215" width="35" height="20" rx="6" fill="#64748b" />
-      <rect x="275" y="215" width="35" height="20" rx="6" fill="#64748b" />
+      <rect x="90" y="215" width="35" height="20" rx="6" fill={PAINT.tyre} />
+      <rect x="275" y="215" width="35" height="20" rx="6" fill={PAINT.tyre} />
       {/* Number plate */}
-      <rect x="165" y="205" width="70" height="12" rx="2" fill="white" stroke="#94a3b8" />
+      <rect x="165" y="205" width="70" height="12" rx="2" fill="white" stroke={PAINT.outline} />
     </g>
   );
 }
 
 function RearView() {
   return (
-    <g stroke="#94a3b8" strokeWidth="1.5" fill="#f8fafc">
+    <g stroke={PAINT.outline} strokeWidth="1.5" fill={PAINT.body}>
       {/* Car body - rear view */}
       <path d="M100,230 L100,140 Q100,120 120,110 L140,85 Q155,65 200,65 Q245,65 260,85 L280,110 Q300,120 300,140 L300,230 Z" />
       {/* Rear window */}
-      <path d="M150,83 L250,83 L270,115 L130,115 Z" fill="#dbeafe" stroke="#94a3b8" />
+      <path d="M150,83 L250,83 L270,115 L130,115 Z" fill={PAINT.glass} stroke={PAINT.outline} />
       {/* Trunk */}
-      <rect x="130" y="120" width="140" height="40" rx="4" fill="#e2e8f0" stroke="#94a3b8" />
+      <rect x="130" y="120" width="140" height="40" rx="4" fill={PAINT.trim} stroke={PAINT.outline} />
       {/* Tail lights */}
-      <rect x="105" y="150" width="25" height="30" rx="4" fill="#fca5a5" stroke="#94a3b8" />
-      <rect x="270" y="150" width="25" height="30" rx="4" fill="#fca5a5" stroke="#94a3b8" />
+      <rect x="105" y="150" width="25" height="30" rx="4" fill={PAINT.taillight} stroke={PAINT.outline} />
+      <rect x="270" y="150" width="25" height="30" rx="4" fill={PAINT.taillight} stroke={PAINT.outline} />
       {/* Bumper */}
-      <rect x="105" y="200" width="190" height="20" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+      <rect x="105" y="200" width="190" height="20" rx="6" fill={PAINT.trim} stroke={PAINT.outline} />
       {/* Wheels */}
-      <rect x="90" y="215" width="35" height="20" rx="6" fill="#64748b" />
-      <rect x="275" y="215" width="35" height="20" rx="6" fill="#64748b" />
+      <rect x="90" y="215" width="35" height="20" rx="6" fill={PAINT.tyre} />
+      <rect x="275" y="215" width="35" height="20" rx="6" fill={PAINT.tyre} />
       {/* Number plate */}
-      <rect x="165" y="185" width="70" height="12" rx="2" fill="white" stroke="#94a3b8" />
+      <rect x="165" y="185" width="70" height="12" rx="2" fill="white" stroke={PAINT.outline} />
       {/* Exhaust */}
-      <ellipse cx="160" cy="225" rx="10" ry="5" fill="#94a3b8" />
+      <ellipse cx="160" cy="225" rx="10" ry="5" fill={PAINT.outline} />
     </g>
   );
 }
 
 function SideView({ mirrored }: { mirrored?: boolean }) {
   return (
-    <g stroke="#94a3b8" strokeWidth="1.5" fill="#f8fafc" transform={mirrored ? 'translate(400,0) scale(-1,1)' : undefined}>
+    <g stroke={PAINT.outline} strokeWidth="1.5" fill={PAINT.body} transform={mirrored ? 'translate(400,0) scale(-1,1)' : undefined}>
       {/* Car body - side view */}
       <path d="M50,180 L50,140 L80,140 L100,80 Q120,55 170,55 L240,55 Q270,55 280,70 L310,100 Q330,110 340,130 L350,150 L350,180 Z" />
       {/* Windows */}
-      <path d="M105,82 L170,62 L240,62 Q260,62 270,72 L300,100 L105,100 Z" fill="#dbeafe" stroke="#94a3b8" />
+      <path d="M105,82 L170,62 L240,62 Q260,62 270,72 L300,100 L105,100 Z" fill={PAINT.glass} stroke={PAINT.outline} />
       {/* Window divider (B-pillar) */}
-      <line x1="200" y1="62" x2="200" y2="100" stroke="#94a3b8" strokeWidth="3" />
+      <line x1="200" y1="62" x2="200" y2="100" stroke={PAINT.outline} strokeWidth="3" />
       {/* Door line */}
-      <line x1="200" y1="100" x2="200" y2="175" stroke="#94a3b8" strokeWidth="1" />
+      <line x1="200" y1="100" x2="200" y2="175" stroke={PAINT.outline} strokeWidth="1" />
       {/* Door handle */}
-      <rect x="210" y="120" width="20" height="5" rx="2" fill="#94a3b8" />
+      <rect x="210" y="120" width="20" height="5" rx="2" fill={PAINT.outline} />
       {/* Front wheel */}
-      <circle cx="110" cy="185" r="28" fill="#475569" stroke="#64748b" strokeWidth="2" />
-      <circle cx="110" cy="185" r="12" fill="#94a3b8" />
+      <circle cx="110" cy="185" r="28" fill={PAINT.wheel} stroke={PAINT.tyre} strokeWidth="2" />
+      <circle cx="110" cy="185" r="12" fill={PAINT.outline} />
       {/* Rear wheel */}
-      <circle cx="290" cy="185" r="28" fill="#475569" stroke="#64748b" strokeWidth="2" />
-      <circle cx="290" cy="185" r="12" fill="#94a3b8" />
+      <circle cx="290" cy="185" r="28" fill={PAINT.wheel} stroke={PAINT.tyre} strokeWidth="2" />
+      <circle cx="290" cy="185" r="12" fill={PAINT.outline} />
       {/* Bumpers */}
-      <rect x="35" y="155" width="20" height="25" rx="4" fill="#e2e8f0" stroke="#94a3b8" />
-      <rect x="345" y="155" width="20" height="25" rx="4" fill="#e2e8f0" stroke="#94a3b8" />
+      <rect x="35" y="155" width="20" height="25" rx="4" fill={PAINT.trim} stroke={PAINT.outline} />
+      <rect x="345" y="155" width="20" height="25" rx="4" fill={PAINT.trim} stroke={PAINT.outline} />
       {/* Side mirror */}
-      <ellipse cx="80" cy="95" rx="8" ry="5" fill="#e2e8f0" stroke="#94a3b8" />
+      <ellipse cx="80" cy="95" rx="8" ry="5" fill={PAINT.trim} stroke={PAINT.outline} />
       {/* Headlight */}
-      <rect x="40" y="135" width="15" height="18" rx="3" fill="#fef9c3" stroke="#94a3b8" />
+      <rect x="40" y="135" width="15" height="18" rx="3" fill={PAINT.headlight} stroke={PAINT.outline} />
       {/* Tail light */}
-      <rect x="345" y="135" width="10" height="18" rx="3" fill="#fca5a5" stroke="#94a3b8" />
+      <rect x="345" y="135" width="10" height="18" rx="3" fill={PAINT.taillight} stroke={PAINT.outline} />
     </g>
   );
 }

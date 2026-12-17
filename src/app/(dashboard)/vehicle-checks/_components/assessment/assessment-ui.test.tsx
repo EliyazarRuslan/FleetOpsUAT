@@ -148,9 +148,9 @@ describe('Assessment drawer', () => {
     expect(within(dialog).getByText('Bodywork')).toBeTruthy();
     expect(within(lineItem(dialog, 'Cleaning')).getByText('Price needed')).toBeTruthy();
     expect(within(dialog).getByLabelText('Panel for mark 3')).toBeTruthy();
-    expect(within(dialog).getByTestId('total-subtotal').textContent).toBe('$330.00');
-    expect(within(dialog).getByTestId('total-gst').textContent).toBe('$29.70');
-    expect(within(dialog).getByTestId('total-total').textContent).toBe('$359.70');
+    expect(within(dialog).getByTestId('total-subtotal').textContent).toBe('SGD 330.00');
+    expect(within(dialog).getByTestId('total-gst').textContent).toBe('SGD 29.70');
+    expect(within(dialog).getByTestId('total-total').textContent).toBe('SGD 359.70');
   });
 
   it('lowering a line needs a reason, then totals update live', async () => {
@@ -164,9 +164,9 @@ describe('Assessment drawer', () => {
     fireEvent.click(apply);
     expect(within(dialog).getByText('Reason: Goodwill')).toBeTruthy();
     expect(within(lineItem(dialog, 'Fuel top-up (2/8 tank)')).getByText('Lowered')).toBeTruthy();
-    expect(within(dialog).getByTestId('total-subtotal').textContent).toBe('$320.00');
-    expect(within(dialog).getByTestId('total-gst').textContent).toBe('$28.80');
-    expect(within(dialog).getByTestId('total-total').textContent).toBe('$348.80');
+    expect(within(dialog).getByTestId('total-subtotal').textContent).toBe('SGD 320.00');
+    expect(within(dialog).getByTestId('total-gst').textContent).toBe('SGD 28.80');
+    expect(within(dialog).getByTestId('total-total').textContent).toBe('SGD 348.80');
   });
 
   it('raising an engine-priced line shows the manager notice; pricing a "price needed" line does not', async () => {
@@ -185,7 +185,7 @@ describe('Assessment drawer', () => {
   it('adding a manual line warns it needs a manager', async () => {
     const dialog = await openDrawer();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add manual charge' }));
-    expect(within(dialog).getByText(/manual charge above \$0 needs manager approval/i)).toBeTruthy();
+    expect(within(dialog).getByText(/manual charge above SGD 0\.00 needs manager approval/i)).toBeTruthy();
   });
 
   it('removing a line asks for a reason', async () => {
@@ -197,7 +197,7 @@ describe('Assessment drawer', () => {
     fireEvent.change(within(confirm).getByRole('textbox'), { target: { value: 'Pre-existing' } });
     fireEvent.click(button);
     expect(await within(dialog).findByText('Reason: Pre-existing')).toBeTruthy();
-    expect(within(dialog).getByTestId('total-subtotal').textContent).toBe('$230.00');
+    expect(within(dialog).getByTestId('total-subtotal').textContent).toBe('SGD 230.00');
   });
 
   it('save sends the full desired state with the rowVersion', async () => {

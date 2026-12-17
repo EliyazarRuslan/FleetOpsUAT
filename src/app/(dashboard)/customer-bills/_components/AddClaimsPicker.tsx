@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -83,7 +84,7 @@ export function ClaimsPickList({
     );
   }
   if (claims.length === 0) {
-    return <p className="text-sm text-neutral-400 py-1">No further approved claims available.</p>;
+    return <p className="text-sm text-neutral-500 py-1">No further approved claims available.</p>;
   }
   return (
     <>
@@ -114,7 +115,7 @@ function ClaimPickRow({
             type="checkbox"
             checked={checked}
             onChange={() => onToggle(claim.id)}
-            className="size-4 shrink-0 rounded border-neutral-300 text-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+            className={`size-4 shrink-0 rounded border-neutral-300 text-[var(--color-primary)] ${FOCUS_RING}`}
             aria-label={`Select claim ${claim.claimRef}`}
           />
           <span className="min-w-0">

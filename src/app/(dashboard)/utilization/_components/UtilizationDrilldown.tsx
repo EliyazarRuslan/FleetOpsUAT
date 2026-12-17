@@ -52,7 +52,7 @@ function SortHeader({ col, sort, onSort }: { col: Column; sort: VehicleSort | nu
       <button
         type="button"
         onClick={() => onSort(col.sortField)}
-        className={`group inline-flex items-center gap-1 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${active ? 'text-ink' : ''}`}
+        className={`dashboard-touch group inline-flex items-center gap-1 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${active ? 'text-ink' : ''}`}
       >
         {col.label}
         <span aria-hidden className={`text-xs leading-none ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>

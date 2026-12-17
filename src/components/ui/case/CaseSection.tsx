@@ -1,5 +1,8 @@
 'use client';
 
+import { FieldShell } from '../form/LockedAdornment';
+import { NATIVE_FIELD_CLS } from '../form/controlStyles';
+import { FOCUS_RING } from '../controlStates';
 import { useId, type ReactNode } from 'react';
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
@@ -22,8 +25,12 @@ interface CaseSectionProps {
   className?: string;
 }
 
-const INPUT_CLS =
-  'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-neutral-100';
+const INPUT_CLS = cn(
+  'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink',
+  FOCUS_RING,
+  NATIVE_FIELD_CLS,
+  'kit-case-field enabled:mt-1',
+);
 
 function FieldEditor({ field, edit }: { field: CaseField; edit: CaseEditApi }) {
   const id = useId();
@@ -38,13 +45,16 @@ function FieldEditor({ field, edit }: { field: CaseField; edit: CaseEditApi }) {
     );
   }
   return (
-    <div className={cn('min-w-0', field.wide && 'col-span-full')}>
+    // Keep the inline label and field in the same intrinsic sizing context.
+    <div className={cn('min-w-0 [&>[data-locked]]:inline-flex [&>[data-locked]]:mt-1', field.wide && 'col-span-full')}>
       <label htmlFor={id} className="label-th">{label}</label>
-      {field.edit?.kind === 'textarea' ? (
-        <textarea id={id} value={value} rows={3} onChange={(e) => onChange(e.target.value)} disabled={edit.saving} className={cn(INPUT_CLS, 'mt-1 py-2')} />
-      ) : (
-        <input id={id} type={field.edit?.kind ?? 'text'} value={value} onChange={(e) => onChange(e.target.value)} disabled={edit.saving} className={cn(INPUT_CLS, 'mt-1 h-9')} />
-      )}
+      <FieldShell locked={edit.saving} multiline={field.edit?.kind === 'textarea'}>
+        {field.edit?.kind === 'textarea' ? (
+          <textarea id={id} value={value} rows={3} onChange={(e) => onChange(e.target.value)} disabled={edit.saving} className={cn(INPUT_CLS, 'py-2')} />
+        ) : (
+          <input id={id} type={field.edit?.kind ?? 'text'} value={value} onChange={(e) => onChange(e.target.value)} disabled={edit.saving} className={cn(INPUT_CLS, 'h-9')} />
+        )}
+      </FieldShell>
     </div>
   );
 }

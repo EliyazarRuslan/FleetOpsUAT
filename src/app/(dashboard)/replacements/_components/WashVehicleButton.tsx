@@ -41,7 +41,7 @@ export default function WashVehicleButton({ vehicleNumber }: { vehicleNumber: st
     onError: (err: Error) => toast.error(err.message),
   });
 
-  if (sent) return <span className="text-xs font-semibold text-[var(--color-primary-dark)]">Queued for wash</span>;
+  if (sent) return <span className="text-xs font-semibold text-primary-accessible">Queued for wash</span>;
 
   return (
     <>

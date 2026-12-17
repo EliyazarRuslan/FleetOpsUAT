@@ -28,17 +28,27 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('RateLogTab', () => {
+  it('retries the failed request and loads the log', async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderTab();
+    const alert = await screen.findByRole('alert');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('table')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('lists changes newest first: when (Singapore time), who, item, before → after', async () => {
     renderTab();
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('26-11-2026 14:30');
+    expect(rows[0].textContent).toContain('26 Nov 2026, 14:30');
     expect(rows[0].textContent).toContain('Ali Tan');
     expect(rows[0].textContent).toContain('Not set');
     expect(rows[1].textContent).toContain('General Rates - Normal Period - 44-Seater - Transfer Standard');
-    expect(rows[1].textContent).toContain('S$120.00');
-    expect(rows[1].textContent).toContain('S$135.00');
+    expect(rows[1].textContent).toContain('SGD 120.00');
+    expect(rows[1].textContent).toContain('SGD 135.00');
   });
 
   it('suggests logged items as you type and searches the server with the words', async () => {

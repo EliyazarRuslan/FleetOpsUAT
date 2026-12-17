@@ -80,7 +80,7 @@ export function EditCell({
           ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
           : `inline-block cursor-not-allowed rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
       >
-        {current || <span className="text-neutral-300">—</span>}
+        {current || <span className="text-neutral-500">—</span>}
       </span>
     );
   }
@@ -95,12 +95,12 @@ export function EditCell({
           setEditing(true);
         }}
         className={variant === 'box'
-          ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink ${className}`
-          : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+          ? `touch-hit interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink ${className}`
+          : `touch-hit interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${className}`}
         aria-label={editFieldLabel(field)}
         title="Click to edit"
       >
-        {current || <span className="text-neutral-300">—</span>}
+        {current || <span className="text-neutral-500">—</span>}
       </button>
     );
   }
@@ -117,7 +117,7 @@ export function EditCell({
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') setEditing(false);
       }}
-      className="w-full min-w-[6rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      className="w-full min-w-[6rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     />
   );
 }

@@ -1,8 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { VoucherRow, VoucherCard } from './VoucherRow';
 import type { Voucher } from './types';
@@ -25,10 +24,6 @@ interface Props extends ListActions {
   hasFilters: boolean;
   canIssue: boolean;
   onIssue: () => void;
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Failed to load vouchers';
 }
 
 function emptyDescription(hasFilters: boolean): string {
@@ -96,7 +91,7 @@ function VoucherList({
         ))}
       </div>
 
-      <p className="text-xs text-neutral-400 px-1">{total} voucher{total === 1 ? '' : 's'}</p>
+      <p className="text-xs text-neutral-500 px-1">{total} voucher{total === 1 ? '' : 's'}</p>
     </>
   );
 }
@@ -113,27 +108,20 @@ export default function VoucherListSection({
   onIssue,
   ...actions
 }: Props) {
-  if (phase === 'loading') return <SkeletonTable rows={8} cols={7} />;
-  if (phase === 'error') {
-    return (
-      <ErrorInlineAlert
-        message={errorMessage(error)}
-        action={
-          <Button variant="ghost" size="sm" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      />
-    );
-  }
-  if (vouchers.length === 0) {
-    return (
-      <EmptyState
-        title="No vouchers yet"
-        description={emptyDescription(hasFilters)}
-        action={canIssue ? <Button onClick={onIssue}>+ Issue Voucher</Button> : undefined}
-      />
-    );
-  }
-  return <VoucherList vouchers={vouchers} total={total} {...actions} />;
+  return (
+    <QueryState
+      what="vouchers"
+      query={{ isPending: phase === 'loading', isError: phase === 'error', error, refetch: onRetry }}
+      hasData={vouchers.length > 0}
+      skeleton={<SkeletonTable rows={8} cols={7} />}
+      isEmpty={vouchers.length === 0}
+      empty={{
+        title: hasFilters ? 'No matching vouchers' : 'No vouchers yet',
+        description: emptyDescription(hasFilters),
+        action: canIssue ? <Button onClick={onIssue}>+ Issue voucher</Button> : undefined,
+      }}
+    >
+      <VoucherList vouchers={vouchers} total={total} {...actions} />
+    </QueryState>
+  );
 }

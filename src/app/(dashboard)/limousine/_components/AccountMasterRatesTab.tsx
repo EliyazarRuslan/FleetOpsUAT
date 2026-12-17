@@ -1,10 +1,11 @@
 'use client';
 
+import QueryState from '@/components/ui/QueryState';
+import { fmtMoney } from '@/lib/format/number';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
-import EmptyState from '@/components/ui/EmptyState';
 import HoldToConfirmButton from '@/components/ui/HoldToConfirmButton';
 import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -280,10 +281,20 @@ function MasterRateEditor({
         <Input label="Effective until" type="date" min={period.effectiveFrom} value={period.effectiveTo ?? ''}
           onChange={(event) => onChange({ ...period, effectiveTo: event.target.value || null })} />
       </div>
-      {vehicles.isLoading || additional.isLoading ? <p className="text-sm text-neutral-500">Loading rate fields...</p>
-        : vehicles.isError ? <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{vehicles.error.message}</p>
-        : additional.isError ? <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{additional.error.message}</p>
-        : <>
+      <QueryState
+        bare
+        what="rate fields"
+        query={{
+          isPending: vehicles.isPending || additional.isPending,
+          isError: vehicles.isError || additional.isError,
+          error: vehicles.error ?? additional.error,
+          refetch: () => Promise.all([
+            vehicles.isError && vehicles.refetch(),
+            additional.isError && additional.refetch(),
+          ]),
+        }}
+        hasData={Boolean(vehicles.data && additional.data)}
+      >
           <RateMatrix title="Normal Period" rows={period.standard} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('standard', rows)} />
           <RateMatrix title="Peak Period" rows={period.peak} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('peak', rows)} />
           <FollowGeneralSection title="Chauffeur rates" followsGeneral={chauffeurFollowsGeneral} onFollowGeneral={followGeneralChauffeurRates}>
@@ -352,7 +363,7 @@ function MasterRateEditor({
                   return (
                     <tr key={charge.code} className="bg-surface-raised">
                       <th scope="row" className="border border-[var(--color-warm-border)] px-2 py-2 text-left font-semibold text-ink">{charge.item}</th>
-                      <td className="border border-[var(--color-warm-border)] px-2 py-2 text-center tabular-nums text-ink">S${charge.charge}</td>
+                      <td className="border border-[var(--color-warm-border)] px-2 py-2 text-center tabular-nums text-ink">{fmtMoney(charge.charge)}</td>
                       <td className="border border-[var(--color-warm-border)] p-1.5">
                         <Input aria-label={`${charge.item} account rate`} inputSize="sm" inputMode="decimal"
                           placeholder="General rates" className={TABLE_INPUT_CLASS} value={custom?.charge ?? ''}
@@ -364,7 +375,7 @@ function MasterRateEditor({
               </table>
             </div>
           </FollowGeneralSection>
-        </>}
+      </QueryState>
       <MasterCreditClaims period={period} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1"><MasterRateDocuments accountId={accountId} periodId={period.id} /></div>
@@ -495,9 +506,7 @@ function MasterContractDialog({
         </div>
         <p className="text-sm text-neutral-600">Blank cells follow General Rates.</p>
         {create.error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{create.error.message}</p>}
-        {vehicles.isLoading ? <p className="text-sm text-neutral-500">Loading vehicle models...</p>
-          : vehicles.isError ? <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{vehicles.error.message}</p>
-          : <>
+        <QueryState bare what="vehicle models" query={vehicles} hasData={Boolean(vehicles.data)}>
             <RateMatrix title="Normal Period" rows={rates.standard} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('standard', rows)} />
             <RateMatrix title="Peak Period" rows={rates.peak} models={models} fields={RATE_FIELDS} setRows={(rows) => setRateSet('peak', rows)} />
             <FollowGeneralSection title="Malaysia Disposal" followsGeneral={malaysiaFollowsGeneral} onFollowGeneral={followGeneralMalaysiaRates}>
@@ -526,7 +535,7 @@ function MasterContractDialog({
                 </table>
               </div>
             </FollowGeneralSection>
-          </>}
+        </QueryState>
       </div>
     </Dialog>
   );
@@ -559,10 +568,15 @@ export default function AccountMasterRatesTab() {
         </div>
       </section>
 
-      {accounts.isLoading ? <p className="px-5 py-4 text-sm text-neutral-500">Loading accounts...</p>
-        : accounts.isError ? <EmptyState bare tone="error" title="Could not load Master contracts" description={accounts.error.message} />
-        : accountList.length ? <MasterContractsPanel accounts={accountList} selection={selection} />
-        : <p className="px-5 py-4 text-sm text-neutral-500">No master contracts yet.</p>}
+      <QueryState
+        what="master contracts"
+        query={accounts}
+        hasData={accountList.length > 0}
+        isEmpty={accountList.length === 0}
+        empty={{ title: 'No master contracts yet', description: 'Add a master contract to set account rates.' }}
+      >
+        <MasterContractsPanel accounts={accountList} selection={selection} />
+      </QueryState>
 
       {showCreateDialog && <MasterContractDialog onClose={() => setShowCreateDialog(false)} onCreated={selection.onContractCreated} />}
     </div>

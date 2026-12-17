@@ -91,11 +91,11 @@ export default function DetailTable({ sheet }: DetailTableProps) {
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="interactive inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
+          className="interactive touch-hit inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
         >
           {open ? 'Hide rows' : 'Show rows'}
           <svg
-            className={`size-4 text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`size-4 text-decor transition-transform ${open ? 'rotate-180' : ''}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -136,10 +136,10 @@ export default function DetailTable({ sheet }: DetailTableProps) {
                             <button
                               type="button"
                               onClick={() => toggleSort(column.key)}
-                              className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-ink ${numeric ? 'justify-end' : 'justify-start'}`}
+                              className={`interactive dashboard-touch label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-ink ${numeric ? 'justify-end' : 'justify-start'}`}
                             >
                               {column.label}
-                              <span aria-hidden className={`text-xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>
+                              <span aria-hidden className={`text-xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-500'}`}>
                                 {active && sort.direction === 'desc' ? '▼' : '▲'}
                               </span>
                             </button>

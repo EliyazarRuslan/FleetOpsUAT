@@ -69,7 +69,7 @@ function CcrSrtTable({ users }: { users: UserRow[] }) {
                   {humanizeRole(r)}
                 </StatusBadge>
               ))}
-              {u.phone && <span className="text-xs text-neutral-400 truncate min-w-0">{u.phone}</span>}
+              {u.phone && <span className="text-xs text-neutral-500 truncate min-w-0">{u.phone}</span>}
             </div>
           </div>
         ))}

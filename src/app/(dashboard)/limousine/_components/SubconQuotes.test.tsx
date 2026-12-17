@@ -21,14 +21,14 @@ describe('SubconQuotes', () => {
   it('shows the Goldbell charge and each subcon cost and margin, highest margin first', () => {
     render(<SubconQuotes charges={priced(8000)} quotes={quotes} selectedId={null} onSelect={vi.fn()} />);
 
-    expect(screen.getByText('S$80.00')).toBeTruthy();
+    expect(screen.getByText('SGD 80.00')).toBeTruthy();
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['Luxury Limo', 'Top Limo', 'Redline Coaches']);
     expect(screen.queryByText(/best margin/i)).toBeNull();
-    expect(within(rows[0]).getByText('S$50.00').className).toContain('text-[var(--status-caution-fg)]');
-    expect(within(rows[0]).getByText('S$30.00')).toBeTruthy();
+    expect(within(rows[0]).getByText('SGD 50.00').className).toContain('text-[var(--status-caution-fg)]');
+    expect(within(rows[0]).getByText('SGD 30.00')).toBeTruthy();
     expect(within(rows[0]).getByText('37.5%')).toBeTruthy();
-    expect(within(rows[1]).getByText('S$20.00')).toBeTruthy();
+    expect(within(rows[1]).getByText('SGD 20.00')).toBeTruthy();
     expect(within(rows[1]).getByText('25.0%')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Margin percentage' })).toBeTruthy();
     expect(within(rows[2]).getByText('Redline Coaches has no Normal Period rates for V-Class.')).toBeTruthy();
@@ -52,7 +52,7 @@ describe('SubconQuotes', () => {
 
   it('flags a negative margin', () => {
     render(<SubconQuotes charges={priced(4000)} quotes={[{ subcon: top, cost: priced(6000) }]} selectedId={null} onSelect={vi.fn()} />);
-    expect(screen.getByText('-S$20.00').className).toContain('text-[var(--status-danger-fg)]');
+    expect(screen.getByText('-SGD 20.00').className).toContain('text-[var(--status-danger-fg)]');
     expect(screen.getByText('-50.0%').className).toContain('text-[var(--status-danger-fg)]');
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useEffect, useRef, useState } from 'react';
 import { useRemoveReplacement } from '../_lib/useRemoveReplacement';
 
@@ -47,7 +48,7 @@ export default function RemoveReplacementButton({ replacementVehicle, sourceVehi
       title={!canUnassign ? 'Not permitted for your role' : armed ? `Click again to release ${replacementVehicle}` : 'Remove replacement vehicle'}
       aria-label={`Remove replacement ${replacementVehicle} from ${sourceVehicleNumber}`}
       // flat-allow: button
-      className={`interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/40 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`interactive touch-hit inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${DISABLED_CONTROL} ${
         armed
           ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]'
           : 'border-neutral-200 bg-surface-raised text-neutral-500 hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger-fg)]'

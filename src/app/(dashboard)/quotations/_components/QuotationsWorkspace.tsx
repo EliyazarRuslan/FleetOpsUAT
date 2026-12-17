@@ -147,6 +147,7 @@ export default function QuotationsWorkspace() {
 
       <div className="flex gap-2 pb-1">
         <Select
+          facet
           aria-label="Filter quotation status"
           value={status}
           onChange={(e) => setStatus(e.target.value || null)}

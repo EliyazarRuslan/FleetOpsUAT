@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import Select from '@/components/ui/Select';
 import { SLOT_META } from '../../_lib/constants';
@@ -46,7 +47,7 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         aria-label="Move to another date"
         value={draftDate}
         onChange={(e) => setDraftDate(e.target.value)}
-        className="h-7 w-32 rounded border-none bg-transparent text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+        className="h-7 w-32 rounded border-none bg-transparent text-sm tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         title="Pick a date, then press Reschedule"
       />
       <span aria-hidden="true" className="h-5 w-px bg-[var(--color-warm-border)]" />
@@ -62,7 +63,7 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         type="button"
         onClick={applyReschedule}
         disabled={!rescheduleDirty}
-        className="interactive ml-1 inline-flex h-7 items-center rounded px-2.5 text-sm font-semibold bg-inverse text-on-inverse hover:bg-inverse-hover disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+        className={`interactive touch-hit ml-1 inline-flex h-7 items-center rounded px-2.5 text-sm font-semibold bg-inverse text-on-inverse hover:bg-inverse-hover ${DISABLED_CONTROL}`}
         title={rescheduleDirty ? 'Move this job to the picked date and slot' : 'Pick a different date or slot first'}
         aria-label={`Reschedule job ${vehicleNumber || ''} to the picked date and slot`}
       >

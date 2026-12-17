@@ -104,7 +104,7 @@ export function useJobContactsPanel(parts: AccountParts, update: AccountPartsUpd
       setSearchText(parts.jobDetails[CONTACT_FIELDS[type].name]);
     },
     /** Leaving a name field closes its list a moment later — unless focus stayed in that contact's fields. */
-    blurName(type: LimousineJobContactType, event: FocusEvent<HTMLInputElement>) {
+    blurName(type: LimousineJobContactType, event: FocusEvent<HTMLElement>) {
       const relatedId = event.relatedTarget instanceof HTMLElement ? event.relatedTarget.id : '';
       setTimeout(() => {
         const prefix = `lj-new-job-${type === 'BOOKED_BY' ? 'bookedBy' : 'passenger'}`;

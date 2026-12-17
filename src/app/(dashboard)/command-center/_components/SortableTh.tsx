@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import { ariaSortOf, type SortColumn, type SortState } from '../_lib/sortJobs';
 
 interface SortHeaderProps {
@@ -26,14 +27,14 @@ export function SortHeaderButton({ column, label, sort, onSort }: SortHeaderProp
         : sort?.dir === 'asc' ? `Sort by ${label} descending`
         : `Clear ${label} sort`
       }
-      className="interactive group flex w-full items-center gap-1 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/50"
+      className={`interactive dashboard-touch group flex w-full items-center gap-1 px-3 py-2 text-left ${FOCUS_RING_INSET}`}
     >
       <span className={active ? 'text-ink' : ''}>{label}</span>
       <svg
         className={`size-3 shrink-0 transition-all ${
           active
             ? `text-[var(--color-primary-dark)] ${sort?.dir === 'desc' ? 'rotate-180' : ''}`
-            : 'text-neutral-300 opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100'
+            : 'text-neutral-500 opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100'
         }`}
         fill="none"
         viewBox="0 0 24 24"

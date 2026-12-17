@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { FOCUS_RING_INSET } from '../controlStates';
 
-const BUTTON = 'interactive inline-flex min-w-0 items-center gap-1.5 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+const BUTTON = cn('interactive touch-hit inline-flex min-w-0 items-center gap-1.5 rounded-md text-left', FOCUS_RING_INSET);
 
 interface RowExpandButtonProps {
   expanded: boolean;

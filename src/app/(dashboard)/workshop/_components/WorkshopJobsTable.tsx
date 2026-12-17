@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtMoneyShort } from '@/lib/format/number';
 import { Fragment } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { PlateCell, RowActions, TruncCell, ACTIONS_COL, PLATE_COL, TD, TH } from '@/components/ui/table';
@@ -45,7 +46,7 @@ function VehicleCell({ job: j, actions }: CellProps) {
       <button
         type="button"
         title={`Open job details for ${j.vehicle.vehicleNumber}`}
-        className="interactive cursor-pointer rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        className="interactive touch-hit cursor-pointer rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         onClick={() => actions.onOpen(j)}
       >
         <PlateCell plate={j.vehicle.vehicleNumber} className="font-semibold" />
@@ -68,7 +69,7 @@ function QuoteCell({ job: j }: CellProps) {
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="whitespace-nowrap text-xs font-medium tabular-nums text-neutral-700">
-        {j.quotationAmount ? `$${j.quotationAmount.toLocaleString('en-SG')}` : '—'}
+        {j.quotationAmount ? fmtMoneyShort(j.quotationAmount) : '—'}
       </span>
       {j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" />}
     </div>
@@ -116,7 +117,7 @@ function ReadyCell(props: CellProps) {
       <EditableReadyDate value={job.estimatedReadyAt} onSave={(iso) => actions.onUpdate(job.id, { estimatedReadyAt: iso })} />
       {stackNext && job.nextWorkshopJob && (
         <span className={`${BELOW_WIDE} mt-0.5 flex items-baseline gap-1 whitespace-normal`}>
-          <span className="text-neutral-400">Next:</span>
+          <span className="text-neutral-500">Next:</span>
           <NextJobEditor {...props} />
         </span>
       )}

@@ -207,7 +207,7 @@ function JobCardActions({ job, tab, flags, onAssign, onAccept, onCheckOut, onClo
         </Button>
       )}
       {!canAssign && !canAccept && tab !== 'accepted' && (
-        <span className="text-xs text-neutral-400">
+        <span className="text-xs text-neutral-500">
           {tab === 'awaiting'
             ? 'Waiting on assigned sales exec to accept.'
             : 'No actions available.'}

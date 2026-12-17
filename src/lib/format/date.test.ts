@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDate, fmtDateTime, fmtMonth, fmtTime, fmtUpdated, fmtDateTimeRange } from './date';
+import { fmtCalendarDay, fmtDateTimeWithSeconds, fmtDate, fmtDateTime, fmtMonth, fmtTime, fmtUpdated, fmtDateTimeRange } from './date';
 
 // 2026-10-09 16:29 SGT
 const INSTANT = '2026-10-09T08:29:00Z';
@@ -108,5 +108,46 @@ describe('fmtDateTimeRange', () => {
   });
   it('drops the slot when missing', () => {
     expect(fmtDateTimeRange('2026-10-05', null)).toBe('5 Oct 2026');
+  });
+});
+
+describe('sentinel dates', () => {
+  it.each([
+    '1900-01-01', '1900-01-01T00:00:00.000Z', '1899-12-31', '1900-12-31 12:00:00',
+    '1 Jan 1900', new Date('1900-01-01T00:00:00Z'), Date.parse('1899-12-31T12:34:00Z'),
+  ])('hides the whole label for %s', value => {
+    for (const format of [fmtDate, fmtDateTime, fmtTime, fmtMonth, fmtUpdated]) {
+      expect(format(value)).toBe('—');
+      expect(format(value, 'unknown')).toBe('unknown');
+      expect(format(value, '')).toBe('');
+    }
+    expect(fmtDateTimeRange(value, '1130–1200')).toBe('—');
+    expect(fmtDateTimeRange(value, null, 'unknown')).toBe('unknown');
+  });
+
+  it('uses the historical Singapore calendar year at the sentinel boundary', () => {
+    // Midnight at +08:00 was still 31 Dec 1900 in Asia/Singapore.
+    expect(fmtDate('1901-01-01T00:00:00+08:00')).toBe('—');
+    expect(fmtDate('1901-01-01T00:00:00Z')).toBe('1 Jan 1901');
+  });
+
+  it('checks year-month inputs and keeps the first valid year', () => {
+    expect(fmtMonth('1900-12')).toBe('—');
+    expect(fmtMonth('1899-01', 'unknown')).toBe('unknown');
+    expect(fmtMonth('1901-01')).toBe('January 1901');
+    expect(fmtDate('1901-01-01')).toBe('1 Jan 1901');
+  });
+});
+
+describe('dashboard calendar and sync timestamps', () => {
+  it('uses Singapore dates, fixed September and 24-hour time including seconds', () => {
+    const at = '2026-08-31T16:05:07Z';
+    expect(fmtCalendarDay(at, 'short')).toBe('1 Sep');
+    expect(fmtCalendarDay(at, 'weekday')).toBe('Tue');
+    expect(fmtCalendarDay(at, 'long')).toBe('1 September 2026');
+    expect(fmtCalendarDay(at, 'heading')).toBe('Tuesday, 1 September');
+    expect(fmtDateTimeWithSeconds(at)).toBe('1 Sep 2026, 00:05:07');
+    expect(fmtCalendarDay('1900-01-01', 'short')).toBe('—');
+    expect(fmtDateTimeWithSeconds('1900-01-01T00:00:00')).toBe('—');
   });
 });

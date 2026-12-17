@@ -61,7 +61,7 @@ export default function AdditionalChargesTable({ scope = 'other' }: { scope?: Ad
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{chauffeur ? 'Chauffeur additional charges' : 'Additional charges'}</h3>
+          <h3 className="text-sm font-bold text-ink">{chauffeur ? 'Chauffeur additional charges' : 'Additional charges'}</h3>
           <p className="mt-0.5 text-xs text-neutral-500"></p>
         </div>
         {!chauffeur && <Button type="button" variant="outline" size="sm" disabled={Boolean(editor.draft) || charges.isLoading || charges.isError} onClick={editor.startAdd}>+ Add row</Button>}

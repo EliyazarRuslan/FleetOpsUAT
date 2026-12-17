@@ -44,7 +44,7 @@ export default function RatesPanel({ title, set = 'standard' }: { title: string;
     <section className="border-b border-[var(--color-warm-border)]" aria-labelledby={headingId}>
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
         <div>
-          <h3 id={headingId} className="text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">{title}</h3>
+          <h3 id={headingId} className="text-sm font-bold text-ink">{title}</h3>
         </div>
         {!editor.loading && !editor.loadError && <RatesActions editor={editor} />}
       </div>

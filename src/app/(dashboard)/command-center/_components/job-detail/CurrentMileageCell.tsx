@@ -9,7 +9,7 @@ import type { DetailingJob } from '../../_lib/types';
  */
 export default function CurrentMileageCell({ job }: { job: Pick<DetailingJob, 'currentMileage' | 'currentMileageAt' | 'currentMileageBy'> }) {
   if (job.currentMileage == null) {
-    return <span className="text-sm text-neutral-400">—</span>;
+    return <span className="text-sm text-decor">—</span>;
   }
   const meta = [job.currentMileageBy, job.currentMileageAt ? fmtDateTime(job.currentMileageAt) : null]
     .filter(Boolean)

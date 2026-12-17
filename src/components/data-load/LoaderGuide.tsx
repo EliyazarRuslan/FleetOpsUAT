@@ -53,7 +53,7 @@ function CopySheetName({ name }: { name: string }) {
       type="button"
       onClick={() => void copy()}
       aria-label={`Copy sheet name ${name}`}
-      className="interactive rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--color-primary-accessible)] hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="interactive touch-hit rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--color-primary-accessible)] hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {copied ? 'Copied' : 'Copy'}
     </button>

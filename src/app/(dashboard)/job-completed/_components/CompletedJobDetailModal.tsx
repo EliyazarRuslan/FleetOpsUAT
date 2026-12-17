@@ -52,7 +52,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
       <button
         type="button"
         onClick={onRetry}
-        className="interactive ml-2 rounded-sm border border-[var(--color-danger)]/40 bg-surface-raised px-2 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
+        className="interactive touch-hit ml-2 rounded-sm border border-[var(--color-danger)]/40 bg-surface-raised px-2 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
       >
         Retry
       </button>

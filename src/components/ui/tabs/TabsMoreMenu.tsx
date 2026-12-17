@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { FOCUS_RING_INSET } from '../controlStates';
 import { cn } from '@/lib/utils';
 import { TabCount } from './TabButton';
 import { TAB_ACTIVE, TAB_BASE, TAB_IDLE } from './tabStyles';
@@ -54,6 +55,7 @@ export default function TabsMoreMenu({ items, value, onChange }: TabsMoreMenuPro
     <div ref={rootRef} className="relative shrink-0">
       <button
         ref={triggerRef}
+        data-pill
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -74,7 +76,7 @@ export default function TabsMoreMenu({ items, value, onChange }: TabsMoreMenuPro
               aria-checked={item.id === value}
               onClick={() => pick(item.id)}
               className={cn(
-                'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm focus-visible:bg-neutral-50 focus-visible:outline-none',
+                'dashboard-touch flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm focus-visible:bg-neutral-50', FOCUS_RING_INSET,
                 item.id === value ? 'bg-neutral-100 font-semibold text-ink' : 'text-neutral-600 hover:bg-neutral-50',
               )}
             >

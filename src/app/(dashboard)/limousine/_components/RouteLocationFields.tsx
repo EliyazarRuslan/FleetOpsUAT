@@ -85,7 +85,7 @@ export default function RouteLocationFields({ form }: { form: RouteLocationForm 
         <div role="radiogroup" aria-label="Route information type" className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
           {ROUTE_LOCATION_TYPES.map((option) => (
             <button key={option} type="button" role="radio" aria-checked={loc.locationType === option} onClick={() => form.setLocationType(option)}
-              className={routeOptionClass(loc.locationType === option)}>
+              className={`dashboard-touch ${routeOptionClass(loc.locationType === option)}`}>
               {option}
             </button>
           ))}

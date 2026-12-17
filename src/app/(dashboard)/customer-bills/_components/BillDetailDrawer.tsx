@@ -208,7 +208,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
         <div>
           <p className="label-th">Customer</p>
           <p className="mt-1 text-base font-semibold text-ink">{bill.customerName}</p>
-          <p className="text-xs tabular-nums text-neutral-400">{bill.customerCode}</p>
+          <p className="text-xs tabular-nums text-neutral-500">{bill.customerCode}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -259,7 +259,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
                 ))}
                 {sortedLines.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-sm text-neutral-400">No line items.</td>
+                    <td colSpan={4} className="px-4 py-8 text-center text-sm text-neutral-500">No line items.</td>
                   </tr>
                 )}
               </tbody>
@@ -519,16 +519,16 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
                 {!isLast && <span className="mt-1 w-px flex-1 bg-neutral-200 csp-static-67866c9f632b"  aria-hidden />}
               </div>
               <div className="min-w-0 flex-1 pb-1">
-                <p className={`text-sm font-semibold ${reached ? 'text-ink' : 'text-neutral-400'}`}>{step.label}</p>
+                <p className={`text-sm font-semibold ${reached ? 'text-ink' : 'text-neutral-500'}`}>{step.label}</p>
                 {stamp ? (
                   <p
-                    className="mt-0.5 text-xs tabular-nums text-neutral-400"
+                    className="mt-0.5 text-xs tabular-nums text-neutral-500"
                     suppressHydrationWarning
                   >
                     {stamp}
                   </p>
                 ) : (
-                  isCurrent && <p className="mt-0.5 text-xs text-[var(--color-primary-dark)]">Current</p>
+                  isCurrent && <p className="mt-0.5 text-xs text-primary-accessible">Current</p>
                 )}
               </div>
             </li>

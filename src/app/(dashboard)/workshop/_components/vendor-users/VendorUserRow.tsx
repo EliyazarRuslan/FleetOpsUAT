@@ -1,8 +1,8 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { vendorUserStatus, type VendorUser, type VendorUserAction } from './vendorUsers.helpers';
 
 interface VendorUserRowProps {
@@ -17,7 +17,7 @@ export default function VendorUserRow({ user, busy, onAction }: VendorUserRowPro
     <tr className="hover:bg-neutral-50/50">
       <td className="px-4 py-2.5 font-medium text-ink">{user.displayName}</td>
       <td className="px-4 py-2.5 text-neutral-600">{user.username}</td>
-      <td className="px-4 py-2.5 text-neutral-600 tabular-nums">{user.lastLoginAt ? fmtSgDateTime(user.lastLoginAt) : 'Never'}</td>
+      <td className="px-4 py-2.5 text-neutral-600 tabular-nums">{user.lastLoginAt ? fmtDateTime(user.lastLoginAt) : 'Never'}</td>
       <td className="px-4 py-2.5">
         <StatusBadge tone={status.tone} size="sm">{status.label}</StatusBadge>
       </td>

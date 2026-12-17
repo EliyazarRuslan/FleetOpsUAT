@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import Image from '@/components/security/CspImage';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 
@@ -29,7 +30,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.scale(2, 2);
-      ctx.strokeStyle = '#1a1a1a';
+      ctx.strokeStyle = '#1a1a1a'; // polish-allow:colour-literal Saved signature ink stays dark on white paper
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -101,7 +102,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
   if (disabled) {
     return (
       // flat-allow: signature pad (locked)
-      <div className="border border-dashed border-neutral-300 rounded-lg p-4 bg-neutral-50 text-center text-xs text-neutral-400">
+      <div className="border border-dashed border-neutral-300 rounded-lg p-4 bg-neutral-50 text-center text-xs text-neutral-500">
         No signature captured — this inspection is locked.
       </div>
     );
@@ -123,13 +124,13 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           onTouchEnd={endDraw}
         />
       </div>
-      <p className="text-xs text-neutral-400 text-center">Draw your signature above</p>
+      <p className="text-xs text-neutral-500 text-center">Draw your signature above</p>
       <div className="flex gap-2 justify-end">
         <button
           type="button"
           onClick={clearCanvas}
           // flat-allow: Clear button
-          className="interactive px-4 py-2 text-sm border border-neutral-300 rounded-md hover:bg-neutral-50 touch-manipulation"
+          className="interactive dashboard-touch px-4 py-2 text-sm border border-neutral-300 rounded-md hover:bg-neutral-50 touch-manipulation"
         >
           Clear
         </button>
@@ -137,7 +138,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           type="button"
           onClick={saveSignature}
           disabled={!hasDrawn}
-          className="interactive px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-md hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+          className={`interactive dashboard-touch px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-md hover:bg-primary-dark touch-manipulation ${DISABLED_CONTROL}`}
         >
           Save Signature
         </button>

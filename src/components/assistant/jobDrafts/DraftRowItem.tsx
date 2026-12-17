@@ -1,5 +1,7 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
+import { EARLY_JOB_AMOUNT } from '@/lib/claims/earlyStart';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import type { DraftStatus, JobDraftRow } from '@/lib/aiJobs/draftRules';
@@ -109,7 +111,7 @@ export default function DraftRowItem({ row, state, ticked, tickable, busy, froze
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-ink">{row.vehicleNumber}</span>
           <PhaseBadge row={row} state={state} />
-          {row.earlyJob && <StatusBadge tone="info" size="sm">Early Job $25</StatusBadge>}
+          {row.earlyJob && <StatusBadge tone="info" size="sm">Early Job {fmtMoney(EARLY_JOB_AMOUNT)}</StatusBadge>}
         </div>
         <p className="mt-0.5 text-xs text-neutral-600">{facts.join(' · ')}</p>
         {details && <p className="mt-0.5 break-words text-xs text-neutral-500">{details}</p>}

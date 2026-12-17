@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import FormField from './FormField';
-import { CONTROL_CLS } from './controlStyles';
+import { FieldShell } from './LockedAdornment';
+import { CONTROL_CLS, NATIVE_FIELD_CLS } from './controlStyles';
 import { emptyMessage, pickMessage, selectedLabel, type ComboboxOption, type ComboboxRow } from './comboboxModel';
 import { useReportUnmatched } from './lookupDrafts';
 import { useCombobox, type MenuPos } from './useCombobox';
@@ -149,29 +150,31 @@ export default function Combobox(props: ComboboxProps) {
   const activeId = open && rows[active] ? `${id}-opt-${active}` : undefined;
 
   const input = (
-    <input
-      ref={inputRef}
-      id={id}
-      type="text"
-      role="combobox"
-      aria-autocomplete="list"
-      aria-expanded={open}
-      aria-controls={listId}
-      aria-activedescendant={activeId}
-      aria-label={label ? undefined : props['aria-label']}
-      aria-required={required || undefined}
-      aria-invalid={error ? true : undefined}
-      title={cellTitle}
-      autoComplete="off"
-      disabled={disabled}
-      placeholder={placeholder}
-      value={open ? query : pendingText || selectedLabel(options, value)}
-      onChange={(e) => show(uppercase ? e.target.value.toUpperCase() : e.target.value)}
-      onClick={() => { if (!open) show(pendingText); }}
-      onKeyDown={onKeyDown}
-      onBlur={() => { settle(); props.onBlur?.(); }}
-      className={cn(CONTROL_CLS, error && 'border-[var(--color-danger)]')}
-    />
+    <FieldShell locked={disabled}>
+      <input
+        ref={inputRef}
+        id={id}
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={activeId}
+        aria-label={label ? undefined : props['aria-label']}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        title={cellTitle}
+        autoComplete="off"
+        disabled={disabled}
+        placeholder={placeholder}
+        value={open ? query : pendingText || selectedLabel(options, value)}
+        onChange={(e) => show(uppercase ? e.target.value.toUpperCase() : e.target.value)}
+        onClick={() => { if (!open) show(pendingText); }}
+        onKeyDown={onKeyDown}
+        onBlur={() => { settle(); props.onBlur?.(); }}
+        className={cn(CONTROL_CLS, NATIVE_FIELD_CLS, error && 'border-[var(--color-danger)]')}
+      />
+    </FieldShell>
   );
   const menu = open && mounted && pos ? (
     <ComboboxMenu

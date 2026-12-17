@@ -4,14 +4,10 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import type { ClaimDelta, ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
 import type { ReportExpense } from '@/lib/claims/reportExpenses';
 import { fmtDateTime } from '@/lib/format/date';
-import { fmtSgd } from '../_lib/plannerDisplay';
+import { fmtMoney } from '@/lib/format/number';
 
 function fmtAt(iso: string | null): string {
   return fmtDateTime(iso, '—');
-}
-
-function fmtMoney(n: number | null): string {
-  return n == null ? '—' : fmtSgd(n);
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
@@ -80,7 +76,7 @@ function ClaimExpenseList({ expenses }: { expenses: ReportExpense[] }) {
           >
             <span className="font-semibold text-ink">Expense</span>
             <span>{e.type}</span>
-            <span className="tabular-nums text-ink">{fmtSgd(e.amount)}</span>
+            <span className="tabular-nums text-ink">{fmtMoney(e.amount)}</span>
             {vehicle && <span className="tabular-nums">{vehicle}</span>}
             <span>Billable {e.billableToCustomer ? 'yes' : 'no'}</span>
             <span>CCR claim {e.ccrClaim ? 'yes' : 'no'}</span>
@@ -90,7 +86,7 @@ function ClaimExpenseList({ expenses }: { expenses: ReportExpense[] }) {
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="interactive rounded px-0.5 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2"
+                className="touch-hit interactive rounded px-0.5 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2"
               >
                 Receipt{e.photoUrls.length > 1 ? ` ${n + 1}` : ''}
               </a>
@@ -122,7 +118,7 @@ function ClaimReportList({ reports, canAmend, onAmend }: {
               <button
                 type="button"
                 onClick={() => onAmend(r)}
-                className="interactive rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                className="interactive touch-hit rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 aria-label={`Amend claim${r.visitSeq != null ? ` for visit ${r.visitSeq}` : ''}`}
               >
                 Amend
@@ -172,7 +168,7 @@ export default function ClaimSubmissionRow({ s, canAmend, onAmend }: {
     <div className="px-3 py-2">
       <ClaimHeader s={s} />
       <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
-        <ClaimCell label="No. of details ($2)">{s.numDetails ?? '—'}</ClaimCell>
+        <ClaimCell label="No. of details (SGD 2)">{s.numDetails ?? '—'}</ClaimCell>
         <ClaimCell label="Major job claim">
           {s.majorClaimTier
             ? `${s.majorClaimTier}${s.majorClaimAmount != null ? ` · ${fmtMoney(s.majorClaimAmount)}` : ''}`

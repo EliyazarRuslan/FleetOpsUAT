@@ -1,9 +1,9 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useRef, useState } from 'react';
 import { toast } from '@/components/ui/Toast';
 import { CONTROL_CLS } from '@/components/ui/form/controlStyles';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { agreementStatusLabel } from '@/lib/agreementStatus';
 import { isOpenStatus } from '@/lib/managementDashboard/identity';
 import type { DetailingJob } from '../../_lib/types';
@@ -17,7 +17,7 @@ interface Props {
 }
 type Feedback = { text: string; suggestion?: string };
 type Check = ReturnType<typeof useAgreementRefresh>;
-const button = 'interactive rounded-md px-2 py-1 text-xs font-semibold text-neutral-600';
+const button = 'interactive touch-hit rounded-md px-2 py-1 text-xs font-semibold text-neutral-600';
 const unavailable = 'Could not reach Maximo just now. Try again in a moment.';
 
 async function checkMessage(job: DetailingJob, check: Check): Promise<Feedback> {
@@ -85,7 +85,7 @@ export default function AgreementEditor({ job, editable, handleSave }: Props) {
   const request = useRef(0);
   const no = job.agreementNo;
   const title = job.agreementSource !== 'MAXIMO' ? 'Typed in FleetOps'
-    : job.agreementCheckedAt ? `From Maximo · checked ${fmtSgDateTime(job.agreementCheckedAt)}` : 'From Maximo';
+    : job.agreementCheckedAt ? `From Maximo · checked ${fmtDateTime(job.agreementCheckedAt)}` : 'From Maximo';
   const chip = 'cc-pill tabular-nums';
   async function verify() {
     setEditing(true);
@@ -105,7 +105,7 @@ export default function AgreementEditor({ job, editable, handleSave }: Props) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1" title={no ? title : undefined}>
       {editable ? (
-        <button type="button" className={`interactive ${chip}`} data-tone="outline"
+        <button type="button" className={`interactive touch-hit ${chip}`} data-tone="outline"
           onClick={() => { setFeedback(undefined); setEditing(true); }}>
           {no ? `Agreement ${no}` : '+ Add agreement'}
         </button>

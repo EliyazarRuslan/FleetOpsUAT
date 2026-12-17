@@ -56,7 +56,7 @@ export function DeductButton({ line, canEdit, onDeduct }: { line: LedgerLine; ca
       type="button"
       onClick={() => onDeduct(line)}
       aria-label={`Deduct from ${lineLabel(line)}`}
-      className="interactive rounded-sm px-1.5 py-px text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+      className="interactive touch-hit rounded-sm px-1.5 py-px text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
     >
       Deduct
     </button>
@@ -71,7 +71,7 @@ export function LineAmount({ line }: { line: LedgerLine }) {
   }
   return (
     <span className="inline-flex flex-col items-end leading-tight">
-      <span className="text-xs text-neutral-400 line-through tabular-nums">{fmtMoney(line.amount)}</span>
+      <span className="text-xs text-neutral-500 line-through tabular-nums">{fmtMoney(line.amount)}</span>
       <span className="font-semibold text-ink tabular-nums">{fmtMoney(remaining)}</span>
     </span>
   );
@@ -83,7 +83,7 @@ export function JobRefLabel({ line }: { line: JobLine }) {
   return (
     <>
       {line.jobRef ?? '—'}
-      {seq > 0 && <span className="text-neutral-400">-{String(seq).padStart(2, '0')}</span>}
+      {seq > 0 && <span className="text-neutral-500">-{String(seq).padStart(2, '0')}</span>}
     </>
   );
 }
@@ -155,22 +155,22 @@ export function DeductionRow({ deduction, canEdit, onDelete }: { deduction: Ledg
   return (
     <tr className="text-xs">
       <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 pl-6 text-[var(--status-danger-fg)]" colSpan={RECEIPT_COLUMNS - 2}>
-        <span className="mr-2 font-semibold tabular-nums">−${fmtMoney(deduction.amount)}</span>
+        <span className="mr-2 font-semibold tabular-nums">{fmtMoney(-deduction.amount)}</span>
         <span className="rounded-sm border border-[var(--status-danger-border)] bg-surface-raised px-2 py-px text-xs font-semibold text-[var(--status-danger-fg)]">{deduction.remarks}</span>
         <span className="ml-2 text-neutral-500">
           {deduction.byName ? `by ${deduction.byName}` : ''}{deduction.at ? ` · ${fmtDate(deduction.at)}` : ''}
         </span>
       </td>
       <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 text-right font-semibold text-[var(--status-danger-fg)] tabular-nums">
-        −{fmtMoney(deduction.amount)}
+        {fmtMoney(-deduction.amount)}
       </td>
       <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 text-right">
         {canEdit && (
           <button
             type="button"
             onClick={() => onDelete(deduction)}
-            aria-label={`Remove deduction of $${fmtMoney(deduction.amount)}`}
-            className="interactive rounded-sm p-0.5 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+            aria-label={`Remove deduction of ${fmtMoney(deduction.amount)}`}
+            className="interactive touch-hit rounded-sm p-0.5 text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -191,7 +191,7 @@ export function LegacyDayDeductionRow({ deduction }: { deduction: LedgerDeductio
         Whole-day deduction{deduction.remarks ? ` — ${deduction.remarks}` : ''}
         <span className="ml-2 text-neutral-500">Migrate: deduct the specific line above, then clear the legacy field below.</span>
       </td>
-      <td className={`${TD} text-right font-semibold text-[var(--status-danger-fg)] tabular-nums`}>−{fmtMoney(deduction.amount)}</td>
+      <td className={`${TD} text-right font-semibold text-[var(--status-danger-fg)] tabular-nums`}>{fmtMoney(-deduction.amount)}</td>
       <td className={TD} />
     </tr>
   );

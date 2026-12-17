@@ -55,7 +55,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
       <button
         type="button"
         onClick={() => onToggleExpanded(v.id)}
-        className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-[-2px]"
+        className="dashboard-touch w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         aria-haspopup="dialog"
       >
         {/* Top row: vehicle + status */}
@@ -76,13 +76,13 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           {v.dateReadyToReturn && <span className="w-full font-medium text-ink">Ready to return: {fmtDate(v.dateReadyToReturn)}</span>}
           {v.replacementFor && (
             <span className="min-w-0 truncate">
-              <span className="text-neutral-400">For:</span>{' '}
+              <span className="text-neutral-500">For:</span>{' '}
               <span className="text-neutral-700 font-medium">{s(v.replacementFor)}</span>
             </span>
           )}
           {v.dateOut && (
             <span className="whitespace-nowrap">
-              <span className="text-neutral-400">Out:</span>{' '}
+              <span className="text-neutral-500">Out:</span>{' '}
               {fmtDate(v.dateOut)}
             </span>
           )}
@@ -93,7 +93,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           )}
           {v.customer && (
             <span className="min-w-0 truncate">
-              <span className="text-neutral-400">Cust:</span>{' '}
+              <span className="text-neutral-500">Cust:</span>{' '}
               <span className="text-neutral-700">{s(v.customer)}</span>
             </span>
           )}

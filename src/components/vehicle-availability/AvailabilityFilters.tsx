@@ -33,6 +33,7 @@ export default function AvailabilityFilters({
     <>
       <div className="w-full sm:w-56">
         <Select
+          facet
           aria-label="Filter by status"
           selectSize="sm"
           options={[{ label: 'All statuses', value: '' }, ...statusOptions]}
@@ -43,6 +44,7 @@ export default function AvailabilityFilters({
       {!isLongTerm && (
         <div className="w-full sm:w-56">
           <Select
+            facet
             aria-label="Filter by category"
             selectSize="sm"
             options={[{ label: 'All categories', value: '' }, ...categoryOptions]}

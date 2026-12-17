@@ -23,10 +23,13 @@ function CreditSwitch({ claim }: { claim: CreditClaim }) {
     <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-warm-border)] pt-3 sm:col-span-4">
       <button type="button" role="switch" aria-checked={on} aria-labelledby="lj-claim-credit-label" aria-describedby="lj-claim-credit-note"
         disabled={!available} onClick={claim.onToggle}
-        className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'border-[var(--color-primary)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'}`}>
-        <span aria-hidden="true" className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        className="interactive dashboard-touch group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
+      >
+        <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${on ? 'group-enabled/switch:border-[var(--color-primary)] group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:border-[var(--color-warm-border)] group-enabled/switch:bg-neutral-200'}`}>
+          <span aria-hidden="true" className={`inline-block size-5 rounded-full ${!available ? 'bg-disabled-fg shadow-none' : 'bg-[var(--color-white)] shadow'} transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        </span>
       </button>
-      <span id="lj-claim-credit-label" className="text-sm font-semibold text-ink">Claim from Limousine credit</span>
+      <span id="lj-claim-credit-label" className={`text-sm font-semibold ${available ? 'text-ink' : 'text-disabled-fg'}`}>Claim from Limousine credit</span>
       <span id="lj-claim-credit-note" role="status" className={`text-xs ${availability.state === 'error' ? 'text-[var(--status-danger-fg)]' : 'text-neutral-500'}`}>
         {creditNoteOf(availability, claim.pickupDate)}
       </span>
@@ -38,10 +41,10 @@ function OutsideCityPicker({ value, onChange }: { value: boolean; onChange: (val
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <span id="lj-outside-city" className="label-th">Outside city area</span>
-      <div role="radiogroup" aria-labelledby="lj-outside-city" aria-describedby="lj-outside-city-description" className="inline-flex h-10 w-fit shrink-0 overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised">
+      <div role="radiogroup" aria-labelledby="lj-outside-city" aria-describedby="lj-outside-city-description" className="inline-flex h-10 w-fit shrink-0 rounded-md [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md border border-[var(--color-warm-border)] bg-surface-raised">
         {OUTSIDE_CITY_OPTIONS.map((opt) => (
           <button key={String(opt)} type="button" role="radio" aria-checked={value === opt} onClick={() => onChange(opt)}
-            className={`interactive inline-flex items-center px-4 text-sm font-semibold ${opt ? '' : 'border-l border-[var(--color-warm-border)]'} ${value === opt ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
+            className={`interactive touch-hit inline-flex items-center px-4 text-sm font-semibold ${opt ? '' : 'border-l border-[var(--color-warm-border)]'} ${value === opt ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}>
             {opt ? 'Yes' : 'No'}
           </button>
         ))}

@@ -42,9 +42,9 @@ export default function SystemSection() {
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
-            <div className="flex justify-between"><span className="text-neutral-400">Framework</span><span>Next.js 16</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">ORM</span><span>Prisma 7</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">Port</span><span>4010</span></div>
+            <div className="flex justify-between"><span className="text-neutral-500">Framework</span><span>Next.js 16</span></div>
+            <div className="flex justify-between"><span className="text-neutral-500">ORM</span><span>Prisma 7</span></div>
+            <div className="flex justify-between"><span className="text-neutral-500">Port</span><span>4010</span></div>
           </div>
         </div>
 
@@ -59,7 +59,7 @@ export default function SystemSection() {
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
-            <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span className={db?.encrypt ? 'text-[var(--status-success-fg)] font-medium' : ''}>{db ? (db.encrypt ? 'On' : 'Off') : 'On'}</span></div>
+            <div className="flex justify-between"><span className="text-neutral-500">Encrypt</span><span className={db?.encrypt ? 'text-[var(--status-success-fg)] font-medium' : ''}>{db ? (db.encrypt ? 'On' : 'Off') : 'On'}</span></div>
           </div>
         </div>
 
@@ -74,9 +74,9 @@ export default function SystemSection() {
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
-            <div className="flex justify-between"><span className="text-neutral-400">Port</span><span>3002</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">Protocol</span><span>WebSocket</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">Polling</span><span>15-30s fallback</span></div>
+            <div className="flex justify-between"><span className="text-neutral-500">Port</span><span>3002</span></div>
+            <div className="flex justify-between"><span className="text-neutral-500">Protocol</span><span>WebSocket</span></div>
+            <div className="flex justify-between"><span className="text-neutral-500">Polling</span><span>15-30s fallback</span></div>
           </div>
         </div>
       </div>

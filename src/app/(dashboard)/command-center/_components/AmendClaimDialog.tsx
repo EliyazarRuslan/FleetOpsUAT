@@ -138,7 +138,7 @@ export default function AmendClaimDialog({
             placeholder="e.g. Customer added a second car on site — confirmed with CCR."
 
           />
-          <span className={`text-right text-xs tabular-nums ${trimmed.length < MIN_REASON ? 'text-neutral-400' : 'text-neutral-500'}`}>
+          <span className="text-right text-xs tabular-nums text-neutral-500">
             {trimmed.length < MIN_REASON ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
           </span>
 

@@ -1,7 +1,7 @@
 'use client';
 
+import { fmtTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
-import { fmtSgTime } from '@/lib/sgTime';
 import type { EarlyJobAction } from '@/lib/claims/earlyStart';
 import type { EarlyJobItem } from '../../_lib/earlyJobs';
 import EarlyJobActions from './EarlyJobActions';
@@ -18,10 +18,10 @@ interface EarlyJobRowProps {
 
 const departText = (item: EarlyJobItem): string =>
   item.departedAt
-    ? `Depart ${fmtSgTime(item.departedAt)}${item.departLabel ? ` · ${item.departLabel}` : ''}`
+    ? `Depart ${fmtTime(item.departedAt)}${item.departLabel ? ` · ${item.departLabel}` : ''}`
     : 'Not departed yet';
 
-const Sep = () => <span aria-hidden className="text-neutral-300">·</span>;
+const Sep = () => <span aria-hidden className="text-neutral-500">·</span>;
 
 /** Depart verdict, the phone's own time for an offline tap (so Traffic can judge a restore), then Start. */
 function Movement({ item }: { item: EarlyJobItem }) {
@@ -31,13 +31,13 @@ function Movement({ item }: { item: EarlyJobItem }) {
       {item.departReportedAt && (
         <>
           <Sep />
-          <span className="font-medium text-[var(--status-warning-fg)]">phone says {fmtSgTime(item.departReportedAt)}</span>
+          <span className="font-medium text-[var(--status-warning-fg)]">phone says {fmtTime(item.departReportedAt)}</span>
         </>
       )}
       {item.startedAt && (
         <>
           <Sep />
-          <span>Start {fmtSgTime(item.startedAt)}</span>
+          <span>Start {fmtTime(item.startedAt)}</span>
         </>
       )}
     </p>
@@ -57,11 +57,11 @@ export default function EarlyJobRow({ item, amount, canDecide, busy, onAction, c
     )}>
       <div className="flex flex-col">
         <span className="text-lg font-semibold leading-none tabular-nums text-ink">{item.jobTime ?? '—'}</span>
-        <span className="mt-1 text-2xs font-medium uppercase tracking-label text-neutral-500">Job Time</span>
+        <span className="mt-1 text-2xs font-medium text-neutral-500">Job Time</span>
       </div>
       <div className="min-w-0">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className={cn('font-semibold', who ? 'text-ink' : 'text-neutral-400')}>{who ?? 'Unassigned'}</span>
+          <span className={cn('font-semibold', who ? 'text-ink' : 'text-neutral-500')}>{who ?? 'Unassigned'}</span>
           {!compact && <span className="font-medium tabular-nums text-neutral-700">{item.vehicleNumber}</span>}
           {!compact && item.jobRef && <span className="font-mono text-xs text-neutral-500">{item.jobRef}</span>}
         </p>

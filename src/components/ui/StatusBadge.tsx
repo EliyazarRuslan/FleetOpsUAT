@@ -62,6 +62,7 @@ export default function StatusBadge({ status, tone, size = 'md', children, class
 
   return (
     <span
+      data-pill
       className={cn(
         'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full text-xs font-medium leading-4',
         SIZE_CLASSES[size],

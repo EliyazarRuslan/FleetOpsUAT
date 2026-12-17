@@ -51,6 +51,7 @@ describe('resolveApi', () => {
   it('answers the auth and nav calls by default and lets scene routes override', () => {
     const me = resolveApi(base, 'GET', u('/api/auth/me'));
     expect(me.unmocked).toBeFalsy();
+    expect(me.body).toMatchObject({ data: { theme: { theme: 'charcoal', mode: 'light' } } });
     expect(me.body).toMatchObject({ success: true, data: { role: 'super_admin', must_change_password: false } });
     const nav = resolveApi(base, 'GET', u('/api/me/nav')).body as { data: string[] };
     expect(nav.data).toContain('/command-center');

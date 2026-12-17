@@ -50,7 +50,7 @@ function FarmOutChauffeurCharges({ job: j }: { job: ChauffeurJob }) {
       chauffeur={{ input: chauffeurFareInput(j), enteringMalaysia: j.enteringMalaysia, accountId: j.accountId }}
       trailing={(liveLines) => (
         <section aria-label="Subcon cost" className="mt-2 rounded-lg border border-[var(--color-warm-border)] p-3 text-sm">
-          <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
+          <h3 className="mb-2 text-sm font-bold text-ink">Charges vs subcon cost — {j.subconName || 'no subcon'}</h3>
           {!j.subconId ? <p className="text-xs text-neutral-500">Pick a Sub-Con in Edit Details to see the margin.</p>
             : !subconCost || !liveLines ? <p className="text-xs text-neutral-500">Pricing...</p>
             : !subconCost.ok ? <p className="text-xs text-[var(--status-warning-fg)]">{subconCost.error}</p>
@@ -151,7 +151,7 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
                   <JobInvoiceButton kind="CHAUFFEUR" jobId={j.id} completed={status === 'COMPLETED'} open={invoiceOpen} controls={invoicePanelId} onToggle={() => setInvoiceJobId(invoiceOpen ? null : j.id)} />
-                  <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(j.id)} className="interactive inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
+                  <button type="button" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Hide' : 'Show'} details for ${company}`} title={open ? 'Hide details' : 'Show details'} onClick={() => toggleDetails(j.id)} className="interactive touch-hit inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-ink hover:text-ink">
                     <svg className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
                   </button>
                 </div>

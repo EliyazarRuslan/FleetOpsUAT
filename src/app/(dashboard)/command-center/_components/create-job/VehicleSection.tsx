@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING_INSET } from '@/components/ui/controlStates';
 import type { AgreementFields } from '@/lib/agreementStatus';
 import { useAgreementLookup } from '../../_lib/useAgreementLookup';
 import AgreementField from './AgreementField';
@@ -112,14 +113,14 @@ function ReplacementDecisionToggle({ decision, set, labelId }: { decision: strin
         role="group"
         aria-labelledby={labelId}
         // flat-allow: Yes/No segmented control
-        className="inline-flex h-full overflow-hidden rounded-lg border border-neutral-200"
+        className="inline-flex h-full rounded-lg [&>button:first-child]:rounded-l-lg [&>button:last-child]:rounded-r-lg border border-neutral-200"
       >
         <button
           type="button"
           onClick={() => set('replacementDecision', decision === 'NEEDED' ? '' : 'NEEDED')}
           aria-pressed={decision === 'NEEDED'}
           title="Replacement vehicle needed"
-          className={`interactive inline-flex items-center px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40 ${decision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black' : 'text-neutral-700 hover:bg-neutral-50'}`}
+          className={`interactive touch-hit inline-flex items-center px-4 text-xs font-semibold ${FOCUS_RING_INSET} ${decision === 'NEEDED' ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)] [--color-focus:var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
         >
           Yes
         </button>
@@ -132,7 +133,7 @@ function ReplacementDecisionToggle({ decision, set, labelId }: { decision: strin
           }}
           aria-pressed={decision === 'NONE'}
           title="No replacement needed"
-          className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${decision === 'NONE' ? 'bg-inverse text-on-inverse' : 'text-neutral-700 hover:bg-neutral-50'}`}
+          className={`interactive touch-hit inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold ${FOCUS_RING_INSET} ${decision === 'NONE' ? 'bg-inverse text-on-inverse [--color-focus:var(--color-on-inverse)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
         >
           No
         </button>

@@ -10,7 +10,7 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   ref?: Ref<HTMLButtonElement>;
 }
 
-/** 36px square top-bar trigger. `label` is both the accessible name and tooltip. */
+/** 44px square phone trigger, 36px from sm. `label` is both the accessible name and tooltip. */
 export function IconButton({ label, active = false, className = '', children, ref, ...rest }: IconButtonProps) {
   return (
     <button
@@ -20,7 +20,7 @@ export function IconButton({ label, active = false, className = '', children, re
       title={label}
       data-active={active ? 'true' : undefined}
       className={cn(
-        'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-warm-border bg-surface-raised text-ink transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] data-[active=true]:border-[var(--color-primary)] data-[active=true]:bg-[var(--color-primary-50)] data-[active=true]:text-[var(--color-primary-accessible)]',
+        'inline-flex size-11 shrink-0 sm:size-9 items-center justify-center rounded-md border border-header-border bg-header text-header-fg transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] hover:text-ink data-[active=true]:border-[var(--color-primary)] data-[active=true]:bg-[var(--color-primary-50)] data-[active=true]:text-[var(--color-primary-accessible)]',
         className,
       )}
       {...rest}

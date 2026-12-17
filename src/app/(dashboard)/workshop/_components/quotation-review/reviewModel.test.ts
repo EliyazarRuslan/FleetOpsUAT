@@ -12,15 +12,15 @@ const item = (id: number, itemType: string, qty: number, unit: number, f: 1.3 | 
 describe('threshold meter', () => {
   it('labels and fills against the threshold, capping the bar when over', () => {
     const m = meterView({ kind: 'ORIGINAL', approvedSubtotalOnJob: 0, thisSubtotal: 1240, basis: 1240, threshold: 1000, processKey: 'GB_QUOTA_MGR', approver: 'Manager' });
-    expect(m).toMatchObject({ label: '$1,240 of $1,000 → Manager approval', percent: 100, over: true, basisNote: null });
+    expect(m).toMatchObject({ label: 'SGD 1,240 of SGD 1,000 → Manager approval', percent: 100, over: true, basisNote: null });
     const c = meterView({ kind: 'ORIGINAL', approvedSubtotalOnJob: 0, thisSubtotal: 640.5, basis: 640.5, threshold: 1000, processKey: 'GB_QUOTA', approver: 'CCE' });
-    expect(c).toMatchObject({ label: '$640.50 of $1,000 → CCE approval', percent: 64, over: false });
+    expect(c).toMatchObject({ label: 'SGD 640.50 of SGD 1,000 → CCE approval', percent: 64, over: false });
   });
 
   it('explains the cumulative basis for a supplementary', () => {
     const m = meterView({ kind: 'SUPPLEMENTARY', approvedSubtotalOnJob: 800, thisSubtotal: 300, basis: 1100, threshold: 1000, processKey: 'GB_QUOTA_MGR', approver: 'Manager' });
-    expect(m.basisNote).toBe('Cumulative: $800 approved + $300 this quote');
-    expect(m.label).toBe('$1,100 of $1,000 → Manager approval');
+    expect(m.basisNote).toBe('Cumulative: SGD 800 approved + SGD 300 this quote');
+    expect(m.label).toBe('SGD 1,100 of SGD 1,000 → Manager approval');
   });
 });
 

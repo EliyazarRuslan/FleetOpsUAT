@@ -65,7 +65,7 @@ function VehicleCell({ vehicle }: { vehicle: MaintenanceVehicle }) {
         className="max-w-[8rem] text-xs text-neutral-500 xl:max-w-[12rem]"
       />
       {missing > 0 && (
-        <p className="text-xs text-neutral-400">{missing} not set up</p>
+        <p className="text-xs text-neutral-500">{missing} not set up</p>
       )}
       <div className="mt-1 text-xs text-neutral-600 xl:hidden">
         <MileageValue vehicle={vehicle} />
@@ -121,7 +121,7 @@ function PlanCell({
   if (!plan || !isConfigured(plan))
     return (
       <td className={TD} title="Not set up">
-        <span aria-hidden className="text-neutral-300">
+        <span aria-hidden className="text-neutral-500">
           —
         </span>
         <span className="sr-only">Not set up</span>

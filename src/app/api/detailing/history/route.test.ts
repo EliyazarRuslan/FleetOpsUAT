@@ -153,3 +153,19 @@ describe('GET /api/detailing/history — chronological order', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('GET /api/detailing/history — timestamps', () => {
+  it('sends ISO instants when the driver returns Date objects', async () => {
+    const created = new Date('2026-10-12T12:00:00Z');
+    m.getReadPool.mockResolvedValue(makePool({
+      actions: [{ action: 'MARKED_FAILED', reason: 'no access', detail: null, actor_name: 'Ann', created_at: created }],
+      audit: [{ field_name: 'status', new_value: 'COMPLETED', summary: null, user_name: 'Bob', created_at: created }],
+      moves: [{ reason: 'CARRY_FORWARD', from_date: '2026-10-12', from_slot: '0930', to_date: '2026-10-12', to_slot: 'WAITLIST', moved_by: 'system', created_at: created }],
+      job: [{ created_at: created, job_date: '2026-10-12', time_slot: '0930' }],
+    }));
+
+    const list = await events(await GET(req()));
+    expect(list.length).toBeGreaterThan(0);
+    for (const e of list) expect(e.at).toBe('2026-10-12T12:00:00.000Z');
+  });
+});

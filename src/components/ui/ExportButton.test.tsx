@@ -51,3 +51,31 @@ it('states an explicit scope (e.g. the board date) when one is given', () => {
   expect(link.textContent).toContain('· 9 Oct 2026');
   expect(link.textContent).not.toContain('Current filters');
 });
+
+const workshop = { type: 'workshop', label: 'Workshop jobs' };
+
+it('names a partial export with formatted counts without changing the download', () => {
+  render(<ExportButton items={[{ ...workshop, params: { q: 'SBA' } }]} loadedCount={1000} totalCount={4210} />);
+  const link = screen.getByRole('link', { name: 'Export loaded 1,000 of 4,210' });
+  expect(link.textContent).toContain('· Current filters');
+  expect(link.getAttribute('href')).toBe('/api/export/workshop?q=SBA');
+  expect(link.hasAttribute('download')).toBe(true);
+});
+
+it.each([{}, { loadedCount: 1000 }, { totalCount: 4210 }, { loadedCount: 1000, totalCount: 1000 }])(
+  'keeps the original scope when no partial count is known (%j)', (counts) => {
+    render(<ExportButton items={[workshop]} {...counts} />);
+    expect(screen.getByRole('link', { name: 'Export (.xlsx)· All workshop jobs' })).toBeTruthy();
+  },
+);
+
+it('labels disabled downloads and menu triggers without changing the menu items', () => {
+  const counts = { loadedCount: 1000, totalCount: 4210 };
+  const name = 'Export loaded 1,000 of 4,210';
+  const { rerender } = render(<ExportButton items={[workshop]} disabled {...counts} />);
+  expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
+  expect(screen.getByRole('button', { name }).textContent).toContain('· All workshop jobs');
+  rerender(<ExportButton items={[workshop, { type: 'jobs', label: 'Jobs' }]} {...counts} />);
+  fireEvent.click(screen.getByRole('button', { name }));
+  expect(screen.getByRole('link', { name: 'Jobs' }).getAttribute('href')).toBe('/api/export/jobs');
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import Link from 'next/link';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
@@ -29,8 +30,8 @@ export function WorklistCard({ title, accent, total, rows, href }: {
       <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-3 py-2.5 sm:px-4">
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {total > 0
-          ? <StatusBadge tone={accent === 'red' ? 'danger' : 'warning'} size="sm">{total.toLocaleString('en-SG')}</StatusBadge>
-          : <span className="text-xs tabular-nums text-neutral-400">0</span>}
+          ? <StatusBadge tone={accent === 'red' ? 'danger' : 'warning'} size="sm">{fmtNumber(total)}</StatusBadge>
+          : <span className="text-xs tabular-nums text-neutral-500">0</span>}
       </div>
       {total === 0 ? (
         <EmptyState compact bare tone="success" title="All clear" />
@@ -46,8 +47,8 @@ export function WorklistCard({ title, accent, total, rows, href }: {
             ))}
           </ul>
           {total > rows.length && (
-            <Link href={href} className="mt-auto block border-t border-neutral-100 px-3 py-2 sm:px-4 text-center text-xs font-semibold text-[var(--color-primary-accessible)] transition-colors hover:bg-[var(--status-warning-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
-              View all {total.toLocaleString('en-SG')} →
+            <Link href={href} className="mt-auto block border-t border-neutral-100 px-3 py-2 sm:px-4 text-center text-xs font-semibold text-[var(--color-primary-accessible)] transition-colors hover:bg-[var(--status-warning-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              View all {fmtNumber(total)} →
             </Link>
           )}
         </>
@@ -63,7 +64,7 @@ export function AlertBar({ label, levels }: { label: string; levels: { name: str
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-ink">{label}</span>
-        <span className="text-xs tabular-nums text-neutral-500">{total.toLocaleString('en-SG')} total</span>
+        <span className="text-xs tabular-nums text-neutral-500">{fmtNumber(total)} total</span>
       </div>
       <div className="flex h-5 w-full overflow-hidden rounded-sm bg-neutral-100">
         {levels.map((l) => {
@@ -117,7 +118,7 @@ export function CceWorkload({ rows }: { rows: DashboardData['charts']['cceWorklo
         const name = cceLabel(r.cce);
         return (
           <li key={String(r.cce)} className="flex items-center gap-3">
-            <span className={`w-32 shrink-0 truncate text-sm ${cleanCce(r.cce) ? 'font-medium text-ink' : 'text-neutral-400'}`} title={name}>{name}</span>
+            <span className={`w-32 shrink-0 truncate text-sm ${cleanCce(r.cce) ? 'font-medium text-ink' : 'text-neutral-500'}`} title={name}>{name}</span>
             <div className="h-4 flex-1 overflow-hidden rounded bg-neutral-100">
               <CspDiv className="h-full rounded bg-neutral-500" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
             </div>

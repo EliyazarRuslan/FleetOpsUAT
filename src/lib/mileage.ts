@@ -1,3 +1,5 @@
+import { fmtNumber } from '@/lib/format/number';
+
 // Odometer readings — shared by the mobile Start gate, the start API and the
 // Command Center. The fleet master keeps service mileage as free text
 // (fc_fleet_listing.last_servicing_mileage NVARCHAR(50): "79858", "79,858",
@@ -26,7 +28,7 @@ export function parseMileage(raw: unknown): number | null {
 
 /** "79,858" — en-SG grouping, no unit. */
 export function formatKm(km: number): string {
-  return km.toLocaleString('en-SG');
+  return fmtNumber(km);
 }
 
 /** Error message for a typed Current Mileage, or null when it is valid.

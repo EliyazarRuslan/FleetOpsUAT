@@ -31,7 +31,7 @@ function JobTypeRow({ jobType: t, onRename, onRemove }: { jobType: JobType; onRe
         onClick={onRename}
         title={`Rename ${t.label}`}
         aria-label={`Rename ${t.label}`}
-        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
+        className="interactive touch-hit rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-ink"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -149,7 +149,7 @@ export default function JobTypesSection() {
                 onKeyDown={tablistKeyDown(CATEGORY_TABS.map((c) => c.key), category, switchCategory)}
                 title={t.hint}
                 onClick={() => switchCategory(t.key)}
-                className={`interactive rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`interactive touch-hit rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                   category === t.key
                     ? 'bg-inverse text-on-inverse'
                     : 'text-neutral-500 hover:text-ink'
@@ -179,7 +179,7 @@ export default function JobTypesSection() {
       <div className="card p-0 overflow-hidden">
         <ul className="divide-y divide-neutral-100">
           {jobTypes.length === 0 && (
-            <li className="px-4 py-6 text-center text-xs italic text-neutral-400">
+            <li className="px-4 py-6 text-center text-xs italic text-neutral-500">
               No {activeTab.label.toLowerCase()} job types yet. Use “Add job type” to create one.
             </li>
           )}

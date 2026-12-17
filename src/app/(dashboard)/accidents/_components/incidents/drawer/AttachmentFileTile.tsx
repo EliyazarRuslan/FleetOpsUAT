@@ -1,7 +1,8 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { MediaThumb } from '@/components/ui/MediaThumb';
-import { fmtSgDateTime } from '@/lib/sgTime';
+import Spinner from '@/components/ui/spinner';
 import type { SlotFile } from './attachmentModel';
 
 interface AttachmentFileTileProps {
@@ -14,8 +15,7 @@ interface AttachmentFileTileProps {
   removing?: boolean;
 }
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
-const THUMB = `interactive block size-20 shrink-0 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] ${FOCUS}`;
+const THUMB = 'interactive block size-20 shrink-0 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]';
 
 function DocIcon() {
   return (
@@ -52,15 +52,15 @@ function Preview({ file, slotLabel, onEnlarge }: Pick<AttachmentFileTileProps, '
 export default function AttachmentFileTile({ file, slotLabel, onEnlarge, onRemove, removing = false }: AttachmentFileTileProps) {
   const { view, attachment, fromStatement } = file;
   return (
-    <li className={`flex w-full items-start gap-3 sm:w-[calc(50%-0.375rem)] ${removing ? 'opacity-50' : ''}`}>
+    <li className="flex w-full items-start gap-3 sm:w-[calc(50%-0.375rem)]" aria-busy={removing}>
       <Preview file={file} slotLabel={slotLabel} onEnlarge={onEnlarge} />
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="truncate text-sm font-medium text-ink" title={view.name}>{view.name}</p>
-        <p className="text-xs tabular-nums text-neutral-500">{fmtSgDateTime(attachment.createdAt)}</p>
+        <p className="text-xs tabular-nums text-neutral-500">{fmtDateTime(attachment.createdAt)}</p>
         <p className="text-xs text-neutral-500">{fromStatement ? 'From a statement' : 'Added to the case'}</p>
         {onRemove && (
-          <button type="button" onClick={onRemove} disabled={removing} className={`interactive rounded text-xs font-medium text-[var(--status-danger-fg)] underline-offset-2 hover:underline disabled:cursor-default ${FOCUS}`} aria-label={`Remove ${view.name}`}>
-            Remove
+          <button type="button" onClick={onRemove} disabled={removing} className="interactive touch-hit inline-flex items-center gap-1 rounded text-xs font-medium text-[var(--status-danger-fg)] underline-offset-2 hover:underline disabled:cursor-default" aria-label={`${removing ? 'Removing' : 'Remove'} ${view.name}`}>
+            {removing ? <><Spinner size="sm" className="border-current border-t-transparent" />Removing…</> : 'Remove'}
           </button>
         )}
       </div>

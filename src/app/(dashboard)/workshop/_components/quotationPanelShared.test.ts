@@ -8,8 +8,8 @@ describe('quotationLinesHint', () => {
     expect(quotationLinesHint([line('', '1', '10')])).toMatch(/description/);
   });
   it('blocks $0 lines', () => {
-    expect(quotationLinesHint([line('Brake pads', '1', '0')])).toMatch(/above \$0/);
-    expect(quotationLinesHint([line('Brake pads', '0', '10')])).toMatch(/above \$0/);
+    expect(quotationLinesHint([line('Brake pads', '1', '0')])).toMatch(/above SGD 0\.00/);
+    expect(quotationLinesHint([line('Brake pads', '0', '10')])).toMatch(/above SGD 0\.00/);
   });
   it('is empty when every line is complete', () => {
     expect(quotationLinesHint([line('Brake pads', '2', '45.50')])).toBe('');

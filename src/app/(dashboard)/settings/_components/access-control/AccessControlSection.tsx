@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -123,7 +124,7 @@ export default function AccessControlSection() {
 
           {isSystemAdmin ? (
             <div className="card border-l-2 border-l-[var(--color-primary)] p-5">
-              <p className="label-eyebrow text-[var(--color-primary-dark)]">Full access</p>
+              <p className="label-eyebrow text-primary-accessible">Full access</p>
               <p className="mt-1.5 text-sm font-semibold text-ink">System Admin bypasses every permission check.</p>
               <p className="mt-1 text-xs text-neutral-500">
                 Every module, field and action is granted in code, so there is nothing to configure here.
@@ -131,9 +132,9 @@ export default function AccessControlSection() {
               </p>
             </div>
           ) : isLoading ? (
-            <p className="text-xs italic text-neutral-400">Loading permissions…</p>
+            <p className="text-xs italic text-neutral-500">Loading permissions…</p>
           ) : matches.length === 0 ? (
-            <p className="text-xs italic text-neutral-400">
+            <p className="text-xs italic text-neutral-500">
               No module, field or action matches “{search.trim()}”.
             </p>
           ) : (
@@ -143,8 +144,8 @@ export default function AccessControlSection() {
               return (
                 <section key={group} className="space-y-2">
                   <div className="flex items-center gap-3">
-                    <p className="label-eyebrow text-[var(--color-primary-dark)]">{GROUP_LABEL[group]}</p>
-                    <span className="text-2xs text-neutral-400">{groupMatches.length}</span>
+                    <p className="label-eyebrow text-primary-accessible">{GROUP_LABEL[group]}</p>
+                    <span className="text-2xs text-neutral-500">{groupMatches.length}</span>
                     <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
                   </div>
                   {groupMatches.map((match) => (
@@ -196,7 +197,7 @@ interface AccessToolbarProps {
 /** Search, "Copy from role…" and the policy-mode badge above the grants. */
 function AccessToolbar({ search, onSearch, canCopy, copyBlocked, onCopy, mode }: AccessToolbarProps) {
   return (
-    <div className="flex w-full flex-wrap items-center gap-2">
+    <div data-toolbar className="flex w-full flex-wrap items-center gap-2">
       <SearchInput
         className="min-w-0 flex-1 sm:max-w-xs"
         inputSize="md"
@@ -213,9 +214,9 @@ function AccessToolbar({ search, onSearch, canCopy, copyBlocked, onCopy, mode }:
           // Copy writes straight to the server — settle staged edits first.
           disabled={copyBlocked}
           title={copyBlocked ? 'Save or discard your changes first' : undefined}
-          className="interactive disabled:cursor-not-allowed disabled:opacity-50 inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)]"
+          className={`interactive inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)] ${DISABLED_CONTROL}`}
         >
-          <svg className="size-3.5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <svg className="size-3.5 text-decor" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 7.5V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25m11.9-3.664A2.251 2.251 0 0015 2.25h-1.5a2.251 2.251 0 00-2.15 1.586m5.8 0c.065.21.1.433.1.664v.75h-6V4.5c0-.231.035-.454.1-.664M6.75 7.5H4.875c-.621 0-1.125.504-1.125 1.125v12c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V16.5a9 9 0 00-9-9z" />
           </svg>
           Copy from role…

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import Button from './Button';
+import { FOCUS_RING } from './controlStates';
 import { DialogCloseContext } from './dialogClose';
 
 type DialogVariant = 'modal' | 'drawer-right' | 'drawer-left' | 'sheet-bottom';
@@ -40,10 +41,10 @@ function panelVariantClass(variant: DialogVariant, size: DialogSize | undefined,
   const maxW = sizeClasses[size ?? 'md'];
   const smMaxW = smSizeClasses[size ?? 'md'];
   const classes: Record<DialogVariant, string> = {
-    modal: `w-full ${maxW} max-h-[90dvh] ${panelOverflow} rounded-2xl`,
+    modal: `w-full ${maxW} max-h-[90dvh] ${panelOverflow} rounded-2xl dashboard:rounded-lg`,
     'drawer-right': `size-full ${size ? smMaxW : 'sm:max-w-md'} ${panelOverflow}`,
     'drawer-left': `size-full sm:max-w-xs ${panelOverflow}`,
-    'sheet-bottom': `w-full ${smMaxW} sm:max-h-[90dvh] ${panelOverflow} rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0`,
+    'sheet-bottom': `w-full ${smMaxW} dashboard:max-sm:max-h-[92dvh] sm:max-h-[90dvh] ${panelOverflow} rounded-t-2xl sm:rounded-2xl dashboard:max-sm:rounded-t-lg dashboard:sm:rounded-lg mt-auto sm:mt-0`,
   };
   return classes[variant];
 }
@@ -74,18 +75,35 @@ interface DialogProps {
 /** Standardized header band: slot content + close button. */
 function DialogHeader({ header, onClose }: { header: React.ReactNode; onClose: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-neutral-100 shrink-0">
+    <div className="flex items-center justify-between gap-4 px-6 py-4 dashboard:[@media(max-height:24rem)]:py-2 border-b border-neutral-100 shrink-0">
       <div className="min-w-0 flex-1">{header}</div>
       <button
         type="button"
         onClick={onClose}
-        className="shrink-0 text-neutral-500 hover:text-ink transition-colors p-1 rounded-md hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className={cn(
+          'kit-dialog-close shrink-0 p-1 dashboard:p-0 dashboard:inline-flex dashboard:items-center dashboard:justify-center',
+          'dashboard:size-11 dashboard:-mx-2 dashboard:-my-1 dashboard:sm:size-9 dashboard:sm:-mx-1 dashboard:sm:pointer-coarse:size-11 dashboard:sm:pointer-coarse:-mx-2',
+          'text-neutral-500 hover:text-ink transition-colors rounded-md hover:bg-neutral-100',
+          FOCUS_RING,
+        )}
         aria-label="Close"
       >
         <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
+    </div>
+  );
+}
+
+/** On legacy routes only dialogs with header/footer slots scroll inside the panel. */
+export function DialogBody({ children, hasChrome = false }: { children: React.ReactNode; hasChrome?: boolean }) {
+  return (
+    <div data-testid="dialog-body" className={cn(
+      hasChrome ? 'flex-1 overflow-y-auto' : 'contents dashboard:block dashboard:flex-1 dashboard:overflow-y-auto',
+      'dashboard:min-h-0 dashboard:overscroll-contain dashboard:p-1 dashboard:-m-1',
+    )}>
+      {children}
     </div>
   );
 }
@@ -152,7 +170,7 @@ function useModalBackground(isOpen: boolean, panelRef: React.RefObject<HTMLDivEl
  * Variants:
  * - modal: centered, max-w-lg
  * - drawer-right: full-height right panel
- * - sheet-bottom: full-screen mobile, centered modal sm+ (per existing NewJobModal pattern)
+ * - sheet-bottom: bottom-aligned on phones, centered modal sm+
  */
 export default function Dialog({
   isOpen,
@@ -205,9 +223,9 @@ export default function Dialog({
   // When header or footer provided, inner content wrapper handles scroll —
   // panel itself must NOT scroll (else header+footer scroll away).
   const hasChrome = Boolean(header || footer);
-  const panelOverflow = hasChrome ? 'overflow-hidden' : 'overflow-y-auto';
+  const panelOverflow = hasChrome ? 'overflow-hidden' : 'overflow-y-auto dashboard:min-h-0 dashboard:overscroll-contain';
   const panelDefaultCls = cn(
-    'relative bg-surface-overlay shadow-2xl ring-1 ring-[var(--color-overlay-ring)] flex flex-col',
+    'kit-dialog relative bg-surface-overlay shadow-[var(--shadow-overlay)] ring-1 ring-[var(--color-overlay-ring)] flex flex-col',
     panelVariantClass(variant, size, panelOverflow),
   );
 
@@ -236,12 +254,14 @@ export default function Dialog({
           <DialogCloseContext value={requestClose}>
             {header && <DialogHeader header={header} onClose={requestClose} />}
             {hasChrome ? (
-              <div className="flex-1 overflow-y-auto">{children}</div>
+              <div className="contents dashboard:flex dashboard:min-h-0 dashboard:flex-1 dashboard:flex-col dashboard:p-1">
+                <DialogBody hasChrome>{children}</DialogBody>
+              </div>
             ) : (
               children
             )}
             {footer && (
-              <div className="shrink-0 border-t border-neutral-100 px-6 py-4">
+              <div className="shrink-0 border-t border-neutral-100 px-6 py-4 dashboard:[@media(max-height:24rem)]:py-1">
                 {footer}
               </div>
             )}

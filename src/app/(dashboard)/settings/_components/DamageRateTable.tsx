@@ -52,7 +52,7 @@ function DamageRateRow({ row, onSave, pending }: { row: RateRow; onSave: SaveRat
     <tr className={active ? 'hover:bg-neutral-50/50' : 'bg-neutral-50/60 text-neutral-500'}>
       <td className="px-4 py-2.5">
         <span className="font-medium text-ink">{row.label}</span>
-        <span className="block font-mono text-2xs text-neutral-400">{row.code}</span>
+        <span className="block font-mono text-2xs text-neutral-500">{row.code}</span>
       </td>
       <td className="px-4 py-2.5 text-neutral-700">{PRICE_TABLE_LABELS[row.priceTable]}</td>
       <td className="px-4 py-2.5 text-neutral-700">{UNIT_LABELS[row.unit]}</td>
@@ -82,7 +82,7 @@ function RateCell({ row, pending, onSave }: { row: RateRow; pending: boolean; on
 
   return (
     <form onSubmit={submit} className="flex items-center gap-2">
-      <span className="text-neutral-400" aria-hidden>$</span>
+      <span className="text-neutral-500" aria-hidden>SGD</span>
       <input
         type="text"
         inputMode="decimal"
@@ -91,7 +91,7 @@ function RateCell({ row, pending, onSave }: { row: RateRow; pending: boolean; on
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="—"
-        className="h-8 w-24 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 aria-[invalid=true]:border-[var(--status-danger-fg)]"
+        className="h-8 w-24 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[invalid=true]:border-[var(--status-danger-fg)]"
       />
       {row.rate === null && <StatusBadge tone="warning" size="sm">Price needed</StatusBadge>}
       <Button type="submit" variant="ghost" size="compact" disabled={!dirty || !parsed.ok || pending} aria-label={`Save rate for ${row.label}`}>
@@ -119,11 +119,13 @@ function ActiveSwitch({ label, active, disabled, onToggle }: { label: string; ac
       aria-label={`${label} active`}
       disabled={disabled}
       onClick={onToggle}
-      className={`interactive relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-        active ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
-      }`}
+      className="interactive dashboard-touch group/switch inline-flex w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed"
     >
-      <span aria-hidden className={`inline-block size-5 rounded-full bg-surface-raised shadow transition-transform ${active ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full border transition-colors group-disabled/switch:border-warm-border group-disabled/switch:bg-disabled-bg ${
+        active ? 'group-enabled/switch:border-[var(--color-primary-dark)] group-enabled/switch:bg-[var(--color-primary)]' : 'group-enabled/switch:border-[var(--color-warm-border)] group-enabled/switch:bg-neutral-200'
+      }`}>
+        <span aria-hidden className={`inline-block size-5 rounded-full ${disabled ? 'bg-disabled-fg shadow-none' : 'bg-surface-raised shadow'} transition-transform ${active ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      </span>
     </button>
   );
 }

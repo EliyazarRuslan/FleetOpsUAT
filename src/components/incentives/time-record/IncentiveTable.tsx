@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -175,7 +176,7 @@ export default function IncentiveTable({
 
 /** Number column, type column and the two amounts share one grid so every row lines up and fits the panel. */
 const ROW_GRID = 'grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2';
-const INPUT = 'h-9 w-full min-w-0 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm tabular-nums placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
+const INPUT = 'h-9 w-full min-w-0 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm tabular-nums placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 
 function DraftRowFields({
   row,
@@ -208,7 +209,7 @@ function DraftRowFields({
         value={row.amountCcr}
         onChange={(e) => onCell('amountCcr', e.target.value)}
         placeholder={autoGross(row.incentiveType, amounts)?.toFixed(2) ?? '0.00'}
-        aria-label={`Amount $ (CCR), row ${index + 1}`}
+        aria-label={`CCR amount (SGD), row ${index + 1}`}
         className={INPUT}
       />
       <input
@@ -216,14 +217,14 @@ function DraftRowFields({
         value={row.amountAdmin}
         onChange={(e) => onCell('amountAdmin', e.target.value)}
         placeholder="0.00"
-        aria-label={`Amount $ (Admin), row ${index + 1}`}
+        aria-label={`Admin amount (SGD), row ${index + 1}`}
         className={INPUT}
       />
       <button
         type="button"
         onClick={onRemove}
         aria-label={`Remove row ${index + 1}`}
-        className="interactive flex size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-ink"
+        className="interactive touch-hit flex size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-ink"
       >
         <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -261,7 +262,7 @@ function IncentiveDraftEditor({
   return (
     <div className="rounded-2xl border border-[var(--color-warm-border)] bg-surface-raised p-4">
       <div className={`${ROW_GRID} mb-1 text-xs font-medium text-neutral-500`} aria-hidden>
-        <span>#</span><span>Incentive type</span><span>Amount $ (CCR)</span><span>Amount $ (Admin)</span><span />
+        <span>#</span><span>Incentive type</span><span>CCR amount (SGD)</span><span>Admin amount (SGD)</span><span />
       </div>
       <div className="space-y-2">
         {draft.map((r, i) => (
@@ -287,7 +288,7 @@ function IncentiveDraftEditor({
           onClick={addRow}
           disabled={!canAdd}
           title={canAdd ? undefined : 'Every incentive type already has a row'}
-          className="interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+          className={`interactive touch-hit rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink ${DISABLED_CONTROL}`}
         >
           + Add incentive
         </button>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import Button from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { humanizeRole, type UserRow } from '../../../_lib/types';
 import { displayName, userRoles } from '../../../_components/userDisplay.helpers';
@@ -15,7 +15,7 @@ export default function UserDetailHeader({ target }: { target: UserRow }) {
         <UserAvatar name={displayName(target)} />
         <div>
           <p className="label-th">Administration</p>
-          <h1 className="text-xl font-bold text-ink">{displayName(target)}</h1>
+          <h1 className="page-title">{displayName(target)}</h1>
           <p className="mt-0.5 text-sm text-neutral-500">
             {target.email}
             {roles.length > 0 && ` · ${roles.map(humanizeRole).join(', ')}`}
@@ -27,8 +27,14 @@ export default function UserDetailHeader({ target }: { target: UserRow }) {
         <StatusBadge tone={target.status === 'active' ? 'success' : 'neutral'} className="capitalize">
           {target.status}
         </StatusBadge>
-        <Link href="/settings?section=users">
-          <Button variant="command" size="sm">← Back to Users</Button>
+        <Link
+          href="/settings?section=users"
+          data-pill
+          data-variant="command"
+          data-size="sm"
+          className={buttonClasses('command', 'sm', 'hidden sm:inline-flex')}
+        >
+          ← Back to users
         </Link>
       </div>
     </div>

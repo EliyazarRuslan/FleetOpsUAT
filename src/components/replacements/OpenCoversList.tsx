@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import Select from '@/components/ui/Select';
 import { statusDisplay } from '@/components/vehicle-availability/statusVocabulary';
@@ -27,7 +28,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
   return (
     <div className="mt-3 border-t border-[var(--color-warm-border)] pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="label-section text-neutral-400">Currently covering</span>
+        <span className="label-section text-neutral-500">Currently covering</span>
         <span className="flex items-center gap-1.5 text-xs text-neutral-600">
           <span aria-hidden>{isLast ? `Releasing frees ${load.coveringVehicle} — goes to` : 'On last release, goes to'}</span>
           <span className="w-36">
@@ -53,7 +54,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
               disabled={!canRelease || releasing != null}
               onClick={() => onRelease(r.rootVehicle, status)}
               // flat-allow: button — release action
-              className="interactive rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
+              className={`interactive dashboard-touch rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${DISABLED_CONTROL}`}
             >
               {releasing === r.rootVehicle ? 'Releasing…' : 'Release'}
             </button>

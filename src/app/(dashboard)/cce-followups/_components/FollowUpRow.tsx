@@ -94,7 +94,7 @@ export function FollowUpCard({ followUp, busy, onEdit, onDone, onCancel }: RowPr
           <DueBadge iso={followUp.due_at} overdue={overdue} />
           <p className="mt-2 text-xs font-medium text-neutral-600">
             {followUp.customer_code || 'No customer'}
-            {linked && <span className="ml-2 tabular-nums text-neutral-400">{linked}</span>}
+            {linked && <span className="ml-2 tabular-nums text-neutral-500">{linked}</span>}
           </p>
         </div>
         <StatusBadge status={followUp.reason} size="sm" />

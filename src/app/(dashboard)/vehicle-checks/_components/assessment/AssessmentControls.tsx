@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useState } from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -19,7 +20,7 @@ interface ControlsProps {
 }
 
 // flat-allow: option chips keep their frame
-const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:text-disabled-fg';
 const TABLES: readonly { id: PriceTable; label: string }[] = [{ id: 'ASIAN', label: 'Asian' }, { id: 'CONTINENTAL', label: 'Continental' }];
 
 function PriceTableSwitch({ view, draft, dispatch, readOnly }: ControlsProps) {
@@ -36,8 +37,8 @@ function PriceTableSwitch({ view, draft, dispatch, readOnly }: ControlsProps) {
               aria-pressed={active}
               disabled={readOnly || (forced && t.id === 'CONTINENTAL')}
               onClick={() => dispatch({ type: 'priceTable', value: t.id })}
-              className={cn(CHIP, active
-                ? 'border-inverse bg-inverse text-on-inverse'
+              className={cn('dashboard-touch', CHIP, active
+                ? 'border-inverse bg-inverse text-on-inverse disabled:bg-disabled-bg disabled:inset-ring disabled:inset-ring-disabled-fg'
                 : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]')}
             >
               {t.label}
@@ -62,7 +63,7 @@ function AllowanceInput({ view, draft, dispatch, readOnly }: ControlsProps) {
       value={text}
       readOnly={readOnly}
       placeholder="No allowance"
-      hint={driven === null ? 'Distance driven unknown' : `Driven ${driven.toLocaleString('en-SG')} km — leave empty for no mileage charge`}
+      hint={driven === null ? 'Distance driven unknown' : `Driven ${fmtNumber(driven)} km — leave empty for no mileage charge`}
       error={parsed === undefined ? 'Whole kilometres, up to 1,000,000' : undefined}
       onChange={(e) => {
         setText(e.target.value);
@@ -119,14 +120,18 @@ function PanelBeating({ view, draft, dispatch, readOnly }: ControlsProps) {
       </p>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {panels.map((p) => (
-          <label key={p.panelId} className="interactive inline-flex cursor-pointer items-center gap-2 text-sm text-ink">
+          <label key={p.panelId} className="interactive inline-flex cursor-pointer items-center gap-2 text-sm text-ink has-disabled:cursor-not-allowed">
             <input
               type="checkbox"
               role="switch"
               checked={on.has(p.panelId)}
               disabled={readOnly}
               onChange={(e) => dispatch({ type: 'panelBeating', panelId: p.panelId, on: e.target.checked })}
-              className="size-4 accent-[var(--color-charcoal)]"
+              className={cn(
+                // flat-allow: disabled panel-beating checkbox needs its own outline
+                'size-4 enabled:accent-[var(--color-charcoal)] disabled:cursor-not-allowed disabled:appearance-none disabled:rounded-sm disabled:border disabled:border-warm-border disabled:bg-disabled-bg',
+                readOnly && 'grid place-items-center checked:after:h-2.5 checked:after:w-1.5 checked:after:-translate-y-px checked:after:rotate-45 checked:after:border-r-2 checked:after:border-b-2 checked:after:border-disabled-fg',
+              )}
             />
             {p.label}
           </label>

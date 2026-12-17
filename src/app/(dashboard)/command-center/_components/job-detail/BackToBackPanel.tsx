@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useState } from 'react';
 import { toast } from '@/components/ui/Toast';
 import Button from '@/components/ui/Button';
@@ -10,7 +11,6 @@ import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { backToBackReasonLine } from '@/lib/backToBack/reasons';
 import { B_JOB_CLOSED_FLAG, BACK_TO_BACK_STATUS_LABELS, type BackToBackOfficeRow } from '@/lib/backToBack/office';
-import { fmtSgDateTime } from '@/lib/sgTime';
 import { useBackToBackAction, useJobBackToBack, type BackToBackAction } from '../../_lib/useBackToBack';
 
 const STATUS_TONE: Record<BackToBackOfficeRow['status'], StatusTone> = { OPEN: 'warning', CLOSED: 'success', UNDONE: 'muted' };
@@ -86,10 +86,10 @@ function RowFields({ row }: { row: BackToBackOfficeRow }) {
       <RecordField label="Company" value={row.company} />
       <RecordField label="Reason" value={backToBackReasonLine(row.reason, row.reasonText)} />
       <RecordField label="Days pending" value={daysLabel(row.daysPending)} />
-      <RecordField label="By" value={`${row.createdByName} · ${fmtSgDateTime(row.createdAt)}`} />
+      <RecordField label="By" value={`${row.createdByName} · ${fmtDateTime(row.createdAt)}`} />
       <RecordField label="Photo">
         {photo
-          ? <a href={photo} target="_blank" rel="noopener noreferrer" className="interactive text-sm font-medium text-ink underline underline-offset-2">View photo</a>
+          ? <a href={photo} target="_blank" rel="noopener noreferrer" className="touch-hit interactive text-sm font-medium text-ink underline underline-offset-2">View photo</a>
           : <span className="text-sm text-neutral-500">No photo</span>}
       </RecordField>
       <RecordField label="Remark" value={row.remark} kind="multiline" span="full" hideWhenMissing />
@@ -102,8 +102,8 @@ const OUTCOME_LABEL: Record<BackToBackOfficeRow['status'], string> = { OPEN: 'Ou
 
 /** "Name · time" (· reason for an undo); null while OPEN. */
 function outcomeLine(row: BackToBackOfficeRow): string | null {
-  if (row.status === 'CLOSED') return `${row.closedBy ?? '—'} · ${fmtSgDateTime(row.closedAt)}`;
-  if (row.status === 'UNDONE') return [row.undoneBy ?? '—', fmtSgDateTime(row.undoneAt), row.undoReason ?? ''].filter(Boolean).join(' · ');
+  if (row.status === 'CLOSED') return `${row.closedBy ?? '—'} · ${fmtDateTime(row.closedAt)}`;
+  if (row.status === 'UNDONE') return [row.undoneBy ?? '—', fmtDateTime(row.undoneAt), row.undoReason ?? ''].filter(Boolean).join(' · ');
   return null;
 }
 

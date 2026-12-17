@@ -1,8 +1,9 @@
 /** Limousine / Chauffeur job → Maximo invoice, as the screens read it. */
+import { fmtDateTime } from '@/lib/format/date';
 import type { DraftBlocker } from '@/lib/limoInvoice/draft';
 import type { InvoiceStage } from './jobList';
 import type { InvoiceJobKind, InvoiceSummary } from '@/lib/limoInvoice/types';
-import { formatSgd } from '@/lib/limousineCharges';
+import { fmtMoney } from '@/lib/format/number';
 import { fetchEnvelope, jsonInit } from './limoFetch';
 
 export const MX_INVOICES_QUERY_KEY = ['limousine-mx-invoices'] as const;
@@ -103,18 +104,15 @@ export function retryWaitOf(preview: InvoicePreviewData, invoice: InvoiceSummary
   };
 }
 
-/** "487.50" → "S$487.50"; "-50.00" → "-S$50.00"; null → "—". */
+/** "487.50" → "SGD 487.50"; "-50.00" → "-SGD 50.00"; null → "—". */
 export function formatMoney(amount: string | null): string {
-  const cents = amount === null ? Number.NaN : Math.round(Number(amount) * 100);
-  return Number.isFinite(cents) ? formatSgd(cents) : '—';
+  return fmtMoney(amount);
 }
 
-const SG_DATE_TIME = new Intl.DateTimeFormat('en-SG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Singapore' });
-
-/** An ISO time on the Singapore clock — "14 Dec 2026, 11:01 am". */
+/** Invoice queue timestamps use the Singapore clock. */
 export function formatSentAt(iso: string | null): string {
-  const at = iso ? new Date(iso) : null;
-  return at && !Number.isNaN(at.getTime()) ? SG_DATE_TIME.format(at) : '—';
+  if (!iso || Number.isNaN(Date.parse(iso))) return '—';
+  return fmtDateTime(iso);
 }
 
 export async function fetchMxInvoices(): Promise<InvoiceListResponse> {

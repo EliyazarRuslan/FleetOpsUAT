@@ -1,5 +1,8 @@
 'use client';
 
+import { cn } from '@/lib/utils';
+import { FieldShell } from './form/LockedAdornment';
+import { NATIVE_FIELD_CLS } from './form/controlStyles';
 import Input from '@/components/ui/Input';
 import { joinContacts, MAX_CONTACTS, splitContacts } from '@/lib/contacts';
 
@@ -75,7 +78,7 @@ export default function ContactListInput({
         <button
           type="button"
           onClick={add}
-          className="interactive mt-1.5 text-xs font-semibold text-[var(--color-primary-dark,#b47500)] hover:underline"
+          className="interactive touch-hit mt-1.5 text-xs font-semibold contact-add text-primary-accessible hover:underline"
         >
           + Add another number
         </button>
@@ -114,17 +117,30 @@ function ContactRow({
     variant === 'mobile' ? (
       <Input id={id} inputSize="lg" type="tel" inputMode="tel" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Contact number" disabled={disabled} aria-label="Contact number" />
     ) : (
-      <input id={id} type="tel" inputMode="tel" value={value} onChange={(e) => onChange(e.target.value)} className={inputClassName} disabled={disabled} aria-label="Contact number" />
+      <FieldShell locked={disabled}>
+        <input
+          id={id}
+          type="tel"
+          inputMode="tel"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(inputClassName, NATIVE_FIELD_CLS, !inputClassName && '[--field-padding:0px]')}
+          disabled={disabled}
+          aria-label="Contact number"
+        />
+      </FieldShell>
     );
   return (
     <div className="flex items-center gap-2">
-      <div className="min-w-0 flex-1">{input}</div>
+      <div className={cn('min-w-0 flex-1', variant === 'web' && !inputClassName && '[&>[data-locked]]:w-max')}>
+        {input}
+      </div>
       {removable && !disabled && (
         <button
           type="button"
           onClick={onRemove}
           aria-label="Remove this number"
-          className="interactive flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+          className="interactive touch-hit flex size-9 shrink-0 items-center justify-center rounded-full text-decor dashboard:text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] dashboard:hover:text-[var(--status-danger-fg)]"
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

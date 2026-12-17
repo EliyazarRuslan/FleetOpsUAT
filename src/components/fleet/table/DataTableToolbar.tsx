@@ -50,7 +50,7 @@ export default function DataTableToolbar({ search, filters, count, saving, expor
   return (
     <>
       <div className="flat-toolbar">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div data-toolbar className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput
             aria-label={search.label}
             placeholder={search.placeholder}

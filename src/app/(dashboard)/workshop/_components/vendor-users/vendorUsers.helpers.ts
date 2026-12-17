@@ -1,5 +1,5 @@
 // Pure helpers for the vendor portal users panel (Workshop → Vendors).
-import { fmtSgTime } from '@/lib/sgTime';
+import { fmtTime } from '@/lib/format/date';
 import type { SemanticTone } from '@/components/ui/StatusBadge';
 
 export interface VendorUser {
@@ -38,7 +38,7 @@ export function newUserErrors(v: NewVendorUser): Partial<Record<keyof NewVendorU
 export function vendorUserStatus(u: VendorUser, now: Date = new Date()): { label: string; tone: SemanticTone } {
   if (!u.active) return { label: 'Inactive', tone: 'neutral' };
   if (u.lockedUntil && new Date(u.lockedUntil).getTime() > now.getTime()) {
-    return { label: `Locked until ${fmtSgTime(u.lockedUntil)}`, tone: 'danger' };
+    return { label: `Locked until ${fmtTime(u.lockedUntil)}`, tone: 'danger' };
   }
   if (u.mustChangePassword) return { label: 'Must change password', tone: 'warning' };
   return { label: 'Active', tone: 'success' };

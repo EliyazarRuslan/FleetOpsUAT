@@ -6,7 +6,7 @@
   padding: 24px;
   display: grid;
   place-items: center;
-  background: var(--color-surface, rgb(245 240 235));
+  background: var(--color-surface, rgb(245 240 235)); /* polish-allow:colour-literal Standalone failure document needs paper and ink without globals */
   color: var(--color-charcoal, rgb(28 28 30));
   font-family: var(--font-sans, system-ui, sans-serif);
   line-height: 1.5;
@@ -17,17 +17,19 @@
   width: 100%;
   max-width: 448px;
   padding: 32px;
-  border: 1px solid var(--color-warm-border, rgb(232 224 216));
+  border: 1px solid var(--color-warm-border, rgb(232 224 216)); /* polish-allow:colour-literal Standalone error card needs a border without globals */
   border-radius: var(--radius-lg, 16px);
   background: var(--color-surface-raised, white);
   text-align: center;
 }
 
 .global-error-eyebrow {
-  color: var(--color-neutral-500, rgb(64 78 99));
+  color: var(--color-neutral-500, rgb(64 78 99)); /* polish-allow:colour-literal Standalone error caption needs ink without globals */
   font-size: 12px;
   font-weight: 600;
+  /* polish-allow:uppercase Standalone root failure document shared by all routes. */
   letter-spacing: var(--tracking-eyebrow, 0.25em);
+  /* polish-allow:uppercase Keep the standalone failure wordmark outside the dashboard. */
   text-transform: uppercase;
 }
 
@@ -44,7 +46,7 @@
   align-items: center;
   justify-content: center;
   padding: 10px 16px;
-  border: 1px solid var(--color-warm-border, rgb(232 224 216));
+  border: 1px solid var(--color-warm-border, rgb(232 224 216)); /* polish-allow:colour-literal Standalone error actions need borders without globals */
   border-radius: var(--radius-md, 12px);
   font: inherit;
   font-size: 14px;
@@ -52,8 +54,8 @@
   cursor: pointer;
 }
 
-.global-error-actions button { background: var(--color-charcoal, rgb(28 28 30)); color: var(--color-surface-raised, white); }
+.global-error-actions button { background: var(--color-charcoal, rgb(28 28 30)); color: var(--color-surface-raised, white); } /* polish-allow:colour-literal Standalone error actions need contrast without globals */
 .global-error-actions a { background: var(--color-surface-raised, white); color: var(--color-charcoal, rgb(28 28 30)); }
-.global-error-actions button:hover { background: var(--color-charcoal-light, rgb(42 42 44)); }
+.global-error-actions button:hover { background: var(--color-charcoal-light, rgb(42 42 44)); } /* polish-allow:colour-literal Standalone error hover states work without globals */
 .global-error-actions a:hover { background: var(--color-surface, rgb(245 240 235)); }
-.global-error-actions :focus-visible { outline: 2px solid var(--color-primary, rgb(245 166 35)); outline-offset: 3px; }
+.global-error-actions :focus-visible { outline: 2px solid var(--color-primary, rgb(245 166 35)); outline-offset: 3px; } /* polish-allow:colour-literal Standalone error focus stays visible without globals */

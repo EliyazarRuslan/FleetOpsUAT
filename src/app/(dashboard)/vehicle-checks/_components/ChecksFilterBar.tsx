@@ -51,6 +51,7 @@ function FilterForm({ value, onChange }: ChecksFilterBarProps) {
           defaultValue={value.plate}
           placeholder="e.g. SNB4821K"
           autoComplete="off"
+          // polish-allow:uppercase Plate filter input.
           className="font-medium uppercase tabular-nums"
         />
         <Input
@@ -88,7 +89,7 @@ function FilterForm({ value, onChange }: ChecksFilterBarProps) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange({ ...value, role: chip.key })}
-                className={cn(
+                className={cn('dashboard-touch',
                   CHIP,
                   active
                     ? 'border-[var(--color-charcoal)] bg-inverse text-on-inverse'

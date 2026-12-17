@@ -1,7 +1,7 @@
 'use client';
 
+import { fmtTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
-import { fmtSgTime } from '@/lib/sgTime';
 import { earlyJobPays } from '@/lib/claims/earlyStart';
 import type { EarlyJobItem } from '../../_lib/earlyJobs';
 import { fmtSgd } from '../../_lib/plannerDisplay';
@@ -16,12 +16,12 @@ function DepartCell({ item }: { item: EarlyJobItem }) {
   return (
     <>
       <span className="block whitespace-nowrap text-neutral-700">
-        {item.departedAt ? `${fmtSgTime(item.departedAt)}${item.departLabel ? ` · ${item.departLabel}` : ''}` : 'Not departed yet'}
+        {item.departedAt ? `${fmtTime(item.departedAt)}${item.departLabel ? ` · ${item.departLabel}` : ''}` : 'Not departed yet'}
       </span>
       {item.departReportedAt && (
-        <span className="block font-medium text-[var(--status-warning-fg)]">phone says {fmtSgTime(item.departReportedAt)}</span>
+        <span className="block font-medium text-[var(--status-warning-fg)]">phone says {fmtTime(item.departReportedAt)}</span>
       )}
-      {item.startedAt && <span className="block text-neutral-500">Start {fmtSgTime(item.startedAt)}</span>}
+      {item.startedAt && <span className="block text-neutral-500">Start {fmtTime(item.startedAt)}</span>}
     </>
   );
 }
@@ -48,7 +48,7 @@ function EarlyJobTableRow({ item, amount, rows }: { item: EarlyJobItem; amount: 
           </div>
         </div>
       </td>
-      <td className={cn(TD, 'whitespace-nowrap pr-4 text-right tabular-nums', pays ? 'font-semibold text-ink' : 'text-neutral-400')}>
+      <td className={cn(TD, 'whitespace-nowrap pr-4 text-right tabular-nums', pays ? 'font-semibold text-ink' : 'text-decor')}>
         {pays ? fmtSgd(amount) : '—'}
       </td>
     </tr>

@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatJobDateOfInstant, formatJobDateTimeOfInstant,
   composeBookingNotes, formatAirportDetail, formatGuestLines, formatJobTypeLines, isAirportDetailReady, formatPickupTimeLine, formatStopLines, formatTripLine,
   formatServiceTypeLine, guestOf, jobTypeSummaryOf, pickupTimeOf, sameOptionName, serviceTypeOf, tripLinesOf,
   formatHrs, formatJobCard, formatJobCodeLine, hhmmToTime, jobCodeOf, limousineJobIdDatePrefix, nextLimousineJobId, parseLimousineNotes, limousineJobStatus, pickupInstant, isAutoCompleteDue,
   dropoffTimeOf, formatDropoffTimeLine, formatTimeRange, formatChauffeurOnlyLine, minutesBetween, formatMalaysiaLine, isMalaysiaVehicleType, formatAdditionalItemLines, isLargeCoach, PEAK_EVENT_LINE, LIMOUSINE_CODE_PREFIX, JOB_CODE_RE, transferDropoffDate, effectiveDropoffTime,
 } from './limousineTrip';
+
+it('renders parsed instants across Singapore midnight and rejects invalid input', () => {
+  const instant = 'Thu, 08 Oct 2026 16:05:00 GMT';
+  expect(formatJobDateOfInstant(instant)).toBe('9 Oct 2026');
+  expect(formatJobDateTimeOfInstant(instant)).toBe('9 Oct 2026, 00:05');
+  expect(formatJobDateOfInstant('invalid')).toBe('');
+  expect(formatJobDateTimeOfInstant('invalid')).toBe('');
+});
 
 describe('dropoff time (Disposal)', () => {
   it('reads back from the header and formats as a range, flagging next-day dropoffs', () => {

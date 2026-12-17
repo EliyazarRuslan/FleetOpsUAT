@@ -1,11 +1,13 @@
 'use client';
 
+import { fmtMoney } from '@/lib/format/number';
 import { useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import MonthPicker from '@/components/ui/MonthPicker';
 import Combobox from '@/components/ui/form/Combobox';
 import Spinner from '@/components/ui/spinner';
+import { preferredScrollBehavior } from '@/lib/a11y';
 import { fmtDate, fmtMonth } from '@/lib/format/date';
 import { employeeOptions } from './employeeOptions';
 import IncentiveTable from './time-record/IncentiveTable';
@@ -120,7 +122,7 @@ export default function TimesheetTab({
   const openDay = (date: string) => {
     setEditingDate(date);
     requestAnimationFrame(() => {
-      document.getElementById(dayRowId(date))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      document.getElementById(dayRowId(date))?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
     });
   };
 
@@ -169,7 +171,7 @@ export default function TimesheetTab({
       <p className="text-xs text-neutral-500">
         Time in/out, OT window, OT reason, job numbers, No. of detailing and No. of recovery flow
         from the mobile detailing + recovery reports. Click a day for its receipt — every job
-        report, the $10 Daily WD / $20 Saturday line (earned when the CCE assigned a job that day)
+        report, the {fmtMoney(10)} Daily WD / {fmtMoney(20)} Saturday line (earned when the CCE assigned a job that day)
         and the Breakdown Roster duty line — and deduct from a specific line with a reason. The
         crown chip marks roster duty; Auto amounts in the tables are net of deductions and explain
         themselves on click.

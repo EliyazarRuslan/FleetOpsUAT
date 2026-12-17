@@ -93,7 +93,7 @@ function CriticalGroup({ jobs, ...handlers }: RowHandlers & { jobs: WaitJob[] })
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="interactive flex w-full items-center justify-between gap-2 bg-[var(--color-muted-bg)] px-4 py-1.5 text-left"
+        className="interactive dashboard-touch flex w-full items-center justify-between gap-2 bg-[var(--color-muted-bg)] px-4 py-1.5 text-left"
       >
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--status-danger-fg)]">
           <svg className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -121,7 +121,7 @@ function AgeChips({ counts, value, onChange }: { counts: Record<AgeFilter, numbe
         const tone = active ? 'border-inverse bg-inverse text-on-inverse' : urgent ? 'border-[var(--status-danger-fg)]/30 text-[var(--status-danger-fg)] bg-surface-raised' : 'border-neutral-200 text-neutral-600 bg-surface-raised hover:border-neutral-300';
         return (
           // flat-allow: filter chip buttons
-          <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={active} className={`interactive inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${tone}`}>
+          <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={active} className={`interactive touch-hit inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${tone}`}>
             {key === 'all' ? 'All' : AGE_BUCKET_META[key].label}
             <span className="tabular-nums opacity-70">{counts[key]}</span>
           </button>

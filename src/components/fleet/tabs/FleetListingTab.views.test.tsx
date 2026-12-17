@@ -46,14 +46,14 @@ let fleetUrls: string[] = [];
 let prefCalls: Array<{ method: string; url: string }> = [];
 let storedViews: unknown = null;
 
-function stubFetch() {
+function stubFetch(total = VEHICLES.length) {
   fleetUrls = [];
   prefCalls = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith('/api/fleet?')) {
       fleetUrls.push(url);
-      return new Response(JSON.stringify({ success: true, data: VEHICLES, meta: { total: 2, page: 1, limit: 50, totalPages: 1 } }));
+      return new Response(JSON.stringify({ success: true, data: VEHICLES, meta: { total, page: 1, limit: 50, totalPages: Math.ceil(total / 50) } }));
     }
     if (url.startsWith('/api/me/permissions')) {
       return new Response(JSON.stringify({ success: true, data: { mode: 'v2', editableFields: { 'fleet-listing': [] }, modules: { 'fleet-listing': { canView: true, canCreate: true, actions: null } } } }));
@@ -82,6 +82,15 @@ beforeEach(() => { storedViews = null; nav.set(''); nav.replace.mockClear(); stu
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('FleetListingTab saved views (CCE listing)', () => {
+  it('keeps the filtered fleet export independent of the loaded page', async () => {
+    nav.set('type=PV');
+    stubFetch(4210);
+    renderTab();
+    await screen.findAllByText('SBA1234A');
+    const link = screen.getByRole('link', { name: /Export \(\.xlsx\).*Current filters/ });
+    expect(link.getAttribute('href')).toMatch(/^\/api\/fleet\/export\/cce-fleet-listing/);
+  });
+
   it('only offers sorting on keys the API whitelists, under the URL sort keys', () => {
     const sortable = fleetListingViewsConfig.columns.filter((c) => c.sortable).map((c) => c.key);
     expect(sortable.length).toBeGreaterThan(0);
@@ -91,6 +100,10 @@ describe('FleetListingTab saved views (CCE listing)', () => {
   it('Standard keeps the adaptive DataTable with resize handles and no style attributes', async () => {
     const { container } = renderTab();
     await screen.findAllByText('SBA1234A');
+    const toolbar = container.querySelector('[data-toolbar]');
+    expect(toolbar?.querySelector(':scope > [data-toolbar-search] input')).toBeTruthy();
+    expect(toolbar?.classList).toContain('items-stretch');
+    expect(toolbar?.classList).toContain('sm:items-center');
     await waitFor(() => expect(prefCalls).toHaveLength(1));
     expect(prefCalls[0].url).toBe('/api/user-preferences?key=table-views%3Afleet-cce-listing');
     expect(await screen.findByRole('button', { name: 'Views: Standard' })).toBeTruthy();

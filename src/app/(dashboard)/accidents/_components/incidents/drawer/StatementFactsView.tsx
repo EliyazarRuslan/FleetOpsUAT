@@ -1,6 +1,6 @@
 'use client';
 
-import { fmtSgDateTime } from '@/lib/sgTime';
+import { fmtDateTime } from '@/lib/format/date';
 import { groupName, type StatementFacts, type StatementPerson } from './statementModel';
 
 interface StatementFactsViewProps {
@@ -8,8 +8,6 @@ interface StatementFactsViewProps {
   /** Present when the user may reveal NRICs. */
   onReveal?: (person: StatementPerson) => void;
 }
-
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -28,7 +26,7 @@ function PersonRow({ person, onReveal }: { person: StatementPerson; onReveal?: (
       {person.detail && <span className="text-neutral-600">{person.detail}</span>}
       {person.nricMasked && <span className="font-mono text-xs text-neutral-600">{person.nricMasked}</span>}
       {onReveal && person.target && (
-        <button type="button" onClick={() => onReveal(person)} className={`interactive rounded text-xs font-medium text-ink underline underline-offset-2 ${FOCUS}`} aria-label={`Reveal NRIC of ${groupName(person.group).toLowerCase()} ${person.name}`}>
+        <button type="button" onClick={() => onReveal(person)} className="interactive touch-hit rounded text-xs font-medium text-ink underline underline-offset-2" aria-label={`Reveal NRIC of ${groupName(person.group).toLowerCase()} ${person.name}`}>
           Reveal NRIC
         </button>
       )}
@@ -43,7 +41,7 @@ export default function StatementFactsView({ facts, onReveal }: StatementFactsVi
   return (
     <div className="space-y-3">
       <dl className="grid gap-3 sm:grid-cols-2">
-        <Fact label="Accident date">{facts.occurredAt ? fmtSgDateTime(facts.occurredAt) : '—'}</Fact>
+        <Fact label="Accident date">{facts.occurredAt ? fmtDateTime(facts.occurredAt) : '—'}</Fact>
         <Fact label="Location">{facts.location ?? '—'}</Fact>
         <Fact label="Passengers">{facts.passengers.length}</Fact>
         <Fact label="Injured persons">{facts.injured.length}</Fact>

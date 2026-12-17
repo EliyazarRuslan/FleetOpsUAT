@@ -8,7 +8,7 @@ import Pagination from '@/components/ui/Pagination';
 import QueryState from '@/components/ui/QueryState';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { INCIDENTS_BASE, incidentKeys } from '../../_lib/incidentApi';
-import { hasIncidentFilters, incidentExportParams } from '../../_lib/incidentFilters';
+import { hasIncidentFilters, incidentExportParams, incidentSearchParams } from '../../_lib/incidentFilters';
 import { useIncidentList } from '../../_lib/useIncidentList';
 import IncidentDrawer from './drawer/IncidentDrawer';
 import IncidentFilters from './IncidentFilters';
@@ -66,7 +66,11 @@ export default function IncidentsView() {
           ? { title: 'No incidents match your filters', action: <Button variant="secondary" onClick={list.clear}>Clear filters</Button> }
           : { title: 'No incidents yet', description: 'Cases reported on the phone or opened here appear in this list.' }}
       >
-        <IncidentsTable rows={data?.rows ?? []} onOpen={list.setOpenCase} />
+        <IncidentsTable
+          rows={data?.rows ?? []}
+          resetKey={incidentSearchParams(list.filters, list.page).toString()}
+          onOpen={list.setOpenCase}
+        />
       </QueryState>
       {data && (
         <Pagination page={data.page} pageCount={Math.ceil(data.total / data.pageSize)} onPage={list.setPage} total={data.total} pageSize={data.pageSize} noun="incidents" />

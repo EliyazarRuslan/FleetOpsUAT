@@ -41,7 +41,7 @@ export default function ReportRow({ report, downloading, disabled, disabledReaso
       {dashboardHref ? (
         <Link
           href={dashboardHref}
-          className="min-w-0 flex-1 outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[var(--color-primary)]"
+          className="min-w-0 flex-1 outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
         >
           <ReportText report={report} />
         </Link>
@@ -61,7 +61,7 @@ export default function ReportRow({ report, downloading, disabled, disabledReaso
       />
 
       {dashboardHref && (
-        <svg className="size-4 shrink-0 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+        <svg className="size-4 shrink-0 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
         </svg>
       )}

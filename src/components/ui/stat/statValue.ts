@@ -1,3 +1,4 @@
+import { fmtNumber } from '@/lib/format/number';
 export type StatTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 /** Legacy tone names accepted from older callers. */
@@ -32,5 +33,5 @@ export function isZeroValue(value: string | number): boolean {
 }
 
 export function formatStatValue(value: string | number): string {
-  return typeof value === 'number' ? value.toLocaleString('en-SG') : value;
+  return typeof value === 'number' ? fmtNumber(value) : value;
 }

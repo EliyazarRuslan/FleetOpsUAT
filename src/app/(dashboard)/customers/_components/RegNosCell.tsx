@@ -6,7 +6,7 @@ import { regNoListLabel, splitRegNos } from './regNos';
  */
 export default function RegNosCell({ raw }: { raw: string | null }) {
   const summary = splitRegNos(raw);
-  if (!summary.first) return <span className="text-neutral-400">—</span>;
+  if (!summary.first) return <span className="text-decor">—</span>;
   const label = regNoListLabel(summary);
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums" title={summary.all.join(', ')}>

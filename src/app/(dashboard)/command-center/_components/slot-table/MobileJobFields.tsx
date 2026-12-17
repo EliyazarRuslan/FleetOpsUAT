@@ -42,7 +42,7 @@ const CONTACT_FIELDS: { key: keyof DetailingJob & string; label: string }[] = [
 ];
 
 function ReadOnly({ value }: { value: string }) {
-  return <span className="text-sm text-neutral-700">{value || <span className="text-neutral-300">—</span>}</span>;
+  return <span className="text-sm text-neutral-700">{value || <span className="text-neutral-500">—</span>}</span>;
 }
 
 function EditFields({ job, fields, canEdit, onSave }: { job: DetailingJob; fields: typeof TEXT_FIELDS; canEdit: (f: string) => boolean; onSave: Save }) {

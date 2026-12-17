@@ -105,7 +105,7 @@ export default function AddressFields({ idPrefix, address, onAddressChange, inpu
           aria-controls={`${idPrefix}-address-suggestions`}
           className={inputCls}
         />
-        {searching && <p className="mt-1 text-xs text-neutral-400">Searching addresses…</p>}
+        {searching && <p className="mt-1 text-xs text-neutral-500">Searching addresses…</p>}
         {open && suggestions.length > 0 && (
           <ul
             id={`${idPrefix}-address-suggestions`}
@@ -131,7 +131,7 @@ export default function AddressFields({ idPrefix, address, onAddressChange, inpu
           </ul>
         )}
         {open && !searching && suggestions.length === 0 && (
-          <p className="mt-1 text-xs text-neutral-400">No Singapore address found.</p>
+          <p className="mt-1 text-xs text-neutral-500">No Singapore address found.</p>
         )}
       </div>
     </>

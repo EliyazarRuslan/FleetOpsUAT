@@ -274,7 +274,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
           type="button"
           onClick={() => toggleCategory(name)}
           aria-expanded={open}
-          className="interactive flex flex-1 items-center gap-3 text-left"
+          className="interactive dashboard-touch flex flex-1 items-center gap-3 text-left"
         >
           <CategoryBandLabel name={name} count={count} />
           <svg
@@ -386,7 +386,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                               </span>
                             )}
                             {r.colour?.trim() && (
-                              <span className={`block truncate text-xs text-neutral-400 ${expandable ? 'pl-[18px]' : ''}`}>
+                              <span className={`block truncate text-xs text-neutral-500 ${expandable ? 'pl-[18px]' : ''}`}>
                                 {r.colour}
                               </span>
                             )}
@@ -436,7 +436,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                         type="button"
                         onClick={() => toggleRow(r.id)}
                         aria-expanded={isExpanded}
-                        className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-[var(--color-primary-50)]' : ''}`}
+                        className={`interactive dashboard-touch block w-full px-4 py-3 text-left ${isExpanded ? 'bg-[var(--color-primary-50)]' : ''}`}
                       >
                         <span className="flex items-center gap-2">
                           <PlateCell plate={r.vehicleNo} className="font-semibold" />

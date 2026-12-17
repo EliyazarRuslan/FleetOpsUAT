@@ -24,7 +24,7 @@ import ChoiceRadioGroup from './ChoiceRadioGroup';
 import { useChauffeurCosts } from './useChauffeurCosts';
 
 const YES_NO = [{ value: true, label: 'Yes' }, { value: false, label: 'No' }];
-const SEGMENTED = 'inline-flex h-10 w-fit overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-surface-raised';
+const SEGMENTED = 'inline-flex h-10 w-fit rounded-md [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md border border-[var(--color-warm-border)] bg-surface-raised';
 
 type Patch = (patch: Partial<ChauffeurFormState>) => void;
 

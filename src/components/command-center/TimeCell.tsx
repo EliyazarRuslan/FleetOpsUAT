@@ -62,8 +62,8 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         aria-label={editFieldLabel(field)}
         className={variant === 'box'
           // flat-allow: field control
-          ? 'interactive flex min-h-9 w-full cursor-pointer items-center rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-1.5 text-left text-sm tabular-nums hover:border-ink'
-          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
+          ? 'touch-hit interactive flex min-h-9 w-full cursor-pointer items-center rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 py-1.5 text-left text-sm tabular-nums hover:border-ink'
+          : 'touch-hit interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
         onClick={() => setEditing(true)}
         title="Click to pick a time"
       >
@@ -88,7 +88,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         if (e.key === 'Escape') setEditing(false);
       }}
       // flat-allow: input control
-      className="rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     />
   );
 }

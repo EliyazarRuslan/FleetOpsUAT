@@ -82,7 +82,7 @@ export default function TableViewManager({ views, label, compact = false, defaul
         ariaLabelledBy={headingId}
         header={(
           <div>
-            <p className="text-3xs font-bold uppercase tracking-eyebrow text-neutral-500">Table views</p>
+            <p className="text-3xs font-bold text-neutral-500">Table views</p>
             <h2 id={headingId} className="text-base font-semibold text-ink">{label}</h2>
           </div>
         )}
@@ -95,7 +95,7 @@ export default function TableViewManager({ views, label, compact = false, defaul
           {views.notices.length > 0 && (
             <div className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--status-warning-fg)]">
               <ul className="space-y-1">{views.notices.map((n) => <li key={n}>{n}</li>)}</ul>
-              <button type="button" onClick={views.dismissNotices} className="interactive mt-1 text-xs font-semibold underline underline-offset-2">Dismiss</button>
+              <button type="button" onClick={views.dismissNotices} className="interactive touch-hit mt-1 text-xs font-semibold underline underline-offset-2">Dismiss</button>
             </div>
           )}
 

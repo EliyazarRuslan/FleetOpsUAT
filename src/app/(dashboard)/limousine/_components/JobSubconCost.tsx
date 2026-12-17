@@ -1,8 +1,9 @@
 'use client';
 
+import { formatCharge } from '../_lib/formatCharge';
 import { useQuery } from '@tanstack/react-query';
 import JobChargesPanel, { type JobFareFacts } from './JobChargesPanel';
-import { CHARGE_TYPE_LABEL, formatSgd, totalCents, type ChargeLine } from '@/lib/limousineCharges';
+import { CHARGE_TYPE_LABEL, totalCents, type ChargeLine } from '@/lib/limousineCharges';
 import { compareCosts, type CostLine } from '@/lib/limousineCostComparison';
 import CostComparisonList from './CostComparisonList';
 import { SUBCON_COST_TEXT } from '../_lib/statusStyle';
@@ -43,7 +44,7 @@ export default function JobSubconCost({ jobId, liveLines = null }: { jobId: stri
   const chargeLines = liveLines ?? charges.data?.data.lines ?? [];
   return (
     <section aria-label="Subcon cost" className="mt-2 rounded-lg border border-[var(--color-warm-border)] p-3 text-sm">
-      <h3 className="mb-2 text-sm font-bold uppercase tracking-[var(--tracking-label)] text-ink">Charges vs subcon cost — {saved.subconName}</h3>
+      <h3 className="mb-2 text-sm font-bold text-ink">Charges vs subcon cost — {saved.subconName}</h3>
       {charges.isLoading && !liveLines ? <p className="text-xs text-neutral-500">Loading charges...</p>
         : chargeLines.length
           ? <CostComparisonList comparison={compareCosts(costLines(chargeLines), costLines(saved.lines))} subconName={saved.subconName} />
@@ -51,7 +52,7 @@ export default function JobSubconCost({ jobId, liveLines = null }: { jobId: stri
             <>
               <p className="text-xs text-neutral-500">No charges yet — add charges above to see the margin.</p>
               <p className={`mt-1 flex justify-between text-sm font-semibold ${SUBCON_COST_TEXT}`}>
-                <span>Subcon total</span><span className="tabular-nums">{formatSgd(totalCents(saved.lines))}</span>
+                <span>Subcon total</span><span className="tabular-nums">{formatCharge(totalCents(saved.lines))}</span>
               </p>
             </>
           )}

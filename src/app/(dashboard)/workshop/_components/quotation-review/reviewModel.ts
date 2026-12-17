@@ -2,13 +2,9 @@
 import { customerLine, customerTotals, marginOf, type MarkupFactor } from '@/lib/vendorPortal/markup';
 import type { StaffQuotationItemDto } from '@/lib/vendorPortal/staffDto';
 import type { ThresholdMeter, VendorStats90d } from './reviewTypes';
+import { fmtMoney as money, fmtMoneyShort as moneyShort } from '@/lib/format/number';
 
-const MONEY = new Intl.NumberFormat('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const WHOLE = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 0 });
-
-export const money = (n: number) => `$${MONEY.format(n)}`;
-/** "$1,240" — the meter reads in whole dollars unless cents matter. */
-export const moneyShort = (n: number) => (Number.isInteger(n) ? `$${WHOLE.format(n)}` : money(n));
+export { money, moneyShort };
 
 export interface MeterView {
   /** Fill width 0..100. */

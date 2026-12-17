@@ -109,7 +109,7 @@ interface SearchBox {
 
 function FilterBar({ filters, search, onChange }: { filters: Filters; search: SearchBox; onChange: (next: Filters) => void }) {
   return (
-    <div className="card flex flex-wrap items-end gap-3 p-3">
+    <div data-toolbar className="card flex flex-wrap items-end gap-3 p-3">
       <SearchInput
         inputSize="md"
         value={search.input}

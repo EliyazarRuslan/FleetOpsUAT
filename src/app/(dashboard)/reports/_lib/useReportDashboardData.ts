@@ -14,7 +14,7 @@ interface Params {
 
 /** Fetches one report's data for a range and derives the viz inputs the page renders. */
 export function useReportDashboardData({ reportKey, from, to, enabled }: Params) {
-  const { data, isLoading, isError, error } = useQuery<ReportDataResponse | ApiEnvelope<ReportDataPayload>>({
+  const { data, isLoading, isError, error, refetch } = useQuery<ReportDataResponse | ApiEnvelope<ReportDataPayload>>({
     queryKey: ['report-dashboard', reportKey, from, to],
     queryFn: async () => {
       const query = new URLSearchParams({ from, to });
@@ -61,5 +61,5 @@ export function useReportDashboardData({ reportKey, from, to, enabled }: Params)
     [payload],
   );
 
-  return { payload, viz, kpis, tableSheet, hasAnyRows, isLoading, isError, error };
+  return { payload, viz, kpis, tableSheet, hasAnyRows, isLoading, isError, error, refetch };
 }

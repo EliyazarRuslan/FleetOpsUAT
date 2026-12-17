@@ -39,7 +39,7 @@ const statusOf = (raw: string): CheckStatus | null =>
 
 function Toolbar({ state, onState, search }: Omit<PreopenQueueProps, 'list'> & { search: ReturnType<typeof useSearchQuery> }) {
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div data-toolbar className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
       <SearchInput
         type="search"
         aria-label="Search plate or ref"
@@ -52,6 +52,7 @@ function Toolbar({ state, onState, search }: Omit<PreopenQueueProps, 'list'> & {
       />
       {state.tab === 'all' && (
         <Select
+          facet
           aria-label="Status"
           selectSize="sm"
           className="w-full sm:w-52"

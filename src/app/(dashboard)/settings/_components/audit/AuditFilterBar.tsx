@@ -32,7 +32,7 @@ const ACTION_OPTIONS = [
 
 const CONTROL =
   'h-9 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-2.5 text-xs text-ink ' +
-  'placeholder:text-neutral-400 focus:border-ink focus:outline-none sm:h-8';
+  'placeholder:text-neutral-500 focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-8';
 
 export default function AuditFilterBar({
   filters,
@@ -82,6 +82,7 @@ export default function AuditFilterBar({
           ))}
           {rest.length > 0 && (
             <Select
+              facet
               id="audit-module-more"
               aria-label="More modules"
               placeholder="More…"
@@ -96,8 +97,9 @@ export default function AuditFilterBar({
       )}
 
       {/* Controls */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-toolbar className="flex flex-wrap items-center gap-2">
         <Select
+          facet
           id="audit-action"
           aria-label="Action"
           selectSize="sm"
@@ -139,7 +141,7 @@ export default function AuditFilterBar({
             onChange={(e) => onChange({ from: e.target.value })}
             className={CONTROL}
           />
-          <span aria-hidden className="text-xs text-neutral-300">–</span>
+          <span aria-hidden className="text-xs text-neutral-500">–</span>
           <label className="sr-only" htmlFor="audit-to">To date</label>
           <input
             id="audit-to"
@@ -225,7 +227,7 @@ function ModuleChip({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`interactive inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
+      className={`interactive touch-hit inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
         selected
           ? 'border-inverse bg-inverse font-medium text-on-inverse'
           : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-500 hover:border-[var(--color-primary)] hover:text-ink'
@@ -233,7 +235,7 @@ function ModuleChip({
     >
       {label}
       {count !== undefined && (
-        <span className={selected ? 'text-white/60' : 'text-neutral-300'}>{count}</span>
+        <span className={selected ? 'text-on-inverse' : 'text-neutral-500'}>{count}</span>
       )}
     </button>
   );

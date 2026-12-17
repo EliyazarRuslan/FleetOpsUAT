@@ -113,7 +113,8 @@
 }
 
 .dashboard-theme [data-layout="flat"] .flat-cal-day.flat-selected:hover {
-  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-primary-100));
+  --color-primary-accessible: var(--ds-accent-strong);
+  background: color-mix(in srgb, var(--color-primary) var(--calendar-hover-accent, 26%), var(--color-primary-100));
 }
 
 /* Calendar keyboard focus: an inset outline survives the inset selection/past-open bars, the

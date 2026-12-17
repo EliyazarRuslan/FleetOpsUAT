@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import type { KeyboardEvent } from 'react';
 import { SendIcon } from './AssistantIcons';
 
@@ -28,7 +29,7 @@ export default function AssistantComposer({ inputId, value, placeholder, notice,
     // Bottom safe-area inset for the full-screen sheet on notched phones.
     <div className="shrink-0 border-t border-warm-border bg-surface-raised csp-static-67e87a56d698">
       <div className="px-4 pb-3 pt-3">
-        <div className="flex items-end gap-2 rounded-md border border-warm-border bg-surface-raised py-1 pl-3 pr-1 transition-colors focus-within:border-[var(--color-primary)] focus-within:ring-2 focus-within:ring-[var(--color-primary)]/30">
+        <div className="flex items-end gap-2 rounded-md border border-warm-border bg-surface-raised py-1 pl-3 pr-1 transition-colors focus-within:border-[var(--color-primary)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
           <textarea
             id={inputId}
             data-assistant-composer=""
@@ -47,7 +48,7 @@ export default function AssistantComposer({ inputId, value, placeholder, notice,
             onClick={onSend}
             disabled={!canSend}
             aria-label="Send message"
-            className="interactive mb-px inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] text-[var(--color-on-primary)] transition-colors hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50 lg:size-9"
+            className={`interactive mb-px inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] text-[var(--color-on-primary)] transition-colors hover:bg-[var(--color-primary-dark)] lg:size-9 ${DISABLED_CONTROL}`}
           >
             <SendIcon />
           </button>

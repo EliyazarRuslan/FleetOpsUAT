@@ -20,16 +20,16 @@ export function EditCell({ value, rowId, field, onSave, disabled = false }: { va
   // grey when the role has no grant.
   if (disabled) return (
     <span aria-label={readOnlyFieldLabel(field)} title="Your role has no edit permission for this field" /* flat-allow: inline editor input */ className="flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-500">
-      {value || <span className="text-neutral-300">-</span>}
+      {value || <span className="text-neutral-500">-</span>}
     </span>
   );
 
   if (!editing) return (
-    <button type="button" /* flat-allow: inline editor input */ className="interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink" onClick={() => { setDraft(value); setEditing(true); }} aria-label={editFieldLabel(field)} title="Click to edit">
-      {value || <span className="text-neutral-300">-</span>}
+    <button type="button" /* flat-allow: inline editor input */ className="interactive touch-hit flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink" onClick={() => { setDraft(value); setEditing(true); }} aria-label={editFieldLabel(field)} title="Click to edit">
+      {value || <span className="text-neutral-500">-</span>}
     </button>
   );
-  return <input ref={(el) => { el?.focus(); }} aria-label={editFieldLabel(field)} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} /* flat-allow: inline editor input */ className="min-h-8 w-full rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
+  return <input ref={(el) => { el?.focus(); }} aria-label={editFieldLabel(field)} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} /* flat-allow: inline editor input */ className="min-h-8 w-full rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" />;
 }
 
 // Inline edit - date picker
@@ -44,7 +44,7 @@ export function EditDate({ label, value, rowId, field, onSave, disabled = false 
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
       <span aria-label={readOnlyFieldLabel(field)} title="Your role has no edit permission for this field" /* flat-allow: inline editor input */ className="mt-0.5 flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500">
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <span className="text-neutral-500">-</span>}
       </span>
     </div>
   );
@@ -52,8 +52,8 @@ export function EditDate({ label, value, rowId, field, onSave, disabled = false 
   if (!editing) return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      <button type="button" /* flat-allow: inline editor input */ className="interactive mt-0.5 flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs text-neutral-700 hover:border-ink" onClick={() => setEditing(true)} aria-label={editFieldLabel(field)} title="Click to edit date">
-        {value || <span className="text-neutral-300">-</span>}
+      <button type="button" /* flat-allow: inline editor input */ className="interactive touch-hit mt-0.5 flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs text-neutral-700 hover:border-ink" onClick={() => setEditing(true)} aria-label={editFieldLabel(field)} title="Click to edit date">
+        {value || <span className="text-neutral-500">-</span>}
       </button>
     </div>
   );
@@ -77,7 +77,7 @@ export function EditDate({ label, value, rowId, field, onSave, disabled = false 
         }}
         onBlur={() => setEditing(false)}
         // flat-allow: inline editor input
-        className="mt-0.5 w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+        className="mt-0.5 w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       />
     </div>
   );
@@ -96,16 +96,16 @@ export function EditArea({ value, rowId, field, onSave, disabled = false }: { va
 
   if (disabled) return (
     <span aria-label={readOnlyFieldLabel(field)} title="Your role has no edit permission for this field" /* flat-allow: inline editor input */ className="block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500">
-      {value || <span className="text-neutral-300 italic">-</span>}
+      {value || <span className="text-neutral-500 italic">-</span>}
     </span>
   );
 
   if (!editing) return (
     <button type="button" /* flat-allow: inline editor input */ className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink" onClick={() => { setDraft(value); setEditing(true); }} aria-label={editFieldLabel(field)} title="Click to edit">
-      {value || <span className="text-neutral-300 italic">-</span>}
+      {value || <span className="text-neutral-500 italic">-</span>}
     </button>
   );
-  return <textarea ref={(el) => { el?.focus(); }} aria-label={editFieldLabel(field)} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} /* flat-allow: inline editor input */ className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
+  return <textarea ref={(el) => { el?.focus(); }} aria-label={editFieldLabel(field)} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} /* flat-allow: inline editor input */ className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus resize-y" />;
 }
 
 // Read-only info cell
@@ -116,7 +116,7 @@ export function InfoCell({ label, value }: { label: string; value: unknown }) {
   // box, so it reads as non-interactive next to the editable fields.
   return (
     <div>
-      <span className="label-th text-neutral-400">{label}</span>
+      <span className="label-th text-neutral-500">{label}</span>
       <div className="mt-1.5 min-h-8 w-full text-sm leading-[1.125rem] text-ink whitespace-pre-wrap break-words">{v}</div>
     </div>
   );

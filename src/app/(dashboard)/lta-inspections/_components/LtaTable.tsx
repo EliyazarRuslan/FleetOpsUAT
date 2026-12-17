@@ -1,5 +1,7 @@
 'use client';
 
+import { FieldShell } from '@/components/ui/form/LockedAdornment';
+import { DISABLED_CONTROL } from '@/components/ui/controlStates';
 import { useState } from 'react';
 import { PlateCell } from '@/components/ui/table';
 import Select from '@/components/ui/Select';
@@ -37,7 +39,7 @@ export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave, on
     <div className="overflow-hidden">
       {/* crm-list-table paints the gold list-page thead band (globals.css) */}
       <div className="crm-list-table overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+        <table aria-busy={busy} className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-200">
               <th className="label-th px-4 py-2.5 text-left">Vehicle</th>
@@ -50,7 +52,7 @@ export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave, on
               <th className="label-th px-4 py-2.5 text-right">Docs</th>
             </tr>
           </thead>
-          <tbody className={cn('divide-y divide-neutral-100', busy && 'opacity-60')}>
+          <tbody className="divide-y divide-neutral-100">
             {rows.map((row) => (
               <LtaRow
                 key={row.id}
@@ -100,7 +102,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
     <tr className="hover:bg-neutral-50/50">
       <td className="px-4 py-2.5">
         <div><PlateCell plate={row.vehicleNumber} /></div>
-        {row.model && <div className="text-xs text-neutral-400">{row.model}</div>}
+        {row.model && <div className="text-xs text-neutral-500">{row.model}</div>}
       </td>
 
       <td className="px-4 py-2.5">
@@ -132,30 +134,32 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
 
       <td className="px-4 py-2.5 max-w-[280px]">
         {editingRemarks ? (
-          <input
-            type="text"
-            autoFocus
-            aria-label="Remarks"
-            value={draft}
-            disabled={disabled}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commitRemarks}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                commitRemarks();
-              } else if (e.key === 'Escape') {
-                setDraft(row.remarks ?? '');
-                setEditingRemarks(false);
-              }
-            }}
-            className={cn(
-              // flat-allow: inline remarks input
-              'h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs text-ink',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
-            )}
-            placeholder="Add remarks…"
-          />
+          <FieldShell locked={disabled}>
+            <input
+              type="text"
+              autoFocus
+              aria-label="Remarks"
+              value={draft}
+              disabled={disabled}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commitRemarks}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitRemarks();
+                } else if (e.key === 'Escape') {
+                  setDraft(row.remarks ?? '');
+                  setEditingRemarks(false);
+                }
+              }}
+              className={cn(
+                // flat-allow: inline remarks input
+                'kit-text-field h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 [--field-padding:0.5rem] text-xs text-ink',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
+              )}
+              placeholder="Add remarks…"
+            />
+          </FieldShell>
         ) : (
           <button
             type="button"
@@ -165,9 +169,9 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
               setEditingRemarks(true);
             }}
             className={cn(
-              'w-full truncate rounded-md px-2 py-1 text-left text-xs transition-colors',
+              'dashboard-touch w-full truncate rounded-md px-2 py-1 text-left text-xs transition-colors',
               'hover:bg-neutral-100 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-              row.remarks ? 'text-neutral-700' : 'text-neutral-400 italic',
+              row.remarks ? 'text-neutral-700' : 'text-neutral-500 italic',
             )}
             title={row.remarks ?? 'Click to add remarks'}
           >
@@ -183,8 +187,10 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
           onClick={() => onOpenDocs(row)}
           aria-label={`Documents for ${row.vehicleNumber}`}
           className={cn(
-            'inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
-            'text-ink hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+            'dashboard-touch inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+            'text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+            DISABLED_CONTROL,
+            'disabled:bg-transparent disabled:border-transparent',
           )}
         >
           <svg className="size-4" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

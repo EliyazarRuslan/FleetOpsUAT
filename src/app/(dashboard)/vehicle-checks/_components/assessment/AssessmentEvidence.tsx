@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtNumber } from '@/lib/format/number';
 import { useMemo } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { checkMarksOf, checkPhotosOf, markNumbers, photoCaption } from '../../_lib/assessment/format';
@@ -9,7 +10,7 @@ import { MarksTable, PhotoGrid } from '../DetailSections';
 import ReadOnlyDiagram from '../ReadOnlyDiagram';
 import AssessmentPanel from './AssessmentPanel';
 
-const km = (v: number | null | undefined) => (v == null ? '—' : `${v.toLocaleString('en-SG')} km`);
+const km = (v: number | null | undefined) => (v == null ? '—' : `${fmtNumber(v)} km`);
 
 function Reading({ label, value }: { label: string; value: string }) {
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_CONTROL, FOCUS_RING, FOCUS_RING_INSET } from '../controlStates';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
@@ -26,17 +27,21 @@ interface RowActionsProps {
   items?: RowAction[];
   /** Names the row for screen readers, e.g. "Actions for SNC8690Z". */
   ariaLabel: string;
-  /** 'row' (default) = 28px table controls; 'toolbar' = 36px, for a record header's command bar. */
+  /** Desktop sizes are 32px for rows and 36px for record toolbars. */
   size?: 'row' | 'toolbar';
 }
 
 const MENU_WIDTH = 200;
-const BUTTON = 'inline-flex items-center whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON = cn(
+  'inline-flex items-center md:pointer-coarse:min-h-11 md:pointer-coarse:min-w-11 whitespace-nowrap rounded-md border border-[var(--color-control-border)] bg-surface-raised font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]',
+  FOCUS_RING,
+  DISABLED_CONTROL,
+);
 /** Overrides BUTTON's neutral fill for a primary action with tone 'pastel'. */
 const PASTEL = 'border-[var(--color-pastel-action-border)] bg-[var(--color-pastel-action-bg)] text-[var(--color-primary-accessible)] hover:bg-[var(--color-pastel-action-hover-bg)]';
 const SIZE = {
-  row: { base: 'h-7 text-xs', kebab: 'w-7' },
-  toolbar: { base: 'h-9 text-sm text-neutral-700', kebab: 'w-9' },
+  row: { base: 'min-h-11 min-w-11 md:h-8 md:min-h-8 md:min-w-8 text-xs', kebab: 'md:w-8' },
+  toolbar: { base: 'min-h-11 min-w-11 md:h-9 md:min-h-9 md:min-w-9 text-sm text-neutral-700', kebab: 'md:w-9' },
 } as const;
 
 function KebabIcon() {
@@ -86,7 +91,9 @@ function MenuItem({ action, onPick }: { action: RowAction; onPick: (a: RowAction
         title={action.disabled ? action.ariaLabel : undefined}
         onClick={() => onPick(action)}
         className={cn(
-          'block w-full px-3 py-2 text-left text-sm focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-neutral-300',
+          'block min-h-11 w-full px-3 py-2 text-left md:pointer-fine:min-h-0 text-sm focus-visible:bg-neutral-100',
+          FOCUS_RING_INSET,
+          DISABLED_CONTROL, 'disabled:border-transparent disabled:bg-transparent',
           action.danger ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]' : 'text-neutral-600 hover:bg-neutral-50 hover:text-ink',
         )}
       >
@@ -157,7 +164,7 @@ export default function RowActions({ primary, items = [], ariaLabel, size = 'row
           aria-label={ariaLabel}
           onKeyDown={onMenuKey}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH }}
-          className="z-[80] rounded-md border border-neutral-200 bg-surface-raised py-1 shadow-[var(--shadow-raised)]"
+          className="z-[80] rounded-md border border-neutral-200 bg-surface-overlay py-1 shadow-[var(--shadow-raised)]"
         >
           {items.map((action) => <MenuItem key={action.label} action={action} onPick={pick} />)}
         </CspDiv>,

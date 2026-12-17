@@ -39,7 +39,7 @@ function VisitDots({ pair }: { pair: WorkshopScopePair }) {
 
 function CcrCell({ job }: { job: ReturnedJob }) {
   const pairs = normalizeWorkshopScopes(job.workshopScopes);
-  if (pairs.length === 0) return <span className="text-neutral-300">—</span>;
+  if (pairs.length === 0) return <span className="text-neutral-500">—</span>;
   return (
     <div className="space-y-0.5">
       {pairs.map((p, pi) => (

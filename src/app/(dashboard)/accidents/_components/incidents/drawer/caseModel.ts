@@ -3,13 +3,14 @@
  * useCaseEdit and casePatch speak), events → CaseHistory rows, and the
  * status pipeline's buttons. No React.
  */
+import { fmtDateTime } from '@/lib/format/date';
 import { CASE_FIELDS, type CaseFieldKey } from '@/lib/accidents/casePatch';
 import { CLAIM_OUTCOME_LABELS, CLAIM_STATUS_LABELS, CLAIMING_LABELS, COVERAGE_LABELS, SEVERITY_LABELS } from '@/lib/accidents/labels';
 import { ACCIDENT_STATUSES, nextStatuses, STATUS_LABELS, type AccidentStatus } from '@/lib/accidents/vocabulary';
 import type { CaseEventDto, IncidentCaseDto } from '@/lib/accidents/web/types';
 import { nowSgDateTimeInput } from '@/components/ui/form/dateValues';
 import type { CaseHistoryEvent } from '@/components/ui/case/historyEvents';
-import { fmtSgDate, fmtSgDateTime, sgDateString } from '@/lib/sgTime';
+import { fmtSgDate, sgDateString } from '@/lib/sgTime';
 
 /** Where each editable key reads its current value on the DTO. */
 function rawValue(c: IncidentCaseDto, key: CaseFieldKey): string | null {
@@ -47,7 +48,7 @@ export function fieldText(c: IncidentCaseDto, key: CaseFieldKey): string {
   const raw = rawValue(c, key);
   if (!raw) return '';
   const kind = CASE_FIELDS[key].kind;
-  if (kind === 'datetime') return fmtSgDateTime(raw);
+  if (kind === 'datetime') return fmtDateTime(raw);
   if (kind === 'date') return fmtSgDate(raw);
   return ENUM_LABELS[key]?.[raw] ?? raw;
 }
@@ -85,7 +86,7 @@ function eventTitle(e: CaseEventDto): string {
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 /** FIELD values: stored instants read as SGT, codes as written. */
-const fieldShown = (v: string | null) => (v == null ? '—' : ISO_INSTANT.test(v) ? fmtSgDateTime(v) : v);
+const fieldShown = (v: string | null) => (v == null ? '—' : ISO_INSTANT.test(v) ? fmtDateTime(v) : v);
 
 function eventDetail(e: CaseEventDto): string | null {
   if (e.kind === 'FIELD') return `${fieldShown(e.from)} → ${fieldShown(e.to)}`;

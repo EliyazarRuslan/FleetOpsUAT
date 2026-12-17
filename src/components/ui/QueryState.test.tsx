@@ -20,7 +20,8 @@ describe('QueryState', () => {
   it('shows a plain error with a Retry that refetches', async () => {
     const refetch = vi.fn().mockResolvedValue(undefined);
     render(<QueryState query={{ ...base, isError: true, error: new TypeError('Failed to fetch'), refetch }} what="jobs"><p>rows</p></QueryState>);
-    expect(screen.getByText("Couldn't load jobs")).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain("Couldn't load jobs");
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByText(/Check your connection/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -33,7 +34,8 @@ describe('QueryState', () => {
         <p>rows</p>
       </QueryState>,
     );
-    expect(screen.getByText('No vehicles are due')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('No vehicles are due');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy();
   });
 
@@ -51,4 +53,17 @@ describe('SearchNoMatches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(onClear).toHaveBeenCalled();
   });
+});
+
+it('keeps cached rows and offers a refresh retry when the next load fails', () => {
+  const refetch = vi.fn();
+  render(
+    <QueryState query={{ ...base, isError: true, refetch }} what="jobs" hasData>
+      <table><tbody><tr><td>Saved job</td></tr></tbody></table>
+    </QueryState>,
+  );
+  expect(screen.getByRole('table').textContent).toContain('Saved job');
+  expect(screen.getByRole('alert').textContent).toContain("Couldn't refresh jobs");
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(refetch).toHaveBeenCalledOnce();
 });

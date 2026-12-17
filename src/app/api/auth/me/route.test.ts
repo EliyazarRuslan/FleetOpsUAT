@@ -45,24 +45,27 @@ beforeEach(() => {
 describe('GET /api/auth/me theme', () => {
   it('returns the default theme when no preference is stored', async () => {
     const body = await (await call()).json();
-    expect(body.data.theme).toEqual({ palette: 'paper-gold', mode: 'light' });
+    expect(body.data.theme).toEqual({ theme: 'charcoal', mode: 'light' });
   });
-  it('returns the stored theme', async () => {
+  it('maps a legacy theme without rewriting the row', async () => {
     m.prefQuery.mockResolvedValue({ recordset: [{ value: '{"palette":"teal-slate","mode":"light"}' }] });
     const body = await (await call()).json();
-    expect(body.data.theme).toEqual({ palette: 'teal-slate', mode: 'light' });
+    expect(body.data.theme).toEqual({ theme: 'mineral', mode: 'light' });
+    expect(m.prefQuery).toHaveBeenCalledTimes(1);
+    expect(m.prefQuery).toHaveBeenCalledWith(expect.stringMatching(/^SELECT /));
+    expect(m.userQuery).toHaveBeenCalledTimes(1);
   });
   it('returns the default for an unknown stored palette', async () => {
     m.prefQuery.mockResolvedValue({ recordset: [{ value: '{"palette":"neon","mode":"light"}' }] });
     const body = await (await call()).json();
-    expect(body.data.theme.palette).toBe('paper-gold');
+    expect(body.data.theme.theme).toBe('charcoal');
   });
-  it('still returns the user when the theme read fails', async () => {
+  it('returns the user with an unknown theme when the theme read fails', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     m.prefQuery.mockRejectedValue(new Error('db down'));
     const res = await call();
     expect(res.status).toBe(200);
-    expect((await res.json()).data.theme.palette).toBe('paper-gold');
+    expect((await res.json()).data.theme).toBeNull();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
@@ -73,14 +76,14 @@ describe('GET /api/auth/me theme', () => {
   ])('returns the default for a stored value with %s', async (_label, value) => {
     m.prefQuery.mockResolvedValue({ recordset: [{ value }] });
     const body = await (await call()).json();
-    expect(body.data.theme).toEqual({ palette: 'paper-gold', mode: 'light' });
+    expect(body.data.theme).toEqual({ theme: 'charcoal', mode: 'light' });
   });
   it.each(['dark', 'system'])('returns a stored %s mode', async (mode) => {
-    m.prefQuery.mockResolvedValue({ recordset: [{ value: JSON.stringify({ palette: 'teal-slate', mode }) }] });
+    m.prefQuery.mockResolvedValue({ recordset: [{ value: JSON.stringify({ theme: 'mineral', mode }) }] });
     const body = await (await call()).json();
-    expect(body.data.theme).toEqual({ palette: 'teal-slate', mode });
+    expect(body.data.theme).toEqual({ theme: 'mineral', mode });
   });
-  it('falls back to the default when the theme read times out', async () => {
+  it('returns an unknown theme when the theme read times out', async () => {
     vi.useFakeTimers();
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
@@ -89,7 +92,7 @@ describe('GET /api/auth/me theme', () => {
       await vi.advanceTimersByTimeAsync(1500);
       const res = await pending;
       expect(res.status).toBe(200);
-      expect((await res.json()).data.theme).toEqual({ palette: 'paper-gold', mode: 'light' });
+      expect((await res.json()).data.theme).toBeNull();
       expect(spy).toHaveBeenCalledWith('[auth/me] theme read timed out');
     } finally {
       spy.mockRestore();

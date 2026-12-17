@@ -40,13 +40,13 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="interactive flex min-w-0 flex-1 items-start gap-3 text-left sm:gap-4"
+          className="interactive dashboard-touch flex min-w-0 flex-1 items-start gap-3 text-left sm:gap-4"
         >
           {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element suppresses hydration warning */}
           <time
             dateTime={event.at}
             suppressHydrationWarning
-            className="w-16 shrink-0 pt-0.5 font-mono text-2xs text-tabular text-neutral-400 sm:w-20"
+            className="w-16 shrink-0 pt-0.5 font-mono text-2xs text-tabular text-neutral-500 sm:w-20"
           >
             {formatTime(event.at)}
           </time>
@@ -75,7 +75,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
                 </span>
               ))}
               {overflow > 0 && (
-                <span className="text-2xs text-neutral-400">+{overflow} more</span>
+                <span className="text-2xs text-neutral-500">+{overflow} more</span>
               )}
               {named.length === 0 && event.summary && (
                 <span className="truncate text-xs text-neutral-500">{event.summary}</span>
@@ -85,7 +85,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
 
           <svg
             aria-hidden
-            className={`mt-1 size-3.5 shrink-0 text-neutral-300 transition-transform ${open ? 'rotate-90' : ''}`}
+            className={`mt-1 size-3.5 shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />

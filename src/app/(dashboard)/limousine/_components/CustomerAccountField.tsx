@@ -134,7 +134,7 @@ export default function CustomerAccountField({
         onFocus={() => setOpen(true)}
         onBlur={() => { setOpen(false); setTouched(true); }}
         placeholder="Search account code or contact"
-        className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
+        className="dashboard-control h-10 w-full rounded-md border border-[var(--color-control-border)] bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
 
       {open && !selected && matches.length > 0 && <AccountOptions matches={matches} onPick={pick} />}

@@ -41,14 +41,14 @@ export function SettingsSidebarNav({
       </div>
       <div className="space-y-5 px-2">
         {items.length === 0 && (
-          <p className="px-3 text-xs italic text-neutral-400">No setting matches “{filter.trim()}”.</p>
+          <p className="px-3 text-xs italic text-neutral-500">No setting matches “{filter.trim()}”.</p>
         )}
         {GROUP_ORDER.map((group) => {
           const groupItems = items.filter((i) => i.group === group);
           if (groupItems.length === 0) return null;
           return (
             <div key={group}>
-              <p className="label-eyebrow mb-1.5 px-3 text-[var(--color-primary-dark)]">
+              <p className="label-eyebrow mb-1.5 px-3 text-primary-accessible">
                 {GROUP_LABEL[group]}
               </p>
               <div className="space-y-0.5">
@@ -60,7 +60,7 @@ export function SettingsSidebarNav({
                       type="button"
                       onClick={() => onSelect(item.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-ink' : 'text-neutral-500 hover:bg-neutral-50 hover:text-ink'}`}
+                      className={`dashboard-touch flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-ink' : 'text-neutral-500 hover:bg-neutral-50 hover:text-ink'}`}
                     >
                       <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
@@ -103,7 +103,7 @@ export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
                 data-tab-id={item.id}
                 onKeyDown={tablistKeyDown(items.map((i) => i.id), activeId, onSelect)}
                 onClick={() => onSelect(item.id)}
-                className={`snap-start shrink-0 flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-inverse text-on-inverse' : 'text-neutral-500 hover:bg-neutral-100'}`}
+                className={`dashboard-touch snap-start shrink-0 flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-inverse text-on-inverse' : 'text-neutral-500 hover:bg-neutral-100'}`}
               >
                 <svg className="size-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
