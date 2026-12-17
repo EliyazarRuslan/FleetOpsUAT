@@ -520,6 +520,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
+.dashboard-header .page-search input:focus-visible { outline-offset: 2px; }
 .dashboard-header .account-menu { color: var(--color-ink); background: var(--color-surface-overlay); box-shadow: var(--shadow-raised); }
 .planner-commandbar { color: var(--color-ink); }
 .planner-commandbar .planner-view[aria-pressed="true"] { color: var(--color-ink); border-bottom-color: var(--color-primary); }

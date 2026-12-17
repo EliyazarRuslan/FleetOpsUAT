@@ -23,7 +23,7 @@ export default function UnassignedAlert({ unassigned }: UnassignedAlertProps) {
         {unassigned.map((j) => (
           <li key={j.id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <PlateCell plate={j.vehicle} />
-            <TruncCell text={j.title} className="min-w-0 max-w-full flex-1 text-neutral-700" />
+            <span className="min-w-0 max-w-full flex-1"><TruncCell text={j.title} className="text-neutral-700" /></span>
             <StatusBadge tone="neutral" size="sm">{statusLabel(j.jobType)}</StatusBadge>
           </li>
         ))}
