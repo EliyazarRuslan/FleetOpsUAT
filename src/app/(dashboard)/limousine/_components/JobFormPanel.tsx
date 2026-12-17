@@ -10,6 +10,7 @@ import NewJobAccountFields from './NewJobAccountFields';
 import NewJobCostSummary from './NewJobCostSummary';
 import PreJobCharges, { type CreditClaim } from './PreJobCharges';
 import RouteItinerary from './RouteItinerary';
+import type { StatusCompletion } from './RouteItineraryParts';
 import SubconQuotes from './SubconQuotes';
 import type { JobForm } from './useJobForm';
 import type { JobFormMutations } from './useJobFormMutations';
@@ -45,6 +46,19 @@ async function copyJobCard(form: JobForm) {
   } catch (error) {
     console.error('[limousine] copy job card failed:', error);
   }
+}
+
+/** Edit Job: the Completed status option — pickable once the job is Assigned; a Completed job shows it locked. */
+function completionOf(form: JobForm): StatusCompletion | undefined {
+  const { editingJob } = form;
+  if (!editingJob) return undefined;
+  const canComplete = assignmentStatusOf(form.account) !== 'Unassigned';
+  return {
+    completed: editingJob.completed || (form.markCompleted && canComplete),
+    saved: editingJob.completed,
+    canComplete,
+    onToggle: () => form.setMarkCompleted((v) => !v),
+  };
 }
 
 function creditClaimOf(form: JobForm): CreditClaim | null {
@@ -89,7 +103,7 @@ export default function JobFormPanel({ form, mutations, jobIdPreview, fromCalend
                 onChange={form.setAccountDraft} />
               <NewJobCostSummary className="flex-1" charges={costs.charges} subconCost={costs.subconCost} farmOut={form.farmOut} subconName={form.account.subcon?.name ?? null} />
             </div>
-            <RouteItinerary key={form.formKey} initial={form.initialRoute} status={assignmentStatusOf(form.account)} onChange={form.setRoute} />
+            <RouteItinerary key={form.formKey} initial={form.initialRoute} status={assignmentStatusOf(form.account)} completion={completionOf(form)} onChange={form.setRoute} />
           </div>
           <JobFormFooter form={form} mutations={mutations} /></div>
         </div>

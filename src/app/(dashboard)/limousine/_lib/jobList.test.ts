@@ -20,6 +20,29 @@ describe('DEFAULT_JOB_LIST_FILTERS', () => {
   });
 });
 
+describe('jobRowStatusMatches — a Completed job moves on with its invoice', () => {
+  const done = row({ id: 'd', assigned: true, completed: true });
+  const created = row({ id: 'c', assigned: true, completed: true, invoice: 'created' });
+  const billed = row({ id: 'b', assigned: true, completed: true, invoice: 'billed' });
+  const open = row({ id: 'a', assigned: true });
+  const all = [done, created, billed, open];
+  it('Completed, Invoice Created and Invoice Billed each keep the jobs whose pill reads it', () => {
+    expect(all.filter((r) => jobRowStatusMatches(r, 'completed')).map((r) => r.id)).toEqual(['d']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'invoice-created')).map((r) => r.id)).toEqual(['c']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'invoice-billed')).map((r) => r.id)).toEqual(['b']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'assigned')).map((r) => r.id)).toEqual(['a']);
+    expect(all.filter((r) => jobRowStatusMatches(r, 'all')).map((r) => r.id)).toEqual(['d', 'c', 'b', 'a']);
+  });
+  it('an invoice on a job not (yet) Completed does not change its status', () => {
+    const invoicedOpen = row({ id: 'x', assigned: true, invoice: 'created' });
+    expect(jobRowStatusMatches(invoicedOpen, 'assigned')).toBe(true);
+    expect(jobRowStatusMatches(invoicedOpen, 'invoice-created')).toBe(false);
+  });
+  it('combines with the other filters', () => {
+    expect(filterJobRows([...all, row({ id: 'b2', company: 'Globex', completed: true, assigned: true, invoice: 'billed' })], filters({ status: 'invoice-billed', company: 'glob' })).map((r) => r.id)).toEqual(['b2']);
+  });
+});
+
 describe('jobRowStatusMatches', () => {
   const unassigned = row({ id: 'u' });
   const inHouse = row({ id: 'a', assigned: true });

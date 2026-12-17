@@ -16,26 +16,62 @@ const SELECTED_STATUS_CLASS: Record<AssignmentStatus, string> = {
   'Farm-Out Assigned': jobStatusClass('FARM_OUT'),
 };
 
-/** Status: shown, not picked, when the Assignment panel works it out (`locked`). */
-export function RouteStatusPicker({ status, locked, onPick }: { status: AssignmentStatus; locked: boolean; onPick: (status: AssignmentStatus) => void }) {
+/** Edit Job only: the Completed option. `saved` = already Completed (locked); `canComplete` = the job is Assigned. */
+export interface StatusCompletion { completed: boolean; saved: boolean; canComplete: boolean; onToggle: () => void }
+
+const UNSELECTED_STATUS_CLASS = 'text-neutral-700 hover:bg-[var(--color-muted-bg)]';
+
+function completedTitle({ saved, canComplete, completed }: StatusCompletion): string {
+  if (saved) return 'This job is Completed — it stays Completed';
+  if (!canComplete) return 'Only an Assigned job can be marked Completed';
+  return completed ? 'Marked Completed on Save changes — click to undo' : 'Mark this job Completed (on Save changes)';
+}
+
+/** Status: shown, not picked, when the Assignment panel works it out (`locked`). Editing adds Completed. */
+export function RouteStatusPicker({ status, locked, onPick, completion }: {
+  status: AssignmentStatus; locked: boolean; onPick: (status: AssignmentStatus) => void; completion?: StatusCompletion;
+}) {
+  const completed = Boolean(completion?.completed);
+  const completedDisabled = !completion || completion.saved || (!completion.canComplete && !completed);
   return (
     <section aria-labelledby="lj-assignment-status-heading" className="grid gap-2 rounded-lg border border-[var(--color-warm-border)] p-3">
       <h3 id="lj-assignment-status-heading" className="text-xs font-semibold text-ink">Status</h3>
-      <div role="radiogroup" aria-labelledby="lj-assignment-status-heading" className="-mt-1 grid grid-cols-3 gap-1 rounded-lg border border-[var(--color-warm-border)] p-1">
-        {ASSIGNMENT_STATUSES.map((option) => (
+      <div role="radiogroup" aria-labelledby="lj-assignment-status-heading" className={`-mt-1 grid ${completion ? 'grid-cols-4' : 'grid-cols-3'} gap-1 rounded-lg border border-[var(--color-warm-border)] p-1`}>
+        {ASSIGNMENT_STATUSES.map((option) => {
+          const selected = !completed && status === option;
+          return (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-disabled={locked || completion?.saved || undefined}
+              title={completion?.saved ? 'This job is Completed — it stays Completed' : locked ? 'Set by Assignment and Vehicle — Assigned once every field is filled' : undefined}
+              onClick={() => {
+                if (completion?.saved) return;
+                // A pending Completed is undone by picking the job's own status again.
+                if (completed && option === status) { completion?.onToggle(); return; }
+                if (!locked) onPick(option);
+              }}
+              className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${selected ? SELECTED_STATUS_CLASS[option] : UNSELECTED_STATUS_CLASS}`}
+            >
+              {option}
+            </button>
+          );
+        })}
+        {completion && (
           <button
-            key={option}
             type="button"
             role="radio"
-            aria-checked={status === option}
-            aria-disabled={locked || undefined}
-            title={locked ? 'Set by Assignment and Vehicle — Assigned once every field is filled' : undefined}
-            onClick={() => { if (!locked) onPick(option); }}
-            className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${status === option ? SELECTED_STATUS_CLASS[option] : 'text-neutral-700 hover:bg-[var(--color-muted-bg)]'}`}
+            aria-checked={completed}
+            aria-disabled={completedDisabled || undefined}
+            title={completedTitle(completion)}
+            onClick={() => { if (!completedDisabled) completion.onToggle(); }}
+            className={`interactive touch-hit rounded-md px-2 py-1.5 text-xs font-semibold ${completed ? jobStatusClass('COMPLETED') : `${UNSELECTED_STATUS_CLASS} ${completedDisabled ? DISABLED_CONTROL : ''}`}`}
           >
-            {option}
+            Completed
           </button>
-        ))}
+        )}
       </div>
     </section>
   );

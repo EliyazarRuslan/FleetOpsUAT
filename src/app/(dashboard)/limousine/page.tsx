@@ -101,7 +101,7 @@ export default function LimousinePage() {
           <p className="label-th">Limousine</p>
           <h2 id="existing-jobs-heading" className="mt-1 text-lg font-semibold text-ink">Jobs</h2>
           {jobsMessage && <p role="status" className="mt-1 text-xs text-[var(--status-success-fg)]">{jobsMessage}</p>}
-          <JobListControls idPrefix="lj-job" value={lists.existingFilters} onChange={lists.setExistingFilters} />
+          <JobListControls idPrefix="lj-job" value={lists.existingFilters} onChange={lists.setExistingFilters} invoiceStages />
         </div>
         <LimousineJobList items={jobs} accounts={accountById} filters={lists.existingFilters} loading={bookings.isLoading} error={bookings.isError} now={now} view={lists.view} />
       </div></section>

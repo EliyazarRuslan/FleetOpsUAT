@@ -226,6 +226,42 @@ describe('RouteItinerary', () => {
     expect(statusHeading.compareDocumentPosition(routeHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('offers no Completed status on a new job', () => {
+    render(<RouteItinerary status="Assigned" />);
+    const statuses = within(screen.getByRole('radiogroup', { name: 'Status' })).getAllByRole('radio');
+    expect(statuses.map((s) => s.textContent)).toEqual(['Unassigned', 'Assigned', 'Farm-Out Assigned']);
+  });
+
+  it('Edit Job: Completed is pickable once Assigned and undone by picking it again', () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(<RouteItinerary status="Assigned" completion={{ completed: false, saved: false, canComplete: true, onToggle }} />);
+    const group = screen.getByRole('radiogroup', { name: 'Status' });
+    expect(within(group).getAllByRole('radio').map((s) => s.textContent)).toEqual(['Unassigned', 'Assigned', 'Farm-Out Assigned', 'Completed']);
+    fireEvent.click(screen.getByRole('radio', { name: 'Completed' }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(<RouteItinerary status="Assigned" completion={{ completed: true, saved: false, canComplete: true, onToggle }} />);
+    expect(screen.getByRole('radio', { name: 'Completed' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Assigned' }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('radio', { name: 'Assigned' }));
+    expect(onToggle).toHaveBeenCalledTimes(2);
+  });
+
+  it('Edit Job: Completed cannot be picked while Unassigned, and a Completed job stays Completed', () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(<RouteItinerary status="Unassigned" completion={{ completed: false, saved: false, canComplete: false, onToggle }} />);
+    const completed = screen.getByRole('radio', { name: 'Completed' });
+    expect(completed.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(completed);
+    expect(onToggle).not.toHaveBeenCalled();
+
+    rerender(<RouteItinerary status="Assigned" completion={{ completed: true, saved: true, canComplete: true, onToggle }} />);
+    expect(screen.getByRole('radio', { name: 'Completed' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Completed' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Assigned' }));
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
   it('fills street address from an exact postal code match', async () => {
     render(<RouteItinerary />);
 
