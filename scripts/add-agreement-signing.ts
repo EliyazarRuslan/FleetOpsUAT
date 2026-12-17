@@ -6,6 +6,7 @@
 import dotenv from 'dotenv';
 import { AGREEMENT_SIGNING_DDL } from '../src/server/agreementSigning/schema';
 
+const sessionSettings = ['SET ANSI_NULLS ON;', 'SET QUOTED_IDENTIFIER ON;'];
 const label = (statement: string) => statement.replace(/\s+/g, ' ').trim().slice(0, 60);
 
 async function main() {
@@ -13,7 +14,7 @@ async function main() {
     console.log([
       '-- Run in SSMS with SQLCMD mode ON (Query > SQLCMD Mode)',
       ':on error exit',
-      ...AGREEMENT_SIGNING_DDL.map((statement) => `${statement}\nGO`),
+      ...[...sessionSettings, ...AGREEMENT_SIGNING_DDL].map((statement) => `${statement}\nGO`),
     ].join('\n'));
     return;
   }
@@ -24,7 +25,8 @@ async function main() {
   const pool = await getPool();
   try {
     for (const statement of AGREEMENT_SIGNING_DDL) {
-      await pool.request().query(statement);
+      // Each request can borrow a different connection. Keep the settings in the same batch.
+      await pool.request().query([...sessionSettings, statement].join('\n'));
       console.log(`✓ ${label(statement)}`);
     }
   } finally {

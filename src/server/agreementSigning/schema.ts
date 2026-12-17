@@ -21,10 +21,12 @@ export const AGREEMENT_SIGNING_DDL: readonly string[] = [
      box_w DECIMAL(12,4) NULL,
      box_h DECIMAL(12,4) NULL,
      status NVARCHAR(20) NOT NULL CONSTRAINT CK_jas_status CHECK (status IN ('placing','awaiting','signed','unable','voided','replaced')),
-     stamp_status NVARCHAR(20) NULL CONSTRAINT CK_jas_stamp_status CHECK (stamp_status IN ('pending','done','failed')),
+     stamp_status NVARCHAR(20) NULL CONSTRAINT CK_jas_stamp_status CHECK (stamp_status IS NULL OR stamp_status IN ('pending','done','failed')),
      signer_name NVARCHAR(100) NULL,
      signer_designation NVARCHAR(100) NULL,
-     signer_nric_last4 NVARCHAR(40) NULL,
+     signer_nric_last4 NVARCHAR(4) NULL,
+     signer_no_nric BIT NOT NULL CONSTRAINT DF_jas_no_nric DEFAULT 0,
+     signer_id_note NVARCHAR(40) NULL,
      signature_url NVARCHAR(2048) NULL,
      signature_sha256 CHAR(64) NULL,
      witness_mobile_user_id NVARCHAR(100) NULL,
@@ -46,7 +48,9 @@ export const AGREEMENT_SIGNING_DDL: readonly string[] = [
      sent_at DATETIME2 NULL,
      created_by NVARCHAR(100) NOT NULL,
      created_at DATETIME2 NOT NULL CONSTRAINT DF_jas_created DEFAULT GETDATE(),
-     updated_at DATETIME2 NOT NULL CONSTRAINT DF_jas_updated DEFAULT GETDATE()
+     updated_at DATETIME2 NOT NULL CONSTRAINT DF_jas_updated DEFAULT GETDATE(),
+     CONSTRAINT CK_jas_id_branch CHECK ((signer_no_nric = 0 AND signer_id_note IS NULL)
+                                    OR (signer_no_nric = 1 AND signer_nric_last4 IS NULL))
    )`,
   `IF OBJECT_ID('fc_job_agreement_signing_events', 'U') IS NULL
    CREATE TABLE fc_job_agreement_signing_events (

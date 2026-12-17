@@ -16,8 +16,16 @@ describe('AGREEMENT_SIGNING_DDL', () => {
     const ddl = AGREEMENT_SIGNING_DDL.join(' ').replace(/\s+/g, ' ');
     expect(ddl).toContain('CREATE TABLE fc_job_agreement_signings');
     expect(ddl).toContain("CHECK (status IN ('placing','awaiting','signed','unable','voided','replaced'))");
-    expect(ddl).toContain("CHECK (stamp_status IN ('pending','done','failed'))");
+    expect(ddl).toContain("CHECK (stamp_status IS NULL OR stamp_status IN ('pending','done','failed'))");
     expect(ddl).toContain("CREATE UNIQUE INDEX UX_jas_job_active ON fc_job_agreement_signings (job_id) WHERE status IN ('placing','awaiting','signed','unable')");
+  });
+
+  it('keeps the NRIC suffix and alternate ID note in mutually exclusive branches', () => {
+    const ddl = AGREEMENT_SIGNING_DDL[0].replace(/\s+/g, ' ');
+    expect(ddl).toContain('signer_nric_last4 NVARCHAR(4) NULL');
+    expect(ddl).toContain('signer_no_nric BIT NOT NULL CONSTRAINT DF_jas_no_nric DEFAULT 0');
+    expect(ddl).toContain('signer_id_note NVARCHAR(40) NULL');
+    expect(ddl).toContain('CONSTRAINT CK_jas_id_branch CHECK ((signer_no_nric = 0 AND signer_id_note IS NULL) OR (signer_no_nric = 1 AND signer_nric_last4 IS NULL))');
   });
 
   it('keeps indexed events independent of cancelled signing rows', () => {
