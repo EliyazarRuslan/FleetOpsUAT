@@ -16,6 +16,9 @@ interface HistoryEvent {
   actorName: string | null;
 }
 
+/** ISO instant for the client formatter; `String(date)` gives locale text it cannot parse. */
+const isoAt = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
+
 const ACTION_LABEL: Record<string, string> = {
   SCOPE_REMOVED: 'Job scope cancelled',
   CCR_REASSIGNED: 'CCR reassigned',
@@ -90,7 +93,7 @@ export async function GET(request: NextRequest) {
       const actor = r.actor_name ? String(r.actor_name) : null;
       const actorName = actorNameOf(names, r.actor_email, r.actor_name);
       events.push({
-        at: String(r.created_at),
+        at: isoAt(r.created_at),
         kind: action,
         label: action === CREATED
           ? (actorName ? `Job created by ${actorName}` : 'Job created')
@@ -110,7 +113,7 @@ export async function GET(request: NextRequest) {
     if (!events.some((e) => e.kind === CREATED) && job.recordset[0]) {
       const row = job.recordset[0];
       events.push({
-        at: String(row.created_at),
+        at: isoAt(row.created_at),
         kind: CREATED,
         label: 'Job created',
         detail: null,
@@ -121,7 +124,7 @@ export async function GET(request: NextRequest) {
 
     for (const r of audit.recordset ?? []) {
       events.push({
-        at: String(r.created_at),
+        at: isoAt(r.created_at),
         kind: r.field_name === 'status' ? 'STATUS' : 'UPDATE',
         label: r.field_name === 'status'
           ? `Status → ${String(r.new_value ?? '')}`
@@ -134,7 +137,7 @@ export async function GET(request: NextRequest) {
 
     for (const r of moves.recordset ?? []) {
       events.push({
-        at: String(r.created_at),
+        at: isoAt(r.created_at),
         kind: 'MOVE',
         label: r.reason === 'CARRY_FORWARD' ? 'Carried forward' : 'Rescheduled',
         detail: `${r.from_date}${r.from_slot ? ` ${r.from_slot}` : ''} → ${r.to_date}${r.to_slot ? ` ${r.to_slot}` : ''}`,
