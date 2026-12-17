@@ -3,14 +3,15 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
-import StatusBadge from '@/components/ui/StatusBadge';
 import { formatJobDate, formatTimeRange, LIMOUSINE_STATUS_LABEL, parseLimousineNotes, tripLinesOf } from '@/lib/limousineTrip';
 import { bookingStatusOf, fareFactsOf, isEditableJob, jobRowsOf, type Booking, type LimousineAccount } from '../_lib/limousineBookings';
-import { filterJobRows, type JobRow } from '../_lib/jobList';
-import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
+import { filterJobRows, type InvoiceStage, type JobRow } from '../_lib/jobList';
+import { jobStatusKind } from '../_lib/statusStyle';
+import { invoiceKey, invoiceStageOf } from '../_lib/mxInvoices';
 import JobChargesPanel from './JobChargesPanel';
-import JobInvoiceButton from './JobInvoiceButton';
+import JobInvoiceButton, { useMxInvoices } from './JobInvoiceButton';
 import JobInvoicePanel from './JobInvoicePanel';
+import JobStatusPill from './JobStatusPill';
 import type { JobListFilters } from './JobListControls';
 import { FarmOutJobCharges } from './JobSubconCost';
 import LimousineJobDetails from './LimousineJobDetails';
@@ -25,11 +26,11 @@ export interface JobListView {
   onEdit: (item: Booking) => void;
 }
 
-function JobStatus({ item, now }: { item: Booking; now: Date }) {
+function JobStatus({ item, now, invoice }: { item: Booking; now: Date; invoice?: InvoiceStage | null }) {
   const s = bookingStatusOf(item, now);
-  // Assigned splits into in-house and Farm-Out, each with its own tone.
+  // Assigned splits into in-house and Farm-Out, each with its own tone; Completed moves on with the invoice.
   const kind = jobStatusKind(s, parseLimousineNotes(item.notes).jobType === 'OUTSOURCE');
-  return <StatusBadge status={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} tone={JOB_STATUS_TONE[kind]} size="sm" />;
+  return <JobStatusPill kind={kind} label={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : LIMOUSINE_STATUS_LABEL[s]} invoice={invoice} />;
 }
 
 function JobRowItem({ row: r, item, now, view }: { row: JobRow; item: Booking; now: Date; view: JobListView }) {
@@ -45,7 +46,7 @@ function JobRowItem({ row: r, item, now, view }: { row: JobRow; item: Booking; n
     <li className="px-5 py-2.5">
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-ink">{r.company}</span><span className="text-neutral-500">{r.jobCode ? ` · #${r.jobCode}` : ''} · {formatJobDate(r.date)}{time}</span></p>
-        <JobStatus item={item} now={now} />
+        <JobStatus item={item} now={now} invoice={r.invoice} />
         {isEditableJob(item, bookingStatusOf(item, now)) && <Button type="button" variant="outline" size="sm" onClick={() => view.onEdit(item)}>Edit Details</Button>}
         {tripLinesOf(item.notes).length > 0 && <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} aria-controls={chargesId} onClick={() => view.onCharges(chargesOpen ? null : r.id)}>Edit Charges</Button>}
         <JobInvoiceButton kind="LIMOUSINE" jobId={r.id} completed={Boolean(r.completed)} open={invoiceOpen} controls={invoiceId} onToggle={() => setInvoiceOpen((was) => !was)} />
@@ -72,11 +73,14 @@ export default function LimousineJobList({ items, accounts, filters, loading, er
   now: Date;
   view: JobListView;
 }) {
+  const invoices = useMxInvoices();
   if (loading) return <p className="px-5 py-8 text-sm text-neutral-500">Loading jobs...</p>;
   if (error) return <EmptyState bare tone="error" title="Could not load jobs" description="The jobs service is unavailable." />;
   if (items.length === 0) return <EmptyState bare title="No limousine jobs yet" description="New jobs will appear here after they are created." />;
   const byId = new Map(items.map((item) => [item.id, item]));
-  const shown = filterJobRows(jobRowsOf(items, accounts, now), filters, now);
+  // Each row's Maximo invoice stage — the status pill and Status filter read it.
+  const rows = jobRowsOf(items, accounts, now).map((r) => ({ ...r, invoice: invoiceStageOf(invoices.get(invoiceKey('LIMOUSINE', r.id))) }));
+  const shown = filterJobRows(rows, filters, now);
   if (shown.length === 0) return <EmptyState bare title="No matching jobs" description="Try a different time range, status, company or job ID." />;
   return (
     <ul className="divide-y divide-neutral-100">

@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
-import StatusBadge from '@/components/ui/StatusBadge';
 import { formatJobDate } from '@/lib/limousineTrip';
 import { chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus, type ChauffeurJob } from '@/lib/chauffeurJobs';
 import { companyOfCustomerName, filterJobRows, type JobRow } from '../_lib/jobList';
@@ -14,14 +13,16 @@ import { CHAUFFEUR_STATUS_LABEL, fetchChauffeurJobs } from '../_lib/chauffeurJob
 import { CHAUFFEUR_JOBS_QUERY_KEY } from '../_lib/queryKeys';
 import { chauffeurSpanOf } from '../_lib/chauffeurJobForm';
 import JobChargesPanel from './JobChargesPanel';
-import JobInvoiceButton from './JobInvoiceButton';
+import { invoiceKey, invoiceStageOf } from '../_lib/mxInvoices';
+import JobInvoiceButton, { useMxInvoices } from './JobInvoiceButton';
+import JobStatusPill from './JobStatusPill';
 import JobInvoicePanel from './JobInvoicePanel';
 import ChauffeurJobForm from './ChauffeurJobForm';
 import CostComparisonList from './CostComparisonList';
 import { useChauffeurCosts } from './useChauffeurCosts';
 import { CHARGE_TYPE_LABEL, totalCents, type ChargeLine } from '@/lib/limousineCharges';
 import { compareCosts, type CostLine } from '@/lib/limousineCostComparison';
-import { JOB_STATUS_TONE, jobStatusKind } from '../_lib/statusStyle';
+import { jobStatusKind } from '../_lib/statusStyle';
 
 /** Limousine page → Chauffeur section: + New Chauffeur Job, Jobs (open and
  *  Completed together). A chauffeur service on its own (no vehicle); its charges
@@ -91,6 +92,8 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
   // The Limousine accounts — to re-link an edited job's saved account by id.
   const accounts = useQuery<{ data: CustomerAccount[] }>({ queryKey: ['limousine-accounts'], queryFn: async () => readJson(await fetch('/api/limousine/accounts')) });
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // Each job's Maximo invoice — the status pill and Status filter read its stage (shared with the rows' Invoice buttons).
+  const invoices = useMxInvoices();
   // A job opened from the header Job ID search shows its details (each search is a new object, so a repeat reopens it).
   const [shownFocus, setShownFocus] = useState<{ id: string } | null>(null);
   if (focus && focus !== shownFocus) {
@@ -113,6 +116,7 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
     date: j.jobDate, time: j.startTime, dropoffTime: j.endTime, dropoffDate: chauffeurEndDate(j.jobDate, j.startTime, j.endTime),
     createdAt: j.createdAt, assigned: chauffeurJobStatus(j, now) !== 'UNASSIGNED',
     farmOut: j.jobType === 'OUTSOURCE', completed: chauffeurJobStatus(j, now) === 'COMPLETED',
+    invoice: invoiceStageOf(invoices.get(invoiceKey('CHAUFFEUR', j.id))),
   }));
   const shown = filterJobRows(rows, filters, now);
 
@@ -142,8 +146,8 @@ function ChauffeurJobList({ onEdit, message, filters, focus }: { onEdit: (job: C
               <li key={j.id} className="px-5 py-2.5">
                 <div className="flex items-center gap-3">
                   <p className="min-w-0 flex-1 truncate text-sm"><span className="font-semibold text-ink">{company}</span><span className="text-neutral-500"> · #{j.jobCode} · {formatJobDate(j.jobDate)} · {chauffeurSpanOf(j)}</span></p>
-                  {/* Assigned splits into In-House and Farm-Out, as on Limousine. */}
-                  <StatusBadge status={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : CHAUFFEUR_STATUS_LABEL[status]} tone={JOB_STATUS_TONE[kind]} size="sm" />
+                  {/* Assigned splits into In-House and Farm-Out, and Completed moves on with the invoice, as on Limousine. */}
+                  <JobStatusPill kind={kind} label={kind === 'FARM_OUT' ? 'Farm-Out Assigned' : CHAUFFEUR_STATUS_LABEL[status]} invoice={r.invoice} />
                   <Button type="button" variant="outline" size="sm" onClick={() => onEdit(j)}>Edit Details</Button>
                   <Button type="button" variant={chargesOpen ? 'primary' : 'outline'} size="sm" aria-expanded={chargesOpen} onClick={() => setChargesId(chargesOpen ? null : j.id)}>Edit Charges</Button>
                   <JobInvoiceButton kind="CHAUFFEUR" jobId={j.id} completed={status === 'COMPLETED'} open={invoiceOpen} controls={invoicePanelId} onToggle={() => setInvoiceJobId(invoiceOpen ? null : j.id)} />
@@ -191,7 +195,7 @@ export default function ChauffeurJobsTab({ view, editing, editingAccount, onEdit
         <p className="label-th">Chauffeur</p>
         <h2 id={headingId} className="mt-1 text-lg font-semibold text-ink">{TITLES[view]}</h2>
         {view === 'new' && <p className="mt-1 text-sm text-neutral-500">A chauffeur service on its own — no vehicle. Charged from Rates → Chauffeur (minimum 8 hours).</p>}
-        {isList && filters && onFiltersChange && <JobListControls idPrefix={`cj-${view}`} value={filters} onChange={onFiltersChange} />}
+        {isList && filters && onFiltersChange && <JobListControls idPrefix={`cj-${view}`} value={filters} onChange={onFiltersChange} invoiceStages />}
       </div>
       {body}
     </section>

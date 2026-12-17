@@ -1,6 +1,6 @@
 /** Limousine / Chauffeur job → Maximo invoice, as the screens read it. */
-import type { SemanticTone } from '@/components/ui/statusTones';
 import type { DraftBlocker } from '@/lib/limoInvoice/draft';
+import type { InvoiceStage } from './jobList';
 import type { InvoiceJobKind, InvoiceSummary } from '@/lib/limoInvoice/types';
 import { formatSgd } from '@/lib/limousineCharges';
 import { fetchEnvelope, jsonInit } from './limoFetch';
@@ -37,16 +37,18 @@ export function invoicesByJob(list: readonly InvoiceSummary[] | undefined): Map<
   return new Map((list ?? []).map((invoice) => [invoiceKey(invoice.kind, invoice.jobId), invoice]));
 }
 
-export interface InvoiceBadge { label: string; tone: SemanticTone }
+/** Maximo invoice statuses that read as billed. The invoice is created at
+ *  REVIEWED; it reads Billed once the stored Maximo status (mx_invoice_status)
+ *  is one of these — kept here so the list can grow with Maximo's workflow. */
+export const MX_BILLED_INVOICE_STATUSES: readonly string[] = ['BILLED'];
 
-/** The pill on a job row: the invoice number once Maximo has issued it. */
-export function invoiceBadgeOf(invoice: InvoiceSummary | undefined): InvoiceBadge | null {
-  if (!invoice) return null;
-  if (invoice.status === 'QUEUED') return { label: 'Invoice sending', tone: 'info' };
-  if (invoice.status === 'FAILED') return { label: 'Invoice failed', tone: 'danger' };
-  // Made in mock mode: nothing is in Maximo, so it must not read as invoiced.
-  if (invoice.test) return { label: `Test ${invoice.invoiceNo ?? 'invoice'}`, tone: 'neutral' };
-  return { label: invoice.invoiceNo ?? 'Invoiced', tone: invoice.amountMatches === false ? 'warning' : 'success' };
+/** The job's invoice stage as Maximo has it: Created once Maximo issued the
+ *  invoice number, Billed once Maximo's status for it is billed. Sending, failed
+ *  and test-mode invoices are not in Maximo, so they have no stage (null). */
+export function invoiceStageOf(invoice: InvoiceSummary | undefined): InvoiceStage | null {
+  if (!invoice || invoice.status !== 'SENT' || invoice.test) return null;
+  const mxStatus = invoice.invoiceStatus?.trim().toUpperCase() ?? '';
+  return MX_BILLED_INVOICE_STATUSES.includes(mxStatus) ? 'billed' : 'created';
 }
 
 /** Poll faster while an invoice is on its way to Maximo. */

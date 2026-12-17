@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InvoiceSummary } from '@/lib/limoInvoice/types';
-import { formatMoney, formatSentAt, invoiceBadgeOf, invoiceKey, invoiceRefetchMs, invoicesByJob, panelStateOf, retryWaitOf, standingInvoice, waitText, type InvoicePreviewData } from './mxInvoices';
+import { formatMoney, formatSentAt, invoiceKey, invoiceStageOf, invoiceRefetchMs, invoicesByJob, panelStateOf, retryWaitOf, standingInvoice, waitText, type InvoicePreviewData } from './mxInvoices';
 
 const JOB_ID = '6f1c2f7e-5b0a-4d53-9a53-1f0a8f3f2b11';
 
@@ -28,20 +28,18 @@ describe('invoicesByJob', () => {
   });
 });
 
-describe('invoiceBadgeOf', () => {
-  it('shows the invoice number once sent', () => {
-    expect(invoiceBadgeOf(invoice())).toEqual({ label: 'CXI00191502', tone: 'success' });
+describe('invoiceStageOf', () => {
+  it('reads Created once Maximo issued the invoice, Billed once its Maximo status is BILLED', () => {
+    expect(invoiceStageOf(invoice())).toBe('created');
+    expect(invoiceStageOf(invoice({ invoiceStatus: null }))).toBe('created');
+    expect(invoiceStageOf(invoice({ invoiceStatus: 'BILLED' }))).toBe('billed');
+    expect(invoiceStageOf(invoice({ invoiceStatus: ' billed ' }))).toBe('billed');
   });
-  it('warns when Maximo billed a different amount', () => {
-    expect(invoiceBadgeOf(invoice({ amountMatches: false }))).toEqual({ label: 'CXI00191502', tone: 'warning' });
-  });
-  it('never shows a test row as invoiced', () => {
-    expect(invoiceBadgeOf(invoice({ test: true, invoiceNo: 'MOCK00000007' }))).toEqual({ label: 'Test MOCK00000007', tone: 'neutral' });
-  });
-  it('shows sending and failed states, and nothing without an invoice', () => {
-    expect(invoiceBadgeOf(invoice({ status: 'QUEUED', invoiceNo: null }))).toEqual({ label: 'Invoice sending', tone: 'info' });
-    expect(invoiceBadgeOf(invoice({ status: 'FAILED', invoiceNo: null }))).toEqual({ label: 'Invoice failed', tone: 'danger' });
-    expect(invoiceBadgeOf(undefined)).toBeNull();
+  it('has no stage without an invoice in Maximo: none, sending, failed or test mode', () => {
+    expect(invoiceStageOf(undefined)).toBeNull();
+    expect(invoiceStageOf(invoice({ status: 'QUEUED', invoiceNo: null }))).toBeNull();
+    expect(invoiceStageOf(invoice({ status: 'FAILED', invoiceNo: null }))).toBeNull();
+    expect(invoiceStageOf(invoice({ test: true, invoiceNo: 'MOCK00000007', invoiceStatus: 'BILLED' }))).toBeNull();
   });
 });
 
