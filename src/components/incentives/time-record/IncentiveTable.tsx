@@ -209,7 +209,7 @@ function DraftRowFields({
         value={row.amountCcr}
         onChange={(e) => onCell('amountCcr', e.target.value)}
         placeholder={autoGross(row.incentiveType, amounts)?.toFixed(2) ?? '0.00'}
-        aria-label={`Amount (SGD) (CCR), row ${index + 1}`}
+        aria-label={`CCR amount (SGD), row ${index + 1}`}
         className={INPUT}
       />
       <input
@@ -217,7 +217,7 @@ function DraftRowFields({
         value={row.amountAdmin}
         onChange={(e) => onCell('amountAdmin', e.target.value)}
         placeholder="0.00"
-        aria-label={`Amount (SGD) (Admin), row ${index + 1}`}
+        aria-label={`Admin amount (SGD), row ${index + 1}`}
         className={INPUT}
       />
       <button
@@ -262,7 +262,7 @@ function IncentiveDraftEditor({
   return (
     <div className="rounded-2xl border border-[var(--color-warm-border)] bg-surface-raised p-4">
       <div className={`${ROW_GRID} mb-1 text-xs font-medium text-neutral-500`} aria-hidden>
-        <span>#</span><span>Incentive type</span><span>Amount (SGD) (CCR)</span><span>Amount (SGD) (Admin)</span><span />
+        <span>#</span><span>Incentive type</span><span>CCR amount (SGD)</span><span>Admin amount (SGD)</span><span />
       </div>
       <div className="space-y-2">
         {draft.map((r, i) => (
