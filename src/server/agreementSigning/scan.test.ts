@@ -1,4 +1,4 @@
-import { EncryptedPDFError, PDFDocument, PDFName } from 'pdf-lib';
+import { decodePDFRawStream, EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inspectPdf, extractPageImages } from './scan';
@@ -49,6 +49,48 @@ describe('inspectPdf', () => {
     const doc = await PDFDocument.load(await makeScanPdf({ pages: 2 }));
     doc.getPage(1).drawText('Synthetic overlay');
     expect(await inspectPdf(await doc.save())).toMatchObject({ ok: true, pageCount: 2, scanned: false });
+  });
+
+  it.each(['empty', 'invisibleOcr'] as const)('accepts and previews a scanner %s text stream', async (scannerTextBlock) => {
+    const bytes = await makeScanPdf({ scannerTextBlock });
+    const page = (await PDFDocument.load(bytes)).getPage(0);
+    const contents = page.node.lookup(PDFName.Contents, PDFArray);
+    expect(contents.size()).toBe(2);
+    const block = decodePDFRawStream(contents.lookup(1, PDFRawStream)).decode();
+    const empty = scannerTextBlock === 'empty';
+    expect(Buffer.from(block).toString('latin1')).toBe(empty
+      ? 'BT\n/F12 1 Tf\n3 Tr\nET\n' : 'BT /F1 12 Tf 3 Tr (HELLO) Tj ET');
+    expect(page.node.Resources()?.lookup(PDFName.Font, PDFDict).has(PDFName.of(empty ? 'F12' : 'F1'))).toBe(true);
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned: true });
+    const [preview] = await extractPageImages(bytes);
+    expect(await sharp(preview).metadata()).toMatchObject({ format: 'jpeg', width: 800 });
+  });
+
+  it('rejects visible text in the second scanner stream', async () => {
+    const bytes = await makeScanPdf({ scannerTextBlock: 'visible' });
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned: false });
+    await expect(extractPageImages(bytes)).rejects.toThrow('Only scanned PDFs');
+  });
+
+  it.each(['(a)Tj', '[(a) -12 <62>]TJ', "(a)'", '1 2 (a)"'])('checks render mode at %s', async (show) => {
+    const scan = (mode: string) => rawScan({ content: [
+      'q 100 0 0 60 0 0 cm /Im1 Do Q', 'BT /F1 12 Tf 3 Tr', mode + ' ' + show + ' ET',
+    ] });
+    expect(await inspectPdf(await scan(''))).toMatchObject({ scanned: true });
+    expect(await inspectPdf(await scan('7 Tr'))).toMatchObject({ scanned: false });
+  });
+
+  it.each([
+    ['BT ET', true],
+    ['BT (text) Tj 3 Tr ET', false],
+    ['BT 3 Tr ET BT 20 40 Td (a) Tj ET', true],
+    ['q BT 3 Tr ET Q BT (a) Tj ET', false],
+    ['BT 3 Tr ET q BT 0 Tr ET Q BT (a) Tj ET', true],
+    ['BT 3 Tr (0 Tr % /Im1 Do (nested) \\) Tj) Tj ET', true],
+    ['BT 3 Tr (a) Tj 0 Tr (b) Tj ET', false],
+  ] as const)('tracks text state and skips literal contents in %s', async (text, scanned) => {
+    const bytes = await rawScan({ content: ['q 100 0 0 60 0 0 cm /Im1 Do Q', text] });
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned });
   });
 
   it('distinguishes invalid magic from a broken PDF', async () => {
@@ -103,7 +145,6 @@ describe('inspectPdf', () => {
     'q 100 0 0 60 3 0 cm /Im1 Do Q',
     'q 95 0 0 60 0 0 cm /Im1 Do Q',
     'q 100 0 0 60 0 0 cm /Im1 Do /Im1 Do Q',
-    'q 100 0 0 60 0 0 cm /Im1 Do Q BT ET',
     'q 100 0 0 60 0 0 cm /Missing Do Q',
     'q 100 0 0 60 0 0 cm Q',
   ])('checks actual placement and draws for %s', async (stream) => {

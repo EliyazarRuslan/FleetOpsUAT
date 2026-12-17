@@ -73,21 +73,53 @@ function concatenate([a, b, c, d, e, f]: TransformationMatrix, [u, v, w, h, x, y
   ];
 }
 
+// Skip text operands without treating OCR words, escapes or '%' inside a
+// literal as commands or comments. PDF strings can nest and touch operators.
+function* contentTokens(content: string) {
+  const tokens = /%[^\r\n]*|<[\da-fA-F\s]*>|\/?[^\s/()[\]<>%]+|[^\s]/g;
+  let match;
+  while ((match = tokens.exec(content))) {
+    const token = match[0];
+    if (token.startsWith('%') || token === '[' || token === ']' || token.endsWith('>')) continue;
+    if (token !== '(') {
+      yield token;
+      continue;
+    }
+    let depth = 1;
+    while (depth && tokens.lastIndex < content.length) {
+      const char = content[tokens.lastIndex++];
+      if (char === '\\') tokens.lastIndex++;
+      else if (char === '(') depth++;
+      else if (char === ')') depth--;
+    }
+    if (depth) throw new Error('Unterminated PDF string');
+  }
+}
+
+const textShows = new Set(['Tj', 'TJ', "'", '"']);
+const nonPainting = new Set([
+  'gs', 're', 'W', 'W*', 'n', 'BMC', 'EMC',
+  'BT', 'ET', 'Tf', 'Tc', 'Tw', 'Tz', 'TL', 'Ts', 'Td', 'TD', 'Tm', 'T*',
+]);
+
 function singleDraw(page: PDFPage) {
   let matrix: TransformationMatrix = [1, 0, 0, 1, 0, 0];
-  const stack: TransformationMatrix[] = [];
+  // Text rendering mode persists across BT/ET and is part of the q/Q state.
+  let renderMode = 0;
+  const stack: { matrix: TransformationMatrix; renderMode: number }[] = [];
   let draw: { key: PDFName; matrix: TransformationMatrix } | undefined;
   let operands: string[] = [];
-  // Only recognise scanner graphics commands. Never interpret strings or inline
-  // image data as operators. A slash delimits a name even without whitespace.
-  const tokens = contentText(page).replace(/%[^\r\n]*/g, '').match(/\/[^\s/]+|[^\s/]+/g) ?? [];
-  for (const token of tokens) {
-    if (token === 'BT' || token === 'BI') return;
-    if (token === 'q') stack.push(matrix);
+  for (const token of contentTokens(contentText(page))) {
+    if (token === 'q') stack.push({ matrix, renderMode });
     else if (token === 'Q') {
       const saved = stack.pop();
       if (!saved) return;
-      matrix = saved;
+      ({ matrix, renderMode } = saved);
+    } else if (token === 'Tr') {
+      if (operands.length !== 1) return;
+      renderMode = Number(operands[0]);
+    } else if (textShows.has(token)) {
+      if (renderMode !== 3) return;
     } else if (token === 'cm') {
       if (operands.length !== 6) return;
       matrix = concatenate(matrix, operands.map(Number));
@@ -97,7 +129,7 @@ function singleDraw(page: PDFPage) {
     } else if (token.startsWith('/') || Number.isFinite(Number(token))) {
       operands.push(token);
       continue;
-    } else if (!['gs', 're', 'W', 'W*', 'n', 'BMC', 'EMC'].includes(token)) {
+    } else if (!nonPainting.has(token)) {
       return;
     }
     operands = [];
