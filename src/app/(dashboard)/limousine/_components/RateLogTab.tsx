@@ -4,6 +4,7 @@ import { fmtMoney } from '@/lib/format/number';
 import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import ErrorState from '@/components/ui/ErrorState';
 import EmptyState from '@/components/ui/EmptyState';
 import Select from '@/components/ui/Select';
 import { formatJobDateTimeOfInstant } from '@/lib/limousineTrip';
@@ -126,7 +127,7 @@ function RateLogResults({ log, q, filtered, onShowOlder }: {
   const rows = log.data?.data ?? [];
   const more = Boolean(log.data?.more);
   if (log.isLoading) return <p className="text-sm text-neutral-500">Loading the Rate Log…</p>;
-  if (log.isError) return <EmptyState bare tone="error" title="Could not load the Rate Log" description={log.error.message} />;
+  if (log.isError) return <ErrorState bare role="alert" what="the Rate Log" title="Could not load the Rate Log" error={log.error} onRetry={log.refetch} />;
   if (rows.length === 0) return <EmptyState bare {...rateLogEmptyText(filtered)} />;
   return (
     <>

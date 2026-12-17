@@ -32,7 +32,7 @@ const ACTION_OPTIONS = [
 
 const CONTROL =
   'h-9 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-2.5 text-xs text-ink ' +
-  'placeholder:text-neutral-500 focus:border-ink focus:outline-none sm:h-8';
+  'placeholder:text-neutral-500 focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-8';
 
 export default function AuditFilterBar({
   filters,

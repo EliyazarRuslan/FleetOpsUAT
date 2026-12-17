@@ -298,11 +298,13 @@ export function formatJobDate(ymd: string): string {
 
 /** Dashboard instant labels. Keep the trip card and job code formats separate. */
 export function formatJobDateOfInstant(iso: string): string {
-  return Number.isNaN(Date.parse(iso)) ? '' : fmtDate(iso);
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? '' : fmtDate(new Date(ms));
 }
 
 export function formatJobDateTimeOfInstant(iso: string): string {
-  return Number.isNaN(Date.parse(iso)) ? '' : fmtDateTime(iso);
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? '' : fmtDateTime(new Date(ms));
 }
 
 /** Stop text on the card — airports as "SIN T3 SQ321", others as typed. */

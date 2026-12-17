@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Worktree: `/Users/eliyazar/Documents/MX Project/FleetOps/fleetops-maximo`, branch `feat/maximo-two-way`. Never `git checkout` in the main checkout. Never push. Commit per task with **explicit pathspecs**; never put `-n` anywhere in the same shell call as `git commit` (a repo hook reads it as `--no-verify`).
+- Worktree: `<WORKTREE>`, branch `feat/maximo-two-way`. Never `git checkout` in the main checkout. Never push. Commit per task with **explicit pathspecs**; never put `-n` anywhere in the same shell call as `git commit` (a repo hook reads it as `--no-verify`).
 - **No database connection of any kind** from a worker: no migration, no "syntax check", no probe. Tests mock `@/lib/db`.
 - `MAXIMO_SYNC_MODE=off` → no pool call, no write, no email, API 404; each scheduled job returns on its first line (spec §5.1). Tables missing → the same no-op (§5.2). A scheduled job never throws (§5.3).
 - Do not edit `src/server/workflow/**`, any quotation approve / reject route, `src/proxy.ts`, `prisma/schema.prisma`, `fc_fleet_listing` / `vehicles` writers, or `fc_vendors` code (§5.4).

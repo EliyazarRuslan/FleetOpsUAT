@@ -121,7 +121,7 @@ export default function DashboardClientLayout({
         <div className="flex flex-col items-center gap-4">
           <div className="flex size-12 items-center justify-center rounded-xl bg-charcoal">
             <svg
-              className="size-6 text-primary"
+              className="size-6 text-[var(--color-primary-on-dark)]"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"

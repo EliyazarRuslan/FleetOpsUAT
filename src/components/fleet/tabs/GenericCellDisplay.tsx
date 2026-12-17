@@ -8,13 +8,13 @@ import type { ColumnDef } from './genericFleetTypes';
 const LONG_CAP = 'max-w-[7rem] xl:max-w-[8rem] min-[1400px]:max-w-[10rem] 2xl:max-w-[16rem]';
 
 /** Read-only rendering of one generic-tab value, by column kind. */
-export default function GenericCellDisplay({ column, value }: { column: ColumnDef; value: unknown }) {
+export default function GenericCellDisplay({ column, value, interactive }: { column: ColumnDef; value: unknown; interactive?: boolean }) {
   const badge = column.badge?.(value);
   if (badge) return <StatusBadge tone={badge.tone} size="sm">{badge.text}</StatusBadge>;
-  if (column.kind === 'cce') return <CceText value={value} className={LONG_CAP} />;
+  if (column.kind === 'cce') return <CceText value={value} interactive={interactive} className={LONG_CAP} />;
   const text = column.format ? column.format(value) : String(value ?? '');
   if (column.kind === 'plate') return <PlateCell plate={text} />;
-  if (column.kind === 'long') return <TruncCell text={fixKnownTypos(text)} className={LONG_CAP} />;
+  if (column.kind === 'long') return <TruncCell text={fixKnownTypos(text)} interactive={interactive} className={LONG_CAP} />;
   if (!text) return <span className="text-decor">—</span>;
   // Dates and numbers stay on one line; short free text (statuses) may wrap.
   if (column.type === 'date' || column.type === 'number' || column.format) return <span className="whitespace-nowrap">{text}</span>;

@@ -18,6 +18,7 @@ describe('fmtInt', () => {
     expect(fmtInt(1234567)).toBe('1,234,567');
     expect(fmtInt(999)).toBe('999');
     expect(fmtInt(12.6)).toBe('13');
+    expect(fmtInt(-0.4)).toBe('0');
     expect(fmtInt(-4500)).toBe('-4,500');
   });
   it('accepts numeric strings and falls back on junk', () => {
@@ -115,6 +116,9 @@ describe('short dashboard money labels', () => {
     expect(fmtMoneyAxis(12.6)).toBe('SGD 13');
     expect(fmtMoneyAxis(1000)).toBe('SGD 1.0k');
     expect(fmtMoneyAxis(-1250)).toBe('-SGD 1.3k');
+    expect(fmtMoneyAxis(999_499)).toBe('SGD 999k');
+    expect(fmtMoneyAxis(999_500)).toBe('SGD 1.00M');
+    expect(fmtMoneyAxis(-999_500)).toBe('-SGD 1.00M');
     expect(fmtMoneyAxis(10500)).toBe('SGD 11k');
   });
 });

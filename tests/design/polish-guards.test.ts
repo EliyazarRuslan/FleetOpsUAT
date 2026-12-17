@@ -53,7 +53,7 @@ it('dashboard text uses accent ink instead of fill-only utilities', () => {
   expect('text-primary-accessible text-primary-on-dark text-[var(--ds-accent-text)]').not.toMatch(fill);
   const hits: string[] = [];
   for (const [file, lines] of scopeLines('dashboard')) {
-    if (!file.endsWith('.tsx') || !lines.some(line => fill.test(line))) continue;
+    if (!/\.tsx?$/.test(file) || !lines.some(line => fill.test(line))) continue;
     const tree = ts.createSourceFile(file, lines.join('\n'), ts.ScriptTarget.Latest, true);
     function visit(node: ts.Node) {
       if ((ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) && fill.test(node.text)) {
@@ -70,15 +70,56 @@ it('dashboard text uses accent ink instead of fill-only utilities', () => {
     }
     visit(tree);
   }
+  const cssFill = /(?:^|;\s*)color:\s*var\(\s*--(?:color-primary(?:-(?:dark|hover|light|lighter|50|100))?|ds-accent(?:-(?:hover|fill|wash|subtle|grad-[12]))?)\s*[,)]/;
+  expect('color: var(--ds-accent);').toMatch(cssFill);
+  expect('border-color: var(--color-primary); color: var(--ds-accent-text);').not.toMatch(cssFill);
+  for (const { file, selector, body } of cssRules('dashboard', rule => {
+    // Mobile help steps and legacy field controls never render in the dashboard.
+    if (rule.selector === '.guide-num') return false;
+    return rule.parent?.type !== 'rule' || rule.parent.selector !== 'body:not(:has(.dashboard-theme))';
+  })) {
+    if (cssFill.test(body) || fill.test(body)) hits.push(file + ': ' + selector);
+  }
   expect(hits).toEqual([]);
 });
 
-const weakFocus = /focus(?:-visible|-within)?:!?(?:ring|outline)-(?:offset-white|primary\b|(?:amber|yellow)-|\[[^\]]*--color-primary|[^\s'"`]+\/(?:\d{1,2}\b|\[0?\.\d+\]))/;
+const weakFocus = /(?<!not-)focus(?:-visible|-within)?:(?:[^\s'"`{}:]+:)*!?(?:ring|outline)-(?:offset-white|primary\b|(?:amber|yellow)-|\[[^\]]*--(?:color-primary|ds-accent)|[^\s'"`]+\/(?:\d{1,2}\b|\[0?\.\d+\]))/;
+
+function missingRing(classes: string) {
+  if (!/\bfocus(?:-visible)?:(?:[^\s:]+:)*!?outline-none\b/.test(classes)) return false;
+  return !['ring', 'outline'].some(mark =>
+    new RegExp('\\bfocus(?:-visible)?:' + mark + '-(?:[2-9]|[1-9]\\d+)(?:\\s|$)').test(classes) &&
+    new RegExp('\\bfocus(?:-visible)?:' + mark + '-(?:ink|focus)(?:\\s|$)').test(classes));
+}
+
 describe('focus ring (dashboard)', () => {
+  it('requires a visible replacement when suppressing outlines', () => {
+    for (const cls of ['focus:outline-none', 'focus-visible:hover:outline-none',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400']) {
+      expect(missingRing(cls)).toBe(true);
+    }
+    expect(missingRing('focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink')).toBe(false);
+    const hits: string[] = [];
+    for (const [file, lines] of scopeLines('dashboard')) {
+      if (!/\.tsx?$/.test(file) || !lines.some(line => line.includes('outline-none'))) continue;
+      const tree = ts.createSourceFile(file, lines.join('\n'), ts.ScriptTarget.Latest, true);
+      function visit(node: ts.Node) {
+        if ((ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) && missingRing(node.text)) {
+          const composite = ts.findAncestor(node, parent => ts.isJsxElement(parent) &&
+            /\bcontrol-composite\b/.test(parent.openingElement.getText()));
+          if (!composite) hits.push(file + ':' + (tree.getLineAndCharacterOfPosition(node.getStart()).line + 1));
+        }
+        ts.forEachChild(node, visit);
+      }
+      visit(tree);
+    }
+    expect(hits).toEqual([]);
+  });
   it('no accent, faded ring or white ring offset', () => {
-    for (const token of ['focus-within:ring-[var(--color-primary)]', 'focus-visible:outline-primary', 'focus:ring-amber-400', 'focus:ring-ink/40']) {
+    for (const token of ['focus-within:ring-[var(--color-primary)]', 'focus-visible:outline-primary', 'focus:ring-amber-400', 'focus:ring-ink/40', 'focus-visible:hover:ring-primary', 'focus-visible:outline-[var(--ds-accent)]']) {
       expect(token).toMatch(weakFocus);
     }
+    expect('not-focus-visible:hover:ring-[var(--color-primary)]').not.toMatch(weakFocus);
     expect(scanScope('dashboard', weakFocus, 'focus-ring')).toEqual([]);
   });
 });
@@ -114,6 +155,11 @@ describe('dashboard chrome', () => {
     expect(active).toContain('var(--ds-chrome-active-text)');
     expect(rules.get('.dashboard-header')).toContain('var(--ds-header-bg)');
     expect(rules.get('.dashboard-header :focus-visible')).toContain('var(--ds-header-focus)');
+    const surfaceFocus = [...rules.entries()].find(([selector]) =>
+      selector.includes('.dashboard-header :is(.account-menu, [data-theme-panel], .page-search) :focus-visible'));
+    expect(surfaceFocus?.[1])
+      .toContain('var(--color-focus)');
+    expect(readFileSync('src/components/layout/topbar/PageSearch.tsx', 'utf8')).toContain('page-search');
   });
 });
 

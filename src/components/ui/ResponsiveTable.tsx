@@ -289,9 +289,7 @@ export default function ResponsiveTable<T>({
   if (error) {
     return (
       <div className={cn('w-full', className)}>
-        <div role="alert" className="flat-table-error">
-          <ErrorState what="records" error={error} onRetry={onRetry} />
-        </div>
+        <ErrorState role="alert" className="flat-table-error" what="records" error={error} onRetry={onRetry} />
       </div>
     );
   }

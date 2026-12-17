@@ -60,7 +60,7 @@ function PageSearch({ search, setSearch, noMatches }: { search: string; setSearc
       <input type="search" aria-label="Find a page" placeholder="Find a page…" value={search}
         onChange={event => setSearch(event.target.value)}
         className="nav-search min-h-11 w-full border px-3 text-sm" />
-      {search && <button type="button" onClick={() => setSearch('')} className="shell-control interactive min-h-11 px-2 text-xs" aria-label="Clear page search">Clear search</button>}
+      {search && <button type="button" onClick={() => setSearch('')} className="shell-control interactive min-h-11 min-w-11 px-2 text-xs" aria-label="Clear page search">Clear search</button>}
       {noMatches && <p role="status" className="shell-muted px-2 py-2 text-xs">No matching pages</p>}
     </div>
   );

@@ -374,7 +374,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="touch-hit inline-flex h-8 shrink-0 cursor-not-allowed items-center justify-center whitespace-nowrap rounded-md bg-neutral-200 px-2.5 text-sm font-semibold text-neutral-500"
+                className={cn('touch-hit inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold', DISABLED_CONTROL)}
               >
                 Assign to {assignLabel}
               </button>
@@ -409,7 +409,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             const canToggle = Boolean(r.unsuccessful || r.ccr?.trim());
             return (
               <label
-                className={`flex h-8 shrink-0 select-none items-center gap-1.5 px-1 text-sm font-normal ${canToggle ? 'cursor-pointer text-neutral-700' : 'cursor-not-allowed text-neutral-500'}`}
+                className={`flex h-8 shrink-0 select-none items-center gap-1.5 px-1 text-sm font-normal ${canToggle ? 'cursor-pointer text-neutral-700' : 'cursor-not-allowed text-disabled-fg'}`}
                 title={canToggle ? "CCR won't proceed with this job — vehicle needs to be returned" : 'Assign a CCR first — a job without an assignee cannot fail'}
               >
                 <input

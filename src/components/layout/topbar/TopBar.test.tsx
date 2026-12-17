@@ -161,11 +161,13 @@ describe('TopBar', () => {
       vi.useRealTimers();
     }
   });
-  it('Sign Out clears the assistant history before redirecting to login', async () => {
+  it('Sign Out clears the theme cache and assistant history before redirecting to login', async () => {
     installLocalStorageStub();
     localStorage.setItem(historyKey('fleetops', 1), '[{"role":"user","content":"q"}]');
     localStorage.setItem(historyKey('general', 1), '[]');
     localStorage.setItem(ASSISTANT_OPEN_KEY, '1');
+    localStorage.setItem('fleetops:theme', '{"userId":1,"theme":"pink","mode":"dark"}');
+    localStorage.setItem('fleetops:theme-mode', 'dark');
     let storageAtRedirect = -1;
     nav.push.mockImplementation(() => { storageAtRedirect = localStorage.length; });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"success":true}', { status: 200 })));

@@ -29,6 +29,7 @@ export default function UserDetailHeader({ target }: { target: UserRow }) {
         </StatusBadge>
         <Link
           href="/settings?section=users"
+          data-pill
           data-variant="command"
           data-size="sm"
           className={buttonClasses('command', 'sm', 'hidden sm:inline-flex')}

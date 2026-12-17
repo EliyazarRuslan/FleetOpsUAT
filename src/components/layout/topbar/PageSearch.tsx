@@ -24,7 +24,7 @@ import { IconButton } from './IconButton';
 const shellClass = (expanded: boolean) =>
   cn('relative min-w-0 sm:min-w-60 sm:max-w-md sm:flex-1', expanded && 'max-sm:absolute max-sm:inset-x-3 max-sm:top-3 max-sm:z-30');
 const fieldClass = (expanded: boolean) =>
-  cn('flex h-10 items-center gap-2 rounded-md border border-[var(--color-primary-100)] bg-surface-raised px-3 text-sm focus-within:border-[var(--color-primary)]', !expanded && 'max-sm:hidden');
+  cn('page-search flex h-10 items-center gap-2 rounded-md border border-[var(--color-primary-100)] bg-surface-raised px-3 text-sm focus-within:border-[var(--color-primary)]', !expanded && 'max-sm:hidden');
 
 /** The phone-only search icon; hidden while the field is open. */
 function SearchIconTrigger({ hidden, onOpen }: { hidden: boolean; onOpen: () => void }) {
@@ -67,7 +67,7 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
     if (flat.length > 0) return null;
     return normalized.length < SEARCH_MIN_CHARS ? 'No matching pages' : `No pages or records match “${normalized}”`;
   })();
-  const boxClass = 'absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-warm-border bg-surface-overlay py-1 shadow-[var(--shadow-raised)]';
+  const boxClass = 'page-search absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-warm-border bg-surface-overlay py-1 shadow-[var(--shadow-raised)]';
 
   // One polite live region, updated only when a query's results settle.
   const settledMessage = liveMessage(groups, rec, query);
@@ -175,7 +175,7 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
           onChange={(event) => { setQuery(event.target.value); setActiveKey(null); }}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
-          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-neutral-500 focus:outline-none focus-visible:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-neutral-500"
         />
         <kbd className="hidden rounded-sm border border-warm-border px-1.5 text-3xs text-neutral-500 sm:inline">⌘K</kbd>
       </label>

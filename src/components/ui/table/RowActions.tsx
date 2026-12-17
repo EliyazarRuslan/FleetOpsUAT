@@ -93,7 +93,7 @@ function MenuItem({ action, onPick }: { action: RowAction; onPick: (a: RowAction
         className={cn(
           'block min-h-11 w-full px-3 py-2 text-left md:pointer-fine:min-h-0 text-sm focus-visible:bg-neutral-100',
           FOCUS_RING_INSET,
-          DISABLED_CONTROL,
+          DISABLED_CONTROL, 'disabled:border-transparent disabled:bg-transparent',
           action.danger ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]' : 'text-neutral-600 hover:bg-neutral-50 hover:text-ink',
         )}
       >

@@ -18,7 +18,7 @@ interface DraftType {
 }
 
 const pill =
-  'h-10 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 text-sm focus:border-ink focus:outline-none';
+  'h-10 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 text-sm focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /**
  * One incentive table's type list (DETAILING or RECOVERY) — view as pills,

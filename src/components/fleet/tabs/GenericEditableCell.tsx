@@ -27,9 +27,9 @@ function hasValue(column: ColumnDef, value: unknown): boolean {
 }
 
 /** The resting (not editing) value: formatted display or a muted dash. */
-function Resting({ column, value }: { column: ColumnDef; value: unknown }) {
+function Resting({ column, value, interactive }: { column: ColumnDef; value: unknown; interactive?: boolean }) {
   return hasValue(column, value)
-    ? <GenericCellDisplay column={column} value={value} />
+    ? <GenericCellDisplay interactive={interactive} column={column} value={value} />
     : <span className="text-neutral-500">—</span>;
 }
 
@@ -105,7 +105,7 @@ export default function GenericEditableCell({ value, column, rowId, onSave, disa
         aria-label={`Edit ${column.label}`}
         title="Click to edit"
       >
-        <span className="min-w-0"><Resting column={column} value={value} /></span>
+        <span className="min-w-0"><Resting interactive={false} column={column} value={value} /></span>
         <PencilIcon />
       </button>
     );

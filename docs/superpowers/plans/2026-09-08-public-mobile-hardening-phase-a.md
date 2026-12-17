@@ -1995,7 +1995,7 @@ Expected: all clean / green.
 This branch lives in the worktree `../fleetops-hardening-a`, which has its own `.next`, so the pm2 dev server (shared tree, 4010) keeps running and must NOT be stopped. Another session builds and runs `next start -p 4012` from the shared tree — never build there, never use 4012.
 
 ```bash
-cd "/Users/eliyazar/Documents/MX Project/fleetops-hardening-a" && npm run build
+cd "<WORKTREE>" && npm run build
 ```
 Expected: build succeeds; no warnings about `src/instrumentation.ts`.
 

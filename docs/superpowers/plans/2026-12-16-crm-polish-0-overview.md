@@ -26,8 +26,8 @@ Stage 0 (the screenshot harness) is already built on the branch and is documente
 
 Every task's requirements include this section.
 
-- **Checkout:** `/Users/eliyazar/Documents/MX Project/FleetOps/fleetops-crm-polish`, branch `feat/crm-ui-polish`, cut from `uat/main` at `925428aa`. One writer at a time.
-- **CRM source, read only:** `/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV` at `607352a8`. Port rules, recipes, assets and behaviour. Never port a component.
+- **Checkout:** `.`, branch `feat/crm-ui-polish`, cut from `uat/main` at `925428aa`. One writer at a time.
+- **CRM source, read only:** `<CRM_REPO>` at `607352a8`. Port rules, recipes, assets and behaviour. Never port a component.
 - **Scope:** `src/app/(dashboard)` and `src/components`, without `src/components/mobile` and `src/components/runner`. Out of bounds: `src/app/m`, `q`, `r`, `j`, `v`, `(auth)`, `guide`, `public/voucher-print.*`, PDF builders, export builders, `src/server/money.ts`.
 - **No visible change outside the dashboard.** The default look is the unattributed `:root`. Other looks are `html[data-theme='<id>']`. The dashboard layout removes theme attributes when it unmounts.
 - **Contrast floors, never loosened:** text tiers 7:1; disabled text 4.5:1 and lower contrast than caption text; on-accent 4.5:1; focus ring 3:1 on every surface and on chrome; chrome primary text 7:1, other chrome text 4.5:1; status text on its tint 4.5:1; white on status solids 4.5:1; chart series 3:1 on cards; off-switch track 3:1. No assertion in `tests/design/color-contrast.test.ts` or `tests/design/dark-mode-guards.test.ts` is weakened or deleted; they are extended.
@@ -73,7 +73,7 @@ Per stage, by the lead, in this order: `npm run visual -- stop` (never build wit
 ### End-to-end proof
 
 Proof images and logs live outside Git in
-`/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/proof/` (referred to as `$PROOF`). Each capture run gets its own directory, named in the stage file.
+`<PROOF_DIR>/` (referred to as `$PROOF`). Each capture run gets its own directory, named in the stage file.
 
 ```bash
 export VISUAL_OUTPUT="$PROOF/<run-name>"

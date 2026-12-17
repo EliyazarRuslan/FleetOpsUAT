@@ -148,6 +148,15 @@ describe('switching looks', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
+  it('handles a skipped transition without losing the new look', () => {
+    const ready = Promise.reject(new DOMException('Skipped', 'AbortError'));
+    const caught = vi.spyOn(ready, 'catch');
+    transitions().mockImplementation(swap => { swap(); return { ready }; });
+    applyLook({ theme: 'pink', mode: 'light' });
+    expect(caught).toHaveBeenCalledWith(expect.any(Function));
+    expect(html().dataset.theme).toBe('pink');
+  });
+
   it('never cross-fades under reduced motion', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
     const start = transitions();

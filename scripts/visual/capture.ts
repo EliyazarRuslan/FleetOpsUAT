@@ -47,6 +47,7 @@ export function parseWidths(filter?: string) {
 }
 
 type Findings = {
+  runningAnimations?: number;
   overflow: Record<string, number>; violations: readonly unknown[]; errors: readonly string[];
   targets: readonly unknown[]; clipped: readonly string[]; shift: number; stickyHeader: boolean | null;
 };
@@ -60,6 +61,7 @@ export function classifyFindings(result: Findings) {
   if (result.clipped.length) kinds.push('clipped');
   if (result.shift > 24) kinds.push('shift');
   if (result.stickyHeader === false) kinds.push('stickyHeader');
+  if ((result.runningAnimations ?? 0) > 0) kinds.push('runningAnimations');
   return kinds;
 }
 
@@ -119,13 +121,13 @@ async function runGroups(shots: Shot[], workers: number, index: string, run: (sh
       const video = shot.videoFile ? ' [video](' + shot.videoFile + ')' : '';
       const row = '| [' + file + '](' + file + '.png) [log](' + file + '.json)' + video + ' | ' + (overflow || '0') + ' | ' +
         (issues || 'none') + ' | ' + result.contrast + ' | ' + result.errors.length + ' | ' +
-        [result.targets.length, result.clipped.length, result.shift, result.stickyHeader ?? '—'].join(' | ') + ' |';
+        [result.targets.length, result.clipped.length, result.shift, result.stickyHeader ?? '—', result.runningAnimations ?? '—'].join(' | ') + ' |';
       fs.appendFileSync(index, row + '\n');
       console.log(++i + '/' + shots.length, file, overflow, issues, 'errors', result.errors.length);
     } catch (error) {
       failures++;
       console.error(++i + '/' + shots.length, file, String(error).slice(0, 300));
-      fs.appendFileSync(index, '| ' + file + ' | FAILED | [details](' + file + '-failed.log) | | | | | | |\n');
+      fs.appendFileSync(index, '| ' + file + ' | FAILED | [details](' + file + '-failed.log) | | | | | | | |\n');
     }
   };
   // Parallelize isolated browser contexts within a route. Do not compile a
@@ -163,7 +165,7 @@ export async function capture(dir: string, filters: Filters, drive: boolean) {
     fs.writeFileSync(index, '# Dashboard verification\n\n' + manifest.commit + ' · Chromium ' + manifest.chromium + ' · axe ' + axe.version +
       '\n\nFake API and socket. JSON links include axe nodes, incomplete checks, console errors and fallback routes.\n\n' +
       (drive ? '[Initial](before.png) → [Selected](selected.png) → ' + earlyLink + 'Reloaded below\n\n' : '') +
-      '| Screen, theme, mode, width | Overflow (px) | Axe violations | Contrast | Console | Targets | Clipped | Shift (px) | Sticky header |\n|---|---|---|---|---|---|---|---|---|\n');
+      '| Screen, theme, mode, width | Overflow (px) | Axe violations | Contrast | Console | Targets | Clipped | Shift (px) | Sticky header | Running animations |\n|---|---|---|---|---|---|---|---|---|---|\n');
     const { failures, findings } = await runGroups(shots, workers, index, shot => runShot(browser, service, shot, dir, drive));
     manifest.complete = failures === 0;
     save();

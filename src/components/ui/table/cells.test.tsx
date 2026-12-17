@@ -26,6 +26,8 @@ it('an overflowing TruncCell is focusable and names its full text', () => {
   expect(screen.queryByRole('tooltip')).toBeNull();
   fireEvent.focus(cell);
   const tooltip = screen.getByRole('tooltip');
+  expect(tooltip.parentElement).toBe(cell.parentElement);
+  expect(cell.textContent).toBe(name);
   expect(tooltip.textContent).toBe(name);
   expect(cell.getAttribute('aria-describedby')).toBe(tooltip.id);
   fireEvent.keyDown(cell, { key: 'Escape' });

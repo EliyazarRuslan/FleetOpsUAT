@@ -269,8 +269,8 @@ html[data-theme='vault'] {
 html[data-theme='pink'] {
   --ds-accent: #DB2777; --ds-accent-hover: #C40366; --ds-accent-text: #9D0250;
   --ds-accent-strong: #860143; --ds-accent-on-dark: #FF7EA9; --ds-accent-grad-1: #DB2777;
-  --ds-accent-grad-2: #C40366; --ds-accent-wash: #FFF3F6; --ds-accent-subtle: #FFE5EC;
-  --ds-accent-pastel: #FFF3F6; --ds-accent-pastel-hover: #FFE5EC; --ds-accent-pastel-line: #F7B5C8;
+  --ds-accent-grad-2: #C40366; --ds-accent-wash: #FFF3F6; --ds-accent-subtle: #FFEAEF;
+  --ds-accent-pastel: #FFF3F6; --ds-accent-pastel-hover: #FFEAEF; --ds-accent-pastel-line: #F7B5C8;
   --ds-on-accent: #FFFFFF; --ds-accent-line: #F7B5C8; --ds-accent-fill: #DB2777;
   --ds-link: #9D0250; --ds-link-hover: #860143; --ds-on-solid: #FFFFFF;
   --ds-bg-page: #FCF1F5; --ds-surface: #FEFCFD; --ds-surface-overlay: #FEFCFD;
@@ -286,7 +286,7 @@ html[data-theme='pink'] {
   --ds-focus: #860143; --ds-chrome-focus: #860143; --ds-chrome-bg: #FEEBF2;
   --ds-chrome-hover: #F4E1E8; --ds-chrome-mark: #D0166E; --ds-chrome-text: #24181C;
   --ds-chrome-text-secondary: #3C3236; --ds-chrome-text-muted: #685D60; --ds-chrome-text-faint: #74686D;
-  --ds-chrome-active-bg: #FFE5EC; --ds-chrome-active-text: #9D0250; --ds-chrome-border: #E8DBDF;
+  --ds-chrome-active-bg: #FFEAEF; --ds-chrome-active-text: #9D0250; --ds-chrome-border: #E8DBDF;
   --ds-header-bg: #FEEBF2; --ds-header-text: #24181C; --ds-header-text-secondary: #3C3236;
   --ds-header-border: #E8DBDF; --ds-header-hover: #F4E1E8; --ds-header-focus: #860143;
   --ds-command-bg: #FEFCFD; --ds-command-text: #574C50; --ds-command-hover: #F7EAEE;
@@ -434,8 +434,8 @@ html[data-theme='mineral'] {
 html[data-theme='plum'] {
   --ds-accent: #7C3A86; --ds-accent-hover: #6A2874; --ds-accent-text: #763480;
   --ds-accent-strong: #672571; --ds-accent-on-dark: #D58EE0; --ds-accent-grad-1: #7C3A86;
-  --ds-accent-grad-2: #6A2874; --ds-accent-wash: #FDF3FF; --ds-accent-subtle: #FBE4FE;
-  --ds-accent-pastel: #FDF3FF; --ds-accent-pastel-hover: #FBE4FE; --ds-accent-pastel-line: #E4BAEA;
+  --ds-accent-grad-2: #6A2874; --ds-accent-wash: #FDF3FF; --ds-accent-subtle: #FCE9FF;
+  --ds-accent-pastel: #FDF3FF; --ds-accent-pastel-hover: #FCE9FF; --ds-accent-pastel-line: #E4BAEA;
   --ds-on-accent: #FFFFFF; --ds-accent-line: #E4BAEA; --ds-accent-fill: #7C3A86;
   --ds-link: #763480; --ds-link-hover: #672571; --ds-on-solid: #FFFFFF;
   --ds-bg-page: #F5F4F7; --ds-surface: #FDFCFE; --ds-surface-overlay: #FDFCFE;

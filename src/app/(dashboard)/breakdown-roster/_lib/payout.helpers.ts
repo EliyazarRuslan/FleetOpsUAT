@@ -67,6 +67,7 @@ export function adjustmentFormError(form: AdjustmentForm): string | null {
 
 /** "+SGD 20.00" / "-SGD 15.00" for signed adjustments. */
 export function fmtSigned(amount: number, fmt: (n: number) => string): string {
+  if (Math.abs(amount) < 0.005) return fmt(0);
   return amount > 0 ? `+${fmt(amount)}` : fmt(amount);
 }
 

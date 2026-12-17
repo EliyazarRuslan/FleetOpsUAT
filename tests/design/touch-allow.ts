@@ -26,5 +26,5 @@ export const touchAllow: Record<string, string> = {
   'src/components/ui/table/RowActions.tsx:142': 'Row size supplies min-h-11 and min-w-11, covered in TouchTargets.test.tsx',
   'src/components/ui/table/RowActions.tsx:147': 'Row size supplies min-h-11 and min-w-11, covered in TouchTargets.test.tsx',
   'src/components/ui/tabs/TabButton.tsx:29': 'Shared TAB_BASE uses dashboard-touch',
-  'src/components/ui/tabs/TabsMoreMenu.tsx:55': 'Shared TAB_BASE uses dashboard-touch',
+  'src/components/ui/tabs/TabsMoreMenu.tsx:56': 'Shared TAB_BASE uses dashboard-touch',
 };

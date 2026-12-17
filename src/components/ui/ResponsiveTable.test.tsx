@@ -34,6 +34,7 @@ describe('ResponsiveTable flat hooks', () => {
 
   it('marks the error block', () => {
     render(<ResponsiveTable {...base} data={[]} error="Boom" />);
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByRole('alert').className).toContain('flat-table-error');
   });
 });

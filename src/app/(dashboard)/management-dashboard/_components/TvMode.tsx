@@ -93,8 +93,8 @@ export default function TvMode({ tabs, initialTab, render, onExit }: TvModeProps
         aria-valuenow={Math.round(progress * 100)}
       >
         <CspDiv
-          className="h-full bg-[var(--color-primary)] transition-[width] duration-200 ease-linear"
-          style={{ width: `${progress * 100}%` }}
+          className="h-full w-full origin-left bg-[var(--color-primary-on-dark)] transition-transform duration-200 ease-linear"
+          style={{ transform: `scaleX(${progress})` }}
         />
       </div>
 
@@ -126,7 +126,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
       <h1 className="text-2xl font-bold text-white">{title}</h1>
       <div className="flex items-center gap-3">
         <span
-          className={`inline-block h-2 w-2 rounded-xs bg-[var(--color-primary)] ${paused ? '' : 'animate-pulse'}`}
+          className={`inline-block h-2 w-2 rounded-xs bg-[var(--color-primary-on-dark)] ${paused ? '' : 'animate-pulse'}`}
           aria-hidden="true"
         />
         <span className="text-sm text-white/60">{paused ? 'Paused' : 'Live'}</span>
@@ -135,7 +135,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
           type="button"
           onClick={onExit}
           // The unlayered interactive outline reads --color-focus even on chrome.
-          className="interactive touch-hit ml-2 rounded-md border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 [--color-focus:var(--color-focus-chrome)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-chrome"
+          className="interactive touch-hit ml-2 rounded-md border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 [--color-focus:var(--color-primary-on-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Exit
         </button>

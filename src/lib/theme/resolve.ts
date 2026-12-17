@@ -210,7 +210,9 @@ export function resolveTheme(recipe: ThemeRecipe, mode: ResolvedMode): {
   const fillHover = oklch(fillLch.l + (isLight ? -0.06 : 0.05), fillLch.c, seed.h);
   const accentText = reach(fill, textSurfaces, 7, direction);
   const accentStrong = reach(accentText, [page, surface, subtle], 9, direction);
-  const accentSubtle = isLight ? oklch(0.945, Math.min(seed.c * 0.4, 0.045), seed.h) : oklch(0.32, Math.min(seed.c * 0.45, 0.06), seed.h);
+  const accentSubtle = isLight
+    ? reach(oklch(0.945, Math.min(seed.c * 0.4, 0.045), seed.h), [textPrimary, textSecondary, textTertiary, accentText], 7, 1)
+    : oklch(0.32, Math.min(seed.c * 0.45, 0.06), seed.h);
   const accentWash = isLight ? oklch(0.975, Math.min(seed.c * 0.22, 0.025), seed.h) : oklch(0.255, Math.min(seed.c * 0.3, 0.04), seed.h);
   const accentLine = isLight ? oklch(0.84, Math.min(seed.c * 0.6, 0.08), seed.h) : oklch(0.45, Math.min(seed.c * 0.6, 0.08), seed.h);
   const onAccent = contrast(white, fill) >= 4.5 ? white : n(950);

@@ -220,6 +220,10 @@ describe('finding kinds', () => {
     expect(classifyFindings(clean)).toEqual([]);
     expect(classifyFindings({ ...clean, stickyHeader: true })).toEqual([]);
   });
+  it('flags running animations only when observed', () => {
+    expect(classifyFindings({ ...clean, runningAnimations: 0 })).toEqual([]);
+    expect(classifyFindings({ ...clean, runningAnimations: 2 })).toEqual(['runningAnimations']);
+  });
   it('reports each kind once, including all original failures', () => {
     const result = classifyFindings({
       overflow: { main: 2 }, errors: ['a', 'b'], violations: [{}],
@@ -236,13 +240,46 @@ describe('browser probes', () => {
     const from = path.resolve('src/app/globals.css');
     const input = readFileSync(from, 'utf8').replace('@import "tailwindcss";', '@import "tailwindcss" source(none);');
     // Tailwind caches compilation by input path. Compile all probe utilities together.
-    const candidates = '\n@source inline("touch-none text-ink bg-surface-raised bg-primary-100");';
+    const candidates = '\n@source inline("touch-none text-ink bg-surface-raised bg-primary-100 text-primary-accessible text-decor dashboard:text-neutral-500");';
     dashboardCss = (await postcss([tailwind()]).process(input + candidates, { from })).css;
     browser = await chromium.launch();
   });
   beforeEach(async () => { page = await browser.newPage({ viewport: { width: 767, height: 320 } }); });
   afterEach(async () => { await page.close(); });
   afterAll(async () => { await browser.close(); });
+
+  it.each(['vault', 'plum'])('keeps header focus off raised surfaces in %s light', async theme => {
+    await page.setContent(`<html data-theme="${theme}"><body class="dashboard-theme">
+      <header class="dashboard-header">
+        <button>Header</button><div class="account-menu"><button>Account</button></div>
+        <label class="page-search bg-surface-raised"><input></label>
+        <div data-theme-panel><button>Picker</button></div>
+      </header></body></html>`);
+    await page.addStyleTag({ content: dashboardCss });
+    for (const role of ['header-focus', 'focus', 'focus', 'focus']) {
+      await page.keyboard.press('Tab');
+      const result = await page.locator(':focus-visible').evaluate((el, role) => {
+        const style = getComputedStyle(el);
+        const rgb = style.getPropertyValue('--ds-' + role).trim().slice(1).match(/../g)?.map(hex => parseInt(hex, 16));
+        return [style.outlineColor, 'rgb(' + rgb?.join(', ') + ')', style.outlineWidth];
+      }, role);
+      expect(result[0]).toBe(result[1]);
+      expect(result[2]).toBe('2px');
+    }
+  });
+
+  it('keeps legacy contact colours outside the dashboard', async () => {
+    await page.setContent('<button class="contact-add text-primary-accessible">Add</button><button class="text-decor dashboard:text-neutral-500">Remove</button>');
+    await page.addStyleTag({ content: dashboardCss });
+    const colours = () => page.locator('button').evaluateAll(buttons => buttons.map(el => getComputedStyle(el).color));
+    expect(await colours()).toEqual(['rgb(212, 142, 26)', 'rgb(148, 163, 184)']);
+    await page.evaluate(() => {
+      const dashboard = document.createElement('main');
+      dashboard.className = 'dashboard-theme';
+      document.body.append(dashboard);
+    });
+    expect(await colours()).toEqual(['rgb(104, 67, 0)', 'rgb(64, 78, 99)']);
+  });
 
   it('takes the early image on the new document while the fixture auth request is blocked', async () => {
     await configureVisualClock(page.context(), true);

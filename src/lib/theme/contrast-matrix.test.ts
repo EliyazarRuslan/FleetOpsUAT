@@ -8,6 +8,7 @@ import { THEME_IDS } from './recipes';
 import { DS_TOKENS, type DsToken } from './tokens';
 
 // Read the shipped percentages so a CSS or Tailwind edit cannot leave the gate stale.
+const globals = readFileSync('src/app/globals.css', 'utf8');
 const calendar = readFileSync('src/app/flat/command-center.css', 'utf8');
 const billing = readFileSync('src/components/billing/rowActionTone.ts', 'utf8');
 const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
@@ -19,6 +20,8 @@ function weights(mode: 'light' | 'dark') {
   const rowInk = (tone: string) => mixPercent(billing,
     `hover:text-[color:color-mix(in_srgb,var(--status-${tone}-fg)_`, ',var(--color-ink))]', mode);
   return {
+    band: mixPercent(globals, '--table-band-bg: color-mix(in srgb, var(--color-primary) ', ', var(--color-surface-raised));', mode),
+    attention: mixPercent(globals, '--attention-bg: color-mix(in srgb, var(--color-primary) ', ', var(--color-surface-raised));', mode),
     billingInk: { success: rowInk('success'), danger: rowInk('danger'), warning: rowInk('warning'), info: rowInk('info') },
     calendar: mixPercent(calendar, 'background: color-mix(in srgb, var(--color-primary) ', ', var(--color-primary-100));', mode),
     subtle: mixPercent(aliases, '--color-primary-100: color-mix(in srgb, var(--ds-accent) ', ', var(--ds-surface));', mode),
@@ -55,6 +58,12 @@ function rounded([r, g, b]: Rgb): Rgb {
 
 describe('contrast matrix: every look, both modes, no exemptions', () => {
   const looks = resolvedLooks();
+  it('checks the actual ink and surface aliases on attention chips and table bands', () => {
+    expect(globals).toMatch(/--attention-fg:\s*var\(--status-warning-fg\)/);
+    expect(globals).toMatch(/--status-warning-fg:\s*var\(--ds-status-warning-text\)/);
+    expect(globals).toMatch(/--color-surface-raised:\s*var\(--ds-surface\)/);
+    expect(globals).toMatch(/color:\s*var\(--color-ink\);\s*background:\s*var\(--table-band-bg\)/);
+  });
   it('uses strong accent ink for today on selected day hover', () => {
     expect(calendar).toMatch(/\.flat-cal-day\.flat-selected:hover\s*\{[^}]*--color-primary-accessible: var\(--ds-accent-strong\);/);
   });
@@ -71,7 +80,7 @@ describe('contrast matrix: every look, both modes, no exemptions', () => {
         label: '--ds-chrome-mark on --ds-chrome-bg', min: 4.5,
         fg: look.tokens['--ds-chrome-mark'], bg: look.tokens['--ds-chrome-bg'],
       });
-      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 131 : 127);
+      expect(new Set(pairs.map(({ label }) => label)).size).toBe(look.mode === 'light' ? 148 : 147);
     });
     for (const pair of pairs) {
       it(`${look.id}/${look.mode}: ${pair.label} ≥ ${pair.min}:1`, () => {

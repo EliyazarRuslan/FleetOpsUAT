@@ -65,6 +65,8 @@ describe('adjustments', () => {
   it('formats signed money', () => {
     expect(fmtSigned(20, formatCurrency)).toBe('+SGD 20.00');
     expect(fmtSigned(-15, formatCurrency)).toBe('-SGD 15.00');
+    expect(fmtSigned(0.001, formatCurrency)).toBe('SGD 0.00');
+    expect(fmtSigned(0.005, formatCurrency)).toBe('+SGD 0.01');
     expect(fmtSigned(-0.001, formatCurrency)).toBe('SGD 0.00');
     expect(fmtSigned(0, formatCurrency)).toBe('SGD 0.00');
   });

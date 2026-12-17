@@ -88,7 +88,7 @@ export function TextInput({
             }
           }}
           // flat-allow: input — inline edit control
-          className="kit-text-field h-6 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 [--field-padding:0.5rem] text-xs font-medium text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="kit-text-field dashboard-control h-6 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 [--field-padding:0.5rem] text-xs font-medium text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
       </FieldShell>
     </div>
@@ -289,7 +289,7 @@ export function RemarksArea({ row, value, onSave, disabled = false, variant = 'i
         className={variant === 'box'
           // flat-allow: input — inline edit control
           ? 'interactive block min-h-[3.25rem] w-full whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink'
-          : 'interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'}
+          : 'interactive touch-hit min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'}
         aria-label="Edit remarks"
         title="Click to edit remarks"
       >

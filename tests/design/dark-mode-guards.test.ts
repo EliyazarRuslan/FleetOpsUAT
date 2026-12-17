@@ -1,3 +1,4 @@
+import postcss from 'postcss';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { listSourceFiles } from './source-files';
@@ -158,20 +159,21 @@ describe('dark-mode source guards (dashboard scope)', () => {
 });
 
 describe('look boundaries', () => {
-  const shell = /(?<![\w-])(?:bg-chrome|text-chrome[\w-]*|bg-header)(?![\w-])/g;
+  const shell = /(?<![\w-])(?:bg|text|border(?:-[xytrblse])?|ring(?:-offset)?|outline|divide|fill|stroke|from|via|to|accent|caret|decoration|shadow)-(?:focus-)?(?:chrome|header)(?:-[\w-]+)?(?![\w-])|var\(\s*--(?:ds|color)-(?:focus-)?(?:chrome|header)(?:-[\w-]+)?\s*[,)]/g;
   const attribute = new RegExp([
-    /\bdata-(?:theme|palette)(?![\w-])/.source,
-    /\bdata-\[(?:theme|palette)\b/.source,
-    /\bdataset\s*\??\.\s*(?:theme|palette)\b/.source,
-    /\bdataset\s*(?:\?\.\s*)?\[\s*['"`](?:theme|palette)['"`]\s*\]/.source,
-    /\{[^{}]*\b(?:theme|palette)\b[^{}]*\}\s*=\s*[\w.?!]*\bdataset\b/.source,
+    /\bdata-(?:theme|palette|chrome)(?![\w-])/.source,
+    /\bdata-\[(?:theme|palette|chrome)\b/.source,
+    /\bdataset\s*\??\.\s*(?:theme|palette|chrome)\b/.source,
+    /\bdataset\s*(?:\?\.\s*)?\[\s*['"`](?:theme|palette|chrome)['"`]\s*\]/.source,
+    /\{[^{}]*\b(?:theme|palette|chrome)\b[^{}]*\}\s*=\s*[\w.?!]*\bdataset\b/.source,
   ].join('|'), 'g');
   const sources = listSourceFiles(['src'], ['.ts', '.tsx', '.css']).map((file) =>
     ({ file, src: readFileSync(file, 'utf8') }),
   );
 
   it('recognises shell variants, opacity modifiers and destructured dataset reads', () => {
-    for (const token of ['bg-chrome/50', 'hover:!text-chrome-muted', 'md:bg-header']) {
+    for (const token of ['bg-chrome/50', 'hover:!text-chrome-muted', 'md:bg-header', 'bg-chrome-active', 'text-header-muted',
+      'border-header-border', 'border-b-header-border', 'outline-focus-chrome', 'var(--ds-header-focus, red)', 'bg-header-hover', 'ring-chrome-border', 'var(--ds-chrome-mark)', 'var( --ds-header-bg)']) {
       expect(token).toMatch(shell);
     }
     expect('const { theme: selected } = root.dataset').toMatch(attribute);
@@ -179,7 +181,17 @@ describe('look boundaries', () => {
 
   it('reserves shell utilities for layout components', () => {
     const hits = sources.filter(({ file }) => !file.startsWith('src/components/layout/'))
-      .flatMap(({ file, src }) => [...src.matchAll(shell)].map(([name]) => `${file}: ${name}`));
+      .flatMap(({ file, src }) => {
+        // Only the token declarations and shell selectors own these variables in CSS.
+        if (file === 'src/app/globals.css' || file.startsWith('src/app/theme/')) {
+          const css = postcss.parse(src);
+          css.walkAtRules('theme', rule => { rule.remove(); });
+          css.walkRules(/\.dashboard-(?:shell|header)\b/, rule => { rule.remove(); });
+          if (file === 'src/app/theme/aliases.css') css.walkDecls('--chrome-divider', decl => { decl.remove(); });
+          return [...css.toString().matchAll(shell)].map(([name]) => `${file}: ${name}`);
+        }
+        return [...src.matchAll(shell)].map(([name]) => `${file}: ${name}`);
+      });
     expect(hits).toEqual([]);
   });
 
@@ -189,6 +201,7 @@ describe('look boundaries', () => {
   }
 
   it.each([
+    '[data-chrome]', 'dataset.chrome', 'data-[chrome=dark]:block', "dataset['chrome']",
     '[data-theme]', '[data-palette]', 'dataset.theme', 'dataset.palette', "dataset?.['palette']",
     "getAttribute('data-theme')", 'getAttribute("data-palette")',
     'data-[theme=pink]:bg-white', 'group-data-[palette=blue]:flex',

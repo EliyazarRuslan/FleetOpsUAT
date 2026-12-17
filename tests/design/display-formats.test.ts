@@ -1,6 +1,12 @@
 import ts from 'typescript';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { allowed, scopeLines } from './scan';
+
+// Load the shared file cache once before timing each formatter check.
+beforeAll(() => {
+  scopeLines('dashboard');
+  scopeLines('lib');
+}, 30_000);
 
 // /v and voucherHtml live outside dashboard roots. Exclude document writers,
 // mobile/offline displays and persisted work-order text by path.

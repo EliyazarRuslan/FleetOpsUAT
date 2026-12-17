@@ -120,7 +120,7 @@ function ReplacementDecisionToggle({ decision, set, labelId }: { decision: strin
           onClick={() => set('replacementDecision', decision === 'NEEDED' ? '' : 'NEEDED')}
           aria-pressed={decision === 'NEEDED'}
           title="Replacement vehicle needed"
-          className={`interactive touch-hit inline-flex items-center px-4 text-xs font-semibold ${FOCUS_RING_INSET} ${decision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black [--color-focus:var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
+          className={`interactive touch-hit inline-flex items-center px-4 text-xs font-semibold ${FOCUS_RING_INSET} ${decision === 'NEEDED' ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)] [--color-focus:var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
         >
           Yes
         </button>

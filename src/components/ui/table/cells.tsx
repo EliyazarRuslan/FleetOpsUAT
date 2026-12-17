@@ -61,21 +61,20 @@ function ClippedText({ text, className }: { text: string; className?: string }) 
 
   return (
     <span
-      ref={ref}
-      className={cn(
-        TRUNCATE,
-        overflow && FOCUS_RING_INSET,
-        open && 'cell-tooltip-anchor',
-        className,
-      )}
-      tabIndex={overflow ? 0 : undefined}
-      aria-describedby={open ? id : undefined}
-      onMouseEnter={() => setOpen(overflow)}
-      onMouseLeave={(event) => { if (document.activeElement !== event.currentTarget) setOpen(false); }}
-      onFocus={() => setOpen(overflow)}
-      onBlur={() => setOpen(false)}
+      className="cell-tooltip-scope block min-w-0"
+      onMouseLeave={() => { if (document.activeElement !== ref.current) setOpen(false); }}
     >
-      {text}
+      <span
+        ref={ref}
+        className={cn(TRUNCATE, overflow && FOCUS_RING_INSET, open && 'cell-tooltip-anchor', className)}
+        tabIndex={overflow ? 0 : undefined}
+        aria-describedby={open ? id : undefined}
+        onMouseEnter={() => setOpen(overflow)}
+        onFocus={() => setOpen(overflow)}
+        onBlur={() => setOpen(false)}
+      >
+        {text}
+      </span>
       {open && (
         <span
           ref={showTooltip}

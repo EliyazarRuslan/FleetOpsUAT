@@ -7,7 +7,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Pagination from '@/components/ui/Pagination';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState from '@/components/ui/QueryState';
 import { pageCountFor } from '@/components/ui/pageWindow';
 import { fmtCount } from '@/lib/format/number';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
@@ -52,6 +52,26 @@ export default function JobCompletedWorkspace() {
     if (rows.length === 1 && page > 1) setPage(page - 1);
   });
 
+  const table = (
+    <CompletedJobsTable
+      rows={rows}
+      resetKey={JSON.stringify([page, list.search.query, list.range.from, list.range.to, list.b2b])}
+      loading={query.isPending}
+      filtered={list.filtered}
+      onOpen={(r) => setDetailId(r.id)}
+      canReopen={perms.canReopen}
+      canApproveReopen={perms.canApproveReopen}
+      onReopen={reopen.setTarget}
+      onReviewReopen={(r) =>
+        setReviewTarget({
+          id: r.id,
+          vehicleNumber: r.vehicleNumber,
+          reopenRequestedBy: r.reopenRequestedBy ?? null,
+        })
+      }
+    />
+  );
+
   return (
     <Page>
       <PageHeader
@@ -72,37 +92,17 @@ export default function JobCompletedWorkspace() {
         onBackToBack={list.setB2b}
       />
 
-      {query.isError && (
-        <ErrorInlineAlert
-          message={query.error instanceof Error ? query.error.message : 'Failed to load completed jobs'}
+      <QueryState query={query} what="completed jobs" hasData={rows.length > 0} skeleton={table}>
+        {table}
+        <Pagination
+          page={page}
+          pageCount={pageCountFor(total, COMPLETED_PAGE_SIZE)}
+          onPage={setPage}
+          total={total}
+          pageSize={COMPLETED_PAGE_SIZE}
+          noun="job"
         />
-      )}
-
-      <CompletedJobsTable
-        rows={rows}
-        resetKey={JSON.stringify([page, list.search.query, list.range.from, list.range.to, list.b2b])}
-        loading={query.isPending}
-        filtered={list.filtered}
-        onOpen={(r) => setDetailId(r.id)}
-        canReopen={perms.canReopen}
-        canApproveReopen={perms.canApproveReopen}
-        onReopen={reopen.setTarget}
-        onReviewReopen={(r) =>
-          setReviewTarget({
-            id: r.id,
-            vehicleNumber: r.vehicleNumber,
-            reopenRequestedBy: r.reopenRequestedBy ?? null,
-          })
-        }
-      />
-      <Pagination
-        page={page}
-        pageCount={pageCountFor(total, COMPLETED_PAGE_SIZE)}
-        onPage={setPage}
-        total={total}
-        pageSize={COMPLETED_PAGE_SIZE}
-        noun="job"
-      />
+      </QueryState>
 
       <CompletedJobDetailModal jobId={detailId} onClose={() => setDetailId(null)} />
 

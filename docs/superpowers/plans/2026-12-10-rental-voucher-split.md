@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Worktree `/Users/eliyazar/Documents/MX Project/FleetOps/fleetops-rental-split`, branch `feat/rental-voucher-split`. Never touch the main checkout.
+- Worktree `<WORKTREE>`, branch `feat/rental-voucher-split`. Never touch the main checkout.
 - Gates per task: `npx tsc --noEmit` 0 errors; `npm run lint` 0 errors (12-warning baseline); `npx vitest run <files>`. End: full `npx vitest run`, `npx -y react-doctor@latest .` full scan = 100.
 - No DB migration. Voucher type ids are strings in the existing `voucher_type` NVARCHAR(40) column.
 - Web code: tokens only, no hex, no inline styles (CSP). PDF code: `rgb()` mirrors in the PDF module (existing pattern). Do NOT restyle `src/server/pdf/houseStyle.ts` in place (shared with other PDFs).

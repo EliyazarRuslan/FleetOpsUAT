@@ -1,5 +1,6 @@
 'use client';
 
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import { FieldShell } from '@/components/ui/form/LockedAdornment';
 import RecordSection from '@/components/ui/record/RecordSection';
 import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField';
@@ -7,7 +8,7 @@ import { toDateInput } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
 // flat-allow: input
-const KEY_INPUT = 'kit-text-field block w-full rounded border border-neutral-200 px-1.5 [--field-padding:0.375rem] py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)]';
+const KEY_INPUT = `kit-text-field block w-full rounded border border-neutral-200 px-1.5 [--field-padding:0.375rem] py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] ${FOCUS_RING}`;
 const DENIED = 'Not permitted for your role';
 
 interface KeysProps {

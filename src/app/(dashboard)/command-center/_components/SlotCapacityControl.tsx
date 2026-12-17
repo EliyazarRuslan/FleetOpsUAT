@@ -156,7 +156,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               disabled={draft <= MIN_CAPACITY}
               aria-label="Decrease capacity"
               // flat-allow: stepper button
-              className={cn('interactive touch-hit flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+              className={cn('interactive touch-hit flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL)}
             >
               −
             </button>
@@ -167,7 +167,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               disabled={draft >= MAX_CAPACITY}
               aria-label="Increase capacity"
               // flat-allow: stepper button
-              className={cn('interactive touch-hit flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL, 'disabled:bg-transparent disabled:border-transparent')}
+              className={cn('interactive touch-hit flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink', DISABLED_CONTROL)}
             >
               +
             </button>
@@ -198,7 +198,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               type="button"
               onClick={save}
               disabled={saving}
-              className={`interactive touch-hit rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
+              className={`interactive touch-hit rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] ${DISABLED_CONTROL}`}
             >
               {saving ? 'Saving…' : 'Save'}
             </button>

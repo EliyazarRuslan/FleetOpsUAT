@@ -1,7 +1,7 @@
 # CRM Full-Look Theme System — Porting Specification for FleetOps
 
-**Source repo:** `/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV` (Vite + React 18 + Ant Design 5 + Tailwind 3)
-**Target repo:** `/Users/eliyazar/Documents/MX Project/FleetOps/fleetops-crm-polish` (Next.js 16 + React 19 + Tailwind 4, no Ant Design)
+**Source repo:** `<CRM_REPO>` (Vite + React 18 + Ant Design 5 + Tailwind 3)
+**Target repo:** `.` (Next.js 16 + React 19 + Tailwind 4, no Ant Design)
 **Reference commits inspected:** `b9f8e6b3` (1.1.0 full-look themes), `185f2b86` (stay-open picker), `b2265a4f` (generated previews & coalesced writes), `2397459d` & `6f352906` (picker focus/cross-fade/cross-tab fixes), `65bb0a67` (Pixel quest), `dcc3bc1d` (1.2.1 Year of the Goat), `8a13f057` (1.2.2 CNY lanterns), `23c3b62e` (theme refresh).
 
 ---
@@ -9,7 +9,7 @@
 ## 1. Recipe Model
 
 ### 1.1 `ThemeRecipe` Interface
-Defined in [src/theme/themeRecipes.ts:17-54](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeRecipes.ts#L17-L54):
+Defined in `<CRM_REPO>/src/theme/themeRecipes.ts#L17-L54`:
 
 | Field | Type | Drives |
 |---|---|---|
@@ -30,14 +30,14 @@ Defined in [src/theme/themeRecipes.ts:17-54](/Users/eliyazar/.t3/scratch/2026-12
 | `special?` | `true` | Lists the look after standard looks under a `"Special"` sub-label (header picker) / `"Special themes"` optgroup (Settings) |
 | `desktopOnly?` | `true` | Excludes look from pickers and falls back to `DEFAULT_THEME` on touch-first devices (`isTouchFirstDevice()`) |
 
-Font stack constants ([src/theme/themeRecipes.ts:56-60](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeRecipes.ts#L56-L60)):
+Font stack constants (`<CRM_REPO>/src/theme/themeRecipes.ts#L56-L60`):
 - `INTER`: `'"Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif'`
 - `INTER_TIGHT`: `'"Inter Tight", "Inter", "Segoe UI", system-ui, sans-serif'`
 - `FRAUNCES`: `'"Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif'`
 - `PIXEL_FONT`: `'"GBCRM Pixel", "Inter Tight", "Inter", system-ui, sans-serif'`
 
 ### 1.2 Complete Theme Registry
-Defined in `THEME_RECIPES` ([src/theme/themeRecipes.ts:62-180](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeRecipes.ts#L62-L180)). Every recipe generates both light and dark token blocks.
+Defined in `THEME_RECIPES` (`<CRM_REPO>/src/theme/themeRecipes.ts#L62-L180`). Every recipe generates both light and dark token blocks.
 
 | `id` | `label` | Flags | `accent` (sRGB) | `neutral` `{h, c}` | `chrome` (light) | `radius` (ctrl/card) | `elevation` | `font.display` | `chartHues` | `chartChroma` | `rowHeight` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -52,11 +52,11 @@ Defined in `THEME_RECIPES` ([src/theme/themeRecipes.ts:62-180](/Users/eliyazar/.
 
 *(All 8 recipes use `font.body: INTER` and omit `darkNeutral`.)*
 
-**Zero-specificity baseline for custom blooms** (`BLOOM_BASELINE_RECIPE`, [src/theme/themeRecipes.ts:187-196](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeRecipes.ts#L187-L196)):
+**Zero-specificity baseline for custom blooms** (`BLOOM_BASELINE_RECIPE`, `<CRM_REPO>/src/theme/themeRecipes.ts#L187-L196`):
 - `accent: [245, 166, 35]`, `neutral: { h: 85, c: 0.008 }`, `chrome: 'desk'` (`chromeDivider` unset -> borderless), `radius: { control: 6, card: 8 }`, `elevation: 'flat'`, `font: { body: INTER, display: INTER_TIGHT }`, `chartHues: [70, 250, 185, 30, 300, 145]`, `rowHeight: 44`. Emitted as `:where(:root)` in light mode only.
 
 **Seasonal overlay (not in `THEME_RECIPES`)**:
-- `cny` (Year of the Goat, 2027) — hand-authored token object `cnyTokens` in [src/themes/cny/tokens.ts:24-63](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/themes/cny/tokens.ts#L24-L63), appended directly by `buildThemeCss()` as `html:root[data-theme='cny']` (light-only, dark chrome).
+- `cny` (Year of the Goat, 2027) — hand-authored token object `cnyTokens` in `<CRM_REPO>/src/themes/cny/tokens.ts#L24-L63`, appended directly by `buildThemeCss()` as `html:root[data-theme='cny']` (light-only, dark chrome).
 
 **Dark mode summary across all 8 recipes**:
 - Every theme switches to dark surfaces (`n(950)` page, `n(900)` surface, `n(925)` subtle, `n(850)` hover/overlay), light text (`n(25)` primary), dark chrome (`data-chrome="dark"`), lifted accent lightness (`max(seed.l, 0.74)` with chroma capped at `0.15`), and `3x` shadow alpha (capped at `0.600`, black shadow RGB `0, 0, 0`).
@@ -66,19 +66,19 @@ Defined in `THEME_RECIPES` ([src/theme/themeRecipes.ts:62-180](/Users/eliyazar/.
 ## 2. Token Generation & Scoping
 
 ### 2.1 Generator Entrypoint
-- Command: `npm run theme:generate` -> `node --import tsx scripts/generate-theme-css.mts` ([package.json:50](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/package.json#L50), [scripts/generate-theme-css.mts:1-18](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/scripts/generate-theme-css.mts#L1-L18)).
+- Command: `npm run theme:generate` -> `node --import tsx scripts/generate-theme-css.mts` (`<CRM_REPO>/package.json#L50`, `<CRM_REPO>/scripts/generate-theme-css.mts#L1-L18`).
 - Outputs two committed files:
   1. `src/theme/themes.css` via `buildThemeCss()`
   2. `src/theme/themePreviews.ts` via `buildThemePreviewsSource()`
 
 ### 2.2 Colour Math & Contrast Guarantee
-Zero-dependency OKLCH engine in [src/theme/themeColor.ts:1-82](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeColor.ts#L1-L82):
+Zero-dependency OKLCH engine in `<CRM_REPO>/src/theme/themeColor.ts#L1-L82`:
 - **Colour space:** OKLCH `(L 0..1, C 0..0.4, h degrees)` -> OKLab -> linear sRGB -> gamma-encoded 8-bit sRGB `[R, G, B]`.
 - **Gamut mapping (`oklch()`, lines 37-46):** Checks `inGamut(linear)` (`[-0.0005, 1.0005]` per channel). If out of gamut, decrements `chroma` by `0.002` until in-gamut or `0`, preserving `L` and `h`.
 - **Contrast (`contrast()`, lines 68-78):** Exact WCAG 2.x relative luminance (`0.2126 R + 0.7152 G + 0.0722 B`, piecewise sRGB threshold `0.04045`).
-- **Auto-contrast solver (`reach()`, [src/theme/themeRecipes.ts:240-249](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeRecipes.ts#L240-L249)):** Converts input `color` to OKLCH and steps `L` in `direction * 0.01` increments (clamped to `[0.05, 0.99]`, max `80` steps) until `contrast(current, bg) >= ratio` holds for **every** background in `backgrounds`.
+- **Auto-contrast solver (`reach()`, `<CRM_REPO>/src/theme/themeRecipes.ts#L240-L249`):** Converts input `color` to OKLCH and steps `L` in `direction * 0.01` increments (clamped to `[0.05, 0.99]`, max `80` steps) until `contrast(current, bg) >= ratio` holds for **every** background in `backgrounds`.
 
-### 2.3 Derivation Algorithm (`resolveTheme()`, [src/theme/themeRecipes.ts:227-545](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeRecipes.ts#L227-L545))
+### 2.3 Derivation Algorithm (`resolveTheme()`, `<CRM_REPO>/src/theme/themeRecipes.ts#L227-L545`)
 1. **Neutral ramp (`NEUTRAL_L`, lines 227-237):** 16 steps (`0: 0.993`, `25: 0.982`, `50: 0.968`, `100: 0.948`, `150: 0.928`, `200: 0.903`, `300: 0.85`, `400: 0.72`, `500: 0.6`, `600: 0.52`, `700: 0.43`, `800: 0.33`, `850: 0.27`, `900: 0.225`, `925: 0.205`, `950: 0.18`). Chroma is weighted by lightness: `l > 0.95 ? 0.85 : l < 0.3 ? 1.5 : 1.15`.
 2. **Surfaces & text (lines 334-351):**
    - Light: `page=n(50)`, `surface=n(0)`, `subtle=n(25)`, `hover=n(100)`, `sunken=n(100)`, `overlay=surface`, `border=n(200)`, `borderStrong=n(300)`, `divider=n(150)`, `textPrimary=n(900)`.
@@ -109,7 +109,7 @@ Zero-dependency OKLCH engine in [src/theme/themeColor.ts:1-82](/Users/eliyazar/.
 10. **Elevation (lines 251-281):** Light shadows tint with `oklch(0.22, neutral.c*2, neutral.h)`; dark uses `0, 0, 0` with `3x` alpha capped at `0.6`. Three profiles: `flat`, `soft` (default), `lifted`.
 
 ### 2.4 Complete `--ds-*` Token Inventory
-**98 generated tokens** emitted per theme × mode in [src/theme/themes.css:6-103](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themes.css#L6-L103):
+**98 generated tokens** emitted per theme × mode in `<CRM_REPO>/src/theme/themes.css#L6-L103`:
 
 | Group | Count | Exact Token Names |
 |---|---|---|
@@ -126,13 +126,13 @@ Zero-dependency OKLCH engine in [src/theme/themeColor.ts:1-82](/Users/eliyazar/.
 | Charts | 8 | `--ds-chart-1`..`--ds-chart-6`, `--ds-chart-grid`, `--ds-chart-axis` |
 | Adaptive Slate Ramp | 10 | `--ds-slate-50`, `--ds-slate-100`, `--ds-slate-200`, `--ds-slate-300`, `--ds-slate-400`, `--ds-slate-500`, `--ds-slate-600`, `--ds-slate-700`, `--ds-slate-800`, `--ds-slate-900` |
 
-**9 non-generated `--ds-*` tokens** declared in [src/tokens.css:378-393](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/tokens.css#L378-L393):
+**9 non-generated `--ds-*` tokens** declared in `<CRM_REPO>/src/tokens.css#L378-L393`:
 - `--ds-negative-text` (re-aliased in `themeAliases.css:92` to `var(--ds-status-danger-text)`)
 - `--ds-focus-ring` (re-aliased in `themeAliases.css:181` to `0 0 0 2px var(--ds-focus)`)
 - Button contract: `--ds-btn-height` (`40px`), `--ds-btn-height-command` (`36px`), `--ds-btn-height-touch` (`44px`), `--ds-btn-radius` (`var(--ds-radius-control)`), `--ds-btn-primary-bg` (`var(--color-gold)`), `--ds-btn-primary-bg-hover` (`var(--color-gold-hover)`), `--ds-btn-primary-fg` (`var(--ds-on-accent, var(--color-white))`)
 
 ### 2.5 CSS Scoping & Print Safety
-Emitted by `buildThemeCss()` ([src/theme/themeRecipes.ts:553-576](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeRecipes.ts#L553-L576)):
+Emitted by `buildThemeCss()` (`<CRM_REPO>/src/theme/themeRecipes.ts#L553-L576`):
 - Baseline (zero specificity): `:where(:root) { ... }`
 - Light mode per theme (specificity `0,2,1`): `html:root[data-theme='<id>'] { ... }`
 - Dark mode per theme (screen-only, specificity `0,3,1`):
@@ -149,7 +149,7 @@ Emitted by `buildThemeCss()` ([src/theme/themeRecipes.ts:553-576](/Users/eliyaza
 ## 3. Aliases, Cascade Order, and Component Signatures
 
 ### 3.1 Global Stylesheet Import Order
-Defined in [src/index.tsx:1-14](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/index.tsx#L1-L14):
+Defined in `<CRM_REPO>/src/index.tsx#L1-L14`:
 1. `tokens.css` (legacy `:root` defaults + non-generated `--ds-*` button tokens; used by custom blooms)
 2. `index.css` (imports Tailwind base/components/utilities, `date-picker.css`, `notification.css`, `toggle-group.css`, `collapse-frame.css`, `theme/internalTokens.css`; contains bloom rules, picker CSS, `data-theme-swapping`, reduced motion)
 3. `adminWorkspace.css`, `select-picker.css`, `sidebar-select-motion.css` (View Transitions), `motion-polish.css`
@@ -161,7 +161,7 @@ Defined in [src/index.tsx:1-14](/Users/eliyazar/.t3/scratch/2026-12-15-access-th
 9. `theme/compactDensity.css` (`[data-density='compact']`, currently gated off by `COMPACT_DENSITY_ENABLED = false`)
 
 ### 3.2 `src/theme/themeAliases.css` Mappings
-Scoped to `html:root[data-theme]:not([data-theme='bloom'])` ([src/theme/themeAliases.css:18-285](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeAliases.css#L18-L285)), excluding custom blooms (which keep their own `color-mix()` liquid-glass palette in `src/index.css:12716-12884`):
+Scoped to `html:root[data-theme]:not([data-theme='bloom'])` (`<CRM_REPO>/src/theme/themeAliases.css#L18-L285`), excluding custom blooms (which keep their own `color-mix()` liquid-glass palette in `src/index.css:12716-12884`):
 - **Accent:** `--color-gold*`, `--color-accessible-gold*`, `--color-gold-light/soft` -> `--ds-accent*`
 - **Surfaces/text/slate:** `--color-white` -> `--ds-surface`, `--color-charcoal` -> `--ds-text-primary`, `--color-cream` -> `--ds-bg-page`, `--color-warm-border*` -> `--ds-border`/`--ds-divider`, `--color-muted-bg` -> `--ds-surface-subtle`, `--color-label-text`/`secondary-text` -> `--ds-text-tertiary`/`secondary`, `--color-slate-50..900` -> `--ds-slate-50..900`, `--color-disabled-*`, scrollbars
 - **Tables:** `--color-table-header-*`, `--color-subgrid-thead-*`, `--internal-table-row-*`, `--gbcr-list-row-height: var(--ds-row-height)`
@@ -181,7 +181,7 @@ Scoped to `html:root[data-theme]:not([data-theme='bloom'])` ([src/theme/themeAli
 - Recharts SVG attributes: `.recharts-cartesian-grid line { stroke: var(--ds-chart-grid) }`, `.recharts-cartesian-axis-tick-value { fill: var(--ds-chart-axis) }`, dark tooltip ink `--ds-text-primary`.
 
 ### 3.4 Per-Theme Signatures (Beyond Tokens)
-Defined in [src/theme/themeAliases.css:371-415](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeAliases.css#L371-L415):
+Defined in `<CRM_REPO>/src/theme/themeAliases.css#L371-L415`:
 - **`materialist`:** Brass hairline under header (`border-bottom: 1px solid color-mix(in srgb, var(--ds-accent) 35%, var(--ds-chrome-border))`) and table header bottom rule (`30%` accent mix over `--ds-border`).
 - **`vault` & `dark`:** Accent waterline under header (`color-mix(in srgb, var(--ds-chrome-mark) 45%, var(--ds-chrome-bg))`).
 - **`flint`:** Hides sidebar brand glow/accent (`::after`, `__accent`) in light mode only (`:not([data-mode='dark'])`) because near-black accent reads as a smudge on a light desk; removes off-screen skip-link shadow when unfocused.
@@ -190,8 +190,8 @@ Defined in [src/theme/themeAliases.css:371-415](/Users/eliyazar/.t3/scratch/2026
 - **`pixel` & `cny`:** Extensive dedicated stylesheets (`pixelTheme.css`, `cny.css`); detailed in Section 6.
 
 ### 3.5 Tailwind v3 & AntD Bridges
-- **Tailwind ([tailwind.config.js:2-135](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/tailwind.config.js#L2-L135)):** Wraps tokens with `tokenAlpha = (t) => "color-mix(in srgb, var(${t}) calc(<alpha-value> * 100%), transparent)"` so `/opacity` modifiers work on CSS variables. Exposes `surface.{DEFAULT,subtle,hover,page,inverse}`, `on-accent`, `on-inverse`, `on-solid`, `{danger,warning,success,info}.{bg,border,dot,solid,text}`, `brand.*`, `ui.*`, `slate.*`, `cny.*`, and `--radius-*`.
-- **Ant Design ([src/theme/antdTheme.ts:87-525](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/antdTheme.ts#L87-L525)):** Not needed in FleetOps (no antd), but notable patterns: reads `getComputedStyle(document.documentElement)` **once** per build, toggles `darkAlgorithm` from `data-mode="dark"`, sets `motion: !prefersReducedMotion`, and sets `colorTextDisabled` / `colorBgContainerDisabled` from `--ds-text-disabled` / `--ds-surface-hover` instead of opacity fades.
+- **Tailwind (`<CRM_REPO>/tailwind.config.js#L2-L135`):** Wraps tokens with `tokenAlpha = (t) => "color-mix(in srgb, var(${t}) calc(<alpha-value> * 100%), transparent)"` so `/opacity` modifiers work on CSS variables. Exposes `surface.{DEFAULT,subtle,hover,page,inverse}`, `on-accent`, `on-inverse`, `on-solid`, `{danger,warning,success,info}.{bg,border,dot,solid,text}`, `brand.*`, `ui.*`, `slate.*`, `cny.*`, and `--radius-*`.
+- **Ant Design (`<CRM_REPO>/src/theme/antdTheme.ts#L87-L525`):** Not needed in FleetOps (no antd), but notable patterns: reads `getComputedStyle(document.documentElement)` **once** per build, toggles `darkAlgorithm` from `data-mode="dark"`, sets `motion: !prefersReducedMotion`, and sets `colorTextDisabled` / `colorBgContainerDisabled` from `--ds-text-disabled` / `--ds-surface-hover` instead of opacity fades.
 
 ---
 
@@ -232,20 +232,20 @@ Inline synchronous IIFE in `<head>` mirrors `readStoredTheme()`, `resolveColorMo
 7. On JS boot (`src/index.tsx:25`), `initializeThemeOnBoot()` (`src/theme/useTheme.ts:16-20`) runs before `createRoot().render()`, applying `'cny'` if `shouldCelebrate(readPolicy(), 'auto', dayInSingapore())` is true (using cached policy for login).
 
 ### 4.3 `ThemeProvider`, Light/Dark/System, Print, and Cross-Tab Sync
-Defined in [src/theme/ThemeProvider.tsx:22-225](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/ThemeProvider.tsx#L22-L225) and [src/theme/themeContext.ts:112-215](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeContext.ts#L112-L215):
+Defined in `<CRM_REPO>/src/theme/ThemeProvider.tsx#L22-L225` and `<CRM_REPO>/src/theme/themeContext.ts#L112-L215`:
 - **Effective theme & mode:** `resolvedMode = (printing || festive) ? 'light' : resolveColorMode(theme, colorMode)`. `effectiveTheme = (festive && !printing) ? 'cny' : (previewTheme ?? theme)`.
 - **OS `system` tracking (lines 86-92):** Subscribes to `matchMedia('(prefers-color-scheme: dark)')` `'change'` only when `colorMode === 'system'`, bumping `systemNonce`.
 - **Print handling (lines 94-116):** On `beforeprint`, synchronously calls `applyTheme(current, 'light', { animate: false })` and `flushSync(() => setPrinting(true))` so CSS + JS-computed styles print light; `afterprint` restores `printing = false`.
-- **Coalesced writes ([src/theme/themeStorageWrites.ts:1-45](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeStorageWrites.ts#L1-L45)):** Mouse picks write immediately (`defer = false`). Arrow-key cycling passes `{ animate: false, deferWrite: true }`, batching writes into one `requestAnimationFrame`. `flushThemeWrites()` runs on picker close, unmount, and `window.addEventListener('pagehide', ...)`.
+- **Coalesced writes (`<CRM_REPO>/src/theme/themeStorageWrites.ts#L1-L45`):** Mouse picks write immediately (`defer = false`). Arrow-key cycling passes `{ animate: false, deferWrite: true }`, batching writes into one `requestAnimationFrame`. `flushThemeWrites()` runs on picker close, unmount, and `window.addEventListener('pagehide', ...)`.
 - **Cross-tab sync (`storage` listener, lines 118-164):**
   - `event.key === null` (`localStorage.clear()`): clears `appliedBloom`, calls `flushThemeWrites()` first (so a pending local arrow-key write is not clobbered), then re-reads theme & colorMode and bumps `bloomNonce`.
   - `event.key === STORAGE_KEY`: flushes pending writes, clears preview, re-runs `readStoredTheme()` (enforcing device, retired-id, and bloom checks).
   - `event.key === COLOR_MODE_STORAGE_KEY`: re-reads `readStoredColorMode()`.
   - `event.key === ACTIVE_BLOOM_STORAGE_KEY`: clears `appliedBloom`, flushes pending writes first, re-reads `readStoredTheme()`, bumps `bloomNonce` (so deleted bloom falls back cleanly).
-- **`meta[name="theme-color"]` sync ([src/App.tsx:130-158](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/App.tsx#L130-L158)):** `useSyncExternalStore` backed by a `MutationObserver` on `<html>` (`['data-theme', 'data-mode', 'style']`) updates `meta[name="theme-color"]` to `--ds-chrome-bg` only after the DOM attributes actually mutate (avoiding stale reads during View Transitions).
+- **`meta[name="theme-color"]` sync (`<CRM_REPO>/src/App.tsx#L130-L158`):** `useSyncExternalStore` backed by a `MutationObserver` on `<html>` (`['data-theme', 'data-mode', 'style']`) updates `meta[name="theme-color"]` to `--ds-chrome-bg` only after the DOM attributes actually mutate (avoiding stale reads during View Transitions).
 
 ### 4.4 Cross-Fade & "No Flash on Switch" Fix
-Implemented in [src/theme/themeContext.ts:133-194](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/themeContext.ts#L133-L194), [src/index.css:28-32](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/index.css#L28-L32), and [src/sidebar-select-motion.css:98-108](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/sidebar-select-motion.css#L98-L108):
+Implemented in `<CRM_REPO>/src/theme/themeContext.ts#L133-L194`, `<CRM_REPO>/src/index.css#L28-L32`, and `<CRM_REPO>/src/sidebar-select-motion.css#L98-L108`:
 1. **Light <-> Dark mode switch (no cross-fade, 2-frame transition freeze):**
    - When `animate && root.dataset.mode !== undefined && root.dataset.mode !== colorMode`, `applyTheme()` sets `data-theme-swapping=""` on `<html>`, calls `swapTheme()` synchronously, and removes `data-theme-swapping` after **two `requestAnimationFrame`s**.
    - CSS rule (`src/index.css:28-32`):
@@ -330,9 +330,9 @@ Implemented in [src/theme/themeContext.ts:133-194](/Users/eliyazar/.t3/scratch/2
 ### 6.1 Pixel Quest (`pixel`, commit `65bb0a67`)
 - **Recipe:** `special: true`, `desktopOnly: true`, accent `[24, 106, 214]`, neutral `{ h: 235, c: 0.014 }`, chrome `'tinted'`, radius `0 / 0`, elevation `'flat'`, display font `PIXEL_FONT`.
 - **Files & Assets:**
-  - Stylesheet: [src/theme/pixelTheme.css](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/pixelTheme.css) (761 lines; every rule prefixed with `html:root[data-theme='pixel']`, zero colour literals — tokens and `color-mix()` only)
-  - Mascot on status steps: [src/components/common/PixelStepsMascot.tsx](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/components/common/PixelStepsMascot.tsx), [src/components/common/pixelMascotPose.ts](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/components/common/pixelMascotPose.ts), mounted inside [src/components/common/ApprovalWorkflowSteps.tsx:127-133](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/components/common/ApprovalWorkflowSteps.tsx#L127-L133)
-  - Win moment toast & event bus: [src/theme/pixelWinMoment.ts](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/theme/pixelWinMoment.ts) (`CustomEvent('gbcr:pixel-win')`), [src/components/common/PixelWinToast.tsx](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/components/common/PixelWinToast.tsx), mounted in [src/components/layout/AppLayout.tsx:102](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/components/layout/AppLayout.tsx#L102) only when `effectiveTheme === 'pixel'`
+  - Stylesheet: `<CRM_REPO>/src/theme/pixelTheme.css` (761 lines; every rule prefixed with `html:root[data-theme='pixel']`, zero colour literals — tokens and `color-mix()` only)
+  - Mascot on status steps: `<CRM_REPO>/src/components/common/PixelStepsMascot.tsx`, `<CRM_REPO>/src/components/common/pixelMascotPose.ts`, mounted inside `<CRM_REPO>/src/components/common/ApprovalWorkflowSteps.tsx#L127-L133`
+  - Win moment toast & event bus: `<CRM_REPO>/src/theme/pixelWinMoment.ts` (`CustomEvent('gbcr:pixel-win')`), `<CRM_REPO>/src/components/common/PixelWinToast.tsx`, mounted in `<CRM_REPO>/src/components/layout/AppLayout.tsx#L102` only when `effectiveTheme === 'pixel'`
   - Assets in `public/pixel/`:
     - `jersey-20-latin.woff2` (5,956 B) + licence `OFL-Jersey20.txt` (**SIL Open Font License 1.1**, Copyright 2023 The Soft Type Project Authors / Sarah Cadigan-Fried)
     - `clouds-header-light.svg` (276 B), `clouds-header-dark.svg` (336 B) — 320×56 repeating pixel clouds (dark adds stars)
@@ -352,8 +352,8 @@ Implemented in [src/theme/themeContext.ts:133-194](/Users/eliyazar/.t3/scratch/2
   - *CRM-specific:* `PixelStepsRail` wired to AntD `<Steps>` inside `ApprovalWorkflowSteps` (Draft/Awaiting/Approved/Closed/Rejected/Cancelled), and the 3 `triggerPixelWin` call sites (`Orders.tsx:367` bulk approve, `useOrderDetail.ts:532` single approve, `useOpportunityDetailActions.tsx:730` Won save). FleetOps can wire `PixelStepsRail` to any FleetOps stepper and `triggerPixelWin` to FleetOps milestones (e.g. job completion / recovery closed) or omit them.
 
 ### 6.2 Year of the Goat (`cny`, release 1.2.1 `dcc3bc1d`) & CNY Selection Lanterns (release 1.2.2 `8a13f057`)
-- **Architecture:** **Seasonal overlay**, NOT a `ThemeId` in `THEME_RECIPES`. Never overwrites `gbcr-theme` or `gbcr-color-mode`. `CnyThemeProvider` wraps `<ThemeProvider festive={active}>` ([src/App.tsx:173](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/App.tsx#L173)), which paints `data-theme="cny"`, `data-mode="light"`, `data-chrome="dark"` while active (print temporarily restores the user's underlying theme in light mode).
-- **Schedule & Precedence ([shared/cny-settings.ts](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/shared/cny-settings.ts), [src/themes/cny/schedule.ts](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/src/themes/cny/schedule.ts), [server/cny-settings.ts](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/server/cny-settings.ts)):**
+- **Architecture:** **Seasonal overlay**, NOT a `ThemeId` in `THEME_RECIPES`. Never overwrites `gbcr-theme` or `gbcr-color-mode`. `CnyThemeProvider` wraps `<ThemeProvider festive={active}>` (`<CRM_REPO>/src/App.tsx#L173`), which paints `data-theme="cny"`, `data-mode="light"`, `data-chrome="dark"` while active (print temporarily restores the user's underlying theme in light mode).
+- **Schedule & Precedence (`<CRM_REPO>/shared/cny-settings.ts`, `<CRM_REPO>/src/themes/cny/schedule.ts`, `<CRM_REPO>/server/cny-settings.ts`):**
   - Default SGT inclusive window: `2027-01-20` through `2027-02-20` (`CNY_DEFAULTS`).
   - Precedence: Admin `on` / `off` overrides everyone (including Login) > User choice (`auto`/`on`/`off`) in `localStorage` > SGT date window (`dayInSingapore()`, scheduled rollover timer via `untilTomorrow() + 20ms` + `visibilitychange` refresh).
   - Server endpoints (`server/index.ts:3922-3940`): public `GET /api/settings/cny` (30s in-memory cache, preloaded on boot via `preloadCnyPolicy()`), admin-only `PATCH /api/admin/settings/cny` stored as single JSON row `setting_key = 'cny_2027'` in `crm.app_settings`.
@@ -422,7 +422,7 @@ Implemented in [src/theme/themeContext.ts:133-194](/Users/eliyazar/.t3/scratch/2
 - **`src/themes/cny/cny.test.ts`:** Verifies SGT midnight boundaries, admin > user > window precedence, strict calendar-date validation (rejects `2027-02-29`, extra fields), celebration deduplication, and CNY contrast matrix (text `>= 4.5:1`, focus/dots/charts `>= 3:1`, plus specific floors: ink on surface `>= 16.70`, ink on canvas `>= 15.60`, onLacquer on chrome `>= 15.14`, onLacquer on button `>= 6.10`).
 
 ### 7.3 `scripts/design-lint.mjs` (Zero-dependency static gate, `npm run design-lint`)
-Exits `1` on any `error`-severity hit (`warning` does not fail). Theme-relevant checks ([scripts/design-lint.mjs:97-253](/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV/scripts/design-lint.mjs#L97-L253)):
+Exits `1` on any `error`-severity hit (`warning` does not fail). Theme-relevant checks (`<CRM_REPO>/scripts/design-lint.mjs#L97-L253`):
 - **Allowed colour-definition files (`THEME_TOKEN_FILES`, lines 241-249):** `src/tokens.css`, `src/theme/themes.css`, `src/theme/internalTokens.css`, `src/theme/themeColor.ts`, `src/theme/themeRecipes.ts`, `src/themes/cny/tokens.ts`, `src/theme/antdTheme.ts` (plus `html[data-theme='bloom']` custom-property fallback block in `src/index.css`).
 - **Error checks:**
   - `hex-outside-tokens`: Any `#RGB/#RGBA/#RRGGBB/#RRGGBBAA` outside `src/tokens.css`.
@@ -437,7 +437,7 @@ Exits `1` on any `error`-severity hit (`warning` does not fail). Theme-relevant 
 
 ## 8. Target Mapping (FleetOps)
 
-FleetOps currently runs **Next.js 16 + React 19 + Tailwind 4** (`@theme` in [src/app/globals.css](/Users/eliyazar/Documents/MX%20Project/FleetOps/fleetops-crm-polish/src/app/globals.css)), with **12 accent+canvas palettes** (`paper-gold` default + 11 blocks in [src/app/palettes.css](/Users/eliyazar/Documents/MX%20Project/FleetOps/fleetops-crm-polish/src/app/palettes.css)) and a single **dark mode** ([src/app/dark.css](/Users/eliyazar/Documents/MX%20Project/FleetOps/fleetops-crm-polish/src/app/dark.css)), persisted in DB (`fc_user_preferences` key `ui:theme` `{ palette, mode }`) via `/api/auth/me` + `PUT /api/user-preferences`, plus `localStorage` hint `fleetops:theme-mode`.
+FleetOps currently runs **Next.js 16 + React 19 + Tailwind 4** (`@theme` in [src/app/globals.css](../../../src/app/globals.css)), with **12 accent+canvas palettes** (`paper-gold` default + 11 blocks in [src/app/palettes.css](../../../src/app/palettes.css)) and a single **dark mode** ([src/app/dark.css](../../../src/app/dark.css)), persisted in DB (`fc_user_preferences` key `ui:theme` `{ palette, mode }`) via `/api/auth/me` + `PUT /api/user-preferences`, plus `localStorage` hint `fleetops:theme-mode`.
 
 ### 8.1 Current Target Tokens -> Nearest `--ds-*` Equivalent
 

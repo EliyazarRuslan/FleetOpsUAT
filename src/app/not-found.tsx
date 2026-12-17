@@ -1,6 +1,11 @@
+'use client';
+
+import { useLayoutEffect } from 'react';
+import { clearLook } from '@/lib/theme/dom';
 import Link from 'next/link';
 
 export default function NotFound() {
+  useLayoutEffect(clearLook, []);
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-surface px-4">
       <div className="card w-full max-w-md p-8 text-center">

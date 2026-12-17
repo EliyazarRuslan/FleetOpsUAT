@@ -14,7 +14,10 @@ authedTest.describe('top bar', () => {
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'mineral');
     await page.getByRole('button', { name: 'Theme: Mineral teal' }).click();
-    await page.getByRole('radio', { name: 'Goldbell charcoal' }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/user-preferences') && r.request().method() === 'PUT'),
+      page.getByRole('radio', { name: 'Goldbell charcoal' }).click(),
+    ]);
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
   });
 

@@ -44,7 +44,7 @@
    - Tests mock `@/lib/db`. Schema correctness is proven by string assertions on `PREOPEN_QC_DDL`, nothing else.
    - The user applies migrations and seeds per environment, with explicit sign-off (AGENTS.md → Migrations).
 2. **No push.** Never `git push`, never open a PR.
-3. **Commit per task inside this worktree only** (`/Users/eliyazar/Documents/MX Project/FleetOps/fleetops-preopen-qc`, branch `feat/preopen-qc`).
+3. **Commit per task inside this worktree only** (`<WORKTREE>`, branch `feat/preopen-qc`).
    - Use explicit pathspecs: `git add <file> <file>`, never `git add -A` / `.`.
    - **Never** use `git stash`, `git checkout <path>`, `git restore`, `git reset` or `git clean`. The stash stack is shared with other worktrees.
    - Never combine `git commit` with `sed -n` / `grep -n` in one shell call (the block-no-verify hook reads `-n`).

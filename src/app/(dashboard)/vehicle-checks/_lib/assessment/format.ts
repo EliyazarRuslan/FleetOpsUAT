@@ -33,7 +33,7 @@ export const STATUS_TONE: Record<AssessmentStatus, StatusTone> = {
   NO_CHARGE: 'neutral',
 };
 
-/** "$1,234.50" — the finance screens' money format; "—" when unknown. */
+/** "SGD 1,234.50" — the finance screens' money format; "—" when unknown. */
 export const money = (n: number | null | undefined): string => (n == null ? '—' : formatCurrency(n));
 
 /** "2 new marks · −2/8 fuel · Dirty · Missing items" — what put the check-in on the list. */

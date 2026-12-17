@@ -44,7 +44,8 @@ export function applyLook(
   } else if (!modeOnly && animate && (dataset.theme ?? DEFAULT_THEME_ID) !== theme &&
     typeof document.startViewTransition === 'function' &&
     !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    document.startViewTransition(swap);
+    // A newer pick or hidden tab can skip the animation while still applying the swap.
+    document.startViewTransition(swap)?.ready?.catch(() => {});
   } else {
     swap();
   }
@@ -109,6 +110,15 @@ export function parseCachedTheme(raw: string | null, userId?: number): ThemePref
     return userId === undefined || owner === userId ? pref : null;
   } catch {
     return null;
+  }
+}
+
+export function clearThemeCache(): void {
+  try {
+    window.localStorage.removeItem(THEME_CACHE_KEY);
+    window.localStorage.removeItem(MODE_CACHE_KEY);
+  } catch (err) {
+    console.error('[theme] could not clear cached theme:', err);
   }
 }
 

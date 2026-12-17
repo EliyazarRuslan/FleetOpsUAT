@@ -55,8 +55,22 @@ it.each([
   expect(target).not.toContain('dashboard-touch');
 });
 
+it('checks both dimensions on every branch and resolves constants in their own scope', () => {
+  for (const source of [
+    '<button className="h-11 w-4" />',
+    '<button className="h-full w-full" />',
+    '<button className="size-11 w-6" />',
+    '<button className={compact ? "h-7" : "h-11"} />',
+    '<button className={cn("h-11", compact ? "w-5" : "w-11")} />',
+    'const cls = small ? "size-6" : "dashboard-touch"; <button className={cls} />',
+    'function A(){ const cls = "dashboard-touch"; } const B = ({ cls }) => <button className={cls} />',
+    'const cls = "touch-hit"; function A(cls: string){ return <button className={cls} /> }',
+  ]) expect(sample(source).touch, source).toHaveLength(1);
+  expect(sample('const cls = "h-11"; <button className={cn(cls, wide ? "w-11" : "w-full")} />').touch).toEqual([]);
+});
+
 it('lists plain buttons and anchors lacking a kit or phone size', () => {
-  expect(sample('<><a className="md:h-12" /><button className="h-6 w-11" /><a className="min-h-[44px]" /></>').touch).toHaveLength(2);
+  expect(sample('<><a className="md:h-12" /><button className="h-6 w-11" /><a className="min-h-[44px]" /></>').touch).toHaveLength(3);
   expect(sample('<button className="interactive size-6" />').touch).toHaveLength(1);
   expect(sample('<button className="md:touch-hit no-dashboard-touch" />').touch).toHaveLength(1);
   expect(sample('<button className="touch-hit absolute size-6" />').touch).toEqual([]);

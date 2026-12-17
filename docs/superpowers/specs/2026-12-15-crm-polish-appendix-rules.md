@@ -1,7 +1,7 @@
 # CRM UI Polish Rules & FleetOps Target Audit
 
-- **Source repo:** `/Users/eliyazar/.t3/scratch/2026-12-15-access-this-repo-https-github-6ccc5054/CRMAPP01V_DEV` (Vite + React + antd + Tailwind 3; audited `DESIGN_SYSTEM.md` and UI polish commits from 6 Nov 2026 to 13 Dec 2026)
-- **Target repo:** `/Users/eliyazar/Documents/MX Project/FleetOps/fleetops-crm-polish` (Next 16 + React 19 + Tailwind 4, custom UI kit; scanned 1,357 dashboard TS/TSX files and 18 CSS files; excluded `src/components/mobile`, `src/components/runner`, `/m`, `/q`, `/r`, `/j`, `/v`)
+- **Source repo:** `<CRM_REPO>` (Vite + React + antd + Tailwind 3; audited `DESIGN_SYSTEM.md` and UI polish commits from 6 Nov 2026 to 13 Dec 2026)
+- **Target repo:** `.` (Next 16 + React 19 + Tailwind 4, custom UI kit; scanned 1,357 dashboard TS/TSX files and 18 CSS files; excluded `src/components/mobile`, `src/components/runner`, `/m`, `/q`, `/r`, `/j`, `/v`)
 - **Theme system scope:** Full-look theme architecture (recipes, picker, special themes) is covered separately; this report covers cross-cutting UI polish rules that apply to every look.
 
 ---

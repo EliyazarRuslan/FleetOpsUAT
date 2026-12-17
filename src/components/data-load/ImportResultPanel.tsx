@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { FOCUS_RING } from '@/components/ui/controlStates';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/utils';
@@ -56,7 +57,7 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
               type="button"
               onClick={() => setErrorsOpen((o) => !o)}
               aria-expanded={errorsOpen}
-              className="dashboard-touch flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-md"
+              className={cn('dashboard-touch flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] rounded-md', FOCUS_RING)}
             >
               <span>{fmtCount(errors.length, 'row')} could not be imported</span>
               <svg

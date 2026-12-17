@@ -43,13 +43,13 @@ Values below are the default look (charcoal, light).
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `--color-primary` | `#F5A623` (gold) | brand, primary action, active nav |
+| `--color-primary` | `#F5A623` (gold) | brand and action fills. Active navigation uses `--color-chrome-mark` and `--ds-chrome-active-bg` |
 | `--color-ink` | `#1C1C1E` | heading/body text (flips in dark) |
 | `--color-charcoal` | `#1C1C1E` | fixed dark surfaces: TV mode, tiles, dark bands (sidebar and top bar use chrome/header tokens) |
 | `--color-cream` / `--color-surface` | `#F5F0EB` | page background |
 | `--color-warm-border` | `#E8E0D8` | borders, dividers |
 | `--color-success/warning/danger` | `#15803D` / `#92400E` / `#DC2626` | status |
-| `--tracking-eyebrow` / `--tracking-label` | `0.25em` / `0.08em` | eyebrow tags / labels |
+| `--tracking-eyebrow` / `--tracking-label` | `0.25em` / `0.08em` | field and public routes only. Dashboard labels use normal tracking |
 
 Use `StatusBadge` (tone prop) for statuses, the `.card` shell for panels, `.interactive` for
 hover/focus affordances. Don't ship default-template UI (see `DESIGN_SYSTEM.md` §"What NOT to do").

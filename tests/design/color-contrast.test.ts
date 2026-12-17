@@ -158,13 +158,14 @@ function tsxFiles(dir: string): string[] {
 }
 
 const ACCENT_FILLS = new Set(['bg-primary', 'bg-[var(--color-primary)]', 'bg-[var(--color-primary-dark)]']);
-const CHARCOAL_TEXT = new Set(['text-charcoal', 'text-[var(--color-charcoal)]', 'text-ink']);
+const FIXED_OR_BODY_TEXT = new Set(['text-black', 'text-charcoal', 'text-[var(--color-charcoal)]', 'text-ink']);
 
 describe('labels on accent fills use --color-on-primary', () => {
-  it('no className string pairs an accent fill with charcoal text', () => {
+  it('no className string pairs an accent fill with black, charcoal or body text', () => {
     const offenders: string[] = [];
     for (const file of [...tsxFiles('src/components'), ...tsxFiles('src/app/(dashboard)')]) {
       const src = readFileSync(file, 'utf8');
+      if (![...ACCENT_FILLS].some(fill => src.includes(fill))) continue;
       // Pass 1: whole literals (backtick templates included). Pass 2: every quoted
       // literal on its own, so strings nested inside `${...}` are still checked.
       const literals = [
@@ -173,13 +174,13 @@ describe('labels on accent fills use --color-on-primary', () => {
       ].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '');
       for (const literal of literals) {
         const tokens = literal.split(/\s+/);
-        if (tokens.some((t) => ACCENT_FILLS.has(t)) && tokens.some((t) => CHARCOAL_TEXT.has(t))) {
+        if (tokens.some((t) => ACCENT_FILLS.has(t)) && tokens.some((t) => FIXED_OR_BODY_TEXT.has(t))) {
           offenders.push(`${file}: ${literal.slice(0, 80)}`);
         }
       }
     }
     expect(offenders).toEqual([]);
-  });
+  }, 30_000);
 });
 
 /** dark.css with comments stripped — for structural assertions. */

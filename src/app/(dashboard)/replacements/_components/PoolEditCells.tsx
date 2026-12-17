@@ -164,7 +164,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
       className={variant === 'box'
         // flat-allow: input — inline edit control
         ? 'interactive block min-h-[3.25rem] w-full whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink'
-        : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 text-xs text-neutral-700 whitespace-pre-wrap text-left bg-transparent border-0 w-full'}
+        : 'dashboard-touch cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 text-xs text-neutral-700 whitespace-pre-wrap text-left bg-transparent border-0 w-full'}
       onClick={() => setEditing(true)}
       title="Click to edit"
     >

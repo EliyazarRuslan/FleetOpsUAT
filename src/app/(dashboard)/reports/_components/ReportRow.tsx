@@ -41,7 +41,7 @@ export default function ReportRow({ report, downloading, disabled, disabledReaso
       {dashboardHref ? (
         <Link
           href={dashboardHref}
-          className="min-w-0 flex-1 outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[var(--color-primary)]"
+          className="min-w-0 flex-1 outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
         >
           <ReportText report={report} />
         </Link>

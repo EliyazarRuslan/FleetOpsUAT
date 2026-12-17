@@ -296,14 +296,24 @@ describe('print safety', () => {
 
   function unguardedDarkRules(css: string) {
     const hits: string[] = [];
-    postcss.parse(css).walkRules(darkSelector, (rule) => {
+    postcss.parse(css).walk(rule => {
+      const media = rule.type === 'atrule' && rule.name === 'media' && /prefers-color-scheme\s*:\s*dark\b/i.test(rule.params);
+      if (!media && !(rule.type === 'rule' && darkSelector.test(rule.selector))) return;
+      if (media && screenOnly.test(rule.params)) return;
       for (let parent = rule.parent; parent && parent.type !== 'root'; parent = parent.parent) {
         if (parent.type === 'atrule' && parent.name === 'media' && screenOnly.test(parent.params)) return;
       }
-      hits.push(`${rule.source?.start?.line}: ${rule.selector}`);
+      hits.push(`${rule.source?.start?.line}: ${rule.type === 'rule' ? rule.selector : rule.params}`);
     });
     return hits;
   }
+
+  it('rejects unscreened system dark mode, including inside layers', () => {
+    const raw = '@media (prefers-color-scheme: dark) { .card { color: white } }';
+    expect(unguardedDarkRules(raw)).toHaveLength(1);
+    expect(unguardedDarkRules(`@media screen { @layer base { ${raw} } }`)).toEqual([]);
+    expect(unguardedDarkRules('@media screen and (prefers-color-scheme: dark) { .card {} }')).toEqual([]);
+  });
 
   it('checks nested rules and rejects media lists that also match print', () => {
     const dark = `html[data-mode = "dark"] .panel {}`;
@@ -322,21 +332,21 @@ describe('print safety', () => {
   });
 
   function unguardedDarkVariants(source: string) {
-    if (!/data-(?:\[mode|mode)/.test(source)) return [];
+    if (!/data-(?:\[mode|mode)|dark:/.test(source)) return [];
     // Screen scope only protects the same utility. Preserve quoted attribute
     // values and decode the underscores used for spaces in Tailwind queries.
-    return source.split(/[\s,{}]+/).filter(token => {
+    return (source.match(/(?:\\?['"](?:dark|light)\\?['"](?=\])|[^\s,{}'"`?])+/g) ?? []).filter(token => {
       // `screen:` is not a registered variant here, so it gives no protection.
       if (!token.includes(':')) return false;
       const media = token.match(/(?:^|['"`:])\[@media_([^\]]+)\]:/);
       if (media && screenOnly.test(media[1].replaceAll('_', ' '))) return false;
       const selector = token.replace(/\\(['"])/g, '$1').replace(/\bdata-\[mode\b/g, '[data-mode');
-      return darkSelector.test(selector) || /\bnot-\[data-mode=['"]?light['"]?\]/.test(selector);
+      return /(?:^|:)dark:.+/.test(token) || darkSelector.test(selector) || /\bnot-\[data-mode=['"]?light['"]?\]/.test(selector);
     });
   }
 
   it.each([
-    '[[data-mode=dark]_&]:hidden', 'data-[mode=dark]:flex', 'in-data-[mode=dark]:block',
+    'dark:bg-black', 'hover:dark:underline', '[[data-mode=dark]_&]:hidden', 'data-[mode=dark]:flex', 'in-data-[mode=dark]:block',
     "group-data-[mode~='dark']:hover:opacity-50", '[&:not([data-mode=light])]:grid',
     'peer-data-[mode^=dark]:hidden', 'not-data-[mode=light]:hidden',
     String.raw`[[data-mode=\"dark\"]_&]:hidden`,
@@ -350,16 +360,22 @@ describe('print safety', () => {
     expect(unguardedDarkVariants('[@media_screen,print]:data-[mode=dark]:block')).toHaveLength(1);
   });
 
+  it('does not carry screen protection across adjacent strings', () => {
+    expect(unguardedDarkVariants('x?"[@media_screen]:flex":"data-[mode=dark]:block"')).toEqual(['data-[mode=dark]:block']);
+    expect(unguardedDarkVariants("x?'[@media_screen]:flex':'dark:block'")).toEqual(['dark:block']);
+    expect(unguardedDarkVariants("['dark:block','[@media_screen]:dark:hidden']")).toEqual(['dark:block']);
+  });
+
   it('leaves light variants and ordinary mode attributes alone', () => {
     expect(unguardedDarkVariants('<div data-mode="dark" className="data-[mode=light]:block" />')).toEqual([]);
   });
 
-  it('keeps dark Tailwind variants in TSX screen-only', () => {
-    const hits = listSourceFiles(['src'], ['.tsx']).flatMap((file) =>
+  it('keeps dark Tailwind variants in TS and TSX screen-only', () => {
+    const hits = listSourceFiles(['src'], ['.ts', '.tsx']).flatMap((file) =>
       unguardedDarkVariants(readFileSync(file, 'utf8')).map((hit) => `${file}: ${hit}`),
     );
     expect(hits).toEqual([]);
-  });
+  }, 30_000);
 
   it('keeps dark rules in app and component CSS inside @media screen', () => {
     const hits = listSourceFiles(['src/app', 'src/components'], ['.css']).flatMap((file) =>

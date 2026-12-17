@@ -33,7 +33,7 @@ hardcode hex** — reference the token.
 | `--color-primary-100` | `#FDEBC2` | subtle gold fill |
 | `--color-primary-accessible` | `#684300` | gold text/icon on light bg (≥7:1) |
 | `--color-ink` | `#1C1C1E` | heading/body **text** (`text-ink`) — flips light in dark mode |
-| `--color-charcoal` | `#1C1C1E` | dark **surfaces**: sidebar, `bg-charcoal` tiles, dark bands, TV mode |
+| `--color-charcoal` | `#1C1C1E` | fixed dark surfaces including `bg-charcoal` tiles, dark bands and TV mode. The sidebar uses chrome tokens |
 | `--color-cream` / `--color-surface` | `#F5F0EB` | page background |
 | `--color-surface-raised` | `#FFFFFF` | cards |
 | `--color-warm-border` | `#E8E0D8` | borders, dividers |
@@ -308,9 +308,9 @@ Five tiers, no free-floating sizes. Dense surfaces get two sanctioned tiers belo
 `text-2xs` (11px — badge text, eyebrow captions) and `text-3xs` (10px — chips, table
 micro-labels; the absolute floor). Letter-spacing utilities from tokens:
 `--tracking-eyebrow` (`0.25em`, eyebrow tags/brand), `--tracking-label` (`0.08em`, form labels /
-table headers) — field and public routes only; the dashboard uses no widened tracking. Desktop and mobile web use self-hosted Inter Tight for headings, body and
-controls; the display-font alias also resolves to Inter Tight. JetBrains Mono remains for
-technical readouts. Minimum chart text is
+table headers) — field and public routes only; the dashboard uses no widened tracking. Desktop and mobile web use self-hosted Inter Tight for body text and
+controls. Dashboard display headings use Inter Tight except in Materialist, which uses
+self-hosted Fraunces. JetBrains Mono remains available outside the dashboard. Minimum chart text is
 clamped (`CHART_TEXT_MIN`). Don't introduce `text-[13px]`-style one-offs — every size goes
 through a `--text-*` token.
 
@@ -566,7 +566,7 @@ Use these on every dashboard route instead of page-local versions.
 | Load states | `ui/QueryState`, `ui/ErrorState` — skeleton, error with Retry, empty with reason |
 | People | `lib/format/person.ts` — display name first, username only as fallback |
 
-Theme rules inside `.dashboard-theme`: 12px text floor (`text-2xs`/`text-3xs` resolve to 12px), one font family (display + mono resolve to the sans; IDs use tabular numerals), label classes are sentence case, bands and group rows are light (`.group-band`). Only the sidebar and top bar stay dark.
+Inside `.dashboard-theme`, `text-2xs` and `text-3xs` have a 12px floor. Labels use sentence case and IDs use tabular numerals in the body font. Materialist uses Fraunces for display headings. Bands and group rows follow the look. Chrome and header tokens independently control the sidebar and top bar. In charcoal light mode the sidebar is dark and the top bar is light.
 
 ## Editorial summary and field-label refinement — 23 October 2026
 
@@ -707,7 +707,7 @@ control declarations in the non-dashboard CSS block.
 
 | Guard | Fails on | Allow marker |
 |-------|----------|--------------|
-| Disabled fade | disabled variants, pale disabled ink, conditional fades on locked or pending controls, CSS opacity below 1 including percentages and `@apply` | — |
+| Disabled fade | disabled variants, pale disabled ink, conditional fades on locked or pending controls, CSS opacity below 1 including percentages and `@apply` | `polish-allow:disabled-fade` for utility scans only |
 | Locked shell | a locked native text field or select whose `FieldShell` omits the lock condition | — |
 | Focus ring | accent or faded rings and outlines, including `focus-within`, and `ring-offset-white` | `polish-allow:focus-ring` |
 | Text tier | pale text or placeholders in tiers 100–400 and faded ink | `polish-allow:text-400` |

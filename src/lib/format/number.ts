@@ -36,7 +36,7 @@ export function fmtNumber(value: number): string {
 /** Whole number with thousands separators: "1,234". */
 export function fmtInt(value: NumberInput, fallback = '—'): string {
   const n = toNumber(value);
-  return n === null ? fallback : INT.format(Math.round(n));
+  return n === null ? fallback : INT.format(Math.round(n) || 0);
 }
 
 /** Count plus noun: "1 vehicle", "1,500 jobs". */
@@ -74,6 +74,7 @@ export function fmtMoneyShort(value: NumberInput): string {
 export function fmtMoneyAxis(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000) return fmtMoneyCompact(value);
+  if (Math.round(abs / 1000) === 1000) return fmtMoneyCompact(Math.sign(value) * 1_000_000);
   if (abs < 1000 || !Number.isFinite(value)) return fmtMoneyShort(Math.round(value));
   return `${value < 0 ? '-' : ''}SGD ${(abs / 1000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
 }

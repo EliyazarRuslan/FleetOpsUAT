@@ -3,6 +3,7 @@
 import { fmtNumber } from '@/lib/format/number';
 import { useQuery } from '@tanstack/react-query';
 import { useState, Fragment } from 'react';
+import ErrorState from '@/components/ui/ErrorState';
 import EmptyState from '@/components/ui/EmptyState';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
@@ -97,7 +98,7 @@ export default function RepairCompletedPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const limit = 100;
 
-  const { data, isLoading, isError } = useQuery<RepairCompletedResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<RepairCompletedResponse>({
     queryKey: ['repair-completed', search, page],
     queryFn: async () => {
       const params = new URLSearchParams({ page: String(page), limit: String(limit) });
@@ -136,7 +137,7 @@ export default function RepairCompletedPage() {
         {isLoading ? (
           <div className="flex items-center justify-center py-16"><Spinner /></div>
         ) : isError ? (
-          <EmptyState bare tone="error" title="Failed to load repair completed cases" />
+          <ErrorState bare role="alert" what="repair completed cases" title="Failed to load repair completed cases" error={error} onRetry={refetch} />
         ) : rows.length === 0 ? (
           <EmptyState bare title="No repair completed cases" description="Try a different search." />
         ) : (

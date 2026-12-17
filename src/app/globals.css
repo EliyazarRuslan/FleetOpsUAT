@@ -515,6 +515,11 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .dashboard-header .shell-control { color: var(--ds-header-text-secondary); border-radius: var(--radius-md); }
 .dashboard-header .shell-control:hover { background: var(--ds-header-hover); color: var(--ds-header-text); }
 .dashboard-header :focus-visible { outline: 2px solid var(--ds-header-focus); outline-offset: 2px; }
+.dashboard-header :is(.account-menu, [data-theme-panel]):focus-visible,
+.dashboard-header :is(.account-menu, [data-theme-panel], .page-search) :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
 .dashboard-header .account-menu { color: var(--color-ink); background: var(--color-surface-overlay); box-shadow: var(--shadow-raised); }
 .planner-commandbar { color: var(--color-ink); }
 .planner-commandbar .planner-view[aria-pressed="true"] { color: var(--color-ink); border-bottom-color: var(--color-primary); }
@@ -539,7 +544,7 @@ body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-
 .planner-summary-value { font-size: var(--text-planner-metric); font-weight: 600; line-height: 1.1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .planner-summary-lead { color: var(--color-ink); }
 .planner-summary-label { font-size: var(--text-sm); color: var(--color-neutral-500); }
-.planner-summary-progress { display: block; appearance: none; width: 100%; height: 0.25rem; margin: 0.5rem 0; border: 0; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-warm-border); color: var(--color-primary); }
+.planner-summary-progress { display: block; appearance: none; width: 100%; height: 0.25rem; margin: 0.5rem 0; border: 0; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-warm-border); color: var(--color-primary-accessible); }
 .planner-summary-progress::-webkit-progress-bar { background: var(--color-warm-border); border-radius: var(--radius-xs); }
 .planner-summary-progress::-webkit-progress-value { background: var(--color-primary); border-radius: var(--radius-xs); }
 .planner-summary-progress::-moz-progress-bar { background: var(--color-primary); border-radius: var(--radius-xs); }
@@ -872,7 +877,8 @@ body {
    leaving the shadow gradients fixed to the viewport of the scroller.
    ======================================================================= */
 /* Anchor only the open cell. Older browsers centre the popover in the viewport. */
-.cell-tooltip-anchor { anchor-name: --cell; anchor-scope: --cell; }
+.cell-tooltip-scope { anchor-scope: --cell; }
+.cell-tooltip-anchor { anchor-name: --cell; }
 .cell-tooltip { inset: 0; margin: auto; width: fit-content; height: fit-content; border: 0; }
 @supports (position-area: bottom) {
   .cell-tooltip {
@@ -1155,6 +1161,7 @@ body:not(:has(.dashboard-theme)) .interactive:focus-visible {
   box-shadow: 0 0 0 2px var(--color-surface-raised), 0 0 0 4px var(--color-primary);
 }
 body:not(:has(.dashboard-theme)) {
+  .contact-add { color: var(--color-primary-dark); }
   .kit-dialog { @apply shadow-2xl; }
   .kit-dialog-close:focus-visible { outline-color: var(--color-ink); }
   .kit-confirm-field {

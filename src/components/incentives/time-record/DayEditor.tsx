@@ -177,7 +177,7 @@ function LegacyDeductionFields({
   return (
     <>
       <label className="block text-xs">
-        <span className={labelCls}>Whole-day deduction $ (legacy)</span>
+        <span className={labelCls}>Whole-day deduction (SGD) (legacy)</span>
         <FieldShell locked={!canEdit}>
           <input
             type="number" min="0" step="0.01"

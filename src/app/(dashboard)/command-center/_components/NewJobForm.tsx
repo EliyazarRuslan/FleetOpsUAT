@@ -117,7 +117,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
                 onClick={() => setReplacementDecision((d) => (d === 'NEEDED' ? '' : 'NEEDED'))}
                 aria-pressed={replacementDecision === 'NEEDED'}
                 title="Replacement vehicle needed"
-                className={`interactive touch-hit inline-flex items-center px-3 text-xs font-semibold ${replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                className={`interactive touch-hit inline-flex items-center px-3 text-xs font-semibold ${replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]' : 'text-neutral-700 hover:bg-neutral-50'}`}
               >
                 Yes
               </button>

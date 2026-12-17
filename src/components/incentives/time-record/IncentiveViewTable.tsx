@@ -55,8 +55,8 @@ export default function IncentiveViewTable({
           <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-xs font-semibold text-neutral-600">
             <th className="w-10 rounded-tl-lg px-3 py-2">S/N</th>
             <th className="px-3 py-2 text-left">CCR incentive type</th>
-            <th className="w-36 px-3 py-2 text-right">Amount $ (CCR)</th>
-            <th className="w-40 rounded-tr-lg px-3 py-2 text-right">Amount $ (admin check)</th>
+            <th className="w-36 px-3 py-2 text-right">Amount (SGD) (CCR)</th>
+            <th className="w-40 rounded-tr-lg px-3 py-2 text-right">Amount (SGD) (admin check)</th>
           </tr>
         </thead>
         <tbody>

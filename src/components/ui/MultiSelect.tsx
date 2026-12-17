@@ -192,7 +192,7 @@ export default function MultiSelect({
                   disabled={disabled || lockedOn}
                   aria-label={`Remove ${labelOf.get(v) ?? v}`}
                   title={lockedOn ? 'At least one is required' : undefined}
-                  className={cn('inline-flex size-11 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-700 md:pointer-fine:size-auto', DISABLED_CONTROL)}
+                  className={cn('inline-flex size-11 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-700 md:pointer-fine:size-auto', DISABLED_CONTROL, 'disabled:border-transparent disabled:bg-transparent')}
                 >
                   <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

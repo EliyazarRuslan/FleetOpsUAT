@@ -167,7 +167,7 @@ export default function WorkshopsSection() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search…"
             aria-label="Search workshops"
-            className="h-9 sm:h-8 w-40 rounded-md border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
+            className="h-9 sm:h-8 w-40 rounded-md border border-neutral-200 px-3 text-xs focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />
           {error && <span role="alert" className="text-xs text-[var(--status-danger-fg)] basis-full sm:basis-auto">{error}</span>}
         </div>

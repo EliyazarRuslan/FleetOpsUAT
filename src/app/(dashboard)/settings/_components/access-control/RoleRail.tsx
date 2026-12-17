@@ -176,13 +176,13 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                 placeholder="e.g. Claims Officer"
                 aria-label="New role name"
                 autoFocus
-                className="h-9 w-full rounded-md border border-[var(--color-warm-border)] px-3 text-xs focus:border-ink focus:outline-none"
+                className="h-9 w-full rounded-md border border-[var(--color-warm-border)] px-3 text-xs focus:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               />
               <div className="flex gap-2">
                 <button
                   type="submit"
                   disabled={createRole.isPending || newLabel.trim().length < 2}
-                  className={`interactive touch-hit flex-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black ${DISABLED_CONTROL}`}
+                  className={`interactive touch-hit flex-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-[var(--color-on-primary)] ${DISABLED_CONTROL}`}
                 >
                   {createRole.isPending ? 'Creating…' : 'Create'}
                 </button>

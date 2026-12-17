@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearThemeCache } from '@/lib/theme/dom';
 import { clearAssistantStorage } from '@/components/assistant/assistantTabs';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -30,6 +31,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
     }
     // The assistant history lives in localStorage; never leave it for the next user.
     clearAssistantStorage();
+    clearThemeCache();
     router.push('/login');
   }
 

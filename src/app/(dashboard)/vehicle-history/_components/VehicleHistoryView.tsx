@@ -119,7 +119,7 @@ export default function VehicleHistoryView({ vehicleNumber }: VehicleHistoryView
         <div role="alert" className="flat-band chip-warning flex flex-wrap items-center justify-between gap-3 text-sm">
           <p>Incomplete history — unavailable sources: {failedSources.map(type => TYPE_LABEL[type]).join(', ')}. Counts may be understated.</p>
           {/* flat-allow: retry button */}
-          <button type="button" onClick={() => { void summaryQuery.refetch(); void eventsQuery.refetch(); }} className="interactive min-h-11 rounded-md px-3 font-semibold">Retry sources</button>
+          <button type="button" onClick={() => { void summaryQuery.refetch(); void eventsQuery.refetch(); }} className="interactive min-h-11 min-w-11 rounded-md px-3 font-semibold">Retry sources</button>
         </div>
       )}
       <div className="flat-toolbar flex flex-wrap items-end gap-x-6 gap-y-3">

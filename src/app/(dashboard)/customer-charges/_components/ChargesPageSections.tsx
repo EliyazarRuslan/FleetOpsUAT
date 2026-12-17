@@ -4,8 +4,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import StatStrip from '@/components/ui/stat/StatStrip';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import QueryState, { type QueryLike } from '@/components/ui/QueryState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import ChargesTable from './ChargesTable';
 import ReasonDialog from './ReasonDialog';
@@ -103,15 +102,8 @@ export function ChargeFilterBar({ f }: { f: ChargeFilters }) {
  * List region — error alert + skeleton / empty / table.
  * ------------------------------------------------------------------ */
 
-export interface ChargesQueryState {
-  isPending: boolean;
-  isError: boolean;
-  error: unknown;
-  refetch: () => void;
-}
-
 export function ChargesListSection({
-  query: { isPending, isError, error, refetch },
+  query,
   charges,
   hasFilters,
   busy,
@@ -123,7 +115,7 @@ export function ChargesListSection({
   onWaive,
   onDispute,
 }: {
-  query: ChargesQueryState;
+  query: QueryLike;
   charges: CustomerCharge[];
   hasFilters: boolean;
   busy: boolean;
@@ -137,43 +129,31 @@ export function ChargesListSection({
   onDispute: (c: CustomerCharge) => void;
 }) {
   return (
-    <>
-      {isError && (
-        <ErrorInlineAlert
-          message={error instanceof Error ? error.message : 'Failed to load customer charges'}
-          action={<Button variant="ghost" size="compact" onClick={() => refetch()}>Retry</Button>}
-        />
-      )}
-
-      {isPending ? (
-        <SkeletonTable rows={8} cols={9} />
-      ) : charges.length === 0 ? (
-        <EmptyState
-          title="No customer charges"
-          description={hasFilters
-            ? 'No charges match the current filters.'
-            : 'Create the first charge to start billing customers for claims, passthroughs, or misc costs.'}
-          action={
-            onNew ? (
-              <Button onClick={onNew}>
-                + New Charge
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <ChargesTable
-          charges={charges}
-          busy={busy}
-          canDo={canDo}
-          onEdit={onEdit}
-          onSend={onSend}
-          onMarkPaid={onMarkPaid}
-          onWaive={onWaive}
-          onDispute={onDispute}
-        />
-      )}
-    </>
+    <QueryState
+      query={query}
+      what="customer charges"
+      hasData={charges.length > 0}
+      skeleton={<SkeletonTable rows={8} cols={9} />}
+      isEmpty={charges.length === 0}
+      empty={{
+        title: 'No customer charges',
+        description: hasFilters
+          ? 'No charges match the current filters.'
+          : 'Create the first charge to start billing customers for claims, passthroughs, or misc costs.',
+        action: onNew && <Button onClick={onNew}>+ New Charge</Button>,
+      }}
+    >
+      <ChargesTable
+        charges={charges}
+        busy={busy}
+        canDo={canDo}
+        onEdit={onEdit}
+        onSend={onSend}
+        onMarkPaid={onMarkPaid}
+        onWaive={onWaive}
+        onDispute={onDispute}
+      />
+    </QueryState>
   );
 }
 

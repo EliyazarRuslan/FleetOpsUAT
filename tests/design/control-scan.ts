@@ -61,39 +61,97 @@ function conditionalFade(node: ts.Node) {
     && /^['"]?(?:0?\.\d+|0|\d{1,2}%)['"]?$/.test(text);
 }
 
-function hasTouchFloor(node: Tag, classes: Map<string, string>) {
-  // Resolve local class constants including cn(BASE, ...) and template substitutions.
-  const cls = attr(node, 'className').replace(/\b\w+\b/g, key => classes.get(key) ?? key);
-  if (/(?:^|[\s'"`])(?:dashboard-button|dashboard-control|dashboard-touch|touch-hit)(?=$|[\s'"`])/.test(cls)) return true;
-  if (attr(node, 'role') === '"option"') return true;
-  if (ts.findAncestor(node, n => ts.isJsxElement(n) && !!attr(n.openingElement, 'data-toolbar'))) return true;
-  // Base and phone utilities only. A desktop override cannot satisfy the phone floor.
-  return [...cls.matchAll(/(?:^|[\s'"`])(?:dashboard:|max-md:)?(?:min-h|h|size)-(?:([\d.]+)|\[([\d.]+)(px|rem)\])(?=$|[\s'"`])/g)]
-    .some(([, units, value, unit]) => units ? Number(units) >= 11 : Number(value) * (unit === 'rem' ? 16 : 1) >= 44);
+type Classes = Map<string, string[]>;
+
+// Keep only sizing classes so combining independent colour variants stays cheap.
+function sizes(text: string) {
+  return text.split(/\s+/).filter(c => /^(?:dashboard:|max-md:)?(?:dashboard-|touch-hit|(?:min-)?[hw]-|size-)/.test(c)).join(' ');
+}
+
+function combine(parts: string[][]): string[] {
+  return parts.reduce((all, next) =>
+    [...new Set(all.flatMap(a => next.map(b => (a + ' ' + b).trim())))], ['']);
+}
+
+function branches(node: ts.Node | undefined, classes: Classes): string[] {
+  if (!node) return [''];
+  if (ts.isStringLiteralLike(node)) return [sizes(node.text)];
+  if (ts.isIdentifier(node)) return classes.get(node.text) ?? [''];
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isJsxExpression(node)) {
+    return branches(node.expression, classes);
+  }
+  if (ts.isConditionalExpression(node)) {
+    return [...new Set([...branches(node.whenTrue, classes), ...branches(node.whenFalse, classes)])];
+  }
+  if (ts.isTemplateExpression(node)) {
+    return combine([[sizes(node.head.text)], ...node.templateSpans.flatMap(span =>
+      [branches(span.expression, classes), [sizes(span.literal.text)]])]);
+  }
+  if (ts.isCallExpression(node) && node.expression.getText() === 'cn') {
+    return combine(node.arguments.map(arg => branches(arg, classes)));
+  }
+  if (ts.isBinaryExpression(node)) {
+    if (node.operatorToken.kind === ts.SyntaxKind.PlusToken) return combine([branches(node.left, classes), branches(node.right, classes)]);
+    if (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return ['', ...branches(node.right, classes)];
+  }
+  return [''];
+}
+
+function meetsFloor(cls: string, button: boolean, option: boolean) {
+  if (/(?:^|\s)(?:dashboard-touch|touch-hit)(?:$|\s)/.test(cls)) return true;
+  if (/(?:^|\s)dashboard-button\b/.test(cls) || (button && /(?:^|\s)dashboard-control\b/.test(cls))) return true;
+  let height = option || /(?:^|\s)dashboard-control\b/.test(cls);
+  let width = false, narrow = false, minWidth = false;
+  for (const token of cls.split(' ')) {
+    const match = /^(?:dashboard:|max-md:)?(min-h|min-w|h|w|size)-(?:([\d.]+)|\[([\d.]+)(px|rem)\]|(full))!?$/.exec(token);
+    if (!match) continue;
+    const [, axis, units, value, unit, full] = match;
+    // A percentage height inherits the row's height, which may be compact.
+    if (full && axis !== 'w') continue;
+    const large = !!full || (units ? Number(units) >= 11 : Number(value) * (unit === 'rem' ? 16 : 1) >= 44);
+    if (axis === 'size' || axis.endsWith('h')) height ||= large;
+    if (axis === 'min-w') minWidth ||= large;
+    if (axis === 'size' || axis === 'w') {
+      width ||= large;
+      narrow ||= !large;
+    }
+  }
+  return height && (minWidth || (width && !narrow));
+}
+
+function hasTouchFloor(node: Tag, classes: Classes) {
+  const prop = node.attributes.properties.filter(ts.isJsxAttribute).find(a => a.name.getText() === 'className');
+  const toolbar = ts.findAncestor(node, n => ts.isJsxElement(n) && !!attr(n.openingElement, 'data-toolbar'));
+  // Toolbar descendants and kit buttons have both CSS minima in globals.css.
+  if (toolbar) return true;
+  return branches(prop?.initializer, classes).every(cls => meetsFloor(cls, node.tagName.getText() === 'button', attr(node, 'role') === '"option"'));
+}
+
+function shadow(name: ts.BindingName, classes: Classes) {
+  if (ts.isIdentifier(name)) classes.delete(name.text);
+  else for (const child of name.elements) if (ts.isBindingElement(child)) shadow(child.name, classes);
 }
 
 export function controlIssues(file: string, source: string) {
   const locked: string[] = [], fade: string[] = [], touch: string[] = [];
   if (/<(?:input|textarea|select|button|a)\b|\bopacity\b/.test(source)) {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-    const classes = new Map<string, string>();
     const at = (node: ts.Node) => file + ':' + (tree.getLineAndCharacterOfPosition(node.getStart()).line + 1);
-    function visit(node: ts.Node) {
-      if (ts.isVariableDeclaration(node) && node.initializer && ts.isIdentifier(node.name)) {
-        const value = node.initializer;
-        if (ts.isStringLiteralLike(value) || ts.isTemplateExpression(value)
-          || (ts.isCallExpression(value) && value.expression.getText() === 'cn')) {
-          classes.set(node.name.text, value.getText());
-        }
+    function visit(node: ts.Node, outer: Classes) {
+      const classes = ts.isBlock(node) || ts.isFunctionLike(node) ? new Map(outer) : outer;
+      if (ts.isFunctionLike(node)) for (const param of node.parameters) shadow(param.name, classes);
+      if (ts.isVariableDeclaration(node)) {
+        if (ts.isIdentifier(node.name)) classes.set(node.name.text, branches(node.initializer, classes));
+        else shadow(node.name, classes);
       }
       if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
         if (lockedIncorrectly(node)) locked.push(at(node));
         if (['button', 'a'].includes(node.tagName.getText()) && !hasTouchFloor(node, classes)) touch.push(at(node));
       }
       if (conditionalFade(node)) fade.push(at(node));
-      ts.forEachChild(node, visit);
+      ts.forEachChild(node, child => visit(child, classes));
     }
-    visit(tree);
+    visit(tree, new Map());
   }
   return { locked, fade, touch };
 }
