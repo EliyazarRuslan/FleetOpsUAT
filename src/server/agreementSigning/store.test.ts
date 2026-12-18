@@ -85,8 +85,17 @@ describe('office transitions', () => {
     expectEvents(db, 'placing');
   });
 
-  it.each([2601, 2627])('maps SQL duplicate %i and rolls back', async number => {
-    const db = mockPool(Object.assign(new Error('duplicate'), { number }));
+  it('stores lowercase original hashes', async () => {
+    const db = mockPool([row('placing')]);
+    await createPlacing(db.pool, { ...placing, originalSha256: placing.originalSha256.toUpperCase() });
+    expect(db.statements[0].inputs.originalSha256).toBe(placing.originalSha256);
+  });
+
+  it.each([
+    { number: 2601 }, { number: 2627 },
+    { originalError: { info: { number: 2601 } } }, { originalError: { info: { number: 2627 } } },
+  ])('maps SQL duplicate %j and rolls back', async error => {
+    const db = mockPool(Object.assign(new Error('duplicate'), error));
     await expect(createPlacing(db.pool, placing)).rejects.toMatchObject({ code: 'AGREEMENT_SIGN_ACTIVE_EXISTS', status: 409 });
     expect(db.tx.rollback).toHaveBeenCalledOnce();
   });
@@ -148,6 +157,41 @@ describe('mobile transitions', () => {
     expectEvents(db, 'signed');
   });
 
+  it('keeps an in-window device time', async () => {
+    const db = mockPool([row('awaiting')], [row('signed')]);
+    const signedAtDevice = new Date(Date.now() - 60_000);
+    await recordSign(db.pool, { ...sign, signedAtDevice });
+    expect(db.statements[1].inputs.signedAtDevice).toEqual(signedAtDevice);
+  });
+
+  it('stores lowercase signature hashes', async () => {
+    const db = mockPool([row('awaiting')], [row('signed')]);
+    await recordSign(db.pool, { ...sign, signatureSha256: sign.signatureSha256.toUpperCase() });
+    expect(db.statements[1].inputs.signatureSha256).toBe(sign.signatureSha256);
+  });
+
+  it('accepts an uppercase original hash from a phone', async () => {
+    const db = mockPool([row('awaiting')], [row('signed')]);
+    await recordSign(db.pool, { ...sign, originalSha256: sign.originalSha256.toUpperCase() });
+    expectEvents(db, 'signed');
+  });
+
+  it('accepts a stored uppercase hash with CHAR padding', async () => {
+    const current = { ...row('awaiting'), originalSha256: unable.originalSha256.toUpperCase() + ' ' };
+    const db = mockPool([current], [row('unable')]);
+    await recordUnable(db.pool, unable);
+    expectEvents(db, 'unable');
+  });
+
+  it.each([false, true])('binds only the selected identity when noNric is %s and both values exist', async noNric => {
+    const db = mockPool([row('awaiting')], [row('signed')]);
+    const nric = { noNric, last4: '123A', idNote: '未携带护照' };
+    await recordSign(db.pool, { ...sign, signer: { ...sign.signer, nric } });
+    expect(db.statements[1].inputs).toMatchObject({
+      noNric, nricLast4: noNric ? null : '123A', idNote: noNric ? '未携带护照' : null,
+    });
+  });
+
   it('stores a free-text note without any NRIC', async () => {
     const db = mockPool([row('awaiting')], [row('signed')]);
     await recordSign(db.pool, { ...sign, signer: { ...sign.signer, nric: { noNric: true, idNote: 'No ID' } } });
@@ -193,7 +237,7 @@ describe('mobile transitions', () => {
 describe('stamp and transition guards', () => {
   it.each(['pending', 'failed'])('finishes a %s stamp', async stampStatus => {
     const db = mockPool([{ ...row('signed'), stampStatus }], [{ ...row('signed'), stampStatus: 'done' }]);
-    await setStampResult(db.pool, 'doc', stamped);
+    await setStampResult(db.pool, 'doc', { ...stamped, signedSha256: stamped.signedSha256.toUpperCase() });
     expect(db.statements[1].inputs).toMatchObject({
       stampStatus: 'done', signedPhotoId: 'copy', signedUrl: stamped.signedUrl, signedSha256: stamped.signedSha256,
     });
@@ -207,9 +251,23 @@ describe('stamp and transition guards', () => {
     expectEvents(db, 'stamp_failed');
   });
 
+  it('rejects a missing locked row before writes', async () => {
+    const db = mockPool([]);
+    await expect(recordSign(db.pool, sign)).rejects.toMatchObject({ code: 'AGREEMENT_SIGN_BAD_STATE', status: 409 });
+    expect(db.statements).toHaveLength(1);
+    expect(db.tx.rollback).toHaveBeenCalledOnce();
+  });
+
+  it.each([0, 1.5, 3])('rejects signPage %s on a two-page scan', async signPage => {
+    const db = mockPool([row('placing')]);
+    await expect(confirmPlacement(db.pool, 'doc', { ...placement, signPage }, actor))
+      .rejects.toMatchObject({ code: 'AGREEMENT_SIGN_BAD_STATE', status: 409 });
+    expect(db.statements).toHaveLength(1);
+    expect(db.tx.rollback).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['confirm', row('awaiting'), (p: sql.ConnectionPool) => confirmPlacement(p, 'doc', placement, actor)],
-    ['page beyond scan', row('placing'), (p: sql.ConnectionPool) => confirmPlacement(p, 'doc', { ...placement, signPage: 3 }, actor)],
     ['cancel', row('signed'), (p: sql.ConnectionPool) => cancelPlacing(p, 'doc', actor)],
     ['replace', row('unable'), (p: sql.ConnectionPool) => replaceSigning(p, 'doc', placing, actor)],
     ['cross-job', row('awaiting'), (p: sql.ConnectionPool) => replaceSigning(p, 'doc', { ...placing, jobId: 'other' }, actor)],

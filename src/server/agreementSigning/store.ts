@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { sql } from '@/lib/db';
 import { isStorableAttachmentUrl } from '@/lib/detailingAttachments';
 import type { Box } from './defaultBox';
+import type { NricInput } from './format';
 import type { StampInput } from './stamp';
 import { SigningError, type SigningRow, type SigningStatus, type UnableReason } from './types';
 
@@ -121,7 +122,7 @@ function signingId() {
 async function insertPlacing(tx: Tx, id: string, data: NewPlacing, actor: string): Promise<SigningRow> {
   const result = await tx.request().input('id', id).input('jobId', data.jobId)
     .input('originalPhotoId', data.originalPhotoId).input('originalUrl', uploadUrl(data.originalUrl))
-    .input('originalSha256', data.originalSha256).input('filename', data.filename)
+    .input('originalSha256', data.originalSha256.toLowerCase()).input('filename', data.filename)
     .input('pageCount', sql.Int, data.pageCount).input('createdBy', data.createdBy).input('status', 'placing')
     .query<SigningRow>(`INSERT INTO fc_job_agreement_signings
       (id, job_id, original_photo_id, original_url, original_sha256, original_filename, page_count, created_by, status)
@@ -196,7 +197,7 @@ function recordMobile(
     // Scope replay to this document. The same lock serializes retries, competing phones and replacement.
     const current = await lockRow(tx, data.signingId);
     if (current.clientSignId === clientSignId) return { replay: true, row: current };
-    if (current.status === 'replaced' || current.originalSha256 !== data.originalSha256) {
+    if (current.status === 'replaced' || current.originalSha256.trim().toLowerCase() !== data.originalSha256.toLowerCase()) {
       throw new SigningError('AGREEMENT_SIGN_REPLACED');
     }
     if (current.status === 'voided') throw new SigningError('AGREEMENT_SIGN_VOIDED');
@@ -216,13 +217,18 @@ function recordMobile(
 const mobileFields = `status = @status, client_sign_id = @clientSignId, received_at = @receivedAt,
   witness_mobile_user_id = @witnessMobileUserId, witness_name = @witnessName`;
 
+function hasNoNric(nric: NricInput): nric is Extract<NricInput, { noNric: true }> {
+  return 'noNric' in nric && nric.noNric === true;
+}
+
 export function recordSign(pool: Pool, data: SignInput) {
   return recordMobile(pool, data, data.clientSignId, 'signed', (request, received) => {
     const { name, designation, nric } = data.signer;
+    const noNric = hasNoNric(nric);
     const signRequest = request.input('stampStatus', 'pending').input('name', name).input('designation', designation)
-      .input('nricLast4', 'last4' in nric ? nric.last4 : null).input('noNric', sql.Bit, 'noNric' in nric)
-      .input('idNote', 'idNote' in nric ? nric.idNote : null)
-      .input('signatureUrl', uploadUrl(data.signatureUrl)).input('signatureSha256', data.signatureSha256)
+      .input('noNric', sql.Bit, noNric).input('nricLast4', noNric ? null : nric.last4)
+      .input('idNote', noNric ? nric.idNote : null)
+      .input('signatureUrl', uploadUrl(data.signatureUrl)).input('signatureSha256', data.signatureSha256.toLowerCase())
       .input('signedAtDevice', sql.DateTime2, clampSignedAt(data.signedAtDevice, received));
     return update(signRequest, data.signingId, `${mobileFields}, stamp_status = @stampStatus,
       signer_name = @name, signer_designation = @designation, signer_nric_last4 = @nricLast4,
@@ -246,7 +252,7 @@ export function setStampResult(pool: Pool, id: string, result: StampResult) {
     const request = tx.request().input('stampStatus', stampStatus);
     const row = result.ok
       ? await update(request.input('signedPhotoId', result.signedPhotoId)
-        .input('signedUrl', uploadUrl(result.signedUrl)).input('signedSha256', result.signedSha256), id,
+        .input('signedUrl', uploadUrl(result.signedUrl)).input('signedSha256', result.signedSha256.toLowerCase()), id,
       'stamp_status = @stampStatus, signed_photo_id = @signedPhotoId, signed_url = @signedUrl, signed_sha256 = @signedSha256')
       : await update(request, id, 'stamp_status = @stampStatus');
     await logEvent(tx, id, `stamp_${stampStatus}`, 'system');
