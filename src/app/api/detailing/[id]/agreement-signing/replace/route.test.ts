@@ -86,6 +86,9 @@ describe('POST agreement-signing/replace', () => {
     r.attachToJob.mockRejectedValue(new Error('job gone'));
     expect((await POST(upload(pdf()), params())).status).toBe(200);
     expect(logged).toHaveBeenCalled();
+    expect(r.logActionAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      fieldName: undefined, summary: expect.stringContaining('not attached'),
+    }));
     logged.mockRestore();
   });
 

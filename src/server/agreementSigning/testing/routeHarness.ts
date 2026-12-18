@@ -4,7 +4,7 @@
  *
  *   vi.mock('@/lib/auth', () => harnessModule('auth'));
  */
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { SigningError } from '../types';
 import type { SigningRow } from '../types';
@@ -75,6 +75,8 @@ export function signingRow(overrides: Partial<SigningRow> = {}): SigningRow {
     createdBy: '7', createdAt: at, updatedAt: at, ...overrides,
   };
 }
+
+afterEach(() => vi.unstubAllEnvs());
 
 export function resetHarness(): void {
   vi.clearAllMocks();

@@ -49,14 +49,17 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
       jobId: ctx.jobId, originalPhotoId: stored.photoId, originalUrl: stored.url, originalSha256: pdf.sha256,
       filename: file.name.slice(0, 255), pageCount: pdf.pageCount, createdBy: actor,
     }, actor);
+    let attached = true;
     try {
       await attachToJob(ctx.jobId, stored.url);
     } catch (error) {
+      attached = false;
       console.error('[agreement-signing] replacement stored but not attached to the job', row.id, error);
     }
     await logActionAudit(ctx.user, {
       action: 'UPDATE', module: 'detailing', recordTable: 'fc_detailing_jobs', recordId: ctx.jobId,
-      fieldName: 'photo_urls', newValue: stored.url, summary: 'Replaced agreement awaiting signature',
+      fieldName: attached ? 'photo_urls' : undefined, newValue: stored.url,
+      summary: attached ? 'Replaced agreement awaiting signature' : 'Replaced agreement awaiting signature (file not attached to the job)',
     });
     return NextResponse.json({ success: true, data: { id: row.id, status: row.status, url: stored.url } });
   });
