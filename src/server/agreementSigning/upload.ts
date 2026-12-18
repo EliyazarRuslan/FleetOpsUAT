@@ -74,13 +74,30 @@ async function jobState(pool: Pool, jobId: string) {
   };
 }
 
+const notOpenRental = () =>
+  failed('AGREEMENT_SIGN_NOT_OPEN_RENTAL', 'Only Open Rental or Open-Close jobs can request a signature.');
+
+/** Job-type check shared by upload and replace. */
+export async function checkJobEligible(pool: Pool, jobId: string): Promise<Failure | null> {
+  return (await jobState(pool, jobId)).eligible ? null : notOpenRental();
+}
+
+/** Size and scanned-only checks shared by upload and replace. */
+export async function validateSigningPdf(
+  bytes: Uint8Array,
+): Promise<{ pageCount: number; sha256: string } | Failure> {
+  if (bytes.byteLength > MAX_SIGNING_BYTES) return failed('AGREEMENT_SIGN_TOO_LARGE', 'PDFs over 9 MB cannot be signed.');
+  const pdf = await inspectPdf(bytes);
+  if (!pdf.ok) return failed(`AGREEMENT_SIGN_${pdf.code}`, pdf.message);
+  if (!pdf.scanned) return failed('AGREEMENT_SIGN_NOT_SCANNED', 'Only scanned PDFs can be signed on the phone for now.');
+  return { pageCount: pdf.pageCount, sha256: createHash('sha256').update(bytes).digest('hex') };
+}
+
 /** Run before storage. A conflict prevents signing but never drops the ordinary attachment. */
 async function checkSigningUpload(pool: Pool, jobId: string): Promise<Preflight> {
   try {
     const job = await jobState(pool, jobId);
-    if (!job.eligible) {
-      return failed('AGREEMENT_SIGN_NOT_OPEN_RENTAL', 'Only Open Rental or Open-Close jobs can request a signature.');
-    }
+    if (!job.eligible) return notOpenRental();
     if (await getActiveForJob(pool, jobId)) return conflict();
     return job.delivered ? { jobId, warning: 'LEG_ALREADY_DELIVERED' } : { jobId };
   } catch (error) {
@@ -110,19 +127,13 @@ export async function startSigningForUpload(
   const check = checked ?? await checkSigningUpload(pool, upload.jobId);
   if ('error' in check) return check;
   if (check.jobId !== upload.jobId) return failed('AGREEMENT_SIGN_BAD_STATE', 'The job changed during upload.');
-  if (upload.bytes.byteLength > MAX_SIGNING_BYTES) {
-    return failed('AGREEMENT_SIGN_TOO_LARGE', 'PDFs over 9 MB cannot be signed.');
-  }
   try {
-    const pdf = await inspectPdf(upload.bytes);
-    if (!pdf.ok) return failed(`AGREEMENT_SIGN_${pdf.code}`, pdf.message);
-    if (!pdf.scanned) {
-      return failed('AGREEMENT_SIGN_NOT_SCANNED', 'Only scanned PDFs can be signed on the phone for now.');
-    }
+    const pdf = await validateSigningPdf(upload.bytes);
+    if ('error' in pdf) return pdf;
     const row = await createPlacing(pool, {
       jobId: upload.jobId, originalPhotoId: upload.photoId, originalUrl: upload.url,
-      originalSha256: createHash('sha256').update(upload.bytes).digest('hex'),
-      filename: upload.filename.slice(0, 255), pageCount: pdf.pageCount, createdBy: upload.actor,
+      originalSha256: pdf.sha256, filename: upload.filename.slice(0, 255), pageCount: pdf.pageCount,
+      createdBy: upload.actor,
     });
     return { id: row.id };
   } catch (error) {

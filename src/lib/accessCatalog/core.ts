@@ -30,6 +30,7 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'row-actions', label: 'Row Actions (scope/CCR/failed)' },
     { key: 'upload-attachment', label: 'Upload Attachments' },
     { key: 'delete-attachment', label: 'Delete Attachments', sensitive: true },
+    { key: 'void-agreement', label: 'Void Signed Agreements', sensitive: true },
     { key: 'failed-accident', label: 'Failed → Accident', sensitive: true },
     { key: 'approve-reopen', label: 'Approve Reopen', sensitive: true },
     { key: 'reopen-cancelled', label: 'Reopen Cancelled Job', sensitive: true },
