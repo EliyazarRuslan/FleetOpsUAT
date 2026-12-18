@@ -20,6 +20,8 @@ import {
 export interface RentalAgreement {
   /** The agreement awaits a signature and none is queued on this phone. */
   toSign: boolean;
+  /** This phone's user may sign it (else someone else on the job must). True until the agreement is read. */
+  canSign: boolean;
   pending: AgreementPending;
   /** When the phone last read the agreement (0 = never): a later read supersedes a server 409. */
   dataUpdatedAt: number;
@@ -29,9 +31,9 @@ export interface RentalAgreement {
   recheck: () => void;
 }
 
-/** Only hold for an agreement this caller can sign. The server still checks the plate on submit. */
+/** Hold for any awaiting agreement, like the server's plate check — whoever may sign it. */
 export function rentalAgreementToSign(view: AgreementSigningView | null | undefined, pending: AgreementPending): boolean {
-  return pending === null && view?.status === 'awaiting' && view.canSign;
+  return pending === null && view?.status === 'awaiting';
 }
 
 export function useRentalAgreement(jobId: string): RentalAgreement {
@@ -69,6 +71,7 @@ export function useRentalAgreement(jobId: string): RentalAgreement {
 
   return {
     toSign: enabled && rentalAgreementToSign(view.data, pending),
+    canSign: view.data?.canSign !== false,
     pending: enabled ? pending : null,
     dataUpdatedAt: view.dataUpdatedAt,
     beforeHandOut,

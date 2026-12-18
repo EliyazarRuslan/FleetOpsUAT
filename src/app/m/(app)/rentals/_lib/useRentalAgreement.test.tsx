@@ -54,8 +54,8 @@ describe('rentalAgreementToSign', () => {
     expect(rentalAgreementToSign(agreementView({ status }), null)).toBe(false);
   });
 
-  it('defers to the server when the awaiting agreement has no signable visit', () => {
-    expect(rentalAgreementToSign(agreementView({ status: 'awaiting', canSign: false }), null)).toBe(false);
+  it('holds like the server even when this phone cannot sign the awaiting agreement', () => {
+    expect(rentalAgreementToSign(agreementView({ status: 'awaiting', canSign: false }), null)).toBe(true);
   });
 
   it('lets an unknown or missing agreement through (the server still decides)', () => {

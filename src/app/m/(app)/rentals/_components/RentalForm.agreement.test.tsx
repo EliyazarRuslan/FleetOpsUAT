@@ -35,7 +35,7 @@ const post = () => vi.mocked(mobileApi.post);
 const REASON = 'Customer must sign the rental agreement.';
 
 function agreement(over: Partial<RentalAgreement> = {}): RentalAgreement {
-  return { toSign: false, pending: null, dataUpdatedAt: 0, beforeHandOut: vi.fn(async () => 'clear' as const), recheck: vi.fn(), ...over };
+  return { toSign: false, canSign: true, pending: null, dataUpdatedAt: 0, beforeHandOut: vi.fn(async () => 'clear' as const), recheck: vi.fn(), ...over };
 }
 
 function renderForm(mode: 'check-out' | 'check-in' = 'check-out', params = 'vehicle=SBA1234A&jobId=job-1') {
@@ -58,6 +58,19 @@ beforeEach(() => {
 });
 
 describe('RentalForm hand-out — rental agreement', () => {
+  it('another CCR\'s agreement still holds the hand-out and says who signs, even after a 409 re-read', async () => {
+    ag.state = agreement({ toSign: true, canSign: false });
+    post().mockRejectedValueOnce(new MobileApiError(REASON, 409, 'AGREEMENT_SIGN_REQUIRED'));
+    const { rerender } = renderForm();
+    expect(handOut()).toBeDisabled();
+    expect(screen.getByText("The CCR on this job's handover gets it signed, or ask the office.")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Get agreement signed' })).toBeNull();
+    ag.state = agreement({ toSign: true, canSign: false, dataUpdatedAt: 9 });
+    rerender();
+    expect(handOut()).toBeDisabled();
+    expect(screen.getAllByText(REASON).length).toBeGreaterThan(0);
+  });
+
   it('holds the hand-out; the sticky bar gives the reason and the way to the sign screen', async () => {
     ag.state = agreement({ toSign: true });
     renderForm();

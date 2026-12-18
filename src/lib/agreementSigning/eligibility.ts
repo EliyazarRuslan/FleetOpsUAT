@@ -27,13 +27,14 @@ export function isSigningEligibleJob(job: JobLabel, pairs: readonly ScopeLabel[]
 export type SigningJob = JobLabel & { status?: string | null };
 type Visit = ScopeLabel & { completed?: boolean; unsuccessful?: boolean };
 
-/** Explicit handover legs always govern. Otherwise an eligible job stays open
- * until closure, for anyone already authorised to access the job. */
+/** A closed job never signs. Explicit handover legs govern; otherwise an
+ * eligible job is open for anyone already authorised to access the job. */
 export function canSignAgreement<P extends Visit>(
   job: SigningJob, pairs: readonly P[], accepts: (pair: P) => boolean = () => true,
 ): boolean {
+  const status = job.status?.trim().toUpperCase();
+  if (CLOSED_JOB_STATUSES.some(s => s === status)) return false;
   const legs = signingLegs(pairs);
   if (legs.length) return legs.some(p => !p.completed && !p.unsuccessful && accepts(p));
-  const status = job.status?.trim().toUpperCase();
-  return !CLOSED_JOB_STATUSES.some(s => s === status) && isSigningEligibleJob(job, pairs);
+  return isSigningEligibleJob(job, pairs);
 }

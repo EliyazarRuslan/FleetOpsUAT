@@ -55,7 +55,7 @@ export function useHandOutAgreement(mode: RentalMode, presetJobId: string): Hand
     // A stale 'still uploading' notice must not sit above the sign-again hold.
     uploading: uploading && !held,
     target,
-    noteAction: held && target ? <AgreementLink target={target} /> : null,
+    noteAction: held && target && agreement.canSign ? <AgreementLink target={target} /> : null,
     beforePost: async () => {
       setUploading(false);
       if (!jobId) return true;

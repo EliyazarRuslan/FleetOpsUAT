@@ -51,6 +51,9 @@ describe('canSignAgreement', () => {
   it.each(['COMPLETED', 'READY_RETURN', ' cancelled ', 'FAILED'])('excludes %s without signing legs', status => {
     expect(canSignAgreement({ ...rental, status }, [])).toBe(false);
   });
+  it.each(['COMPLETED', 'cancelled'])('a %s job never signs, even with an open signing leg', status => {
+    expect(canSignAgreement({ ...rental, status }, [leg])).toBe(false);
+  });
   it('refuses ordinary detailing without signing legs', () => {
     expect(canSignAgreement({ jobType: 'Detailing' }, [])).toBe(false);
   });
