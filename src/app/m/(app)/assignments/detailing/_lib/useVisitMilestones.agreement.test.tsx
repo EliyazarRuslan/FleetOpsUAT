@@ -61,15 +61,32 @@ describe('Delivered with a queued agreement signature', () => {
     expect(d.setVisitDelivered).not.toHaveBeenCalled();
   });
 
-  it('server 409 SIGNATURE_PENDING / AGREEMENT_SIGN_REQUIRED with a queued sign → "uploading", not the generic error', async () => {
-    for (const code of ['SIGNATURE_PENDING', 'AGREEMENT_SIGN_REQUIRED']) {
-      post().mockRejectedValueOnce(new MobileApiError('nope', 409, code));
-      const d = deps({ pending: 'sign', beforeDelivered: vi.fn(async () => 'clear' as const) });
-      const { result } = renderHook(() => useVisitMilestones(d));
-      await act(async () => { await result.current.handleDelivered(); });
-      expect(result.current.agreementHold).toBe('uploading');
-      expect(d.setSubmitError).toHaveBeenCalledTimes(1);
-    }
+  it('server 409 SIGNATURE_PENDING → "uploading", not the generic error', async () => {
+    post().mockRejectedValueOnce(new MobileApiError('nope', 409, 'SIGNATURE_PENDING'));
+    const d = deps({ pending: 'sign', beforeDelivered: vi.fn(async () => 'clear' as const) });
+    const { result } = renderHook(() => useVisitMilestones(d));
+    await act(async () => { await result.current.handleDelivered(); });
+    expect(result.current.agreementHold).toBe('uploading');
+    expect(d.setSubmitError).toHaveBeenLastCalledWith('');
+  });
+
+  it('a queued sign set aside during the flush (agreement replaced) then 409 AGREEMENT_SIGN_REQUIRED → "required", not "uploading"', async () => {
+    post().mockRejectedValueOnce(new MobileApiError('nope', 409, 'AGREEMENT_SIGN_REQUIRED'));
+    // The closure still says 'sign' (read before the flush set it aside).
+    const d = deps({ pending: 'sign', beforeDelivered: vi.fn(async () => 'clear' as const) });
+    const { result } = renderHook(() => useVisitMilestones(d));
+    await act(async () => { await result.current.handleDelivered(); });
+    expect(result.current.agreementHold).toBe('required');
+    expect(d.setSubmitError).toHaveBeenLastCalledWith('');
+  });
+
+  it('a hold belongs to its job: another ?id= in place shows none', async () => {
+    const d = deps({ pending: 'sign', beforeDelivered: vi.fn(async () => 'pending' as const) });
+    const { result, rerender } = renderHook((p: MilestoneDeps) => useVisitMilestones(p), { initialProps: d });
+    await act(async () => { await result.current.handleDelivered(); });
+    expect(result.current.agreementHold).toBe('uploading');
+    rerender({ ...d, assignmentId: 'job-2' });
+    expect(result.current.agreementHold).toBeNull();
   });
 
   it('no queued sign and the server wants one → "required"; a retry clears it', async () => {

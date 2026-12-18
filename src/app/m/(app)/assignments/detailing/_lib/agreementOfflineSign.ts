@@ -21,7 +21,7 @@ import { genId, getMobileToken } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
-import { listQueued, type QueuedItem } from '@/lib/offline/queue';
+import { discardQueued, listQueued, type QueuedItem } from '@/lib/offline/queue';
 import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
 import { AGREEMENT_SIGN_KIND, AGREEMENT_UNABLE_KIND, agreementConflictMessage } from '@/lib/offline/conflict409';
 
@@ -201,6 +201,22 @@ export async function pendingSigningFor(assignmentId: string): Promise<'sign' | 
   const newest = queuedSigningItems(items, assignmentId).at(-1);
   if (!newest) return null;
   return newest.kind === AGREEMENT_SIGN_KIND ? 'sign' : 'unable';
+}
+
+/**
+ * "Can't get signature" over a sign that never left the phone (D6): drop this
+ * job's queued signs and their signature images, so the can't-sign that
+ * follows is the job's only queued agreement write. Set-aside items stay on
+ * /m/sync. Returns how many signs were dropped.
+ */
+export async function discardQueuedSigns(assignmentId: string): Promise<number> {
+  const signs = queuedSigningItems(await listQueued(), assignmentId).filter((i) => i.kind === AGREEMENT_SIGN_KIND);
+  for (const item of signs) {
+    const photoId = (item.body as { signatureClientPhotoId?: unknown } | null)?.signatureClientPhotoId;
+    if (typeof photoId === 'string') await discardQueued(photoId);
+    await discardQueued(item.id);
+  }
+  return signs.length;
 }
 
 /** This job's agreement writes still queued, or null when the queue cannot be read (logged). */

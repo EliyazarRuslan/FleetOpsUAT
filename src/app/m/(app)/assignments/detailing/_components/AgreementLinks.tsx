@@ -19,12 +19,14 @@ export const AGREEMENT_UPLOADING_MESSAGE = 'Signature still uploading';
 const LINK = 'interactive inline-flex min-h-11 items-center text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2 aria-disabled:opacity-60';
 
 /** Opens the agreement sign screen (after saving the job), e.g. "Get agreement signed". */
-export function AgreementLink({ target, label = 'Get agreement signed' }: { target: AgreementLinkTarget; label?: string }) {
+export function AgreementLink({ target, label = 'Get agreement signed', disabled = false }: {
+  target: AgreementLinkTarget; label?: string; disabled?: boolean;
+}) {
   const router = useRouter();
   const inFlight = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const open = async () => {
-    if (inFlight.current) return;
+    if (inFlight.current || disabled) return;
     inFlight.current = true;
     setLeaving(true);
     try {
@@ -38,7 +40,10 @@ export function AgreementLink({ target, label = 'Get agreement signed' }: { targ
     }
   };
   return (
-    <button type="button" onClick={() => void open()} aria-busy={leaving || undefined} aria-disabled={leaving || undefined} className={LINK}>
+    <button
+      type="button" onClick={() => void open()} disabled={disabled}
+      aria-busy={leaving || undefined} aria-disabled={leaving || undefined} className={cn(LINK, 'disabled:opacity-60')}
+    >
       {leaving ? 'Saving job…' : label}
     </button>
   );
@@ -62,7 +67,7 @@ export function AgreementHoldNotice({ hold, target, busy, onRetry }: {
             Retry
           </button>
         )}
-        {target && <AgreementLink target={target} label={uploading ? "Can't get signature" : 'Get agreement signed'} />}
+        {target && <AgreementLink target={target} disabled={busy} label={uploading ? "Can't get signature" : 'Get agreement signed'} />}
       </div>
     </div>
   );

@@ -64,3 +64,12 @@ describe('AssignmentCard — rental agreement badge', () => {
     expect(screen.queryByText('1 document to sign')).toBeNull();
   });
 });
+
+describe('AssignmentCard — badge icon', () => {
+  it('draws a monochrome icon, not an emoji', () => {
+    const c = { type: 'DETAILING', category: 'DETAILING', id: 'j', vehicleNumber: 'S1', earlyJob: null, agreementToSign: true } as unknown as Card;
+    const { container } = render(<AssignmentCard assignment={c} />);
+    expect(container.textContent).not.toMatch(/\u270D/);
+    expect(container.querySelector('svg[aria-hidden]')).toBeTruthy();
+  });
+});

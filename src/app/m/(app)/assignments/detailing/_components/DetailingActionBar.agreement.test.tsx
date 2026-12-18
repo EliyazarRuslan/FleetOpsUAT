@@ -85,3 +85,28 @@ describe('VisitActionArea — rental agreement', () => {
     expect(screen.getByRole('button', { name: 'Get agreement signed' })).toBeInTheDocument();
   });
 });
+
+describe('VisitActionArea — agreement hold, said once', () => {
+  it('"required" with the primary already locked for the agreement shows the reason once', () => {
+    renderBar({ agreementToSign: true }, 'required');
+    expect(screen.getAllByText(AGREEMENT_SIGN_REASON)).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Get agreement signed' })).toHaveLength(1);
+  });
+
+  it('while Delivered is busy, the hold\'s link waits too', () => {
+    const h = handlers();
+    render(
+      <VisitActionArea
+        reviewMode={false}
+        plan={deriveNextAction({ ...input, agreementToSign: true, agreementPending: 'sign' })}
+        busy={{ ...idle, delivering: true }}
+        handlers={h}
+        feedback={{ submitError: '', offlineFlash: false, savedFlash: false, requiredHint: null, agreementHold: 'uploading' }}
+        openRental
+        agreementLink={{ assignmentId: '7' }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: "Can't get signature" })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled();
+  });
+});

@@ -43,9 +43,10 @@ describe('Delivered and the rental agreement', () => {
     expect(plan.primary?.openVoucherStage).toBeUndefined();
   });
 
-  it('a Delivered chip (working visit) is blocked with the reason', () => {
-    const plan = at({ openRental: false, showScopeCompleted: false, agreementToSign: true });
+  it('another (non-handover) visit of the same job is not held', () => {
+    const plan = at({ openRental: false, openClose: false, showScopeCompleted: false, agreementToSign: true });
     const chip = plan.others.find((o) => o.kind === 'delivered');
-    expect(chip).toMatchObject({ blocked: true, reason: AGREEMENT_SIGN_REASON, openAgreement: true });
+    expect(chip).toMatchObject({ blocked: false });
+    expect(chip?.openAgreement).toBeUndefined();
   });
 });

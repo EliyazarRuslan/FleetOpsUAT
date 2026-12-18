@@ -31,7 +31,7 @@ vi.mock('@/lib/mobile/client', async (orig) => ({
 }));
 vi.mock('@/lib/mobile/useOnline', () => ({ useOnline: () => m.online }));
 vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: (input: unknown) => m.submit(input) }));
-vi.mock('@/lib/offline/queue', () => ({ listQueued: vi.fn(async () => m.queued) }));
+vi.mock('@/lib/offline/queue', () => ({ listQueued: vi.fn(async () => m.queued), discardQueued: vi.fn(async () => {}) }));
 vi.mock('@/lib/offline/useOfflineQueue', () => ({ requestImmediateFlush: vi.fn(), useOfflineQueue: () => ({ items: [], online: m.online }) }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: (...a: unknown[]) => m.upload(...a) }));
 vi.mock('./_components/AgreementPages', () => ({
@@ -95,7 +95,7 @@ describe('AgreementSignPage', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Lim Ah Seng');
   });
 
-  it('offline: the sign is kept on the phone and the screen says so, with no unable option', async () => {
+  it('offline: the sign is kept on the phone and the screen says so; the form is gone', async () => {
     m.online = false;
     m.upload.mockResolvedValue({ urls: [], queued: 1, rejected: [] });
     m.submit.mockImplementation(async (input: SubmitOrQueueInput) => {
@@ -107,17 +107,17 @@ describe('AgreementSignPage', () => {
     expect(await screen.findByText(QUEUED_MESSAGE)).toBeInTheDocument();
     const call = m.submit.mock.calls[0][0] as SubmitOrQueueInput;
     expect(call).toMatchObject({ url: SIGN_URL, kind: 'agreement-sign', forceQueue: true });
-    expect(screen.queryByRole('button', { name: "Can't get signature" })).not.toBeInTheDocument();
+    // The form is gone; "Can't get signature" stays only as the way to give up this queued sign (D6).
     expect(screen.queryByRole('button', { name: 'Sign agreement' })).not.toBeInTheDocument();
     expect(screen.getByTestId('pages')).toHaveAttribute('data-signature', 'yes');
   });
 
-  it('a sign already queued on reopen hides the form and unable', async () => {
+  it('a sign already queued on reopen hides the form (unable only as the give-up path)', async () => {
     m.queued = [{ kind: 'agreement-sign', failed: false, createdAt: 1, url: SIGN_URL }];
     renderPage();
     expect(await screen.findByText(QUEUED_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Can't get signature" })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign agreement' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: "Can't get signature" })).toHaveLength(1);
   });
 
   it('a queued can-not-sign hides the sign form', async () => {
@@ -252,5 +252,30 @@ describe('AgreementSignPage', () => {
     renderPage();
     expect(await screen.findByText("You're offline")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});
+
+describe('AgreementSignPage — giving up a queued sign', () => {
+  it("Can't get signature over a queued sign drops the sign and its image, then queues the can't-sign", async () => {
+    const { discardQueued } = await import('@/lib/offline/queue');
+    m.queued = [{
+      id: 'q-sign', kind: 'agreement-sign', failed: false, createdAt: 1, url: SIGN_URL,
+      body: { signatureClientPhotoId: 'photo-1' },
+    }];
+    m.submit.mockImplementation(async (input: SubmitOrQueueInput) => {
+      m.queued = [{ id: input.id, kind: input.kind, failed: false, createdAt: 2, url: input.url }];
+      return { status: 'queued' };
+    });
+    renderPage();
+    await screen.findByText(QUEUED_MESSAGE);
+    fireEvent.click(screen.getByRole('button', { name: "Can't get signature" }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Customer refused to sign' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    });
+    expect(vi.mocked(discardQueued).mock.calls.map((c) => c[0])).toEqual(['photo-1', 'q-sign']);
+    expect((m.submit.mock.calls[0][0] as SubmitOrQueueInput)).toMatchObject({ url: UNABLE_URL, kind: 'agreement-unable' });
+    expect(await screen.findByText(QUEUED_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Can't get signature" })).not.toBeInTheDocument();
   });
 });

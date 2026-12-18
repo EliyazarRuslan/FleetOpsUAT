@@ -332,7 +332,8 @@ function withSignGates(plan: NextActionPlan, i: NextActionInput): NextActionPlan
 
 /** Delivered waits for the agreement — unless a sign / can't-sign is already queued (the press sends it first). */
 function agreementBlocks(i: NextActionInput): boolean {
-  return i.agreementToSign === true && !i.agreementPending;
+  // Only the handover legs (as the server's deliveredGate): another visit of the same job is not held.
+  return (i.openRental || i.openClose) && i.agreementToSign === true && !i.agreementPending;
 }
 
 /** D5/D13: Delivered (Open Rental and Open-Close legs) is locked until the agreement is signed. Wins over voucher gates. */

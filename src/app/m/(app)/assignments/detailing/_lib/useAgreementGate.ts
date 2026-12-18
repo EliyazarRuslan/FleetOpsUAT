@@ -19,7 +19,9 @@ import type { AgreementSigningView } from './agreementTypes';
 /** The card's flag, corrected by the phone's own copy of the agreement. Pure. */
 export function agreementStillToSign(cardFlag: boolean, view: AgreementSigningView | null | undefined): boolean {
   if (!cardFlag) return false;
-  return !view || view.status === 'awaiting';
+  // undefined = not read yet (trust the card); null = the server says there is no agreement.
+  if (view === undefined) return true;
+  return view !== null && view.status === 'awaiting';
 }
 
 export interface AgreementGate {
@@ -38,15 +40,17 @@ export function useAgreementGate(assignmentId: string, cardFlag: boolean): Agree
   });
   const pendingNow = useAgreementPending(assignmentId).pending;
 
+  // Always asks the queue itself (one IndexedDB read when nothing is queued) — never a cached answer.
   const beforeDelivered = useCallback(async (): Promise<'clear' | 'pending'> => {
-    if (!pendingNow) return 'clear';
     const result = await flushSigningFor(assignmentId);
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: agreementPendingKey(assignmentId) }),
-      queryClient.invalidateQueries({ queryKey: agreementQueryKey(assignmentId) }),
-    ]);
+    await queryClient.invalidateQueries({ queryKey: agreementPendingKey(assignmentId) });
+    if (result === 'clear') {
+      // The server's answer, in the background: Delivered does not wait for it.
+      void queryClient.invalidateQueries({ queryKey: agreementQueryKey(assignmentId) })
+        .catch((err: unknown) => console.error('[agreement-signing] view refresh failed', err));
+    }
     return result;
-  }, [pendingNow, assignmentId, queryClient]);
+  }, [assignmentId, queryClient]);
 
   return { toSign: agreementStillToSign(cardFlag, view.data), pending: pendingNow, beforeDelivered };
 }

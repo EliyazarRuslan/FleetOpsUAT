@@ -36,7 +36,8 @@ afterEach(() => {
 describe('agreementStillToSign', () => {
   it('trusts the card unless the phone knows it is signed or marked can\'t sign', () => {
     expect(agreementStillToSign(false, agreementView())).toBe(false);
-    expect(agreementStillToSign(true, null)).toBe(true);
+    expect(agreementStillToSign(true, undefined)).toBe(true);
+    expect(agreementStillToSign(true, null)).toBe(false);
     expect(agreementStillToSign(true, agreementView({ status: 'awaiting' }))).toBe(true);
     expect(agreementStillToSign(true, agreementView({ status: 'signed' }))).toBe(false);
     expect(agreementStillToSign(true, agreementView({ status: 'unable' }))).toBe(false);
@@ -44,14 +45,29 @@ describe('agreementStillToSign', () => {
 });
 
 describe('useAgreementGate', () => {
-  it('no queued write: beforeDelivered is clear without flushing', async () => {
+  it('beforeDelivered always asks the queue itself, even when the cached answer says nothing is queued', async () => {
     m.get.mockResolvedValue({ signing: agreementView() });
     m.pending.mockResolvedValue(null);
+    m.flush.mockResolvedValue('clear');
     const { result } = renderHook(() => useAgreementGate('7', true), { wrapper: wrapper() });
     await waitFor(() => expect(m.pending).toHaveBeenCalled());
     expect(result.current.toSign).toBe(true);
-    await expect(result.current.beforeDelivered()).resolves.toBe('clear');
-    expect(m.flush).not.toHaveBeenCalled();
+    let out: string | undefined;
+    await act(async () => { out = await result.current.beforeDelivered(); });
+    expect(out).toBe('clear');
+    expect(m.flush).toHaveBeenCalledWith('7');
+  });
+
+  it('beforeDelivered does not wait on a re-read of the agreement', async () => {
+    m.get.mockResolvedValueOnce({ signing: agreementView() });
+    m.pending.mockResolvedValue('sign');
+    m.flush.mockResolvedValue('clear');
+    const { result } = renderHook(() => useAgreementGate('7', true), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.pending).toBe('sign'));
+    m.get.mockImplementation(() => new Promise(() => {}));
+    let out: string | undefined;
+    await act(async () => { out = await result.current.beforeDelivered(); });
+    expect(out).toBe('clear');
   });
 
   it('a queued sign: reported, and beforeDelivered flushes this job then re-reads', async () => {

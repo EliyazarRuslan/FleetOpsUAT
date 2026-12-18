@@ -72,7 +72,10 @@ export function useVisitMilestones(d: MilestoneDeps) {
   // Delivered vs the pre-open guard: a block (no override on the phone) or a warn-mode notice.
   const [preOpenBlock, setPreOpenBlock] = useState<string | null>(null);
   const [preOpenWarning, setPreOpenWarning] = useState<string | null>(null);
-  const [agreementHold, setAgreementHold] = useState<AgreementHold | null>(null);
+  // Scoped to its job: an in-place move to another ?id= never shows the old hold.
+  const [hold, setHold] = useState<{ id: string; hold: AgreementHold } | null>(null);
+  const agreementHold = hold && hold.id === d.assignmentId ? hold.hold : null;
+  const setAgreementHold = (h: AgreementHold | null) => setHold(h ? { id: d.assignmentId, hold: h } : null);
 
   /** Delivered: the CCR handed the vehicle over — records the milestone
    *  (photos optional; they attach when present). On the Open-Close leg the
@@ -105,8 +108,11 @@ export function useVisitMilestones(d: MilestoneDeps) {
       mirrorDelivery(res?.visitCompleted === true, photoUrls);
       setPreOpenWarning(mobilePreOpenWarning(res));
     } catch (err) {
+      console.error('[mobile delivered] failed:', err);
       const blocked = mobilePreOpenBlock(err);
-      const hold = agreementHoldOf(err, d.agreement?.pending === 'sign');
+      // Past the flush nothing of this job is queued (a sign set aside on a conflict is not), so a
+      // 409 AGREEMENT_SIGN_REQUIRED means a signature is needed, not one still uploading.
+      const hold = agreementHoldOf(err, false);
       if (hold) setAgreementHold(hold);
       else if (blocked) setPreOpenBlock(blocked);
       else d.setSubmitError(errorText(err, 'Failed to mark the vehicle delivered. Please try again.'));

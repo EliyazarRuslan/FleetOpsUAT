@@ -12,7 +12,7 @@ import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOnline } from '@/lib/mobile/useOnline';
 import { detailingFormRoute } from '@/lib/mobile/routes';
-import { agreementBase, markUnableOffline, signAgreementOffline } from '../_lib/agreementOfflineSign';
+import { agreementBase, discardQueuedSigns, markUnableOffline, signAgreementOffline } from '../_lib/agreementOfflineSign';
 import { markJobCardsChanged } from '../_lib/loadDetailingCard';
 import { useAgreementSigning } from '../_lib/useAgreementSigning';
 import AgreementPages from './_components/AgreementPages';
@@ -96,6 +96,8 @@ function AgreementSignContent({ assignmentId }: { assignmentId: string }) {
     if (!view) return;
     setBusy(true);
     try {
+      // Giving up a sign that never left the phone: drop it (and its image) so the can't-sign stands alone.
+      if (pending === 'sign') await discardQueuedSigns(assignmentId);
       const result = await markUnableOffline({
         assignmentId, signingId: view.signingId, originalSha256: view.originalSha256, reason, note,
       });
@@ -146,7 +148,16 @@ function AgreementSignContent({ assignmentId }: { assignmentId: string }) {
       return <MobileEmptyState title="No agreement to sign" description="The office has not sent a rental agreement for this job." />;
     }
     if (signQueued || view.status === 'signed') {
-      return <SignedPanel view={view} drawn={drawn} queued={signQueued} online={online} onSend={() => { setSendError(null); setSendOpen(true); }} />;
+      return (
+        <>
+          {formError && <p role="alert" className="text-mobile-support font-medium text-[var(--status-danger-fg)]">{formError}</p>}
+          <SignedPanel
+          view={view} drawn={drawn} queued={signQueued} online={online}
+          onSend={() => { setSendError(null); setSendOpen(true); }}
+          onUnable={() => { setFormError(null); setUnableOpen(true); }}
+          />
+        </>
+      );
     }
     if (unableQueued || view.status === 'unable') return <UnablePanel queued={unableQueued} />;
     if (!view.canSign) {

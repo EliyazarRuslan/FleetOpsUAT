@@ -249,7 +249,8 @@ function StatusLines({ plan, feedback, stageLink, agreementLink, onRetryDelivere
       {plan.signNotice && <p className="font-medium text-[var(--status-warning-fg)]">{plan.signNotice}</p>}
       <PreOpenBlockedCard message={feedback.preOpenBlock ?? null} />
       <PreOpenWarningNotice message={feedback.preOpenWarning ?? null} />
-      {feedback.agreementHold && (
+      {/* 'required' with the primary already locked for the agreement says it once (the note + link above). */}
+      {feedback.agreementHold && !(feedback.agreementHold === 'required' && plan.primary?.openAgreement && !plan.primary.done) && (
         <AgreementHoldNotice hold={feedback.agreementHold} target={agreementLink ?? null} busy={anyBusy} onRetry={onRetryDelivered} />
       )}
       {feedback.submitError && (

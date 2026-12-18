@@ -38,8 +38,10 @@ export interface DrawnSignature { signingId: string; url: string }
  * signed page with the signature just drawn laid in its box; then the PDF and
  * Send copy. A queued sign the server has since confirmed is shown as signed.
  */
-export function SignedPanel({ view, drawn, queued, online, onSend }: {
+export function SignedPanel({ view, drawn, queued, online, onSend, onUnable }: {
   view: AgreementSigningView; drawn: DrawnSignature | null; queued: boolean; online: boolean; onSend: () => void;
+  /** A sign still on the phone can be given up for "Can't get signature" (D6). */
+  onUnable?: () => void;
 }) {
   const [openError, setOpenError] = useState<string | null>(null);
   const ready = !queued && view.stampStatus === 'done' && Boolean(view.signedUrl);
@@ -72,6 +74,15 @@ export function SignedPanel({ view, drawn, queued, online, onSend }: {
         </div>
       ) : (
         !queued && <p className="flex items-center gap-2 text-mobile-support text-neutral-600"><Spinner size="sm" /> Preparing the signed PDF…</p>
+      )}
+      {queued && onUnable && (
+        <button
+          type="button"
+          onClick={onUnable}
+          className="interactive self-center rounded-md px-2 py-2 text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline"
+        >
+          Can&apos;t get signature
+        </button>
       )}
     </section>
   );
