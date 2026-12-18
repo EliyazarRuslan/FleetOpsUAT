@@ -48,23 +48,29 @@ export default function FileDropPanel({
   const [dragging, setDragging] = useState(false);
   // Keyed so the same message twice in a row is announced again.
   const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeId = useRef(0);
   const showDrag = dragging && !disabled;
   const hintId = useId();
 
   function deliver(list: FileList | null | undefined) {
     const all = Array.from(list ?? []);
     if (all.length === 0) return;
-    const accepted = all.filter(f => acceptsFile(f, accept));
+    const supported = all.map(f => acceptsFile(f, accept));
+    const accepted = all.filter((_, i) => supported[i]);
     const cap = multiple ? (maxFiles ?? accepted.length) : 1;
     const kept = accepted.slice(0, cap);
+    // By position, so the same File twice in one list is still reported correctly.
+    let seen = 0;
+    const rejected = all.filter((_, i) => !supported[i] || seen++ >= cap);
     const wrongType = all.length - accepted.length;
     const overCap = accepted.length - kept.length;
     const reasons = [
-      wrongType > 0 ? `${plural(wrongType)} not a supported type` : '',
-      overCap > 0 ? `${plural(overCap)} over the limit of ${cap}` : '',
+      wrongType > 0 ? `${wrongType} unsupported` : '',
+      overCap > 0 ? `${overCap} over the ${plural(cap)} limit` : '',
     ].filter(Boolean);
-    setNotice(reasons.length > 0 ? { id: Date.now(), text: `Skipped ${reasons.join(', ')}.` } : null);
-    if (reasons.length > 0) onReject?.(all.filter(f => !kept.includes(f)));
+    noticeId.current += 1;
+    setNotice(reasons.length > 0 ? { id: noticeId.current, text: `Skipped ${plural(rejected.length)}: ${reasons.join(', ')}.` } : null);
+    if (rejected.length > 0) onReject?.(rejected);
     if (kept.length > 0) onFiles(kept);
   }
 
@@ -137,7 +143,7 @@ export default function FileDropPanel({
       >
         Browse files
       </button>
-      <p role="status" className="text-xs font-medium text-[var(--status-warning-fg)] empty:hidden">
+      <p role="status" className="min-h-4 text-xs font-medium text-[var(--status-warning-fg)]">
         {notice && <span key={notice.id}>{notice.text}</span>}
       </p>
     </div>

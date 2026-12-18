@@ -178,6 +178,23 @@ describe('JobAttachments add panel', () => {
     expect(screen.getByRole('button', { name: 'Remove a.pdf' })).toBeInTheDocument();
   });
 
+  it('returns focus to Add attachments after a successful upload', async () => {
+    renderCard();
+    drop([pdf('a.pdf')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add attachments' })).toHaveFocus());
+  });
+
+  it('unticks a ticked PDF', async () => {
+    renderCard();
+    drop([pdf('a.pdf')]);
+    fireEvent.click(signBoxes()[0]);
+    fireEvent.click(signBoxes()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect((fetchMock.mock.calls[0][1].body as FormData).has('signFlags')).toBe(false);
+  });
+
   it('refuses an empty file before upload', () => {
     renderCard();
     drop([new File([], 'blank.pdf', { type: 'application/pdf' })]);

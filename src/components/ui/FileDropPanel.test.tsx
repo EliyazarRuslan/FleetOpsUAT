@@ -72,7 +72,7 @@ describe('FileDropPanel', () => {
     const { onFiles, panel } = setup({ accept: 'application/pdf', maxFiles: 1, onReject });
     fireEvent.drop(panel, drag([png(), pdf('one.pdf'), pdf('two.pdf')]));
     expect(onFiles).toHaveBeenCalledWith([expect.objectContaining({ name: 'one.pdf' })]);
-    expect(screen.getByRole('status')).toHaveTextContent('Skipped 1 file not a supported type, 1 file over the limit of 1.');
+    expect(screen.getByRole('status')).toHaveTextContent('Skipped 2 files: 1 unsupported, 1 over the 1 file limit.');
     expect(onReject).toHaveBeenCalledWith([expect.objectContaining({ name: 'b.png' }), expect.objectContaining({ name: 'two.pdf' })]);
   });
 
@@ -80,7 +80,15 @@ describe('FileDropPanel', () => {
     const { onFiles, panel } = setup({ accept: 'application/pdf' });
     fireEvent.drop(panel, drag([png()]));
     expect(onFiles).not.toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent('Skipped 1 file not a supported type.');
+    expect(screen.getByRole('status')).toHaveTextContent('Skipped 1 file: 1 unsupported.');
+  });
+
+  it('reports a repeated File past the cap', () => {
+    const onReject = vi.fn();
+    const { panel } = setup({ multiple: false, onReject });
+    const same = pdf();
+    fireEvent.drop(panel, drag([same, same]));
+    expect(onReject).toHaveBeenCalledWith([same]);
   });
 
   it('keeps one file when multiple is off', () => {

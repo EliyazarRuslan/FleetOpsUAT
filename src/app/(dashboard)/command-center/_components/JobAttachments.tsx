@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CaseAttachments from '@/components/ui/case/CaseAttachments';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -75,6 +75,13 @@ export default function JobAttachments({
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const nextId = useRef(0);
+  // Focus goes back to the toggle once it is enabled again (it is disabled while uploading).
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current || uploading || panelOpen) return;
+    refocus.current = false;
+    toggleRef.current?.focus();
+  }, [uploading, panelOpen]);
   const queryClient = useQueryClient();
   const { canDo } = useModulePermissions('detailing');
 
@@ -119,13 +126,13 @@ export default function JobAttachments({
     setPanelOpen(false);
     setPicked([]);
     setSignId(null);
-    toggleRef.current?.focus();
+    refocus.current = true;
   }
 
   function addFiles(files: File[]) {
     const empty = files.filter(f => f.size === 0);
     const tooBig = files.filter(f => f.size > MAX_ATTACHMENT_BYTES);
-    if (empty.length > 0) toast.error(`${empty.map(f => f.name).join(', ')}: the file is empty.`);
+    if (empty.length > 0) toast.error(`${empty.map(f => f.name).join(', ')}: ${empty.length === 1 ? 'the file is' : 'the files are'} empty.`);
     if (tooBig.length > 0) toast.error(`${tooBig.map(f => f.name).join(', ')}: over the 10 MB limit.`);
     const fresh: File[] = [];
     for (const f of files) {
