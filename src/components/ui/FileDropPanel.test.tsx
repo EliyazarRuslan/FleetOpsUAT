@@ -23,7 +23,7 @@ describe('FileDropPanel', () => {
     const files = [pdf(), png()];
     fireEvent.drop(panel, drag(files));
     expect(onFiles).toHaveBeenCalledWith(files);
-    expect(screen.getByText('2 files added.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('stays in the dragging state until every nested dragenter has left', () => {
@@ -67,11 +67,35 @@ describe('FileDropPanel', () => {
     expect(onFiles).toHaveBeenCalledWith([expect.objectContaining({ name: 'a.pdf' })]);
   });
 
-  it('skips files outside accept and past maxFiles, and says so', () => {
-    const { onFiles, panel } = setup({ accept: 'application/pdf', maxFiles: 1 });
+  it('skips files outside accept and past maxFiles, says so on screen and reports them', () => {
+    const onReject = vi.fn();
+    const { onFiles, panel } = setup({ accept: 'application/pdf', maxFiles: 1, onReject });
     fireEvent.drop(panel, drag([png(), pdf('one.pdf'), pdf('two.pdf')]));
     expect(onFiles).toHaveBeenCalledWith([expect.objectContaining({ name: 'one.pdf' })]);
-    expect(screen.getByText('1 file added, 2 files skipped.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Skipped 1 file not a supported type, 1 file over the limit of 1.');
+    expect(onReject).toHaveBeenCalledWith([expect.objectContaining({ name: 'b.png' }), expect.objectContaining({ name: 'two.pdf' })]);
+  });
+
+  it('does not call onFiles when every file is rejected', () => {
+    const { onFiles, panel } = setup({ accept: 'application/pdf' });
+    fireEvent.drop(panel, drag([png()]));
+    expect(onFiles).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Skipped 1 file not a supported type.');
+  });
+
+  it('keeps one file when multiple is off', () => {
+    const { onFiles, panel } = setup({ multiple: false });
+    fireEvent.drop(panel, drag([pdf('one.pdf'), pdf('two.pdf')]));
+    expect(onFiles).toHaveBeenCalledWith([expect.objectContaining({ name: 'one.pdf' })]);
+  });
+
+  it('claims the drag even while disabled, so a drop never opens the file in the tab', () => {
+    const { panel } = setup({ disabled: true });
+    const event = new Event('dragover', { bubbles: true, cancelable: true });
+    Object.assign(event, { dataTransfer: { types: ['Files'], dropEffect: 'copy' } });
+    panel.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect((event as unknown as { dataTransfer: { dropEffect: string } }).dataTransfer.dropEffect).toBe('none');
   });
 
   it('does nothing while disabled', () => {

@@ -13,6 +13,15 @@ describe('isSigningEligibleJob', () => {
   it('refuses a collection-only Close Rental job', () => {
     expect(isSigningEligibleJob(job({ jobScope: 'Rental', timeSlot: 'CLOSE_RENTAL' }), [{ scope: 'Close Rental' }])).toBe(false);
   });
+  it('accepts the OPEN_RENTAL lane even when no purpose or leg names it', () => {
+    expect(isSigningEligibleJob(job({ jobType: 'Detailing', jobScope: 'Rental delivery', timeSlot: 'OPEN_RENTAL' }), [])).toBe(true);
+  });
+  it('accepts the legacy RETURNS lane for a rental scope', () => {
+    expect(isSigningEligibleJob(job({ jobScope: 'Rental', timeSlot: 'RETURNS' }), [])).toBe(true);
+  });
+  it('accepts a job with both an Open and a Close leg', () => {
+    expect(isSigningEligibleJob(job({ jobScope: 'Rental' }), [{ scope: 'Open Rental' }, { scope: 'Close Rental' }])).toBe(true);
+  });
   it('refuses ordinary detailing', () => {
     expect(isSigningEligibleJob(job({ jobType: 'Detailing', jobScope: 'Polish' }), [{ scope: 'Polish' }])).toBe(false);
   });

@@ -145,11 +145,51 @@ describe('JobAttachments add panel', () => {
     expect(screen.queryByRole('list', { name: 'Files to upload' })).not.toBeInTheDocument();
   });
 
-  it('Cancel clears the picked files and closes the panel', () => {
+  it('drops the tick when the ticked PDF is removed', async () => {
+    renderCard();
+    drop([pdf('a.pdf'), png('b.png')]);
+    fireEvent.click(signBoxes()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect((fetchMock.mock.calls[0][1].body as FormData).has('signFlags')).toBe(false);
+  });
+
+  it('adds the same file once, even within one drop', () => {
+    renderCard();
+    drop([pdf('a.pdf'), pdf('a.pdf')]);
+    drop([pdf('a.pdf')]);
+    expect(screen.getAllByRole('button', { name: 'Remove a.pdf' })).toHaveLength(1);
+  });
+
+  it('refuses past 10 files in one drop and says so', () => {
+    renderCard();
+    drop(Array.from({ length: 12 }, (_, i) => png(`p${i}.png`)));
+    expect(t.error).toHaveBeenCalledWith('Too many files — upload up to 10 at a time.');
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(10);
+  });
+
+  it('keeps the picked files when the upload fails', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ success: false, error: 'Empty file' }) });
+    renderCard();
+    drop([pdf('a.pdf')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(t.error).toHaveBeenCalledWith('Empty file'));
+    expect(screen.getByRole('button', { name: 'Remove a.pdf' })).toBeInTheDocument();
+  });
+
+  it('refuses an empty file before upload', () => {
+    renderCard();
+    drop([new File([], 'blank.pdf', { type: 'application/pdf' })]);
+    expect(t.error).toHaveBeenCalledWith('blank.pdf: the file is empty.');
+  });
+
+  it('Cancel clears the picked files, closes the panel and returns focus', () => {
     renderCard();
     drop([pdf('a.pdf')]);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText('Drag files here')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add attachments' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Add attachments' }));
     expect(screen.queryByRole('list', { name: 'Files to upload' })).not.toBeInTheDocument();
   });

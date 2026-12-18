@@ -35,4 +35,9 @@ describe('uploadNotices', () => {
       ],
     });
   });
+
+  it('never shows the handover warning without a started signing', () => {
+    expect(uploadNotices({ success: true, data: { added: 1 }, warning: 'LEG_ALREADY_DELIVERED' }, 1).notices)
+      .toEqual([{ tone: 'success', message: 'Uploaded 1 attachment' }]);
+  });
 });

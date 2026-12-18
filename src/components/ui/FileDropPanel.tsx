@@ -13,6 +13,8 @@ export interface FileDropPanelProps {
   hint?: string;
   disabled?: boolean;
   onFiles: (files: File[]) => void;
+  /** Files left out for their type or past `maxFiles`; the panel also says so on screen. */
+  onReject?: (files: File[]) => void;
 }
 
 /** True when `file` matches one of the `accept` tokens (an empty accept takes everything). */
@@ -30,6 +32,7 @@ export function acceptsFile(file: File, accept: string): boolean {
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 const plural = (n: number) => `${n} file${n === 1 ? '' : 's'}`;
+type Notice = { id: number; text: string };
 
 /**
  * Drop area with a Browse button. Files dragged from the desktop or picked in
@@ -37,13 +40,15 @@ const plural = (n: number) => `${n} file${n === 1 ? '' : 's'}`;
  * no list of its own.
  */
 export default function FileDropPanel({
-  accept, multiple = true, maxFiles, title, hint, disabled = false, onFiles,
+  accept, multiple = true, maxFiles, title, hint, disabled = false, onFiles, onReject,
 }: FileDropPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   // Entering a child fires dragenter before the parent's dragleave, so count.
   const depth = useRef(0);
   const [dragging, setDragging] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
+  // Keyed so the same message twice in a row is announced again.
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const showDrag = dragging && !disabled;
   const hintId = useId();
 
   function deliver(list: FileList | null | undefined) {
@@ -52,8 +57,14 @@ export default function FileDropPanel({
     const accepted = all.filter(f => acceptsFile(f, accept));
     const cap = multiple ? (maxFiles ?? accepted.length) : 1;
     const kept = accepted.slice(0, cap);
-    const skipped = all.length - kept.length;
-    setAnnouncement(`${plural(kept.length)} added${skipped > 0 ? `, ${plural(skipped)} skipped` : ''}.`);
+    const wrongType = all.length - accepted.length;
+    const overCap = accepted.length - kept.length;
+    const reasons = [
+      wrongType > 0 ? `${plural(wrongType)} not a supported type` : '',
+      overCap > 0 ? `${plural(overCap)} over the limit of ${cap}` : '',
+    ].filter(Boolean);
+    setNotice(reasons.length > 0 ? { id: Date.now(), text: `Skipped ${reasons.join(', ')}.` } : null);
+    if (reasons.length > 0) onReject?.(all.filter(f => !kept.includes(f)));
     if (kept.length > 0) onFiles(kept);
   }
 
@@ -70,9 +81,10 @@ export default function FileDropPanel({
   }
 
   function onDragOver(e: DragEvent) {
-    if (disabled || !hasFiles(e)) return;
+    if (!hasFiles(e)) return;
+    // Always claim the drag: without this a drop while disabled opens the file in the tab.
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
+    e.dataTransfer.dropEffect = disabled ? 'none' : 'copy';
   }
 
   function onDragLeave() {
@@ -89,7 +101,7 @@ export default function FileDropPanel({
 
   return (
     <div
-      data-drag={dragging ? 'true' : 'false'}
+      data-drag={showDrag ? 'true' : 'false'}
       data-disabled={disabled ? 'true' : 'false'}
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
@@ -100,7 +112,7 @@ export default function FileDropPanel({
       <svg className="size-7 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
       </svg>
-      <p className="text-sm font-medium text-ink">{dragging ? 'Drop to add' : title}</p>
+      <p className="text-sm font-medium text-ink">{showDrag ? 'Drop to add' : title}</p>
       {hint && <p id={hintId} className="text-xs text-neutral-600">{hint}</p>}
       <input
         ref={inputRef}
@@ -125,7 +137,9 @@ export default function FileDropPanel({
       >
         Browse files
       </button>
-      <p aria-live="polite" className="sr-only">{announcement}</p>
+      <p role="status" className="text-xs font-medium text-[var(--status-warning-fg)] empty:hidden">
+        {notice && <span key={notice.id}>{notice.text}</span>}
+      </p>
     </div>
   );
 }

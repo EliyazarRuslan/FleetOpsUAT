@@ -120,6 +120,7 @@ export default function JobDetailExpanded({
         <div className="min-w-0">
           <VehicleNotesCard
             job={j}
+            slotKey={slotKey}
             canEdit={canEdit}
             handleSave={handleSave}
             onShowReplHistory={() => setShowReplHistory(true)}

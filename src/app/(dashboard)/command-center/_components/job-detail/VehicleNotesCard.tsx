@@ -13,13 +13,15 @@ import { normalizeWorkshopScopes } from '../../_lib/workshopScopes';
 
 interface VehicleNotesCardProps {
   job: DetailingJob;
+  /** Board lane (OPEN_RENTAL, CLOSE_RENTAL, …): the job's time slot, used for signing eligibility. */
+  slotKey?: string;
   canEdit: (field: string) => boolean;
   handleSave: (id: string, key: string, value: string) => void;
   onShowReplHistory: () => void;
 }
 
 /** Right card (2fr): replacement vehicle, notes, attachments. */
-export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowReplHistory }: VehicleNotesCardProps) {
+export default function VehicleNotesCard({ job: j, slotKey, canEdit, handleSave, onShowReplHistory }: VehicleNotesCardProps) {
   // GET /api/detailing already unions photo_urls + visit + checklist (incl.
   // replacement) into photoUrls — see mapJobRow.
   const photoUrls = j.photoUrls ?? [];
@@ -59,7 +61,7 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
             urls={photoUrls}
             workshopScopes={j.workshopScopes}
             checklistPhotos={j.checklistPhotos}
-            signingEligible={isSigningEligibleJob(j, normalizeWorkshopScopes(j.workshopScopes))}
+            signingEligible={isSigningEligibleJob({ ...j, timeSlot: slotKey }, normalizeWorkshopScopes(j.workshopScopes))}
           />
         </RecordField>
       </RecordFieldGrid>

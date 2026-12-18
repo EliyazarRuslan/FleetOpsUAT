@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CaseAttachments from '@/components/ui/case/CaseAttachments';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -15,7 +15,7 @@ import {
 } from '@/lib/detailingAttachments';
 import { agreementSigningEnabledInBrowserBundle } from '@/lib/agreementSigning/flag';
 import { uploadJobAttachments } from '../_lib/uploadJobAttachments';
-import PendingUploads, { isPdfFile } from './PendingUploads';
+import PendingUploads, { isPdfFile, type PickedFile } from './PendingUploads';
 import {
   photoCaptionMap,
   type PhotoCaption,
@@ -70,9 +70,11 @@ export default function JobAttachments({
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
   const [removingUrl, setRemovingUrl] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [picked, setPicked] = useState<File[]>([]);
-  const [signIndex, setSignIndex] = useState<number | null>(null);
+  const [picked, setPicked] = useState<PickedFile[]>([]);
+  const [signId, setSignId] = useState<string | null>(null);
   const panelId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const nextId = useRef(0);
   const queryClient = useQueryClient();
   const { canDo } = useModulePermissions('detailing');
 
@@ -109,35 +111,47 @@ export default function JobAttachments({
   }
 
   const hasActiveSigning = (listing?.signings ?? []).some(t => ACTIVE_SIGNING.has(t.status));
-  const offerSigning = agreementSigningEnabledInBrowserBundle() && signingEligible && !hasActiveSigning;
+  // Wait for the listing before offering the tickbox, so it never flashes on a job that already has one.
+  const listingKnown = !hasWebUploads || listing !== undefined;
+  const offerSigning = agreementSigningEnabledInBrowserBundle() && signingEligible && listingKnown && !hasActiveSigning;
 
   function closePanel() {
     setPanelOpen(false);
     setPicked([]);
-    setSignIndex(null);
+    setSignId(null);
+    toggleRef.current?.focus();
   }
 
   function addFiles(files: File[]) {
+    const empty = files.filter(f => f.size === 0);
     const tooBig = files.filter(f => f.size > MAX_ATTACHMENT_BYTES);
+    if (empty.length > 0) toast.error(`${empty.map(f => f.name).join(', ')}: the file is empty.`);
     if (tooBig.length > 0) toast.error(`${tooBig.map(f => f.name).join(', ')}: over the 10 MB limit.`);
-    const fresh = files.filter(f => f.size <= MAX_ATTACHMENT_BYTES && !picked.some(p => sameFile(p, f)));
+    const fresh: File[] = [];
+    for (const f of files) {
+      if (f.size === 0 || f.size > MAX_ATTACHMENT_BYTES) continue;
+      if (picked.some(p => sameFile(p.file, f)) || fresh.some(p => sameFile(p, f))) continue;
+      fresh.push(f);
+    }
     const room = MAX_ATTACHMENTS_PER_REQUEST - picked.length;
     if (fresh.length > room) toast.error(`Too many files — upload up to ${MAX_ATTACHMENTS_PER_REQUEST} at a time.`);
-    if (room > 0 && fresh.length > 0) setPicked([...picked, ...fresh.slice(0, room)]);
+    const added = fresh.slice(0, Math.max(0, room)).map(file => ({ id: `f${nextId.current++}`, file }));
+    if (added.length > 0) setPicked(current => [...current, ...added]);
   }
 
-  function removePicked(index: number) {
-    setPicked(picked.filter((_, i) => i !== index));
-    if (signIndex === index) setSignIndex(null);
-    else if (signIndex !== null && signIndex > index) setSignIndex(signIndex - 1);
+  function removePicked(id: string) {
+    setPicked(current => current.filter(p => p.id !== id));
+    setSignId(current => (current === id ? null : current));
   }
 
   async function upload() {
-    if (picked.length === 0) return;
-    const signing = offerSigning && signIndex !== null && picked[signIndex] && isPdfFile(picked[signIndex]) ? signIndex : null;
+    if (uploading || picked.length === 0) return;
+    const files = picked.map(p => p.file);
+    const index = picked.findIndex(p => p.id === signId);
+    const signing = offerSigning && index >= 0 && isPdfFile(files[index]) ? index : null;
     setUploading(true);
     try {
-      const outcome = await uploadJobAttachments(jobId, picked, signing);
+      const outcome = await uploadJobAttachments(jobId, files, signing);
       for (const notice of outcome.notices) toast[notice.tone](notice.message);
       closePanel();
       await Promise.all([
@@ -184,11 +198,12 @@ export default function JobAttachments({
   const addTile = canDo('upload-attachment') ? (
     <div className="flex w-full flex-col gap-3">
       <button
+        ref={toggleRef}
         type="button"
         onClick={() => (panelOpen ? closePanel() : setPanelOpen(true))}
         disabled={uploading}
         aria-expanded={panelOpen}
-        aria-controls={panelId}
+        aria-controls={panelOpen ? panelId : undefined}
         // flat-allow: the add button keeps its dashed frame
         className="interactive dashboard-touch inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-dashed border-[var(--color-control-border)] bg-surface-raised px-2.5 text-neutral-700 hover:border-ink hover:text-ink"
       >
@@ -201,7 +216,6 @@ export default function JobAttachments({
         <div id={panelId} className="flex flex-col gap-3">
           <FileDropPanel
             accept={ATTACHMENT_ACCEPT}
-            maxFiles={MAX_ATTACHMENTS_PER_REQUEST}
             title="Drag files here"
             hint={`PDF or photos, up to ${MAX_ATTACHMENTS_PER_REQUEST} files, 10 MB each.`}
             disabled={uploading}
@@ -209,11 +223,11 @@ export default function JobAttachments({
           />
           <PendingUploads
             files={picked}
-            signIndex={signIndex}
+            signId={signId}
             offerSigning={offerSigning}
             uploading={uploading}
             onRemove={removePicked}
-            onSignIndexChange={setSignIndex}
+            onSignIdChange={setSignId}
             onUpload={upload}
             onCancel={closePanel}
           />
