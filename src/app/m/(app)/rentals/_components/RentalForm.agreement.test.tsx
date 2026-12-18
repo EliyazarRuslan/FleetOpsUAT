@@ -34,13 +34,15 @@ const post = () => vi.mocked(mobileApi.post);
 const REASON = 'Customer must sign the rental agreement.';
 
 function agreement(over: Partial<RentalAgreement> = {}): RentalAgreement {
-  return { toSign: false, pending: null, beforeHandOut: vi.fn(async () => 'clear' as const), recheck: vi.fn(), ...over };
+  return { toSign: false, pending: null, dataUpdatedAt: 0, beforeHandOut: vi.fn(async () => 'clear' as const), recheck: vi.fn(), ...over };
 }
 
 function renderForm(mode: 'check-out' | 'check-in' = 'check-out', params = 'vehicle=SBA1234A&jobId=job-1') {
   nav.params = new URLSearchParams(params);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><RentalForm mode={mode} /></QueryClientProvider>);
+  const ui = () => <QueryClientProvider client={client}><RentalForm mode={mode} /></QueryClientProvider>;
+  const view = render(ui());
+  return { rerender: () => view.rerender(ui()) };
 }
 
 const handOut = () => screen.getByRole('button', { name: 'Confirm hand-out' });
@@ -55,13 +57,23 @@ beforeEach(() => {
 });
 
 describe('RentalForm hand-out — rental agreement', () => {
-  it('holds the hand-out with the reason and a way to the sign screen', async () => {
+  it('holds the hand-out; the sticky bar gives the reason and the way to the sign screen', async () => {
     ag.state = agreement({ toSign: true });
     renderForm();
     expect(handOut()).toBeDisabled();
-    expect(screen.getAllByText(REASON).length).toBeGreaterThan(0);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Get agreement signed' })); });
+    // Reason beside the button (disabledReason: visible on short phones too) and in the top notice.
+    expect(screen.getAllByText(REASON)).toHaveLength(2);
+    const links = screen.getAllByRole('button', { name: 'Get agreement signed' });
+    expect(links).toHaveLength(2);
+    await act(async () => { fireEvent.click(links[links.length - 1]); });
     expect(nav.push).toHaveBeenCalledWith('/m/assignments/detailing/agreement?id=job-1&from=rentals');
+  });
+
+  it('Enter in a field cannot post a held hand-out', async () => {
+    ag.state = agreement({ toSign: true });
+    renderForm();
+    await act(async () => { fireEvent.submit(document.querySelector('form') as HTMLFormElement); });
+    expect(post()).not.toHaveBeenCalled();
   });
 
   it('a signature queued on the phone lets the hand-out go and sends it first', async () => {
@@ -70,32 +82,55 @@ describe('RentalForm hand-out — rental agreement', () => {
     post().mockResolvedValueOnce({ eventId: 'e1' });
     renderForm();
     expect(screen.getByText(/Signature saved on this phone/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Can't get signature" })).toBeInTheDocument();
     await act(async () => { fireEvent.click(handOut()); });
     expect(beforeHandOut).toHaveBeenCalledOnce();
     expect(beforeHandOut.mock.invocationCallOrder[0]).toBeLessThan(post().mock.invocationCallOrder[0]);
     expect(nav.replace).toHaveBeenCalledWith('/m/rentals?jobId=job-1');
   });
 
-  it('a queued signature that cannot upload yet keeps the CCR on the form', async () => {
-    ag.state = agreement({ pending: 'sign', beforeHandOut: vi.fn(async () => 'pending' as const) });
+  it('a queued signature that cannot upload keeps the CCR on the form with Retry and the way out', async () => {
+    const beforeHandOut = vi.fn(async (): Promise<'clear' | 'pending'> => 'pending');
+    ag.state = agreement({ pending: 'sign', beforeHandOut });
     renderForm();
     await act(async () => { fireEvent.click(handOut()); });
     expect(post()).not.toHaveBeenCalled();
-    expect(screen.getByText(/Signature still uploading/)).toBeInTheDocument();
-    expect(handOut()).toBeEnabled();
+    expect(screen.getByText('Signature still uploading')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: "Can't get signature" }).length).toBeGreaterThan(0);
+    beforeHandOut.mockResolvedValueOnce('clear');
+    post().mockResolvedValueOnce({ eventId: 'e1' });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
+    expect(post()).toHaveBeenCalledOnce();
   });
 
-  it('the server 409 shows the agreement notice and re-reads the agreement', async () => {
+  it('a server 409 holds the form and re-reads; a newer read that is not awaiting lets it go', async () => {
     const recheck = vi.fn();
     ag.state = agreement({ recheck });
     post().mockRejectedValueOnce(new MobileApiError(REASON, 409, 'AGREEMENT_SIGN_REQUIRED'));
-    renderForm();
+    const { rerender } = renderForm();
     await act(async () => { fireEvent.click(handOut()); });
-    expect(screen.getByRole('alert')).toHaveTextContent(REASON);
-    expect(screen.getByRole('button', { name: 'Get agreement signed' })).toBeInTheDocument();
+    expect(screen.getAllByRole('alert').some((el) => el.textContent?.includes(REASON))).toBe(true);
     expect(recheck).toHaveBeenCalledOnce();
     expect(handOut()).toBeDisabled();
     expect(nav.replace).not.toHaveBeenCalled();
+
+    ag.state = agreement({ recheck, dataUpdatedAt: 5 });
+    rerender();
+    expect(handOut()).toBeEnabled();
+    expect(screen.queryByText(REASON)).toBeNull();
+  });
+
+  it('a by-plate hand-out (no job) refused for the agreement says so and unlocks on another plate', async () => {
+    post().mockRejectedValueOnce(new MobileApiError(REASON, 409, 'AGREEMENT_SIGN_REQUIRED'));
+    renderForm('check-out', '');
+    fireEvent.change(screen.getByLabelText(/Vehicle No\./), { target: { value: 'SBA1234A' } });
+    await act(async () => { fireEvent.click(handOut()); });
+    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes(REASON));
+    expect(alert).toHaveTextContent("Open this car's job from Jobs to get it signed.");
+    expect(handOut()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Vehicle No\./), { target: { value: 'SBZ9999Z' } });
+    expect(handOut()).toBeEnabled();
+    expect(screen.queryByText(REASON)).toBeNull();
   });
 
   it('a return (check-in) never asks for the agreement', () => {

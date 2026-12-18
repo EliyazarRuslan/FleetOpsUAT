@@ -52,13 +52,25 @@ async function whiteShare(png: string, box: { x: number; y: number; w: number; h
   return { share: white / (data.length / info.channels), region };
 }
 
+/** The server stamps after it answers the sign: wait (bounded) for the signed copy to land. */
+const STAMP_WAIT_MS = 30_000;
+async function stampedRow(jobId: string, given?: SigningFact): Promise<SigningFact | undefined> {
+  const deadline = Date.now() + STAMP_WAIT_MS;
+  for (;;) {
+    const rows = await signingsFor(jobId);
+    const row = given ? rows.find(r => r.id === given.id) ?? given : rows.filter(r => r.status === 'signed').pop();
+    if ((row?.signed_url && row.signature_url) || Date.now() > deadline) return row;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+}
+
 export interface PdfCheck { name: string; pass: boolean; detail: string }
 
 export async function verifySigned(jobKey: string, signing?: SigningFact): Promise<PdfCheck[]> {
   const state = readState();
   const job = state.jobs[jobKey];
   if (!job) throw new Error(`no job ${jobKey}`);
-  const row = signing ?? (await signingsFor(job.id)).filter(r => r.status === 'signed').pop();
+  const row = await stampedRow(job.id, signing);
   if (!row || !row.signed_url || !row.signature_url) throw new Error(`job ${jobKey} has no signed copy yet`);
   const dir = path.join(PROOF_DIR, 'pdf');
   fs.mkdirSync(dir, { recursive: true });

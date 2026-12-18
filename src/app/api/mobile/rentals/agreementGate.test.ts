@@ -9,13 +9,14 @@ const m = vi.hoisted(() => ({
   resolveWebUserId: vi.fn(),
   findUnique: vi.fn(),
   recordRentalEvent: vi.fn(),
+  getReadPool: vi.fn(),
   getPool: vi.fn(),
   enabled: vi.fn(),
   blocks: vi.fn(),
 }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.mobileUser }));
 vi.mock('@/lib/mobile/resolveWebUserId', () => ({ resolveWebUserId: m.resolveWebUserId }));
-vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(), getPool: m.getPool, sql: {} }));
+vi.mock('@/lib/db', () => ({ getReadPool: m.getReadPool, getPool: m.getPool, sql: {} }));
 vi.mock('@/server/db', () => ({ db: { vehicle: { findUnique: m.findUnique } } }));
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({ changeVehicleStatus: vi.fn() }));
 vi.mock('@/server/rentalEvents', () => ({ recordRentalEvent: m.recordRentalEvent }));
@@ -40,7 +41,7 @@ beforeEach(() => {
   m.resolveWebUserId.mockResolvedValue(9);
   m.findUnique.mockResolvedValue({ id: 'v1' });
   m.recordRentalEvent.mockResolvedValue(41);
-  m.getPool.mockResolvedValue(POOL);
+  m.getReadPool.mockResolvedValue(POOL);
   m.enabled.mockReturnValue(true);
   m.blocks.mockResolvedValue(false);
 });
@@ -75,15 +76,21 @@ describe('POST /api/mobile/rentals/check-out — rental agreement', () => {
     const res = await checkOut(post({ vehicleNumber: 'SBB2B' }));
     expect(res.status).toBe(200);
     expect(m.blocks).not.toHaveBeenCalled();
+    expect(m.getReadPool).not.toHaveBeenCalled();
+  });
+
+  it('reads through the read pool, never the write pool', async () => {
+    m.blocks.mockResolvedValue(true);
+    await checkOut(post({ vehicleNumber: 'SBB2B' }));
+    expect(m.blocks).toHaveBeenCalledWith(POOL, 'SBB2B');
     expect(m.getPool).not.toHaveBeenCalled();
   });
 
-  it('asks before the vehicle lookup, so an unknown plate with nothing to sign is still a 404', async () => {
+  it('an unknown vehicle is a 404 before any agreement question', async () => {
     m.findUnique.mockResolvedValue(null);
     const res = await checkOut(post({ vehicleNumber: 'NOPE1' }));
     expect(res.status).toBe(404);
-    expect(m.blocks).toHaveBeenCalledWith(POOL, 'NOPE1');
-    expect(m.blocks.mock.invocationCallOrder[0]).toBeLessThan(m.findUnique.mock.invocationCallOrder[0]);
+    expect(m.blocks).not.toHaveBeenCalled();
   });
 
   it('never asks for a caller it cannot place', async () => {

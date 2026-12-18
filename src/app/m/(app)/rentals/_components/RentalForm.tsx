@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -27,12 +27,8 @@ import {
 } from '../_lib/rentalModes';
 import { ConditionChecklist, CustomerConfirmation, FormError, ReadingsFields, VehicleStep } from './RentalSections';
 import RentalAgreementNotice from './RentalAgreementNotice';
-import { useRentalAgreement } from '../_lib/useRentalAgreement';
-import { AGREEMENT_UPLOADING_MESSAGE } from '../../assignments/detailing/_components/AgreementLinks';
-import { AGREEMENT_SIGN_REASON } from '../../assignments/detailing/_lib/nextAction';
-
-/** The hand-out answered 409: the customer must sign the rental agreement first. */
-const SIGN_REQUIRED_CODE = 'AGREEMENT_SIGN_REQUIRED';
+import { useHandOutAgreement } from './useHandOutAgreement';
+import { AgreementHoldNotice } from '../../assignments/detailing/_components/AgreementLinks';
 
 // ── Photo upload (no report id — generic /uploads/ endpoint) ───────────────────
 
@@ -121,8 +117,9 @@ function rentalPrimaryAction(warned: PreOpenWarned | null, submit: SubmitAction)
     label: submit.label,
     onClick: submit.onClick,
     loading: submit.submitting,
-    disabled: submit.submitting || submit.heldFor !== undefined,
-    effect: submit.heldFor ?? submit.effect,
+    disabled: submit.submitting,
+    disabledReason: submit.heldFor ?? null,
+    effect: submit.effect,
   };
 }
 
@@ -162,10 +159,8 @@ export default function RentalForm({ mode }: RentalFormProps) {
   // Warn mode: the hand-out is recorded, the CCR reads the notice, then continues.
   const [preOpenWarned, setPreOpenWarned] = useState<PreOpenWarned | null>(null);
   // Rentals lane: the hand-out is the handover, so the agreement is signed first (D5/D13).
-  const agreementJobId = mode === 'check-out' ? presetJobId : '';
-  const agreement = useRentalAgreement(agreementJobId);
-  const [agreementRequired, setAgreementRequired] = useState(false);
-  const agreementHeld = agreementRequired || agreement.toSign;
+  const handOut = useHandOutAgreement(mode, presetJobId);
+  const formRef = useRef<HTMLFormElement>(null);
 
   function toggleChecklist(key: ChecklistKey) {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -173,7 +168,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting || preOpenWarned) return;
+    if (submitting || preOpenWarned || handOut.heldFor) return;
 
     if (!vehicleNumber.trim()) {
       setVehicleError('Vehicle number is required.');
@@ -186,10 +181,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
     setSubmitting(true);
 
     try {
-      if (agreementJobId && (await agreement.beforeHandOut()) === 'pending') {
-        setError(`${AGREEMENT_UPLOADING_MESSAGE} — check your signal, then try again.`);
-        return;
-      }
+      if (!(await handOut.beforePost())) return;
       const token = getMobileToken();
       let photoUrls: string[] = [];
       if (photos.length > 0 && token) {
@@ -222,11 +214,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
       if (warning) setPreOpenWarned({ message: warning, next });
       else next();
     } catch (err) {
-      if (err instanceof MobileApiError && err.code === SIGN_REQUIRED_CODE) {
-        setAgreementRequired(true);
-        agreement.recheck();
-        return;
-      }
+      if (handOut.handled(err)) return;
       const blocked = mobileHoldBlock(err);
       const preOpenBlocked = mobilePreOpenBlock(err);
       if (blocked) setHoldBlock(blocked);
@@ -258,7 +246,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
     onClick: handleSubmit,
     submitting,
     effect: `${copy.direction}. Needs a connection — photos upload when you confirm.`,
-    heldFor: agreementHeld ? AGREEMENT_SIGN_REASON : undefined,
+    heldFor: handOut.heldFor,
   });
 
   return (
@@ -269,12 +257,12 @@ export default function RentalForm({ mode }: RentalFormProps) {
         leading={<MobileBackButton onClick={() => router.back()} label="Go back" />}
       />
 
-      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
+      <form ref={formRef} onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
         <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-3 px-4 py-4">
           <ModeBanner title={copy.banner} tone={mode === 'check-out' ? 'info' : 'success'}>
             {copy.bannerDetail}
           </ModeBanner>
-          <RentalAgreementNotice jobId={agreementJobId} agreement={agreement} required={agreementRequired} />
+          <RentalAgreementNotice jobId={handOut.jobId} agreement={handOut.agreement} required={handOut.required} />
           <SectionJumpList sections={sections} />
 
           <FormSection {...section('rental-vehicle')} defaultOpen summary={vehicleNumber || null}>
@@ -287,6 +275,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
                 setVehicleNumber(v);
                 setHoldBlock(null);
                 setPreOpenBlock(null);
+                handOut.onVehicleChange();
                 if (vehicleError) setVehicleError('');
               }}
             />
@@ -325,7 +314,13 @@ export default function RentalForm({ mode }: RentalFormProps) {
           </FormSection>
         </div>
 
-        <StickyActionBar status={barStatus} primary={primary} />
+        <StickyActionBar
+          status={handOut.uploading
+            ? <AgreementHoldNotice hold="uploading" target={handOut.target} busy={submitting} onRetry={() => formRef.current?.requestSubmit()} />
+            : barStatus}
+          primary={primary}
+          noteAction={handOut.noteAction}
+        />
       </form>
     </div>
   );

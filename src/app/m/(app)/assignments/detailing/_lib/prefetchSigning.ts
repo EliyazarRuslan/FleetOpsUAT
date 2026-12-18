@@ -137,6 +137,16 @@ async function storePages(view: AgreementSigningView, assignmentId: string, toke
  * turns a saved agreement into an error (which would drop it from the
  * persisted cache).
  */
+/**
+ * Keeps an already-read view's page images for offline signing. For screens
+ * that read the agreement themselves (the rentals lane). Online, same session only.
+ */
+export async function prefetchSigningPages(view: AgreementSigningView, assignmentId: string): Promise<number> {
+  const token = getMobileToken();
+  if (!token || offlineNow()) return 0;
+  return storePages(view, assignmentId, token);
+}
+
 export async function prefetchSigning(assignmentId: string, queryClient?: QueryClient): Promise<PrefetchResult | null> {
   const token = getMobileToken();
   if (!token || offlineNow()) return null;

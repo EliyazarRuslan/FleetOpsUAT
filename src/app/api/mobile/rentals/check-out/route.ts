@@ -7,7 +7,7 @@ import { recordRentalEvent } from '@/server/rentalEvents';
 import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
 import { settlePreOpenHandover } from '@/server/preopen/settle';
 import { guardMobilePreOpen, preOpenResponseExtra } from '@/server/preopen/guard';
-import { getPool } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
 import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
 import { signingBlocksHandOut, signRequiredResponse } from '@/server/agreementSigning/deliveredGate';
 
@@ -77,12 +77,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Rentals lane: this hand-out is the handover, so the customer signs the
-    // rental agreement first (D5/D13). Keyed by plate, before any guard or write.
-    if (agreementSigningEnabled() && await signingBlocksHandOut(await getPool(), data.vehicleNumber)) {
-      return signRequiredResponse();
-    }
-
     // Fold the customer confirmation into the checklist payload so the v1
     // "customer confirmed" stand-in is preserved without a signature canvas.
     const vehicle = await db.vehicle.findUnique({
@@ -94,6 +88,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { success: false, error: `Vehicle ${data.vehicleNumber} not found` },
         { status: 404 },
       );
+    }
+
+    // Rentals lane: this hand-out is the handover, so the customer signs the
+    // rental agreement first (D5/D13). Keyed by plate (read pool), before the
+    // other guards and any write.
+    if (agreementSigningEnabled() && await signingBlocksHandOut(await getReadPool(), data.vehicleNumber)) {
+      return signRequiredResponse();
     }
 
     // Accident booking guard (flag-gated). No override on the phone: a block

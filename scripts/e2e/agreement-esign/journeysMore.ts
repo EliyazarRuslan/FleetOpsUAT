@@ -261,9 +261,20 @@ export const j5: Journey = async (browser, state, fx) => {
   log('J5 PASS');
 };
 
+/** Rentals lane: Choose the job's car, then "Hand out" in the sheet → the hand-out form. */
+async function openHandOutForm(page: Page, plate: string): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(plate) }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Hand out or receive back' });
+  await expect(sheet).toBeVisible({ timeout: 15_000 });
+  await sheet.getByRole('button', { name: /Hand out/ }).first().click();
+  await page.waitForURL(u => u.pathname === '/m/rentals/check-out', { timeout: 30_000 });
+}
+
 /**
  * J6 — job D (OPEN_RENTAL lane): the badged card leads to Rentals, which holds the
  * hand-out until the customer signs, links to the sign screen and comes back after.
+ * (The server's 409 is covered by unit tests: the kit seeds no vehicle row, and an
+ * unknown vehicle answers 404 before the agreement question.)
  */
 export const j6: Journey = async (browser, state, fx) => {
   const log = journeyLog('j6-open-rental-routing');
@@ -282,31 +293,34 @@ export const j6: Journey = async (browser, state, fx) => {
     await phone.waitForURL(u => !/\/m\/assignments$/.test(u.pathname), { timeout: 5_000 }).catch(() => undefined);
   }
   await phone.waitForURL(u => u.pathname === '/m/rentals' && u.searchParams.get('jobId') === job.id, { timeout: 30_000 });
-  const notice = phone.getByRole('alert').filter({ hasText: GATE_REASON });
-  await expect(notice).toBeVisible({ timeout: 30_000 });
+  await expect(phone.getByRole('alert').filter({ hasText: GATE_REASON })).toBeVisible({ timeout: 30_000 });
   await shot(phone, 'j6-03-rentals-held', { fullPage: true });
   log(`card badge shown; tap → /m/rentals?jobId=${job.id} with "${GATE_REASON}"`);
 
-  const held = await mobileApi(phone, 'POST', '/api/mobile/rentals/check-out', { vehicleNumber: job.plate, bookingId: job.id });
-  if (held.status !== 409 || held.body.code !== 'AGREEMENT_SIGN_REQUIRED') {
-    throw new Error(`hand-out before signing answered ${held.status} ${JSON.stringify(held.body)}`);
-  }
-  log('hand-out API before signing → 409 AGREEMENT_SIGN_REQUIRED (no rental event written)');
+  // The hand-out form: Confirm hand-out held, the reason and the sign link beside it.
+  await openHandOutForm(phone, job.plate);
+  const confirm = phone.getByRole('button', { name: 'Confirm hand-out' });
+  await expect(confirm).toBeDisabled({ timeout: 30_000 });
+  await expect(phone.getByText(GATE_REASON)).toHaveCount(2, { timeout: 30_000 });
+  await shot(phone, 'j6-04-hand-out-held');
+  log('hand-out form: Confirm hand-out disabled; reason in the top notice and beside the button');
 
-  await notice.getByRole('button', { name: 'Get agreement signed' }).click();
+  await phone.getByRole('button', { name: 'Get agreement signed' }).last().click();
   await phone.waitForURL(u => u.pathname === '/m/assignments/detailing/agreement' && u.searchParams.get('from') === 'rentals', { timeout: 30_000 });
-  await signAgreement(phone, { name: job.customer, designation: 'Director', nric: '789D' }, log, 'j6-04');
+  await signAgreement(phone, { name: job.customer, designation: 'Director', nric: '789D' }, log, 'j6-05');
   await expect(phone.getByText(/Signed/).first()).toBeVisible({ timeout: 60_000 });
-  await shot(phone, 'j6-05-signed');
+  await shot(phone, 'j6-06-signed');
   await phone.getByRole('button', { name: /back/i }).first().click();
   await phone.waitForURL(u => u.pathname === '/m/rentals' && u.searchParams.get('jobId') === job.id, { timeout: 30_000 });
   await expect(phone.getByText(GATE_REASON)).toHaveCount(0, { timeout: 30_000 });
-  await shot(phone, 'j6-06-rentals-clear', { fullPage: true });
+  await shot(phone, 'j6-07-rentals-clear', { fullPage: true });
   log('sign screen Back → rentals lane for the job; the hold notice is gone');
 
-  const after = await mobileApi(phone, 'POST', '/api/mobile/rentals/check-out', { vehicleNumber: job.plate, bookingId: job.id });
-  if (after.status === 409 && after.body.code === 'AGREEMENT_SIGN_REQUIRED') throw new Error('hand-out still held after signing');
-  log(`hand-out API after signing → ${after.status} ${String(after.body.error ?? '')} (not held for the agreement; the kit seeds no vehicle row, so 404 is expected)`);
+  await openHandOutForm(phone, job.plate);
+  await expect(confirm).toBeEnabled({ timeout: 30_000 });
+  await expect(phone.getByText(GATE_REASON)).toHaveCount(0);
+  await shot(phone, 'j6-08-hand-out-open');
+  log('hand-out form after signing: Confirm hand-out enabled, no reason shown');
   await phoneCtx.close();
   log('J6 PASS');
 };

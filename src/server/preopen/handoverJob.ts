@@ -23,8 +23,9 @@ import { normalizePlate } from '@/server/vehicleCondition/rows';
 
 const JOB_ID_MAX = 100;
 
-/** fc_detailing_jobs.status values that end a job: no handover can be keyed to it. */
-export const CLOSED_JOB_STATUSES = ['COMPLETED', 'READY_RETURN', 'CANCELLED', 'FAILED'] as const;
+import { CLOSED_JOB_STATUSES } from './closedJobStatuses';
+
+export { CLOSED_JOB_STATUSES };
 
 /** The mobile caller a phone handover is keyed for. */
 export interface HandoverAssignee {
@@ -118,15 +119,7 @@ export async function resolveHandoffDetailingJob(
       WHERE j.id = @id AND j.job_type = 'OPEN_RENTAL_HANDOFF' AND j.status IN ('PENDING','IN_PROGRESS')`);
   const handoff = h.recordset[0];
   if (!handoff || plateKey(handoff.vehicle_number) !== wanted) return null;
-  const rental = await liveRentalJobIdsOnPlate(plate);
-  return rental.length === 1 ? rental[0] : null;
-}
-
-/** Ids of the live rental fc_detailing_jobs on `plate` (normalised), newest first. */
-export async function liveRentalJobIdsOnPlate(plate: string): Promise<string[]> {
-  const wanted = plateKey(plate);
-  if (!wanted) return [];
-  const d = await (await getReadPool()).request()
+  const d = await pool.request()
     .input('plate', sql.NVarChar(50), wanted)
     .query<RentalRow>(`
       SELECT TOP ${LIVE_JOBS_MAX} id, job_type, job_scope, time_slot
@@ -134,5 +127,6 @@ export async function liveRentalJobIdsOnPlate(plate: string): Promise<string[]> 
       WHERE UPPER(REPLACE(REPLACE(vehicle_number,' ',''),'-','')) = @plate
         AND (status IS NULL OR UPPER(status) NOT IN (${CLOSED_SQL}))
       ORDER BY created_at DESC`);
-  return d.recordset.filter(isRentalJob).map((job) => job.id);
+  const rental = d.recordset.filter(isRentalJob);
+  return rental.length === 1 ? rental[0].id : null;
 }

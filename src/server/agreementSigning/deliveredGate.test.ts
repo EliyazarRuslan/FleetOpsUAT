@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signingRow } from './testing/routeHarness';
 
-const m = vi.hoisted(() => ({ ready: vi.fn(), active: vi.fn(), liveJobs: vi.fn() }));
+const m = vi.hoisted(() => ({ ready: vi.fn(), active: vi.fn() }));
 vi.mock('./schema', () => ({ agreementSigningReady: (...a: unknown[]) => m.ready(...a) }));
 vi.mock('./store', () => ({ getActiveForJob: (...a: unknown[]) => m.active(...a) }));
-vi.mock('@/server/preopen/handoverJob', () => ({ liveRentalJobIdsOnPlate: (...a: unknown[]) => m.liveJobs(...a) }));
 
 import { signingBlocksDelivery, signingBlocksHandOut, signRequiredResponse } from './deliveredGate';
 
@@ -56,38 +55,56 @@ describe('signingBlocksDelivery', () => {
   });
 });
 
-describe('signingBlocksHandOut (rentals lane hand-out)', () => {
-  beforeEach(() => m.liveJobs.mockResolvedValue(['J1']));
+type JobRow = { job_type: string | null; job_scope: string | null; time_slot: string | null; workshop_scopes: string | null };
 
-  it('blocks the plate while a live rental job on it awaits a signature', async () => {
-    expect(await signingBlocksHandOut(pool, 'SBA 1234 A')).toBe(true);
-    expect(m.liveJobs).toHaveBeenCalledWith('SBA 1234 A');
-    expect(m.active).toHaveBeenCalledWith(pool, 'J1');
+/** A read pool whose one query answers `rows`; records the SQL and inputs it got. */
+function readPool(rows: JobRow[]) {
+  const seen = { sql: '', inputs: {} as Record<string, unknown> };
+  const pool = {
+    request() {
+      const req = {
+        input(name: string, _type: unknown, value: unknown) { seen.inputs[name] = value; return req; },
+        async query(text: string) { seen.sql = text; return { recordset: rows }; },
+      };
+      return req;
+    },
+  };
+  return { pool: pool as never, seen };
+}
+
+const job = (over: Partial<JobRow>): JobRow => ({ job_type: null, job_scope: null, time_slot: null, workshop_scopes: null, ...over });
+
+describe('signingBlocksHandOut (rentals lane hand-out)', () => {
+  it('holds an OPEN_RENTAL-lane job awaiting a signature', async () => {
+    const { pool, seen } = readPool([job({ time_slot: 'OPEN_RENTAL', job_scope: 'Open Rental' })]);
+    expect(await signingBlocksHandOut(pool, 'sba 1234-a')).toBe(true);
+    expect(seen.inputs).toEqual({ plate: 'SBA1234A', awaiting: 'awaiting' });
+    expect(seen.sql).toMatch(/s\.status = @awaiting/);
+    expect(seen.sql).toMatch(/NOT IN \('COMPLETED', 'READY_RETURN', 'CANCELLED', 'FAILED'\)/);
   });
 
-  it('checks every live rental job on the plate', async () => {
-    m.liveJobs.mockResolvedValue(['J0', 'J1']);
-    m.active.mockImplementation(async (_p: unknown, id: string) =>
-      signingRow({ status: id === 'J1' ? 'awaiting' : 'signed' }));
+  it('holds a time-slot Open Rental job (the shape real jobs with a delivered leg have)', async () => {
+    const { pool } = readPool([job({ time_slot: '0930', job_scope: 'Open Rental', workshop_scopes: '[{"scope":"Open Rental","workshop":"Customer"}]' })]);
     expect(await signingBlocksHandOut(pool, 'SBA1234A')).toBe(true);
   });
 
-  it.each(['placing', 'signed', 'unable'] as const)('lets %s through', async status => {
-    m.active.mockResolvedValue(signingRow({ status }));
-    expect(await signingBlocksHandOut(pool, 'SBA1234A')).toBe(false);
+  it('holds an Open-Close job, by scope or by its workshop leg alone', async () => {
+    expect(await signingBlocksHandOut(readPool([job({ job_scope: 'OPEN/CLOSE JOB' })]).pool, 'SBA1234A')).toBe(true);
+    expect(await signingBlocksHandOut(readPool([job({ workshop_scopes: '[{"workshop":"Open-Close Rental"}]' })]).pool, 'SBA1234A')).toBe(true);
   });
 
-  it('lets a plate with no live rental job or no signing through', async () => {
-    m.liveJobs.mockResolvedValue([]);
-    expect(await signingBlocksHandOut(pool, 'SBA1234A')).toBe(false);
-    m.liveJobs.mockResolvedValue(['J1']);
-    m.active.mockResolvedValue(null);
-    expect(await signingBlocksHandOut(pool, 'SBA1234A')).toBe(false);
+  it('lets a plate through when nothing awaits, or only a job that cannot carry an agreement', async () => {
+    expect(await signingBlocksHandOut(readPool([]).pool, 'SBA1234A')).toBe(false);
+    expect(await signingBlocksHandOut(readPool([job({ job_scope: 'Detailing', time_slot: '0930' })]).pool, 'SBA1234A')).toBe(false);
   });
 
-  it('is off when the flag or schema is off', async () => {
+  it('is off when the flag or schema is off, and for a blank plate', async () => {
     m.ready.mockResolvedValue(false);
+    const { pool, seen } = readPool([job({ time_slot: 'OPEN_RENTAL', job_scope: 'Open Rental' })]);
     expect(await signingBlocksHandOut(pool, 'SBA1234A')).toBe(false);
-    expect(m.liveJobs).not.toHaveBeenCalled();
+    expect(seen.sql).toBe('');
+    m.ready.mockResolvedValue(true);
+    expect(await signingBlocksHandOut(pool, '  ')).toBe(false);
+    expect(m.ready).toHaveBeenCalledTimes(1);
   });
 });
