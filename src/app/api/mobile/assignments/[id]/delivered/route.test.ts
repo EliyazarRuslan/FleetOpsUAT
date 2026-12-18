@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   verifyHandoverJob: vi.fn(),
   getEnumSetting: vi.fn(),
   consumePreOpen: vi.fn(),
+  blocks: vi.fn(),
   job: null as Record<string, unknown> | null,
   token: null as string | null,
   latest: [] as Record<string, unknown>[],
@@ -55,6 +56,10 @@ vi.mock('@/server/appSettings', () => ({ getEnumSetting: m.getEnumSetting }));
 vi.mock('@/server/preopen/schema', () => ({ hasPreopenQcSchema: m.hasSchema }));
 vi.mock('@/server/preopen/handoverJob', () => ({ verifyHandoverJob: m.verifyHandoverJob }));
 vi.mock('@/server/preopen/consume', () => ({ consumePreOpen: m.consumePreOpen }));
+vi.mock('@/server/agreementSigning/deliveredGate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/agreementSigning/deliveredGate')>()),
+  signingBlocksDelivery: m.blocks,
+}));
 vi.mock('@/server/preopen/guard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/server/preopen/guard')>();
   return {
@@ -106,6 +111,7 @@ beforeEach(() => {
   m.verifyHandoverJob.mockResolvedValue(null);
   m.getEnumSetting.mockResolvedValue('block');
   m.consumePreOpen.mockResolvedValue({ consumed: true, checkId: CHECK });
+  m.blocks.mockResolvedValue(false);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -293,5 +299,42 @@ describe('POST delivered — pre-open guard', () => {
     const res = await post();
     expect(await res.json()).toEqual(DELIVERED);
     expect(m.consumePreOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST delivered — rental agreement gate', () => {
+  const REQUIRED = { success: false, error: 'Customer must sign the rental agreement.', code: 'AGREEMENT_SIGN_REQUIRED' };
+
+  it('Open Rental with an agreement awaiting: 409, no write, no pre-open guard', async () => {
+    m.blocks.mockResolvedValue(true);
+    const res = await post();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(REQUIRED);
+    expect(jobUpdates()).toHaveLength(0);
+    expect(guardMobilePreOpen).not.toHaveBeenCalled();
+    expect(m.blocks).toHaveBeenCalledWith(writePool, JOB, expect.objectContaining({ scope: 'Open Rental' }));
+  });
+
+  it('Open-Close with an agreement awaiting: 409', async () => {
+    m.job = jobRow([pair({ scope: 'Open-Close Rental' })]);
+    m.blocks.mockResolvedValue(true);
+    expect((await post()).status).toBe(409);
+  });
+
+  it('signed / unable / no signing (gate answers false): delivers as today', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    m.blocks.mockResolvedValue(false);
+    const res = await post();
+    expect(res.status).toBe(200);
+    expect(jobUpdates()).toHaveLength(1);
+  });
+
+  it('a re-tap after delivery stays { delivered:true } even with a new agreement awaiting', async () => {
+    m.job = jobRow([pair({ deliveredAt: '2026-12-17T01:00:00Z' })]);
+    m.blocks.mockResolvedValue(true);
+    const res = await post();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true, data: { delivered: true } });
+    expect(m.blocks).not.toHaveBeenCalled();
   });
 });

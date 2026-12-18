@@ -9,6 +9,7 @@ import {
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { settlePreOpenHandover } from '@/server/preopen/settle';
+import { signingBlocksDelivery, signRequiredResponse } from '@/server/agreementSigning/deliveredGate';
 import type { HandoverAssignee } from '@/server/preopen/handoverJob';
 import {
   PREOPEN_CLEAR,
@@ -53,9 +54,10 @@ async function guardDelivery(
  * a MOBILE_DELIVERED progress event for the CCE timeline. Idempotent — a
  * re-tap after delivery changes nothing.
  *
- * Open Rental legs get one extra rule: photos are MANDATORY (the pair must
- * carry at least one, just-uploaded or previously saved). Completion is NOT
- * stamped here for any scope — the CCR's separate Submit Job press
+ * Photos are optional on every leg. On an Open Rental or Open-Close leg, a
+ * rental agreement still awaiting the customer's signature refuses the press
+ * with 409 AGREEMENT_SIGN_REQUIRED (feature flag + schema on). Completion is
+ * NOT stamped here for any scope — the CCR's separate Submit Job press
  * (scope-completed) closes the visit and turns the planner scope green.
  *
  * Open-Close Rental legs are one trip carrying both rental vehicles: the same
@@ -127,6 +129,10 @@ export async function POST(
     if (target.deliveredAt) {
       return NextResponse.json({ success: true, data: { delivered: true } });
     }
+
+    // The customer signs the rental agreement before the car is handed over.
+    // After both early returns (a re-tap stays idempotent), before the pre-open guard.
+    if (await signingBlocksDelivery(pool, id, target)) return signRequiredResponse();
 
     // Pre-open guard (flag-gated) after both early returns, before any write.
     // No override on the phone: a block says "ask the office".

@@ -176,6 +176,8 @@ export interface DetailingCard {
   visitReturned?: boolean | null;
   /** Delivered pressed on the caller's current visit (null = no outstanding pair). */
   visitDelivered?: boolean | null;
+  /** Rental agreement awaits the customer's signature on this CCR's open handover visit. Absent on older cached cards. */
+  agreementToSign?: boolean;
   /** Early Job $25 for this CCR's visit — badge, Depart button, locked $25. */
   earlyJob?: EarlyJobView | null;
   /** Back-To-Back (2026-12-02): fc_back_to_back exists — the phone may offer it. Absent on older cached cards. */

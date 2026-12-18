@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: {} }));
 
-import { mobileDetailingColumns, mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList, attachEffectiveReports, type EffectiveReportRow } from './detailingCard';
+import { AGREEMENT_TO_SIGN_COLUMN, mobileDetailingColumns, mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList, attachEffectiveReports, type EffectiveReportRow } from './detailingCard';
 
 const baseRow = {
   id: 'j1', vehicle_number: 'SNN8731G', replacement_vehicle: 'SMC3685J',
@@ -205,4 +205,32 @@ it('projects job agreements only on migrated servers', async () => {
   expect(await mobileDetailingColumns()).toContain('j.agreement_no, j.agreement_status');
   expect(mapDetailingRow({ ...baseRow, agreement_no: 'A', agreement_status: 'ACTIVE' }, null, null))
     .toMatchObject({ agreementNo: 'A', agreementStatus: 'ACTIVE' });
+});
+
+describe('agreementToSign (rental agreement badge)', () => {
+  const mine = (o: object = {}) => ({ scope: 'Open Rental', workshop: 'Customer', ccrEmail: 'ccr@x', ...o });
+  const card = (flag: unknown, pairs: object[]) =>
+    mapDetailingRow({ ...baseRow, agreement_to_sign: flag, workshop_scopes: JSON.stringify(pairs) }, 'Ali', 'ccr@x');
+
+  it('is true only when an agreement awaits and the caller holds an open handover visit', () => {
+    expect(card(1, [mine()]).agreementToSign).toBe(true);
+    expect(card(1, [mine({ scope: 'Open-Close Rental' })]).agreementToSign).toBe(true);
+    expect(card(1, [mine({ deliveredAt: '2026-12-17T01:00:00Z' })]).agreementToSign).toBe(true);
+    expect(card(0, [mine()]).agreementToSign).toBe(false);
+    expect(card(undefined, [mine()]).agreementToSign).toBe(false);
+    expect(card(1, [mine({ completed: true })]).agreementToSign).toBe(false);
+    expect(card(1, [mine({ ccrEmail: 'other@x' })]).agreementToSign).toBe(false);
+    expect(card(1, [mine({ scope: 'Close Rental' })]).agreementToSign).toBe(false);
+  });
+
+  it('projects the awaiting flag only when the feature is on', async () => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', '');
+    expect(await mobileDetailingColumns()).not.toContain('agreement_to_sign');
+    vi.unstubAllEnvs();
+  });
+
+  it('looks only for awaiting signings of the same job', () => {
+    expect(AGREEMENT_TO_SIGN_COLUMN).toContain("s.job_id = j.id AND s.status = 'awaiting'");
+    expect(AGREEMENT_TO_SIGN_COLUMN).toContain('AS agreement_to_sign');
+  });
 });

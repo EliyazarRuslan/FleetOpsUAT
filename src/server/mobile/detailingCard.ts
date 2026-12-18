@@ -1,4 +1,8 @@
 import { agreementColumnsReady } from '@/server/detailing/agreementColumns';
+import { getReadPool } from '@/lib/db';
+import { signingLegs } from '@/lib/agreementSigning/eligibility';
+import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
+import { hasAgreementSigningSchema } from '@/server/agreementSigning/schema';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos, type ChecklistPhotos } from '@/lib/detailingChecklist';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
@@ -175,6 +179,10 @@ export interface DetailingCard {
   /** Whether the caller's CURRENT visit has had Delivered pressed (vehicle
    *  handed to the customer). Null when the caller has no outstanding pair. */
   visitDelivered: boolean | null;
+  /** The job's rental agreement awaits the customer's signature and the caller holds an
+   *  open Open Rental / Open-Close visit (badge "1 document to sign"). False when the
+   *  feature is off. */
+  agreementToSign: boolean;
   /** Completed tab only: this CCR's effective filed report for the card's
    *  visit (null on the active feed and when nothing matches). */
   effectiveReport: EffectiveReport | null;
@@ -465,6 +473,7 @@ export function mapDetailingRow(
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].returnedAt) : null,
     visitDelivered:
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].deliveredAt) : null,
+    agreementToSign: Number(j.agreement_to_sign) === 1 && signingLegs(mineOutstanding).length > 0,
     effectiveReport: null, // filled by attachEffectiveReports on the completed tab
   };
 }
@@ -529,7 +538,24 @@ export function attachEffectiveReports(
 }
 
 
-/** Only phone reads need the office agreement. Internal scope checks keep their base projection. */
+/** 1 when the job's rental agreement awaits the customer's signature (fc_job_agreement_signings). */
+export const AGREEMENT_TO_SIGN_COLUMN = `,
+  CASE WHEN EXISTS (SELECT 1 FROM fc_job_agreement_signings s
+    WHERE s.job_id = j.id AND s.status = 'awaiting') THEN 1 ELSE 0 END AS agreement_to_sign`;
+
+/** Feature flag and schema both on; a failed probe reads as off (the card simply shows no badge). */
+async function signingCardReady(): Promise<boolean> {
+  if (!agreementSigningEnabled()) return false;
+  try {
+    return await hasAgreementSigningSchema(await getReadPool());
+  } catch (error) {
+    console.error('[agreement-signing] card schema probe failed', error);
+    return false;
+  }
+}
+
+/** Only phone reads need the office agreement and the signing flag. Internal scope checks keep their base projection. */
 export async function mobileDetailingColumns() {
-  return await agreementColumnsReady() ? DETAILING_COLUMNS + ', j.agreement_no, j.agreement_status' : DETAILING_COLUMNS;
+  const base = await agreementColumnsReady() ? DETAILING_COLUMNS + ', j.agreement_no, j.agreement_status' : DETAILING_COLUMNS;
+  return await signingCardReady() ? base + AGREEMENT_TO_SIGN_COLUMN : base;
 }
