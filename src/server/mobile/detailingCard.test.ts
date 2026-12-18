@@ -1,8 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
-vi.mock('@/lib/db', () => ({ sql: {} }));
+const probe = vi.hoisted(() => ({ schema: vi.fn(), pool: vi.fn() }));
+vi.mock('@/lib/db', () => ({ sql: {}, getReadPool: probe.pool }));
+vi.mock('@/server/agreementSigning/schema', () => ({ hasAgreementSigningSchema: probe.schema }));
 
-import { AGREEMENT_TO_SIGN_COLUMN, mobileDetailingColumns, mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList, attachEffectiveReports, type EffectiveReportRow } from './detailingCard';
+import { AGREEMENT_TO_SIGN_COLUMN, SIGNING_PROBE_RETRY_MS, resetSigningCardProbe, mobileDetailingColumns, mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList, attachEffectiveReports, type EffectiveReportRow } from './detailingCard';
 
 const baseRow = {
   id: 'j1', vehicle_number: 'SNN8731G', replacement_vehicle: 'SMC3685J',
@@ -199,6 +201,7 @@ const ready = vi.hoisted(() => vi.fn());
 vi.mock('@/server/detailing/agreementColumns', () => ({ agreementColumnsReady: ready }));
 
 it('projects job agreements only on migrated servers', async () => {
+  vi.stubEnv('AGREEMENT_SIGNING_ENABLED', '');
   ready.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   expect(await mobileDetailingColumns()).not.toContain('agreement_');
   expect(mapDetailingRow(baseRow, null, null)).toMatchObject({ agreementNo: null, agreementStatus: null });
@@ -223,10 +226,62 @@ describe('agreementToSign (rental agreement badge)', () => {
     expect(card(1, [mine({ scope: 'Close Rental' })]).agreementToSign).toBe(false);
   });
 
-  it('projects the awaiting flag only when the feature is on', async () => {
+  it('never shows on history cards or a completed job', () => {
+    const pairs = JSON.stringify([mine()]);
+    const row = { ...baseRow, agreement_to_sign: 1, workshop_scopes: pairs };
+    expect(mapDetailingRow(row, 'Ali', 'ccr@x', 'completed').agreementToSign).toBe(false);
+    expect(mapDetailingRow({ ...row, status: 'COMPLETED' }, 'Ali', 'ccr@x').agreementToSign).toBe(false);
+    expect(mapDetailingRow(row, 'Ali', 'ccr@x', 'active').agreementToSign).toBe(true);
+  });
+});
+
+describe('mobileDetailingColumns — agreement signing column', () => {
+  beforeEach(() => {
+    resetSigningCardProbe();
+    probe.pool.mockReset().mockResolvedValue({});
+    probe.schema.mockReset();
+    ready.mockResolvedValue(false);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('flag off: no probe, no column', async () => {
     vi.stubEnv('AGREEMENT_SIGNING_ENABLED', '');
     expect(await mobileDetailingColumns()).not.toContain('agreement_to_sign');
-    vi.unstubAllEnvs();
+    expect(probe.schema).not.toHaveBeenCalled();
+  });
+
+  it('flag on, schema ready: column appended', async () => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'true');
+    probe.schema.mockResolvedValue(true);
+    expect(await mobileDetailingColumns()).toContain(AGREEMENT_TO_SIGN_COLUMN);
+  });
+
+  it('flag on, schema missing: no column, and no second probe within the hold', async () => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'true');
+    probe.schema.mockResolvedValue(false);
+    expect(await mobileDetailingColumns()).not.toContain('agreement_to_sign');
+    expect(await mobileDetailingColumns()).not.toContain('agreement_to_sign');
+    expect(probe.schema).toHaveBeenCalledTimes(1);
+  });
+
+  it('probes again once the hold has passed', async () => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'true');
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    probe.schema.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await mobileDetailingColumns();
+    now.mockReturnValue(1_000_000 + SIGNING_PROBE_RETRY_MS);
+    expect(await mobileDetailingColumns()).toContain(AGREEMENT_TO_SIGN_COLUMN);
+  });
+
+  it('flag on, probe throws: logged, no column, never rejects', async () => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'true');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    probe.pool.mockRejectedValue(new Error('db down'));
+    expect(await mobileDetailingColumns()).not.toContain('agreement_to_sign');
+    expect(log).toHaveBeenCalledWith('[agreement-signing] card schema probe failed', expect.any(Error));
   });
 
   it('looks only for awaiting signings of the same job', () => {

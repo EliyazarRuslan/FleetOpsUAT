@@ -307,10 +307,14 @@ describe('POST delivered — rental agreement gate', () => {
 
   it('Open Rental with an agreement awaiting: 409, no write, no pre-open guard', async () => {
     m.blocks.mockResolvedValue(true);
-    const res = await post();
+    m.token = 'runner-token';
+    const res = await post({ photoUrls: ['/uploads/a.jpg'] });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual(REQUIRED);
     expect(jobUpdates()).toHaveLength(0);
+    expect(m.writes).toEqual([]);
+    expect(m.mergePhotos).not.toHaveBeenCalled();
+    expect(m.consumePreOpen).not.toHaveBeenCalled();
     expect(guardMobilePreOpen).not.toHaveBeenCalled();
     expect(m.blocks).toHaveBeenCalledWith(writePool, JOB, expect.objectContaining({ scope: 'Open Rental' }));
   });
@@ -318,7 +322,11 @@ describe('POST delivered — rental agreement gate', () => {
   it('Open-Close with an agreement awaiting: 409', async () => {
     m.job = jobRow([pair({ scope: 'Open-Close Rental' })]);
     m.blocks.mockResolvedValue(true);
-    expect((await post()).status).toBe(409);
+    const res = await post();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(REQUIRED);
+    expect(m.blocks).toHaveBeenCalledWith(writePool, JOB, expect.objectContaining({ scope: 'Open-Close Rental' }));
+    expect(jobUpdates()).toHaveLength(0);
   });
 
   it('signed / unable / no signing (gate answers false): delivers as today', async () => {

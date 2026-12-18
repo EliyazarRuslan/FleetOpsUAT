@@ -473,7 +473,9 @@ export function mapDetailingRow(
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].returnedAt) : null,
     visitDelivered:
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].deliveredAt) : null,
-    agreementToSign: Number(j.agreement_to_sign) === 1 && signingLegs(mineOutstanding).length > 0,
+    // Never on history: a completed visit or job has nothing left to sign.
+    agreementToSign: view !== 'completed' && j.status !== 'COMPLETED'
+      && Number(j.agreement_to_sign) === 1 && signingLegs(mineOutstanding).length > 0,
     effectiveReport: null, // filled by attachEffectiveReports on the completed tab
   };
 }
@@ -543,15 +545,31 @@ export const AGREEMENT_TO_SIGN_COLUMN = `,
   CASE WHEN EXISTS (SELECT 1 FROM fc_job_agreement_signings s
     WHERE s.job_id = j.id AND s.status = 'awaiting') THEN 1 ELSE 0 END AS agreement_to_sign`;
 
-/** Feature flag and schema both on; a failed probe reads as off (the card simply shows no badge). */
-async function signingCardReady(): Promise<boolean> {
-  if (!agreementSigningEnabled()) return false;
+/** How long a missing schema or a failed probe is remembered before the next probe (phones poll often). */
+export const SIGNING_PROBE_RETRY_MS = 60_000;
+let probeHeldUntil = 0;
+
+/** Test hook: forget a remembered negative probe. */
+export function resetSigningCardProbe() {
+  probeHeldUntil = 0;
+}
+
+/**
+ * Feature flag and schema both on; a failed probe reads as off (the card simply
+ * shows no badge). A negative answer is held for {@link SIGNING_PROBE_RETRY_MS}
+ * so an unmigrated server is not probed on every poll (a positive one is
+ * cached by the schema module itself).
+ */
+async function signingCardReady(now = Date.now()): Promise<boolean> {
+  if (!agreementSigningEnabled() || now < probeHeldUntil) return false;
+  let ready = false;
   try {
-    return await hasAgreementSigningSchema(await getReadPool());
+    ready = await hasAgreementSigningSchema(await getReadPool());
   } catch (error) {
     console.error('[agreement-signing] card schema probe failed', error);
-    return false;
   }
+  if (!ready) probeHeldUntil = now + SIGNING_PROBE_RETRY_MS;
+  return ready;
 }
 
 /** Only phone reads need the office agreement and the signing flag. Internal scope checks keep their base projection. */
