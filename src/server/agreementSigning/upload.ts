@@ -2,9 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { sql } from '@/lib/db';
 import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import {
-  isCloseRentalScopePair, isOpenCloseRentalScopePair, isOpenRentalDetailingJob, isOpenRentalScopePair,
-} from '@/lib/openRental';
+import { isSigningEligibleJob, signingLegs } from '@/lib/agreementSigning/eligibility';
 import { inspectPdf } from './scan';
 import { agreementSigningReady } from './schema';
 import { createPlacing, getActiveForJob, getHistoryForJob } from './store';
@@ -54,14 +52,8 @@ async function jobState(pool: Pool, jobId: string) {
   );
   const job = result.recordset[0];
   const pairs = normalizeWorkshopScopes(job?.workshop_scopes);
-  const legs = pairs.filter(p => isOpenCloseRentalScopePair(p) || isOpenRentalScopePair(p));
-  const label = { scope: job?.job_scope, workshop: job?.job_type };
-  // The shared planner helper also covers collection-only jobs for replacement sync.
-  const collectionOnly = job?.time_slot?.trim().toUpperCase() === 'CLOSE_RENTAL'
-    || isCloseRentalScopePair(label) || pairs.some(isCloseRentalScopePair);
-  const eligible = legs.length > 0 || isOpenCloseRentalScopePair(label) || isOpenRentalScopePair(label)
-    || (job && !collectionOnly
-      && isOpenRentalDetailingJob({ jobType: job.job_type, jobScope: job.job_scope, timeSlot: job.time_slot }));
+  const legs = signingLegs(pairs);
+  const eligible = !!job && isSigningEligibleJob({ jobType: job.job_type, jobScope: job.job_scope, timeSlot: job.time_slot }, pairs);
   const live = legs.filter(p => !p.unsuccessful);
   const isDelivered = (p: (typeof legs)[number]) => String(p.deliveredAt ?? '').trim() !== '';
   return {

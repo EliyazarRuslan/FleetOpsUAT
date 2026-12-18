@@ -8,6 +8,8 @@ import RecordSection from '@/components/ui/record/RecordSection';
 import { MissingValue, RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField';
 import { HistoryButton } from './HistoryButton';
 import JobAttachments from '../JobAttachments';
+import { isSigningEligibleJob } from '@/lib/agreementSigning/eligibility';
+import { normalizeWorkshopScopes } from '../../_lib/workshopScopes';
 
 interface VehicleNotesCardProps {
   job: DetailingJob;
@@ -52,7 +54,13 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
         <RecordField label="Remarks" span="full"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" variant="box" disabled={!canEdit('remarks')} onSave={handleSave} /></RecordField>
         <RecordField label="Replacement remarks" span="full"><EditArea value={s(j.vehReplRemarks)} jobId={j.id} field="vehReplRemarks" variant="box" disabled={!canEdit('vehReplRemarks')} onSave={handleSave} /></RecordField>
         <RecordField label={photoUrls.length > 0 ? `Attachments · ${photoUrls.length}` : 'Attachments'} span="full">
-          <JobAttachments jobId={j.id} urls={photoUrls} workshopScopes={j.workshopScopes} checklistPhotos={j.checklistPhotos} />
+          <JobAttachments
+            jobId={j.id}
+            urls={photoUrls}
+            workshopScopes={j.workshopScopes}
+            checklistPhotos={j.checklistPhotos}
+            signingEligible={isSigningEligibleJob(j, normalizeWorkshopScopes(j.workshopScopes))}
+          />
         </RecordField>
       </RecordFieldGrid>
     </RecordSection>

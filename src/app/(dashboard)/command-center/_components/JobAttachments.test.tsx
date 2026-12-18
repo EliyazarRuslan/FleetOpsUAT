@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const t = vi.hoisted(() => ({ flag: true, success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
+
+vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ canDo: () => true }) }));
+vi.mock('@/lib/agreementSigning/flag', () => ({ agreementSigningEnabledInBrowserBundle: () => t.flag }));
+vi.mock('@/components/ui/Toast', () => ({ toast: { success: t.success, warning: t.warning, error: t.error } }));
+vi.mock('@/components/ui/case/CaseAttachments', () => ({
+  default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+}));
+
+import JobAttachments from './JobAttachments';
+
+const pdf = (name: string) => new File(['%PDF-'], name, { type: 'application/pdf', lastModified: 1 });
+const png = (name: string) => new File(['x'], name, { type: 'image/png', lastModified: 1 });
+const fetchMock = vi.fn();
+
+function renderCard(props: Partial<Parameters<typeof JobAttachments>[0]> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <JobAttachments jobId="JOB-1" urls={[]} workshopScopes={null} signingEligible {...props} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add attachments' }));
+}
+
+function drop(files: File[]) {
+  const panel = screen.getByText('Drag files here').closest('[data-drag]') as HTMLElement;
+  fireEvent.drop(panel, { dataTransfer: { types: ['Files'], files } });
+}
+
+const signBoxes = () => screen.queryAllByRole('checkbox', { name: 'Customer signs this on the CCR phone' });
+const created = (body: object) => ({ ok: true, status: 201, json: async () => body });
+
+beforeEach(() => {
+  t.flag = true;
+  vi.clearAllMocks();
+  vi.stubGlobal('fetch', fetchMock);
+  fetchMock.mockResolvedValue(created({ success: true, data: { added: 2 } }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('JobAttachments add panel', () => {
+  it('opens the drop panel from Add attachments and lists dropped files', () => {
+    renderCard();
+    expect(screen.getByRole('button', { name: 'Add attachments' })).toHaveAttribute('aria-expanded', 'true');
+    drop([pdf('a.pdf'), png('b.png')]);
+    expect(screen.getByRole('list', { name: 'Files to upload' })).toHaveTextContent('a.pdf');
+    expect(screen.getByRole('button', { name: 'Upload 2 files' })).toBeEnabled();
+  });
+
+  it('offers signing on PDFs only, and one PDF at a time', () => {
+    renderCard();
+    drop([pdf('a.pdf'), png('b.png'), pdf('c.pdf')]);
+    const [first, second] = signBoxes();
+    expect(signBoxes()).toHaveLength(2);
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(first).not.toBeChecked();
+    expect(second).toBeChecked();
+  });
+
+  it('hides the tickbox when the flag is off', () => {
+    t.flag = false;
+    renderCard();
+    drop([pdf('a.pdf')]);
+    expect(signBoxes()).toHaveLength(0);
+  });
+
+  it('hides the tickbox on a job that is not Open Rental', () => {
+    renderCard({ signingEligible: false });
+    drop([pdf('a.pdf')]);
+    expect(signBoxes()).toHaveLength(0);
+  });
+
+  it('hides the tickbox while the job already has an active signing', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true, json: async () => ({ success: true, data: [], signings: [{ signingId: 's1', status: 'awaiting' }] }),
+    });
+    renderCard({ urls: ['/api/uploads/photo1'] });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/detailing/JOB-1/attachments'));
+    drop([pdf('a.pdf')]);
+    await waitFor(() => expect(signBoxes()).toHaveLength(0));
+  });
+
+  it('sends signFlags with the ticked index', async () => {
+    renderCard();
+    drop([png('b.png'), pdf('a.pdf')]);
+    fireEvent.click(signBoxes()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload 2 files' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const form = fetchMock.mock.calls[0][1].body as FormData;
+    expect(form.getAll('files')).toHaveLength(2);
+    expect(form.get('signFlags')).toBe('[1]');
+  });
+
+  it('keeps the tick on the same PDF when an earlier file is removed', async () => {
+    renderCard();
+    drop([png('b.png'), pdf('a.pdf')]);
+    fireEvent.click(signBoxes()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove b.png' }));
+    expect(signBoxes()[0]).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect((fetchMock.mock.calls[0][1].body as FormData).get('signFlags')).toBe('[0]');
+  });
+
+  it('sends no signFlags when nothing is ticked', async () => {
+    renderCard();
+    drop([pdf('a.pdf')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect((fetchMock.mock.calls[0][1].body as FormData).has('signFlags')).toBe(false);
+  });
+
+  it('warns when the files uploaded but signing could not start', async () => {
+    fetchMock.mockResolvedValue(created({
+      success: true, data: { added: 1 },
+      signing: { error: { code: 'AGREEMENT_SIGN_NOT_SCANNED', message: 'Only scanned PDFs can be signed on the phone for now.' } },
+    }));
+    renderCard();
+    drop([pdf('a.pdf')]);
+    fireEvent.click(signBoxes()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(t.warning).toHaveBeenCalledWith(
+      'Signing not started: Only scanned PDFs can be signed on the phone for now.',
+    ));
+    expect(t.success).toHaveBeenCalledWith('Uploaded 1 attachment');
+    expect(screen.queryByText('Drag files here')).not.toBeInTheDocument();
+  });
+
+  it('refuses files over 10 MB before upload', () => {
+    renderCard();
+    const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' });
+    drop([big]);
+    expect(t.error).toHaveBeenCalledWith('big.pdf: over the 10 MB limit.');
+    expect(screen.queryByRole('list', { name: 'Files to upload' })).not.toBeInTheDocument();
+  });
+
+  it('Cancel clears the picked files and closes the panel', () => {
+    renderCard();
+    drop([pdf('a.pdf')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Drag files here')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add attachments' }));
+    expect(screen.queryByRole('list', { name: 'Files to upload' })).not.toBeInTheDocument();
+  });
+});
