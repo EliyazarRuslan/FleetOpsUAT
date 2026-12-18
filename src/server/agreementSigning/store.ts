@@ -259,3 +259,15 @@ export function setStampResult(pool: Pool, id: string, result: StampResult) {
     return row;
   });
 }
+
+/** Records the customer copy: first recipient as the customer email, all recipients, when. */
+export function recordSent(pool: Pool, id: string, to: readonly string[], actor: string) {
+  return transaction(pool, async tx => {
+    const request = tx.request()
+      .input('email', sql.NVarChar(255), (to[0] ?? '').slice(0, 255))
+      .input('sentTo', sql.NVarChar(800), to.join(', ').slice(0, 800));
+    const row = await update(request, id, 'customer_email = @email, sent_to = @sentTo, sent_at = GETDATE()');
+    await logEvent(tx, id, 'sent', actor, { to });
+    return row;
+  });
+}
