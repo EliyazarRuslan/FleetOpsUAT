@@ -13,7 +13,7 @@ import { BASE_URL, type KitState } from './env';
 import { snapshot } from './facts';
 import type { Fixtures } from './fixtures';
 import { attachments, dropAndPick, openJob, upload } from './office';
-import { BADGE, dashboardPhoto, ensureStarted, jobCard, openJobFromCard, openJobList, QUEUED, signAgreement } from './phone';
+import { BADGE, dashboardPhoto, ensureStarted, GATE_REASON, jobCard, openJobFromCard, openJobList, QUEUED, signAgreement } from './phone';
 import { verifySigned } from './verifyPdf';
 import { VOUCHER_TEMPLATES } from '../../../src/lib/vehicleVouchers/registry';
 import type { VoucherField } from '../../../src/lib/vehicleVouchers/types';
@@ -261,28 +261,52 @@ export const j5: Journey = async (browser, state, fx) => {
   log('J5 PASS');
 };
 
-/** J6 — job D (OPEN_RENTAL lane): where the badged card leads. Records, does not judge. */
+/**
+ * J6 — job D (OPEN_RENTAL lane): the badged card leads to Rentals, which holds the
+ * hand-out until the customer signs, links to the sign screen and comes back after.
+ */
 export const j6: Journey = async (browser, state, fx) => {
   const log = journeyLog('j6-open-rental-routing');
   const job = state.jobs.D;
   const office = await signedIn(await officeContext(browser), 'office', state, log);
   await officeSends(office, job.id, fx.scanC, 'j6-01', log);
-  const phoneCtx = await phoneContext(browser);
+  const phoneCtx = await phoneContext(browser, 'j6');
   const phone = await signedIn(phoneCtx, 'phone', state, log);
   await openJobList(phone);
   const card = jobCard(phone, job.plate);
-  const badge = card.locator('xpath=ancestor::article').getByText(BADGE);
-  const hasBadge = await badge.isVisible({ timeout: 15_000 }).catch(() => false);
+  await expect(card.locator('xpath=ancestor::article').getByText(BADGE)).toBeVisible({ timeout: 15_000 });
   await card.scrollIntoViewIfNeeded();
   await shot(phone, 'j6-02-card');
   for (let i = 0; i < 6 && /\/m\/assignments$/.test(new URL(phone.url()).pathname); i++) {
     await card.click();
     await phone.waitForURL(u => !/\/m\/assignments$/.test(u.pathname), { timeout: 5_000 }).catch(() => undefined);
   }
-  await phone.waitForTimeout(2500);
-  await shot(phone, 'j6-03-after-tap', { fullPage: true });
-  const signLink = await phone.getByText('Get agreement signed').count();
-  log(`card badge "${BADGE}": ${hasBadge}; tap → ${new URL(phone.url()).pathname}${new URL(phone.url()).search}; "Get agreement signed" on that screen: ${signLink}`);
+  await phone.waitForURL(u => u.pathname === '/m/rentals' && u.searchParams.get('jobId') === job.id, { timeout: 30_000 });
+  const notice = phone.getByRole('alert').filter({ hasText: GATE_REASON });
+  await expect(notice).toBeVisible({ timeout: 30_000 });
+  await shot(phone, 'j6-03-rentals-held', { fullPage: true });
+  log(`card badge shown; tap → /m/rentals?jobId=${job.id} with "${GATE_REASON}"`);
+
+  const held = await mobileApi(phone, 'POST', '/api/mobile/rentals/check-out', { vehicleNumber: job.plate, bookingId: job.id });
+  if (held.status !== 409 || held.body.code !== 'AGREEMENT_SIGN_REQUIRED') {
+    throw new Error(`hand-out before signing answered ${held.status} ${JSON.stringify(held.body)}`);
+  }
+  log('hand-out API before signing → 409 AGREEMENT_SIGN_REQUIRED (no rental event written)');
+
+  await notice.getByRole('button', { name: 'Get agreement signed' }).click();
+  await phone.waitForURL(u => u.pathname === '/m/assignments/detailing/agreement' && u.searchParams.get('from') === 'rentals', { timeout: 30_000 });
+  await signAgreement(phone, { name: job.customer, designation: 'Director', nric: '789D' }, log, 'j6-04');
+  await expect(phone.getByText(/Signed/).first()).toBeVisible({ timeout: 60_000 });
+  await shot(phone, 'j6-05-signed');
+  await phone.getByRole('button', { name: /back/i }).first().click();
+  await phone.waitForURL(u => u.pathname === '/m/rentals' && u.searchParams.get('jobId') === job.id, { timeout: 30_000 });
+  await expect(phone.getByText(GATE_REASON)).toHaveCount(0, { timeout: 30_000 });
+  await shot(phone, 'j6-06-rentals-clear', { fullPage: true });
+  log('sign screen Back → rentals lane for the job; the hold notice is gone');
+
+  const after = await mobileApi(phone, 'POST', '/api/mobile/rentals/check-out', { vehicleNumber: job.plate, bookingId: job.id });
+  if (after.status === 409 && after.body.code === 'AGREEMENT_SIGN_REQUIRED') throw new Error('hand-out still held after signing');
+  log(`hand-out API after signing → ${after.status} ${String(after.body.error ?? '')} (not held for the agreement; the kit seeds no vehicle row, so 404 is expected)`);
   await phoneCtx.close();
-  log('J6 recorded');
+  log('J6 PASS');
 };

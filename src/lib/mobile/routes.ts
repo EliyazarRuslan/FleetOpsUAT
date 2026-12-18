@@ -40,9 +40,18 @@ export function detailingFormRoute(id: string): string {
   return withId(DETAILING_FORM_PATH, id);
 }
 
+/** Where the sign screen was opened from: the job form (default) or the rentals lane. */
+export type AgreementOrigin = 'rentals';
+
 /** The job's rental agreement sign screen (`id` = the assignment id, like the job form). */
-export function agreementSignRoute(id: string): string {
-  return withId(AGREEMENT_SIGN_PATH, id);
+export function agreementSignRoute(id: string, opts?: { from?: AgreementOrigin }): string {
+  return withId(AGREEMENT_SIGN_PATH, id, opts?.from ? { from: opts.from } : {});
+}
+
+/** The sign screen's way back: the rentals lane for that job, else the job form. */
+export function agreementBackRoute(id: string, from: string | null): string {
+  if (from === 'rentals') return `/m/rentals?${new URLSearchParams({ jobId: id }).toString().replace(/\+/g, '%20')}`;
+  return detailingFormRoute(id);
 }
 
 export function recoveryDetailRoute(id: string): string {

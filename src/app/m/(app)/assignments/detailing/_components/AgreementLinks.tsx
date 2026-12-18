@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { TONE_NOTICE } from '@/components/mobile/kit/tone';
-import { agreementSignRoute } from '@/lib/mobile/routes';
+import { agreementSignRoute, type AgreementOrigin } from '@/lib/mobile/routes';
 import { AGREEMENT_SIGN_REASON } from '../_lib/nextAction';
 import type { AgreementHold } from '../_lib/useVisitMilestones';
 
@@ -12,6 +12,8 @@ export interface AgreementLinkTarget {
   assignmentId: string;
   /** Saves the job form before leaving; false = stay. */
   onBeforeLeave?: () => Promise<boolean>;
+  /** Opened from the rentals lane: the sign screen's Back returns there. */
+  from?: AgreementOrigin;
 }
 
 export const AGREEMENT_UPLOADING_MESSAGE = 'Signature still uploading';
@@ -31,7 +33,7 @@ export function AgreementLink({ target, label = 'Get agreement signed', disabled
     setLeaving(true);
     try {
       const saved = target.onBeforeLeave ? await target.onBeforeLeave() : true;
-      if (saved) router.push(agreementSignRoute(target.assignmentId));
+      if (saved) router.push(agreementSignRoute(target.assignmentId, { from: target.from }));
     } catch (err) {
       console.error('[agreement-signing] could not save the job before opening the agreement', err);
     } finally {

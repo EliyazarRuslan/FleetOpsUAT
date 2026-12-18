@@ -7,6 +7,9 @@ import { recordRentalEvent } from '@/server/rentalEvents';
 import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
 import { settlePreOpenHandover } from '@/server/preopen/settle';
 import { guardMobilePreOpen, preOpenResponseExtra } from '@/server/preopen/guard';
+import { getPool } from '@/lib/db';
+import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
+import { signingBlocksHandOut, signRequiredResponse } from '@/server/agreementSigning/deliveredGate';
 
 /**
  * POST /api/mobile/rentals/check-out
@@ -72,6 +75,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { success: false, error: 'No matching web account found for your email.' },
         { status: 400 },
       );
+    }
+
+    // Rentals lane: this hand-out is the handover, so the customer signs the
+    // rental agreement first (D5/D13). Keyed by plate, before any guard or write.
+    if (agreementSigningEnabled() && await signingBlocksHandOut(await getPool(), data.vehicleNumber)) {
+      return signRequiredResponse();
     }
 
     // Fold the customer confirmation into the checklist payload so the v1

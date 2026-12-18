@@ -11,7 +11,7 @@ import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOnline } from '@/lib/mobile/useOnline';
-import { detailingFormRoute } from '@/lib/mobile/routes';
+import { agreementBackRoute } from '@/lib/mobile/routes';
 import { agreementBase, giveUpAndMarkUnable, SIGN_UPLOADING_NOW, signAgreementOffline } from '../_lib/agreementOfflineSign';
 import { markJobCardsChanged } from '../_lib/loadDetailingCard';
 import { useAgreementSigning } from '../_lib/useAgreementSigning';
@@ -38,7 +38,7 @@ function useDrawnSignature() {
 }
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- one screen with its sign / unable / send flows; each panel and sheet is already its own component
-function AgreementSignContent({ assignmentId }: { assignmentId: string }) {
+function AgreementSignContent({ assignmentId, from }: { assignmentId: string; from: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const online = useOnline();
@@ -52,7 +52,7 @@ function AgreementSignContent({ assignmentId }: { assignmentId: string }) {
   const [sendError, setSendError] = useState<string | null>(null);
   const [sentNote, setSentNote] = useState<string | null>(null);
 
-  const back = () => router.push(detailingFormRoute(assignmentId));
+  const back = () => router.push(agreementBackRoute(assignmentId, from));
   /** A 401 means the session is gone: sign out (clears this phone's copies) and go to login. */
   const sessionGone = (err: unknown) => {
     if (!(err instanceof MobileApiError) || err.status !== 401) return false;
@@ -202,6 +202,7 @@ function AgreementSignContent({ assignmentId }: { assignmentId: string }) {
 
 /** One screen state per job: moving to another `?id=` starts clean. */
 export default function AgreementSignPage() {
-  const assignmentId = useSearchParams().get('id') ?? '';
-  return <AgreementSignContent key={assignmentId} assignmentId={assignmentId} />;
+  const params = useSearchParams();
+  const assignmentId = params.get('id') ?? '';
+  return <AgreementSignContent key={assignmentId} assignmentId={assignmentId} from={params.get('from')} />;
 }

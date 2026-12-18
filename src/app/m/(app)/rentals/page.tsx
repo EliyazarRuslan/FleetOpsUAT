@@ -12,6 +12,8 @@ import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { OpenRentalVehicle } from '@/lib/mobile/types';
 import type { RentalMode } from './_lib/rentalModes';
 import { ModeChoice, RecordExplainer, VehicleActionSheet, VehicleList } from './_components/RentalPicker';
+import RentalAgreementNotice from './_components/RentalAgreementNotice';
+import { useRentalAgreement } from './_lib/useRentalAgreement';
 
 function buildFormUrl(mode: RentalMode, vehicle: OpenRentalVehicle): string {
   const params = new URLSearchParams({
@@ -33,6 +35,7 @@ export default function RentalsLandingPage() {
   const searchParams = useSearchParams();
   const jobId = searchParams.get('jobId');
   const [selected, setSelected] = useState<OpenRentalVehicle | null>(null);
+  const agreement = useRentalAgreement(jobId ?? '');
 
   const { data: vehicles = [], isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['mobile-rental-vehicles', jobId],
@@ -64,6 +67,7 @@ export default function RentalsLandingPage() {
       <MobileHeader title="Rentals" subtitle={subtitle} />
 
       <div className="mx-auto flex w-full max-w-lg md:max-w-none flex-1 flex-col gap-4 px-4 py-4">
+        <RentalAgreementNotice jobId={jobId ?? ''} agreement={agreement} />
         <RentalsContent
           isLoading={isLoading}
           isError={isError}

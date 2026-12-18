@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agreementSignRoute,
+  agreementBackRoute,
   MOBILE_DETAIL_ROUTES,
   breakdownFormRoute,
   detailingFormRoute,
@@ -43,6 +44,14 @@ describe('mobile detail routes', () => {
 
   it('the agreement sign screen opens by job id', () => {
     expect(agreementSignRoute('7')).toBe('/m/assignments/detailing/agreement?id=7');
+  });
+
+  it('the sign screen opened from the rentals lane goes back there', () => {
+    expect(agreementSignRoute('7', { from: 'rentals' })).toBe('/m/assignments/detailing/agreement?id=7&from=rentals');
+    expect(agreementBackRoute('7', 'rentals')).toBe('/m/rentals?jobId=7');
+    expect(agreementBackRoute('J 1', 'rentals')).toBe('/m/rentals?jobId=J%201');
+    expect(agreementBackRoute('7', null)).toBe('/m/assignments/detailing?id=7');
+    expect(agreementBackRoute('7', 'elsewhere')).toBe('/m/assignments/detailing?id=7');
   });
 
   it('accident statements open by id or client ref', () => {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), back: vi.fn(), params: new URLSearchParams() }));
@@ -26,7 +27,8 @@ const post = () => vi.mocked(mobileApi.post);
 
 function renderForm(params = '') {
   nav.params = new URLSearchParams(params);
-  render(<RentalForm mode="check-out" />);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RentalForm mode="check-out" /></QueryClientProvider>);
 }
 
 async function confirm(label = 'Confirm hand-out') {

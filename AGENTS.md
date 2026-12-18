@@ -155,7 +155,7 @@ npm run e2e:agreement -- stop
 
 - Journeys: 1 office upload + placement, 2 phone sign offline then Delivered,
   3 signed-PDF hashes and stamp, 4 can't-sign / void / replace-while-queued / re-sign,
-  5 draft voucher still sendable after uploads, 6 where an Open Rental card leads.
+  5 draft voucher still sendable after uploads, 6 rentals-lane hand-out held until signed.
 - `start` sets `NODE_ENV=production` (the service worker and offline queue only run
   there), a random local `MOBILE_JWT_SECRET`, `SHAREPOINT_ENABLED=false` and blank SMTP
   (voucher Send answers 503 instead of mailing). Rebuild after any app change.

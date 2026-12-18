@@ -26,6 +26,13 @@ import {
   type RentalMode,
 } from '../_lib/rentalModes';
 import { ConditionChecklist, CustomerConfirmation, FormError, ReadingsFields, VehicleStep } from './RentalSections';
+import RentalAgreementNotice from './RentalAgreementNotice';
+import { useRentalAgreement } from '../_lib/useRentalAgreement';
+import { AGREEMENT_UPLOADING_MESSAGE } from '../../assignments/detailing/_components/AgreementLinks';
+import { AGREEMENT_SIGN_REASON } from '../../assignments/detailing/_lib/nextAction';
+
+/** The hand-out answered 409: the customer must sign the rental agreement first. */
+const SIGN_REQUIRED_CODE = 'AGREEMENT_SIGN_REQUIRED';
 
 // ── Photo upload (no report id — generic /uploads/ endpoint) ───────────────────
 
@@ -103,6 +110,8 @@ interface SubmitAction {
   onClick: (e: React.FormEvent) => void;
   submitting: boolean;
   effect: string;
+  /** Held for the rental agreement: the button stays off and says why. */
+  heldFor?: string;
 }
 
 /** Warn mode swaps the confirm button for Continue once the hand-out is recorded. */
@@ -112,8 +121,8 @@ function rentalPrimaryAction(warned: PreOpenWarned | null, submit: SubmitAction)
     label: submit.label,
     onClick: submit.onClick,
     loading: submit.submitting,
-    disabled: submit.submitting,
-    effect: submit.effect,
+    disabled: submit.submitting || submit.heldFor !== undefined,
+    effect: submit.heldFor ?? submit.effect,
   };
 }
 
@@ -152,6 +161,11 @@ export default function RentalForm({ mode }: RentalFormProps) {
   const [preOpenBlock, setPreOpenBlock] = useState<string | null>(null);
   // Warn mode: the hand-out is recorded, the CCR reads the notice, then continues.
   const [preOpenWarned, setPreOpenWarned] = useState<PreOpenWarned | null>(null);
+  // Rentals lane: the hand-out is the handover, so the agreement is signed first (D5/D13).
+  const agreementJobId = mode === 'check-out' ? presetJobId : '';
+  const agreement = useRentalAgreement(agreementJobId);
+  const [agreementRequired, setAgreementRequired] = useState(false);
+  const agreementHeld = agreementRequired || agreement.toSign;
 
   function toggleChecklist(key: ChecklistKey) {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -172,6 +186,10 @@ export default function RentalForm({ mode }: RentalFormProps) {
     setSubmitting(true);
 
     try {
+      if (agreementJobId && (await agreement.beforeHandOut()) === 'pending') {
+        setError(`${AGREEMENT_UPLOADING_MESSAGE} — check your signal, then try again.`);
+        return;
+      }
       const token = getMobileToken();
       let photoUrls: string[] = [];
       if (photos.length > 0 && token) {
@@ -204,6 +222,11 @@ export default function RentalForm({ mode }: RentalFormProps) {
       if (warning) setPreOpenWarned({ message: warning, next });
       else next();
     } catch (err) {
+      if (err instanceof MobileApiError && err.code === SIGN_REQUIRED_CODE) {
+        setAgreementRequired(true);
+        agreement.recheck();
+        return;
+      }
       const blocked = mobileHoldBlock(err);
       const preOpenBlocked = mobilePreOpenBlock(err);
       if (blocked) setHoldBlock(blocked);
@@ -235,6 +258,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
     onClick: handleSubmit,
     submitting,
     effect: `${copy.direction}. Needs a connection — photos upload when you confirm.`,
+    heldFor: agreementHeld ? AGREEMENT_SIGN_REASON : undefined,
   });
 
   return (
@@ -250,6 +274,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
           <ModeBanner title={copy.banner} tone={mode === 'check-out' ? 'info' : 'success'}>
             {copy.bannerDetail}
           </ModeBanner>
+          <RentalAgreementNotice jobId={agreementJobId} agreement={agreement} required={agreementRequired} />
           <SectionJumpList sections={sections} />
 
           <FormSection {...section('rental-vehicle')} defaultOpen summary={vehicleNumber || null}>
