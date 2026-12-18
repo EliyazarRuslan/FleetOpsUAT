@@ -80,3 +80,11 @@ describe('POST mobile unable — hardening', () => {
     expect(m.recordUnable.mock.calls[0][1].note).toBeNull();
   });
 });
+
+describe('POST mobile unable — replay caught by the store lock', () => {
+  it('no audit when recordUnable reports a replay', async () => {
+    m.recordUnable.mockResolvedValue({ replay: true, row: awaiting({ status: 'unable', clientSignId: 'u1' }) });
+    expect((await unable()).status).toBe(200);
+    expect(m.logAudit).not.toHaveBeenCalled();
+  });
+});

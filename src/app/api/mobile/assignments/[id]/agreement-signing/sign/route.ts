@@ -44,7 +44,7 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
     if (!png) return mobileFail('The signature image has not synced yet', 409, 'SIGNATURE_PENDING');
 
     const witness = { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email };
-    const { row: signed } = await recordSign(pool, {
+    const { replay, row: signed } = await recordSign(pool, {
       signingId: row.id,
       originalSha256: body.originalSha256,
       clientSignId: body.clientSignId,
@@ -58,9 +58,12 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
       signatureSha256: sha256Hex(png),
       signedAtDevice: new Date(body.signedAt),
     });
-    auditMobileSigning(signed, 'AGREEMENT_SIGNED', witness, {
-      signer: body.name, designation: body.designation, noNric: body.noNric === true, page: signed.signPage,
-    });
-    return answer(pool, signed, true);
+    // A replay that raced past the check above (store lock) is answered like one: no audit, no new stamp.
+    if (!replay) {
+      auditMobileSigning(signed, 'AGREEMENT_SIGNED', witness, {
+        signer: body.name, designation: body.designation, noNric: body.noNric === true, page: signed.signPage,
+      });
+    }
+    return answer(pool, signed, !replay);
   });
 }

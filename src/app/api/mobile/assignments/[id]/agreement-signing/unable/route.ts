@@ -23,7 +23,7 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
     if (blocked) throw blocked;
     if (!access.canSign) return mobileFail('You have no open handover visit on this job', 409, 'AGREEMENT_SIGN_NOT_OPEN_RENTAL');
     const witness = { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email };
-    const { row: updated } = await recordUnable(pool, {
+    const { replay, row: updated } = await recordUnable(pool, {
       signingId: row.id,
       originalSha256: body.originalSha256,
       clientId: body.clientId,
@@ -31,7 +31,7 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
       note: body.note || null,
       witness,
     });
-    auditMobileSigning(updated, 'AGREEMENT_UNABLE', witness, { reason: body.reason, note: body.note || null });
+    if (!replay) auditMobileSigning(updated, 'AGREEMENT_UNABLE', witness, { reason: body.reason, note: body.note || null });
     return ok(updated);
   });
 }

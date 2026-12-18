@@ -192,3 +192,13 @@ describe('POST mobile sign — hardening', () => {
     expect(m.finishStamp).toHaveBeenCalledWith(expect.anything(), 'sig1');
   });
 });
+
+describe('POST mobile sign — replay caught by the store lock', () => {
+  it('no audit and no fresh stamp when recordSign reports a replay', async () => {
+    m.recordSign.mockResolvedValue({ replay: true, row: awaiting({ status: 'signed', stampStatus: 'pending', clientSignId: 'cs1', updatedAt: new Date() }) });
+    expect((await sign()).status).toBe(200);
+    await flushAfter();
+    expect(m.logAudit).not.toHaveBeenCalled();
+    expect(m.finishStamp).not.toHaveBeenCalled();
+  });
+});
