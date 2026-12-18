@@ -30,7 +30,7 @@ function answer(pool: sql.ConnectionPool, row: SigningRow, fresh: boolean): Next
 }
 
 export function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  return mobileSigningRoute(request, context, 'sign', async ({ mobileUser, pool, access }) => {
+  return mobileSigningRoute(request, context, 'write', 'sign', async ({ mobileUser, pool, access }) => {
     const body = signBodySchema.parse(await readJson(request));
     const row = await getById(pool, body.signingId);
     if (!row || row.jobId !== access.jobId) return mobileFail('Agreement not found', 404);

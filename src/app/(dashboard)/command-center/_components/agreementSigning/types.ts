@@ -27,6 +27,7 @@ export interface SigningSummary {
   voidedAt: string | null;
   replacedById: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface Placement {

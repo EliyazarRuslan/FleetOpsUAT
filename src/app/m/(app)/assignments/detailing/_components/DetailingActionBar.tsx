@@ -336,6 +336,9 @@ function DetailingActionBar({
       {departStatus}
       {replacementArrival}
       {backToBackNotice}
+      {plan.showDeliveredAgreement && agreementLink && !feedback.agreementHold && (
+        <AgreementLink target={agreementLink} disabled={anyBusy} />
+      )}
       <OtherActions plan={plan} busy={busy} anyBusy={anyBusy} handlers={handlers} agreementLink={agreementLink} />
       {plan.failed && <FailedJobControl busy={anyBusy} failing={busy.failing} onFailed={handlers.onFailed} />}
     </StickyActionBar>

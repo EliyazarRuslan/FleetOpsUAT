@@ -17,7 +17,7 @@ import { expensesForForm, hydrateDraft } from './_lib/draftHydration';
 import { formFromCard } from './_lib/formFromCard';
 import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
 import { useLiveAgreement } from './_lib/useLiveAgreement';
-import { loadDetailingCard, markJobCardsChanged } from './_lib/loadDetailingCard';
+import { cacheVisitStart, loadDetailingCard, markJobCardsChanged } from './_lib/loadDetailingCard';
 import { prefetchSigning } from './_lib/prefetchSigning';
 import { useAgreementGate } from './_lib/useAgreementGate';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
@@ -505,6 +505,7 @@ export default function DetailingFormPage() {
 
   /** Local mirror of a start — identical for a sent and a queued start. */
   function applyStart(res: { attendedBy: string; detailDate?: string; startTime?: string }) {
+    cacheVisitStart(queryClient, assignmentId, res.attendedBy);
     setAttendedBy(res.attendedBy);
     // Per-visit gate: this visit is now started (no-op for legacy jobs).
     setVisitStarted((prev) => (prev == null ? prev : true));

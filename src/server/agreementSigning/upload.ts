@@ -1,8 +1,9 @@
+import { isPdfFile } from '@/lib/agreementSigning/pdfCandidate';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { sql } from '@/lib/db';
 import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { isSigningEligibleJob, signingLegs } from '@/lib/agreementSigning/eligibility';
+import { canSignAgreement, isSigningEligibleJob, signingLegs } from '@/lib/agreementSigning/eligibility';
 import { inspectPdf } from './scan';
 import { agreementSigningReady } from './schema';
 import { createPlacing, getActiveForJob, getHistoryForJob } from './store';
@@ -38,7 +39,7 @@ function signingFileIndex(raw: FormDataEntryValue, files: readonly File[]): numb
     if (!parsed.success) return invalid();
     const [index] = parsed.data;
     if (index === undefined) return null;
-    return files[index]?.type.toLowerCase() === 'application/pdf' ? index : invalid();
+    return files[index] && isPdfFile(files[index], true) ? index : invalid();
   } catch (error) {
     console.error('[agreement-signing] invalid signFlags', error);
     return invalid();
@@ -53,7 +54,8 @@ async function jobState(pool: Pool, jobId: string) {
   const job = result.recordset[0];
   const pairs = normalizeWorkshopScopes(job?.workshop_scopes);
   const legs = signingLegs(pairs);
-  const eligible = !!job && isSigningEligibleJob({ jobType: job.job_type, jobScope: job.job_scope, timeSlot: job.time_slot }, pairs);
+  const labels = { jobType: job?.job_type, jobScope: job?.job_scope, timeSlot: job?.time_slot, status: job?.status };
+  const eligible = !!job && isSigningEligibleJob(labels, pairs);
   const live = legs.filter(p => !p.unsuccessful);
   const isDelivered = (p: (typeof legs)[number]) => String(p.deliveredAt ?? '').trim() !== '';
   return {
@@ -61,7 +63,7 @@ async function jobState(pool: Pool, jobId: string) {
     // Warn only when every live handover is already delivered; an open undelivered one still waits.
     delivered: live.some(isDelivered) && !live.some(p => !isDelivered(p) && !p.completed),
     // Delivered still allows a late signature until Submit Job closes the visit.
-    noOpenVisit: !legs.some(p => !p.completed && !p.unsuccessful),
+    noOpenVisit: !canSignAgreement(labels, pairs),
     jobFailed: job?.status?.trim().toUpperCase() === 'FAILED',
   };
 }

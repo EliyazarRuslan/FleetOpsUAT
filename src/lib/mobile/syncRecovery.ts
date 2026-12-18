@@ -2,10 +2,18 @@
  * Plain-language recovery for queued (non-photo) work on the Sync screen,
  * in the shared work vocabulary. Photos use `photoRecoveryHint`.
  */
+import { SIGNATURES_MISSING_CODE } from '@/lib/offline/conflict409';
+import type { QueuedItem } from '@/lib/offline/queue';
 import type { WorkState } from './statusLanguage';
 
 /** Kinds whose 403/409 means "not your job / decision pending", never an expired session. */
 const JOB_START_KINDS = new Set(['job-check-in', 'job-start']);
+
+// Job starts can succeed after an office decision, and submits after voucher signing.
+export function isDeadEndConflict(item: QueuedItem): boolean {
+  return Boolean(item.failed && item.conflictOn409 && item.lastStatus === 409
+    && item.kind !== 'job-start' && item.lastCode !== SIGNATURES_MISSING_CODE);
+}
 
 /** One queued write's local state; a live claim means it is being sent right now. */
 export function queuedWorkState(failed: boolean | undefined, liveClaim: boolean): WorkState {

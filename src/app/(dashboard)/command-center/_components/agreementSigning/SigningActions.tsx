@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { STUCK_PENDING_MS } from '@/lib/agreementSigning/stampTiming';
+import { useEffect, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { FOCUS_RING } from '@/components/ui/controlStates';
@@ -22,6 +23,17 @@ export interface SigningActionsProps {
   onRetry: () => void;
 }
 
+/** Remount when the server reports a new update so an old timer cannot offer an early retry. */
+function StampRetry({ signing, busy, onRetry }: Pick<SigningActionsProps, 'signing' | 'busy' | 'onRetry'>) {
+  const due = Date.parse(signing.updatedAt) + STUCK_PENDING_MS;
+  const [ready, setReady] = useState(() => signing.stampStatus === 'failed' || Date.now() >= due);
+  useEffect(() => {
+    if (ready || !Number.isFinite(due)) return;
+    const timer = setTimeout(() => setReady(true), Math.max(0, due - Date.now()));
+    return () => clearTimeout(timer);
+  }, [ready, due]);
+  return ready ? <Button size="sm" variant="warning" onClick={onRetry} disabled={busy}>Retry</Button> : null;
+}
 
 /** The job's rental agreement: its state and what staff may do next. */
 export default function SigningActions({
@@ -30,7 +42,7 @@ export default function SigningActions({
   const [voidOpen, setVoidOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { status } = signing;
-  const stampFailed = status === 'signed' && signing.stampStatus === 'failed';
+  const unfinished = status === 'signed' && (signing.stampStatus === 'failed' || signing.stampStatus === 'pending');
 
   return (
     <section aria-label="Rental agreement signature" className="flex flex-col gap-2 py-2">
@@ -50,7 +62,7 @@ export default function SigningActions({
             <input
               ref={fileRef}
               type="file"
-              accept="application/pdf"
+              accept="application/pdf,.pdf"
               className="sr-only"
               tabIndex={-1}
               aria-hidden
@@ -63,8 +75,8 @@ export default function SigningActions({
             <Button size="sm" variant="command" onClick={() => fileRef.current?.click()} disabled={busy}>Replace PDF</Button>
           </>
         )}
-        {stampFailed && canUpload && (
-          <Button size="sm" variant="warning" onClick={onRetry} disabled={busy}>Retry</Button>
+        {unfinished && canUpload && (
+          <StampRetry key={`${signing.stampStatus}:${signing.updatedAt}`} signing={signing} busy={busy} onRetry={onRetry} />
         )}
         {(status === 'signed' || status === 'unable') && canVoid && (
           <Button size="sm" variant="danger" onClick={() => setVoidOpen(true)} disabled={busy}>Void</Button>

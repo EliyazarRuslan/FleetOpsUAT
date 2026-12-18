@@ -29,9 +29,9 @@ export interface RentalAgreement {
   recheck: () => void;
 }
 
-/** Pure: hold the hand-out only once the server's copy says awaiting (unknown = let the server decide). */
+/** Only hold for an agreement this caller can sign. The server still checks the plate on submit. */
 export function rentalAgreementToSign(view: AgreementSigningView | null | undefined, pending: AgreementPending): boolean {
-  return pending === null && view?.status === 'awaiting';
+  return pending === null && view?.status === 'awaiting' && view.canSign;
 }
 
 export function useRentalAgreement(jobId: string): RentalAgreement {

@@ -78,6 +78,12 @@ describe('JobAttachments add panel', () => {
     expect(screen.getByRole('button', { name: 'Upload 2 files' })).toBeEnabled();
   });
 
+  it('offers signing for a .PDF drop with no MIME type', () => {
+    renderCard();
+    drop([new File(['%PDF-'], 'scan.PDF'), png('wrong.pdf')]);
+    expect(signBoxes()).toHaveLength(1);
+  });
+
   it('offers signing on PDFs only, and one PDF at a time', () => {
     renderCard();
     drop([pdf('a.pdf'), png('b.png'), pdf('c.pdf')]);
@@ -163,7 +169,7 @@ describe('JobAttachments add panel', () => {
     renderCard({ urls: ['/api/uploads/p1', '/api/uploads/p2', '/api/uploads/p3'] });
     await waitFor(() => expect(screen.getByTestId('tile-/api/uploads/p3')).toHaveTextContent('removable'));
     expect(screen.getByTestId('tile-/api/uploads/p1')).toHaveTextContent('locked');
-    expect(screen.getByTestId('tile-/api/uploads/p1')).toHaveTextContent('Awaiting signature');
+    expect(screen.getByTestId('tile-/api/uploads/p1')).toHaveTextContent('Awaiting');
     expect(screen.getByTestId('tile-/api/uploads/p2')).toHaveTextContent('removable');
     expect(screen.getByTestId('tile-/api/uploads/p2')).toHaveTextContent('Voided');
   });

@@ -15,7 +15,8 @@ import {
 } from '@/lib/detailingAttachments';
 import { agreementSigningEnabledInBrowserBundle } from '@/lib/agreementSigning/flag';
 import { uploadJobAttachments } from '../_lib/uploadJobAttachments';
-import PendingUploads, { isPdfFile, type PickedFile } from './PendingUploads';
+import { isPdfFile } from '@/lib/agreementSigning/pdfCandidate';
+import PendingUploads, { type PickedFile } from './PendingUploads';
 import JobSigningSection from './agreementSigning/JobSigningSection';
 import SigningBadge from './agreementSigning/SigningBadge';
 import { ACTIVE_SIGNING_STATUSES, type SigningTile, type PlaceRequest } from './agreementSigning/types';
@@ -233,7 +234,7 @@ export default function JobAttachments({
       {panelOpen && (
         <div id={panelId} className="flex flex-col gap-3">
           <FileDropPanel
-            accept={ATTACHMENT_ACCEPT}
+            accept={`${ATTACHMENT_ACCEPT},.pdf`}
             title="Drag files here"
             hint={`PDF or photos, up to ${MAX_ATTACHMENTS_PER_REQUEST} files, 10 MB each.`}
             disabled={uploading}

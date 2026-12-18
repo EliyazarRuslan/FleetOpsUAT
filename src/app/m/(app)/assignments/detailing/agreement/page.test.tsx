@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -199,7 +200,7 @@ describe('AgreementSignPage', () => {
     m.get.mockRejectedValue(new Error('Network error'));
     m.queued = [{ kind: 'agreement-sign', failed: false, createdAt: 1, url: SIGN_URL }];
     renderPage();
-    expect(await screen.findByText(QUEUED_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText(QUEUED_MESSAGE)).toHaveClass('bg-[var(--status-success-bg)]', 'text-[var(--status-success-fg)]');
     expect(screen.queryByText("You're offline")).not.toBeInTheDocument();
   });
 

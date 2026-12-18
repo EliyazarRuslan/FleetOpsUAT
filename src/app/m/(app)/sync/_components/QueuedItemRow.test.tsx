@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/sync/_components/QueuedItemRow.test.tsx
+import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,8 @@ describe('QueuedItemRow — conflictOn409 dead end', () => {
     render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
 
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Not sent — delete')).toBeInTheDocument();
+    expect(screen.queryByText('Needs retry')).toBeNull();
     expect(screen.getByText('Changed elsewhere — delete this copy.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /discard/i })).toBeInTheDocument();
   });

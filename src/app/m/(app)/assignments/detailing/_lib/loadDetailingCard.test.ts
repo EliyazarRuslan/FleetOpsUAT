@@ -1,11 +1,12 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/assignments/detailing/_lib/loadDetailingCard.test.ts
+import 'fake-indexeddb/auto';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';
 import { createMobileQueryClient } from '@/lib/offline/queryPersistence';
 import type { AssignmentCard } from '@/lib/mobile/types';
-import { ACTIVE_KEY, loadDetailingCard, markJobCardsChanged, recoveryJobQueryKey } from './loadDetailingCard';
+import { cacheVisitStart, ACTIVE_KEY, loadDetailingCard, markJobCardsChanged, recoveryJobQueryKey } from './loadDetailingCard';
 
 const detailing = (id: string) => ({ type: 'DETAILING', id, dispatchId: `d-${id}`, vehicleNumber: 'SKA1' }) as unknown as AssignmentCard;
 
@@ -180,4 +181,17 @@ it('reads through a fresh cache for live agreement updates', async () => {
   );
   const result = await loadDetailingCard(qc, 'j', new AbortController().signal);
   expect(result.card?.agreementNo).toBe('A');
+});
+
+it('preserves a started visit on offline reload and marks cards stale for online refresh', async () => {
+  const qc = new QueryClient();
+  const original = Object.freeze({ ...detailing('j1'), visitStarted: false, attendedBy: null });
+  const other = detailing('j2');
+  qc.setQueryData(ACTIVE_KEY, [original, other]);
+  cacheVisitStart(qc, 'j1', 'Ali');
+  expect(qc.getQueryState(ACTIVE_KEY)?.isInvalidated).toBe(true);
+  expect(qc.getQueryData<AssignmentCard[]>(ACTIVE_KEY)?.[1]).toBe(other);
+  expect(original.visitStarted).toBe(false);
+  setOnline(false);
+  expect((await loadDetailingCard(qc, 'j1')).card).toMatchObject({ visitStarted: true, attendedBy: 'Ali' });
 });

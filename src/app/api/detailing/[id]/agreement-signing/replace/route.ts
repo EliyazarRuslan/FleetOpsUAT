@@ -4,6 +4,7 @@
  * runs before the new file is stored; the old row becomes `replaced` and a new
  * placing row starts, so staff confirm the box again.
  */
+import { isPdfFile } from '@/lib/agreementSigning/pdfCandidate';
 import { NextResponse, type NextRequest } from 'next/server';
 import { logActionAudit } from '@/server/audit';
 import { attachToJob, fileStem, jobPlate, storeJobPdf } from '@/server/agreementSigning/jobFiles';
@@ -19,7 +20,7 @@ async function pdfFrom(request: NextRequest): Promise<File | NextResponse> {
   const form = await request.formData().catch(() => null);
   const file = form?.get('file');
   if (!file || typeof file === 'string') return bad('No file provided');
-  if ((file.type || '').toLowerCase() !== 'application/pdf') return bad('Replace with a PDF.');
+  if (!isPdfFile(file, true)) return bad('Replace with a PDF.');
   if (file.size <= 0) return bad('The file is empty.');
   if (file.size > MAX_SIGNING_BYTES) return bad('PDFs over 9 MB cannot be signed.', 'AGREEMENT_SIGN_TOO_LARGE');
   return file;

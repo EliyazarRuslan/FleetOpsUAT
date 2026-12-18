@@ -8,7 +8,7 @@ import { notFound } from '@/server/agreementSigning/routeKit';
 import { getActiveForJob } from '@/server/agreementSigning/store';
 
 export function GET(request: NextRequest, context: { params: Promise<{ id: string; page: string }> }) {
-  return mobileSigningRoute(request, context, 'page image', async ({ pool, access, params }) => {
+  return mobileSigningRoute(request, context, 'read', 'page image', async ({ pool, access, params }) => {
     const page = /^[1-9][0-9]{0,2}$/.test(params.page) ? Number(params.page) : 0;
     const row = await getActiveForJob(pool, access.jobId);
     if (!phoneSees(row)) return notFound('No agreement to sign');

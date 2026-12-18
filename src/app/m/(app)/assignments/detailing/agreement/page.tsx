@@ -19,7 +19,7 @@ import AgreementPages from './_components/AgreementPages';
 import AgreementSignForm, { type AgreementSignSubmit } from './_components/AgreementSignForm';
 import UnableSheet, { type UnableReason } from './_components/UnableSheet';
 import SendCopySheet from './_components/SendCopySheet';
-import { errorText, placementOf, SignedPanel, UnablePanel, type DrawnSignature } from './_components/AgreementPanels';
+import { errorText, placementOf, SignedBanner, SignedPanel, UnablePanel, type DrawnSignature } from './_components/AgreementPanels';
 
 /** The signature just drawn, as an object URL revoked when replaced or on leaving. */
 function useDrawnSignature() {
@@ -139,7 +139,8 @@ function AgreementSignContent({ assignmentId, from }: { assignmentId: string; fr
     // The queue answers first: a queued write shows even when the agreement itself is not on the phone.
     const signQueued = pending === 'sign' && view?.status !== 'signed';
     const unableQueued = pending === 'unable' && view?.status !== 'unable';
-    if (!view && (signQueued || unableQueued)) return <UnablePanel queued />;
+    if (!view && signQueued) return <SignedBanner queued />;
+    if (!view && unableQueued) return <UnablePanel queued />;
     if (!view) {
       if (error) {
         return (

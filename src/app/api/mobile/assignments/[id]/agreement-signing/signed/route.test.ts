@@ -36,6 +36,8 @@ describe('GET mobile signed copy', () => {
     m.uploadBytes.mockResolvedValue(pdf);
     const res = await GET(getReq('/signed'), ctx());
     expect(res.status).toBe(200);
+    expect(m.getReadPool).toHaveBeenCalledOnce();
+    expect(m.getPool).not.toHaveBeenCalled();
     expect(res.headers.get('Content-Type')).toBe('application/pdf');
     expect(Buffer.from(await res.arrayBuffer())).toEqual(pdf);
   });

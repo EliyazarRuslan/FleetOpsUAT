@@ -13,7 +13,7 @@ import { getById, recordUnable } from '@/server/agreementSigning/store';
 import type { SigningRow } from '@/server/agreementSigning/types';
 
 export function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  return mobileSigningRoute(request, context, 'unable', async ({ mobileUser, pool, access }) => {
+  return mobileSigningRoute(request, context, 'write', 'unable', async ({ mobileUser, pool, access }) => {
     const body = unableBodySchema.parse(await readJson(request));
     const row = await getById(pool, body.signingId);
     if (!row || row.jobId !== access.jobId) return mobileFail('Agreement not found', 404);

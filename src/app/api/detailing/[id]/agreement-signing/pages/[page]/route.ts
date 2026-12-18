@@ -8,6 +8,8 @@ export function GET(request: NextRequest, context: { params: Promise<{ id: strin
     const page = /^[1-9][0-9]{0,2}$/.test(ctx.params.page) ? Number(ctx.params.page) : 0;
     const active = await activeOr404(ctx);
     if (active instanceof NextResponse) return active;
+    const v = request.nextUrl.searchParams.get('v');
+    if (v !== null && v !== active.id) return notFound('Agreement version changed');
     if (page < 1 || page > active.pageCount) return notFound('No such page');
     const image = await getPageImage(active.id, page);
     return new NextResponse(new Uint8Array(image), {
@@ -15,7 +17,7 @@ export function GET(request: NextRequest, context: { params: Promise<{ id: strin
         'Content-Type': 'image/jpeg',
         'X-Content-Type-Options': 'nosniff',
         // Only a URL versioned with this signing may be cached; anything else could outlive a replace.
-        'Cache-Control': request.nextUrl.searchParams.get('v') === active.id ? 'private, max-age=300' : 'private, no-store',
+        'Cache-Control': v === active.id ? 'private, max-age=300' : 'private, no-store',
       },
     });
   });

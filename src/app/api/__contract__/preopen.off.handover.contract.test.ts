@@ -23,7 +23,7 @@ const m = vi.hoisted(() => {
   };
   const respond = (q: string, write: boolean): unknown[] => {
     if (q.includes("OBJECT_ID('fc_preopen_check_counters')")) return [{ ready: state.preopenReady }];
-    if (q.includes('SELECT workshop_scopes, vehicle_number FROM fc_detailing_jobs')) return state.job ? [state.job] : [];
+    if (q.includes('SELECT workshop_scopes, vehicle_number') && q.includes('FROM fc_detailing_jobs WHERE id = @id')) return state.job ? [state.job] : [];
     return write ? (state.writeQueue.shift() ?? []) : [];
   };
   const makePool = (write: boolean) => ({

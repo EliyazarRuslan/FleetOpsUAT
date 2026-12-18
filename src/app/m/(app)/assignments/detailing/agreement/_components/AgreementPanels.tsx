@@ -33,6 +33,14 @@ async function loadSignedPdf(url: string): Promise<Blob> {
 /** The signature just drawn, for the agreement it was drawn on. */
 export interface DrawnSignature { signingId: string; url: string }
 
+export function SignedBanner({ queued, signerName }: { queued: boolean; signerName?: string | null }) {
+  return (
+    <p role="status" className="rounded-md bg-[var(--status-success-bg)] px-3 py-2 text-mobile-support font-semibold text-[var(--status-success-fg)]">
+      {queued ? QUEUED_MESSAGE : `Signed${signerName ? ` by ${signerName}` : ''}`}
+    </p>
+  );
+}
+
 /**
  * After a sign: the status line; while the stamped PDF is not back yet, the
  * signed page with the signature just drawn laid in its box; then the PDF and
@@ -59,9 +67,7 @@ export function SignedPanel({ view, drawn, queued, online, onSend, onUnable }: {
   };
   return (
     <section className="flex flex-col gap-4">
-      <p role="status" className="rounded-md bg-[var(--status-success-bg)] px-3 py-2 text-mobile-support font-semibold text-[var(--status-success-fg)]">
-        {queued ? QUEUED_MESSAGE : `Signed${view.signerName ? ` by ${view.signerName}` : ''}`}
-      </p>
+      <SignedBanner queued={queued} signerName={view.signerName} />
       {!ready && overlay && placement && (
         <AgreementPages urls={view.pageImageUrls} signPage={view.signPage} placement={placement} only={[page]} signatureUrl={overlay} />
       )}

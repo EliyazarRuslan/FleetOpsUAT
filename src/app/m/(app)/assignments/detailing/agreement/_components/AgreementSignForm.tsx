@@ -136,6 +136,7 @@ export default function AgreementSignForm({
   prefillName, witnessName, busy = false, error, onSign, onUnable, now = () => new Date(),
 }: AgreementSignFormProps) {
   const base = useId();
+  const [witnessAt] = useState(() => witnessTime(now()));
   const [name, setName] = useState(prefillName ?? '');
   const [designation, setDesignation] = useState('');
   const [nric, setNric] = useState('');
@@ -175,7 +176,7 @@ export default function AgreementSignForm({
         <p className="text-mobile-label font-semibold text-neutral-600">Customer&apos;s signature</p>
         <SignaturePad onChange={setPng} disabled={busy} />
       </div>
-      <p className="text-mobile-support text-neutral-600">Witness: {witnessName} (you) · {witnessTime(now())}</p>
+      <p className="text-mobile-support text-neutral-600">Witness: {witnessName} (you) · {witnessAt}</p>
       <label className="interactive flex min-h-12 items-start gap-3 text-mobile-body text-charcoal">
         <input
           type="checkbox" checked={agreed} disabled={busy}

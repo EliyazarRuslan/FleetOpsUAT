@@ -11,7 +11,7 @@ const row = (o: Partial<SigningSummary> = {}): SigningSummary => ({
   id: 's1', status: 'signed', stampStatus: 'done', originalUrl: '/api/uploads/p1', originalFilename: 'Agreement.pdf',
   pageCount: 2, signPage: 2, box: null, signerName: 'Tan Ah Kow', signerDesignation: 'Director', signerId: 'XXXXX123A',
   witnessName: 'CCR One', signedAt: '2026-12-17T01:00:00Z', signedUrl: '/api/uploads/p2', unableReason: null,
-  unableNote: null, voidReason: null, voidedAt: null, replacedById: null, createdAt: '2026-12-17T00:00:00Z', ...o,
+  unableNote: null, voidReason: null, voidedAt: null, replacedById: null, updatedAt: '2026-12-17T00:00:00Z', createdAt: '2026-12-17T00:00:00Z', ...o,
 });
 
 function setup(signing: SigningSummary, perms = { canUpload: true, canVoid: true }) {
@@ -89,4 +89,18 @@ describe('SigningActions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Void' }));
     expect(screen.getByText(/The unsigned record stays in the audit trail/)).toBeInTheDocument();
   });
+});
+
+it('shows preparing PDF and offers Retry only once pending is stale', () => {
+  vi.useFakeTimers();
+  try {
+    setup(row({ stampStatus: 'pending', signedUrl: null, updatedAt: new Date().toISOString() }));
+    expect(screen.getByText(/Signed by Tan Ah Kow — preparing PDF/)).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(59_999));
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

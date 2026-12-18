@@ -117,10 +117,13 @@ describe('GET mobile agreement-signing — stamp retry', () => {
     m.getActiveForJob.mockResolvedValue(signed({ stampStatus: 'failed', updatedAt: new Date() }));
     await GET(getReq(), ctx());
     await flushAfter();
+    expect(m.getReadPool).toHaveBeenCalledOnce();
+    expect(m.getPool).not.toHaveBeenCalled();
     expect(m.finishStamp).not.toHaveBeenCalled();
     m.getActiveForJob.mockResolvedValue(signed({ stampStatus: 'failed', updatedAt: new Date(Date.now() - 5 * 60_000) }));
     expect((await GET(getReq(), ctx())).status).toBe(200);
     await flushAfter();
+    expect(m.getPool).toHaveBeenCalledOnce();
     expect(m.finishStamp).toHaveBeenCalledWith(expect.anything(), 'sig1');
   });
 

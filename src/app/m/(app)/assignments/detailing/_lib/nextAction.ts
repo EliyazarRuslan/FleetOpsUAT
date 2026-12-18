@@ -102,6 +102,8 @@ export interface NextActionPlan {
   notice: string | null;
   /** Sign gates on: a soft line when signatures could not be checked (never blocks); absent with gates off. */
   signNotice?: string | null;
+  /** A late agreement or queued signature can still be opened after delivery. */
+  showDeliveredAgreement?: boolean;
 }
 
 export const SUBMIT_LOCKED_REASON =
@@ -338,6 +340,9 @@ function agreementBlocks(i: NextActionInput): boolean {
 
 /** D5/D13: Delivered (Open Rental and Open-Close legs) is locked until the agreement is signed. Wins over voucher gates. */
 function withAgreementGate(plan: NextActionPlan, i: NextActionInput): NextActionPlan {
+  if (i.delivered && !i.isCompleted && !i.scopeCompleted && !i.scopeLocked && (i.agreementToSign || i.agreementPending)) {
+    return { ...plan, showDeliveredAgreement: true };
+  }
   if (!agreementBlocks(i)) return plan;
   const p = plan.primary;
   const primary = p && p.kind === 'delivered' && !p.done && !p.disabledReason

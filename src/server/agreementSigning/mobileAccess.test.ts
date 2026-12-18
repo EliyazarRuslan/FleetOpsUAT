@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signingRow } from './testing/routeHarness';
 
-const m = vi.hoisted(() => ({ access: vi.fn(), scopes: null as string | null }));
+const m = vi.hoisted(() => ({ access: vi.fn(), job: {} as object, scopes: null as string | null }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: (...a: unknown[]) => m.access(...a) }));
 vi.mock('@/lib/db', () => ({ getPool: vi.fn(), sql: { NVarChar: () => 'NVarChar' } }));
 
@@ -9,7 +9,7 @@ import { mobileSigningAccess, mobileStateError } from './mobileAccess';
 
 const pool = {
   request: () => {
-    const r = { input: () => r, query: async () => ({ recordset: [{ workshop_scopes: m.scopes }] }) };
+    const r = { input: () => r, query: async () => ({ recordset: [{ ...m.job, workshop_scopes: m.scopes }] }) };
     return r;
   },
 } as never;
@@ -20,6 +20,7 @@ const scopes = (...pairs: object[]) => { m.scopes = JSON.stringify(pairs); };
 beforeEach(() => {
   vi.clearAllMocks();
   m.access.mockResolvedValue('OK');
+  m.job = {};
 });
 
 describe('mobileSigningAccess', () => {
@@ -28,6 +29,14 @@ describe('mobileSigningAccess', () => {
     expect(await mobileSigningAccess(pool, 'J1', me)).toBeNull();
     m.access.mockResolvedValue('NOT_FOUND');
     expect(await mobileSigningAccess(pool, 'J1', me)).toBeNull();
+  });
+
+  it('allows an assigned caller on a live rental without signing legs', async () => {
+    scopes();
+    m.job = { jobType: 'Open Rental', status: 'IN_PROGRESS' };
+    expect((await mobileSigningAccess(pool, 'J1', me))?.canSign).toBe(true);
+    m.job = { jobType: 'Open Rental', status: 'FAILED' };
+    expect((await mobileSigningAccess(pool, 'J1', me))?.canSign).toBe(false);
   });
 
   it.each([

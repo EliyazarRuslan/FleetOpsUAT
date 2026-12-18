@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/sync/page.test.tsx
+import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -336,4 +337,21 @@ it('shows a count-only recovery notice for older captures without claiming they 
   expect(screen.getByText('No queued work for your account')).toBeInTheDocument();
   expect(screen.queryByText('Your work is synced')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry all' })).not.toBeInTheDocument();
+});
+
+describe('discard-only agreement conflicts', () => {
+  const dead = makeItem({ kind: 'agreement-sign', failed: true, conflictOn409: true, lastStatus: 409 });
+  it('hides Retry all and the retry subtitle when nothing can be retried', () => {
+    mockUseOfflineQueue.mockReturnValue(makeQueueState({ pending: 1, failed: 1, items: [dead] }));
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Retry all' })).toBeNull();
+    expect(screen.queryByText(/needs retry/i)).toBeNull();
+  });
+
+  it('counts only retryable items in a mixed queue', () => {
+    mockUseOfflineQueue.mockReturnValue(makeQueueState({ pending: 2, failed: 1, items: [dead, makeItem({ id: 'q2' })] }));
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Retry all' })).toBeEnabled();
+    expect(screen.getByText('1 waiting to send')).toBeInTheDocument();
+  });
 });

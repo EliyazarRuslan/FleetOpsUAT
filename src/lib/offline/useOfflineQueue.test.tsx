@@ -244,3 +244,19 @@ describe('useOfflineQueue — flush coordination', () => {
 
 // Unit fixtures run as one authenticated owner; real session isolation is covered by the audit regressions.
 vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner', ownerFromToken: () => 'test-owner' }));
+
+it('retryAll skips replaced signatures but still retries recoverable conflicts', async () => {
+  const conflict = { failed: true, conflictOn409: true, lastStatus: 409 };
+  await enqueue({ ...item('old'), ...conflict, kind: 'agreement-sign', lastCode: 'AGREEMENT_SIGN_REPLACED' });
+  await enqueue({ ...item('start'), ...conflict, kind: 'job-start' });
+  await enqueue({ ...item('submit'), ...conflict, kind: 'detailing-report', lastCode: 'SIGNATURES_MISSING' });
+  const send = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 200 }));
+  const { result, unmount } = renderHook(() => useOfflineQueue());
+  try {
+    await act(async () => { await result.current.retryAll(); });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await listQueued()).toMatchObject([{ id: 'old', failed: true, lastStatus: 409 }]);
+  } finally {
+    unmount();
+  }
+});

@@ -186,7 +186,7 @@ export function queuedSigningItems(items: readonly QueuedItem[], assignmentId: s
   const base = `${agreementBase(assignmentId)}/`;
   return items
     .filter((i) => AGREEMENT_KINDS.has(i.kind) && !i.failed && i.url.startsWith(base))
-    .toSorted((a, b) => a.createdAt - b.createdAt);
+    .sort((a, b) => a.createdAt - b.createdAt);
 }
 
 /** What this job has queued — the newest write wins — so the screen hides the other option. */
@@ -198,7 +198,8 @@ export async function pendingSigningFor(assignmentId: string): Promise<'sign' | 
     console.error('[agreement-signing] could not read the queue', err);
     return null;
   }
-  const newest = queuedSigningItems(items, assignmentId).at(-1);
+  const queued = queuedSigningItems(items, assignmentId);
+  const newest = queued[queued.length - 1];
   if (!newest) return null;
   return newest.kind === AGREEMENT_SIGN_KIND ? 'sign' : 'unable';
 }

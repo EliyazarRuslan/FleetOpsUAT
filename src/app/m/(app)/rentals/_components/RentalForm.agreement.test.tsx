@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Rentals lane hand-out waits for the rental agreement (D5/D13).
+import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -67,6 +68,17 @@ describe('RentalForm hand-out — rental agreement', () => {
     expect(links).toHaveLength(2);
     await act(async () => { fireEvent.click(links[links.length - 1]); });
     expect(nav.push).toHaveBeenCalledWith('/m/assignments/detailing/agreement?id=job-1&from=rentals');
+  });
+
+  it('pins the hand-out bar after the form and preserves form submission', async () => {
+    post().mockResolvedValueOnce({ eventId: 'e1' });
+    renderForm();
+    const form = document.querySelector('form')!;
+    expect(form.nextElementSibling).toBe(handOut().closest('.sticky'));
+    expect(form).toHaveClass('flex-1');
+    expect(form).not.toHaveClass('overflow-y-auto');
+    await act(async () => { fireEvent.submit(form); });
+    expect(post()).toHaveBeenCalledOnce();
   });
 
   it('Enter in a field cannot post a held hand-out', async () => {

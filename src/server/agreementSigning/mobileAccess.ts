@@ -6,14 +6,14 @@
  * May sign = the caller holds an Open Rental or Open-Close pair on the job that
  * is still open (not completed, not unsuccessful). A delivered pair stays open:
  * after a void or a late upload the CCR can still collect the signature while
- * the visit is open (spec "After handover").
+ * the visit is open. Without explicit handover legs, job access and status govern.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import type { MobileUser } from '@/lib/mobile/types';
-import { getPool, sql } from '@/lib/db';
+import { getPool, getReadPool, sql } from '@/lib/db';
 import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
-import { signingLegs } from '@/lib/agreementSigning/eligibility';
+import { canSignAgreement, type SigningJob } from '@/lib/agreementSigning/eligibility';
 import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { pairIsMine } from '@/server/recoveries/recoveryStartGate';
@@ -33,12 +33,16 @@ export async function mobileSigningAccess(
 ): Promise<MobileSigningAccess | null> {
   if ((await callerJobAccess(pool, jobId, mobileUser)) !== 'OK') return null;
   const res = await pool.request().input('id', sql.NVarChar(100), jobId)
-    .query<{ workshop_scopes: string | null }>('SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id');
-  const pairs = normalizeWorkshopScopes(res.recordset[0]?.workshop_scopes ?? null);
+    .query<SigningJob & { workshop_scopes: string | null }>(
+      `SELECT workshop_scopes, job_type AS jobType, job_scope AS jobScope, time_slot AS timeSlot, status
+       FROM fc_detailing_jobs WHERE id = @id`,
+    );
+  const job = res.recordset[0];
+  if (!job) return null;
+  const pairs = normalizeWorkshopScopes(job.workshop_scopes);
   const name = (mobileUser.fullName ?? '').trim().toLowerCase();
   const email = (mobileUser.email ?? '').trim().toLowerCase();
-  const canSign = signingLegs(pairs).some(p =>
-    pairIsMine(p, name, email) && p.completed !== true && p.unsuccessful !== true);
+  const canSign = canSignAgreement(job, pairs, p => pairIsMine(p, name, email));
   return { jobId, canSign };
 }
 
@@ -62,7 +66,7 @@ export const mobileFail = (error: string, status: number, code?: string) =>
 
 /** Runs `handler` for a signed-in caller on their own job, with the feature on and installed. */
 export async function mobileSigningRoute<P extends { id: string }>(
-  request: NextRequest, { params }: { params: Promise<P> }, tag: string,
+  request: NextRequest, { params }: { params: Promise<P> }, mode: 'read' | 'write', tag: string,
   handler: (ctx: MobileSigningContext & { params: P }) => Promise<NextResponse>,
 ): Promise<NextResponse> {
   try {
@@ -71,7 +75,7 @@ export async function mobileSigningRoute<P extends { id: string }>(
     if (!agreementSigningEnabled()) return notFound();
     const resolved = await params;
     if (!validJobId(resolved.id)) return notFound('Job not found');
-    const pool = await getPool();
+    const pool = mode === 'read' ? await getReadPool() : await getPool();
     if (!(await agreementSigningReady(pool))) return notFound();
     const access = await mobileSigningAccess(pool, resolved.id, mobileUser);
     if (!access) return notFound('Job not found');

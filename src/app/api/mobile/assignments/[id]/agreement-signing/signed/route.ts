@@ -6,7 +6,7 @@ import { notFound } from '@/server/agreementSigning/routeKit';
 import { getActiveForJob } from '@/server/agreementSigning/store';
 
 export function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  return mobileSigningRoute(request, context, 'signed copy', async ({ pool, access }) => {
+  return mobileSigningRoute(request, context, 'read', 'signed copy', async ({ pool, access }) => {
     const row = await getActiveForJob(pool, access.jobId);
     const v = request.nextUrl.searchParams.get('v');
     if (row && v !== null && v !== row.id) return notFound('Agreement version changed');

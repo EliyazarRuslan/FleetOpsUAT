@@ -101,3 +101,9 @@ describe('signingTilesForJob', () => {
     expect(await signingTilesForJob(pool, input.jobId)).toMatchObject([{ noOpenVisit, jobFailed: false }]);
   });
 });
+
+it('counts a live rental lane without pairs as an open visit', async () => {
+  store.getActiveForJob.mockResolvedValue({ id: 'sig', status: 'awaiting', originalPhotoId: 'photo' });
+  const pool = poolFor({ time_slot: 'OPEN_RENTAL', job_scope: 'Rental', status: 'IN_PROGRESS' });
+  expect(await signingTilesForJob(pool, input.jobId)).toMatchObject([{ noOpenVisit: false }]);
+});

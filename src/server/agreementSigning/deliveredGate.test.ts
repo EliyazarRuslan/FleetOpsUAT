@@ -18,31 +18,32 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('signingBlocksDelivery', () => {
+  const blocks = (target: { scope: string }) => signingBlocksDelivery(pool, 'J1', target, {}, [target]);
   it('blocks an Open Rental or Open-Close leg while the agreement awaits a signature', async () => {
-    expect(await signingBlocksDelivery(pool, 'J1', openRental)).toBe(true);
-    expect(await signingBlocksDelivery(pool, 'J1', { scope: 'Open-Close Rental' })).toBe(true);
+    expect(await blocks(openRental)).toBe(true);
+    expect(await blocks({ scope: 'Open-Close Rental' })).toBe(true);
     expect(m.active).toHaveBeenCalledWith(pool, 'J1');
   });
 
   it.each(['placing', 'signed', 'unable'] as const)('lets %s through', async status => {
     m.active.mockResolvedValue(signingRow({ status }));
-    expect(await signingBlocksDelivery(pool, 'J1', openRental)).toBe(false);
+    expect(await blocks(openRental)).toBe(false);
   });
 
   it('lets a job without a signing through', async () => {
     m.active.mockResolvedValue(null);
-    expect(await signingBlocksDelivery(pool, 'J1', openRental)).toBe(false);
+    expect(await blocks(openRental)).toBe(false);
   });
 
   it('never looks on other legs', async () => {
-    expect(await signingBlocksDelivery(pool, 'J1', { scope: 'Close Rental' })).toBe(false);
-    expect(await signingBlocksDelivery(pool, 'J1', { scope: 'Detailing' })).toBe(false);
+    expect(await blocks({ scope: 'Close Rental' })).toBe(false);
+    expect(await blocks({ scope: 'Detailing' })).toBe(false);
     expect(m.ready).not.toHaveBeenCalled();
   });
 
   it('is off when the flag or schema is off', async () => {
     m.ready.mockResolvedValue(false);
-    expect(await signingBlocksDelivery(pool, 'J1', openRental)).toBe(false);
+    expect(await blocks(openRental)).toBe(false);
     expect(m.active).not.toHaveBeenCalled();
   });
 
@@ -107,4 +108,17 @@ describe('signingBlocksHandOut (rentals lane hand-out)', () => {
     expect(await signingBlocksHandOut(pool, '  ')).toBe(false);
     expect(m.ready).toHaveBeenCalledTimes(1);
   });
+});
+
+it('releases a hand-out when all signing legs are closed', async () => {
+  const workshop_scopes = JSON.stringify([{ ...openRental, completed: true }]);
+  expect(await signingBlocksHandOut(readPool([job({ workshop_scopes })]).pool, 'SBA1234A')).toBe(false);
+});
+
+it('holds delivery on a fallback rental only while signable and without explicit signing legs', async () => {
+  const target = { scope: 'Delivery' };
+  const rental = { jobType: 'Open Rental', status: 'IN_PROGRESS' };
+  expect(await signingBlocksDelivery(pool, 'J1', target, rental, [target])).toBe(true);
+  expect(await signingBlocksDelivery(pool, 'J1', target, { ...rental, status: 'FAILED' }, [target])).toBe(false);
+  expect(await signingBlocksDelivery(pool, 'J1', target, rental, [target, openRental])).toBe(false);
 });

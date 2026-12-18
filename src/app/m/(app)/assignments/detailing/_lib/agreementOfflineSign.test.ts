@@ -235,3 +235,22 @@ describe('markUnableOffline — more branches', () => {
       .rejects.toThrow('This agreement changed in the office — reload it.');
   });
 });
+
+it('reads the newest queued write without toSorted or at on older iOS', async () => {
+  const items = [item(AGREEMENT_SIGN_KIND, `${BASE}/sign`, 2), item(AGREEMENT_UNABLE_KIND, `${BASE}/unable`, 1)];
+  m.listQueued.mockResolvedValue(items);
+  const keys = ['toSorted', 'at'] as const;
+  const descriptors = keys.map(key => Object.getOwnPropertyDescriptor(Array.prototype, key));
+  let pending;
+  try {
+    for (const key of keys) Reflect.deleteProperty(Array.prototype, key);
+    pending = await pendingSigningFor('JOB 1');
+  } finally {
+    keys.forEach((key, i) => {
+      const descriptor = descriptors[i];
+      if (descriptor) Object.defineProperty(Array.prototype, key, descriptor);
+    });
+  }
+  expect(pending).toBe('sign');
+  expect(items[0].createdAt).toBe(2);
+});

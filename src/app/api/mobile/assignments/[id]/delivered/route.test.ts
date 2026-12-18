@@ -316,7 +316,7 @@ describe('POST delivered — rental agreement gate', () => {
     expect(m.mergePhotos).not.toHaveBeenCalled();
     expect(m.consumePreOpen).not.toHaveBeenCalled();
     expect(guardMobilePreOpen).not.toHaveBeenCalled();
-    expect(m.blocks).toHaveBeenCalledWith(writePool, JOB, expect.objectContaining({ scope: 'Open Rental' }));
+    expect(m.blocks).toHaveBeenCalledWith(writePool, JOB, expect.objectContaining({ scope: 'Open Rental' }), expect.any(Object), expect.any(Array));
   });
 
   it('Open-Close with an agreement awaiting: 409', async () => {
@@ -325,7 +325,7 @@ describe('POST delivered — rental agreement gate', () => {
     const res = await post();
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual(REQUIRED);
-    expect(m.blocks).toHaveBeenCalledWith(writePool, JOB, expect.objectContaining({ scope: 'Open-Close Rental' }));
+    expect(m.blocks).toHaveBeenCalledWith(writePool, JOB, expect.objectContaining({ scope: 'Open-Close Rental' }), expect.any(Object), expect.any(Array));
     expect(jobUpdates()).toHaveLength(0);
   });
 

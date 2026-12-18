@@ -226,6 +226,12 @@ describe('agreementToSign (rental agreement badge)', () => {
     expect(card(1, [mine({ scope: 'Close Rental' })]).agreementToSign).toBe(false);
   });
 
+  it('shows an awaiting rental without signing legs until the job closes', () => {
+    const row = { ...baseRow, agreement_to_sign: 1, workshop_scopes: null, job_type: 'Open Rental', status: 'IN_PROGRESS' };
+    expect(mapDetailingRow(row, 'Ali', 'ccr@x').agreementToSign).toBe(true);
+    expect(mapDetailingRow({ ...row, status: 'CANCELLED' }, 'Ali', 'ccr@x').agreementToSign).toBe(false);
+  });
+
   it('never shows on history cards or a completed job', () => {
     const pairs = JSON.stringify([mine()]);
     const row = { ...baseRow, agreement_to_sign: 1, workshop_scopes: pairs };

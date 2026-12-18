@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSigningEligibleJob, signingLegs } from './eligibility';
+import { canSignAgreement, isSigningEligibleJob, signingLegs } from './eligibility';
 
 const job = (o: { jobType?: string; jobScope?: string; timeSlot?: string } = {}) => o;
 
@@ -31,5 +31,27 @@ describe('signingLegs', () => {
   it('keeps only handover legs', () => {
     expect(signingLegs([{ scope: 'Open Rental' }, { scope: 'Polish' }, { scope: 'Open/Close job' }]))
       .toEqual([{ scope: 'Open Rental' }, { scope: 'Open/Close job' }]);
+  });
+});
+
+describe('canSignAgreement', () => {
+  const rental = { jobType: 'Open Rental', status: 'IN_PROGRESS' };
+  const leg = { scope: 'Open Rental' };
+  it('keeps open signing legs scoped to the caller', () => {
+    expect(canSignAgreement({}, [leg])).toBe(true);
+    expect(canSignAgreement(rental, [leg], () => false)).toBe(false);
+  });
+  it('never falls back when all signing legs are completed or unsuccessful', () => {
+    expect(canSignAgreement(rental, [{ ...leg, completed: true }, { ...leg, unsuccessful: true }])).toBe(false);
+  });
+  it('allows an open eligible job without signing legs', () => {
+    expect(canSignAgreement(rental, [], () => false)).toBe(true);
+    expect(canSignAgreement({ jobScope: 'Rental', timeSlot: 'RETURNS' }, [{ scope: 'Polish' }])).toBe(true);
+  });
+  it.each(['COMPLETED', 'READY_RETURN', ' cancelled ', 'FAILED'])('excludes %s without signing legs', status => {
+    expect(canSignAgreement({ ...rental, status }, [])).toBe(false);
+  });
+  it('refuses ordinary detailing without signing legs', () => {
+    expect(canSignAgreement({ jobType: 'Detailing' }, [])).toBe(false);
   });
 });

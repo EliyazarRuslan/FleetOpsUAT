@@ -55,6 +55,8 @@ describe('GET agreement-signing', () => {
   it('returns the placing signing with previews and the default Hirer box on the last page', async () => {
     const { data } = await (await GET(getRequest(), params())).json();
     expect(data.active).toMatchObject({ id: 'sig1', status: 'placing', box: null });
+    expect(h.getReadPool).toHaveBeenCalledOnce();
+    expect(h.getPool).not.toHaveBeenCalled();
     expect(data.active).not.toHaveProperty('originalSha256');
     expect(data.placement).toEqual({
       pages: [a4, a4],
@@ -80,7 +82,7 @@ describe('GET agreement-signing', () => {
   });
 
   it('retries a failed stamp after responding', async () => {
-    h.getActiveForJob.mockResolvedValue(signingRow({ status: 'signed', stampStatus: 'failed' }));
+    h.getActiveForJob.mockResolvedValue(signingRow({ status: 'signed', stampStatus: 'failed', updatedAt: new Date(0) }));
     expect((await GET(getRequest(), params())).status).toBe(200);
     expect(h.finishStamp).toHaveBeenCalledWith(h.pool, 'sig1');
   });
@@ -100,4 +102,19 @@ describe('GET agreement-signing', () => {
     const { data } = await (await GET(getRequest(), params())).json();
     expect(data).toEqual({ active: null, history: [], placement: null });
   });
+});
+
+it.each(['failed', 'pending'] as const)('leaves fresh %s stamps alone', async stampStatus => {
+  h.getActiveForJob.mockResolvedValue(signingRow({ status: 'signed', stampStatus, updatedAt: new Date() }));
+  await GET(getRequest(), params());
+  expect(h.finishStamp).not.toHaveBeenCalled();
+  expect(h.getPool).not.toHaveBeenCalled();
+});
+
+it('retries stale pending stamps and exposes the last update for the office', async () => {
+  h.getActiveForJob.mockResolvedValue(signingRow({ status: 'signed', stampStatus: 'pending', updatedAt: new Date(0) }));
+  const { data } = await (await GET(getRequest(), params())).json();
+  expect(h.finishStamp).toHaveBeenCalledWith(h.pool, 'sig1');
+  expect(h.getPool).toHaveBeenCalledOnce();
+  expect(data.active.updatedAt).toBe(new Date(0).toISOString());
 });

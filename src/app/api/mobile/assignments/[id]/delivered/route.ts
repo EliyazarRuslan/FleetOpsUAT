@@ -9,6 +9,7 @@ import {
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { settlePreOpenHandover } from '@/server/preopen/settle';
+import type { SigningJob } from '@/lib/agreementSigning/eligibility';
 import { signingBlocksDelivery, signRequiredResponse } from '@/server/agreementSigning/deliveredGate';
 import type { HandoverAssignee } from '@/server/preopen/handoverJob';
 import {
@@ -89,8 +90,9 @@ export async function POST(
     const jobResult = await pool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .query<{ workshop_scopes: string | null; vehicle_number: string | null }>(
-        `SELECT workshop_scopes, vehicle_number FROM fc_detailing_jobs WHERE id = @id`,
+      .query<SigningJob & { workshop_scopes: string | null; vehicle_number: string | null }>(
+        `SELECT workshop_scopes, vehicle_number, job_type AS jobType, job_scope AS jobScope, time_slot AS timeSlot, status
+         FROM fc_detailing_jobs WHERE id = @id`,
       );
 
     const job = jobResult.recordset[0];
@@ -132,7 +134,7 @@ export async function POST(
 
     // The customer signs the rental agreement before the car is handed over.
     // After both early returns (a re-tap stays idempotent), before the pre-open guard.
-    if (await signingBlocksDelivery(pool, id, target)) return signRequiredResponse();
+    if (await signingBlocksDelivery(pool, id, target, job, pairs)) return signRequiredResponse();
 
     // Pre-open guard (flag-gated) after both early returns, before any write.
     // No override on the phone: a block says "ask the office".

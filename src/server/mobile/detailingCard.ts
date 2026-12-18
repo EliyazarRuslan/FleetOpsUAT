@@ -1,6 +1,6 @@
 import { agreementColumnsReady } from '@/server/detailing/agreementColumns';
 import { getReadPool } from '@/lib/db';
-import { signingLegs } from '@/lib/agreementSigning/eligibility';
+import { canSignAgreement } from '@/lib/agreementSigning/eligibility';
 import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
 import { hasAgreementSigningSchema } from '@/server/agreementSigning/schema';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
@@ -179,9 +179,8 @@ export interface DetailingCard {
   /** Whether the caller's CURRENT visit has had Delivered pressed (vehicle
    *  handed to the customer). Null when the caller has no outstanding pair. */
   visitDelivered: boolean | null;
-  /** The job's rental agreement awaits the customer's signature and the caller holds an
-   *  open Open Rental / Open-Close visit (badge "1 document to sign"). False when the
-   *  feature is off. */
+  /** The caller can collect an awaiting signature on their open handover leg,
+   *  or on an eligible live job with no explicit handover legs. */
   agreementToSign: boolean;
   /** Completed tab only: this CCR's effective filed report for the card's
    *  visit (null on the active feed and when nothing matches). */
@@ -475,7 +474,10 @@ export function mapDetailingRow(
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].deliveredAt) : null,
     // Never on history: a completed visit or job has nothing left to sign.
     agreementToSign: view !== 'completed' && j.status !== 'COMPLETED'
-      && Number(j.agreement_to_sign) === 1 && signingLegs(mineOutstanding).length > 0,
+      && Number(j.agreement_to_sign) === 1 && canSignAgreement({
+        jobType: j.job_type as string | null, jobScope: j.job_scope as string | null,
+        timeSlot: j.time_slot as string | null, status: j.status as string | null,
+      }, pairs, pairIsMine),
     effectiveReport: null, // filled by attachEffectiveReports on the completed tab
   };
 }

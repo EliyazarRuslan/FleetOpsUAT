@@ -2,8 +2,7 @@
 
 import { FOCUS_RING } from '@/components/ui/controlStates';
 import Button from '@/components/ui/Button';
-
-export const isPdfFile = (file: File) => (file.type || '').toLowerCase() === 'application/pdf';
+import { isPdfFile } from '@/lib/agreementSigning/pdfCandidate';
 
 const SIGN_LABEL = 'Customer signs this on the CCR phone';
 

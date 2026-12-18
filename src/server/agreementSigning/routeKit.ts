@@ -7,7 +7,7 @@ import { after, NextResponse, type NextRequest } from 'next/server';
 import { ZodError } from 'zod';
 import { AuthError } from '@/lib/auth';
 import type { AuthUser } from '@/types/auth';
-import { getPool, sql } from '@/lib/db';
+import { getPool, getReadPool, sql } from '@/lib/db';
 import { requireModuleAction, requireModuleView } from '@/server/accessControl';
 import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
 import { agreementSigningReady } from './schema';
@@ -57,7 +57,7 @@ export async function signingRoute<P extends JobParams>(
   try {
     const user = await authorize(request, access);
     if (!agreementSigningEnabled()) return notFound();
-    const pool = await getPool();
+    const pool = access === 'view' ? await getReadPool() : await getPool();
     if (!(await agreementSigningReady(pool))) return notFound();
     const resolved = await params;
     return await handler({ user, jobId: resolved.id, pool, params: resolved });

@@ -11,7 +11,7 @@ import Button from '@/components/ui/Button';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
-import { syncSubtitle } from '@/lib/mobile/syncRecovery';
+import { isDeadEndConflict, syncSubtitle } from '@/lib/mobile/syncRecovery';
 import QueuedItemRow from './_components/QueuedItemRow';
 import { QueueRecoveryNotice, SyncedEmptyState } from './_components/QueueRecoveryNotice';
 
@@ -62,7 +62,9 @@ export default function SyncPage() {
     }
   };
 
-  const subtitle = syncSubtitle({ online, pending, failed });
+  const discardOnly = items.filter(isDeadEndConflict).length;
+  const retryable = pending - discardOnly;
+  const subtitle = syncSubtitle({ online, pending: retryable, failed: failed - discardOnly });
 
   return (
     <div className="flex flex-1 flex-col">
@@ -71,7 +73,7 @@ export default function SyncPage() {
         subtitle={subtitle}
         leading={<MobileBackButton onClick={() => router.back()} label="Go back" />}
         actions={
-          pending > 0 ? (
+          retryable > 0 ? (
             <Button
               size="sm"
               variant="primary"

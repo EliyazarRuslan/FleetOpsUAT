@@ -145,3 +145,13 @@ describe('AgreementSignForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('This agreement was replaced — reload it.');
   });
 });
+
+it('keeps witness time stable while editing and signs at the actual press time', () => {
+  const later = new Date('2026-12-18T02:35:00Z');
+  const now = vi.fn(NOW).mockReturnValueOnce(NOW()).mockReturnValue(later);
+  const { onSign } = setup({ now });
+  fillValid();
+  expect(screen.getByText(/Witness: Tan CCR .*10:30/)).toBeInTheDocument();
+  fireEvent.click(signBtn());
+  expect(onSign.mock.calls[0][0].fields.signedAt).toBe(later.toISOString());
+});

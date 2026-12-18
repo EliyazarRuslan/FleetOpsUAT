@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -109,4 +110,16 @@ describe('VisitActionArea — agreement hold, said once', () => {
     expect(screen.getByRole('button', { name: "Can't get signature" })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled();
   });
+});
+
+it.each([null, 'sign', 'unable'] as const)('keeps a single signing link after delivery with pending %s', async pending => {
+  const { onBeforeLeave } = renderBar({ delivered: true, agreementToSign: !pending, agreementPending: pending });
+  fireEvent.click(screen.getByRole('button', { name: 'Get agreement signed' }));
+  await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/m/assignments/detailing/agreement?id=7'));
+  expect(onBeforeLeave).toHaveBeenCalledOnce();
+});
+
+it('does not offer signing after the visit closes', () => {
+  renderBar({ delivered: true, scopeCompleted: true, agreementToSign: true });
+  expect(screen.queryByRole('button', { name: 'Get agreement signed' })).toBeNull();
 });

@@ -25,7 +25,7 @@ const signing = {
   id: 's1', status: 'placing', stampStatus: null, originalUrl: '/api/uploads/p1', originalFilename: 'Agreement.pdf',
   pageCount: 2, signPage: null, box: null, signerName: null, signerDesignation: null, signerId: null, witnessName: null,
   signedAt: null, signedUrl: null, unableReason: null, unableNote: null, voidReason: null, voidedAt: null,
-  replacedById: null, createdAt: '2026-12-17T00:00:00Z',
+  replacedById: null, updatedAt: '2026-12-17T00:00:00Z', createdAt: '2026-12-17T00:00:00Z',
 } satisfies SigningSummary;
 
 function setup(overrides: Partial<Parameters<typeof PlacementDialog>[0]> = {}) {

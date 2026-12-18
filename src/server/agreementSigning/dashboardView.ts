@@ -37,6 +37,7 @@ export function signingView(row: SigningRow) {
     voidedAt: row.voidedAt,
     replacedById: row.replacedById,
     createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   };
 }
 

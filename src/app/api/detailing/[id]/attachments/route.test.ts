@@ -340,6 +340,23 @@ describe('agreement signing on job attachments', () => {
     expect(m.createPlacing).not.toHaveBeenCalled();
   });
 
+  it('accepts an untyped scanned .PDF for signing through multipart', async () => {
+    const fd = new FormData();
+    fd.append('files', new File([new Uint8Array(await makeScanPdf({}))], 'scan.PDF'));
+    fd.append('signFlags', '[0]');
+    const res = await POST(postReq(fd), { params });
+    expect((await res.json()).signing).toEqual({ id: 'sig1', status: 'placing' });
+    expect(m.putStorageFile).toHaveBeenCalledWith(expect.objectContaining({ mimeType: 'application/pdf' }));
+  });
+
+  it('refuses a fake untyped .pdf before storage', async () => {
+    const fd = new FormData();
+    fd.append('files', new File(['%PDF-bogus'], 'fake.pdf'));
+    fd.append('signFlags', '[0]');
+    expect((await POST(postReq(fd), { params })).status).toBe(400);
+    expect(m.putStorageFile).not.toHaveBeenCalled();
+  });
+
   it('omits the delivered warning when the signing did not start', async () => {
     delivered();
     const vector = await (await upload('[0]', true)).json();

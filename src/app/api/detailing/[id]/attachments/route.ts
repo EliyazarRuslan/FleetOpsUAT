@@ -14,6 +14,7 @@
  * mints every URL it stores.
  */
 
+import { isPdfFile } from '@/lib/agreementSigning/pdfCandidate';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ import { requireModuleAction, requireModuleView } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
+import { inspectPdf } from '@/server/agreementSigning/scan';
 import { agreementSigningReady } from '@/server/agreementSigning/schema';
 import {
   isSigningLinked, prepareSigning, signingFailure, signingTilesForJob, startSigningForUpload,
@@ -173,7 +175,7 @@ export async function POST(
     for (const file of files) {
       const parsed = attachmentSchema.safeParse({
         name: file.name,
-        type: (file.type || '').toLowerCase(),
+        type: isPdfFile(file, true) ? 'application/pdf' : file.type.toLowerCase(),
         size: file.size,
       });
       if (!parsed.success) {
@@ -181,6 +183,11 @@ export async function POST(
           { success: false, error: parsed.error.issues[0].message },
           { status: 400 },
         );
+      }
+      // A filename alone must never promote an unknown file to a stored PDF.
+      if (parsed.data.type === 'application/pdf' && file.type.toLowerCase() !== parsed.data.type) {
+        const pdf = await inspectPdf(new Uint8Array(await file.arrayBuffer()));
+        if (!pdf.ok) return NextResponse.json({ success: false, error: pdf.message }, { status: 400 });
       }
     }
 
@@ -204,7 +211,7 @@ export async function POST(
     }
 
     for (const [index, file] of files.entries()) {
-      const mimeType = (file.type || '').toLowerCase();
+      const mimeType = isPdfFile(file, true) ? 'application/pdf' : file.type.toLowerCase();
       const ext = ATTACHMENT_EXT_BY_MIME[mimeType];
       const buffer = Buffer.from(await file.arrayBuffer());
       // No untrusted segment in the path: the filename is minted here and the

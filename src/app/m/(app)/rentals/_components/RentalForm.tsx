@@ -261,7 +261,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
         leading={<MobileBackButton onClick={() => router.back()} label="Go back" />}
       />
 
-      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
+      <form onSubmit={handleSubmit} className="flex-1" noValidate>
         <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-3 px-4 py-4">
           <ModeBanner title={copy.banner} tone={mode === 'check-out' ? 'info' : 'success'}>
             {copy.bannerDetail}
@@ -317,15 +317,16 @@ export default function RentalForm({ mode }: RentalFormProps) {
             />
           </FormSection>
         </div>
-
-        <StickyActionBar
-          status={handOut.uploading
-            ? <AgreementHoldNotice hold="uploading" target={handOut.target} busy={submitting} onRetry={() => void submitHandOut()} />
-            : barStatus}
-          primary={primary}
-          noteAction={handOut.noteAction}
-        />
+        <button type="submit" hidden disabled={submitting || !!preOpenWarned || !!handOut.heldFor} />
       </form>
+
+      <StickyActionBar
+        status={handOut.uploading
+          ? <AgreementHoldNotice hold="uploading" target={handOut.target} busy={submitting} onRetry={() => void submitHandOut()} />
+          : barStatus}
+        primary={primary}
+        noteAction={handOut.noteAction}
+      />
     </div>
   );
 }

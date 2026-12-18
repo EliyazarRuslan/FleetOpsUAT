@@ -102,6 +102,15 @@ export function markJobCardsChanged(qc: QueryClient, assignmentId: string): void
   }
 }
 
+// A full reload skips unmount cleanup. Keep the offline snapshot usable and
+// invalidate after the patch so an online reopen still fetches the latest visit.
+export function cacheVisitStart(qc: QueryClient, assignmentId: string, attendedBy: string): void {
+  qc.setQueryData<AssignmentCard[]>(ACTIVE_KEY, cards => cards?.map(card =>
+    card.type === 'DETAILING' && card.id === assignmentId ? { ...card, visitStarted: true, attendedBy } : card,
+  ));
+  markJobCardsChanged(qc, assignmentId);
+}
+
 /**
  * Resolve the DetailingCard behind the form THROUGH the React Query cache, so
  * the persisted cache serves it offline. Order: active list → completed list →

@@ -131,3 +131,8 @@ describe('POST agreement-signing/replace', () => {
     expect(r.logActionAudit).not.toHaveBeenCalled();
   });
 });
+
+it('validates a replacement .PDF with missing MIME type', async () => {
+  expect((await POST(upload(new File(['%PDF-'], 'scan.PDF')), params())).status).toBe(200);
+  expect(r.validateSigningPdf).toHaveBeenCalledOnce();
+});

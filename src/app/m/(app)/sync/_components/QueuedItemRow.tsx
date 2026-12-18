@@ -11,7 +11,7 @@ import { SIGNATURES_MISSING_CODE } from '@/lib/offline/conflict409';
 import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import StatusWordBadge from '@/components/mobile/kit/StatusWordBadge';
 import { EVIDENCE_STATUS, WORK_STATUS, photoRecoveryHint, type EvidenceState } from '@/lib/mobile/statusLanguage';
-import { queuedWorkState, workRecoveryHint } from '@/lib/mobile/syncRecovery';
+import { isDeadEndConflict, queuedWorkState, workRecoveryHint } from '@/lib/mobile/syncRecovery';
 
 interface Props {
   item: QueuedItem;
@@ -100,27 +100,6 @@ function confirmMessage(kind: string, label: string, target: string): string {
     return `Delete this photo${target ? ` (${target})` : ''}?\n\nIt is only stored on this phone. Discarding deletes it permanently — it cannot be recovered or re-sent.`;
   }
   return `Discard this ${label.toLowerCase()}${target ? ` (${target})` : ''}?\n\nIt will never be sent and the captured data is lost.`;
-}
-
-/**
- * True for an item `flushQueue`/the worker set aside because of a
- * `conflictOn409` conflict (see `queue.ts`'s `QueuedItem.conflictOn409`
- * doc) — someone else changed the record first. Retrying resends the exact
- * same body, which will hit the exact same 409 every time: a dead end, not
- * a transient failure. The only useful action is discarding this copy.
- *
- * `job-start` is exempt: its 409 means REPLACEMENT_DECISION_PENDING (see
- * `jobStart.ts`'s module doc), a refusal that becomes retryable again once
- * the CCE sets the replacement Yes/No — not a dead end.
- */
-function isDeadEndConflict(item: QueuedItem): boolean {
-  return (
-    Boolean(item.failed) &&
-    item.lastStatus === 409 &&
-    Boolean(item.conflictOn409) &&
-    item.kind !== START_KIND &&
-    !signaturesMissing(item)
-  );
 }
 
 /**
@@ -228,6 +207,9 @@ function photoEvidenceState(item: QueuedItem, liveClaim: boolean): EvidenceState
 
 /** Photos show their evidence state; every other write shows its work state — same words as the rest of the app. */
 function RowStateBadge({ item, liveClaim }: { item: QueuedItem; liveClaim: boolean }) {
+  if (isDeadEndConflict(item)) {
+    return <StatusWordBadge word={{ label: 'Not sent — delete', tone: 'danger', detail: 'This copy cannot be resent.' }} className="shrink-0" />;
+  }
   if (item.kind === 'mobile-photo') return <EvidenceWord word={EVIDENCE_STATUS[photoEvidenceState(item, liveClaim)]} />;
   return <StatusWordBadge word={WORK_STATUS[queuedWorkState(item.failed, liveClaim)]} className="shrink-0" />;
 }

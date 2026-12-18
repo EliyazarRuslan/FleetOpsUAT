@@ -3,7 +3,7 @@
  * the phone. Extracted once per document and kept in a small in-memory LRU.
  */
 import { createHash } from 'node:crypto';
-import { getPool } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { extractPageImages, inspectPdf, type PdfInspection } from './scan';
 import { getById } from './store';
@@ -36,7 +36,7 @@ export function resetPageImageCache(): void {
 
 /** The stored original, refused if it no longer matches the hash taken at upload. */
 export async function loadSigningOriginal(signingId: string): Promise<Uint8Array> {
-  const row = await getById(await getPool(), signingId);
+  const row = await getById(await getReadPool(), signingId);
   if (!row) throw new Error(`Signing ${signingId} not found`);
   return readVerifiedOriginal(row);
 }

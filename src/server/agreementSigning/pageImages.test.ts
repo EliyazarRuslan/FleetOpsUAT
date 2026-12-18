@@ -5,7 +5,7 @@ import { makeScanPdf } from '../../../tests/fixtures/agreementSigning/makeScanPd
 import { signingRow } from './testing/routeHarness';
 
 const m = vi.hoisted(() => ({ getById: vi.fn(), loadUploadBytes: vi.fn() }));
-vi.mock('@/lib/db', () => ({ getPool: async () => ({}) }));
+vi.mock('@/lib/db', () => ({ getReadPool: async () => ({}) }));
 vi.mock('./store', () => ({ getById: m.getById }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.loadUploadBytes }));
 

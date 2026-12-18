@@ -12,6 +12,8 @@ export const SHA = 'a'.repeat(64);
 export const PNG = Buffer.from('png-bytes');
 
 export const m = {
+  getPool: vi.fn(async () => pool),
+  getReadPool: vi.fn(async () => pool),
   user: vi.fn(),
   ready: vi.fn(),
   access: vi.fn(),
@@ -47,7 +49,7 @@ const pool = {
 
 const modules = {
   auth: { getMobileUserFromRequest: (...a: unknown[]) => m.user(...a) },
-  db: { getPool: async () => pool, getReadPool: async () => pool, sql: { NVarChar: () => 'NVarChar' } },
+  db: { getPool: m.getPool, getReadPool: m.getReadPool, sql: { NVarChar: () => 'NVarChar' } },
   schema: { agreementSigningReady: (...a: unknown[]) => m.ready(...a) },
   jobAssignment: { callerJobAccess: (...a: unknown[]) => m.access(...a) },
   store: {

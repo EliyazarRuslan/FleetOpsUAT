@@ -30,6 +30,7 @@
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { isDeadEndConflict } from '@/lib/mobile/syncRecovery';
 import { currentOwnerId } from '@/lib/mobile/sessionOwner';
 import { getMobileToken } from '@/lib/mobile/client';
 import {
@@ -246,7 +247,8 @@ async function discardItemShared(id: string): Promise<void> {
  * there is no concurrent-write hazard to avoid, but one item's IndexedDB
  * failure must not throw out of this function and skip the trailing
  * `resetBackoff`/`refreshShared`/`flushShared` for every other item — a
- * failed reset is logged and the rest proceed regardless. Also resets every
+ * failed reset is logged and the rest proceed regardless. Discard-only
+ * conflicts stay set aside. Also resets every
  * id's in-memory transient-failure backoff before flushing — "retry
  * everything" must mean everything, including an item that isn't `failed`
  * but is merely sitting inside a transient backoff window; without this a
@@ -255,7 +257,7 @@ async function discardItemShared(id: string): Promise<void> {
  */
 async function retryAllShared(): Promise<{ sent: number; failed: number }> {
   await refreshShared();
-  const stale = snapshot.filter((i) => i.failed);
+  const stale = snapshot.filter((i) => i.failed && !isDeadEndConflict(i));
   const results = await Promise.allSettled(stale.map((i) => retryQueued(i.id)));
   for (let i = 0; i < results.length; i++) {
     const outcome = results[i];

@@ -25,3 +25,20 @@ describe('SigningBadge', () => {
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 });
+
+it.each<[Partial<BadgeState>, string, string]>([
+  [{ status: 'placing' }, 'Place box', 'Place signature box'],
+  [{}, 'Awaiting', 'Awaiting signature'],
+  [{ noOpenVisit: true }, 'No open visit', 'Awaiting signature — no open visit'],
+  [{ jobFailed: true }, 'Job failed', 'Job failed — not signed'],
+  [{ status: 'signed', stampStatus: 'done' }, 'Signed', 'Signed by customer'],
+  [{ status: 'signed', stampStatus: 'failed' }, 'Stamp failed', 'Signed — stamping failed (Retry)'],
+  [{ status: 'unable', unableReason: 'customer_refused' }, 'Unsigned', 'Agreement unsigned — Customer refused'],
+  [{ status: 'voided' }, 'Voided', 'Voided'],
+  [{ status: 'replaced' }, 'Replaced', 'Replaced'],
+])('fits %o on tiles with full accessible text', (state, short, full) => {
+  render(<SigningBadge fit state={{ ...base, ...state }} />);
+  const tile = screen.getByTitle(full);
+  expect(tile).toHaveAttribute('aria-label', full);
+  expect(tile.textContent).toBe(short);
+});

@@ -19,6 +19,8 @@ export const USER = { userId: 7, email: 'cce@example.com', role: 'cce', roles: [
 export const JOB_ID = 'JOB-1';
 
 export const h = {
+  getPool: vi.fn(async () => h.pool),
+  getReadPool: vi.fn(async () => h.pool),
   requireModuleAction: vi.fn(),
   requireModuleView: vi.fn(),
   ready: vi.fn(),
@@ -40,7 +42,7 @@ const modules = {
     requireModuleAction: (...a: unknown[]) => h.requireModuleAction(...a),
     requireModuleView: (...a: unknown[]) => h.requireModuleView(...a),
   },
-  db: { getPool: async () => h.pool, getReadPool: async () => h.pool, sql: { NVarChar: () => 'NVarChar' } },
+  db: { getPool: h.getPool, getReadPool: h.getReadPool, sql: { NVarChar: () => 'NVarChar' } },
   schema: { agreementSigningReady: (...a: unknown[]) => h.ready(...a) },
   store: {
     getActiveForJob: (...a: unknown[]) => h.getActiveForJob(...a),

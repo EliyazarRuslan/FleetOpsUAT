@@ -2,6 +2,7 @@
  * Which jobs may ask the customer to sign the rental agreement. Shared by the
  * upload route (authoritative) and the dashboard (to offer the tickbox).
  */
+import { CLOSED_JOB_STATUSES } from '@/lib/closedJobStatuses';
 import {
   isCloseRentalScopePair, isOpenCloseRentalScopePair, isOpenRentalDetailingJob, isOpenRentalScopePair,
 } from '@/lib/openRental';
@@ -21,4 +22,18 @@ export function isSigningEligibleJob(job: JobLabel, pairs: readonly ScopeLabel[]
   const collectionOnly = job.timeSlot?.trim().toUpperCase() === 'CLOSE_RENTAL'
     || isCloseRentalScopePair(label) || pairs.some(isCloseRentalScopePair);
   return !collectionOnly && isOpenRentalDetailingJob(job);
+}
+
+export type SigningJob = JobLabel & { status?: string | null };
+type Visit = ScopeLabel & { completed?: boolean; unsuccessful?: boolean };
+
+/** Explicit handover legs always govern. Otherwise an eligible job stays open
+ * until closure, for anyone already authorised to access the job. */
+export function canSignAgreement<P extends Visit>(
+  job: SigningJob, pairs: readonly P[], accepts: (pair: P) => boolean = () => true,
+): boolean {
+  const legs = signingLegs(pairs);
+  if (legs.length) return legs.some(p => !p.completed && !p.unsuccessful && accepts(p));
+  const status = job.status?.trim().toUpperCase();
+  return !CLOSED_JOB_STATUSES.some(s => s === status) && isSigningEligibleJob(job, pairs);
 }

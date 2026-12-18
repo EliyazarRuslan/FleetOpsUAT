@@ -128,7 +128,7 @@ describe('VAPT CSP regressions', () => {
   it('denies framing on public, rejected and redirected requests', async () => {
     for (const path of ['/login', '/api/not-authenticated', '/settings']) {
       const res = await proxy(get(path));
-      expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(res.headers.get('content-security-policy')?.match(/frame-ancestors [^;]+/g)).toEqual(["frame-ancestors 'none'"]);
     }
   });
 

@@ -35,6 +35,8 @@ describe('GET mobile page image', () => {
   it('serves the page, cached only for the versioned URL', async () => {
     const res = await GET(req('2', '?v=sig1'), pageCtx('2'));
     expect(res.status).toBe(200);
+    expect(m.getReadPool).toHaveBeenCalledOnce();
+    expect(m.getPool).not.toHaveBeenCalled();
     expect(res.headers.get('Content-Type')).toBe('image/jpeg');
     expect(res.headers.get('Cache-Control')).toBe('private, max-age=86400');
     expect(m.getPageImage).toHaveBeenCalledWith('sig1', 2);
