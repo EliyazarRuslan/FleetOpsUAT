@@ -166,6 +166,11 @@ describe('inspectPdf', () => {
 describe('PDF decoding limits', () => {
   const limit = 4 * 1024 * 1024;
 
+  async function checkNotScanned(bytes: Uint8Array) {
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned: false });
+    await expect(extractPageImages(bytes)).rejects.toThrow('Only scanned PDFs');
+  }
+
   async function checkUnreadable(bytes: Uint8Array) {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await inspectPdf(bytes)).toMatchObject({ ok: false, code: 'UNREADABLE' });
@@ -179,14 +184,14 @@ describe('PDF decoding limits', () => {
     doc.getPage(0).node.set(PDFName.Contents, doc.context.register(stream));
     const bytes = await doc.save();
     expect(bytes.byteLength).toBeLessThan(20_000);
-    await checkUnreadable(bytes);
+    await checkNotScanned(bytes);
   });
 
   it('counts every appearance of the same content reference', async () => {
     const doc = await PDFDocument.load(await rawScan());
     const ref = doc.context.register(doc.context.flateStream(Buffer.alloc(1024, 32)));
     doc.getPage(0).node.set(PDFName.Contents, doc.context.obj(Array(5000).fill(ref)));
-    await checkUnreadable(await doc.save());
+    await checkNotScanned(await doc.save());
   });
 
   it.each([0, 1])('counts compressed and unfiltered bytes together at 4 MiB + %i', async (extra) => {
@@ -197,15 +202,15 @@ describe('PDF decoding limits', () => {
     const second = ctx.stream(Buffer.alloc(limit - draw.length + extra, 32));
     doc.getPage(0).node.set(PDFName.Contents, ctx.obj([ctx.register(first), ctx.register(second)]));
     const bytes = await doc.save();
-    if (extra) await checkUnreadable(bytes);
+    if (extra) await checkNotScanned(bytes);
     else expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned: true });
   });
 
-  it('rejects other content filters even if pdf-lib can read them', async () => {
+  it('treats other content filters as not scanned even if pdf-lib can read them', async () => {
     const doc = await PDFDocument.load(await rawScan());
     const stream = doc.context.stream('712051>', { Filter: 'ASCIIHexDecode' });
     doc.getPage(0).node.set(PDFName.Contents, doc.context.register(stream));
-    await checkUnreadable(await doc.save());
+    await checkNotScanned(await doc.save());
   });
 
   it('refuses the same mismatched JPEG dimensions on inspection and extraction', async () => {

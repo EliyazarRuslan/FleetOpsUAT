@@ -138,7 +138,10 @@ function singleDraw(page: PDFPage) {
   const stack: { matrix: TransformationMatrix; renderMode: number }[] = [];
   let draw: { key: PDFName; matrix: TransformationMatrix } | undefined;
   let operands: string[] = [];
-  for (const token of contentTokens(contentText(page))) {
+  let text: string;
+  // Over-budget or unsupported content is not scanner output: leave it as a plain attachment.
+  try { text = contentText(page); } catch { return; }
+  for (const token of contentTokens(text)) {
     if (token === 'q') stack.push({ matrix, renderMode });
     else if (token === 'Q') {
       const saved = stack.pop();
