@@ -11,11 +11,10 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { flushSigningFor, pendingSigningFor } from './agreementOfflineSign';
+import { flushSigningFor } from './agreementOfflineSign';
+import { agreementPendingKey, useAgreementPending } from './useAgreementPending';
 import { agreementQueryKey, fetchSigning } from './prefetchSigning';
 import type { AgreementSigningView } from './agreementTypes';
-
-export const agreementPendingKey = (assignmentId: string) => ['agreement-signing-pending', assignmentId] as const;
 
 /** The card's flag, corrected by the phone's own copy of the agreement. Pure. */
 export function agreementStillToSign(cardFlag: boolean, view: AgreementSigningView | null | undefined): boolean {
@@ -37,13 +36,7 @@ export function useAgreementGate(assignmentId: string, cardFlag: boolean): Agree
     queryFn: ({ signal }) => fetchSigning(assignmentId, signal),
     enabled: cardFlag && assignmentId !== '',
   });
-  const pending = useQuery<'sign' | 'unable' | null>({
-    queryKey: agreementPendingKey(assignmentId),
-    queryFn: () => pendingSigningFor(assignmentId),
-    enabled: assignmentId !== '',
-    networkMode: 'always',
-  });
-  const pendingNow = pending.data ?? null;
+  const pendingNow = useAgreementPending(assignmentId).pending;
 
   const beforeDelivered = useCallback(async (): Promise<'clear' | 'pending'> => {
     if (!pendingNow) return 'clear';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Spinner from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { loadPageImage } from '../../_lib/prefetchSigning';
@@ -26,15 +26,17 @@ interface AgreementPagesProps {
 /** The box (and signature) over its page, placed with CSS variables (strict CSP: no style attributes). */
 function SignatureBox({ placement, signatureUrl }: { placement: BoxPlacement; signatureUrl?: string | null }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
+  const { box: { x, y, w, h }, pageWidth, pageHeight } = placement;
+  // Before paint, so the box never flashes at the corner.
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = boxPercent(placement.box, placement.pageWidth, placement.pageHeight);
+    const r = boxPercent({ x, y, w, h }, pageWidth, pageHeight);
     el.style.setProperty('--sig-left', r.left);
     el.style.setProperty('--sig-top', r.top);
     el.style.setProperty('--sig-width', r.width);
     el.style.setProperty('--sig-height', r.height);
-  }, [placement]);
+  }, [x, y, w, h, pageWidth, pageHeight]);
   return (
     <div
       ref={ref}
@@ -45,7 +47,7 @@ function SignatureBox({ placement, signatureUrl }: { placement: BoxPlacement; si
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- local blob of the signature just drawn */}
-      {signatureUrl && <img src={signatureUrl} alt="Customer's signature" className="size-full object-contain" />}
+      {signatureUrl && <img src={signatureUrl} alt="Customer's signature" className="size-full object-contain mix-blend-multiply" />}
     </div>
   );
 }

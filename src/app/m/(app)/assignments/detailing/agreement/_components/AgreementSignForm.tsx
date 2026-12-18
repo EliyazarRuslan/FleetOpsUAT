@@ -6,7 +6,7 @@ import MobileButton from '@/components/mobile/kit/MobileButton';
 import { cn } from '@/lib/utils';
 import type { AgreementSignerFields } from '../../_lib/agreementOfflineSign';
 import {
-  designationError, ID_NOTE_MAX, idNoteError, NAME_MAX, nameError, nricError,
+  designationError, ID_NOTE_MAX, idNoteError, LATIN1_MESSAGE, NAME_MAX, nameError, nricError,
 } from '../../_lib/agreementTypes';
 
 export interface AgreementSignSubmit {
@@ -32,8 +32,13 @@ const INPUT = 'h-12 w-full min-w-0 rounded-md border bg-white px-3 text-mobile-b
 
 function witnessTime(d: Date): string {
   return d.toLocaleString('en-SG', {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore',
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Singapore',
   });
+}
+
+/** Not blank, yet failing: a character the PDF cannot print or too long. */
+function invalidNow(raw: string): boolean {
+  return raw.trim() !== '' && (nameError(raw) === LATIN1_MESSAGE || raw.trim().length > NAME_MAX);
 }
 
 function FieldError({ id, text }: { id: string; text: string }) {
@@ -49,16 +54,21 @@ function SignerFields(props: {
   idNote: string; setIdNote: (v: string) => void;
 }) {
   const { base, busy, show, touch } = props;
-  const nameErr = show('name') ? nameError(props.name) : '';
-  const desErr = show('designation') ? designationError(props.designation) : '';
-  const nricErr = show('nric') ? (props.noNric ? idNoteError(props.idNote) : nricError(props.nric)) : '';
+  // A value that can never pass (a script the PDF cannot print, a full-length bad NRIC) shows at once —
+  // a prefilled name is never blurred, and tapping a disabled button blurs nothing.
+  const nameErr = show('name') || invalidNow(props.name) ? nameError(props.name) : '';
+  const desErr = show('designation') || invalidNow(props.designation) ? designationError(props.designation) : '';
+  const nricErr = props.noNric
+    ? (show('nric') ? idNoteError(props.idNote) : '')
+    : (show('nric') || props.nric.trim().length >= 4 ? nricError(props.nric) : '');
+  const described = (id: string, err: string) => (err ? id : undefined);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <label htmlFor={`${base}-name`} className="text-mobile-label font-semibold text-neutral-600">Name</label>
         <input
           id={`${base}-name`} value={props.name} maxLength={NAME_MAX} disabled={busy} autoComplete="off"
-          aria-invalid={nameErr ? true : undefined} aria-describedby={`${base}-name-hint ${base}-name-err`}
+          aria-invalid={nameErr ? true : undefined} aria-describedby={[`${base}-name-hint`, described(`${base}-name-err`, nameErr)].filter(Boolean).join(' ')}
           onChange={(e) => props.setName(e.target.value)} onBlur={() => touch('name')}
           className={cn(INPUT, nameErr ? 'border-[var(--color-danger)]' : 'border-[var(--color-warm-border)]')}
         />
@@ -71,7 +81,7 @@ function SignerFields(props: {
         </label>
         <input
           id={`${base}-designation`} value={props.designation} maxLength={NAME_MAX} disabled={busy} autoComplete="off"
-          aria-invalid={desErr ? true : undefined}
+          aria-invalid={desErr ? true : undefined} aria-describedby={described(`${base}-designation-err`, desErr)}
           onChange={(e) => props.setDesignation(e.target.value)} onBlur={() => touch('designation')}
           className={cn(INPUT, desErr ? 'border-[var(--color-danger)]' : 'border-[var(--color-warm-border)]')}
         />
@@ -83,7 +93,7 @@ function SignerFields(props: {
             <label htmlFor={`${base}-idnote`} className="text-mobile-label font-semibold text-neutral-600">Passport no. or note</label>
             <input
               id={`${base}-idnote`} value={props.idNote} maxLength={ID_NOTE_MAX} disabled={busy} autoComplete="off"
-              aria-invalid={nricErr ? true : undefined}
+              aria-invalid={nricErr ? true : undefined} aria-describedby={described(`${base}-nric-err`, nricErr)}
               onChange={(e) => props.setIdNote(e.target.value)} onBlur={() => touch('nric')}
               className={cn(INPUT, nricErr ? 'border-[var(--color-danger)]' : 'border-[var(--color-warm-border)]')}
             />
@@ -96,7 +106,7 @@ function SignerFields(props: {
               <input
                 id={`${base}-nric`} value={props.nric} maxLength={4} disabled={busy} autoComplete="off"
                 autoCapitalize="characters" spellCheck={false} placeholder="123A"
-                aria-invalid={nricErr ? true : undefined}
+                aria-invalid={nricErr ? true : undefined} aria-describedby={described(`${base}-nric-err`, nricErr)}
                 onChange={(e) => props.setNric(e.target.value.toUpperCase())} onBlur={() => touch('nric')}
                 className={cn(INPUT, 'w-28 font-mono tracking-widest', nricErr ? 'border-[var(--color-danger)]' : 'border-[var(--color-warm-border)]')}
               />

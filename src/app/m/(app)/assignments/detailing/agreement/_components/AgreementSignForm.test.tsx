@@ -77,6 +77,23 @@ describe('AgreementSignForm', () => {
     expect(signBtn()).toBeDisabled();
   });
 
+  it('a prefilled name the PDF cannot print says why at once (it is never blurred)', () => {
+    setup({ prefillName: 'O’Brien' });
+    expect(screen.getByText(LATIN1_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-describedby', expect.stringContaining('-name-err'));
+  });
+
+  it('a full-length bad NRIC says why without waiting for blur', () => {
+    setup();
+    fireEvent.change(screen.getByLabelText('NRIC / FIN (last 4)'), { target: { value: '1234' } });
+    expect(screen.getByText('Use 3 digits and the letter, e.g. 123A.')).toBeInTheDocument();
+  });
+
+  it('shows the witness time on a 24-hour clock from 00, never 24', () => {
+    render(<AgreementSignForm prefillName="Lim" witnessName="Tan" onSign={vi.fn()} now={() => new Date('2026-12-17T16:05:00Z')} />);
+    expect(screen.getByText(/Witness: Tan \(you\) · 18 Dec(,)? 00:05/)).toBeInTheDocument();
+  });
+
   it('No NRIC/FIN swaps the NRIC check for the passport note', () => {
     setup();
     fillValid();

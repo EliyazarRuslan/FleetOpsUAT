@@ -41,5 +41,7 @@ describe('UnableSheet', () => {
     rerender(<UnableSheet open busy onCancel={onCancel} onConfirm={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Other' })).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

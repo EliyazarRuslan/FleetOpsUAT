@@ -2,107 +2,76 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileEmptyState from '@/components/mobile/kit/MobileEmptyState';
 import MobileButton from '@/components/mobile/kit/MobileButton';
 import Spinner from '@/components/ui/spinner';
-import { getMobileToken, mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOnline } from '@/lib/mobile/useOnline';
 import { detailingFormRoute } from '@/lib/mobile/routes';
-import { openPdfFrom } from '@/app/m/(app)/voucher-forms/_components/openPdf';
 import { agreementBase, markUnableOffline, signAgreementOffline } from '../_lib/agreementOfflineSign';
+import { markJobCardsChanged } from '../_lib/loadDetailingCard';
 import { useAgreementSigning } from '../_lib/useAgreementSigning';
-import { QUEUED_MESSAGE, type AgreementSigningView } from '../_lib/agreementTypes';
 import AgreementPages from './_components/AgreementPages';
 import AgreementSignForm, { type AgreementSignSubmit } from './_components/AgreementSignForm';
 import UnableSheet, { type UnableReason } from './_components/UnableSheet';
 import SendCopySheet from './_components/SendCopySheet';
+import { errorText, placementOf, SignedPanel, UnablePanel, type DrawnSignature } from './_components/AgreementPanels';
 
-const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
-
-function placementOf(view: AgreementSigningView) {
-  return view.box && view.pageWidth && view.pageHeight
-    ? { box: view.box, pageWidth: view.pageWidth, pageHeight: view.pageHeight }
-    : null;
-}
-
-async function loadSignedPdf(url: string): Promise<Blob> {
-  const token = getMobileToken();
-  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : undefined, cache: 'no-store' });
-  if (!res.ok) throw new MobileApiError('Could not open the signed agreement.', res.status);
-  return res.blob();
-}
-
-/** After a sign: the signed page with the signature in its box, then the PDF and Send copy once stamped. */
-function SignedPanel({ view, signatureUrl, queued, online, onSend }: {
-  view: AgreementSigningView; signatureUrl: string | null; queued: boolean; online: boolean; onSend: () => void;
-}) {
-  const [openError, setOpenError] = useState<string | null>(null);
-  const ready = !queued && view.stampStatus === 'done' && Boolean(view.signedUrl);
-  const page = view.signPage ?? view.pageCount;
-  const open = () => {
-    setOpenError(null);
-    if (view.signedUrl) {
-      openPdfFrom(() => loadSignedPdf(view.signedUrl as string)).catch((err: unknown) => {
-        console.error('[agreement-signing] could not open the signed copy', err);
-        setOpenError(errorText(err, 'Could not open the signed agreement.'));
-      });
-    }
+/** The signature just drawn, as an object URL revoked when replaced or on leaving. */
+function useDrawnSignature() {
+  const [drawn, setDrawn] = useState<DrawnSignature | null>(null);
+  const minted = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (minted.current) URL.revokeObjectURL(minted.current);
+  }, []);
+  const keep = (signingId: string, png: Blob) => {
+    if (typeof URL.createObjectURL !== 'function') return;
+    if (minted.current) URL.revokeObjectURL(minted.current);
+    minted.current = URL.createObjectURL(png);
+    setDrawn({ signingId, url: minted.current });
   };
-  return (
-    <section className="flex flex-col gap-4">
-      <p role="status" className="rounded-md bg-[var(--status-success-bg)] px-3 py-2 text-mobile-support font-semibold text-[var(--status-success-fg)]">
-        {queued ? QUEUED_MESSAGE : `Signed${view.signerName ? ` by ${view.signerName}` : ''}`}
-      </p>
-      {(signatureUrl || view.signPage) && (
-        <AgreementPages urls={view.pageImageUrls} signPage={view.signPage} placement={placementOf(view)} only={[page]} signatureUrl={signatureUrl} />
-      )}
-      {ready ? (
-        <div className="flex flex-col gap-2">
-          <MobileButton type="button" variant="secondary" onClick={open}>Open signed PDF</MobileButton>
-          <MobileButton type="button" onClick={onSend} disabled={!online}>Email customer a copy</MobileButton>
-          {!online && <p className="text-mobile-label text-neutral-500">Email needs signal.</p>}
-          {openError && <p role="alert" className="text-mobile-label text-[var(--status-danger-fg)]">{openError}</p>}
-        </div>
-      ) : (
-        !queued && <p className="flex items-center gap-2 text-mobile-support text-neutral-600"><Spinner size="sm" /> Preparing the signed PDF…</p>
-      )}
-    </section>
-  );
-}
-
-function UnablePanel({ queued }: { queued: boolean }) {
-  return (
-    <p role="status" className="rounded-md bg-[var(--color-muted-bg)] px-3 py-2 text-mobile-support font-semibold text-charcoal">
-      {queued ? QUEUED_MESSAGE : "Marked as can't sign — the office will follow up."}
-    </p>
-  );
+  return { drawn, keep };
 }
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- one screen with its sign / unable / send flows; each panel and sheet is already its own component
-export default function AgreementSignPage() {
-  const searchParams = useSearchParams();
+function AgreementSignContent({ assignmentId }: { assignmentId: string }) {
   const router = useRouter();
-  const assignmentId = searchParams.get('id') ?? '';
+  const queryClient = useQueryClient();
   const online = useOnline();
-  const { user } = useMobileAuth();
-  const { view, isLoading, error, pending, refresh, applyStatus } = useAgreementSigning(assignmentId);
+  const { user, logout } = useMobileAuth();
+  const { view, isLoading, error, pending, refresh, refreshPending, applyStatus } = useAgreementSigning(assignmentId);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  // Object URL of the signature just drawn — shown in the box until the stamped PDF exists.
-  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
-  const mintedRef = useRef<string | null>(null);
-  useEffect(() => () => {
-    if (mintedRef.current) URL.revokeObjectURL(mintedRef.current);
-  }, []);
+  const { drawn, keep } = useDrawnSignature();
   const [unableOpen, setUnableOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sentNote, setSentNote] = useState<string | null>(null);
 
   const back = () => router.push(detailingFormRoute(assignmentId));
+  /** A 401 means the session is gone: sign out (clears this phone's copies) and go to login. */
+  const sessionGone = (err: unknown) => {
+    if (!(err instanceof MobileApiError) || err.status !== 401) return false;
+    logout();
+    router.replace('/m/login');
+    return true;
+  };
+  useEffect(() => {
+    if (error) sessionGone(error);
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- reacts to a new load error only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
+  /** Sent: show the server's answer and re-read; queued: only the phone's queue (no doomed offline fetch). */
+  const settle = async (sent: boolean) => {
+    if (!sent) return refreshPending();
+    markJobCardsChanged(queryClient, assignmentId);
+    return refresh();
+  };
 
   const sign = async ({ png, fields }: AgreementSignSubmit) => {
     if (!view) return;
@@ -112,16 +81,12 @@ export default function AgreementSignPage() {
       const result = await signAgreementOffline({
         assignmentId, signingId: view.signingId, originalSha256: view.originalSha256, png, fields,
       });
-      if (typeof URL.createObjectURL === 'function') {
-        if (mintedRef.current) URL.revokeObjectURL(mintedRef.current);
-        mintedRef.current = URL.createObjectURL(png);
-        setSignatureUrl(mintedRef.current);
-      }
+      keep(view.signingId, png);
       if (result.status === 'signed') applyStatus(result.signing);
-      await refresh();
+      await settle(result.status === 'signed');
     } catch (err) {
       console.error('[agreement-signing] sign failed', err);
-      setFormError(errorText(err, 'The signature could not be saved — try again.'));
+      if (!sessionGone(err)) setFormError(errorText(err, 'The signature could not be saved — try again.'));
     } finally {
       setBusy(false);
     }
@@ -136,10 +101,10 @@ export default function AgreementSignPage() {
       });
       if (result.status === 'unable') applyStatus(result.signing);
       setUnableOpen(false);
-      await refresh();
+      await settle(result.status === 'unable');
     } catch (err) {
       console.error('[agreement-signing] unable failed', err);
-      setFormError(errorText(err, 'Could not save — try again.'));
+      if (!sessionGone(err)) setFormError(errorText(err, 'Could not save — try again.'));
       setUnableOpen(false);
     } finally {
       setBusy(false);
@@ -155,7 +120,7 @@ export default function AgreementSignPage() {
       setSentNote(`Copy sent to ${to.join(', ')}`);
     } catch (err) {
       console.error('[agreement-signing] send failed', err);
-      setSendError(errorText(err, 'The email could not be sent — try again.'));
+      if (!sessionGone(err)) setSendError(errorText(err, 'The email could not be sent — try again.'));
     } finally {
       setBusy(false);
     }
@@ -163,6 +128,10 @@ export default function AgreementSignPage() {
 
   const body = () => {
     if (isLoading) return <div className="flex justify-center py-16"><Spinner size="lg" /></div>;
+    // The queue answers first: a queued write shows even when the agreement itself is not on the phone.
+    const signQueued = pending === 'sign' && view?.status !== 'signed';
+    const unableQueued = pending === 'unable' && view?.status !== 'unable';
+    if (!view && (signQueued || unableQueued)) return <UnablePanel queued />;
     if (!view) {
       if (error) {
         return (
@@ -176,10 +145,10 @@ export default function AgreementSignPage() {
       }
       return <MobileEmptyState title="No agreement to sign" description="The office has not sent a rental agreement for this job." />;
     }
-    if (pending === 'sign' || view.status === 'signed') {
-      return <SignedPanel view={view} signatureUrl={signatureUrl} queued={pending === 'sign'} online={online} onSend={() => { setSendError(null); setSendOpen(true); }} />;
+    if (signQueued || view.status === 'signed') {
+      return <SignedPanel view={view} drawn={drawn} queued={signQueued} online={online} onSend={() => { setSendError(null); setSendOpen(true); }} />;
     }
-    if (pending === 'unable' || view.status === 'unable') return <UnablePanel queued={pending === 'unable'} />;
+    if (unableQueued || view.status === 'unable') return <UnablePanel queued={unableQueued} />;
     if (!view.canSign) {
       return <MobileEmptyState title="Not open for signing" description="This visit can no longer take the agreement signature." />;
     }
@@ -187,6 +156,7 @@ export default function AgreementSignPage() {
       <div className="flex flex-col gap-6">
         <AgreementPages urls={view.pageImageUrls} signPage={view.signPage} placement={placementOf(view)} />
         <AgreementSignForm
+          key={view.signingId}
           prefillName={view.prefill.name}
           witnessName={user?.fullName || user?.email || 'CCR'}
           busy={busy}
@@ -211,4 +181,10 @@ export default function AgreementSignPage() {
       )}
     </div>
   );
+}
+
+/** One screen state per job: moving to another `?id=` starts clean. */
+export default function AgreementSignPage() {
+  const assignmentId = useSearchParams().get('id') ?? '';
+  return <AgreementSignContent key={assignmentId} assignmentId={assignmentId} />;
 }

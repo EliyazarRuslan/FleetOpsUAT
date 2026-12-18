@@ -105,6 +105,8 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
     } else {
       // Orphan token or user alone must not trip the login↔assignments gate.
       clearMobileToken();
+      // No session: no customer agreement pages may stay on the phone either.
+      void clearAgreementPages();
       try {
         window.localStorage.removeItem(USER_KEY);
       } catch {

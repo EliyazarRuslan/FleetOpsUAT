@@ -32,7 +32,9 @@ export default function UnableSheet({ open, busy = false, onCancel, onConfirm }:
   return (
     <Dialog
       isOpen={open}
-      onClose={onCancel}
+      // Held open while the request runs, so its outcome is seen.
+      onClose={() => { if (!busy) onCancel(); }}
+      blockBackdropClose={busy}
       variant="sheet-bottom"
       className="max-h-[92dvh]"
       ariaLabelledBy={`${base}-title`}

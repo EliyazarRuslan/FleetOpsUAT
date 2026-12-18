@@ -15,13 +15,15 @@ const m = vi.hoisted(() => ({
   upload: vi.fn(),
   online: true,
   queued: [] as unknown[],
+  logout: vi.fn(),
+  replace: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: m.push }),
+  useRouter: () => ({ push: m.push, replace: m.replace }),
   useSearchParams: () => new URLSearchParams('id=7'),
 }));
-vi.mock('@/lib/mobile/auth-context', () => ({ useMobileAuth: () => ({ user: { fullName: 'Tan CCR' } }) }));
+vi.mock('@/lib/mobile/auth-context', () => ({ useMobileAuth: () => ({ user: { fullName: 'Tan CCR' }, logout: m.logout }) }));
 vi.mock('@/lib/mobile/client', async (orig) => ({
   ...(await orig<object>()),
   mobileApi: { get: (...a: unknown[]) => m.get(...a), post: (...a: unknown[]) => m.post(...a) },
@@ -30,7 +32,7 @@ vi.mock('@/lib/mobile/client', async (orig) => ({
 vi.mock('@/lib/mobile/useOnline', () => ({ useOnline: () => m.online }));
 vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: (input: unknown) => m.submit(input) }));
 vi.mock('@/lib/offline/queue', () => ({ listQueued: vi.fn(async () => m.queued) }));
-vi.mock('@/lib/offline/useOfflineQueue', () => ({ requestImmediateFlush: vi.fn() }));
+vi.mock('@/lib/offline/useOfflineQueue', () => ({ requestImmediateFlush: vi.fn(), useOfflineQueue: () => ({ items: [], online: m.online }) }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: (...a: unknown[]) => m.upload(...a) }));
 vi.mock('./_components/AgreementPages', () => ({
   default: ({ only, signatureUrl }: { only?: number[]; signatureUrl?: string | null }) => (
@@ -81,6 +83,8 @@ afterEach(() => {
   m.submit.mockReset();
   m.upload.mockReset();
   m.post.mockReset();
+  m.logout.mockReset();
+  m.replace.mockReset();
 });
 
 describe('AgreementSignPage', () => {
@@ -166,6 +170,70 @@ describe('AgreementSignPage', () => {
     await signNow();
     expect(await screen.findByRole('alert')).toHaveTextContent('This agreement was already signed on another phone.');
     expect(screen.getByRole('button', { name: 'Sign agreement' })).toBeInTheDocument();
+  });
+
+  it('offline sign does not re-read the agreement over the network', async () => {
+    m.online = false;
+    m.upload.mockResolvedValue({ urls: [], queued: 1, rejected: [] });
+    m.submit.mockImplementation(async (input: SubmitOrQueueInput) => {
+      m.queued = [{ id: input.id, kind: input.kind, failed: false, createdAt: 1, url: input.url }];
+      return { status: 'queued' };
+    });
+    renderPage();
+    await screen.findByRole('button', { name: 'Sign agreement' });
+    const reads = m.get.mock.calls.length;
+    await signNow();
+    await screen.findByText(QUEUED_MESSAGE);
+    expect(m.get.mock.calls.length).toBe(reads);
+  });
+
+  it('a queued sign shows its line even when the agreement is not on the phone', async () => {
+    m.online = false;
+    m.get.mockRejectedValue(new Error('Network error'));
+    m.queued = [{ kind: 'agreement-sign', failed: false, createdAt: 1, url: SIGN_URL }];
+    renderPage();
+    expect(await screen.findByText(QUEUED_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText("You're offline")).not.toBeInTheDocument();
+  });
+
+  it('a queued sign the server has already confirmed shows as signed', async () => {
+    server = agreementView({ status: 'signed', stampStatus: 'done', signerName: 'Lim Ah Seng', signedUrl: '/x?v=s1', canSign: false });
+    m.queued = [{ kind: 'agreement-sign', failed: false, createdAt: 1, url: SIGN_URL }];
+    renderPage();
+    expect(await screen.findByText('Signed by Lim Ah Seng')).toBeInTheDocument();
+    expect(screen.queryByText(QUEUED_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('a signed agreement shows no unsigned page and no empty box (the stamped PDF is the record)', async () => {
+    server = agreementView({ status: 'signed', stampStatus: 'done', signerName: 'Lim', signedUrl: '/x?v=s1', canSign: false, box: null });
+    renderPage();
+    await screen.findByText('Signed by Lim');
+    expect(screen.queryByTestId('pages')).not.toBeInTheDocument();
+  });
+
+  it('offline: Open signed PDF and Email wait for signal', async () => {
+    m.online = false;
+    server = agreementView({ status: 'signed', stampStatus: 'done', signerName: 'Lim', signedUrl: '/x?v=s1', canSign: false });
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Open signed PDF' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Email customer a copy' })).toBeDisabled();
+    expect(screen.getByText('Needs signal.')).toBeInTheDocument();
+  });
+
+  it('a 401 signs out and goes to login', async () => {
+    const { MobileApiError } = await import('@/lib/mobile/client');
+    m.get.mockRejectedValue(new MobileApiError('Unauthorized', 401));
+    renderPage();
+    await waitFor(() => expect(m.logout).toHaveBeenCalled());
+    expect(m.replace).toHaveBeenCalledWith('/m/login');
+  });
+
+  it('a dropped connection shows plain words, not the browser error', async () => {
+    m.upload.mockResolvedValue({ urls: ['/uploads/sig.png'], queued: 0, rejected: [] });
+    m.submit.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderPage();
+    await signNow();
+    expect(await screen.findByRole('alert')).toHaveTextContent("No signal — try again when you're back online.");
   });
 
   it('empty and closed states', async () => {

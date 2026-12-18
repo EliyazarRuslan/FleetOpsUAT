@@ -10,7 +10,7 @@
 import 'fake-indexeddb/auto';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { QUERY_CACHE_KEY } from '@/lib/offline/queryPersistence';
 import { enqueue, listQueued } from '@/lib/offline/queue';
@@ -231,5 +231,37 @@ describe('MobileAuthProvider session-restore backfill (phase 2b)', () => {
     const { result } = await mount();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(result.current.loading).toBe(false);
+  });
+});
+
+describe('MobileAuthProvider — customer agreement pages', () => {
+  const store = new Set<string>();
+  beforeEach(() => {
+    store.clear();
+    store.add('agreement-pages-v1');
+    (globalThis as { caches?: unknown }).caches = { delete: async (name: string) => store.delete(name) };
+  });
+  afterEach(() => {
+    delete (globalThis as { caches?: unknown }).caches;
+  });
+
+  it('logout deletes the saved agreement pages', async () => {
+    const { result } = await mount();
+    act(() => result.current.logout());
+    await flushIdb();
+    expect(store.has('agreement-pages-v1')).toBe(false);
+  });
+
+  it('a new session deletes them too', async () => {
+    const { result } = await mount();
+    act(() => result.current.setSession({ token: 'e30.eyJzdWIiOiJ1c2VyLTIiLCJ0eXBlIjoibW9iaWxlIn0.signature', user: secondUser }));
+    await flushIdb();
+    expect(store.has('agreement-pages-v1')).toBe(false);
+  });
+
+  it('mounting with no session deletes them', async () => {
+    await mount();
+    await flushIdb();
+    expect(store.has('agreement-pages-v1')).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import { emailErrors, MAX_RECIPIENTS } from '@/app/m/(app)/voucher-forms/_components/customerCopy/customerCopyModel';
+import { emailErrors, MAX_RECIPIENTS, recipients } from '@/app/m/(app)/voucher-forms/_components/customerCopy/customerCopyModel';
 
 interface SendCopySheetProps {
   open: boolean;
@@ -20,7 +20,8 @@ interface SendCopySheetProps {
 export default function SendCopySheet({ open, initialEmails, busy = false, error, onCancel, onSend }: SendCopySheetProps) {
   const base = useId();
   const [rows, setRows] = useState<string[]>(() => {
-    const start = initialEmails.slice(0, MAX_RECIPIENTS);
+    // The addresses on file may repeat (any case) — start from each once.
+    const start = recipients(initialEmails);
     return start.length > 0 ? start : [''];
   });
   const [tried, setTried] = useState(false);
@@ -36,7 +37,9 @@ export default function SendCopySheet({ open, initialEmails, busy = false, error
   return (
     <Dialog
       isOpen={open}
-      onClose={onCancel}
+      // Held open while the request runs, so its outcome is seen.
+      onClose={() => { if (!busy) onCancel(); }}
+      blockBackdropClose={busy}
       variant="sheet-bottom"
       className="max-h-[92dvh]"
       ariaLabelledBy={`${base}-title`}
