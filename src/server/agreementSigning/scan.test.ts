@@ -1,4 +1,7 @@
-import { decodePDFRawStream, EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import { deflateSync } from 'node:zlib';
+import {
+  decodePDFRawStream, degrees, EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef,
+} from 'pdf-lib';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inspectPdf, extractPageImages } from './scan';
@@ -157,6 +160,107 @@ describe('inspectPdf', () => {
     { Mask: 'Mask' }, { SMask: 'Mask' }, { ImageMask: true }, { BitsPerComponent: 1 },
   ])('excludes unsupported image properties %o', async (extra) => {
     expect(await inspectPdf(await rawScan({ extra }))).toMatchObject({ ok: true, scanned: false });
+  });
+});
+
+describe('PDF decoding limits', () => {
+  const limit = 4 * 1024 * 1024;
+
+  async function checkUnreadable(bytes: Uint8Array) {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: false, code: 'UNREADABLE' });
+    await expect(extractPageImages(bytes)).rejects.toThrow();
+  }
+
+  it('stops a small compressed content stream above 4 MiB', async () => {
+    const doc = await PDFDocument.load(await rawScan());
+    const data = deflateSync(Buffer.alloc(2 * limit, 32));
+    const stream = doc.context.stream(data, { Filter: 'FlateDecode' });
+    doc.getPage(0).node.set(PDFName.Contents, doc.context.register(stream));
+    const bytes = await doc.save();
+    expect(bytes.byteLength).toBeLessThan(20_000);
+    await checkUnreadable(bytes);
+  });
+
+  it('counts every appearance of the same content reference', async () => {
+    const doc = await PDFDocument.load(await rawScan());
+    const ref = doc.context.register(doc.context.flateStream(Buffer.alloc(1024, 32)));
+    doc.getPage(0).node.set(PDFName.Contents, doc.context.obj(Array(5000).fill(ref)));
+    await checkUnreadable(await doc.save());
+  });
+
+  it.each([0, 1])('counts compressed and unfiltered bytes together at 4 MiB + %i', async (extra) => {
+    const doc = await PDFDocument.load(await rawScan());
+    const ctx = doc.context;
+    const draw = 'q 100 0 0 60 0 0 cm /Im1 Do Q';
+    const first = ctx.stream(deflateSync(draw), { Filter: ['FlateDecode'] });
+    const second = ctx.stream(Buffer.alloc(limit - draw.length + extra, 32));
+    doc.getPage(0).node.set(PDFName.Contents, ctx.obj([ctx.register(first), ctx.register(second)]));
+    const bytes = await doc.save();
+    if (extra) await checkUnreadable(bytes);
+    else expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned: true });
+  });
+
+  it('rejects other content filters even if pdf-lib can read them', async () => {
+    const doc = await PDFDocument.load(await rawScan());
+    const stream = doc.context.stream('712051>', { Filter: 'ASCIIHexDecode' });
+    doc.getPage(0).node.set(PDFName.Contents, doc.context.register(stream));
+    await checkUnreadable(await doc.save());
+  });
+
+  it('refuses the same mismatched JPEG dimensions on inspection and extraction', async () => {
+    const doc = await PDFDocument.load(await makeScanPdf());
+    const objects = doc.getPage(0).node.Resources()!.lookup(PDFName.XObject, PDFDict);
+    const image = doc.context.lookup(objects.values()[0]);
+    if (!(image instanceof PDFRawStream)) throw new Error('Expected image stream');
+    image.dict.set(PDFName.of('Width'), doc.context.obj(1));
+    await checkUnreadable(await doc.save());
+  });
+
+  it('stops inflating an image at its declared pixel budget', async () => {
+    const doc = await PDFDocument.load(await rawScan());
+    const objects = doc.getPage(0).node.Resources()!.lookup(PDFName.XObject, PDFDict);
+    const image = doc.context.stream(deflateSync(Buffer.alloc(2 * limit)), {
+      Type: 'XObject', Subtype: 'Image', Width: 1, Height: 1, ColorSpace: 'DeviceRGB',
+      BitsPerComponent: 8, Filter: 'FlateDecode',
+    });
+    objects.set(PDFName.of('Im1'), doc.context.register(image));
+    const bytes = await doc.save();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: false, code: 'UNREADABLE' });
+    await expect(extractPageImages(bytes)).rejects.toMatchObject({ code: 'ERR_BUFFER_TOO_LARGE' });
+  });
+
+  it.each([[1, 62.5], [11, 1]])('excludes extreme CropBoxes of %i by %f points', async (width, height) => {
+    const bytes = await makeScanPdf({ size: [width, height] });
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned: false });
+    await expect(extractPageImages(bytes)).rejects.toThrow('Only scanned PDFs');
+  });
+
+  it('fits a 10:1 page within the preview budget even at a large requested width', async () => {
+    const bytes = await makeScanPdf({ size: [100, 1000] });
+    expect(await inspectPdf(bytes)).toMatchObject({ ok: true, scanned: true });
+    const [image] = await extractPageImages(bytes, 10_000);
+    const { width, height } = await sharp(image).metadata();
+    expect(width * height).toBeLessThanOrEqual(4_000_000);
+    expect(Math.max(width, height)).toBeLessThanOrEqual(8000);
+    expect(height).toBe(10 * width);
+  });
+
+  it.each([[-90, 270], [360, 0]])('normalises /Rotate %i to %i', async (angle, rotate) => {
+    const doc = await PDFDocument.load(await rawScan());
+    doc.getPage(0).setRotation(degrees(angle));
+    const bytes = await doc.save();
+    expect(await inspectPdf(bytes)).toMatchObject({ scanned: true, pages: [{ rotate }] });
+    const [image] = await extractPageImages(bytes);
+    expect((await sharp(image).metadata()).width).toBe(rotate === 270 ? 60 : 100);
+  });
+
+  it('skips null and dangling Fields and Kids without missing a signature', async () => {
+    const doc = await PDFDocument.load(await rawScan());
+    const kids = [null, PDFRef.of(9999), { FT: 'Sig' }];
+    doc.catalog.set(PDFName.of('AcroForm'), doc.context.obj({ Fields: [null, { Kids: kids }] }));
+    expect(await inspectPdf(await doc.save())).toMatchObject({ ok: false, code: 'HAS_SIGNATURES' });
   });
 });
 

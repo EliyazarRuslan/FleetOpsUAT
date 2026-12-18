@@ -1,8 +1,9 @@
+import { inflateSync } from 'node:zlib';
 import {
-  decodePDFRawStream, EncryptedPDFError, PDFArray, PDFBool, PDFDict, PDFDocument,
+  EncryptedPDFError, PDFArray, PDFBool, PDFDict, PDFDocument,
   PDFName, PDFNumber, PDFPage, PDFRawStream, type TransformationMatrix,
 } from 'pdf-lib';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { z } from 'zod';
 
 const messages = {
@@ -14,11 +15,15 @@ const messages = {
 };
 
 // Match the decoded image budget in server/media/validateUpload.
-const MAX_PIXELS = 40_000_000;
+const MAX_INPUT_PIXELS = 40_000_000;
+const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
+const MAX_PREVIEW_PIXELS = 4_000_000;
+const MAX_PREVIEW_SIDE = 8000;
+const MAX_PAGE_ASPECT = 10;
 const bytesSchema = z.instanceof(Uint8Array);
 const pageSchema = z.object({
   width: z.number().positive(), height: z.number().positive(),
-  cropX: z.number(), cropY: z.number(), rotate: z.number().multipleOf(90),
+  cropX: z.number(), cropY: z.number(), rotate: z.literal([0, 90, 180, 270]),
 });
 type PageInfo = z.infer<typeof pageSchema>;
 type Failure = { ok: false; code: keyof typeof messages; message: string };
@@ -38,7 +43,8 @@ function hasSignatures(doc: PDFDocument) {
     if (visited.has(list)) continue;
     visited.add(list);
     for (let i = 0; i < list.size(); i++) {
-      const field = list.lookup(i, PDFDict);
+      const field = list.lookupMaybe(i, PDFDict);
+      if (!field) continue;
       if (field.lookup(name('FT')) === name('Sig')) return true;
       const children = field.lookupMaybe(name('Kids'), PDFArray);
       if (children) pending.push(children);
@@ -49,19 +55,42 @@ function hasSignatures(doc: PDFDocument) {
 
 function pageInfo(page: PDFPage): PageInfo {
   const { x, y, width, height } = page.getCropBox();
-  return pageSchema.parse({ width, height, cropX: x, cropY: y, rotate: page.getRotation().angle });
+  const rotate = ((page.getRotation().angle % 360) + 360) % 360;
+  return pageSchema.parse({ width, height, cropX: x, cropY: y, rotate });
+}
+
+function streamFilter(dict: PDFDict) {
+  const filters = dict.lookup(name('Filter'));
+  return filters instanceof PDFArray && filters.size() === 1 ? filters.lookup(0) : filters;
+}
+
+function decodeContent(stream: PDFRawStream, remaining: number) {
+  const filter = streamFilter(stream.dict);
+  if (filter !== undefined && filter !== PDFName.FlateDecode) throw new Error('Unsupported content filter');
+  const raw = stream.getContents();
+  const bytes = filter ? inflateSync(raw, { maxOutputLength: remaining + 1 }) : raw;
+  if (bytes.length > remaining) throw new Error('Page content exceeds 4 MiB');
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length).toString('latin1');
 }
 
 function contentText(page: PDFPage) {
   const contents = page.node.Contents();
   if (!contents) return '';
-  const streams = contents instanceof PDFArray
-    ? contents.asArray().map((ref) => page.doc.context.lookup(ref))
-    : [contents];
-  return streams.map((stream) => {
+  const count = contents instanceof PDFArray ? contents.size() : 1;
+  const decoded = new Map<PDFRawStream, string>();
+  const parts: string[] = [];
+  let remaining = MAX_CONTENT_BYTES;
+  for (let i = 0; i < count; i++) {
+    const stream = contents instanceof PDFArray ? contents.lookup(i) : contents;
     if (!(stream instanceof PDFRawStream)) throw new Error('Invalid content stream');
-    return Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1');
-  }).join('\n');
+    // Latin-1 preserves one character per byte. Charge each use, even on cache hits.
+    const text = decoded.get(stream) ?? decodeContent(stream, remaining);
+    remaining -= text.length;
+    if (remaining < 0) throw new Error('Page content exceeds 4 MiB');
+    decoded.set(stream, text);
+    if (text) parts.push(text);
+  }
+  return parts.join('\n');
 }
 
 // pdf-lib emits separate cm operations for translation, rotation, scaling and skew.
@@ -144,34 +173,46 @@ function imageSource(stream: PDFRawStream) {
   const color = dict.lookup(name('ColorSpace'));
   const channels = color === name('DeviceRGB') ? 3 : color === name('DeviceGray') ? 1 : undefined;
   if (!channels || dict.lookupMaybe(name('BitsPerComponent'), PDFNumber)?.asNumber() !== 8) return;
-  const filters = dict.lookup(name('Filter'));
-  const filter = filters instanceof PDFArray && filters.size() === 1 ? filters.lookup(0) : filters;
+  const filter = streamFilter(dict);
   const width = dict.lookup(name('Width'), PDFNumber).asNumber();
   const height = dict.lookup(name('Height'), PDFNumber).asNumber();
   if (![width, height].every((v) => Number.isSafeInteger(v) && v > 0)) return;
-  if (width * height > MAX_PIXELS) return;
+  if (width * height > MAX_INPUT_PIXELS) return;
   if (filter === name('DCTDecode')) {
     const jpeg = stream.getContents();
     if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return;
-    return { width, height, input: () => sharp(jpeg, { limitInputPixels: MAX_PIXELS }) };
+    return { width, height, input: () => sharp(jpeg, { limitInputPixels: MAX_INPUT_PIXELS }) };
   }
   if (filter !== PDFName.FlateDecode) return;
   const params = dict.lookup(name('DecodeParms'));
   const options = params instanceof PDFArray ? params.lookup(0) : params;
-  // pdf-lib inflates the bytes but doesn't undo PNG or TIFF predictors.
+  // Raw inflation does not undo PNG or TIFF predictors.
   if (options instanceof PDFDict && (options.lookupMaybe(name('Predictor'), PDFNumber)?.asNumber() ?? 1) !== 1) return;
   return {
     width, height,
     input: () => {
       const expected = width * height * channels;
-      const pixels = decodePDFRawStream(stream).getBytes(expected + 1);
+      const pixels = inflateSync(stream.getContents(), { maxOutputLength: expected + 1 });
       if (pixels.length !== expected) throw new Error('Invalid scan pixel data');
       return sharp(pixels, { raw: { width, height, channels } });
     },
   };
 }
 
-function scanPage(page: PDFPage, info: PageInfo) {
+function previewSize(maxWidth: number, availableWidth: number, aspect: number) {
+  // Size in display coordinates before allocating pixels or entering the projection loop.
+  const width = Math.floor(Math.min(
+    maxWidth, availableWidth, MAX_PREVIEW_SIDE, MAX_PREVIEW_SIDE / aspect,
+    Math.sqrt(MAX_PREVIEW_PIXELS / aspect),
+  ));
+  // Rounding the ideal height up can otherwise overshoot the area budget.
+  const height = Math.min(Math.max(1, Math.round(width * aspect)), Math.floor(MAX_PREVIEW_PIXELS / width));
+  return { width, height };
+}
+
+function scanPage(page: PDFPage, info: PageInfo, maxWidth: number) {
+  const { cropX, cropY, width, height, rotate } = info;
+  if (Math.max(width / height, height / width) > MAX_PAGE_ASPECT) return;
   const draw = singleDraw(page);
   if (!draw) return;
   const stream = page.node.Resources()?.lookupMaybe(PDFName.XObject, PDFDict)?.lookup(draw.key);
@@ -180,7 +221,6 @@ function scanPage(page: PDFPage, info: PageInfo) {
   if (!source) return;
 
   const [a, b, c, d, e, f] = draw.matrix;
-  const { cropX, cropY, width, height, rotate } = info;
   // Map the CropBox back to the image unit square. PDF y starts at the
   // bottom, while sharp counts rows from the top.
   const det = a * d - b * c;
@@ -204,10 +244,13 @@ function scanPage(page: PDFPage, info: PageInfo) {
   const angle = rotate - Math.round(Math.atan2(b, a) * 2 / Math.PI) * 90;
   if (!region.width || !region.height) return;
   const aspect = rotate % 180 === 0 ? height / width : width / height;
-  return { source, region, angle, flip: det < 0, aspect, rotate, corners, axisAligned };
+  const swapped = (axisAligned ? angle : rotate) % 180 !== 0;
+  const display = previewSize(maxWidth, swapped ? region.height : region.width, aspect);
+  const size = swapped ? { width: display.height, height: display.width } : display;
+  return { source, region, angle, flip: det < 0, size, rotate, corners, axisAligned };
 }
 
-async function readPdf(bytes: Uint8Array) {
+async function readPdf(bytes: Uint8Array, maxWidth = 800) {
   if (!bytesSchema.safeParse(bytes).success ||
       Buffer.from(bytes.subarray(0, 5)).toString('latin1') !== '%PDF-') return failure('NOT_PDF');
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
@@ -216,7 +259,7 @@ async function readPdf(bytes: Uint8Array) {
   if (!pages.length) return failure('UNREADABLE');
   if (pages.length > 30) return failure('TOO_MANY_PAGES');
   const metadata = pages.map(pageInfo);
-  const scans = pages.map((page, i) => scanPage(page, metadata[i]));
+  const scans = pages.map((page, i) => scanPage(page, metadata[i], maxWidth));
   return { ok: true as const, pages: metadata, scans: scans.every((scan) => scan !== undefined) ? scans : null };
 }
 
@@ -225,10 +268,7 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfInspection> {
     const result = await readPdf(bytes);
     if (!result.ok) return result;
     const { pages, scans } = result;
-    for (const { source } of scans ?? []) {
-      const meta = await source.input().metadata();
-      if (meta.width !== source.width || meta.height !== source.height) return failure('UNREADABLE');
-    }
+    for (const scan of scans ?? []) await openImage(scan);
     return { ok: true, pageCount: pages.length, scanned: !!scans, pages };
   } catch (error) {
     console.error('[agreement-signing] PDF inspection failed', error);
@@ -241,11 +281,19 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfInspection> {
 
 type Scan = NonNullable<ReturnType<typeof scanPage>>;
 
+async function openImage({ source }: Scan) {
+  const image = source.input();
+  const meta = await image.metadata();
+  if (meta.width !== source.width || meta.height !== source.height) throw new Error(messages.UNREADABLE);
+  return image;
+}
+
 // A skewed CropBox in image space cannot be extracted as a rectangle. Sample
 // each preview pixel at its corresponding point in the embedded image instead.
-async function projectCrop({ source, corners, rotate }: Scan, width: number, height: number) {
+async function projectCrop({ corners, rotate, size }: Scan, image: Sharp) {
+  const { width, height } = size;
   const [bottomLeft, topLeft, , topRight] = corners;
-  const { data, info } = await source.input().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
   const { channels } = info;
   const pixels = Buffer.alloc(width * height * channels, 255);
   for (let row = 0; row < height; row++) {
@@ -262,25 +310,21 @@ async function projectCrop({ source, corners, rotate }: Scan, width: number, hei
   return sharp(pixels, { raw: { width, height, channels } }).rotate(rotate).jpeg().toBuffer();
 }
 
-async function preview(scan: Scan, maxWidth: number) {
-  const { source, region, angle, flip, aspect, axisAligned, rotate } = scan;
-  const swapped = (axisAligned ? angle : rotate) % 180 !== 0;
-  const width = Math.min(maxWidth, swapped ? region.height : region.width);
-  const height = Math.max(1, Math.round(width * aspect));
-  if (width * height > MAX_PIXELS) throw new Error(messages.UNREADABLE);
-  const size = swapped ? { width: height, height: width } : { width, height };
-  if (!axisAligned) return projectCrop(scan, size.width, size.height);
+async function preview(scan: Scan) {
+  const { region, angle, flip, size, axisAligned } = scan;
+  const image = await openImage(scan);
+  if (!axisAligned) return projectCrop(scan, image);
   // Crop in source coordinates before sharp applies the final rotation.
-  return source.input().extract(region).resize({ ...size, fit: 'fill' })
+  return image.extract(region).resize({ ...size, fit: 'fill' })
     .flip(flip).rotate(angle).jpeg().toBuffer();
 }
 
 export async function extractPageImages(bytes: Uint8Array, maxWidth = 800): Promise<Buffer[]> {
-  const result = await readPdf(bytes);
+  const result = await readPdf(bytes, z.number().int().positive().parse(maxWidth));
   if (!result.ok) throw new Error(result.message);
   if (!result.scans) throw new Error('Only scanned PDFs can be signed on the phone for now.');
   const images: Buffer[] = [];
   // Decode one page at a time to avoid holding a whole document of raw pixels.
-  for (const scan of result.scans) images.push(await preview(scan, maxWidth));
+  for (const scan of result.scans) images.push(await preview(scan));
   return images;
 }
