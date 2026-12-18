@@ -95,6 +95,8 @@ export const PERSISTED_QUERY_KEY_PREFIXES: readonly string[] = [
   'mobile-job-voucher',
   'mobile-voucher-conditions',
   'mobile-voucher-prefill',
+  // The job's rental agreement (sign screen), so it opens offline once prefetched.
+  'mobile-agreement-signing',
 ];
 
 /** Persist only settled, successful queries on the allowlist. */

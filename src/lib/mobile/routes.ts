@@ -14,6 +14,7 @@ export const RECOVERY_DETAIL_PATH = '/m/recoveries/detail';
 export const RECOVERY_JOB_FORM_PATH = '/m/recoveries/job';
 export const VOUCHER_FORM_PATH = '/m/voucher-forms/detail';
 export const ACCIDENT_REPORT_PATH = '/m/accidents/report';
+export const AGREEMENT_SIGN_PATH = '/m/assignments/detailing/agreement';
 
 /** Bare pathnames of every detail screen — mirrored in the SW precache list. */
 export const MOBILE_DETAIL_ROUTES: readonly string[] = [
@@ -23,6 +24,7 @@ export const MOBILE_DETAIL_ROUTES: readonly string[] = [
   RECOVERY_JOB_FORM_PATH,
   VOUCHER_FORM_PATH,
   ACCIDENT_REPORT_PATH,
+  AGREEMENT_SIGN_PATH,
 ];
 
 function withId(path: string, id: string | number, extra: Record<string, string> = {}): string {
@@ -36,6 +38,11 @@ export function breakdownFormRoute(id: string): string {
 
 export function detailingFormRoute(id: string): string {
   return withId(DETAILING_FORM_PATH, id);
+}
+
+/** The job's rental agreement sign screen (`id` = the assignment id, like the job form). */
+export function agreementSignRoute(id: string): string {
+  return withId(AGREEMENT_SIGN_PATH, id);
 }
 
 export function recoveryDetailRoute(id: string): string {

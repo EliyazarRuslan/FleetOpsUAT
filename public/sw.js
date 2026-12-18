@@ -35,7 +35,9 @@ importScripts('/sw-push-handlers.js');
  */
 const SHELL_CACHE = 'fleetops-shell-v10';
 const STATIC_CACHE = 'fleetops-static-v2';
-const KNOWN_CACHES = [SHELL_CACHE, STATIC_CACHE];
+/** Rental-agreement page images the phone keeps for signing offline (prefetchSigning.ts). */
+const AGREEMENT_PAGES_CACHE = 'agreement-pages-v1';
+const KNOWN_CACHES = [SHELL_CACHE, STATIC_CACHE, AGREEMENT_PAGES_CACHE];
 
 /**
  * Screens precached on install (and re-synced on activate) so offline
@@ -58,6 +60,7 @@ const PRECACHE_ROUTES = [
   // the shell cache is keyed by pathname, so one cached shell serves every id.
   '/m/assignments/breakdown',
   '/m/assignments/detailing',
+  '/m/assignments/detailing/agreement',
   '/m/recoveries/detail',
   '/m/recoveries/job',
   '/m/recoveries/new',

@@ -26,6 +26,7 @@ import {
 import { mirrorToken } from './sessionMirror';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
+import { clearAgreementPages } from '@/lib/offline/agreementPages';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { retryAuthRejected } from '@/lib/offline/queue';
 import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
@@ -125,6 +126,7 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
       // storing the new identity.
       queryClient.clear();
       void clearPersistedQueries();
+      void clearAgreementPages();
       setMobileToken(session.token);
       persistUser(session.user);
       setUser(session.user);
@@ -198,6 +200,7 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
     }
     queryClient.clear();
     void clearPersistedQueries();
+    void clearAgreementPages();
     setUser(null);
   }, [queryClient]);
 

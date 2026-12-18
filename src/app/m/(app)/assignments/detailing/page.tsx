@@ -18,6 +18,7 @@ import { formFromCard } from './_lib/formFromCard';
 import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
 import { useLiveAgreement } from './_lib/useLiveAgreement';
 import { loadDetailingCard, markJobCardsChanged } from './_lib/loadDetailingCard';
+import { prefetchSigning } from './_lib/prefetchSigning';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
 import { deriveJobFlags, deriveMileageModes, deriveVisitFlags, detailingHomePath, recoveryOtAutoStartDue } from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
@@ -316,6 +317,8 @@ export default function DetailingFormPage() {
         return;
       }
       applyCard(card);
+      // Keep the rental agreement readable offline while it awaits the customer's signature.
+      if (card.agreementToSign) void prefetchSigning(assignmentId, queryClient);
     } catch (err) {
       // A 401 means the session is gone, not merely offline — loadDetailingCard
       // rethrows it rather than masking it with a stale cached card. Bounce to

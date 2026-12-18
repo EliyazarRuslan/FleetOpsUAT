@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agreementSignRoute,
   MOBILE_DETAIL_ROUTES,
   breakdownFormRoute,
   detailingFormRoute,
@@ -36,7 +37,12 @@ describe('mobile detail routes', () => {
       '/m/recoveries/job',
       '/m/voucher-forms/detail',
       '/m/accidents/report',
+      '/m/assignments/detailing/agreement',
     ]);
+  });
+
+  it('the agreement sign screen opens by job id', () => {
+    expect(agreementSignRoute('7')).toBe('/m/assignments/detailing/agreement?id=7');
   });
 
   it('accident statements open by id or client ref', () => {
