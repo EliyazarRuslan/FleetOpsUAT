@@ -20,6 +20,7 @@ export interface JobSigningSectionProps {
 
 const failed = (err: unknown) => toast.error(err instanceof Error ? err.message : 'Request failed');
 const NO_PREVIEW = "The page previews for this PDF couldn't be made. Cancel signing and upload a clearer scan.";
+const LOAD_FAILED = "The rental agreement couldn't be loaded.";
 
 /** The job's active rental-agreement signing: state, actions and the placement dialog. */
 export default function JobSigningSection({ jobId, tiles, canUpload, canVoid, placeRequest }: JobSigningSectionProps) {
@@ -45,12 +46,19 @@ export default function JobSigningSection({ jobId, tiles, canUpload, canVoid, pl
     if (!enabled || !query.isError) return null;
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-sm text-neutral-700">
-        <span>The rental agreement couldn&apos;t be loaded.</span>
+        <span>{LOAD_FAILED}</span>
         <Button size="sm" variant="command" onClick={() => void query.refetch()} disabled={query.isFetching}>Try again</Button>
       </div>
     );
   }
   const tile = tiles.find(t => t.signingId === active.id);
+  const cancelSigning = () => cancel.mutate(undefined, {
+    onSuccess: () => {
+      setPlacingId(null);
+      toast.success('Signing cancelled. The PDF stays attached.');
+    },
+    onError: failed,
+  });
   const wantsPlacing = placingId === active.id && canUpload && active.status === 'placing';
   const dialogReady = wantsPlacing && placement !== null;
 
@@ -83,8 +91,17 @@ export default function JobSigningSection({ jobId, tiles, canUpload, canVoid, pl
         })}
         onRetry={() => retry.mutate(undefined, { onSuccess: () => toast.success('Signed copy saved.'), onError: failed })}
       />
-      {wantsPlacing && placement === null && !query.isFetching && (
-        <p role="alert" className="pb-2 text-sm text-[var(--status-danger-fg)]">{NO_PREVIEW}</p>
+      {active.status === 'placing' && canUpload && placement === null && !query.isFetching && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 pb-2 text-sm text-[var(--status-danger-fg)]">
+          <span>{NO_PREVIEW}</span>
+          <Button size="sm" variant="danger" onClick={cancelSigning} disabled={busy}>Cancel signing</Button>
+        </div>
+      )}
+      {query.isError && !query.isFetching && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 pb-2 text-sm text-neutral-700">
+          <span>{LOAD_FAILED} What you see may be out of date.</span>
+          <Button size="sm" variant="command" onClick={() => void query.refetch()}>Try again</Button>
+        </div>
       )}
       {dialogReady && (
         <PlacementDialog
@@ -101,13 +118,7 @@ export default function JobSigningSection({ jobId, tiles, canUpload, canVoid, pl
             },
             onError: failed,
           })}
-          onCancelSigning={() => cancel.mutate(undefined, {
-            onSuccess: () => {
-              setPlacingId(null);
-              toast.success('Signing cancelled. The PDF stays attached.');
-            },
-            onError: failed,
-          })}
+          onCancelSigning={cancelSigning}
         />
       )}
     </>

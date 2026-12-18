@@ -173,4 +173,13 @@ describe('PlacementDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it('retries a broken preview when staff pick the page again', () => {
+    setup();
+    fireEvent.error(screen.getByAltText('Page 2 of the agreement'));
+    fireEvent.click(screen.getByRole('button', { name: 'Page 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('signature-box')).toBeInTheDocument();
+  });
 });

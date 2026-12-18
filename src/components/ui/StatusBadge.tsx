@@ -70,7 +70,7 @@ export default function StatusBadge({ status, tone, size = 'md', children, class
         className,
       )}
     >
-      {showDot && <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}
+      {showDot && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />}
       {status != null ? statusLabel(status) : children}
     </span>
   );

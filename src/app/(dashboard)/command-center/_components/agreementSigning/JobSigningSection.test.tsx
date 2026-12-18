@@ -113,6 +113,18 @@ describe('JobSigningSection', () => {
     expect(m.toastError).toHaveBeenCalledWith(expect.stringContaining("couldn't be made"));
     rerender(<JobSigningSection {...props} placeRequest={ask(1)} />);
     expect(screen.getByRole('alert')).toHaveTextContent("couldn't be made");
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel signing' }));
+    expect(m.cancel).toHaveBeenCalled();
+  });
+
+  it('warns when a refresh fails but keeps the last known signing', () => {
+    m.data = signing('awaiting');
+    m.isError = true;
+    render(<JobSigningSection {...props} />);
+    expect(screen.getByText('Awaiting signature — no open visit')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('may be out of date');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(m.refetch).toHaveBeenCalled();
   });
 
   it('opens placement for the replacement once it loads', () => {

@@ -93,6 +93,7 @@ export default function PlacementDialog({
     if (index === pageIndex) return;
     drag.current = null;
     setScale(0);
+    setBroken(null);
     setPageIndex(index);
     setBox(defaultDisplayBox(placement.pages[index]));
   }
