@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import PlacementDialog from './PlacementDialog';
+import { textRoom } from './placementMath';
+import { stubLoadedImages } from './previewImageStub.testutil';
 import type { Placement, SigningSummary } from './types';
 
-afterEach(cleanup);
+let unstub: () => void = () => {};
+beforeEach(() => { unstub = stubLoadedImages(); });
+afterEach(() => {
+  cleanup();
+  unstub();
+});
 
 const a4 = { width: 595.44, height: 842.4, cropX: 0, cropY: 0, rotate: 0 };
 const placement: Placement = {
@@ -78,5 +85,92 @@ describe('PlacementDialog', () => {
     const { onCancelSigning } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel signing' }));
     expect(onCancelSigning).toHaveBeenCalled();
+  });
+
+  it('writes the box position as CSS variables at the preview scale', () => {
+    setup();
+    const stage = screen.getByTestId('signature-box').parentElement!;
+    const scale = 600 / 595.44;
+    expect(stage.style.getPropertyValue('--box-x')).toBe(`${Math.round(318 * scale * 10) / 10}px`);
+    expect(stage.style.getPropertyValue('--box-w')).toBe(`${Math.round(166 * scale * 10) / 10}px`);
+    expect(stage.getAttribute('style')).not.toContain('left:');
+  });
+
+  it('drags the box with the pointer (screen y down = page y down)', () => {
+    const { onConfirm } = setup();
+    const box = screen.getByTestId('signature-box');
+    const stage = box.parentElement!;
+    const scale = 600 / 595.44;
+    fireEvent.pointerDown(box, { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse', clientX: 100, clientY: 100 });
+    expect(box).toHaveFocus();
+    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 100 + 20 * scale, clientY: 100 + 10 * scale });
+    fireEvent.pointerUp(stage, { pointerId: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledWith({ signPage: 2, box: { x: 338, y: 560, w: 166, h: 110 } });
+  });
+
+  it('resizes from a corner and keeps the opposite corner fixed', () => {
+    const { onConfirm } = setup();
+    const box = screen.getByTestId('signature-box');
+    const handle = box.querySelector('[data-handle="nw"]')!;
+    fireEvent.pointerDown(handle, { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse', clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(box.parentElement!, { pointerId: 1, clientX: 5000, clientY: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledWith({ signPage: 2, box: { x: 424, y: 570, w: 60, h: 24 } });
+  });
+
+  it('stops a resize at the text room under the box', () => {
+    const { onConfirm } = setup();
+    const box = screen.getByTestId('signature-box');
+    fireEvent.pointerDown(box.querySelector('[data-handle="se"]')!, { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse', clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(box.parentElement!, { pointerId: 1, clientX: 0, clientY: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm.mock.calls[0][0].box.y).toBeCloseTo(textRoom(a4), 1);
+  });
+
+  it('ignores right clicks and a second pointer', () => {
+    const { onConfirm } = setup();
+    const box = screen.getByTestId('signature-box');
+    const stage = box.parentElement!;
+    fireEvent.pointerDown(box, { pointerId: 1, isPrimary: true, button: 2, pointerType: 'mouse', clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 50, clientY: 0 });
+    fireEvent.pointerDown(box, { pointerId: 2, isPrimary: false, pointerType: 'touch', clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(stage, { pointerId: 2, clientX: 50, clientY: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledWith({ signPage: 2, box: { x: 318, y: 570, w: 166, h: 110 } });
+  });
+
+  it('ends a drag when pointer capture is lost', () => {
+    const { onConfirm } = setup();
+    const box = screen.getByTestId('signature-box');
+    const stage = box.parentElement!;
+    fireEvent.pointerDown(box, { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse', clientX: 0, clientY: 0 });
+    fireEvent(stage, Object.assign(new Event('lostpointercapture', { bubbles: true }), { pointerId: 1 }));
+    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 50, clientY: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm.mock.calls[0][0].box.x).toBe(318);
+  });
+
+  it('holds the box and Confirm until the preview has loaded', () => {
+    unstub();
+    setup();
+    expect(screen.queryByTestId('signature-box')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading the page preview…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  it('says so when a page preview fails to load', () => {
+    setup();
+    fireEvent.error(screen.getByAltText('Page 2 of the agreement'));
+    expect(screen.getByRole('alert')).toHaveTextContent("This page's preview couldn't be loaded");
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  it('ignores arrow keys and close while busy', () => {
+    const { onConfirm, onClose } = setup({ busy: true });
+    fireEvent.keyDown(screen.getByTestId('signature-box'), { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

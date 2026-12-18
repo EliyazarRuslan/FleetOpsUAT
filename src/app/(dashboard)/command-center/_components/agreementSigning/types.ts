@@ -57,3 +57,6 @@ export interface SigningTile {
 }
 
 export const ACTIVE_SIGNING_STATUSES: ReadonlySet<string> = new Set(['placing', 'awaiting', 'signed', 'unable']);
+
+/** Asks the section to open placement for one signing (bumped `seq` = a new ask). */
+export interface PlaceRequest { seq: number; signingId: string }

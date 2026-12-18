@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SigningActions from './SigningActions';
 import type { SigningSummary } from './types';
 
@@ -29,7 +29,7 @@ describe('SigningActions', () => {
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Wrong customer' } });
     fireEvent.click(confirm);
-    expect(onVoid).toHaveBeenCalledWith('Wrong customer');
+    expect(onVoid).toHaveBeenCalledWith('Wrong customer', expect.any(Function));
   });
 
   it('shows masked id and both downloads once signed', () => {
@@ -70,5 +70,23 @@ describe('SigningActions', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('Agreement unsigned — Other')).toBeInTheDocument();
     expect(screen.getByText('Hirer abroad')).toBeInTheDocument();
+  });
+
+  it('keeps the void dialog and its reason open until the void succeeds', () => {
+    const { onVoid } = setup(row());
+    fireEvent.click(screen.getByRole('button', { name: 'Void' }));
+    const reason = screen.getByLabelText(/Reason/);
+    expect(reason).toHaveAttribute('maxLength', '300');
+    fireEvent.change(reason, { target: { value: 'Wrong customer' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Void' }).at(-1)!);
+    expect(screen.getByLabelText(/Reason/)).toHaveValue('Wrong customer');
+    act(() => onVoid.mock.calls[0][1]());
+    expect(screen.queryByLabelText(/Reason/)).not.toBeInTheDocument();
+  });
+
+  it('words the void for an unsigned agreement', () => {
+    setup(row({ status: 'unable', unableReason: 'refused', signedUrl: null }));
+    fireEvent.click(screen.getByRole('button', { name: 'Void' }));
+    expect(screen.getByText(/The unsigned record stays in the audit trail/)).toBeInTheDocument();
   });
 });

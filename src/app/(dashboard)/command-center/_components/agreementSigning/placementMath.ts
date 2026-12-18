@@ -28,20 +28,33 @@ export function clampDisplayBox(box: Box, page: PageInfo): Box {
   return { ...inner, y: inner.y + room };
 }
 
-export const defaultDisplayBox = (page: PageInfo): Box => defaultBox(displaySize(page));
+export const MIN_W = 60;
+export const MIN_H = 24;
+
+export const defaultDisplayBox = (page: PageInfo): Box => clampDisplayBox(defaultBox(displaySize(page)), page);
 export const toDisplay = (box: Box, page: PageInfo): Box => displayedBox(box, page.width, page.height, page.rotate);
 export const toStored = (box: Box, page: PageInfo): Box => storedBox(box, page.width, page.height, page.rotate);
 
-/** Applies a drag of (dx, dy) points (y up) to one handle of `start`. */
-export function dragBox(start: Box, handle: Handle, dx: number, dy: number): Box {
-  const { x, y, w, h } = start;
-  switch (handle) {
-    case 'move': return { x: x + dx, y: y + dy, w, h };
-    case 'nw': return { x: x + dx, y, w: w - dx, h: h + dy };
-    case 'ne': return { x, y, w: w + dx, h: h + dy };
-    case 'sw': return { x: x + dx, y: y + dy, w: w - dx, h: h - dy };
-    case 'se': return { x, y: y + dy, w: w + dx, h: h - dy };
-  }
+const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), Math.max(lo, hi));
+
+/**
+ * Applies a drag of (dx, dy) points (y up) to one handle of `start` on `page`.
+ * A corner moves only its own two edges: the opposite corner stays put, and the
+ * dragged edges stop at the page (and the text room) and at the minimum size.
+ */
+export function dragBox(start: Box, handle: Handle, dx: number, dy: number, page: PageInfo): Box {
+  if (handle === 'move') return clampDisplayBox({ ...start, x: start.x + dx, y: start.y + dy }, page);
+  const size = displaySize(page);
+  const floor = Math.min(textRoom(page), size.height / 2);
+  let left = start.x;
+  let right = start.x + start.w;
+  let bottom = start.y;
+  let top = start.y + start.h;
+  if (handle === 'nw' || handle === 'sw') left = clamp(left + dx, 0, right - MIN_W);
+  else right = clamp(right + dx, left + MIN_W, size.width);
+  if (handle === 'nw' || handle === 'ne') top = clamp(top + dy, bottom + MIN_H, size.height);
+  else bottom = clamp(bottom + dy, floor, top - MIN_H);
+  return { x: left, y: bottom, w: right - left, h: top - bottom };
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -56,5 +69,5 @@ export function nudge(box: Box, key: string, shift: boolean): Box | null {
   return { ...box, x: box.x + dir[0] * step, y: box.y + dir[1] * step };
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => Math.round(n * 100) / 100 || 0;
 export const roundBox = (b: Box): Box => ({ x: round2(b.x), y: round2(b.y), w: round2(b.w), h: round2(b.h) });

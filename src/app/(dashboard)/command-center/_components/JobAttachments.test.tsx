@@ -10,10 +10,28 @@ vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ 
 vi.mock('@/lib/agreementSigning/flag', () => ({ agreementSigningEnabledInBrowserBundle: () => t.flag }));
 vi.mock('@/components/ui/Toast', () => ({ toast: { success: t.success, warning: t.warning, error: t.error } }));
 vi.mock('./agreementSigning/JobSigningSection', () => ({
-  default: ({ placeRequest }: { placeRequest: number }) => <p data-testid="signing-section">{placeRequest}</p>,
+  default: ({ placeRequest }: { placeRequest: { seq: number; signingId: string } | null }) => (
+    <p data-testid="signing-section">{placeRequest ? `${placeRequest.seq}:${placeRequest.signingId}` : 'none'}</p>
+  ),
 }));
+type TileProps = {
+  urls: string[]; children?: React.ReactNode;
+  hideRemove?: (url: string) => boolean; renderTileExtra?: (url: string) => React.ReactNode;
+};
 vi.mock('@/components/ui/case/CaseAttachments', () => ({
-  default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  default: ({ urls, children, hideRemove, renderTileExtra }: TileProps) => (
+    <div>
+      <ul aria-label="Tiles">
+        {urls.map(url => (
+          <li key={url} data-testid={`tile-${url}`}>
+            {hideRemove?.(url) ? 'locked' : 'removable'}
+            {renderTileExtra?.(url)}
+          </li>
+        ))}
+      </ul>
+      {children}
+    </div>
+  ),
 }));
 
 import JobAttachments from './JobAttachments';
@@ -127,11 +145,34 @@ describe('JobAttachments add panel', () => {
   it('asks the signing section to open placement once signing starts', async () => {
     fetchMock.mockResolvedValue(created({ success: true, data: { added: 1 }, signing: { id: 's1', status: 'placing' } }));
     renderCard();
-    expect(screen.getByTestId('signing-section')).toHaveTextContent('0');
+    expect(screen.getByTestId('signing-section')).toHaveTextContent('none');
     drop([pdf('a.pdf')]);
     fireEvent.click(signBoxes()[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
-    await waitFor(() => expect(screen.getByTestId('signing-section')).toHaveTextContent('1'));
+    await waitFor(() => expect(screen.getByTestId('signing-section')).toHaveTextContent('1:s1'));
+  });
+
+  it('hides Remove on a signing\'s files until voided, and badges them', async () => {
+    const tile = (photoId: string, signingId: string, status: string) => ({
+      photoId, role: 'original', signingId, status, stampStatus: null, signerName: null, unableReason: null, noOpenVisit: false, jobFailed: false,
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: [], signings: [tile('p1', 's1', 'awaiting'), tile('p2', 's0', 'voided')] }),
+    });
+    renderCard({ urls: ['/api/uploads/p1', '/api/uploads/p2', '/api/uploads/p3'] });
+    await waitFor(() => expect(screen.getByTestId('tile-/api/uploads/p3')).toHaveTextContent('removable'));
+    expect(screen.getByTestId('tile-/api/uploads/p1')).toHaveTextContent('locked');
+    expect(screen.getByTestId('tile-/api/uploads/p1')).toHaveTextContent('Awaiting signature');
+    expect(screen.getByTestId('tile-/api/uploads/p2')).toHaveTextContent('removable');
+    expect(screen.getByTestId('tile-/api/uploads/p2')).toHaveTextContent('Voided');
+  });
+
+  it('holds Remove on web uploads while the listing loads', () => {
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    renderCard({ urls: ['/api/uploads/p1', '/uploads/mobile.jpg'] });
+    expect(screen.getByTestId('tile-/api/uploads/p1')).toHaveTextContent('locked');
+    expect(screen.getByTestId('tile-/uploads/mobile.jpg')).toHaveTextContent('removable');
   });
 
   it('leaves the signing section out when the flag is off', () => {

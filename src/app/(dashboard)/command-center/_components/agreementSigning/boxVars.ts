@@ -22,7 +22,8 @@ export function boxPx(box: Box, pageHeight: number, scale: number) {
 
 /** Writes the four variables on `el`. Returns false (and writes nothing) for invalid input. */
 export function setBoxVars(el: HTMLElement | null, box: Box, pageHeight: number, scale: number): boolean {
-  if (!el || !(scale > 0) || ![box.x, box.y, box.w, box.h, pageHeight].every(finite)) return false;
+  if (!el || !finite(scale) || !(scale > 0) || !(pageHeight > 0)) return false;
+  if (![box.x, box.y, box.w, box.h, pageHeight].every(finite)) return false;
   const r = boxPx(box, pageHeight, scale);
   if (r.width <= 0 || r.height <= 0) return false;
   el.style.setProperty(BOX_VARS.x, px(r.left));

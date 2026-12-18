@@ -17,7 +17,8 @@ export interface SigningActionsProps {
   busy?: boolean;
   onPlace: () => void;
   onReplace: (file: File) => void;
-  onVoid: (reason: string) => void;
+  /** Call `done` once the void succeeded: the dialog stays open (with the typed reason) until then. */
+  onVoid: (reason: string, done: () => void) => void;
   onRetry: () => void;
 }
 
@@ -78,16 +79,16 @@ export default function SigningActions({
       )}
       <ConfirmDialog
         open={voidOpen}
-        onClose={() => setVoidOpen(false)}
-        onConfirm={({ reason }) => {
-          setVoidOpen(false);
-          onVoid(reason);
-        }}
+        onClose={() => { if (!busy) setVoidOpen(false); }}
+        onConfirm={({ reason }) => onVoid(reason, () => setVoidOpen(false))}
         title="Void this agreement?"
-        description="The signed copy stays in the audit trail. Upload a new PDF afterwards to collect a fresh signature."
+        description={status === 'unable'
+          ? 'The unsigned record stays in the audit trail. Upload a new PDF afterwards to collect a signature.'
+          : 'The signed copy stays in the audit trail. Upload a new PDF afterwards to collect a fresh signature.'}
         confirmLabel="Void"
         variant="danger"
-        reason={{ label: 'Reason', minLength: 3 }}
+        loading={busy}
+        reason={{ label: 'Reason', minLength: 3, maxLength: 300 }}
       />
     </section>
   );

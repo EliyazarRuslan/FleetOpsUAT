@@ -18,7 +18,7 @@ import { uploadJobAttachments } from '../_lib/uploadJobAttachments';
 import PendingUploads, { isPdfFile, type PickedFile } from './PendingUploads';
 import JobSigningSection from './agreementSigning/JobSigningSection';
 import SigningBadge from './agreementSigning/SigningBadge';
-import { ACTIVE_SIGNING_STATUSES, type SigningTile } from './agreementSigning/types';
+import { ACTIVE_SIGNING_STATUSES, type SigningTile, type PlaceRequest } from './agreementSigning/types';
 import {
   photoCaptionMap,
   type PhotoCaption,
@@ -72,7 +72,7 @@ export default function JobAttachments({
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const nextId = useRef(0);
-  const [placeRequest, setPlaceRequest] = useState(0);
+  const [placeRequest, setPlaceRequest] = useState<PlaceRequest | null>(null);
   // Focus goes back to the toggle once it is enabled again (it is disabled while uploading).
   const refocus = useRef(false);
   useEffect(() => {
@@ -87,7 +87,7 @@ export default function JobAttachments({
   // paths carry their metadata in workshop_scopes, so skip the fetch when the
   // job has no Photo-row attachments.
   const hasWebUploads = urls.some((u) => photoIdFromUploadUrl(u) !== null);
-  const { data: listing } = useQuery<AttachmentListing>({
+  const { data: listing, isPending: listingPending } = useQuery<AttachmentListing>({
     // Own key under the shared prefix: this listing also carries signing tiles.
     queryKey: ['detailing-attachments', jobId, 'job-card'],
     queryFn: async () => {
@@ -122,6 +122,14 @@ export default function JobAttachments({
   // Wait for the listing before offering the tickbox, so it never flashes on a job that already has one.
   const listingKnown = !hasWebUploads || listing !== undefined;
   const offerSigning = signingOn && signingEligible && listingKnown && !hasActiveSigning;
+
+  // A signing's files are voided, not removed (the server refuses the detach). While the
+  // listing loads it is unknown which web uploads belong to one, so their Remove waits.
+  function hideRemoveFor(url: string): boolean {
+    if (signingOn && hasWebUploads && listingPending && photoIdFromUploadUrl(url) !== null) return true;
+    const t = tileByUrl.get(url);
+    return !!t && t.status !== 'voided';
+  }
 
   function closePanel() {
     setPanelOpen(false);
@@ -165,9 +173,10 @@ export default function JobAttachments({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['detailing'] }),
         queryClient.invalidateQueries({ queryKey: ['detailing-attachments', jobId] }),
-        ...(outcome.signingStarted ? [queryClient.invalidateQueries({ queryKey: ['agreement-signing', jobId] })] : []),
+        queryClient.invalidateQueries({ queryKey: ['agreement-signing', jobId] }),
       ]);
-      if (outcome.signingStarted) setPlaceRequest(n => n + 1);
+      const signingId = outcome.signingId;
+      if (signingId) setPlaceRequest(r => ({ seq: (r?.seq ?? 0) + 1, signingId }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -255,9 +264,8 @@ export default function JobAttachments({
         emptyText="No attachments yet."
         onRemove={canDo('delete-attachment') ? setPendingRemove : undefined}
         removingUrl={removingUrl}
-        // A signing's files are voided, not removed (the server refuses the detach).
-        hideRemove={url => { const t = tileByUrl.get(url); return !!t && t.status !== 'voided'; }}
-        renderTileExtra={url => { const t = tileByUrl.get(url); return t ? <div className="mt-1"><SigningBadge state={t} /></div> : null; }}
+        hideRemove={url => hideRemoveFor(url)}
+        renderTileExtra={url => { const t = tileByUrl.get(url); return t ? <div className="mt-1 min-w-0"><SigningBadge state={t} fit /></div> : null; }}
       >
         {signingOn && (
           <JobSigningSection

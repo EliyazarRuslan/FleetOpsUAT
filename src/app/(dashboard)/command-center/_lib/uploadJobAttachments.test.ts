@@ -11,6 +11,7 @@ describe('uploadNotices', () => {
   it('asks for the signature box once signing starts', () => {
     const outcome = uploadNotices({ success: true, data: { added: 1 }, signing: { id: 's1', status: 'placing' } }, 1);
     expect(outcome.signingStarted).toBe(true);
+    expect(outcome.signingId).toBe('s1');
     expect(outcome.notices).toEqual([
       { tone: 'success', message: 'Uploaded 1 attachment. Place the signature box to send it to the CCR phone.' },
     ]);

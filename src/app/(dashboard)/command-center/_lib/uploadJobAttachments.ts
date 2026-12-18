@@ -4,7 +4,7 @@
  * are still attached), so `signing.error` and `warning` are read on success.
  */
 export type UploadNotice = { tone: 'success' | 'warning'; message: string };
-export type UploadOutcome = { added: number; signingStarted: boolean; notices: UploadNotice[] };
+export type UploadOutcome = { added: number; signingStarted: boolean; signingId?: string; notices: UploadNotice[] };
 
 type UploadResponse = {
   success?: boolean;
@@ -31,7 +31,7 @@ export function uploadNotices(json: UploadResponse, sent: number): UploadOutcome
     { tone: 'success', message: `${uploaded}. Place the signature box to send it to the CCR phone.` },
   ];
   if (json.warning === 'LEG_ALREADY_DELIVERED') notices.push({ tone: 'warning', message: DELIVERED_WARNING });
-  return { added, signingStarted: true, notices };
+  return { added, signingStarted: true, signingId: signing.id, notices };
 }
 
 /** Throws with the route's message on failure. `signIndex` marks the one PDF the customer signs. */

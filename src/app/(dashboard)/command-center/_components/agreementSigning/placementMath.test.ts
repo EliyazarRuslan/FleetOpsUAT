@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampDisplayBox, defaultDisplayBox, dragBox, nudge, textRoom, toDisplay, toStored } from './placementMath';
+import { clampDisplayBox, defaultDisplayBox, dragBox, nudge, roundBox, textRoom, toDisplay, toStored } from './placementMath';
 
 const a4 = { width: 595.44, height: 842.4, cropX: 0, cropY: 0, rotate: 0 };
 const turned = { width: 842.4, height: 595.44, cropX: 0, cropY: 0, rotate: 90 };
@@ -29,8 +29,34 @@ describe('placementMath', () => {
   });
 
   it('resizes from each corner', () => {
-    expect(dragBox(box, 'se', 10, -10)).toEqual({ x: 318, y: 560, w: 176, h: 120 });
-    expect(dragBox(box, 'nw', -10, 10)).toEqual({ x: 308, y: 570, w: 176, h: 120 });
-    expect(dragBox(box, 'move', 5, 5)).toEqual({ x: 323, y: 575, w: 166, h: 110 });
+    expect(dragBox(box, 'se', 10, -10, a4)).toEqual({ x: 318, y: 560, w: 176, h: 120 });
+    expect(dragBox(box, 'nw', -10, 10, a4)).toEqual({ x: 308, y: 570, w: 176, h: 120 });
+    expect(dragBox(box, 'ne', 10, 10, a4)).toEqual({ x: 318, y: 570, w: 176, h: 120 });
+    expect(dragBox(box, 'sw', -10, -10, a4)).toEqual({ x: 308, y: 560, w: 176, h: 120 });
+    expect(dragBox(box, 'move', 5, 5, a4)).toEqual({ x: 323, y: 575, w: 166, h: 110 });
+  });
+
+  it('keeps the opposite corner fixed past the minimum size', () => {
+    // nw dragged far right and down: the right and bottom edges stay.
+    expect(dragBox(box, 'nw', 500, -500, a4)).toEqual({ x: 484 - 60, y: 570, w: 60, h: 24 });
+    // se dragged far left and up: the left and top edges stay.
+    expect(dragBox(box, 'se', -500, 500, a4)).toEqual({ x: 318, y: 680 - 24, w: 60, h: 24 });
+  });
+
+  it('stops each dragged edge at the page and the text room', () => {
+    expect(dragBox(box, 'nw', -1000, 1000, a4)).toEqual({ x: 0, y: 570, w: 484, h: 842.4 - 570 });
+    expect(dragBox(box, 'se', 1000, -1000, a4)).toEqual({ x: 318, y: textRoom(a4), w: 595.44 - 318, h: 680 - textRoom(a4) });
+    expect(dragBox(box, 'move', 1000, 0, a4)).toMatchObject({ x: 595.44 - 166, w: 166 });
+  });
+
+  it('round-trips display and stored space at 180 and 270 degrees', () => {
+    const upside = { ...a4, rotate: 180 };
+    const left = { ...turned, rotate: 270 };
+    expect(roundBox(toDisplay(toStored(box, upside), upside))).toEqual(box);
+    expect(roundBox(toDisplay(toStored(box, left), left))).toEqual(box);
+  });
+
+  it('never returns negative zero', () => {
+    expect(Object.is(roundBox({ x: -0.0001, y: 1, w: 60, h: 24 }).x, 0)).toBe(true);
   });
 });

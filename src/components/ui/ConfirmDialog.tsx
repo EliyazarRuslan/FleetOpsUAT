@@ -20,6 +20,8 @@ interface ReasonField {
   required?: boolean;
   /** Minimum trimmed length (e.g. an audited override reason); shown as a hint. */
   minLength?: number;
+  /** Maximum length; the textarea stops accepting text past it. */
+  maxLength?: number;
 }
 
 interface ConfirmDialogProps {
@@ -111,9 +113,14 @@ function ConfirmBody({
                 value={reasonText}
                 onChange={(e) => setReasonText(e.target.value)}
                 placeholder={reason.placeholder}
+                maxLength={reason.maxLength}
                 className={cn(FIELD_CLASS, 'h-auto')}
               />
-              {reason.minLength ? <span className="block text-xs font-normal text-neutral-500">At least {reason.minLength} characters</span> : null}
+              {reason.minLength ? (
+                <span className="block text-xs font-normal text-neutral-500">
+                  {reason.maxLength ? `${reason.minLength}–${reason.maxLength} characters` : `At least ${reason.minLength} characters`}
+                </span>
+              ) : null}
             </label>
           )}
           {typedConfirmation && (

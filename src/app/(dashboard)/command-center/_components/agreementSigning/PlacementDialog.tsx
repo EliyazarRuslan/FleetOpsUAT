@@ -25,11 +25,11 @@ export interface PlacementDialogProps {
 
 type Drag = { handle: Handle; startX: number; startY: number; box: Box; pointerId: number };
 
-const CORNERS: { handle: Exclude<Handle, 'move'>; className: string; label: string }[] = [
-  { handle: 'nw', className: '-left-1.5 -top-1.5 cursor-nwse-resize', label: 'top left' },
-  { handle: 'ne', className: '-right-1.5 -top-1.5 cursor-nesw-resize', label: 'top right' },
-  { handle: 'sw', className: '-bottom-1.5 -left-1.5 cursor-nesw-resize', label: 'bottom left' },
-  { handle: 'se', className: '-bottom-1.5 -right-1.5 cursor-nwse-resize', label: 'bottom right' },
+const CORNERS: { handle: Exclude<Handle, 'move'>; className: string }[] = [
+  { handle: 'nw', className: '-left-1.5 -top-1.5 cursor-nwse-resize' },
+  { handle: 'ne', className: '-right-1.5 -top-1.5 cursor-nesw-resize' },
+  { handle: 'sw', className: '-bottom-1.5 -left-1.5 cursor-nesw-resize' },
+  { handle: 'se', className: '-bottom-1.5 -right-1.5 cursor-nwse-resize' },
 ];
 
 function initialPage(signing: SigningSummary, placement: Placement): number {
@@ -43,6 +43,12 @@ function initialBox(signing: SigningSummary, placement: Placement, index: number
   return defaultDisplayBox(page);
 }
 
+/** Pixels per point for a loaded preview; 0 while it is loading, broken or not laid out. */
+function measureScale(img: HTMLImageElement, pageWidth: number): number {
+  if (!img.complete || img.naturalWidth === 0 || img.clientWidth === 0) return 0;
+  return img.clientWidth / pageWidth;
+}
+
 /**
  * Staff confirm where the customer's signature goes: pick a page, drag or
  * resize the box (pointer or arrow keys), confirm. The box is kept in upright
@@ -54,39 +60,50 @@ export default function PlacementDialog({
   const [pageIndex, setPageIndex] = useState(() => initialPage(signing, placement));
   const [box, setBox] = useState<Box>(() => initialBox(signing, placement, initialPage(signing, placement)));
   const [scale, setScale] = useState(0);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
+  const [broken, setBroken] = useState<number | null>(null);
+  // Callback refs: the Dialog mounts its portal a render later, so plain refs would be
+  // empty when the effects first run and the observer would never attach.
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const page = placement.pages[pageIndex];
   const size = displaySize(page);
+  const ready = scale > 0 && broken !== pageIndex;
 
   // Pixels per point: follows the rendered preview width.
   useEffect(() => {
-    const img = imageRef.current;
-    if (!open || !img) return;
-    const measure = () => setScale(img.clientWidth > 0 ? img.clientWidth / size.width : 0);
+    if (!open || !image) return;
+    const measure = () => setScale(measureScale(image, size.width));
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(img);
-    return () => observer.disconnect();
-  }, [open, size.width, pageIndex]);
+    image.addEventListener('load', measure);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(image);
+    return () => {
+      image.removeEventListener('load', measure);
+      observer?.disconnect();
+    };
+  }, [open, image, size.width]);
 
   useLayoutEffect(() => {
-    setBoxVars(stageRef.current, box, size.height, scale);
-  }, [box, size.height, scale]);
+    setBoxVars(stage, box, size.height, scale);
+  }, [stage, box, size.height, scale]);
 
   function choosePage(index: number) {
+    if (index === pageIndex) return;
+    drag.current = null;
+    setScale(0);
     setPageIndex(index);
     setBox(defaultDisplayBox(placement.pages[index]));
   }
 
-  const place = (next: Box) => setBox(clampDisplayBox(next, page));
-
   function startDrag(handle: Handle, e: PointerEvent<HTMLElement>) {
-    if (busy) return;
+    if (busy || !ready || drag.current || !e.isPrimary) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    // preventDefault stops the browser focusing the box: do it so arrow keys work next.
+    boxRef.current?.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drag.current = { handle, startX: e.clientX, startY: e.clientY, box, pointerId: e.pointerId };
   }
@@ -95,7 +112,7 @@ export default function PlacementDialog({
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId || !(scale > 0)) return;
     // Screen y grows downward; page points grow upward.
-    place(dragBox(d.box, d.handle, (e.clientX - d.startX) / scale, -(e.clientY - d.startY) / scale));
+    setBox(dragBox(d.box, d.handle, (e.clientX - d.startX) / scale, -(e.clientY - d.startY) / scale, page));
   }
 
   function endDrag(e: PointerEvent<HTMLElement>) {
@@ -103,10 +120,11 @@ export default function PlacementDialog({
   }
 
   function onBoxKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (busy) return;
     const next = nudge(box, e.key, e.shiftKey);
     if (!next) return;
     e.preventDefault();
-    place(next);
+    setBox(clampDisplayBox(next, page));
   }
 
   const confirm = () => onConfirm({ signPage: pageIndex + 1, box: roundBox(toStored(box, page)) });
@@ -114,7 +132,7 @@ export default function PlacementDialog({
   return (
     <Dialog
       isOpen={open}
-      onClose={onClose}
+      onClose={() => { if (!busy) onClose(); }}
       size="xl"
       ariaLabel="Place the customer's signature"
       header={(
@@ -127,11 +145,12 @@ export default function PlacementDialog({
         <ModalFooter
           primaryLabel="Confirm"
           onPrimary={confirm}
+          disabled={!ready}
           loading={busy}
           cancelLabel="Cancel signing"
           onCancel={onCancelSigning}
           secondary={(
-            <Button type="button" variant="command" onClick={() => setBox(defaultDisplayBox(page))} disabled={busy}>
+            <Button type="button" variant="command" onClick={() => setBox(defaultDisplayBox(page))} disabled={busy || !ready}>
               Reset to default
             </Button>
           )}
@@ -162,33 +181,53 @@ export default function PlacementDialog({
           <p className="mb-2 text-xs text-neutral-600">
             Drag the box onto the Hirer&apos;s signature line, or use the arrow keys (Shift for bigger steps). Page {pageIndex + 1} of {placement.pages.length}.
           </p>
-          <div ref={stageRef} className="relative select-none touch-none" onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
+          <div ref={setStage} className="relative select-none" onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
             {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-scoped preview route */}
-            <img ref={imageRef} src={placement.pageImageUrls[pageIndex]} alt={`Page ${pageIndex + 1} of the agreement`} className="block w-full" draggable={false} onLoad={() => imageRef.current && setScale(imageRef.current.clientWidth / size.width)} />
-            <div
-              role="group"
-              tabIndex={0}
-              aria-label="Signature box. Arrow keys move it, Shift moves further."
-              aria-roledescription="draggable box"
-              data-testid="signature-box"
-              onKeyDown={onBoxKey}
-              onPointerDown={e => startDrag('move', e)}
-              // flat-allow: draggable signature box on the page preview
-              className={`absolute left-[var(--box-x)] top-[var(--box-y)] h-[var(--box-h)] w-[var(--box-w)] cursor-move border-2 border-dashed border-[var(--color-primary)] bg-[var(--color-primary-50)]/40 ${FOCUS_RING}`}
-            >
-              <span className="pointer-events-none absolute inset-x-0 top-1 text-center text-xs font-semibold text-ink">Signature</span>
-              {CORNERS.map(c => (
-                <span
-                  key={c.handle}
-                  aria-hidden
-                  data-handle={c.handle}
-                  onPointerDown={e => startDrag(c.handle, e)}
-                  // flat-allow: resize handle
-                  className={`absolute size-3 rounded-sm border border-ink bg-surface ${c.className}`}
-                />
-              ))}
-            </div>
+            <img
+              ref={setImage}
+              key={pageIndex}
+              src={placement.pageImageUrls[pageIndex]}
+              alt={`Page ${pageIndex + 1} of the agreement`}
+              className="block w-full"
+              draggable={false}
+              onError={() => setBroken(pageIndex)}
+            />
+            {broken === pageIndex ? (
+              <p role="alert" className="py-6 text-center text-sm text-[var(--status-danger-fg)]">
+                This page&apos;s preview couldn&apos;t be loaded. Pick another page or cancel signing.
+              </p>
+            ) : !ready ? (
+              <p role="status" className="py-2 text-center text-xs text-neutral-600">Loading the page preview…</p>
+            ) : (
+              <div
+                ref={boxRef}
+                role="group"
+                tabIndex={0}
+                aria-label="Signature box. Arrow keys move it, Shift moves further."
+                aria-roledescription="draggable box"
+                data-testid="signature-box"
+                onKeyDown={onBoxKey}
+                onPointerDown={e => startDrag('move', e)}
+                // flat-allow: draggable signature box on the page preview
+                className={`absolute left-[var(--box-x)] top-[var(--box-y)] h-[var(--box-h)] w-[var(--box-w)] cursor-move touch-none border-2 border-dashed border-[var(--color-primary)] bg-[var(--color-primary-50)]/40 ${FOCUS_RING}`}
+              >
+                <span className="pointer-events-none absolute inset-x-0 top-1 text-center text-xs font-semibold text-ink">Signature</span>
+                {CORNERS.map(c => (
+                  <span
+                    key={c.handle}
+                    aria-hidden
+                    data-handle={c.handle}
+                    onPointerDown={e => startDrag(c.handle, e)}
+                    // flat-allow: resize handle (the ::before widens the touch target)
+                    className={`absolute size-3 touch-none rounded-sm border border-ink bg-surface before:absolute before:-inset-2 before:content-[''] ${c.className}`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
+          <p aria-live="polite" className="sr-only">
+            {ready ? `Signature box at ${Math.round(box.x)}, ${Math.round(box.y)} points, ${Math.round(box.w)} by ${Math.round(box.h)}.` : ''}
+          </p>
         </div>
       </div>
     </Dialog>
