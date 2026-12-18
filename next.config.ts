@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
       // The static guide was replaced by the in-app /guide.
       { source: '/user-guide.html', destination: '/guide', permanent: false },
       { source: '/m/assignments/breakdown/:id', destination: '/m/assignments/breakdown?id=:id', permanent: false },
-      { source: '/m/assignments/detailing/:id', destination: '/m/assignments/detailing?id=:id', permanent: false },
+      { source: '/m/assignments/detailing/:id((?!agreement$).*)', destination: '/m/assignments/detailing?id=:id', permanent: false },
       { source: '/m/recoveries/job/:id', destination: '/m/recoveries/job?id=:id', permanent: false },
       { source: '/m/recoveries/:id((?!new$|detail$|job$).*)', destination: '/m/recoveries/detail?id=:id', permanent: false },
       { source: '/m/voucher-forms/:id((?!detail$).*)', destination: '/m/voucher-forms/detail?id=:id', permanent: false },
