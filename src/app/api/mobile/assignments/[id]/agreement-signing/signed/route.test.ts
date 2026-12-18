@@ -51,3 +51,13 @@ describe('GET mobile signed copy', () => {
     log.mockRestore();
   });
 });
+
+describe('GET mobile signed copy — versions', () => {
+  it('404 for a v naming another agreement', async () => {
+    m.getActiveForJob.mockResolvedValue(stamped());
+    m.uploadBytes.mockResolvedValue(pdf);
+    expect((await GET(getReq('/signed?v=old-sig'), ctx())).status).toBe(404);
+    expect(m.uploadBytes).not.toHaveBeenCalled();
+    expect((await GET(getReq('/signed?v=sig1'), ctx())).status).toBe(200);
+  });
+});

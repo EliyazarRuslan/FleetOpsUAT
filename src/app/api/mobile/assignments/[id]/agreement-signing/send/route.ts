@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { getMailerStatus, MAX_ATTACHMENT_BYTES, MailAttachmentTooLarge } from '@/lib/mailer';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { mobileFail, mobileSigningRoute } from '@/server/agreementSigning/mobileAccess';
-import { loadSigningPrefill, readSignedCopy } from '@/server/agreementSigning/mobileView';
+import { jobPlate } from '@/server/agreementSigning/jobFiles';
+import { readSignedCopy } from '@/server/agreementSigning/mobileView';
 import { readJson } from '@/server/agreementSigning/routeKit';
 import { sendSigningCopy } from '@/server/agreementSigning/sendCopy';
 import { getActiveForJob } from '@/server/agreementSigning/store';
@@ -36,7 +37,7 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
     if (pdf.byteLength > MAX_ATTACHMENT_BYTES) return mobileFail('The PDF is too large to email', 413);
 
     try {
-      const { plate } = await loadSigningPrefill(pool, access.jobId);
+      const plate = await jobPlate(pool, access.jobId);
       const result = await sendSigningCopy({
         pool, row, plate, pdf, to,
         actor: { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email },

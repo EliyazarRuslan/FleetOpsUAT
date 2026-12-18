@@ -6,6 +6,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { unableBodySchema } from '@/server/agreementSigning/schemas';
 import { mobileFail, mobileSigningRoute, mobileStateError } from '@/server/agreementSigning/mobileAccess';
+import { auditMobileSigning } from '@/server/agreementSigning/mobileAudit';
 import { mobileStatus } from '@/server/agreementSigning/mobileView';
 import { readJson } from '@/server/agreementSigning/routeKit';
 import { getById, recordUnable } from '@/server/agreementSigning/store';
@@ -21,14 +22,16 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
     const blocked = mobileStateError(row, body.originalSha256);
     if (blocked) throw blocked;
     if (!access.canSign) return mobileFail('You have no open handover visit on this job', 409, 'AGREEMENT_SIGN_NOT_OPEN_RENTAL');
+    const witness = { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email };
     const { row: updated } = await recordUnable(pool, {
       signingId: row.id,
       originalSha256: body.originalSha256,
       clientId: body.clientId,
       reason: body.reason,
-      note: body.note ?? null,
-      witness: { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email },
+      note: body.note || null,
+      witness,
     });
+    auditMobileSigning(updated, 'AGREEMENT_UNABLE', witness, { reason: body.reason, note: body.note || null });
     return ok(updated);
   });
 }

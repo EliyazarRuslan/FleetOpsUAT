@@ -19,6 +19,7 @@ vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => mobileModule('uploadBy
 vi.mock('@/lib/rate-limit', () => mobileModule('rateLimit'));
 vi.mock('@/lib/mailer', () => mobileModule('mailer'));
 vi.mock('@/server/agreementSigning/sendCopy', () => mobileModule('sendCopy'));
+vi.mock('@/server/audit', () => mobileModule('audit'));
 
 import { POST } from './route';
 
@@ -146,5 +147,48 @@ describe('POST mobile sign', () => {
     const { status, body: res } = await read(await sign({ name: '陈' }));
     expect(status).toBe(400);
     expect(res.error).toBe("Use English letters for the name (other scripts can't be printed on the PDF yet).");
+  });
+});
+
+describe('POST mobile sign — hardening', () => {
+  it.each(['../other/pad1', './pad1', 'a/b', 'pad 1'])('400 for an unsafe signature photo id %j, image never read', async id => {
+    expect((await sign({ signatureClientPhotoId: id })).status).toBe(400);
+    expect(m.signatureBytes).not.toHaveBeenCalled();
+  });
+
+  it('audits a fresh sign without the NRIC or the signature location', async () => {
+    await sign();
+    expect(m.logAudit).toHaveBeenCalledTimes(1);
+    const entry = m.logAudit.mock.calls[0][0];
+    expect(entry).toMatchObject({
+      fieldName: 'AGREEMENT_SIGNED', userId: 0, userEmail: 'mobile:m1', module: 'detailing',
+      recordTable: 'fc_job_agreement_signings', recordId: 'sig1',
+    });
+    expect(entry.newValue).not.toMatch(/123A|pad1|uploads/);
+  });
+
+  it('does not audit a replay', async () => {
+    m.getById.mockResolvedValue(awaiting({ status: 'signed', stampStatus: 'done', clientSignId: 'cs1' }));
+    await sign();
+    expect(m.logAudit).not.toHaveBeenCalled();
+  });
+
+  it('still answers 200 when the audit write fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.logAudit.mockRejectedValue(new Error('audit down'));
+    expect((await sign()).status).toBe(200);
+    await flushAfter();
+    log.mockRestore();
+  });
+
+  it('a replay retries a failed stamp once it has cooled down, not before', async () => {
+    m.getById.mockResolvedValue(awaiting({ status: 'signed', stampStatus: 'failed', clientSignId: 'cs1', updatedAt: new Date() }));
+    await sign();
+    await flushAfter();
+    expect(m.finishStamp).not.toHaveBeenCalled();
+    m.getById.mockResolvedValue(awaiting({ status: 'signed', stampStatus: 'failed', clientSignId: 'cs1', updatedAt: new Date(Date.now() - 5 * 60_000) }));
+    await sign();
+    await flushAfter();
+    expect(m.finishStamp).toHaveBeenCalledWith(expect.anything(), 'sig1');
   });
 });

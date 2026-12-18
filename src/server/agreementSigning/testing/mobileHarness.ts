@@ -30,6 +30,7 @@ export const m = {
   rate: vi.fn(),
   mailerEnabled: true,
   sendSigningCopy: vi.fn(),
+  logAudit: vi.fn(),
 };
 
 const pool = {
@@ -73,6 +74,7 @@ const modules = {
     MailAttachmentTooLarge: class extends Error {},
   },
   sendCopy: { sendSigningCopy: (...a: unknown[]) => m.sendSigningCopy(...a) },
+  audit: { logAudit: (...a: unknown[]) => m.logAudit(...a) },
 };
 
 export function mobileModule(name: keyof typeof modules) {
@@ -95,6 +97,7 @@ export function resetMobileHarness() {
   m.loadAgreements.mockResolvedValue(new Map([['SLX1234A', { agreementNo: 'A1', customerEmail: 'billing@example.com' }]]));
   m.getSigningPages.mockResolvedValue([{ width: 595.44, height: 842.4, cropX: 0, cropY: 0, rotate: 0 }]);
   m.finishStamp.mockResolvedValue({ ok: true });
+  m.logAudit.mockResolvedValue(undefined);
   myPair();
 }
 

@@ -77,13 +77,18 @@ export async function loadSigningPrefill(pool: Pool, jobId: string): Promise<Sig
 }
 
 async function signPageGeometry(row: SigningRow) {
+  // Only a sign still to happen (or a stamp still to finish) needs the box drawn.
+  if (row.status === 'unable' || (row.status === 'signed' && row.stampStatus === 'done')) return null;
   if (!row.signPage || row.boxX === null || row.boxY === null || row.boxW === null || row.boxH === null) return null;
   try {
     const page = (await getSigningPages(row.id))[row.signPage - 1];
     if (!page) return null;
     const quarter = page.rotate === 90 || page.rotate === 270;
     return {
-      box: displayedBox({ x: row.boxX, y: row.boxY, w: row.boxW, h: row.boxH }, page.width, page.height, page.rotate),
+      box: displayedBox(
+        { x: Number(row.boxX), y: Number(row.boxY), w: Number(row.boxW), h: Number(row.boxH) },
+        page.width, page.height, page.rotate,
+      ),
       pageWidth: quarter ? page.height : page.width,
       pageHeight: quarter ? page.width : page.height,
     };

@@ -54,3 +54,14 @@ describe('GET mobile page image', () => {
     expect(m.getPageImage).not.toHaveBeenCalled();
   });
 });
+
+describe('GET mobile page image — versions', () => {
+  it('404 for a v naming a replaced agreement, never the new pages', async () => {
+    m.getActiveForJob.mockResolvedValue(signingRow({ status: 'awaiting', pageCount: 2 }));
+    m.getPageImage.mockResolvedValue(Buffer.from('jpeg'));
+    const res = await GET(req('1', '?v=old-sig'), pageCtx('1'));
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe('Agreement version changed');
+    expect(m.getPageImage).not.toHaveBeenCalled();
+  });
+});

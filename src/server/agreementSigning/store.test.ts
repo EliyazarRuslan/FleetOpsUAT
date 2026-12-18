@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { sql } from '@/lib/db';
 import {
   cancelPlacing, clampSignedAt, confirmPlacement, createPlacing, getActiveForJob, getById,
-  getHistoryForJob, recordSign, recordUnable, replaceSigning, setStampResult, voidSigning,
+  getHistoryForJob, recordSent, recordSign, recordUnable, replaceSigning, setStampResult, voidSigning,
 } from './store';
 import type { SigningStatus } from './types';
 
@@ -336,4 +336,23 @@ it('preserves the original SQL error when rollback also fails', async () => {
   db.tx.rollback.mockRejectedValueOnce(rollbackError);
   await expect(createPlacing(db.pool, placing)).rejects.toBe(failure);
   expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/^\[agreement-signing\]/), rollbackError);
+});
+
+describe('recordSent', () => {
+  it('stores the first address and the joined list, truncated to the column sizes, with a sent event', async () => {
+    const long = `${'x'.repeat(260)}@example.com`;
+    const to = [long, ...Array.from({ length: 2 }, (_, i) => `${'y'.repeat(390)}${i}@example.com`)];
+    const db = mockPool([row('signed')], []);
+    await recordSent(db.pool, 'doc', to, 'mobile1');
+    expect(db.statements[0].sql).toMatch(/customer_email = @email, sent_to = @sentTo, sent_at = GETDATE\(\)/);
+    expect(db.statements[0].inputs.email).toBe(long.slice(0, 255));
+    expect(db.statements[0].inputs.sentTo).toBe(to.join(', ').slice(0, 800));
+    expectEvents(db, 'sent');
+  });
+
+  it('stores a short list as given', async () => {
+    const db = mockPool([row('signed')], []);
+    await recordSent(db.pool, 'doc', ['a@example.com', 'b@example.com'], 'mobile1');
+    expect(db.statements[0].inputs).toMatchObject({ email: 'a@example.com', sentTo: 'a@example.com, b@example.com' });
+  });
 });

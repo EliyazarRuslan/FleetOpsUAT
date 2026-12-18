@@ -17,6 +17,7 @@ vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => mobileModule('uploadBy
 vi.mock('@/lib/rate-limit', () => mobileModule('rateLimit'));
 vi.mock('@/lib/mailer', () => mobileModule('mailer'));
 vi.mock('@/server/agreementSigning/sendCopy', () => mobileModule('sendCopy'));
+vi.mock('@/server/audit', () => mobileModule('audit'));
 
 import { POST } from './route';
 
@@ -59,5 +60,23 @@ describe('POST mobile unable', () => {
     m.getById.mockResolvedValue(awaiting());
     myPair({ completed: true });
     expect((await (await unable()).json()).code).toBe('AGREEMENT_SIGN_NOT_OPEN_RENTAL');
+  });
+});
+
+describe('POST mobile unable — hardening', () => {
+  it('audits a fresh unable, not a replay', async () => {
+    await unable({ reason: 'other', note: 'Hirer abroad' });
+    expect(m.logAudit).toHaveBeenCalledTimes(1);
+    expect(m.logAudit.mock.calls[0][0]).toMatchObject({ fieldName: 'AGREEMENT_UNABLE', userEmail: 'mobile:m1', recordId: 'sig1' });
+    expect(JSON.parse(m.logAudit.mock.calls[0][0].newValue)).toEqual({ reason: 'other', note: 'Hirer abroad' });
+    m.logAudit.mockClear();
+    m.getById.mockResolvedValue(awaiting({ status: 'unable', clientSignId: 'u1' }));
+    await unable();
+    expect(m.logAudit).not.toHaveBeenCalled();
+  });
+
+  it('stores an empty note as null', async () => {
+    await unable({ reason: 'customer_refused', note: '' });
+    expect(m.recordUnable.mock.calls[0][1].note).toBeNull();
   });
 });

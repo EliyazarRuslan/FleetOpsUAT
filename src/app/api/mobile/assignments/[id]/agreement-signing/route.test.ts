@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signingRow } from '@/server/agreementSigning/testing/routeHarness';
 import {
-  SHA, ctx, getReq, m, mobileModule, myPair, resetMobileHarness,
+  SHA, ctx, flushAfter, getReq, m, mobileModule, myPair, resetMobileHarness,
 } from '@/server/agreementSigning/testing/mobileHarness';
 
 vi.mock('@/lib/mobile-auth', () => mobileModule('auth'));
@@ -107,5 +107,45 @@ describe('GET mobile agreement-signing', () => {
     expect(body.data.signing).toMatchObject({
       signerName: 'Tan', canSign: false, signedUrl: '/api/mobile/assignments/JOB-1/agreement-signing/signed?v=sig1',
     });
+  });
+});
+
+describe('GET mobile agreement-signing — stamp retry', () => {
+  const signed = (o = {}) => awaiting({ status: 'signed', clientSignId: 'cs1', ...o });
+
+  it('retries a stamp that failed over 30 s ago, not a fresh failure', async () => {
+    m.getActiveForJob.mockResolvedValue(signed({ stampStatus: 'failed', updatedAt: new Date() }));
+    await GET(getReq(), ctx());
+    await flushAfter();
+    expect(m.finishStamp).not.toHaveBeenCalled();
+    m.getActiveForJob.mockResolvedValue(signed({ stampStatus: 'failed', updatedAt: new Date(Date.now() - 5 * 60_000) }));
+    expect((await GET(getReq(), ctx())).status).toBe(200);
+    await flushAfter();
+    expect(m.finishStamp).toHaveBeenCalledWith(expect.anything(), 'sig1');
+  });
+
+  it('retries a stamp stranded in pending, never a done one', async () => {
+    m.getActiveForJob.mockResolvedValue(signed({ stampStatus: 'pending', updatedAt: new Date(Date.now() - 5 * 60_000) }));
+    await GET(getReq(), ctx());
+    await flushAfter();
+    expect(m.finishStamp).toHaveBeenCalledTimes(1);
+    m.finishStamp.mockClear();
+    m.getActiveForJob.mockResolvedValue(signed({ stampStatus: 'done', signedUrl: '/api/uploads/p2', updatedAt: new Date(Date.now() - 5 * 60_000) }));
+    await GET(getReq(), ctx());
+    await flushAfter();
+    expect(m.finishStamp).not.toHaveBeenCalled();
+  });
+
+  it('skips page geometry once there is nothing left to sign', async () => {
+    m.getActiveForJob.mockResolvedValue(signed({ stampStatus: 'done', signedUrl: '/api/uploads/p2' }));
+    const { body } = await read(await GET(getReq(), ctx()));
+    expect(body.data.signing.box).toBeNull();
+    expect(m.getSigningPages).not.toHaveBeenCalled();
+  });
+
+  it('reads box values the driver hands back as strings', async () => {
+    m.getActiveForJob.mockResolvedValue(awaiting({ boxX: '318', boxY: '570', boxW: '166', boxH: '110' }));
+    const { body } = await read(await GET(getReq(), ctx()));
+    for (const k of ['x', 'y', 'w', 'h']) expect(typeof body.data.signing.box[k]).toBe('number');
   });
 });

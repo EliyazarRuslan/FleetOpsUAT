@@ -13,6 +13,8 @@ import { signBodySchema } from '@/server/agreementSigning/schemas';
 import { mobileFail, mobileSigningRoute, mobileStateError } from '@/server/agreementSigning/mobileAccess';
 import { mobileStatus } from '@/server/agreementSigning/mobileView';
 import { finishStamp } from '@/server/agreementSigning/finishStamp';
+import { stampRetryDue } from '@/server/agreementSigning/stampRetry';
+import { auditMobileSigning } from '@/server/agreementSigning/mobileAudit';
 import { readJson, runAfter } from '@/server/agreementSigning/routeKit';
 import { getById, recordSign } from '@/server/agreementSigning/store';
 import type { SigningRow } from '@/server/agreementSigning/types';
@@ -20,9 +22,10 @@ import { signatureUrlFor, storedSignatureBytes } from '@/server/vehicleVoucherFo
 import { sha256Hex } from '@/server/vehicleVoucherForms/signatureIntegrity';
 import type { sql } from '@/lib/db';
 
-function answer(pool: sql.ConnectionPool, row: SigningRow): NextResponse {
-  // A sign whose stamp never finished (process restart) is picked up again here.
-  if (row.status === 'signed' && row.stampStatus === 'pending') runAfter(() => finishStamp(pool, row.id));
+function answer(pool: sql.ConnectionPool, row: SigningRow, fresh: boolean): NextResponse {
+  // A fresh sign stamps now; a replay picks up a stamp that failed or never finished (process restart).
+  const stamp = fresh ? row.status === 'signed' && row.stampStatus === 'pending' : stampRetryDue(row);
+  if (stamp) runAfter(() => finishStamp(pool, row.id));
   return NextResponse.json({ success: true, data: { signing: mobileStatus(row) } });
 }
 
@@ -31,7 +34,7 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
     const body = signBodySchema.parse(await readJson(request));
     const row = await getById(pool, body.signingId);
     if (!row || row.jobId !== access.jobId) return mobileFail('Agreement not found', 404);
-    if (row.clientSignId === body.clientSignId) return answer(pool, row);
+    if (row.clientSignId === body.clientSignId) return answer(pool, row, false);
     const blocked = mobileStateError(row, body.originalSha256);
     if (blocked) throw blocked;
     if (!access.canSign) return mobileFail('You have no open handover visit on this job', 409, 'AGREEMENT_SIGN_NOT_OPEN_RENTAL');
@@ -40,11 +43,12 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
     const png = await storedSignatureBytes(signatureUrl);
     if (!png) return mobileFail('The signature image has not synced yet', 409, 'SIGNATURE_PENDING');
 
+    const witness = { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email };
     const { row: signed } = await recordSign(pool, {
       signingId: row.id,
       originalSha256: body.originalSha256,
       clientSignId: body.clientSignId,
-      witness: { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email },
+      witness,
       signer: {
         name: body.name,
         designation: body.designation,
@@ -54,6 +58,9 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
       signatureSha256: sha256Hex(png),
       signedAtDevice: new Date(body.signedAt),
     });
-    return answer(pool, signed);
+    auditMobileSigning(signed, 'AGREEMENT_SIGNED', witness, {
+      signer: body.name, designation: body.designation, noNric: body.noNric === true, page: signed.signPage,
+    });
+    return answer(pool, signed, true);
   });
 }
