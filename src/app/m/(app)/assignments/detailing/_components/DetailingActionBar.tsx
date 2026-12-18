@@ -13,6 +13,8 @@ import { requestSectionOpen } from '@/components/mobile/kit/sectionNav';
 import { sectionDomId } from '../_lib/sectionStatus';
 import type { ForeignStage, StageLinkTarget } from '../_lib/useSignGates';
 import { BJobLink } from './backToBack/BJobLink';
+import { AgreementHoldNotice, AgreementLink, type AgreementLinkTarget } from './AgreementLinks';
+import type { AgreementHold } from '../_lib/useVisitMilestones';
 import { CollectedChip, CompletedChip, DeliveredChip, DepartChip, ReturnChip, StartChip, SubmitChip } from './FooterActionButtons';
 
 /** Per-action in-flight flags (any one set disables every control). */
@@ -57,6 +59,8 @@ export interface ActionFeedback {
   preOpenWarning?: string | null;
   /** `submitError` is a sign refusal: the voucher stage to link under it. */
   errorStage?: string | null;
+  /** Delivered held for the rental agreement (still uploading / server wants a signature). */
+  agreementHold?: AgreementHold | null;
 }
 
 interface DetailingActionBarProps {
@@ -74,6 +78,8 @@ interface DetailingActionBarProps {
   stageLink?: StageLink | null;
   /** Back-To-Back done on this visit: "Now check Vehicle B". */
   backToBackNotice?: ReactNode;
+  /** Where "Get agreement signed" goes; null = no agreement on this job. */
+  agreementLink?: AgreementLinkTarget | null;
 }
 
 export interface StageLink {
@@ -193,8 +199,11 @@ function chipReasons(plan: NextActionPlan): { kind: VisitActionKind; reason: str
 }
 
 /** The less-common actions of this state as chips (same handlers as before). */
-function OtherActions({ plan, busy, anyBusy, handlers }: { plan: NextActionPlan; busy: ActionBusy; anyBusy: boolean; handlers: ActionHandlers }) {
+function OtherActions({ plan, busy, anyBusy, handlers, agreementLink }: {
+  plan: NextActionPlan; busy: ActionBusy; anyBusy: boolean; handlers: ActionHandlers; agreementLink?: AgreementLinkTarget | null;
+}) {
   if (plan.others.length === 0) return null;
+  const agreementChip = Boolean(agreementLink) && plan.others.some((o) => o.openAgreement && !o.done);
   return (
     <div className="flex flex-col gap-1">
       {/* Short phones: the pinned bar keeps the chips; the caption stays for screen readers. */}
@@ -203,6 +212,7 @@ function OtherActions({ plan, busy, anyBusy, handlers }: { plan: NextActionPlan;
       {chipReasons(plan).map(({ kind, reason }) => (
         <p key={kind} className="text-mobile-caption font-medium text-[var(--status-warning-fg)]">{reason}</p>
       ))}
+      {agreementChip && agreementLink && <AgreementLink target={agreementLink} />}
     </div>
   );
 }
@@ -224,9 +234,13 @@ interface StatusLinesProps {
   plan: NextActionPlan;
   feedback: ActionFeedback;
   stageLink?: StageLink | null;
+  agreementLink?: AgreementLinkTarget | null;
+  /** Retry the held Delivered (sends the queued signature first). */
+  onRetryDelivered: () => void;
+  anyBusy: boolean;
 }
 
-function StatusLines({ plan, feedback, stageLink }: StatusLinesProps) {
+function StatusLines({ plan, feedback, stageLink, agreementLink, onRetryDelivered, anyBusy }: StatusLinesProps) {
   const stage = gatedStage(plan, stageLink);
   // The alert's own link — unless the primary's already points at the same stage.
   const errorStage = feedback.submitError && feedback.errorStage !== stage ? feedback.errorStage : null;
@@ -235,6 +249,9 @@ function StatusLines({ plan, feedback, stageLink }: StatusLinesProps) {
       {plan.signNotice && <p className="font-medium text-[var(--status-warning-fg)]">{plan.signNotice}</p>}
       <PreOpenBlockedCard message={feedback.preOpenBlock ?? null} />
       <PreOpenWarningNotice message={feedback.preOpenWarning ?? null} />
+      {feedback.agreementHold && (
+        <AgreementHoldNotice hold={feedback.agreementHold} target={agreementLink ?? null} busy={anyBusy} onRetry={onRetryDelivered} />
+      )}
       {feedback.submitError && (
         <p role="alert" className={cn('rounded-mobile-card border px-3 py-2 text-mobile-support', TONE_NOTICE.danger)}>
           {feedback.submitError}
@@ -265,7 +282,7 @@ function StatusLines({ plan, feedback, stageLink }: StatusLinesProps) {
 
 const hasStatus = (plan: NextActionPlan, f: ActionFeedback) =>
   Boolean(
-    f.submitError || f.preOpenBlock || f.preOpenWarning || f.offlineFlash || plan.notice || showRequiredHint(plan, f) ||
+    f.submitError || f.preOpenBlock || f.preOpenWarning || f.agreementHold || f.offlineFlash || plan.notice || showRequiredHint(plan, f) ||
       plan.signNotice,
   );
 
@@ -275,7 +292,9 @@ const hasStatus = (plan: NextActionPlan, f: ActionFeedback) =>
  * rest of the state's actions as small chips. Action sets per state come
  * from `deriveNextAction` (which keeps `resolveFooterMode`'s states).
  */
-function DetailingActionBar({ plan, busy, handlers, feedback, openRental, departStatus, replacementArrival, stageLink, backToBackNotice }: DetailingActionBarProps) {
+function DetailingActionBar({
+  plan, busy, handlers, feedback, openRental, departStatus, replacementArrival, stageLink, backToBackNotice, agreementLink,
+}: DetailingActionBarProps) {
   const anyBusy = Object.values(busy).some(Boolean);
   const p = plan.primary;
   const pending = p ? busy[PENDING_FLAG[p.kind]] : false;
@@ -290,11 +309,12 @@ function DetailingActionBar({ plan, busy, handlers, feedback, openRental, depart
       }
     : null;
   const stage = gatedStage(plan, stageLink);
+  const agreementNote = p?.openAgreement && !p.done && agreementLink ? <AgreementLink target={agreementLink} /> : null;
   return (
     <StickyActionBar
       primary={primary}
       // Where to sign, right under the locked primary's reason.
-      noteAction={stage && stageLink ? <StageLinkButton link={stageLink} sectionKey={stage} /> : null}
+      noteAction={agreementNote ?? (stage && stageLink ? <StageLinkButton link={stageLink} sectionKey={stage} /> : null)}
       secondary={
         plan.save
           ? {
@@ -305,12 +325,17 @@ function DetailingActionBar({ plan, busy, handlers, feedback, openRental, depart
             }
           : null
       }
-      status={hasStatus(plan, feedback) ? <StatusLines plan={plan} feedback={feedback} stageLink={stageLink} /> : null}
+      status={hasStatus(plan, feedback) ? (
+        <StatusLines
+          plan={plan} feedback={feedback} stageLink={stageLink} agreementLink={agreementLink}
+          onRetryDelivered={handlers.onDelivered} anyBusy={anyBusy}
+        />
+      ) : null}
     >
       {departStatus}
       {replacementArrival}
       {backToBackNotice}
-      <OtherActions plan={plan} busy={busy} anyBusy={anyBusy} handlers={handlers} />
+      <OtherActions plan={plan} busy={busy} anyBusy={anyBusy} handlers={handlers} agreementLink={agreementLink} />
       {plan.failed && <FailedJobControl busy={anyBusy} failing={busy.failing} onFailed={handlers.onFailed} />}
     </StickyActionBar>
   );

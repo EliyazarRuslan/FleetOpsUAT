@@ -56,6 +56,10 @@ export interface NextActionInput extends FooterModeInput {
    * and vehicle condition are on and the job has a voucher; absent = no gating.
    */
   signGates?: Partial<Record<GateAction, GateResult>>;
+  /** The rental agreement awaits the customer's signature on this CCR's handover visit (card + phone view). */
+  agreementToSign?: boolean;
+  /** A sign or can't-sign for it is queued on this phone — Delivered sends it first. */
+  agreementPending?: 'sign' | 'unable' | null;
 }
 
 export interface PrimaryPlan {
@@ -69,6 +73,8 @@ export interface PrimaryPlan {
   autoStarting?: boolean;
   /** Blocked by a sign gate: the first unsigned voucher stage (sectionKey) — the footer links to it. */
   openVoucherStage?: string;
+  /** Blocked until the customer signs the rental agreement — the footer links to the sign screen. */
+  openAgreement?: true;
 }
 
 export interface OtherAction {
@@ -79,6 +85,8 @@ export interface OtherAction {
   blocked: boolean;
   /** Why a blocked action is disabled, shown inline (null = self-evident). */
   reason?: string | null;
+  /** Blocked until the customer signs the rental agreement. */
+  openAgreement?: true;
 }
 
 export interface NextActionPlan {
@@ -105,6 +113,7 @@ export const JOB_COMPLETED_NOTICE = 'Job completed — this form is read-only.';
 export const START_WAITS_FOR_DEPART_REASON = 'Saving Depart…';
 export const departOpensReason = (opensAt: string): string => `Depart opens at ${opensAt}.`;
 export const SIGN_UNKNOWN_NOTICE = "Couldn't check signatures — check the voucher before you go";
+export const AGREEMENT_SIGN_REASON = 'Customer must sign the rental agreement.';
 export const SCOPE_LOCKED_NOTICE =
   'Your visit is done — this form is read-only. The job stays open for the other assigned staff.';
 
@@ -321,8 +330,27 @@ function withSignGates(plan: NextActionPlan, i: NextActionInput): NextActionPlan
   };
 }
 
+/** Delivered waits for the agreement — unless a sign / can't-sign is already queued (the press sends it first). */
+function agreementBlocks(i: NextActionInput): boolean {
+  return i.agreementToSign === true && !i.agreementPending;
+}
+
+/** D5/D13: Delivered (Open Rental and Open-Close legs) is locked until the agreement is signed. Wins over voucher gates. */
+function withAgreementGate(plan: NextActionPlan, i: NextActionInput): NextActionPlan {
+  if (!agreementBlocks(i)) return plan;
+  const p = plan.primary;
+  const primary = p && p.kind === 'delivered' && !p.done && !p.disabledReason
+    ? { ...p, disabledReason: AGREEMENT_SIGN_REASON, openAgreement: true as const }
+    : p;
+  const others = plan.others.map((o) =>
+    o.kind === 'delivered' && !o.done && !o.blocked
+      ? { ...o, blocked: true, reason: AGREEMENT_SIGN_REASON, openAgreement: true as const }
+      : o);
+  return { ...plan, primary, others };
+}
+
 export function deriveNextAction(i: NextActionInput): NextActionPlan {
-  return withSignGates(planForMode(i), i);
+  return withSignGates(withAgreementGate(planForMode(i), i), i);
 }
 
 function planForMode(i: NextActionInput): NextActionPlan {

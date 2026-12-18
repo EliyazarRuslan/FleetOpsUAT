@@ -43,3 +43,24 @@ describe('AssignmentCard — Early Job tag is secondary', () => {
   });
 });
 
+
+describe('AssignmentCard — rental agreement badge', () => {
+  const detailing = (agreementToSign: boolean | undefined) =>
+    ({ type: 'DETAILING', category: 'DETAILING', id: 'job-2', vehicleNumber: 'SBA1A', earlyJob: null, agreementToSign }) as unknown as Card;
+
+  it('shows "1 document to sign" while the agreement awaits a signature', () => {
+    render(<AssignmentCard assignment={detailing(true)} />);
+    expect(screen.getByText('1 document to sign')).toBeTruthy();
+  });
+
+  it('hides it otherwise, on older cached cards, and on history cards', () => {
+    render(<AssignmentCard assignment={detailing(false)} />);
+    expect(screen.queryByText('1 document to sign')).toBeNull();
+    cleanup();
+    render(<AssignmentCard assignment={detailing(undefined)} />);
+    expect(screen.queryByText('1 document to sign')).toBeNull();
+    cleanup();
+    render(<AssignmentCard assignment={detailing(true)} completedView />);
+    expect(screen.queryByText('1 document to sign')).toBeNull();
+  });
+});

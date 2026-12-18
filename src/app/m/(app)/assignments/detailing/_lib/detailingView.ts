@@ -59,6 +59,8 @@ export interface DetailingViewInput {
   claimEligibility?: ClaimEligibilityState;
   /** Voucher sign gates (useSignGates); absent / gates undefined = no gating. */
   signGates?: Pick<SignGates, 'gates' | 'stageUnmarked'>;
+  /** Rental agreement gate on Delivered (useAgreementGate); absent = no gate. */
+  agreement?: { toSign: boolean; pending: 'sign' | 'unable' | null };
 }
 
 /** The Depart action's inputs while it can still be tapped on an unstarted visit. */
@@ -109,6 +111,8 @@ function planFor(i: DetailingViewInput): NextActionPlan {
     readingRequired: i.mileageRequired,
     submitToWorkshop: i.outcome.parkedAtWorkshop,
     signGates: i.signGates?.gates,
+    agreementToSign: i.agreement?.toSign ?? false,
+    agreementPending: i.agreement?.pending ?? null,
   });
 }
 

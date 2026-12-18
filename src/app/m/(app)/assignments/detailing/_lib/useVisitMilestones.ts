@@ -18,6 +18,21 @@ export function replacementStaysOutBody(o?: GuardedActionOptions): { replacement
 
 const errorText = (err: unknown, fallback: string) => (err instanceof MobileApiError ? err.message : fallback);
 
+/** Delivered held for the rental agreement: its signature is still on the phone, or the server wants one. */
+export type AgreementHold = 'uploading' | 'required';
+
+const AGREEMENT_HOLD_CODES: Readonly<Record<string, AgreementHold>> = {
+  SIGNATURE_PENDING: 'uploading',
+  AGREEMENT_SIGN_REQUIRED: 'required',
+};
+
+/** A Delivered refusal that is about the agreement, or null. A queued sign makes either code "still uploading". */
+export function agreementHoldOf(err: unknown, signQueued: boolean): AgreementHold | null {
+  if (!(err instanceof MobileApiError) || err.status !== 409 || !err.code) return null;
+  const hold = Object.prototype.hasOwnProperty.call(AGREEMENT_HOLD_CODES, err.code) ? AGREEMENT_HOLD_CODES[err.code] : null;
+  return hold && signQueued ? 'uploading' : hold;
+}
+
 export interface MilestoneDeps {
   assignmentId: string;
   homePath: string;
@@ -39,6 +54,8 @@ export interface MilestoneDeps {
   openCloseVisit: boolean;
   scopeCompleted: boolean;
   majorClaimStamp: () => { majorJobClaim?: string; numberOfDetail?: number };
+  /** Rental agreement: send this job's queued sign first; absent = no agreement step. */
+  agreement?: { pending: 'sign' | 'unable' | null; beforeDelivered: () => Promise<'clear' | 'pending'> };
 }
 
 /**
@@ -55,6 +72,7 @@ export function useVisitMilestones(d: MilestoneDeps) {
   // Delivered vs the pre-open guard: a block (no override on the phone) or a warn-mode notice.
   const [preOpenBlock, setPreOpenBlock] = useState<string | null>(null);
   const [preOpenWarning, setPreOpenWarning] = useState<string | null>(null);
+  const [agreementHold, setAgreementHold] = useState<AgreementHold | null>(null);
 
   /** Delivered: the CCR handed the vehicle over — records the milestone
    *  (photos optional; they attach when present). On the Open-Close leg the
@@ -64,8 +82,14 @@ export function useVisitMilestones(d: MilestoneDeps) {
     d.setSubmitError('');
     setPreOpenBlock(null);
     setPreOpenWarning(null);
+    setAgreementHold(null);
     setDelivering(true);
     try {
+      // The queued agreement sign goes before Delivered, or the server refuses it.
+      if (d.agreement && (await d.agreement.beforeDelivered()) === 'pending') {
+        setAgreementHold('uploading');
+        return;
+      }
       const token = getMobileToken();
       const photoUrls = d.photos.length > 0 && token
         ? await uploadDetailingPhotos(d.photos, token, d.form.vehicleNumber, d.assignmentId, 'visit')
@@ -82,7 +106,9 @@ export function useVisitMilestones(d: MilestoneDeps) {
       setPreOpenWarning(mobilePreOpenWarning(res));
     } catch (err) {
       const blocked = mobilePreOpenBlock(err);
-      if (blocked) setPreOpenBlock(blocked);
+      const hold = agreementHoldOf(err, d.agreement?.pending === 'sign');
+      if (hold) setAgreementHold(hold);
+      else if (blocked) setPreOpenBlock(blocked);
       else d.setSubmitError(errorText(err, 'Failed to mark the vehicle delivered. Please try again.'));
     } finally {
       setDelivering(false);
@@ -208,6 +234,8 @@ export function useVisitMilestones(d: MilestoneDeps) {
     busy: { delivering, failing, collecting, returning, reopening },
     /** Delivered refused by the pre-open guard (block) or let through with a warning. */
     preOpen: { block: preOpenBlock, warning: preOpenWarning },
+    /** Delivered held for the rental agreement (shown with Retry / the sign screen link). */
+    agreementHold,
     handleDelivered,
     handleFailedJob,
     handleCollected,

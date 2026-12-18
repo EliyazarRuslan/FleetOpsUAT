@@ -8,6 +8,7 @@ import { detailingCardWorkflow } from '@/lib/mobile/workflows';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 import { deriveAssignmentIdentity, routeFor } from './assignment-card/assignmentCard.helpers';
 import EarlyJobTag from './kit/EarlyJobTag';
+import DocumentToSignTag from './kit/DocumentToSignTag';
 import VehicleIdentity from './kit/VehicleIdentity';
 import VehicleRefs from './kit/VehicleRefs';
 import VisitProgress from './kit/VisitProgress';
@@ -43,6 +44,8 @@ export default function AssignmentCard({
   const isContinue = variant === 'continue';
   const workflow = isContinue && assignment.type === 'DETAILING' ? detailingCardWorkflow(assignment) : null;
   const open = () => router.push(routeFor(assignment));
+  // Rental agreement awaiting the customer's signature on this CCR's handover (never on history cards).
+  const toSign = !completedView && assignment.type === 'DETAILING' && assignment.agreementToSign === true;
 
   return (
     <article
@@ -66,6 +69,7 @@ export default function AssignmentCard({
         openHint={isContinue ? 'continue visit' : 'open job'}
       >
         {view.earlyJob && <EarlyJobTag amount={view.earlyJob.amount} cutoff={view.earlyJob.cutoff} />}
+        {toSign && <DocumentToSignTag />}
         {workflow && <VisitProgress workflow={workflow} className="mt-1" />}
       </VehicleIdentity>
       <VehicleRefs refs={view.refs} />

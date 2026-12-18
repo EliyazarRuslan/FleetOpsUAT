@@ -19,6 +19,7 @@ import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
 import { useLiveAgreement } from './_lib/useLiveAgreement';
 import { loadDetailingCard, markJobCardsChanged } from './_lib/loadDetailingCard';
 import { prefetchSigning } from './_lib/prefetchSigning';
+import { useAgreementGate } from './_lib/useAgreementGate';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
 import { deriveJobFlags, deriveMileageModes, deriveVisitFlags, detailingHomePath, recoveryOtAutoStartDue } from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
@@ -634,6 +635,9 @@ export default function DetailingFormPage() {
       setReplacementCard, setJobCard, queryClient, assignmentId,
     });
 
+  // Rental agreement gate on Delivered (Open Rental / Open-Close handover) — see useAgreementGate.
+  const agreementGate = useAgreementGate(assignmentId, jobCard?.agreementToSign === true);
+
   // Delivered / Collected / Return / Reopen / Failed Job — see useVisitMilestones.
   const milestones = useVisitMilestones({
     assignmentId,
@@ -655,6 +659,7 @@ export default function DetailingFormPage() {
     openCloseVisit,
     scopeCompleted,
     majorClaimStamp,
+    agreement: { pending: agreementGate.pending, beforeDelivered: agreementGate.beforeDelivered },
   });
 
   /** Upload the picked visit photos now (detailed — refused ones are parked under Sync). */
@@ -952,6 +957,7 @@ export default function DetailingFormPage() {
     early,
     claimEligibility,
     signGates,
+    agreement: { toSign: agreementGate.toSign, pending: agreementGate.pending },
   });
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
@@ -1036,6 +1042,7 @@ export default function DetailingFormPage() {
         feedback={{
           submitError, offlineFlash, savedFlash, requiredHint: view.requiredHint, errorStage: signGates.errorStage(submitError),
           preOpenBlock: milestones.preOpen.block, preOpenWarning: milestones.preOpen.warning,
+          agreementHold: milestones.agreementHold,
         }}
         handlers={{
           onReopen: milestones.handleReopen,
@@ -1055,6 +1062,11 @@ export default function DetailingFormPage() {
         stageLink={signGates.linkTarget && {
           target: signGates.linkTarget, onBeforeLeave: async () => fieldsLocked || handleSave(), foreign: signGates.foreignStages,
         }}
+        agreementLink={
+          agreementGate.toSign || agreementGate.pending || milestones.agreementHold
+            ? { assignmentId, onBeforeLeave: async () => fieldsLocked || handleSave() }
+            : null
+        }
         backToBackNotice={backToBack.done && (
           <BackToBackDoneNotice done={backToBack.done} onBeforeLeave={async () => fieldsLocked || handleSave()} />
         )}

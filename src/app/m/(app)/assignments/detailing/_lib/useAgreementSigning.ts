@@ -11,6 +11,7 @@ import { useCallback } from 'react';
 import { pendingSigningFor } from './agreementOfflineSign';
 import { agreementQueryKey, fetchSigning } from './prefetchSigning';
 import type { AgreementSigningView } from './agreementTypes';
+import { agreementPendingKey } from './useAgreementGate';
 
 export const STAMP_POLL_MS = 10_000;
 
@@ -28,7 +29,7 @@ export function useAgreementSigning(assignmentId: string) {
     refetchInterval: (q) => stampPollInterval(q.state.data),
   });
   const pending = useQuery<'sign' | 'unable' | null>({
-    queryKey: ['agreement-signing-pending', assignmentId],
+    queryKey: agreementPendingKey(assignmentId),
     queryFn: () => pendingSigningFor(assignmentId),
     enabled: assignmentId !== '',
     networkMode: 'always',
@@ -36,7 +37,7 @@ export function useAgreementSigning(assignmentId: string) {
   const refresh = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: agreementQueryKey(assignmentId) }),
-      queryClient.invalidateQueries({ queryKey: ['agreement-signing-pending', assignmentId] }),
+      queryClient.invalidateQueries({ queryKey: agreementPendingKey(assignmentId) }),
     ]);
   }, [queryClient, assignmentId]);
   /** Put the server's answer to a sign / unable straight into the cached view. */
