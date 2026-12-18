@@ -31,7 +31,14 @@ vi.mock('@/lib/mobile/client', async (orig) => ({
 }));
 vi.mock('@/lib/mobile/useOnline', () => ({ useOnline: () => m.online }));
 vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: (input: unknown) => m.submit(input) }));
-vi.mock('@/lib/offline/queue', () => ({ listQueued: vi.fn(async () => m.queued), discardQueued: vi.fn(async () => {}) }));
+vi.mock('@/lib/offline/queue', () => ({
+  listQueued: vi.fn(async () => m.queued),
+  discardQueued: vi.fn(async () => {}),
+  removeQueued: vi.fn(async () => true),
+  releaseClaim: vi.fn(async () => {}),
+  isInFlight: () => false,
+  claimQueued: vi.fn(async (id: string) => ({ ...(m.queued as { id: string }[]).find((i) => i.id === id), claimedUntil: 1 })),
+}));
 vi.mock('@/lib/offline/useOfflineQueue', () => ({ requestImmediateFlush: vi.fn(), useOfflineQueue: () => ({ items: [], online: m.online }) }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: (...a: unknown[]) => m.upload(...a) }));
 vi.mock('./_components/AgreementPages', () => ({
@@ -257,7 +264,7 @@ describe('AgreementSignPage', () => {
 
 describe('AgreementSignPage — giving up a queued sign', () => {
   it("Can't get signature over a queued sign drops the sign and its image, then queues the can't-sign", async () => {
-    const { discardQueued } = await import('@/lib/offline/queue');
+    const { discardQueued, removeQueued } = await import('@/lib/offline/queue');
     m.queued = [{
       id: 'q-sign', kind: 'agreement-sign', failed: false, createdAt: 1, url: SIGN_URL,
       body: { signatureClientPhotoId: 'photo-1' },
@@ -273,7 +280,8 @@ describe('AgreementSignPage — giving up a queued sign', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     });
-    expect(vi.mocked(discardQueued).mock.calls.map((c) => c[0])).toEqual(['photo-1', 'q-sign']);
+    expect(vi.mocked(removeQueued).mock.calls.map((c) => c[0])).toEqual(['q-sign']);
+    expect(vi.mocked(discardQueued).mock.calls.map((c) => c[0])).toEqual(['photo-1']);
     expect((m.submit.mock.calls[0][0] as SubmitOrQueueInput)).toMatchObject({ url: UNABLE_URL, kind: 'agreement-unable' });
     expect(await screen.findByText(QUEUED_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Can't get signature" })).not.toBeInTheDocument();

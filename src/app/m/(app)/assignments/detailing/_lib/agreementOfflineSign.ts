@@ -21,7 +21,7 @@ import { genId, getMobileToken } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
-import { discardQueued, listQueued, type QueuedItem } from '@/lib/offline/queue';
+import { claimQueued, discardQueued, isInFlight, listQueued, releaseClaim, removeQueued, type QueuedItem } from '@/lib/offline/queue';
 import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
 import { AGREEMENT_SIGN_KIND, AGREEMENT_UNABLE_KIND, agreementConflictMessage } from '@/lib/offline/conflict409';
 
@@ -203,20 +203,68 @@ export async function pendingSigningFor(assignmentId: string): Promise<'sign' | 
   return newest.kind === AGREEMENT_SIGN_KIND ? 'sign' : 'unable';
 }
 
-/**
- * "Can't get signature" over a sign that never left the phone (D6): drop this
- * job's queued signs and their signature images, so the can't-sign that
- * follows is the job's only queued agreement write. Set-aside items stay on
- * /m/sync. Returns how many signs were dropped.
- */
-export async function discardQueuedSigns(assignmentId: string): Promise<number> {
+/** Shown when the queued signature is on its way to the server right now. */
+export const SIGN_UPLOADING_NOW = 'The signature is uploading right now — wait a moment, then check again.';
+
+export type GiveUpResult = AgreementUnableResult | { status: 'in-flight' };
+
+/** Hold every queued sign of this job (no replayer may send it meanwhile); null when one is being sent now. */
+async function claimQueuedSigns(assignmentId: string): Promise<QueuedItem[] | null> {
   const signs = queuedSigningItems(await listQueued(), assignmentId).filter((i) => i.kind === AGREEMENT_SIGN_KIND);
+  const held: QueuedItem[] = [];
   for (const item of signs) {
-    const photoId = (item.body as { signatureClientPhotoId?: unknown } | null)?.signatureClientPhotoId;
-    if (typeof photoId === 'string') await discardQueued(photoId);
-    await discardQueued(item.id);
+    const claimed = isInFlight(item.id) ? null : await claimQueued(item.id);
+    if (!claimed) {
+      await releaseSigns(held);
+      return null;
+    }
+    held.push(claimed);
   }
-  return signs.length;
+  return held;
+}
+
+async function releaseSigns(held: readonly QueuedItem[]): Promise<void> {
+  for (const item of held) {
+    try {
+      await releaseClaim(item.id, item.claimedUntil);
+    } catch (err) {
+      console.error('[agreement-signing] could not release a held sign', item.id, err);
+    }
+  }
+}
+
+/** Drop a held sign, then its signature image (the sign first: it waits for the image). */
+async function dropSign(item: QueuedItem): Promise<void> {
+  await removeQueued(item.id, item.claimedUntil);
+  const photoId = (item.body as { signatureClientPhotoId?: unknown } | null)?.signatureClientPhotoId;
+  if (typeof photoId === 'string' && photoId) await discardQueued(photoId);
+}
+
+/**
+ * "Can't get signature" (D6), also over a sign still queued on the phone.
+ * Every queued sign of the job is held first (if one is being sent this very
+ * moment: 'in-flight', nothing changes); the can't-sign is then sent or
+ * queued, and only once it is saved are the held signs and their images
+ * dropped — a failure keeps the customer's signature queued as it was.
+ */
+export async function giveUpAndMarkUnable(input: MarkUnableInput): Promise<GiveUpResult> {
+  const held = await claimQueuedSigns(input.assignmentId);
+  if (!held) return { status: 'in-flight' };
+  let result: AgreementUnableResult;
+  try {
+    result = await markUnableOffline(input);
+  } catch (err) {
+    await releaseSigns(held);
+    throw err;
+  }
+  for (const item of held) {
+    try {
+      await dropSign(item);
+    } catch (err) {
+      console.error('[agreement-signing] could not drop a held sign', item.id, err);
+    }
+  }
+  return result;
 }
 
 /** This job's agreement writes still queued, or null when the queue cannot be read (logged). */

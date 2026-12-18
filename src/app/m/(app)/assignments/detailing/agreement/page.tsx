@@ -12,7 +12,7 @@ import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOnline } from '@/lib/mobile/useOnline';
 import { detailingFormRoute } from '@/lib/mobile/routes';
-import { agreementBase, discardQueuedSigns, markUnableOffline, signAgreementOffline } from '../_lib/agreementOfflineSign';
+import { agreementBase, giveUpAndMarkUnable, SIGN_UPLOADING_NOW, signAgreementOffline } from '../_lib/agreementOfflineSign';
 import { markJobCardsChanged } from '../_lib/loadDetailingCard';
 import { useAgreementSigning } from '../_lib/useAgreementSigning';
 import AgreementPages from './_components/AgreementPages';
@@ -96,18 +96,24 @@ function AgreementSignContent({ assignmentId }: { assignmentId: string }) {
     if (!view) return;
     setBusy(true);
     try {
-      // Giving up a sign that never left the phone: drop it (and its image) so the can't-sign stands alone.
-      if (pending === 'sign') await discardQueuedSigns(assignmentId);
-      const result = await markUnableOffline({
+      // Any sign still queued is held, and dropped only once the can't-sign is saved.
+      const result = await giveUpAndMarkUnable({
         assignmentId, signingId: view.signingId, originalSha256: view.originalSha256, reason, note,
       });
-      if (result.status === 'unable') applyStatus(result.signing);
       setUnableOpen(false);
+      if (result.status === 'in-flight') {
+        setFormError(SIGN_UPLOADING_NOW);
+        await refresh();
+        return;
+      }
+      if (result.status === 'unable') applyStatus(result.signing);
       await settle(result.status === 'unable');
     } catch (err) {
       console.error('[agreement-signing] unable failed', err);
       if (!sessionGone(err)) setFormError(errorText(err, 'Could not save — try again.'));
       setUnableOpen(false);
+      // The queue is as it was (a held sign is released): show it, and the server's state.
+      await refresh().catch((e: unknown) => console.error('[agreement-signing] refresh failed', e));
     } finally {
       setBusy(false);
     }
