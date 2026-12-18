@@ -9,6 +9,9 @@ const t = vi.hoisted(() => ({ flag: true, success: vi.fn(), warning: vi.fn(), er
 vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ canDo: () => true }) }));
 vi.mock('@/lib/agreementSigning/flag', () => ({ agreementSigningEnabledInBrowserBundle: () => t.flag }));
 vi.mock('@/components/ui/Toast', () => ({ toast: { success: t.success, warning: t.warning, error: t.error } }));
+vi.mock('./agreementSigning/JobSigningSection', () => ({
+  default: ({ placeRequest }: { placeRequest: number }) => <p data-testid="signing-section">{placeRequest}</p>,
+}));
 vi.mock('@/components/ui/case/CaseAttachments', () => ({
   default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -119,6 +122,22 @@ describe('JobAttachments add panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect((fetchMock.mock.calls[0][1].body as FormData).has('signFlags')).toBe(false);
+  });
+
+  it('asks the signing section to open placement once signing starts', async () => {
+    fetchMock.mockResolvedValue(created({ success: true, data: { added: 1 }, signing: { id: 's1', status: 'placing' } }));
+    renderCard();
+    expect(screen.getByTestId('signing-section')).toHaveTextContent('0');
+    drop([pdf('a.pdf')]);
+    fireEvent.click(signBoxes()[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(screen.getByTestId('signing-section')).toHaveTextContent('1'));
+  });
+
+  it('leaves the signing section out when the flag is off', () => {
+    t.flag = false;
+    renderCard();
+    expect(screen.queryByTestId('signing-section')).not.toBeInTheDocument();
   });
 
   it('warns when the files uploaded but signing could not start', async () => {

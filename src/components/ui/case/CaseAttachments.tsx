@@ -27,11 +27,17 @@ interface CaseAttachmentsProps {
   removingUrl?: string | null;
   /** Hide the heading when the surrounding card already labels the grid. */
   showTitle?: boolean;
+  /** Extra content under a tile's caption, e.g. a status badge. */
+  renderTileExtra?: (url: string) => ReactNode;
+  /** Hide the remove control on tiles that may not be removed. */
+  hideRemove?: (url: string) => boolean;
 }
 
 interface RemoveProps {
   onRemove?: (url: string) => void;
   removingUrl?: string | null;
+  renderTileExtra?: (url: string) => ReactNode;
+  hideRemove?: (url: string) => boolean;
 }
 
 /** v2 thumb: fills its grid column at 4:3, control radius. */
@@ -104,18 +110,20 @@ function RemoveButton({ url, n, removing, onRemove }: { url: string; n: number; 
   );
 }
 
-function Tile({ tile, n, total, label, onOpen, onRemove, removingUrl }: { tile: AttachmentTile; n: number; total: number; label: string; onOpen: (i: number) => void } & RemoveProps) {
+function Tile({ tile, n, total, label, onOpen, onRemove, removingUrl, renderTileExtra, hideRemove }: { tile: AttachmentTile; n: number; total: number; label: string; onOpen: (i: number) => void } & RemoveProps) {
   const { mediaIndex } = tile;
   const removing = removingUrl === tile.url;
+  const removable = onRemove && !hideRemove?.(tile.url);
   return (
     <li className="relative min-w-0" aria-busy={removing}>
-      {onRemove && <RemoveButton url={tile.url} n={n} removing={removing} onRemove={onRemove} />}
+      {removable && <RemoveButton url={tile.url} n={n} removing={removing} onRemove={onRemove} />}
       {mediaIndex === null ? (
         <PdfTile url={tile.url} n={n} />
       ) : (
         <MediaTile url={tile.url} n={mediaIndex + 1} total={total} label={label} onOpen={() => onOpen(mediaIndex)} />
       )}
       <Caption caption={tile.caption} />
+      {renderTileExtra?.(tile.url)}
     </li>
   );
 }
@@ -134,7 +142,7 @@ function LoadingTiles() {
  * photo lightbox (arrow keys step). PDFs open in a new tab. Unsafe URLs are
  * dropped (only /uploads and /api/uploads render).
  */
-export default function CaseAttachments({ urls, captions, title = 'Attachments', label, loading = false, emptyText = 'No attachments yet.', children, onRemove, removingUrl, showTitle = true }: CaseAttachmentsProps) {
+export default function CaseAttachments({ urls, captions, title = 'Attachments', label, loading = false, emptyText = 'No attachments yet.', children, onRemove, removingUrl, showTitle = true, renderTileExtra, hideRemove }: CaseAttachmentsProps) {
   const [open, setOpen] = useState<number | null>(null);
   const { tiles, media } = attachmentTiles(urls, captions);
   const heading = tiles.length > 0 ? `${title} · ${tiles.length}` : title;
@@ -145,7 +153,7 @@ export default function CaseAttachments({ urls, captions, title = 'Attachments',
       {!loading && tiles.length === 0 && <p className="text-xs text-neutral-500">{emptyText}</p>}
       {tiles.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {tiles.map((t, i) => <Tile key={t.url} tile={t} n={i + 1} total={media.length} label={label} onOpen={setOpen} onRemove={onRemove} removingUrl={removingUrl} />)}
+          {tiles.map((t, i) => <Tile key={t.url} tile={t} n={i + 1} total={media.length} label={label} onOpen={setOpen} onRemove={onRemove} removingUrl={removingUrl} renderTileExtra={renderTileExtra} hideRemove={hideRemove} />)}
         </ul>
       )}
       {children && <div className="mt-3">{children}</div>}

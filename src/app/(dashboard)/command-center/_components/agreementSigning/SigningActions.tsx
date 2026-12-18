@@ -1,0 +1,94 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { FOCUS_RING } from '@/components/ui/controlStates';
+import SigningBadge from './SigningBadge';
+import type { SigningSummary } from './types';
+
+export interface SigningActionsProps {
+  signing: SigningSummary;
+  /** From the attachment tiles: no open handover visit / job failed. */
+  noOpenVisit?: boolean;
+  jobFailed?: boolean;
+  canUpload: boolean;
+  canVoid: boolean;
+  busy?: boolean;
+  onPlace: () => void;
+  onReplace: (file: File) => void;
+  onVoid: (reason: string) => void;
+  onRetry: () => void;
+}
+
+
+/** The job's rental agreement: its state and what staff may do next. */
+export default function SigningActions({
+  signing, noOpenVisit, jobFailed, canUpload, canVoid, busy = false, onPlace, onReplace, onVoid, onRetry,
+}: SigningActionsProps) {
+  const [voidOpen, setVoidOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { status } = signing;
+  const stampFailed = status === 'signed' && signing.stampStatus === 'failed';
+
+  return (
+    <section aria-label="Rental agreement signature" className="flex flex-col gap-2 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-ink">Rental agreement</span>
+        <SigningBadge state={{ ...signing, noOpenVisit, jobFailed }} />
+        {status === 'signed' && signing.signerId && (
+          <span className="text-xs text-neutral-600">{signing.signerDesignation ? `${signing.signerDesignation} · ` : ''}{signing.signerId}</span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {status === 'placing' && canUpload && (
+          <Button size="sm" variant="primary" onClick={onPlace} disabled={busy}>Place signature box</Button>
+        )}
+        {status === 'awaiting' && canUpload && (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/pdf"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
+              onChange={e => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) onReplace(file);
+              }}
+            />
+            <Button size="sm" variant="command" onClick={() => fileRef.current?.click()} disabled={busy}>Replace PDF</Button>
+          </>
+        )}
+        {stampFailed && canUpload && (
+          <Button size="sm" variant="warning" onClick={onRetry} disabled={busy}>Retry</Button>
+        )}
+        {(status === 'signed' || status === 'unable') && canVoid && (
+          <Button size="sm" variant="danger" onClick={() => setVoidOpen(true)} disabled={busy}>Void</Button>
+        )}
+        {signing.signedUrl && (
+          <a href={signing.signedUrl} target="_blank" rel="noreferrer" className={`dashboard-touch inline-flex items-center text-sm font-medium text-[var(--color-primary-accessible)] underline-offset-2 hover:underline ${FOCUS_RING}`}>Download signed</a>
+        )}
+        <a href={signing.originalUrl} target="_blank" rel="noreferrer" className={`dashboard-touch inline-flex items-center text-sm font-medium text-[var(--color-primary-accessible)] underline-offset-2 hover:underline ${FOCUS_RING}`}>Download original</a>
+      </div>
+      {status === 'unable' && signing.unableNote && (
+        <p className="text-xs text-neutral-600">{signing.unableNote}</p>
+      )}
+      <ConfirmDialog
+        open={voidOpen}
+        onClose={() => setVoidOpen(false)}
+        onConfirm={({ reason }) => {
+          setVoidOpen(false);
+          onVoid(reason);
+        }}
+        title="Void this agreement?"
+        description="The signed copy stays in the audit trail. Upload a new PDF afterwards to collect a fresh signature."
+        confirmLabel="Void"
+        variant="danger"
+        reason={{ label: 'Reason', minLength: 3 }}
+      />
+    </section>
+  );
+}

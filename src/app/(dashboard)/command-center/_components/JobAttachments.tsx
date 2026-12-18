@@ -16,6 +16,9 @@ import {
 import { agreementSigningEnabledInBrowserBundle } from '@/lib/agreementSigning/flag';
 import { uploadJobAttachments } from '../_lib/uploadJobAttachments';
 import PendingUploads, { isPdfFile, type PickedFile } from './PendingUploads';
+import JobSigningSection from './agreementSigning/JobSigningSection';
+import SigningBadge from './agreementSigning/SigningBadge';
+import { ACTIVE_SIGNING_STATUSES, type SigningTile } from './agreementSigning/types';
 import {
   photoCaptionMap,
   type PhotoCaption,
@@ -45,17 +48,11 @@ interface WebAttachment {
   uploadedAt: string | null;
 }
 
-interface SigningTile {
-  signingId: string;
-  status: string;
-}
-
 interface AttachmentListing {
   files: WebAttachment[];
   signings: SigningTile[];
 }
 
-const ACTIVE_SIGNING = new Set(['placing', 'awaiting', 'signed', 'unable']);
 const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
 /**
@@ -75,6 +72,7 @@ export default function JobAttachments({
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const nextId = useRef(0);
+  const [placeRequest, setPlaceRequest] = useState(0);
   // Focus goes back to the toggle once it is enabled again (it is disabled while uploading).
   const refocus = useRef(false);
   useEffect(() => {
@@ -117,10 +115,13 @@ export default function JobAttachments({
     }
   }
 
-  const hasActiveSigning = (listing?.signings ?? []).some(t => ACTIVE_SIGNING.has(t.status));
+  const signingOn = agreementSigningEnabledInBrowserBundle();
+  const tiles = signingOn ? listing?.signings ?? [] : [];
+  const tileByUrl = new Map(tiles.map(t => [`/api/uploads/${t.photoId}`, t]));
+  const hasActiveSigning = tiles.some(t => ACTIVE_SIGNING_STATUSES.has(t.status));
   // Wait for the listing before offering the tickbox, so it never flashes on a job that already has one.
   const listingKnown = !hasWebUploads || listing !== undefined;
-  const offerSigning = agreementSigningEnabledInBrowserBundle() && signingEligible && listingKnown && !hasActiveSigning;
+  const offerSigning = signingOn && signingEligible && listingKnown && !hasActiveSigning;
 
   function closePanel() {
     setPanelOpen(false);
@@ -166,6 +167,7 @@ export default function JobAttachments({
         queryClient.invalidateQueries({ queryKey: ['detailing-attachments', jobId] }),
         ...(outcome.signingStarted ? [queryClient.invalidateQueries({ queryKey: ['agreement-signing', jobId] })] : []),
       ]);
+      if (outcome.signingStarted) setPlaceRequest(n => n + 1);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -253,7 +255,19 @@ export default function JobAttachments({
         emptyText="No attachments yet."
         onRemove={canDo('delete-attachment') ? setPendingRemove : undefined}
         removingUrl={removingUrl}
+        // A signing's files are voided, not removed (the server refuses the detach).
+        hideRemove={url => { const t = tileByUrl.get(url); return !!t && t.status !== 'voided'; }}
+        renderTileExtra={url => { const t = tileByUrl.get(url); return t ? <div className="mt-1"><SigningBadge state={t} /></div> : null; }}
       >
+        {signingOn && (
+          <JobSigningSection
+            jobId={jobId}
+            tiles={tiles}
+            canUpload={canDo('upload-attachment')}
+            canVoid={canDo('void-agreement')}
+            placeRequest={placeRequest}
+          />
+        )}
         {addTile}
       </CaseAttachments>
       <ConfirmDialog
