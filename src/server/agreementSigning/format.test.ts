@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskNric } from './format';
+import { formatSigningTime, maskNric } from './format';
 
 describe('maskNric', () => {
   it('shows only the verified last four characters', () => {
@@ -8,11 +8,28 @@ describe('maskNric', () => {
   });
 
   it('trims and uppercases a passport reference', () => {
+    expect(maskNric({ noNric: true, idNote: 'E1234567' })).toBe('Passport E1234567');
+    expect(maskNric({ noNric: true, idNote: '1234' })).toBe('Passport 1234');
     expect(maskNric({ noNric: true, idNote: ' e1234567 ' })).toBe('Passport E1234567');
     expect(maskNric({ noNric: true, idNote: 'abcd12345678' })).toBe('Passport ABCD12345678');
   });
 
-  it.each(['no id shown', 'A-5', ' ', '1234567890123'])('keeps note %s private', (idNote) => {
+  it.each(['FORGOT', 'no id shown', 'A-5', ' ', '1234567890123'])('keeps note %s private', (idNote) => {
     expect(maskNric({ noNric: true, idNote })).toBe('N/A');
+  });
+});
+
+describe('formatSigningTime', () => {
+  it.each([
+    ['2026-01-01T00:05Z', '01 Jan 2026 08:05'],
+    ['2026-01-05T04:00Z', '05 Jan 2026 12:00'],
+    ['2026-01-05T16:00Z', '06 Jan 2026 00:00'],
+    ['2026-12-31T16:07Z', '01 Jan 2027 00:07'],
+  ])('formats %s in Singapore', (iso, expected) => {
+    expect(formatSigningTime(new Date(iso))).toBe(expected);
+  });
+
+  it('rejects an invalid date', () => {
+    expect(() => formatSigningTime(new Date(NaN))).toThrow(RangeError);
   });
 });

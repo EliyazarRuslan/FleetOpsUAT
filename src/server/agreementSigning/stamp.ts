@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   beginText, BlendMode, degrees, endText, PDFDocument, type PDFImage, type PDFPage,
   popGraphicsState, pushGraphicsState, setCharacterSqueeze,
@@ -26,28 +27,37 @@ export type StampInput = {
   };
 };
 
-// A viewer turns the page clockwise. Map offsets from the visible bottom left
-// back to PDF points and turn each drawing counterclockwise by the same angle.
+// The stored rectangle is CropBox-relative. A viewer rotates it clockwise.
+function displayedBox({ x, y, w, h }: Box, width: number, height: number, angle: number): Box {
+  switch (angle) {
+    case 90: return { x: y, y: width - x - w, w: h, h: w };
+    case 180: return { x: width - x - w, y: height - y - h, w, h };
+    case 270: return { x: height - y - h, y: x, w: h, h: w };
+    default: return { x, y, w, h };
+  }
+}
+
 function placement(page: PDFPage, requested: Box) {
   const crop = page.getCropBox();
-  const box = clampBox(requested, crop);
+  const { width, height } = crop;
   const angle = ((page.getRotation().angle % 360) + 360) % 360;
-  const left = crop.x + box.x;
-  const bottom = crop.y + box.y;
-  const sideways = angle === 90 || angle === 270;
-  // Distance from the visible left edge of the box to the right edge of the page.
-  const room = [crop.width - box.x, crop.height - box.y, box.x + box.w, box.y + box.h][angle / 90];
+  const display = angle === 90 || angle === 270 ? { width: height, height: width } : { width, height };
+  const box = clampBox(displayedBox(requested, width, height, angle), display);
+
+  // Map each displayed anchor back to PDF space, then add the CropBox origin.
   function point(dx: number, dy: number) {
+    const x = box.x + dx;
+    const y = box.y + dy;
     switch (angle) {
-      case 90: return { x: left + box.w - dy, y: bottom + dx };
-      case 180: return { x: left + box.w - dx, y: bottom + box.h - dy };
-      case 270: return { x: left + dy, y: bottom + box.h - dx };
-      default: return { x: left + dx, y: bottom + dy };
+      case 90: return { x: crop.x + (width - y), y: crop.y + x };
+      case 180: return { x: crop.x + (width - x), y: crop.y + (height - y) };
+      case 270: return { x: crop.x + y, y: crop.y + (height - x) };
+      default: return { x: crop.x + x, y: crop.y + y };
     }
   }
   return {
-    point, room, rotate: degrees(angle), offsets: valueOffsets(box, crop),
-    width: sideways ? box.h : box.w, height: sideways ? box.w : box.h,
+    point, room: display.width - box.x, rotate: degrees(angle),
+    offsets: valueOffsets(box, display), width: box.w, height: box.h,
   };
 }
 
@@ -72,22 +82,26 @@ function drawHirer(page: PDFPage, image: PDFImage, fonts: Fonts, box: Box, value
   });
 }
 
-// Filenames can be a single long token or contain repeated spaces. Preserve both.
+// Prefer a space, but allow long filenames and other single tokens to span lines.
 function recordLines(value: string, fonts: Fonts, width: number) {
   const lines: string[] = [];
-  let line = '';
-  let used = 0;
-  for (const ch of safeLine(value)) {
-    const advance = fonts.regular.widthOfTextAtSize(ch, 9);
-    if (used + advance > width) {
-      lines.push(line);
-      line = '';
-      used = 0;
+  let remaining = safeLine(value);
+  while (remaining) {
+    let used = 0;
+    let end = 0;
+    while (end < remaining.length) {
+      used += fonts.regular.widthOfTextAtSize(remaining[end], 9);
+      if (used > width) break;
+      end++;
     }
-    line += ch;
-    used += advance;
+    if (end === remaining.length) break;
+    const space = remaining.lastIndexOf(' ', end);
+    const cut = space > 0 ? space : Math.max(1, end);
+    lines.push(remaining.slice(0, cut).trimEnd());
+    remaining = remaining.slice(cut).trimStart();
   }
-  return [...lines, line];
+  if (remaining || !lines.length) lines.push(remaining);
+  return lines;
 }
 
 async function appendRecord(doc: PDFDocument, fonts: Fonts, rows: [string, string][]) {
@@ -102,28 +116,42 @@ async function appendRecord(doc: PDFDocument, fonts: Fonts, rows: [string, strin
   page.drawText(safeLine('Signing record'), { x, y: PAGE_H - 56, size: 19, font: fonts.bold, color: WHITE });
 
   const valueX = MARGIN + 145;
+  const footerY = 40;
+  const lineHeight = 13;
+  const layout = rows.map(([label, value]) => ({
+    label: safeLine(label), lines: recordLines(value, fonts, PAGE_W - MARGIN - valueX),
+  }));
   let y = PAGE_H - band - 42;
-  for (const [label, value] of rows) {
-    page.drawText(safeLine(label), { x: MARGIN, y, size: 9, font: fonts.bold, color: MUTED });
-    const lines = recordLines(value, fonts, PAGE_W - MARGIN - valueX);
+  // Preserve the 9 pt type and reduce row gaps only if wrapping would reach the footer.
+  const textHeight = layout.reduce((sum, row) => sum + row.lines.length * lineHeight, 0);
+  const gap = Math.min(29, (y - footerY - 24 - textHeight) / layout.length);
+  for (const { label, lines } of layout) {
+    page.drawText(label, { x: MARGIN, y, size: 9, font: fonts.bold, color: MUTED });
     for (const line of lines) {
       page.drawText(line, { x: valueX, y, size: 9, font: fonts.regular, color: INK });
-      y -= 13;
+      y -= lineHeight;
     }
     page.drawLine({
       start: { x: MARGIN, y: y - 4 }, end: { x: MARGIN + CONTENT_W, y: y - 4 },
       color: WARM_BORDER, thickness: 0.5,
     });
-    y -= 29;
+    y -= gap;
   }
   page.drawText(safeLine('Signed electronically on FleetOps CCR app'), {
-    x: MARGIN, y: 40, size: 9, font: fonts.regular, color: MUTED,
+    x: MARGIN, y: footerY, size: 9, font: fonts.regular, color: MUTED,
   });
 }
 
-/** The storage layer verifies both hashes against the stored bytes before calling. */
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
 export async function stampAgreement(input: StampInput): Promise<Uint8Array> {
   const { original, signPage, signaturePng, signer, witnessName, record } = input;
+  if (sha256(original) !== record.originalSha256.toLowerCase()) {
+    throw new Error('AGREEMENT_SIGN_ORIGINAL_HASH_MISMATCH');
+  }
+  if (sha256(signaturePng) !== record.signatureSha256.toLowerCase()) {
+    throw new Error('AGREEMENT_SIGN_SIGNATURE_HASH_MISMATCH');
+  }
   const doc = await PDFDocument.load(original);
   const page = doc.getPage(z.number().int().min(1).max(doc.getPageCount()).parse(signPage) - 1);
   const fonts = await embedHouseFonts(doc);
