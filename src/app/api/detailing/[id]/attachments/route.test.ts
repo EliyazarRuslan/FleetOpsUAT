@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => {
@@ -11,6 +11,7 @@ const m = vi.hoisted(() => {
   }
   return {
     AuthError,
+    active: vi.fn(), history: vi.fn(), createPlacing: vi.fn(), remove: vi.fn(),
     requireModuleAction: vi.fn(),
     requireModuleView: vi.fn(),
     getReadPool: vi.fn(),
@@ -28,6 +29,9 @@ const m = vi.hoisted(() => {
   };
 });
 
+vi.mock('@/server/agreementSigning/store', () => ({
+  getActiveForJob: m.active, getHistoryForJob: m.history, createPlacing: m.createPlacing,
+}));
 vi.mock('@/lib/auth', () => ({ AuthError: m.AuthError }));
 vi.mock('@/server/accessControl', () => ({
   requireModuleAction: m.requireModuleAction,
@@ -49,9 +53,12 @@ vi.mock('@/server/audit', () => ({ logActionAudit: m.logActionAudit }));
 vi.mock('@/server/detailingPhotos', () => ({
   mergeDetailingJobPhotoUrls: m.mergeDetailingJobPhotoUrls,
   parsePhotoUrls: m.parsePhotoUrls,
+  removeDetailingJobPhoto: m.remove,
 }));
 
-import { GET, POST } from './route';
+import { makeScanPdf } from '../../../../../../tests/fixtures/agreementSigning/makeScanPdf';
+import { resetAgreementSigningSchemaCache } from '@/server/agreementSigning/schema';
+import { DELETE, GET, POST } from './route';
 import { isStorableAttachmentUrl, photoIdFromUploadUrl } from '@/lib/detailingAttachments';
 
 const JOB_ID = 'JOB-1';
@@ -59,17 +66,12 @@ const params = Promise.resolve({ id: JOB_ID });
 const USER = { userId: 7, email: 'cce@example.com', role: 'cce', roles: ['cce'], branchId: null };
 
 /** Chainable mssql pool mock whose queries resolve to `rows` in call order. */
-function makePool(rows: unknown[][] = []) {
+function makePool(rows: unknown[][] = [], ready = 1) {
   let i = 0;
-  return {
-    request: vi.fn(() => {
-      const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
-        input: vi.fn(() => c),
-        query: vi.fn(async () => ({ recordset: rows[i++] ?? [], rowsAffected: [0] })),
-      };
-      return c;
-    }),
-  };
+  return { request: vi.fn(() => ({
+    input: vi.fn().mockReturnThis(),
+    query: vi.fn(async (sql: string) => ({ recordset: sql.includes('AS ready') ? [{ ready }] : rows[i++] ?? [] })),
+  })) };
 }
 
 function makeFile(mime: string, size: number, name = 'photo.jpg'): File {
@@ -83,8 +85,15 @@ function postReq(form: FormData): NextRequest {
   });
 }
 
+afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
   vi.clearAllMocks();
+  resetAgreementSigningSchemaCache();
+  vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'false');
+  m.active.mockResolvedValue(null);
+  m.history.mockResolvedValue([]);
+  m.createPlacing.mockResolvedValue({ id: 'sig1' });
+  m.remove.mockResolvedValue({ removed: true, from: ['photo_urls'] });
   m.requireModuleAction.mockResolvedValue(USER);
   m.requireModuleView.mockResolvedValue(USER);
   m.mergeDetailingJobPhotoUrls.mockResolvedValue(true);
@@ -281,5 +290,109 @@ describe('GET /api/detailing/[id]/attachments', () => {
     expect(m.photoFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: { in: ['photo1', 'photo2'] } } }),
     );
+  });
+});
+
+describe('agreement signing on job attachments', () => {
+  const url = '/api/uploads/photo1';
+  const job = { id: JOB_ID, job_type: 'Open Rental' };
+  const linked = { id: 'sig1', originalUrl: url, originalPhotoId: 'photo1', status: 'awaiting' };
+  const detach = (target = url) => DELETE(new NextRequest('http://localhost/', {
+    method: 'DELETE', body: JSON.stringify({ url: target }),
+  }), { params });
+  async function upload(flags = '[0]', vector = false, mixed = false) {
+    const fd = new FormData();
+    if (mixed) fd.append('files', makeFile('image/jpeg', 20));
+    fd.append('files', new File([new Uint8Array(await makeScanPdf({ vector }))], 'scan.pdf',
+      { type: 'application/pdf' }));
+    fd.append('signFlags', flags);
+    return POST(postReq(fd), { params });
+  }
+  beforeEach(() => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'true');
+    m.getReadPool.mockResolvedValue(makePool([[job], [job], [job]]));
+  });
+
+  it.each(['false', 'true'])('ignores flags without schema, enabled=%s', async enabled => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', enabled);
+    m.getReadPool.mockResolvedValue(makePool([[job], [job], [job]], 0));
+    m.parsePhotoUrls.mockReturnValue([]);
+    expect(await (await upload('invalid')).json()).toEqual({ success: true, data: { added: 1, urls: [url] } });
+    expect(await (await GET(new NextRequest('http://localhost/'), { params })).json()).toEqual({ success: true, data: [] });
+    expect((await detach()).status).toBe(200);
+    expect(m.active).not.toHaveBeenCalled();
+    expect(m.createPlacing).not.toHaveBeenCalled();
+  });
+
+  it('starts placing only for the selected PDF after merging its URL', async () => {
+    const res = await upload('[1]', false, true);
+    expect(res.status).toBe(201);
+    expect((await res.json()).signing).toEqual({ id: 'sig1', status: 'placing' });
+    expect(m.createPlacing).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      originalPhotoId: 'photo2', originalUrl: '/api/uploads/photo2', filename: 'scan.pdf',
+    }));
+    expect(m.mergeDetailingJobPhotoUrls).toHaveBeenCalledBefore(m.createPlacing);
+  });
+
+  it('keeps vector PDFs attached with the scanned-only explanation', async () => {
+    const res = await upload('[0]', true);
+    expect((await res.json()).signing).toEqual({ error: {
+      code: 'AGREEMENT_SIGN_NOT_SCANNED', message: 'Only scanned PDFs can be signed on the phone for now.',
+    } });
+    expect(m.mergeDetailingJobPhotoUrls).toHaveBeenCalledWith(JOB_ID, [url]);
+    expect(m.createPlacing).not.toHaveBeenCalled();
+  });
+
+  it('checks active before storage and still attaches the file on conflict', async () => {
+    m.active.mockResolvedValue(linked);
+    const res = await upload();
+    expect(m.active).toHaveBeenCalledBefore(m.putStorageFile);
+    expect((await res.json()).signing.error.code).toBe('AGREEMENT_SIGN_ACTIVE_EXISTS');
+    expect(m.mergeDetailingJobPhotoUrls).toHaveBeenCalledWith(JOB_ID, [url]);
+    expect(m.createPlacing).not.toHaveBeenCalled();
+  });
+
+  it('warns for an already delivered Open-Close visit', async () => {
+    const row = { workshop_scopes: JSON.stringify([{ scope: 'OPEN/CLOSE JOB', deliveredAt: '2026-01-01' }]) };
+    m.getReadPool.mockResolvedValue(makePool([[row], [row], [row]]));
+    expect(await (await upload()).json()).toMatchObject({
+      warning: 'LEG_ALREADY_DELIVERED', signing: { status: 'placing' },
+    });
+  });
+
+  it.each(['malformed', '[-1]', '[1]', '[0,0]', '["0"]'])('keeps ordinary upload on invalid flags %s', async flags => {
+    expect(await (await upload(flags)).json()).toMatchObject({ success: true, data: { urls: [url] } });
+    expect(m.createPlacing).not.toHaveBeenCalled();
+  });
+
+  it('blocks removal of either linked file and replaced originals but permits voided ones', async () => {
+    m.active.mockResolvedValue({ ...linked, signedUrl: '/api/uploads/signed', status: 'signed',
+      signatureUrl: '/uploads/signatures/sig.png' });
+    for (const target of [url, '/api/uploads/signed', '/uploads/signatures/sig.png']) {
+      const res = await detach(target);
+      expect(res.status).toBe(409);
+      expect((await res.json()).code).toBe('AGREEMENT_SIGN_LINKED');
+    }
+    m.active.mockResolvedValue(null);
+    m.history.mockResolvedValue([{ ...linked, status: 'replaced' }]);
+    expect((await detach()).status).toBe(409);
+    expect(m.remove).not.toHaveBeenCalled();
+    m.history.mockResolvedValue([{ ...linked, status: 'voided' }]);
+    expect((await detach()).status).toBe(200);
+  });
+
+  it('projects active and historical tiles without private signing fields', async () => {
+    const row = { status: 'FAILED', workshop_scopes: '[{"scope":"Open Rental","unsuccessful":true}]' };
+    m.getReadPool.mockResolvedValue(makePool([[row], [row]]));
+    m.parsePhotoUrls.mockReturnValue([url]);
+    m.photoFindMany.mockResolvedValue([]);
+    m.active.mockResolvedValue({ ...linked, status: 'signed', signedPhotoId: 'copy', signerNricLast4: '123X',
+      signerName: 'Tester', stampStatus: 'done', unableReason: null });
+    m.history.mockResolvedValue([{ ...linked, id: 'prior', originalPhotoId: 'old', status: 'replaced' }]);
+    const { signings } = await (await GET(new NextRequest('http://localhost/'), { params })).json();
+    const tile = { signingId: 'sig1', status: 'signed', signerName: 'Tester', stampStatus: 'done',
+      unableReason: null, noOpenVisit: true, jobFailed: true };
+    expect(signings).toEqual([{ ...tile, photoId: 'photo1', role: 'original' },
+      { ...tile, photoId: 'copy', role: 'signed' }, expect.objectContaining({ photoId: 'old', status: 'replaced' })]);
   });
 });

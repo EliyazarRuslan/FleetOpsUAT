@@ -21,6 +21,11 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleAction, requireModuleView } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
+import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
+import { agreementSigningReady } from '@/server/agreementSigning/schema';
+import {
+  isSigningLinked, prepareSigning, signingFailure, signingTilesForJob, startSigningForUpload,
+} from '@/server/agreementSigning/upload';
 import { logActionAudit } from '@/server/audit';
 import { mergeDetailingJobPhotoUrls, parsePhotoUrls, removeDetailingJobPhoto } from '@/server/detailingPhotos';
 import {
@@ -55,8 +60,7 @@ const attachmentSchema = z.object({
     .max(MAX_ATTACHMENT_BYTES, 'File too large. Maximum 10MB.'),
 });
 
-async function jobExists(id: string): Promise<boolean> {
-  const pool = await getReadPool();
+async function jobExists(pool: sql.ConnectionPool, id: string): Promise<boolean> {
   const result = await pool
     .request()
     .input('id', sql.NVarChar(100), id)
@@ -88,8 +92,10 @@ export async function GET(
     const photoIds = parsePhotoUrls(row.recordset[0].photo_urls)
       .map(photoIdFromUploadUrl)
       .filter((v): v is string => v !== null);
+    const tiles = await agreementSigningReady(pool)
+      ? { signings: await signingTilesForJob(pool, id) } : {};
     if (photoIds.length === 0) {
-      return NextResponse.json({ success: true, data: [] });
+      return NextResponse.json({ success: true, data: [], ...tiles });
     }
 
     const photos = await db.photo.findMany({
@@ -110,6 +116,7 @@ export async function GET(
         uploadedBy: p.uploadedBy?.fullName || p.uploadedBy?.email || null,
         uploadedAt: p.createdAt.toISOString(),
       })),
+      ...tiles,
     });
   } catch (error) {
     if (error instanceof AuthError) {
@@ -133,7 +140,8 @@ export async function POST(
     });
 
     const { id } = await params;
-    if (!(await jobExists(id))) {
+    const readPool = await getReadPool();
+    if (!(await jobExists(readPool, id))) {
       return NextResponse.json({ success: false, error: 'Detailing job not found' }, { status: 404 });
     }
 
@@ -176,6 +184,8 @@ export async function POST(
       }
     }
 
+    const selection = await prepareSigning(readPool, id, formData.get('signFlags'), files);
+    let candidate: { photoId: string; url: string; bytes: Buffer; filename: string } | undefined;
     const urls: string[] = [];
     // Plate for SharePoint folder — unknown → _unlinked.
     let vehicleNumber: string | null = null;
@@ -192,7 +202,7 @@ export async function POST(
       // Best-effort — upload still proceeds under _unlinked.
     }
 
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
       const mimeType = (file.type || '').toLowerCase();
       const ext = ATTACHMENT_EXT_BY_MIME[mimeType];
       const buffer = Buffer.from(await file.arrayBuffer());
@@ -235,6 +245,9 @@ export async function POST(
       if (!isStorableAttachmentUrl(url)) {
         return NextResponse.json({ success: false, error: 'Upload failed' }, { status: 500 });
       }
+      if (selection && 'index' in selection && selection.index === index) {
+        candidate = { photoId: photo.id, url, bytes: buffer, filename: file.name };
+      }
       urls.push(url);
     }
 
@@ -253,7 +266,20 @@ export async function POST(
       summary: `Uploaded ${urls.length} attachment${urls.length === 1 ? '' : 's'}`,
     });
 
-    return NextResponse.json({ success: true, data: { added: urls.length, urls } }, { status: 201 });
+    // Only create a signing once the original is attached, including in a mixed batch.
+    const uploaded = { success: true, data: { added: urls.length, urls } };
+    if (!selection) return NextResponse.json(uploaded, { status: 201 });
+    if ('error' in selection) return NextResponse.json({ ...uploaded, signing: selection }, { status: 201 });
+    try {
+      if (!candidate) throw new Error('Missing selected attachment');
+      const result = await startSigningForUpload(await getPool(), {
+        ...candidate, jobId: id, actor: String(user.userId),
+      }, selection.check);
+      const signing = 'error' in result ? result : { id: result.id, status: 'placing' };
+      return NextResponse.json({ ...uploaded, signing, warning: selection.check.warning }, { status: 201 });
+    } catch (error) {
+      return NextResponse.json({ ...uploaded, signing: signingFailure(error) }, { status: 201 });
+    }
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
@@ -290,6 +316,15 @@ export async function DELETE(
         { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid body' },
         { status: 400 },
       );
+    }
+
+    if (agreementSigningEnabled()) {
+      const pool = await getReadPool();
+      if (await agreementSigningReady(pool) && await isSigningLinked(pool, id, parsed.data.url)) {
+        return NextResponse.json({
+          success: false, code: 'AGREEMENT_SIGN_LINKED', error: 'Void it instead',
+        }, { status: 409 });
+      }
     }
 
     const result = await removeDetailingJobPhoto(id, parsed.data.url);
