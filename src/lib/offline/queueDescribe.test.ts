@@ -284,3 +284,28 @@ describe('describeQueuedItem — accident statements', () => {
     expect(describeQueuedItem({ ...base, kind: 'accident-file' }).label).toBe('Accident photo');
   });
 });
+
+describe('describeQueuedItem — rental agreement', () => {
+  const URL = '/api/mobile/assignments/JOB-1/agreement-signing';
+
+  it('labels a queued sign with the signer and job, never the NRIC', () => {
+    const d = describeQueuedItem({
+      ...base, id: 's1', kind: 'agreement-sign', url: `${URL}/sign`,
+      body: { signingId: 'sig1', name: 'Tan Ah Kow', nricLast4: '123A' },
+    } as QueuedItem);
+    expect(d).toEqual({ label: 'Agreement signature', target: 'Tan Ah Kow · job JOB-1' });
+    expect(d.target).not.toContain('123A');
+  });
+
+  it("labels a queued unable as Agreement — can't sign", () => {
+    const d = describeQueuedItem({
+      ...base, id: 'u1', kind: 'agreement-unable', url: `${URL}/unable`, body: { reason: 'customer_refused' },
+    } as QueuedItem);
+    expect(d).toEqual({ label: "Agreement — can't sign", target: 'job JOB-1' });
+  });
+
+  it('counts the job for the card queue state', () => {
+    const item = { ...base, id: 's1', kind: 'agreement-sign', url: `${URL}/sign`, body: {} } as QueuedItem;
+    expect(queuedAssignmentKeys([item]).has('JOB-1')).toBe(true);
+  });
+});

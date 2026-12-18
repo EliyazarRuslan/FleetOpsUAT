@@ -297,11 +297,17 @@ const SIGNATURES_WAITING_QUEUE_MESSAGE = 'Waiting for the voucher signatures to 
 const SIGNATURES_MISSING_QUEUE_MESSAGE = 'Not submitted — sign the voucher first';
 const OPEN_VOUCHER_UNSIGNED_CODE = 'OPEN_VOUCHER_UNSIGNED';
 const OPEN_VOUCHER_UNSIGNED_QUEUE_MESSAGE = "The car's Open voucher isn't signed yet. Ask the office to void it if it was abandoned.";
+const AGREEMENT_SIGN_KIND = 'agreement-sign';
+const AGREEMENT_SIGNATURE_LOST_MESSAGE = 'The signature image never uploaded. Open the agreement and sign again.';
 const SET_ASIDE_MESSAGE = {
   SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
   WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
   STAGE_INCOMPLETE: STAGE_INCOMPLETE_QUEUE_MESSAGE,
   FORM_RETIRED: FORM_RETIRED_MESSAGE,
+  AGREEMENT_SIGN_REPLACED: 'The office replaced the agreement after it was signed. Ask the customer to sign the new one.',
+  AGREEMENT_SIGN_VOIDED: 'The office voided this agreement.',
+  AGREEMENT_SIGN_ALREADY_SIGNED: 'This agreement was already signed on another phone.',
+  AGREEMENT_SIGN_NOT_OPEN_RENTAL: 'This visit can no longer take the agreement signature.',
 };
 
 async function read409Body(res) {
@@ -319,6 +325,7 @@ function stalledPendingMessage(item, predecessor, now) {
   const predecessorLost = Boolean(predecessor && predecessor.failed);
   const expired = now - (item.pendingSince || now) >= SIGNATURE_PENDING_MAX_MS;
   if (!predecessorLost && !expired) return null;
+  if (item.kind === AGREEMENT_SIGN_KIND) return AGREEMENT_SIGNATURE_LOST_MESSAGE;
   return item.kind === 'voucher-generate'
     ? "Waiting for a signature that didn't sync"
     : "The signature photo didn't upload — open the voucher and sign again";

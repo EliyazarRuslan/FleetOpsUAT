@@ -31,6 +31,8 @@ const KIND_LABELS: Record<string, string> = {
   'accident-sketch': 'Accident sketch',
   'accident-sign': 'Accident statement signature',
   'accident-pdf': 'Accident statement PDF',
+  'agreement-sign': 'Agreement signature',
+  'agreement-unable': "Agreement — can't sign",
 };
 
 /** A queued issue of a pre-open check (template carried on the item, display only). */
@@ -121,6 +123,12 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
       const job = jobFromUrl(item.url);
       const point = str(body.checkpoint)?.toLowerCase();
       return { label, target: join([point ? `replacement ${point}` : null, job ? `job ${job}` : null]) };
+    }
+    case 'agreement-sign':
+    case 'agreement-unable': {
+      // The signer's name is shown; the NRIC never is.
+      const job = jobFromUrl(item.url);
+      return { label, target: join([str(body.name), job ? `job ${job}` : null]) };
     }
     case 'job-check-in':
     case 'job-start':

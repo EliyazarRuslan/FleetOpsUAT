@@ -1,0 +1,227 @@
+/**
+ * Offline-capable rental-agreement signing for the CCR phone (spec: signing
+ * is part of the Open Rental handover and must work with no signal).
+ *
+ * A signature is two queued writes chained in order, as for vouchers
+ * (voucherOfflineSign.ts):
+ *   1. the PNG — `/api/mobile/photos` through the photo queue under a
+ *      caller-minted `clientPhotoId` (its queue id is that id);
+ *   2. the sign — `agreement-sign`, carrying `clientSignId` (the server
+ *      answers a replay of the same id with 200) and `signatureClientPhotoId`.
+ *      While the PNG is still queued the sign is queued too, `waitsFor` it.
+ * "Can't get signature" is one write, `agreement-unable`, keyed by `clientId`.
+ *
+ * Both kinds opt into conflicts (`conflictOn409`): a queued write the server
+ * later refuses (agreement replaced, voided, signed on another phone, visit
+ * closed) is set aside on /m/sync with a line the CCR can act on
+ * (conflict409.ts, mirrored in public/sw-replay.js); SIGNATURE_PENDING is
+ * "not yet" and retried.
+ */
+import { genId, getMobileToken } from '@/lib/mobile/client';
+import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
+import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
+import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { flushQueue, listQueued, type QueuedItem } from '@/lib/offline/queue';
+import { AGREEMENT_SIGN_KIND, AGREEMENT_UNABLE_KIND, agreementConflictMessage } from '@/lib/offline/conflict409';
+
+export { AGREEMENT_SIGN_KIND, AGREEMENT_UNABLE_KIND };
+
+/** The server's answer to a sign / unable (mobileView.ts `MobileSigningStatus`). */
+export interface AgreementSigningStatus {
+  signingId: string;
+  status: 'placing' | 'awaiting' | 'signed' | 'unable' | 'voided' | 'replaced';
+  stampStatus: 'pending' | 'done' | 'failed' | null;
+  signerName: string | null;
+  signedUrl: string | null;
+}
+
+export type AgreementSignResult =
+  | { status: 'signed'; signing: AgreementSigningStatus }
+  | { status: 'queued'; queueId: string };
+
+export type AgreementUnableResult =
+  | { status: 'unable'; signing: AgreementSigningStatus }
+  | { status: 'queued'; queueId: string };
+
+export interface AgreementSignerFields {
+  name: string;
+  designation?: string;
+  /** Last three digits and the letter, e.g. `123A` — absent when `noNric`. */
+  nricLast4?: string;
+  /** D12: no NRIC (e.g. passport) — `idNote` says what was seen instead. */
+  noNric?: boolean;
+  idNote?: string;
+  /** When the customer signed, ISO with offset; defaults to now. */
+  signedAt?: string;
+}
+
+export interface SignAgreementInput {
+  assignmentId: string;
+  signingId: string;
+  originalSha256: string;
+  png: Blob;
+  fields: AgreementSignerFields;
+}
+
+export interface MarkUnableInput {
+  assignmentId: string;
+  signingId: string;
+  originalSha256: string;
+  reason: 'customer_refused' | 'signatory_absent' | 'other';
+  note?: string;
+}
+
+const SESSION_EXPIRED = 'Your session expired — sign in again.';
+
+/** `/api/mobile/assignments/<id>/agreement-signing` — the url every agreement write of this job starts with. */
+export const agreementBase = (assignmentId: string) =>
+  `/api/mobile/assignments/${encodeURIComponent(assignmentId)}/agreement-signing`;
+
+function objectUrl(blob: Blob): string {
+  return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : '';
+}
+
+/** Upload (or queue) the PNG under a known id. Throws when it could not even be parked. */
+async function placeSignaturePng(blob: Blob, token: string, clientPhotoId: string): Promise<{ url: string | null }> {
+  const file = new File([blob], 'agreement-signature.png', { type: 'image/png' });
+  const previewUrl = objectUrl(blob);
+  try {
+    const result = await uploadOrQueuePhotosDetailed([{ file, previewUrl, kind: 'image' }], token, undefined, {
+      clientPhotoIds: [clientPhotoId],
+    });
+    if (result.rejected.length > 0) throw new Error('The signature could not be saved — sign again.');
+    return { url: result.urls[0] ?? null };
+  } finally {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }
+}
+
+/** The sign body the server expects (schemas.ts `signBodySchema`): exactly one NRIC branch. */
+function signBody(input: SignAgreementInput, clientSignId: string, signatureClientPhotoId: string) {
+  const { fields } = input;
+  const nric = fields.noNric === true
+    ? { noNric: true as const, idNote: (fields.idNote ?? '').trim() }
+    : { nricLast4: (fields.nricLast4 ?? '').trim().toUpperCase() };
+  return {
+    signingId: input.signingId,
+    originalSha256: input.originalSha256.toLowerCase(),
+    clientSignId,
+    signatureClientPhotoId,
+    name: fields.name.trim(),
+    designation: (fields.designation ?? '').trim(),
+    agreed: true as const,
+    signedAt: fields.signedAt ?? new Date().toISOString(),
+    ...nric,
+  };
+}
+
+/** A live refusal, thrown with the line the phone shows (same words as the sync screen). */
+function conflictError(code?: string, message?: string): Error {
+  return new Error(agreementConflictMessage(code) ?? (message || 'This agreement changed in the office — reload it.'));
+}
+
+export async function signAgreementOffline(input: SignAgreementInput): Promise<AgreementSignResult> {
+  const token = getMobileToken();
+  if (!token) throw new Error(SESSION_EXPIRED);
+  const clientSignId = genId();
+  const clientPhotoId = genId();
+  const png = await placeSignaturePng(input.png, token, clientPhotoId);
+  // The PNG's queue item id IS its clientPhotoId (photoUpload.ts).
+  const waitsFor = png.url ? null : clientPhotoId;
+  const queueId = ownerScopedKey(`agreement-sign:${clientSignId}`);
+  const send = (queueOnly: boolean) =>
+    submitOrQueue<{ signing: AgreementSigningStatus }>({
+      id: queueId,
+      url: `${agreementBase(input.assignmentId)}/sign`,
+      method: 'POST',
+      body: signBody(input, clientSignId, clientPhotoId),
+      kind: AGREEMENT_SIGN_KIND,
+      conflictOn409: true,
+      ...(queueOnly ? { forceQueue: true } : {}),
+      ...(waitsFor ? { waitsFor } : {}),
+    });
+
+  const outcome = await send(waitsFor !== null);
+  if (outcome.status === 'sent') return { status: 'signed', signing: outcome.data.signing };
+  if (outcome.status === 'queued') return { status: 'queued', queueId };
+  // The image landed but is not readable yet (storage lag) — the queue retries it.
+  if (outcome.code === 'SIGNATURE_PENDING') {
+    await send(true);
+    return { status: 'queued', queueId };
+  }
+  throw conflictError(outcome.code, outcome.message);
+}
+
+export async function markUnableOffline(input: MarkUnableInput): Promise<AgreementUnableResult> {
+  if (!getMobileToken()) throw new Error(SESSION_EXPIRED);
+  const clientId = genId();
+  const note = input.note?.trim();
+  const queueId = ownerScopedKey(`agreement-unable:${clientId}`);
+  const outcome = await submitOrQueue<{ signing: AgreementSigningStatus }>({
+    id: queueId,
+    url: `${agreementBase(input.assignmentId)}/unable`,
+    method: 'POST',
+    body: {
+      signingId: input.signingId,
+      originalSha256: input.originalSha256.toLowerCase(),
+      clientId,
+      reason: input.reason,
+      ...(note ? { note } : {}),
+    },
+    kind: AGREEMENT_UNABLE_KIND,
+    conflictOn409: true,
+  });
+  if (outcome.status === 'sent') return { status: 'unable', signing: outcome.data.signing };
+  if (outcome.status === 'queued') return { status: 'queued', queueId };
+  throw conflictError(outcome.code, outcome.message);
+}
+
+const AGREEMENT_KINDS: ReadonlySet<string> = new Set([AGREEMENT_SIGN_KIND, AGREEMENT_UNABLE_KIND]);
+
+/** This job's agreement writes still to replay (not set aside), oldest first. Pure. */
+export function queuedSigningItems(items: readonly QueuedItem[], assignmentId: string): QueuedItem[] {
+  const base = `${agreementBase(assignmentId)}/`;
+  return items
+    .filter((i) => AGREEMENT_KINDS.has(i.kind) && !i.failed && i.url.startsWith(base))
+    .toSorted((a, b) => a.createdAt - b.createdAt);
+}
+
+/** What this job has queued — the newest write wins — so the screen hides the other option. */
+export async function pendingSigningFor(assignmentId: string): Promise<'sign' | 'unable' | null> {
+  let items: QueuedItem[];
+  try {
+    items = await listQueued();
+  } catch (err) {
+    console.error('[agreement signing] could not read the queue', err);
+    return null;
+  }
+  const newest = queuedSigningItems(items, assignmentId).at(-1);
+  if (!newest) return null;
+  return newest.kind === AGREEMENT_SIGN_KIND ? 'sign' : 'unable';
+}
+
+/**
+ * Push this job's queued agreement writes now (the Delivered press). The
+ * queue replays oldest first and honours `waitsFor`, so the signature PNG
+ * goes before its sign. 'clear' once none of this job's agreement writes
+ * are left to send — one set aside is not pending: the
+ * server decides on Delivered. 'pending' when something is still queued
+ * (offline, or a retry is due later).
+ */
+export async function flushSigningFor(assignmentId: string): Promise<'clear' | 'pending'> {
+  const before = await listQueued().catch(() => null);
+  if (before && queuedSigningItems(before, assignmentId).length === 0) return 'clear';
+  try {
+    await flushQueue(getMobileToken);
+  } catch (err) {
+    console.error('[agreement signing] flush failed', err);
+  }
+  try {
+    const after = await listQueued();
+    // A sign still queued means its PNG may be too; a PNG alone holds nothing back.
+    return queuedSigningItems(after, assignmentId).length === 0 ? 'clear' : 'pending';
+  } catch (err) {
+    console.error('[agreement signing] could not read the queue', err);
+    return 'pending';
+  }
+}

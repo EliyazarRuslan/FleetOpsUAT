@@ -49,11 +49,31 @@ export const SIGNATURES_WAITING_QUEUE_MESSAGE = 'Waiting for the voucher signatu
 /** A queued Submit refused for unsigned stages when the server sent no reason text. */
 export const SIGNATURES_MISSING_QUEUE_MESSAGE = 'Not submitted — sign the voucher first';
 
+/** Rental-agreement writes queued by the phone (agreementOfflineSign.ts). */
+export const AGREEMENT_SIGN_KIND = 'agreement-sign';
+export const AGREEMENT_UNABLE_KIND = 'agreement-unable';
+
+/** Set-aside lines for a queued agreement sign / unable the server refused (agreement-signing routes). */
+export const AGREEMENT_CONFLICT_MESSAGES: Readonly<Record<string, string>> = {
+  AGREEMENT_SIGN_REPLACED: 'The office replaced the agreement after it was signed. Ask the customer to sign the new one.',
+  AGREEMENT_SIGN_VOIDED: 'The office voided this agreement.',
+  AGREEMENT_SIGN_ALREADY_SIGNED: 'This agreement was already signed on another phone.',
+  AGREEMENT_SIGN_NOT_OPEN_RENTAL: 'This visit can no longer take the agreement signature.',
+};
+/** A queued agreement sign whose signature PNG never reached the server. */
+export const AGREEMENT_SIGNATURE_LOST_MESSAGE = 'The signature image never uploaded. Open the agreement and sign again.';
+
+/** The phone's line for an agreement refusal code, or null for a code it has no line for. */
+export function agreementConflictMessage(code: string | undefined): string | null {
+  return code && Object.prototype.hasOwnProperty.call(AGREEMENT_CONFLICT_MESSAGES, code) ? AGREEMENT_CONFLICT_MESSAGES[code] : null;
+}
+
 const SET_ASIDE_MESSAGE: Readonly<Record<string, string>> = {
   SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
   [STAGE_INCOMPLETE_CODE]: STAGE_INCOMPLETE_QUEUE_MESSAGE,
   WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
   [FORM_RETIRED_CODE]: FORM_RETIRED_MESSAGE,
+  ...AGREEMENT_CONFLICT_MESSAGES,
 };
 
 export type Conflict409 =
@@ -164,5 +184,6 @@ export function stalledPendingMessage(item: QueuedItem, predecessor: QueuedItem 
   const predecessorLost = Boolean(predecessor?.failed);
   const expired = now - (item.pendingSince ?? now) >= SIGNATURE_PENDING_MAX_MS;
   if (!predecessorLost && !expired) return null;
+  if (item.kind === AGREEMENT_SIGN_KIND) return AGREEMENT_SIGNATURE_LOST_MESSAGE;
   return item.kind === 'voucher-generate' ? GENERATE_STALLED_MESSAGE : SIGNATURE_LOST_MESSAGE;
 }
