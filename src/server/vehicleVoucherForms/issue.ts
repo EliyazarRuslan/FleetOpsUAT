@@ -87,7 +87,7 @@ export { issueFileName } from './pdfUrl';
 export async function jobPhotosFor(jobId: string | null): Promise<LabelledPdfPhoto[]> {
   if (!jobId) return [];
   try {
-    return labelVoucherJobPhotos(await getDetailingJobPhotoSources(jobId));
+    return await labelVoucherJobPhotos(await getDetailingJobPhotoSources(jobId));
   } catch (error) {
     console.error(`[voucher-form issue] job ${jobId} photos unavailable:`, error);
     return [];
