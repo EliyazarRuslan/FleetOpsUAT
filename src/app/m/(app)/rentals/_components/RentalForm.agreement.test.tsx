@@ -99,7 +99,15 @@ describe('RentalForm hand-out — rental agreement', () => {
     expect(screen.getAllByRole('button', { name: "Can't get signature" }).length).toBeGreaterThan(0);
     beforeHandOut.mockResolvedValueOnce('clear');
     post().mockResolvedValueOnce({ eventId: 'e1' });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
+    // Older iOS (<16) has no requestSubmit: Retry must not depend on it.
+    const proto = HTMLFormElement.prototype as { requestSubmit?: unknown };
+    const requestSubmit = proto.requestSubmit;
+    delete proto.requestSubmit;
+    try {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
+    } finally {
+      proto.requestSubmit = requestSubmit;
+    }
     expect(post()).toHaveBeenCalledOnce();
   });
 

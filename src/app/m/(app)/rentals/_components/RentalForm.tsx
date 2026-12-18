@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -160,14 +160,18 @@ export default function RentalForm({ mode }: RentalFormProps) {
   const [preOpenWarned, setPreOpenWarned] = useState<PreOpenWarned | null>(null);
   // Rentals lane: the hand-out is the handover, so the agreement is signed first (D5/D13).
   const handOut = useHandOutAgreement(mode, presetJobId);
-  const formRef = useRef<HTMLFormElement>(null);
 
   function toggleChecklist(key: ChecklistKey) {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    void submitHandOut();
+  }
+
+  // Event-free so Retry can call it: older iOS (<16) has no HTMLFormElement.requestSubmit.
+  async function submitHandOut() {
     if (submitting || preOpenWarned || handOut.heldFor) return;
 
     if (!vehicleNumber.trim()) {
@@ -257,7 +261,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
         leading={<MobileBackButton onClick={() => router.back()} label="Go back" />}
       />
 
-      <form ref={formRef} onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
+      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
         <div className="mx-auto flex max-w-lg md:max-w-none flex-col gap-3 px-4 py-4">
           <ModeBanner title={copy.banner} tone={mode === 'check-out' ? 'info' : 'success'}>
             {copy.bannerDetail}
@@ -316,7 +320,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
 
         <StickyActionBar
           status={handOut.uploading
-            ? <AgreementHoldNotice hold="uploading" target={handOut.target} busy={submitting} onRetry={() => formRef.current?.requestSubmit()} />
+            ? <AgreementHoldNotice hold="uploading" target={handOut.target} busy={submitting} onRetry={() => void submitHandOut()} />
             : barStatus}
           primary={primary}
           noteAction={handOut.noteAction}
