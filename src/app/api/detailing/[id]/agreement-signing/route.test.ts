@@ -25,6 +25,28 @@ describe('GET agreement-signing', () => {
     expect((await GET(getRequest(), params())).status).toBe(404);
   });
 
+  it('404s without touching the database when the env flag is off', async () => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', '');
+    expect((await GET(getRequest(), params())).status).toBe(404);
+    expect(h.ready).not.toHaveBeenCalled();
+  });
+
+  it('stores the default Hirer box in unrotated space for a rotated last page', async () => {
+    const turned = { width: 842.4, height: 595.44, cropX: 0, cropY: 0, rotate: 90 };
+    h.getSigningPages.mockResolvedValue([a4, turned]);
+    const { data } = await (await GET(getRequest(), params())).json();
+    expect(data.placement.defaultBox.x).toBeCloseTo(162.4);
+    expect(data.placement.defaultBox).toMatchObject({ y: 318, w: 110, h: 166 });
+  });
+
+  it('shows no signer id or signed time on an unable row', async () => {
+    h.getActiveForJob.mockResolvedValue(signingRow({
+      status: 'unable', unableReason: 'customer_refused', receivedAt: new Date('2026-12-17T01:15:05Z'),
+    }));
+    const { data } = await (await GET(getRequest(), params())).json();
+    expect(data.active).toMatchObject({ status: 'unable', signedAt: null, signerId: null });
+  });
+
   it('needs detailing view access', async () => {
     h.requireModuleView.mockRejectedValue(new AuthError('Not authenticated', 401));
     expect((await GET(getRequest(), params())).status).toBe(401);
@@ -36,7 +58,7 @@ describe('GET agreement-signing', () => {
     expect(data.active).not.toHaveProperty('originalSha256');
     expect(data.placement).toEqual({
       pages: [a4, a4],
-      pageImageUrls: ['/api/detailing/JOB-1/agreement-signing/pages/1', '/api/detailing/JOB-1/agreement-signing/pages/2'],
+      pageImageUrls: ['/api/detailing/JOB-1/agreement-signing/pages/1?v=sig1', '/api/detailing/JOB-1/agreement-signing/pages/2?v=sig1'],
       defaultSignPage: 2,
       defaultBox: { x: 318, y: 570, w: 166, h: 110 },
     });

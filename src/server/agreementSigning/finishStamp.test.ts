@@ -7,11 +7,11 @@ import { makeScanPdf } from '../../../tests/fixtures/agreementSigning/makeScanPd
 import { signingRow } from './testing/routeHarness';
 
 const m = vi.hoisted(() => ({
-  getById: vi.fn(), setStampResult: vi.fn(), loadSigningOriginal: vi.fn(), loadUploadBytes: vi.fn(),
+  getById: vi.fn(), setStampResult: vi.fn(), readVerifiedOriginal: vi.fn(), loadUploadBytes: vi.fn(),
   jobPlate: vi.fn(), storeJobPdf: vi.fn(), attachToJob: vi.fn(),
 }));
 vi.mock('./store', () => ({ getById: m.getById, setStampResult: m.setStampResult }));
-vi.mock('./pageImages', () => ({ loadSigningOriginal: m.loadSigningOriginal }));
+vi.mock('./pageImages', () => ({ readVerifiedOriginal: m.readVerifiedOriginal }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.loadUploadBytes }));
 vi.mock('./jobFiles', async importOriginal => ({
   ...(await importOriginal<object>()), jobPlate: m.jobPlate, storeJobPdf: m.storeJobPdf, attachToJob: m.attachToJob,
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   m.getById.mockResolvedValue(signed());
-  m.loadSigningOriginal.mockResolvedValue(original);
+  m.readVerifiedOriginal.mockResolvedValue(original);
   m.loadUploadBytes.mockResolvedValue(png);
   m.jobPlate.mockResolvedValue('SLA1234A');
   m.storeJobPdf.mockResolvedValue({ photoId: 'signed1', url: '/api/uploads/signed1' });
@@ -71,7 +71,7 @@ describe('finishStamp', () => {
   });
 
   it('marks failed when the original cannot be loaded or verified', async () => {
-    m.loadSigningOriginal.mockRejectedValue(new Error('hash mismatch'));
+    m.readVerifiedOriginal.mockRejectedValue(new Error('hash mismatch'));
     expect(await finishStamp(pool, 'sig1')).toEqual({ ok: false });
     expect(m.storeJobPdf).not.toHaveBeenCalled();
     expect(m.setStampResult).toHaveBeenCalledWith(pool, 'sig1', { ok: false });
@@ -99,15 +99,16 @@ describe('finishStamp', () => {
       expect(m.setStampResult).not.toHaveBeenCalled();
     });
 
-  it('stamps one signing at a time', async () => {
+  it('stamps one signing at a time and shares the result with a concurrent caller', async () => {
     let release!: () => void;
-    m.loadSigningOriginal.mockReturnValue(new Promise(resolve => { release = () => resolve(original); }));
+    m.readVerifiedOriginal.mockReturnValue(new Promise(resolve => { release = () => resolve(original); }));
     const first = finishStamp(pool, 'sig1');
-    await vi.waitFor(() => expect(m.loadSigningOriginal).toHaveBeenCalled());
-    expect(await finishStamp(pool, 'sig1')).toEqual({ ok: false });
+    await vi.waitFor(() => expect(m.readVerifiedOriginal).toHaveBeenCalled());
+    const second = finishStamp(pool, 'sig1');
     release();
-    expect(await first).toEqual({ ok: true });
+    expect(await Promise.all([first, second])).toEqual([{ ok: true }, { ok: true }]);
     expect(m.storeJobPdf).toHaveBeenCalledTimes(1);
+    expect(m.getById).toHaveBeenCalledTimes(1);
   });
 
   it('prints Passport and the note for a no-NRIC signer', async () => {

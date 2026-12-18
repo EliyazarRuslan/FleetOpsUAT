@@ -21,7 +21,7 @@ type Job = {
   workshop_scopes: string | null; status: string | null;
 };
 
-const MAX_SIGNING_BYTES = 9 * 1024 * 1024;
+export const MAX_SIGNING_BYTES = 9 * 1024 * 1024;
 const failed = (code: string, message: string): Failure => ({ error: { code, message } });
 const conflict = () => failed('AGREEMENT_SIGN_ACTIVE_EXISTS', 'This job already has an active signing.');
 

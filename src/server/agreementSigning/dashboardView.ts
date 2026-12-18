@@ -1,5 +1,5 @@
 /** What the dashboard may see of a signing: no hashes, no raw ID note, no signature image URL. */
-import { defaultBox, type Box } from './defaultBox';
+import { defaultBox, storedBox, type Box } from './defaultBox';
 import { maskNric } from './format';
 import { getSigningPages } from './pageImages';
 import type { SigningRow } from './types';
@@ -29,7 +29,7 @@ export function signingView(row: SigningRow) {
       ? maskNric(row.signerNoNric ? { noNric: true, idNote: row.signerIdNote ?? '' } : { last4: row.signerNricLast4 ?? '' })
       : null,
     witnessName: row.witnessName,
-    signedAt: row.signedAtDevice ?? row.receivedAt,
+    signedAt: signed ? (row.signedAtDevice ?? row.receivedAt) : null,
     signedUrl: row.signedUrl,
     unableReason: row.unableReason,
     unableNote: row.unableNote,
@@ -40,6 +40,13 @@ export function signingView(row: SigningRow) {
   };
 }
 
+/** The Hirer box sits on the upright (displayed) page; store it in unrotated CropBox space. */
+function defaultStoredBox({ width, height, rotate }: { width: number; height: number; rotate: number }): Box {
+  const quarter = rotate === 90 || rotate === 270;
+  const display = quarter ? { width: height, height: width } : { width, height };
+  return storedBox(defaultBox(display), width, height, rotate);
+}
+
 /** Page geometry, preview URLs and the default Hirer box (last page) for the placement dialog. */
 export async function placementFor(jobId: string, row: SigningRow) {
   const pages = await getSigningPages(row.id);
@@ -47,8 +54,9 @@ export async function placementFor(jobId: string, row: SigningRow) {
   const base = `/api/detailing/${encodeURIComponent(jobId)}/agreement-signing/pages`;
   return {
     pages,
-    pageImageUrls: pages.map((_, i) => `${base}/${i + 1}`),
+    // Versioned by signing so a cached preview of a cancelled or replaced PDF is never reused.
+    pageImageUrls: pages.map((_, i) => `${base}/${i + 1}?v=${encodeURIComponent(row.id)}`),
     defaultSignPage: pages.length,
-    defaultBox: defaultBox({ width: last.width, height: last.height }),
+    defaultBox: defaultStoredBox(last),
   };
 }

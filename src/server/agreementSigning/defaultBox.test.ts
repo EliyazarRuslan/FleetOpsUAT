@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampBox, defaultBox, isNearDefault } from './defaultBox';
+import { clampBox, defaultBox, displayedBox, isNearDefault, storedBox } from './defaultBox';
 
 const page = { width: 595.44, height: 842.4 };
 const hirer = { x: 318, y: 570, w: 166, h: 110 };
@@ -30,5 +30,13 @@ describe('Hirer placement', () => {
     expect(isNearDefault({ ...hirer, y: 590, h: 131 }, page)).toBe(false);
     expect(isNearDefault({ ...hirer, x: 277, w: 207 }, page)).toBe(false);
     expect(isNearDefault({ ...hirer, y: 529, h: 151 }, page)).toBe(false);
+  });
+});
+
+describe('rotation helpers', () => {
+  const d = { x: 318, y: 570, w: 166, h: 110 };
+  it.each([0, 90, 180, 270])('storedBox inverts displayedBox at %i degrees', angle => {
+    const [width, height] = angle % 180 === 0 ? [595.44, 842.4] : [842.4, 595.44];
+    expect(displayedBox(storedBox(d, width, height, angle), width, height, angle)).toEqual(d);
   });
 });

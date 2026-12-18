@@ -8,7 +8,7 @@ import {
   CHARCOAL, CONTENT_W, GOLD, GOLD_RULE_H, INK, MARGIN, MUTED, PAGE_H, PAGE_W, WARM_BORDER, WHITE,
   drawBrandMarkOn, embedBrandMark, embedHouseFonts, plateY, safeLine, type Fonts,
 } from '@/server/pdf/houseStyle';
-import { clampBox, valueOffsets, type Box } from './defaultBox';
+import { clampBox, displayedBox, valueOffsets, type Box } from './defaultBox';
 import { formatSigningTime, maskNric, type NricInput } from './format';
 
 export type StampInput = {
@@ -27,16 +27,7 @@ export type StampInput = {
   };
 };
 
-// The stored rectangle is CropBox-relative. A viewer rotates it clockwise.
-function displayedBox({ x, y, w, h }: Box, width: number, height: number, angle: number): Box {
-  switch (angle) {
-    case 90: return { x: y, y: width - x - w, w: h, h: w };
-    case 180: return { x: width - x - w, y: height - y - h, w, h };
-    case 270: return { x: height - y - h, y: x, w: h, h: w };
-    default: return { x, y, w, h };
-  }
-}
-
+// The stored rectangle is CropBox-relative. A viewer rotates it clockwise (displayedBox).
 function placement(page: PDFPage, requested: Box) {
   const crop = page.getCropBox();
   const { width, height } = crop;

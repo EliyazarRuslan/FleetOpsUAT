@@ -5,13 +5,12 @@
  * placing row starts, so staff confirm the box again.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { MAX_ATTACHMENT_BYTES } from '@/lib/detailingAttachments';
 import { logActionAudit } from '@/server/audit';
 import { attachToJob, fileStem, jobPlate, storeJobPdf } from '@/server/agreementSigning/jobFiles';
 import { activeOr404, signingRoute } from '@/server/agreementSigning/routeKit';
 import { replaceSigning } from '@/server/agreementSigning/store';
 import { SigningError } from '@/server/agreementSigning/types';
-import { checkJobEligible, validateSigningPdf } from '@/server/agreementSigning/upload';
+import { checkJobEligible, MAX_SIGNING_BYTES, validateSigningPdf } from '@/server/agreementSigning/upload';
 
 const bad = (error: string, code?: string) =>
   NextResponse.json({ success: false, ...(code ? { code } : {}), error }, { status: 400 });
@@ -21,7 +20,8 @@ async function pdfFrom(request: NextRequest): Promise<File | NextResponse> {
   const file = form?.get('file');
   if (!file || typeof file === 'string') return bad('No file provided');
   if ((file.type || '').toLowerCase() !== 'application/pdf') return bad('Replace with a PDF.');
-  if (file.size <= 0 || file.size > MAX_ATTACHMENT_BYTES) return bad('File too large. Maximum 10MB.');
+  if (file.size <= 0) return bad('The file is empty.');
+  if (file.size > MAX_SIGNING_BYTES) return bad('PDFs over 9 MB cannot be signed.', 'AGREEMENT_SIGN_TOO_LARGE');
   return file;
 }
 
@@ -44,11 +44,16 @@ export function POST(request: NextRequest, context: { params: Promise<{ id: stri
       storedName: `${fileStem(file.name)}.pdf`, caption: `Detailing job ${ctx.jobId}`,
       uploadedByUserId: ctx.user.userId,
     });
-    await attachToJob(ctx.jobId, stored.url);
+    // The state change wins first: a lost race (customer just signed) must not leave the PDF on the job.
     const row = await replaceSigning(ctx.pool, active.id, {
       jobId: ctx.jobId, originalPhotoId: stored.photoId, originalUrl: stored.url, originalSha256: pdf.sha256,
       filename: file.name.slice(0, 255), pageCount: pdf.pageCount, createdBy: actor,
     }, actor);
+    try {
+      await attachToJob(ctx.jobId, stored.url);
+    } catch (error) {
+      console.error('[agreement-signing] replacement stored but not attached to the job', row.id, error);
+    }
     await logActionAudit(ctx.user, {
       action: 'UPDATE', module: 'detailing', recordTable: 'fc_detailing_jobs', recordId: ctx.jobId,
       fieldName: 'photo_urls', newValue: stored.url, summary: 'Replaced agreement awaiting signature',

@@ -27,8 +27,18 @@ describe('GET agreement-signing/pages/[page]', () => {
     expect((await GET(getRequest(), page('1'))).status).toBe(401);
   });
 
+  it('does not cache an unversioned page URL', async () => {
+    const res = await GET(getRequest(), page('1'));
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('does not cache a URL versioned for another signing', async () => {
+    const res = await GET(getRequest('?v=old'), page('1'));
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
   it('serves the one-based page as a private JPEG', async () => {
-    const res = await GET(getRequest(), page('2'));
+    const res = await GET(getRequest('?v=sig1'), page('2'));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/jpeg');
     expect(res.headers.get('cache-control')).toBe('private, max-age=300');

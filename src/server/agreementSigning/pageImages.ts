@@ -7,6 +7,7 @@ import { getPool } from '@/lib/db';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { extractPageImages, inspectPdf, type PdfInspection } from './scan';
 import { getById } from './store';
+import type { SigningRow } from './types';
 
 const MAX_ENTRIES = 50;
 const PREVIEW_WIDTH = 800;
@@ -37,6 +38,14 @@ export function resetPageImageCache(): void {
 export async function loadSigningOriginal(signingId: string): Promise<Uint8Array> {
   const row = await getById(await getPool(), signingId);
   if (!row) throw new Error(`Signing ${signingId} not found`);
+  return readVerifiedOriginal(row);
+}
+
+/** Reads a row's original and refuses it if it no longer matches the upload hash. */
+export async function readVerifiedOriginal(
+  row: Pick<SigningRow, 'id' | 'originalUrl' | 'originalSha256'>,
+): Promise<Uint8Array> {
+  const signingId = row.id;
   const bytes = await loadUploadBytes(row.originalUrl);
   if (!bytes) throw new Error(`Original for signing ${signingId} could not be read`);
   const digest = createHash('sha256').update(bytes).digest('hex');

@@ -78,6 +78,7 @@ export function signingRow(overrides: Partial<SigningRow> = {}): SigningRow {
 
 export function resetHarness(): void {
   vi.clearAllMocks();
+  vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'true');
   h.requireModuleAction.mockResolvedValue(USER);
   h.requireModuleView.mockResolvedValue(USER);
   h.ready.mockResolvedValue(true);
@@ -94,7 +95,7 @@ export function jsonRequest(body: unknown, method = 'POST'): NextRequest {
   });
 }
 
-export const getRequest = () => new NextRequest('http://localhost/api/detailing/JOB-1/agreement-signing');
+export const getRequest = (query = '') => new NextRequest(`http://localhost/api/detailing/JOB-1/agreement-signing${query}`);
 
 export const conflict = (code: ConstructorParameters<typeof SigningError>[0] = 'AGREEMENT_SIGN_BAD_STATE') =>
   new SigningError(code);

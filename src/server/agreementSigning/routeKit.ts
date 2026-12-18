@@ -9,6 +9,7 @@ import { AuthError } from '@/lib/auth';
 import type { AuthUser } from '@/types/auth';
 import { getPool, sql } from '@/lib/db';
 import { requireModuleAction, requireModuleView } from '@/server/accessControl';
+import { agreementSigningEnabled } from '@/lib/agreementSigning/flag';
 import { agreementSigningReady } from './schema';
 import { getActiveForJob } from './store';
 import { SigningError, type SigningRow } from './types';
@@ -55,6 +56,7 @@ export async function signingRoute<P extends JobParams>(
 ): Promise<NextResponse> {
   try {
     const user = await authorize(request, access);
+    if (!agreementSigningEnabled()) return notFound();
     const pool = await getPool();
     if (!(await agreementSigningReady(pool))) return notFound();
     const resolved = await params;

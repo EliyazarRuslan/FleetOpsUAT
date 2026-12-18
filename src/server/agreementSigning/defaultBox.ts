@@ -27,6 +27,26 @@ export function isNearDefault(box: Box, page: PageSize): boolean {
     && Math.abs((box.y + box.h) - (ref.y + ref.h)) <= 40;
 }
 
+/** A stored (unrotated, CropBox-relative) box as a viewer shows it after rotating the page clockwise. */
+export function displayedBox({ x, y, w, h }: Box, width: number, height: number, angle: number): Box {
+  switch (angle) {
+    case 90: return { x: y, y: width - x - w, w: h, h: w };
+    case 180: return { x: width - x - w, y: height - y - h, w, h };
+    case 270: return { x: height - y - h, y: x, w: h, h: w };
+    default: return { x, y, w, h };
+  }
+}
+
+/** Inverse of displayedBox: a box drawn on the upright preview, in stored (unrotated) space. */
+export function storedBox(d: Box, width: number, height: number, angle: number): Box {
+  switch (angle) {
+    case 90: return { x: width - d.y - d.h, y: d.x, w: d.h, h: d.w };
+    case 180: return { x: width - d.x - d.w, y: height - d.y - d.h, w: d.w, h: d.h };
+    case 270: return { x: d.y, y: height - d.x - d.w, w: d.h, h: d.w };
+    default: return { ...d };
+  }
+}
+
 /** Offsets in reading order from the displayed box's lower left. Skip the witness NRIC line. */
 export function valueOffsets(box: Box, page: PageSize) {
   const rows = [[352, -15], [374, -27], [364, -39], [356, -83], [356, -107]];

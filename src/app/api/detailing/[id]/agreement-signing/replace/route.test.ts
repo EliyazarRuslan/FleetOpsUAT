@@ -15,7 +15,7 @@ vi.mock('@/lib/db', async () => (await import('@/server/agreementSigning/testing
 vi.mock('@/server/agreementSigning/schema', async () => (await import('@/server/agreementSigning/testing/routeHarness')).harnessModule('schema'));
 vi.mock('@/server/agreementSigning/store', async () => (await import('@/server/agreementSigning/testing/routeHarness')).harnessModule('store'));
 vi.mock('@/server/agreementSigning/upload', () => ({
-  checkJobEligible: r.checkJobEligible, validateSigningPdf: r.validateSigningPdf,
+  MAX_SIGNING_BYTES: 9 * 1024 * 1024, checkJobEligible: r.checkJobEligible, validateSigningPdf: r.validateSigningPdf,
 }));
 vi.mock('@/server/agreementSigning/jobFiles', async importOriginal => ({
   ...(await importOriginal<object>()), jobPlate: r.jobPlate, storeJobPdf: r.storeJobPdf, attachToJob: r.attachToJob,
@@ -61,11 +61,32 @@ describe('POST agreement-signing/replace', () => {
       jobId: 'JOB-1', plate: 'SLA1234A', storedName: 'New-Agreement.pdf', uploadedByUserId: 7,
     }));
     expect(r.attachToJob).toHaveBeenCalledWith('JOB-1', '/api/uploads/photo9');
+    expect(h.replaceSigning).toHaveBeenCalledBefore(r.attachToJob);
+    expect(r.logActionAudit).toHaveBeenCalled();
     expect(h.replaceSigning).toHaveBeenCalledWith(h.pool, 'sig1', {
       jobId: 'JOB-1', originalPhotoId: 'photo9', originalUrl: '/api/uploads/photo9', originalSha256: 'b'.repeat(64),
       filename: 'New Agreement.pdf', pageCount: 3, createdBy: '7',
     }, '7');
     expect((await res.json()).data).toEqual({ id: 'sig2', status: 'placing', url: '/api/uploads/photo9' });
+  });
+
+  it('names the 9 MB signing limit before reading the file', async () => {
+    const res = await POST(upload(pdf(9 * 1024 * 1024 + 1)), params());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'AGREEMENT_SIGN_TOO_LARGE' });
+    expect(r.validateSigningPdf).not.toHaveBeenCalled();
+  });
+
+  it('calls an empty file empty', async () => {
+    expect(await (await POST(upload(pdf(0)), params())).json()).toMatchObject({ error: 'The file is empty.' });
+  });
+
+  it('still answers success when only the photo_urls merge fails after replacing', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    r.attachToJob.mockRejectedValue(new Error('job gone'));
+    expect((await POST(upload(pdf()), params())).status).toBe(200);
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it.each([[undefined], [pdf(64, 'image/png')], [pdf(10 * 1024 * 1024 + 1)]])('400s on a bad file %#', async file => {
@@ -85,7 +106,9 @@ describe('POST agreement-signing/replace', () => {
 
   it('refuses before storing when the job is not Open Rental', async () => {
     r.checkJobEligible.mockResolvedValue({ error: { code: 'AGREEMENT_SIGN_NOT_OPEN_RENTAL', message: 'nope' } });
-    expect(await (await POST(upload(pdf()), params())).json()).toMatchObject({ code: 'AGREEMENT_SIGN_NOT_OPEN_RENTAL' });
+    const res = await POST(upload(pdf()), params());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'AGREEMENT_SIGN_NOT_OPEN_RENTAL' });
     expect(r.storeJobPdf).not.toHaveBeenCalled();
   });
 
@@ -101,5 +124,7 @@ describe('POST agreement-signing/replace', () => {
     const res = await POST(upload(pdf()), params());
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe('AGREEMENT_SIGN_BAD_STATE');
+    expect(r.attachToJob).not.toHaveBeenCalled();
+    expect(r.logActionAudit).not.toHaveBeenCalled();
   });
 });

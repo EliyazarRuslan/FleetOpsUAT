@@ -11,7 +11,12 @@ export function GET(request: NextRequest, context: { params: Promise<{ id: strin
     if (page < 1 || page > active.pageCount) return notFound('No such page');
     const image = await getPageImage(active.id, page);
     return new NextResponse(new Uint8Array(image), {
-      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300' },
+      headers: {
+        'Content-Type': 'image/jpeg',
+        'X-Content-Type-Options': 'nosniff',
+        // Only a URL versioned with this signing may be cached; anything else could outlive a replace.
+        'Cache-Control': request.nextUrl.searchParams.get('v') === active.id ? 'private, max-age=300' : 'private, no-store',
+      },
     });
   });
 }

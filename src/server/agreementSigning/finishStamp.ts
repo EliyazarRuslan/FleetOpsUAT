@@ -7,13 +7,13 @@ import { createHash } from 'node:crypto';
 import type { sql } from '@/lib/db';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { attachToJob, fileStem, jobPlate, storeJobPdf } from './jobFiles';
-import { loadSigningOriginal } from './pageImages';
+import { readVerifiedOriginal } from './pageImages';
 import { stampAgreement, type StampInput } from './stamp';
 import { getById, setStampResult } from './store';
 import type { SigningRow } from './types';
 
 type Pool = sql.ConnectionPool;
-const running = new Set<string>();
+const inflight = new Map<string, Promise<{ ok: boolean }>>();
 
 function stampable(row: SigningRow): boolean {
   return row.status === 'signed' && (row.stampStatus === 'pending' || row.stampStatus === 'failed');
@@ -46,7 +46,7 @@ function stampInput(row: SigningRow, original: Uint8Array, signaturePng: Uint8Ar
 async function stampAndStore(pool: Pool, row: SigningRow) {
   if (!row.signatureUrl) throw new Error(`Signing ${row.id} has no signature image`);
   const [original, signature, plate] = await Promise.all([
-    loadSigningOriginal(row.id), loadUploadBytes(row.signatureUrl), jobPlate(pool, row.jobId),
+    readVerifiedOriginal(row), loadUploadBytes(row.signatureUrl), jobPlate(pool, row.jobId),
   ]);
   if (!signature) throw new Error(`Signature image for signing ${row.id} could not be read`);
   // stampAgreement refuses when either hash no longer matches, before anything is stored.
@@ -76,10 +76,16 @@ async function markFailed(pool: Pool, signingId: string) {
   }
 }
 
-export async function finishStamp(pool: Pool, signingId: string): Promise<{ ok: boolean }> {
-  // One stamp per signing per process; a second caller (GET retry, phone sign) simply waits its turn out.
-  if (running.has(signingId)) return { ok: false };
-  running.add(signingId);
+/** One stamp per signing per process: a concurrent caller (GET retry, phone sign, Retry button) shares its result. */
+export function finishStamp(pool: Pool, signingId: string): Promise<{ ok: boolean }> {
+  const pending = inflight.get(signingId);
+  if (pending) return pending;
+  const work = runStamp(pool, signingId).finally(() => inflight.delete(signingId));
+  inflight.set(signingId, work);
+  return work;
+}
+
+async function runStamp(pool: Pool, signingId: string): Promise<{ ok: boolean }> {
   try {
     const row = await getById(pool, signingId);
     if (!row || !stampable(row)) {
@@ -92,7 +98,5 @@ export async function finishStamp(pool: Pool, signingId: string): Promise<{ ok: 
     console.error('[agreement-signing] stamping failed', signingId, error);
     await markFailed(pool, signingId);
     return { ok: false };
-  } finally {
-    running.delete(signingId);
   }
 }
