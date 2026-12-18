@@ -85,3 +85,7 @@ docs/security/2026-09-14-*
 # Google service-account keys must never be committed
 /secrets/
 *service-account*.json
+
+# end-to-end proof runs (screenshots, videos, signed PDFs) and their local state
+/proof/
+/.e2e/

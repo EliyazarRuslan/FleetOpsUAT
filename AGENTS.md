@@ -133,3 +133,38 @@ for overflow, axe (including contrast and incomplete checks), console errors and
 routes. Findings fail by default. `--report-only` records them while still failing broken
 captures. Compare counts exact changed pixels per image, writes magenta diffs and fails
 above the threshold (default zero) or on missing, incomplete or mismatched captures.
+
+## Agreement e-sign end-to-end checks (UAT DB, real browser)
+
+`scripts/e2e/agreement-esign/` drives rental-agreement signing as a CCE (Command Center,
+1440 wide) and a CCR (mobile app under `/m`, 390 wide, video recorded) against a
+production build, with the shared UAT database from `.env.local`. It refuses any DB
+server that is not GBWH03V. Run from the repo root with Playwright Chromium, `pdftoppm`
+and `pdftotext` (poppler) installed.
+
+```bash
+npm run e2e:agreement -- seed            # E2E-AGR-* jobs A–D, office + CCR test users (random passwords in .e2e/)
+npm run e2e:agreement -- fixtures        # synthetic scanned + vector PDFs (never real customer files)
+npm run e2e:agreement -- build           # next build --webpack with both signing flags on
+npm run e2e:agreement -- start           # standalone server on :4120 (E2E_AGR_PORT), files under .e2e/
+npm run e2e:agreement -- journeys all    # or: journeys 1 2 … (see journeys.ts / journeysMore.ts)
+npm run e2e:agreement -- verify-pdf A    # re-hash and render a job's signed PDF
+npm run e2e:agreement -- cleanup         # deletes only E2E-AGR / e2e-agr-*@example.com / E2EAGR* rows, prints a census
+npm run e2e:agreement -- stop
+```
+
+- Journeys: 1 office upload + placement, 2 phone sign offline then Delivered,
+  3 signed-PDF hashes and stamp, 4 can't-sign / void / replace-while-queued / re-sign,
+  5 draft voucher still sendable after uploads, 6 where an Open Rental card leads.
+- `start` sets `NODE_ENV=production` (the service worker and offline queue only run
+  there), a random local `MOBILE_JWT_SECRET`, `SHAREPOINT_ENABLED=false` and blank SMTP
+  (voucher Send answers 503 instead of mailing). Rebuild after any app change.
+- Proof (screens, `video/`, `pdf/`, `db/` snapshots, `logs/`) goes to
+  `proof/agreement-esign/[$E2E_AGR_RUN]/`; `proof/` and `.e2e/` are git-ignored.
+  Set `E2E_AGR_RUN=<name>` on every command of one run to keep runs apart.
+- Login is rate limited per IP in memory: journeys reuse saved sessions in `.e2e/`;
+  restart the server if logins answer 429.
+- The first phone visit installs the service worker, which reloads the tab once;
+  `swControlled()` waits for that before any tap.
+- Audit rows (`fc_audit_log`, `fc_login_events`) are append-only and stay after cleanup.
+- Not covered: real phones, SharePoint, the socket server, PROD.

@@ -21,7 +21,8 @@
     "theme:generate": "tsx scripts/generate-theme-css.ts",
     "visual": "tsx scripts/visual/cli.ts",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "e2e:agreement": "tsx scripts/e2e/agreement-esign/cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.89.0",
