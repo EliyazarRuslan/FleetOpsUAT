@@ -7,11 +7,12 @@ describe('maskNric', () => {
     expect(maskNric({ last4: 'S0000123A' })).toBe('N/A');
   });
 
-  it('trims and uppercases a passport reference', () => {
-    expect(maskNric({ noNric: true, idNote: 'E1234567' })).toBe('Passport E1234567');
-    expect(maskNric({ noNric: true, idNote: '1234' })).toBe('Passport 1234');
-    expect(maskNric({ noNric: true, idNote: ' e1234567 ' })).toBe('Passport E1234567');
-    expect(maskNric({ noNric: true, idNote: 'abcd12345678' })).toBe('Passport ABCD12345678');
+  it('masks a passport reference to its last four characters (spec D12: Passport XXXX1234)', () => {
+    expect(maskNric({ noNric: true, idNote: 'E1234567' })).toBe('Passport XXXX4567');
+    expect(maskNric({ noNric: true, idNote: '1234' })).toBe('Passport XXXX1234');
+    expect(maskNric({ noNric: true, idNote: ' e123456a ' })).toBe('Passport XXXX456A');
+    expect(maskNric({ noNric: true, idNote: 'abcd12345678' })).toBe('Passport XXXX5678');
+    expect(maskNric({ noNric: true, idNote: '12' })).toBe('Passport XXXX12');
   });
 
   it.each(['FORGOT', 'no id shown', 'A-5', ' ', '1234567890123'])('keeps note %s private', (idNote) => {
