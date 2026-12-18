@@ -21,7 +21,8 @@ import { genId, getMobileToken } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
-import { flushQueue, listQueued, type QueuedItem } from '@/lib/offline/queue';
+import { listQueued, type QueuedItem } from '@/lib/offline/queue';
+import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
 import { AGREEMENT_SIGN_KIND, AGREEMENT_UNABLE_KIND, agreementConflictMessage } from '@/lib/offline/conflict409';
 
 export { AGREEMENT_SIGN_KIND, AGREEMENT_UNABLE_KIND };
@@ -117,7 +118,9 @@ function signBody(input: SignAgreementInput, clientSignId: string, signatureClie
 
 /** A live refusal, thrown with the line the phone shows (same words as the sync screen). */
 function conflictError(code?: string, message?: string): Error {
-  return new Error(agreementConflictMessage(code) ?? (message || 'This agreement changed in the office — reload it.'));
+  // Some refusals carry only their code as `error` (routeKit): never show a raw code.
+  const words = message && message !== code ? message : null;
+  return new Error(agreementConflictMessage(code) ?? words ?? 'This agreement changed in the office — reload it.');
 }
 
 export async function signAgreementOffline(input: SignAgreementInput): Promise<AgreementSignResult> {
@@ -192,7 +195,7 @@ export async function pendingSigningFor(assignmentId: string): Promise<'sign' | 
   try {
     items = await listQueued();
   } catch (err) {
-    console.error('[agreement signing] could not read the queue', err);
+    console.error('[agreement-signing] could not read the queue', err);
     return null;
   }
   const newest = queuedSigningItems(items, assignmentId).at(-1);
@@ -200,28 +203,39 @@ export async function pendingSigningFor(assignmentId: string): Promise<'sign' | 
   return newest.kind === AGREEMENT_SIGN_KIND ? 'sign' : 'unable';
 }
 
+/** This job's agreement writes still queued, or null when the queue cannot be read (logged). */
+async function queuedFor(assignmentId: string): Promise<QueuedItem[] | null> {
+  try {
+    return queuedSigningItems(await listQueued(), assignmentId);
+  } catch (err) {
+    console.error('[agreement-signing] could not read the queue', err);
+    return null;
+  }
+}
+
 /**
- * Push this job's queued agreement writes now (the Delivered press). The
- * queue replays oldest first and honours `waitsFor`, so the signature PNG
- * goes before its sign. 'clear' once none of this job's agreement writes
- * are left to send — one set aside is not pending: the
- * server decides on Delivered. 'pending' when something is still queued
- * (offline, or a retry is due later).
+ * Push this job's queued agreement writes now (the Delivered press). Uses the
+ * app's deliberate flush (`requestImmediateFlush`): clears backoff, chains
+ * behind a pass already running (the `online` auto-flush) and refreshes the
+ * sync badge. The queue replays oldest first and honours `waitsFor`, so the
+ * signature PNG goes before its sign. One more pass runs when the first one
+ * sent something and this job's writes remain — a sign that sorted ahead of
+ * its PNG (same-millisecond `createdAt`) goes on the second.
+ *
+ * 'clear' once none of this job's agreement writes are left to send — one
+ * set aside is not pending: the server decides on Delivered. 'pending' when
+ * something is still queued (offline, or a retry is due later) or the queue
+ * cannot be read.
  */
 export async function flushSigningFor(assignmentId: string): Promise<'clear' | 'pending'> {
-  const before = await listQueued().catch(() => null);
-  if (before && queuedSigningItems(before, assignmentId).length === 0) return 'clear';
-  try {
-    await flushQueue(getMobileToken);
-  } catch (err) {
-    console.error('[agreement signing] flush failed', err);
+  const before = await queuedFor(assignmentId);
+  if (before && before.length === 0) return 'clear';
+  for (let pass = 0; pass < 2; pass += 1) {
+    const { sent } = await requestImmediateFlush();
+    const left = await queuedFor(assignmentId);
+    if (left === null) return 'pending';
+    if (left.length === 0) return 'clear';
+    if (sent === 0) break;
   }
-  try {
-    const after = await listQueued();
-    // A sign still queued means its PNG may be too; a PNG alone holds nothing back.
-    return queuedSigningItems(after, assignmentId).length === 0 ? 'clear' : 'pending';
-  } catch (err) {
-    console.error('[agreement signing] could not read the queue', err);
-    return 'pending';
-  }
+  return 'pending';
 }

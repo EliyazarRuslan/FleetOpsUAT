@@ -297,6 +297,14 @@ describe('describeQueuedItem — rental agreement', () => {
     expect(d.target).not.toContain('123A');
   });
 
+  it('never shows the ID note of a no-NRIC sign', () => {
+    const d = describeQueuedItem({
+      ...base, id: 's2', kind: 'agreement-sign', url: '/api/mobile/assignments/JOB-1/agreement-signing/sign',
+      body: { name: 'Tan', noNric: true, idNote: 'Passport K1234567' },
+    } as QueuedItem);
+    expect(d.target).toBe('Tan · job JOB-1');
+  });
+
   it("labels a queued unable as Agreement — can't sign", () => {
     const d = describeQueuedItem({
       ...base, id: 'u1', kind: 'agreement-unable', url: `${URL}/unable`, body: { reason: 'customer_refused' },

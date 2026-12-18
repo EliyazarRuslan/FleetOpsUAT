@@ -3,9 +3,11 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearQueue, enqueue, flushQueue, listQueued, resetBackoff } from './queue';
-import { AGREEMENT_CONFLICT_MESSAGES, AGREEMENT_SIGNATURE_LOST_MESSAGE } from './conflict409';
+import { AGREEMENT_CONFLICT_MESSAGES, AGREEMENT_SIGNATURE_LOST_MESSAGE, SIGNATURE_PENDING_MAX_MS } from './conflict409';
+import { flushSigningFor } from '@/app/m/(app)/assignments/detailing/_lib/agreementOfflineSign';
 
-vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner', ownerFromToken: () => 'test-owner' }));
+vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner', ownerFromToken: () => 'test-owner', ownerScopedKey: (k: string) => `test-owner:${k}` }));
+vi.mock('@/lib/mobile/client', async (orig) => ({ ...(await orig<object>()), getMobileToken: () => 'tok' }));
 
 const getToken = () => 'tok';
 const T0 = Date.now();
@@ -97,5 +99,48 @@ describe('queued agreement unable', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(200, { data: { signing: { status: 'unable' } } }));
     await flushQueue(getToken);
     expect(await listQueued()).toEqual([]);
+  });
+});
+
+describe('flushSigningFor against the real queue', () => {
+  it('sends a sign whose PNG is inside a transient backoff window (Delivered press)', async () => {
+    await enqueue(png);
+    await enqueue(sign);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(503));
+    await flushQueue(getToken); // the PNG hits a 503 and backs off
+    fetchMock.mockReset().mockImplementation(async () => res(200, { data: {} }));
+    expect(await flushSigningFor('JOB-1')).toBe('clear');
+    expect(urls(fetchMock)).toEqual(['/api/mobile/photos', `${BASE}/sign`]);
+  });
+
+  it('a sign that sorts ahead of its PNG (same createdAt) still goes in the same press', async () => {
+    await enqueue({ ...png, id: 'zz-png', createdAt: T0 });
+    await enqueue({ ...sign, id: 'aa-sign', createdAt: T0, waitsFor: 'zz-png' });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(200, { data: {} }));
+    expect(await flushSigningFor('JOB-1')).toBe('clear');
+    expect(urls(fetchMock)).toEqual(['/api/mobile/photos', `${BASE}/sign`]);
+  });
+
+  it('offline: pending, nothing lost', async () => {
+    await enqueue({ ...sign, waitsFor: undefined });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await flushSigningFor('JOB-1')).toBe('pending');
+    expect(await listQueued()).toHaveLength(1);
+  });
+});
+
+describe('queued agreement sign — 24 h cap', () => {
+  it('SIGNATURE_PENDING for 24 h sets the sign aside with the agreement line', async () => {
+    await enqueue({ ...sign, waitsFor: undefined, pendingSince: Date.now() - SIGNATURE_PENDING_MAX_MS - 1 });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'SIGNATURE_PENDING' }));
+    await flushQueue(getToken);
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: AGREEMENT_SIGNATURE_LOST_MESSAGE });
+  });
+
+  it('NOT_OPEN_RENTAL carries the exact copy', async () => {
+    await enqueue(unable);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'AGREEMENT_SIGN_NOT_OPEN_RENTAL' }));
+    await flushQueue(getToken);
+    expect((await listQueued())[0].lastError).toBe('This visit can no longer take the agreement signature.');
   });
 });

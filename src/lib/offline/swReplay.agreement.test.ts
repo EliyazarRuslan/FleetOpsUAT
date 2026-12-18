@@ -106,4 +106,34 @@ describe('sw-replay: offline agreement signing', () => {
     await swReplay.replay();
     expect((await listQueued()).find((i) => i.id === 'sign-1')).toMatchObject({ failed: true, lastError: AGREEMENT_SIGNATURE_LOST_MESSAGE });
   });
+
+  it('holds the sign while its PNG failed transiently', async () => {
+    await enqueue(png, { requestSync: false });
+    await enqueue(sign, { requestSync: false });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(503));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await listQueued()).map((i) => i.id)).toEqual(['png-1', 'sign-1']);
+  });
+
+  it('a refused unable is set aside, not dropped', async () => {
+    await enqueue({
+      id: 'unable-1', url: `${BASE}/unable`, method: 'POST', body: { signingId: 'sig1', clientId: 'u-1', reason: 'customer_refused' },
+      kind: 'agreement-unable', createdAt: T0, conflictOn409: true,
+    }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'AGREEMENT_SIGN_VOIDED' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: 'The office voided this agreement.' });
+  });
+
+  it('SIGNATURE_PENDING for 24 h sets the sign aside with the agreement line', async () => {
+    const { SIGNATURE_PENDING_MAX_MS } = await import('./conflict409');
+    await enqueue({ ...sign, waitsFor: undefined, pendingSince: Date.now() - SIGNATURE_PENDING_MAX_MS - 1 }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'SIGNATURE_PENDING' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: AGREEMENT_SIGNATURE_LOST_MESSAGE });
+  });
 });

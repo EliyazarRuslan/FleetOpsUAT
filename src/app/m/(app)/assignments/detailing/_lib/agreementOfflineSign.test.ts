@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signBodySchema, unableBodySchema } from '@/server/agreementSigning/schemas';
 import type { QueuedItem } from '@/lib/offline/queue';
 
 const m = vi.hoisted(() => ({
   upload: vi.fn(), submit: vi.fn(), flush: vi.fn(), ids: [] as string[], token: 'tok' as string | null,
   listQueued: vi.fn(async (): Promise<unknown[]> => []),
 }));
-vi.mock('@/lib/offline/queue', async (orig) => ({ ...(await orig<object>()), listQueued: m.listQueued, flushQueue: m.flush }));
+vi.mock('@/lib/offline/queue', async (orig) => ({ ...(await orig<object>()), listQueued: m.listQueued }));
+vi.mock('@/lib/offline/useOfflineQueue', () => ({ requestImmediateFlush: m.flush }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: m.upload }));
 vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: m.submit }));
 vi.mock('@/lib/mobile/client', async (orig) => ({ ...(await orig<object>()), genId: () => m.ids.shift() ?? 'x', getMobileToken: () => m.token }));
@@ -33,7 +35,9 @@ beforeEach(() => {
   m.ids = [CSID, PNG];
   m.token = 'tok';
   m.listQueued.mockResolvedValue([]);
+  m.flush.mockResolvedValue({ sent: 1, failed: 0 });
 });
+afterEach(() => vi.restoreAllMocks());
 
 describe('signAgreementOffline', () => {
   it('offline: PNG queued under the minted id; sign force-queued behind it, conflictOn409', async () => {
@@ -145,8 +149,23 @@ describe('queued state per job', () => {
     m.listQueued.mockResolvedValueOnce([sign]).mockResolvedValueOnce([]);
     expect(await flushSigningFor('JOB 1')).toBe('clear');
     expect(m.flush).toHaveBeenCalledTimes(1);
-    m.listQueued.mockResolvedValueOnce([sign]).mockResolvedValueOnce([sign]);
+    m.flush.mockClear();
+    m.flush.mockResolvedValue({ sent: 0, failed: 1 });
+    m.listQueued.mockResolvedValue([sign]);
     expect(await flushSigningFor('JOB 1')).toBe('pending');
+    expect(m.flush).toHaveBeenCalledTimes(1);
+  });
+
+  it('flushSigningFor: a second pass sends a sign whose PNG drained on the first', async () => {
+    m.listQueued.mockResolvedValueOnce([sign]).mockResolvedValueOnce([sign]).mockResolvedValueOnce([]);
+    expect(await flushSigningFor('JOB 1')).toBe('clear');
+    expect(m.flush).toHaveBeenCalledTimes(2);
+  });
+
+  it('flushSigningFor: never more than two passes', async () => {
+    m.listQueued.mockResolvedValue([sign]);
+    expect(await flushSigningFor('JOB 1')).toBe('pending');
+    expect(m.flush).toHaveBeenCalledTimes(2);
   });
 
   it('flushSigningFor: a write set aside is not pending (the server decides on Delivered)', async () => {
@@ -154,10 +173,65 @@ describe('queued state per job', () => {
     expect(await flushSigningFor('JOB 1')).toBe('clear');
   });
 
-  it('flushSigningFor: a failed flush or unreadable queue reads as pending', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    m.flush.mockRejectedValueOnce(new Error('idb'));
-    m.listQueued.mockResolvedValueOnce([sign]).mockRejectedValueOnce(new Error('idb'));
+  it('flushSigningFor: an unreadable queue is logged and reads as pending', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.listQueued.mockRejectedValue(new Error('idb'));
     expect(await flushSigningFor('JOB 1')).toBe('pending');
+    expect(log).toHaveBeenCalledWith('[agreement-signing] could not read the queue', expect.any(Error));
+  });
+
+  it('pendingSigningFor: an unreadable queue is logged and reads as nothing queued', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.listQueued.mockRejectedValue(new Error('idb'));
+    expect(await pendingSigningFor('JOB 1')).toBeNull();
+    expect(log).toHaveBeenCalledWith('[agreement-signing] could not read the queue', expect.any(Error));
+  });
+});
+
+describe('queued bodies pass the server schemas', () => {
+  beforeEach(() => {
+    m.upload.mockResolvedValue({ urls: [], queued: 1, rejected: [] });
+    m.submit.mockResolvedValue({ status: 'queued' });
+  });
+
+  it('NRIC branch', async () => {
+    await signAgreementOffline(input());
+    expect(signBodySchema.safeParse(m.submit.mock.calls[0][0].body).success).toBe(true);
+  });
+
+  it('no-NRIC branch, default signedAt', async () => {
+    await signAgreementOffline(input({ nricLast4: undefined, noNric: true, idNote: 'Passport K123', signedAt: undefined }));
+    const parsed = signBodySchema.safeParse(m.submit.mock.calls[0][0].body);
+    expect(parsed.success).toBe(true);
+  });
+
+  it('unable, with and without a note', async () => {
+    m.ids = ['u-1', 'u-2'];
+    await markUnableOffline({ assignmentId: 'J', signingId: 'sig1', originalSha256: SHA, reason: 'other', note: '  Hirer abroad ' });
+    await markUnableOffline({ assignmentId: 'J', signingId: 'sig1', originalSha256: SHA, reason: 'signatory_absent' });
+    expect(m.submit.mock.calls[0][0].body.note).toBe('Hirer abroad');
+    for (const [call] of m.submit.mock.calls) expect(unableBodySchema.safeParse(call.body).success).toBe(true);
+  });
+});
+
+describe('markUnableOffline — more branches', () => {
+  it('live send returns the server state', async () => {
+    const signing = { signingId: 'sig1', status: 'unable', stampStatus: null, signerName: null, signedUrl: null };
+    m.submit.mockResolvedValue({ status: 'sent', data: { signing } });
+    expect(await markUnableOffline({ assignmentId: 'J', signingId: 'sig1', originalSha256: SHA, reason: 'customer_refused' }))
+      .toEqual({ status: 'unable', signing });
+  });
+
+  it('signed out: throws, nothing written', async () => {
+    m.token = null;
+    await expect(markUnableOffline({ assignmentId: 'J', signingId: 's', originalSha256: SHA, reason: 'customer_refused' }))
+      .rejects.toThrow('Your session expired — sign in again.');
+    expect(m.submit).not.toHaveBeenCalled();
+  });
+
+  it('a refusal whose only text is its code shows the generic line, never the code', async () => {
+    m.submit.mockResolvedValue({ status: 'conflict', code: 'AGREEMENT_SIGN_BAD_STATE', message: 'AGREEMENT_SIGN_BAD_STATE' });
+    await expect(markUnableOffline({ assignmentId: 'J', signingId: 's', originalSha256: SHA, reason: 'customer_refused' }))
+      .rejects.toThrow('This agreement changed in the office — reload it.');
   });
 });
