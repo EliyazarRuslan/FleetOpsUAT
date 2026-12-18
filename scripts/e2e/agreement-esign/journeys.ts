@@ -190,4 +190,5 @@ export async function runJourneys(which: string[]): Promise<void> {
     fs.appendFileSync(path.join(PROOF_DIR, 'logs', 'results.log'), `${new Date().toISOString()} ${JSON.stringify(results)}\n`);
     console.log(results);
   }
+  if (Object.values(results).some(r => r !== 'PASS')) process.exitCode = 1;
 }

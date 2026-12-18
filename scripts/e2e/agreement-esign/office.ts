@@ -44,7 +44,7 @@ export async function upload(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Upload( \d+ files)?$/ }).click();
 }
 
-/** Tiles in the job's attachment grid: href, badge text and whether Remove shows. */
+/** Tiles in the job's attachment grid: href, badge text (visible + the compact badge's full aria-label) and whether Remove shows. */
 export async function tiles(page: Page): Promise<Array<{ href: string | null; badge: string; removable: boolean }>> {
   const items = attachments(page).locator('ul li');
   const out: Array<{ href: string | null; badge: string; removable: boolean }> = [];
@@ -52,7 +52,9 @@ export async function tiles(page: Page): Promise<Array<{ href: string | null; ba
     const li = items.nth(i);
     out.push({
       href: await li.locator('a').first().getAttribute('href').catch(() => null),
-      badge: (await li.innerText()).replace(/\s+/g, ' ').trim(),
+      badge: [await li.innerText(), ...(await li.locator('[role="img"][aria-label]').evaluateAll(
+        els => els.map(el => el.getAttribute('aria-label') ?? ''),
+      ))].join(' ').replace(/\s+/g, ' ').trim(),
       removable: (await li.locator('[title="Remove attachment"]').count()) > 0,
     });
   }
