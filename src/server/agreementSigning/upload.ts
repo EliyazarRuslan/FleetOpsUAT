@@ -62,9 +62,12 @@ async function jobState(pool: Pool, jobId: string) {
   const eligible = legs.length > 0 || isOpenCloseRentalScopePair(label) || isOpenRentalScopePair(label)
     || (job && !collectionOnly
       && isOpenRentalDetailingJob({ jobType: job.job_type, jobScope: job.job_scope, timeSlot: job.time_slot }));
+  const live = legs.filter(p => !p.unsuccessful);
+  const isDelivered = (p: (typeof legs)[number]) => String(p.deliveredAt ?? '').trim() !== '';
   return {
     eligible,
-    delivered: legs.some(p => p.deliveredAt && !p.unsuccessful),
+    // Warn only when every live handover is already delivered; an open undelivered one still waits.
+    delivered: live.some(isDelivered) && !live.some(p => !isDelivered(p) && !p.completed),
     // Delivered still allows a late signature until Submit Job closes the visit.
     noOpenVisit: !legs.some(p => !p.completed && !p.unsuccessful),
     jobFailed: job?.status?.trim().toUpperCase() === 'FAILED',

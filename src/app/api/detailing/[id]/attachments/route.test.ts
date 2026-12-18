@@ -15,6 +15,7 @@ const m = vi.hoisted(() => {
     requireModuleAction: vi.fn(),
     requireModuleView: vi.fn(),
     getReadPool: vi.fn(),
+    getPool: vi.fn(),
     putStorageFile: vi.fn(async (args: { subPath: string }) => ({
       subPath: args.subPath,
       storedInSharePoint: false,
@@ -39,7 +40,7 @@ vi.mock('@/server/accessControl', () => ({
 }));
 vi.mock('@/lib/db', () => ({
   getReadPool: m.getReadPool,
-  getPool: m.getReadPool,
+  getPool: m.getPool,
   sql: { NVarChar: () => 'NVarChar', Int: 'Int', MAX: 'MAX' },
 }));
 vi.mock('@/server/sharepoint/store', () => ({
@@ -58,6 +59,7 @@ vi.mock('@/server/detailingPhotos', () => ({
 
 import { makeScanPdf } from '../../../../../../tests/fixtures/agreementSigning/makeScanPdf';
 import { resetAgreementSigningSchemaCache } from '@/server/agreementSigning/schema';
+import { SigningError } from '@/server/agreementSigning/types';
 import { DELETE, GET, POST } from './route';
 import { isStorableAttachmentUrl, photoIdFromUploadUrl } from '@/lib/detailingAttachments';
 
@@ -98,6 +100,8 @@ beforeEach(() => {
   m.requireModuleView.mockResolvedValue(USER);
   m.mergeDetailingJobPhotoUrls.mockResolvedValue(true);
   m.getReadPool.mockResolvedValue(makePool([[{ id: JOB_ID }]]));
+  // Same pool unless a test splits read and write.
+  m.getPool.mockImplementation(() => m.getReadPool());
   let n = 0;
   m.photoCreate.mockImplementation(async () => ({ id: `photo${++n}` }));
 });
@@ -308,9 +312,76 @@ describe('agreement signing on job attachments', () => {
     fd.append('signFlags', flags);
     return POST(postReq(fd), { params });
   }
+  let logged: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'true');
     m.getReadPool.mockResolvedValue(makePool([[job], [job], [job]]));
+    logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => logged.mockRestore());
+  const delivered = (extra: object[] = []) => {
+    const row = { workshop_scopes: JSON.stringify([
+      { scope: 'OPEN/CLOSE JOB', deliveredAt: '2026-01-01' }, ...extra,
+    ]) };
+    m.getReadPool.mockResolvedValue(makePool([[row], [row], [row]]));
+  };
+
+  it('leaves every path unchanged when the flag is off even with the schema present', async () => {
+    vi.stubEnv('AGREEMENT_SIGNING_ENABLED', 'false');
+    m.active.mockResolvedValue(linked);
+    m.history.mockResolvedValue([linked]);
+    m.parsePhotoUrls.mockReturnValue([]);
+    expect(await (await upload('[0]')).json()).toEqual({ success: true, data: { added: 1, urls: [url] } });
+    expect(await (await GET(new NextRequest('http://localhost/'), { params })).json())
+      .toEqual({ success: true, data: [] });
+    expect((await detach()).status).toBe(200);
+    expect(m.active).not.toHaveBeenCalled();
+    expect(m.history).not.toHaveBeenCalled();
+    expect(m.createPlacing).not.toHaveBeenCalled();
+  });
+
+  it('omits the delivered warning when the signing did not start', async () => {
+    delivered();
+    const vector = await (await upload('[0]', true)).json();
+    expect(vector.signing.error.code).toBe('AGREEMENT_SIGN_NOT_SCANNED');
+    expect(vector).not.toHaveProperty('warning');
+    delivered();
+    m.createPlacing.mockRejectedValue(new SigningError('AGREEMENT_SIGN_ACTIVE_EXISTS'));
+    const raced = await (await upload()).json();
+    expect(raced.signing.error.code).toBe('AGREEMENT_SIGN_ACTIVE_EXISTS');
+    expect(raced).not.toHaveProperty('warning');
+  });
+
+  it('does not warn while another handover visit is still undelivered', async () => {
+    delivered([{ scope: 'Open Rental' }]);
+    const body = await (await upload()).json();
+    expect(body.signing).toEqual({ id: 'sig1', status: 'placing' });
+    expect(body).not.toHaveProperty('warning');
+  });
+
+  it('returns no signing for an empty selection', async () => {
+    const body = await (await upload('[]')).json();
+    expect(body).toEqual({ success: true, data: { added: 1, urls: [url] } });
+  });
+
+  it('refuses a flagged image and a non Open Rental job but keeps the file', async () => {
+    const fd = new FormData();
+    fd.append('files', makeFile('image/jpeg', 20));
+    fd.append('signFlags', '[0]');
+    const image = await (await POST(postReq(fd), { params })).json();
+    expect(image.signing.error.code).toBe('AGREEMENT_SIGN_INVALID_FLAGS');
+    m.getReadPool.mockResolvedValue(makePool([[{ job_type: 'Repair' }], [{ job_type: 'Repair' }], []]));
+    const other = await (await upload()).json();
+    expect(other.signing.error.code).toBe('AGREEMENT_SIGN_NOT_OPEN_RENTAL');
+    expect(other.data.urls).toEqual(['/api/uploads/photo2']);
+    expect(m.createPlacing).not.toHaveBeenCalled();
+  });
+
+  it('checks links on the write pool before detaching', async () => {
+    m.getReadPool.mockResolvedValue(makePool([], 0));
+    m.getPool.mockResolvedValue(makePool([], 1));
+    m.active.mockResolvedValue(linked);
+    expect((await detach()).status).toBe(409);
   });
 
   it.each(['false', 'true'])('ignores flags without schema, enabled=%s', async enabled => {
@@ -361,7 +432,9 @@ describe('agreement signing on job attachments', () => {
   });
 
   it.each(['malformed', '[-1]', '[1]', '[0,0]', '["0"]'])('keeps ordinary upload on invalid flags %s', async flags => {
-    expect(await (await upload(flags)).json()).toMatchObject({ success: true, data: { urls: [url] } });
+    expect(await (await upload(flags)).json()).toMatchObject({
+      success: true, data: { urls: [url] }, signing: { error: { code: 'AGREEMENT_SIGN_INVALID_FLAGS' } },
+    });
     expect(m.createPlacing).not.toHaveBeenCalled();
   });
 

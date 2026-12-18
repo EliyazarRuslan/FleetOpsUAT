@@ -184,7 +184,8 @@ export async function POST(
       }
     }
 
-    const selection = await prepareSigning(readPool, id, formData.get('signFlags'), files);
+    // Write pool: the active-signing check must see rows committed moments ago.
+    const selection = await prepareSigning(await getPool(), id, formData.get('signFlags'), files);
     let candidate: { photoId: string; url: string; bytes: Buffer; filename: string } | undefined;
     const urls: string[] = [];
     // Plate for SharePoint folder — unknown → _unlinked.
@@ -275,8 +276,12 @@ export async function POST(
       const result = await startSigningForUpload(await getPool(), {
         ...candidate, jobId: id, actor: String(user.userId),
       }, selection.check);
-      const signing = 'error' in result ? result : { id: result.id, status: 'placing' };
-      return NextResponse.json({ ...uploaded, signing, warning: selection.check.warning }, { status: 201 });
+      if ('error' in result) return NextResponse.json({ ...uploaded, signing: result }, { status: 201 });
+      // The handover warning only makes sense once a signing actually exists.
+      const warning = selection.check.warning ? { warning: selection.check.warning } : {};
+      return NextResponse.json(
+        { ...uploaded, signing: { id: result.id, status: 'placing' }, ...warning }, { status: 201 },
+      );
     } catch (error) {
       return NextResponse.json({ ...uploaded, signing: signingFailure(error) }, { status: 201 });
     }
@@ -319,7 +324,8 @@ export async function DELETE(
     }
 
     if (agreementSigningEnabled()) {
-      const pool = await getReadPool();
+      // Write pool: a signing created seconds ago must still block the detach.
+      const pool = await getPool();
       if (await agreementSigningReady(pool) && await isSigningLinked(pool, id, parsed.data.url)) {
         return NextResponse.json({
           success: false, code: 'AGREEMENT_SIGN_LINKED', error: 'Void it instead',
