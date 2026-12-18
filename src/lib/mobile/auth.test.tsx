@@ -247,6 +247,8 @@ describe('MobileAuthProvider — customer agreement pages', () => {
 
   it('logout deletes the saved agreement pages', async () => {
     const { result } = await mount();
+    await flushIdb();
+    store.add('agreement-pages-v1'); // saved during the session (mount's no-session wipe is a separate path)
     act(() => result.current.logout());
     await flushIdb();
     expect(store.has('agreement-pages-v1')).toBe(false);
@@ -254,6 +256,8 @@ describe('MobileAuthProvider — customer agreement pages', () => {
 
   it('a new session deletes them too', async () => {
     const { result } = await mount();
+    await flushIdb();
+    store.add('agreement-pages-v1');
     act(() => result.current.setSession({ token: 'e30.eyJzdWIiOiJ1c2VyLTIiLCJ0eXBlIjoibW9iaWxlIn0.signature', user: secondUser }));
     await flushIdb();
     expect(store.has('agreement-pages-v1')).toBe(false);

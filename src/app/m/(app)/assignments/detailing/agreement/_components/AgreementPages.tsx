@@ -57,6 +57,14 @@ function AgreementPage({ url, n, total, placement, signatureUrl }: {
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Bumped by Try again, or by signal coming back, to load a page that failed.
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!failed) return;
+    const retry = () => { setFailed(false); setAttempt((a) => a + 1); };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [failed]);
   useEffect(() => {
     let live = true;
     let minted: string | null = null;
@@ -75,7 +83,7 @@ function AgreementPage({ url, n, total, placement, signatureUrl }: {
       live = false;
       if (minted) URL.revokeObjectURL(minted);
     };
-  }, [url]);
+  }, [url, attempt]);
   return (
     <figure className="flex flex-col gap-1">
       <div className="relative overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-white">
@@ -84,7 +92,18 @@ function AgreementPage({ url, n, total, placement, signatureUrl }: {
           <img src={src} alt={`Agreement page ${n} of ${total}`} className="block w-full" />
         ) : (
           <div className="flex aspect-[1/1.414] items-center justify-center text-mobile-support text-neutral-500">
-            {failed ? 'This page needs signal to open.' : <Spinner />}
+            {failed ? (
+              <span className="flex flex-col items-center gap-2">
+                This page needs signal to open.
+                <button
+                  type="button"
+                  onClick={() => { setFailed(false); setAttempt((a) => a + 1); }}
+                  className="interactive min-h-11 px-3 font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2"
+                >
+                  Try again
+                </button>
+              </span>
+            ) : <Spinner />}
           </div>
         )}
         {src && placement && <SignatureBox placement={placement} signatureUrl={signatureUrl} />}
