@@ -11,13 +11,13 @@
  *     {@link verifyingSignatureLoader}, which refuses (never prints) bytes
  *     that no longer match and reports the slot so generate answers 409.
  *  2. {@link signatureOverwriteVerdict} stops the photo upload from replacing
- *     a key any voucher signature references. An offline replay of the SAME
+ *     a key any recorded signature references. An offline replay of the SAME
  *     bytes is still answered as a success ('unchanged'), so the queue
  *     converges; only different bytes are refused.
  *
  * Signatures recorded before this change carry no hash and are not checked
- * (guard 2 still protects them). Accident statement signatures get the same
- * overwrite guard (guard 2).
+ * (guard 2 still protects them). Accident statements and rental agreements
+ * share the same overwrite guard (guard 2).
  */
 import { createHash } from 'node:crypto';
 import { getReadPool, sql } from '@/lib/db';
@@ -67,13 +67,15 @@ export function verifyingSignatureLoader(
   return { loader, mismatches: () => [...bad] };
 }
 
-// CHARINDEX, not LIKE: the URL carries `_`, a LIKE wildcard. Accident
-// statements (spec 2026-10-23) sign with the same pad; that table may not
-// exist yet on an environment, hence the guarded batch (no recordset when skipped).
+// CHARINDEX, not LIKE: the URL carries `_`, a LIKE wildcard. Both
+// optional tables use the same signature pad. Guard each lookup so a missing
+// table yields no recordset.
 const REFERENCED_BY = [
   'SELECT TOP 1 1 AS hit FROM fc_vehicle_voucher_forms WHERE CHARINDEX(@url, signatures) > 0',
   `IF OBJECT_ID('fc_accident_reports') IS NOT NULL
      SELECT TOP 1 1 AS hit FROM fc_accident_reports WHERE CHARINDEX(@url, signatures) > 0`,
+  `IF OBJECT_ID('fc_job_agreement_signings') IS NOT NULL
+     SELECT TOP 1 1 AS hit FROM fc_job_agreement_signings WHERE signature_url = @url`,
 ];
 
 async function isReferencedSignatureUrl(url: string): Promise<boolean> {
@@ -88,7 +90,7 @@ async function isReferencedSignatureUrl(url: string): Promise<boolean> {
 export type OverwriteVerdict = 'write' | 'unchanged' | 'refuse';
 
 /**
- * May an upload put `buffer` at `url`? 'write' unless a voucher signature
+ * May an upload put `buffer` at `url`? 'write' unless a recorded signature
  * references the key AND bytes are already stored there; then 'unchanged'
  * for an identical replay (skip the write, answer success) or 'refuse'.
  */

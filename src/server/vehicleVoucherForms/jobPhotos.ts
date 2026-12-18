@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { isSafeUploadUrl } from '@/lib/detailingAttachments';
-import { CHECKLIST_LABELS, CONDITION_SLOTS } from '@/lib/detailingChecklist';
+import { db } from '@/server/db';
+import { isSafeUploadUrl, photoIdFromUploadUrl } from '@/lib/detailingAttachments';
+import { CHECKLIST_LABELS, CONDITION_SLOTS, flattenChecklistPhotoUrls } from '@/lib/detailingChecklist';
 import type { DetailingJobPhotoSources } from '@/server/detailingPhotos';
 import type { LabelledPdfPhoto } from './pdf';
 
@@ -9,7 +10,25 @@ const NON_IMAGE = /\.pdf(?:$|\?)/i;
 
 const CUSTOMER_CAPTION = 'CUSTOMER VEHICLE';
 
-function printable(url: string): boolean {
+/** Web uploads have no extension. Only confirmed images should affect captions or the draft key. */
+async function imageUploadUrls(urls: readonly string[]): Promise<ReadonlySet<string>> {
+  const ids = [...new Set(urls.map(photoIdFromUploadUrl).filter((id) => id !== null))];
+  if (!ids.length) return new Set();
+  try {
+    const photos = await db.photo.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, mimeType: true },
+    });
+    return new Set(photos.filter((p) => /^image\//i.test(p.mimeType)).map((p) => `/api/uploads/${p.id}`));
+  } catch (error) {
+    // The voucher can still print static mobile photos when metadata is unavailable.
+    console.error('[agreement-signing] Could not load voucher upload types', error);
+    return new Set();
+  }
+}
+
+function printable(url: string, images: ReadonlySet<string>): boolean {
+  if (url.startsWith('/api/uploads/')) return images.has(url);
   return isSafeUploadUrl(url) && !NON_IMAGE.test(url);
 }
 
@@ -26,15 +45,16 @@ function printable(url: string): boolean {
  * Reads all three columns rather than photo_urls alone, so a group that only
  * reached one of them still prints; a photo appears once, in its first group.
  */
-export function labelVoucherJobPhotos(sources: DetailingJobPhotoSources): LabelledPdfPhoto[] {
-  const tagged = new Set([...sources.checklist.replacement, ...CONDITION_SLOTS.flatMap((slot) => sources.checklist[slot])]);
+export async function labelVoucherJobPhotos(sources: DetailingJobPhotoSources): Promise<LabelledPdfPhoto[]> {
+  const tagged = new Set(flattenChecklistPhotoUrls(sources.checklist));
+  const images = await imageUploadUrls([...sources.photoUrls, ...sources.visitPhotos, ...tagged]);
   const untagged = sources.photoUrls.filter((url) => !tagged.has(url));
   const seen = new Set<string>();
   const out: LabelledPdfPhoto[] = [];
   const addGroup = (urls: readonly string[], caption: string) => {
     let n = 0;
     for (const url of urls) {
-      if (seen.has(url) || !printable(url)) continue;
+      if (seen.has(url) || !printable(url, images)) continue;
       seen.add(url);
       n += 1;
       out.push({ url, caption: `${caption} ${n}` });

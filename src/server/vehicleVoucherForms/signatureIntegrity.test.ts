@@ -102,3 +102,24 @@ describe('signatureOverwriteVerdict — accident statement signatures', () => {
     expect(await signatureOverwriteVerdict(SIG_URL, swapped)).toBe('write');
   });
 });
+
+describe('signatureOverwriteVerdict — rental agreement signatures', () => {
+  it('protects an agreement-only signature and permits an identical replay', async () => {
+    m.query.mockImplementation(async (q: string) => ({
+      recordset: q.includes('fc_job_agreement_signings') ? [{ hit: 1 }] : [],
+    }));
+    m.read.mockResolvedValue({ buffer: signed, contentType: 'image/png' });
+
+    expect(await signatureOverwriteVerdict(SIG_URL, swapped)).toBe('refuse');
+    expect(await signatureOverwriteVerdict(SIG_URL, signed)).toBe('unchanged');
+    expect(m.query).toHaveBeenCalledWith(expect.stringMatching(
+      /IF OBJECT_ID\('fc_job_agreement_signings'\) IS NOT NULL\s+SELECT TOP 1 1 AS hit FROM fc_job_agreement_signings WHERE signature_url = @url/,
+    ));
+  });
+
+  it('permits writes when the signing table is absent and no other signature references the key', async () => {
+    m.query.mockImplementation(async (q: string) => (q.includes('fc_job_agreement_signings') ? {} : { recordset: [] }));
+    expect(await signatureOverwriteVerdict(SIG_URL, swapped)).toBe('write');
+    expect(m.read).not.toHaveBeenCalled();
+  });
+});
