@@ -42,9 +42,16 @@ describe('saveEditedJob', () => {
   it('saves, then clears the subcon cost of an In-House job (a failure there is only logged)', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const fetchMock = stubFetch(reply(200, { success: true, data: { jobCode: 'ABC' } }), reply(500, {}));
-    await expect(saveEditedJob({ id: 'j1', jobCode: null }, readyJob, { farmOut: false, subcon: null, cost: null })).resolves.toBeNull();
+    await expect(saveEditedJob({ id: 'j1', jobCode: null }, readyJob, { farmOut: false, subcon: null, cost: null })).resolves.toEqual({ jobCard: null, completed: false });
     expect(fetchMock.mock.calls.map(([url, init]) => [url, init.method])).toEqual([['/api/bookings/j1', 'PUT'], ['/api/bookings/j1/subcon-cost', 'DELETE']]);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('complete');
     expect(error).toHaveBeenCalled();
+  });
+
+  it('Status → Completed sends complete and reports the job Completed', async () => {
+    const fetchMock = stubFetch(reply(200, { success: true, data: { jobCode: 'ABC', completed: true } }), reply(200, { success: true }));
+    await expect(saveEditedJob({ id: 'j1', jobCode: null }, readyJob, { farmOut: false, subcon: null, cost: null }, true)).resolves.toEqual({ jobCard: null, completed: true });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ guestName: 'G', complete: true });
   });
 });
 

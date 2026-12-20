@@ -38,6 +38,8 @@ export function useJobForm() {
   const [editInitial, setEditInitial] = useState<EditInitial | null>(null);
   // New Transfer job only: pay its base fare with one of the Master contract's Limousine credits.
   const [claimCredit, setClaimCredit] = useState(false);
+  // Edit Job: Status → Completed picked; Save changes marks the job Completed.
+  const [markCompleted, setMarkCompleted] = useState(false);
 
   const items = job.items ?? noAdditionalItems;
   const pricing = useJobPricing({ accountDraft, route, items, extras: editingJob ? editInitial?.extras : undefined, editing: Boolean(editingJob), claimCredit });
@@ -51,7 +53,7 @@ export function useJobForm() {
 
   /** Blank Account / Assignment / Route panels (and Pre-Job Charges). */
   function resetJobForm() {
-    setJob(EMPTY_JOB_FORM); setEditInitial(null); setFiles([]); setClaimCredit(false);
+    setJob(EMPTY_JOB_FORM); setEditInitial(null); setFiles([]); setClaimCredit(false); setMarkCompleted(false);
     restartPanels(null);
   }
 
@@ -62,6 +64,7 @@ export function useJobForm() {
     const p = parseLimousineNotes(item.notes);
     setJob(jobFormOf(item));
     setEditingJob({ id: item.id, jobCode: p.jobCode, hasJobType: Boolean(p.jobType), completed });
+    setMarkCompleted(false);
     const saved = newJobFromSaved(p, jobFormOf(item).pickupDate, dropoffDateOf(item));
     const initial = { account: { account: stored, fields: saved.account }, route: saved.route, extras: saved.extras };
     setEditInitial(initial);
@@ -75,7 +78,7 @@ export function useJobForm() {
     job, setJob, items, editingJob, setEditingJob, customerMessage, setCustomerMessage,
     jobCard, setJobCard, showJobCard, setShowJobCard, jobCardCopied, setJobCardCopied, closeJobCard,
     ...pricing, route, setAccountDraft, setRoute, formKey, files, setFiles, editInitial, setEditInitial,
-    claimCredit, setClaimCredit,
+    claimCredit, setClaimCredit, markCompleted, setMarkCompleted,
     initialAccount: editingJob ? editInitial?.account : undefined,
     initialRoute: editingJob ? editInitial?.route : undefined,
     resetJobForm, startEdit, restartPanels,

@@ -40,9 +40,10 @@ export function useJobFormMutations(form: JobForm, { onCreated, onDeleted }: {
   const saveJob = useMutation({
     mutationFn: () => {
       if (!editingJob) throw new Error('No job is being edited');
-      return saveEditedJob(editingJob, form.newJob, { farmOut: form.farmOut, subcon: form.account.subcon, cost: form.costs.subconCost });
+      const complete = !editingJob.completed && form.markCompleted && assignmentStatusOf(form.account) !== 'Unassigned';
+      return saveEditedJob(editingJob, form.newJob, { farmOut: form.farmOut, subcon: form.account.subcon, cost: form.costs.subconCost }, complete);
     },
-    onSuccess: (card) => {
+    onSuccess: ({ jobCard: card, completed }) => {
       refreshJobs(queryClient);
       form.setJobCard(card); form.closeJobCard();
       // Editing keeps the saved values on screen; otherwise the form clears.
@@ -53,8 +54,9 @@ export function useJobFormMutations(form: JobForm, { onCreated, onDeleted }: {
       }
       const status = assignmentStatusOf(form.account);
       void queryClient.invalidateQueries({ queryKey: ['limousine-job-subcon-cost', editingJob.id] });
-      form.setEditingJob({ ...editingJob, hasJobType: true });
-      form.setCustomerMessage(editingJob.completed ? 'Job updated — still Completed.' : status === 'Unassigned' ? 'Job updated — Unassigned until every Assignment field is filled.' : `Job updated — ${status}.`);
+      form.setEditingJob({ ...editingJob, hasJobType: true, completed: editingJob.completed || completed });
+      form.setMarkCompleted(false);
+      form.setCustomerMessage(editingJob.completed ? 'Job updated — still Completed.' : completed ? 'Job updated — Completed.' : status === 'Unassigned' ? 'Job updated — Unassigned until every Assignment field is filled.' : `Job updated — ${status}.`);
     },
   });
 

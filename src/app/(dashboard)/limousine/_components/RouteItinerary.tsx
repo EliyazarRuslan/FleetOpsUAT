@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ROUTE_STEP_TYPES, type AssignmentStatus, type NewJobRoute, type RouteStepType } from '../_lib/newJob';
 import { canCreateRouteStep, newRouteStep, routeStepsOf } from '../_lib/routeDraft';
 import RouteLocationFields from './RouteLocationFields';
-import { RouteScheduleFields, RouteServiceTypePicker, RouteStatusPicker, RouteStepList, RouteStepPicker } from './RouteItineraryParts';
+import { RouteScheduleFields, RouteServiceTypePicker, RouteStatusPicker, RouteStepList, RouteStepPicker, type StatusCompletion } from './RouteItineraryParts';
 import { useRouteDraft, useRouteLocation } from './useRouteItinerary';
 
 /** A Transfer has no Stop or Wait steps. */
@@ -19,9 +19,11 @@ interface RouteItineraryProps {
   onChange?: (route: NewJobRoute) => void;
   /** Start from a saved job's route (Edit Details) instead of blank. */
   initial?: NewJobRoute;
+  /** Edit Job: the Completed status option. */
+  completion?: StatusCompletion;
 }
 
-export default function RouteItinerary({ status: statusProp, onChange, initial }: RouteItineraryProps = {}) {
+export default function RouteItinerary({ status: statusProp, onChange, initial, completion }: RouteItineraryProps = {}) {
   const [pickedStatus, setAssignmentStatus] = useState<AssignmentStatus>('Unassigned');
   const [pickedType, setType] = useState<RouteStepType>('Pickup');
   const { draft, update } = useRouteDraft(initial, onChange);
@@ -42,7 +44,7 @@ export default function RouteItinerary({ status: statusProp, onChange, initial }
 
   return (
     <div className="grid min-w-0 content-start gap-3">
-      <RouteStatusPicker status={statusProp ?? pickedStatus} locked={Boolean(statusProp)} onPick={setAssignmentStatus} />
+      <RouteStatusPicker status={statusProp ?? pickedStatus} locked={Boolean(statusProp)} onPick={setAssignmentStatus} completion={completion} />
       <RouteServiceTypePicker value={draft.serviceType} onChange={(serviceType) => update({ serviceType })} />
       <section aria-labelledby="lj-route-heading" className="grid h-full min-w-0 content-start gap-3 rounded-lg border border-[var(--color-warm-border)] p-3">
         <h3 id="lj-route-heading" className="text-xs !text-xs font-semibold text-ink">Route Information</h3>

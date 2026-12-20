@@ -48,17 +48,19 @@ async function syncSubconCost(jobId: string, farmOut: boolean, subcon: PricedSub
   }
 }
 
-/** Edit Details → Save changes. Customer charges are left as saved — Edit Charges flags them and offers Recalculate. */
+/** Edit Details → Save changes (`complete`: Status → Completed picked). Customer charges are left as saved — Edit Charges flags them and offers Recalculate. */
 export async function saveEditedJob(
   editing: { id: string; jobCode: string | null },
   job: NewJobResult,
   subcon: { farmOut: boolean; subcon: PricedSubcon; cost: FareResult | null },
-): Promise<string | null> {
+  complete = false,
+): Promise<{ jobCard: string | null; completed: boolean }> {
   if (!job.ok) throw new Error(job.errors[0]);
-  const saved = await fetchCheckedJson<ApiEnvelope<{ jobCode?: string | null }>>(jobUrl(editing.id), 'Unable to update job', jsonInit('PUT', job.body));
+  const body = complete ? { ...job.body, complete: true } : job.body;
+  const saved = await fetchCheckedJson<ApiEnvelope<{ jobCode?: string | null; completed?: boolean }>>(jobUrl(editing.id), 'Unable to update job', jsonInit('PUT', body));
   if (saved.success === false) throw new Error(saved.error || 'Unable to update job');
   await syncSubconCost(editing.id, subcon.farmOut, subcon.subcon, subcon.cost);
-  return editedJobCard(job, saved.data?.jobCode ?? editing.jobCode);
+  return { jobCard: editedJobCard(job, saved.data?.jobCode ?? editing.jobCode), completed: Boolean(saved.data?.completed) };
 }
 
 /** PUT a priced part of a new job; a failure becomes a warning (the job exists already). */

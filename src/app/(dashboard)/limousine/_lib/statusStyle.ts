@@ -1,4 +1,6 @@
+import type { StatusTone } from '@/components/ui/StatusBadge';
 import { SEMANTIC_TONE_CLASSES, type SemanticTone } from '@/components/ui/statusTones';
+import type { InvoiceStage } from './jobList';
 
 /**
  * The one status → tone map for Limousine and Chauffeur jobs: list badges,
@@ -18,6 +20,13 @@ export const JOB_STATUS_TONE: Record<JobStatusKind, SemanticTone> = {
 export function jobStatusKind(status: 'UNASSIGNED' | 'ASSIGNED' | 'COMPLETED', farmOut: boolean): JobStatusKind {
   return status === 'ASSIGNED' && farmOut ? 'FARM_OUT' : status;
 }
+
+/** A Completed job's pill moves on with its Maximo invoice: Invoice Created (violet), then Invoice Billed (muted — closed). */
+export const INVOICE_STAGE_LABEL: Record<InvoiceStage, string> = { created: 'Invoice Created', billed: 'Invoice Billed' };
+export const INVOICE_STAGE_BADGE: Record<InvoiceStage, { tone: StatusTone; className?: string }> = {
+  created: { tone: 'neutral', className: 'bg-[var(--status-violet-bg)] text-[var(--status-violet-fg)]' },
+  billed: { tone: 'muted' },
+};
 
 /** Fill + text of a status pill or chip. */
 export function jobStatusClass(kind: JobStatusKind): string {

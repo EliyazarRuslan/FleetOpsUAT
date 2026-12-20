@@ -19,17 +19,24 @@ const JOB_STATUS_FILTER_OPTIONS: { value: JobStatusFilter; label: string }[] = [
   { value: 'assigned', label: 'Assigned' },
   { value: 'completed', label: 'Completed' },
 ];
+/** A Completed job's later stages, from its Maximo invoice. */
+const INVOICE_STATUS_FILTER_OPTIONS: { value: JobStatusFilter; label: string }[] = [
+  { value: 'invoice-created', label: 'Invoice Created' },
+  { value: 'invoice-billed', label: 'Invoice Billed' },
+];
 
-/** Time range · Status · Company · Job ID · Sort by — the bar over every Limousine / Chauffeur job list. */
-export default function JobListControls({ idPrefix, value, onChange }: {
-  idPrefix: string; value: JobListFilters; onChange: (next: JobListFilters) => void;
+/** Time range · Status · Company · Job ID · Sort by — the bar over every Limousine / Chauffeur job list.
+ *  `invoiceStages`: Status also offers Invoice Created / Invoice Billed (lists whose rows carry their Maximo invoice). */
+export default function JobListControls({ idPrefix, value, onChange, invoiceStages = false }: {
+  idPrefix: string; value: JobListFilters; onChange: (next: JobListFilters) => void; invoiceStages?: boolean;
 }) {
   const set = (patch: Partial<JobListFilters>) => onChange({ ...value, ...patch });
+  const statusOptions = invoiceStages ? [...JOB_STATUS_FILTER_OPTIONS, ...INVOICE_STATUS_FILTER_OPTIONS] : JOB_STATUS_FILTER_OPTIONS;
   return (
     <div data-toolbar className="mt-3 flex flex-wrap items-end gap-3">
       <DateRangePicker id={`${idPrefix}-range`} value={{ from: value.dateFrom, to: value.dateTo }}
         onChange={({ from, to }) => set({ dateFrom: from, dateTo: to })} />
-      <Select facet id={`${idPrefix}-status`} className="w-44" label="Status" options={JOB_STATUS_FILTER_OPTIONS} value={value.status}
+      <Select facet id={`${idPrefix}-status`} className="w-44" label="Status" options={statusOptions} value={value.status}
         onChange={(e) => set({ status: e.target.value as JobStatusFilter })} />
       <Input id={`${idPrefix}-company`} className="min-w-0 flex-1 basis-48" label="Company" type="search" autoComplete="off" value={value.company}
         onChange={(e) => set({ company: e.target.value })} placeholder="Search company" />

@@ -23,12 +23,18 @@ export interface JobRow {
   farmOut?: boolean;
   /** The job reads Completed. */
   completed?: boolean;
+  /** Its Maximo invoice stage (null / absent = no invoice in Maximo). */
+  invoice?: InvoiceStage | null;
 }
+
+/** A Completed job's Maximo invoice: Created (invoice number issued) or Billed (Maximo status billed). */
+export type InvoiceStage = 'created' | 'billed';
 
 /** nearest = job date/time closest to now first; recent = newest created first; company = A–Z. */
 export type JobSort = 'nearest' | 'recent' | 'company';
-/** Status filter — Assigned is in-house only; Farm-Out Assigned is subcon jobs; Completed is its own. */
-export type JobStatusFilter = 'all' | 'unassigned' | 'farm-out' | 'assigned' | 'completed';
+/** Status filter — Assigned is in-house only; Farm-Out Assigned is subcon jobs. A Completed job moves on to
+ *  Invoice Created, then Invoice Billed, as its Maximo invoice does; each filter keeps the jobs whose pill reads it. */
+export type JobStatusFilter = 'all' | 'unassigned' | 'farm-out' | 'assigned' | 'completed' | 'invoice-created' | 'invoice-billed';
 
 /** Time range · Status · Company · Job ID · Sort by — the bar over every job list. */
 export interface JobListFilters {
@@ -44,8 +50,11 @@ export const DEFAULT_JOB_LIST_FILTERS: JobListFilters = { dateFrom: '', dateTo: 
 
 export function jobRowStatusMatches(row: JobRow, filter: JobStatusFilter): boolean {
   if (filter === 'all') return true;
-  if (filter === 'completed') return Boolean(row.completed);
-  if (row.completed) return false;
+  if (row.completed) {
+    const stage = row.invoice ?? null;
+    return filter === 'completed' ? stage === null : filter === `invoice-${stage}`;
+  }
+  if (filter === 'completed' || filter === 'invoice-created' || filter === 'invoice-billed') return false;
   if (filter === 'unassigned') return !row.assigned;
   return row.assigned && Boolean(row.farmOut) === (filter === 'farm-out');
 }

@@ -7,7 +7,7 @@ import { db } from '@/server/db';
 import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 import {
-  composeBookingNotes, formatJobCodeLine, GUEST_NAME_MAX, GUEST_PHONE_RE, JOB_TYPES, jobCodeOf, MAX_STOPS_PER_LEG,
+  composeBookingNotes, formatJobCodeLine, GUEST_NAME_MAX, GUEST_PHONE_RE, isJobTypeComplete, JOB_TYPES, jobCodeOf, MAX_STOPS_PER_LEG,
   minutesBetween, OPTION_NAME_MAX, PICKUP_TIME_RE, SERVICE_TYPES, VEHICLE_NAME_MAX, transferDropoffDate,
 } from '@/lib/limousineTrip';
 import { additionalItemsShape, limousineHeaderLines, loadEditableLimousineJob, malaysiaDestinationSchema, malaysiaRuleError, mileageRuleError, mileageShape, optionName, tripStopSchema } from '@/server/limousineJobs';
@@ -189,6 +189,8 @@ const editSchema = z.object({
   pickups: z.array(tripStopSchema).min(1).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} pickups`),
   // Empty for a Disposal (no dropoff location); a Transfer needs at least one.
   dropoffs: z.array(tripStopSchema).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} dropoffs`),
+  // Edit Job → Status: Completed. Marks an Assigned job Completed now (it stays Completed).
+  complete: z.boolean().optional(),
 }).refine(
   (b) => b.serviceType === 'DISPOSAL' || b.dropoffs.length > 0,
   { message: 'Pickup and Dropoff each need Airport/Non-airport and a detail' },
@@ -227,6 +229,14 @@ export async function PUT(
     const { pool, job, completed } = loaded;
 
     const d = parsed.data;
+    // Only an Assigned job (every Job type field filled, as saved now) can be marked Completed.
+    const completing = Boolean(d.complete) && !completed;
+    if (completing && !isJobTypeComplete({
+      jobType: d.jobType ?? null, driverName: d.driverName ?? '', vehicleName: d.vehicleName ?? '',
+      sourceName: d.sourceName ?? '', vehicleType: d.vehicleType ?? '',
+    })) {
+      return NextResponse.json({ success: false, error: 'Only an Assigned job can be marked Completed — fill every Assignment field first' }, { status: 400 });
+    }
     // The job code is fixed at creation — carry it over unchanged.
     const jobCode = jobCodeOf(job.notes);
     const notes = composeBookingNotes([...(jobCode ? [formatJobCodeLine(jobCode)] : []), ...limousineHeaderLines(d)], d.notes);
@@ -246,7 +256,7 @@ export async function PUT(
       .input('notes', sql.NVarChar, notes)
       .input('updated_by', sql.Int, user.userId)
       .input('loaded_status', sql.VarChar(20), job.status)
-      .input('new_status', sql.VarChar(20), completed ? 'COMPLETED' : job.status)
+      .input('new_status', sql.VarChar(20), completed || completing ? 'COMPLETED' : job.status)
       .query(`
         UPDATE bookings
         SET assetnum = @assetnum, customer_name = @customer_name,
@@ -265,8 +275,15 @@ export async function PUT(
       fieldName: 'bookingNotes', oldValue: job.notes ?? undefined, newValue: notes,
       summary: `Edited limousine job ${jobCode ? `#${jobCode}` : id} — ${d.customerName}`,
     }).catch((e) => console.error('[bookings PUT] audit failed:', e));
+    if (completing) {
+      logActionAudit(user, {
+        action: 'UPDATE', module: 'bookings', recordTable: 'bookings', recordId: String(id),
+        fieldName: 'status', oldValue: job.status, newValue: 'COMPLETED',
+        summary: `Marked limousine job ${jobCode ? `#${jobCode}` : id} Completed`,
+      }).catch((e) => console.error('[bookings PUT] completion audit failed:', e));
+    }
 
-    return NextResponse.json({ success: true, data: { id, jobCode } });
+    return NextResponse.json({ success: true, data: { id, jobCode, completed: completed || completing } });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
