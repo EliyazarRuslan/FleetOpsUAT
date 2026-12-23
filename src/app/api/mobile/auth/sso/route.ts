@@ -27,6 +27,7 @@ import { z } from 'zod';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { db } from '@/server/db';
 import { signMobileToken } from '@/lib/mobile-auth';
+import { MOBILE_SSO_LIMIT } from '@/lib/login-limits';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
 
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
     }
 
     const ip = getClientIp(request);
-    const ipLimit = await checkRateLimit(`mobile-sso:ip:${ip}`);
+    const ipLimit = await checkRateLimit(`mobile-sso:ip:${ip}`, MOBILE_SSO_LIMIT);
     if (!ipLimit.allowed) {
       return NextResponse.json(
         { success: false, error: 'Too many SSO attempts. Try again later.' },

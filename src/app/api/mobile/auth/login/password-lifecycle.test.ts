@@ -13,7 +13,11 @@ vi.mock('@/server/db', () => ({ db: { mobileUser: {
  findUnique: async () => ({ id: 'm1', email: 'user@test.com', active: true, role: 'FIELD_OFFICER', passwordHash: 'hash:old-password' }),
  update: async () => ({}),
 } } }));
-vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: async () => ({ allowed: true }) }));
+vi.mock('@/lib/rate-limit', () => ({
+ peekRateLimit: async () => ({ allowed: true }),
+ checkRateLimit: async () => ({ allowed: true }),
+ resetRateLimit: async () => {},
+}));
 vi.mock('@/server/audit', () => ({ logActionAudit: async () => {} }));
 vi.mock('@/lib/db', () => ({ getPool: async () => pool, getReadPool: async () => pool, sql: { Int: 'int', Bit: 'bit', VarChar: () => 'text', NVarChar: () => 'text' } }));
 const pool = { request: () => {

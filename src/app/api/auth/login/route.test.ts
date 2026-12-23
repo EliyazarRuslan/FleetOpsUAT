@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
+  peekRateLimit: vi.fn(),
   checkRateLimit: vi.fn(),
+  resetRateLimit: vi.fn(),
   comparePassword: vi.fn(),
   signToken: vi.fn(),
   setTokenCookie: vi.fn((res: Response) => res),
@@ -12,7 +14,9 @@ const mocks = vi.hoisted(() => ({
   recordLoginEvent: vi.fn(),
 }));
 
-vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit }));
+vi.mock('@/lib/rate-limit', () => ({
+  peekRateLimit: mocks.peekRateLimit, checkRateLimit: mocks.checkRateLimit, resetRateLimit: mocks.resetRateLimit,
+}));
 vi.mock('@/lib/auth', () => ({
   comparePassword: mocks.comparePassword,
   signToken: mocks.signToken,
@@ -69,25 +73,38 @@ function lastOutcome() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.checkRateLimit.mockResolvedValue({ allowed: true, resetIn: 0, justTripped: false });
+  mocks.peekRateLimit.mockResolvedValue({ allowed: true, resetIn: 0, justTripped: false });
   mocks.comparePassword.mockResolvedValue(true);
   mocks.signToken.mockResolvedValue('signed-jwt');
 });
 
 describe('POST /api/auth/login', () => {
   it('429 when IP rate limit blocks (no DB call)', async () => {
-    mocks.checkRateLimit.mockResolvedValueOnce({ allowed: false, resetIn: 30_000, justTripped: true });
+    mocks.peekRateLimit.mockResolvedValueOnce({ allowed: false, resetIn: 30_000, justTripped: false });
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('30');
     expect(mocks.getPool).not.toHaveBeenCalled();
-    expect(lastOutcome()).toEqual({ outcome: 'rate_limited', email: null, userId: null, ip: '10.88.0.5' });
+    expect(mocks.recordLoginEvent).not.toHaveBeenCalled();
   });
 
-  it('429 with justTripped:false records no login event (already logged on the tripping hit)', async () => {
-    mocks.checkRateLimit.mockResolvedValueOnce({ allowed: false, resetIn: 30_000, justTripped: false });
-    const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
-    expect(res.status).toBe(429);
+  it('logs rate_limited once, on the failure that fills a bucket', async () => {
+    mocks.getPool.mockResolvedValue(makePool([]));
+    mocks.checkRateLimit
+      .mockResolvedValueOnce({ allowed: true, remaining: 0, resetIn: 0, justTripped: false })
+      .mockResolvedValueOnce({ allowed: true, remaining: 3, resetIn: 0, justTripped: false });
+    expect((await POST(postReq({ email: 'a@b.com', password: 'pw' }))).status).toBe(401);
+    const outcomes = mocks.recordLoginEvent.mock.calls.map(([e]) => [e.outcome, e.email]);
+    expect(outcomes).toEqual([['rate_limited', null], ['unknown_user', 'a@b.com']]);
+  });
+
+  it('never logs or counts refused requests', async () => {
+    mocks.peekRateLimit.mockResolvedValue({ allowed: false, resetIn: 30_000, justTripped: false });
+    for (let i = 0; i < 2; i++) {
+      expect((await POST(postReq({ email: 'a@b.com', password: 'pw' }))).status).toBe(429);
+    }
     expect(mocks.recordLoginEvent).not.toHaveBeenCalled();
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
   });
 
   it('400 on malformed JSON body', async () => {
@@ -111,14 +128,13 @@ describe('POST /api/auth/login', () => {
   });
 
   it('429 when email rate limit blocks (after IP passes)', async () => {
-    mocks.checkRateLimit
+    mocks.peekRateLimit
       .mockResolvedValueOnce({ allowed: true, resetIn: 0, justTripped: false })
-      .mockResolvedValueOnce({ allowed: false, resetIn: 60_000, justTripped: true });
+      .mockResolvedValueOnce({ allowed: false, resetIn: 60_000, justTripped: false });
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('60');
-    expect(lastOutcome()?.outcome).toBe('rate_limited');
-    expect(lastOutcome()?.email).toBe('a@b.com');
+    expect(mocks.recordLoginEvent).not.toHaveBeenCalled();
   });
 
   it('401 when user not found (still calls comparePassword for timing)', async () => {
@@ -167,7 +183,7 @@ describe('POST /api/auth/login', () => {
     mocks.getPool.mockResolvedValue(makePool([]));
     await POST(postReq({ email: 'A@B.COM', password: 'pw' }));
     const calls = mocks.checkRateLimit.mock.calls.map((c) => c[0]);
-    expect(calls).toContain('login:email:a@b.com');
+    expect(calls).toContain('login:fail:email:a@b.com');
   });
 
   it('locked account → 401 generic body, timing compare still runs, no counter write', async () => {

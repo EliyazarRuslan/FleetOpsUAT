@@ -3,7 +3,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { getPool, sql } from '@/lib/db';
 import { comparePassword, signToken, setTokenCookie } from '@/lib/auth';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { loginFailures, WEB_LOGIN_FAIL_LIMITS } from '@/lib/login-limits';
 import { lockoutAfterFailure, PERMANENT_LOCK_SQL } from '@/lib/login-lockout';
 import { loginContext, recordLoginEvent } from '@/lib/login-events';
 import type { Role } from '@/types/auth';
@@ -23,16 +23,17 @@ export async function POST(request: NextRequest) {
   try {
     const ctx = loginContext(request);
 
-    // Rate limit by IP — rightmost trusted-proxy hop (see src/lib/client-ip.ts).
-    const ipLimit = await checkRateLimit(`login:ip:${ctx.ip}`);
+    const failures = loginFailures(WEB_LOGIN_FAIL_LIMITS, ctx.ip);
+    // Log 'rate_limited' once, on the failure that fills a bucket — not per
+    // blocked request, or a 429 flood would queue an insert per request.
+    const countFailure = async (email?: string) => {
+      const { ipFilled, emailFilled } = await failures.count(email);
+      if (ipFilled) recordLoginEvent({ surface: SURFACE, outcome: 'rate_limited', email: null, userId: null, ...ctx });
+      if (emailFilled) recordLoginEvent({ surface: SURFACE, outcome: 'rate_limited', email: email ?? null, userId: null, ...ctx });
+    };
+    const ipLimit = await failures.peekIp();
 
     if (!ipLimit.allowed) {
-      // Record once per window (the hit that trips it), not once per blocked
-      // request — a 429 flood would otherwise queue an insert per request on
-      // the shared write pool ahead of real logins.
-      if (ipLimit.justTripped) {
-        recordLoginEvent({ surface: SURFACE, outcome: 'rate_limited', email: null, userId: null, ...ctx });
-      }
       return NextResponse.json(
         { success: false, error: 'Too many login attempts. Try again later.' },
         {
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
     // Validate input
     const body = await request.json().catch(() => null);
     if (!body) {
+      await countFailure();
       return NextResponse.json(
         { success: false, error: 'Invalid request body' },
         { status: 400 },
@@ -55,6 +57,7 @@ export async function POST(request: NextRequest) {
 
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
+      await countFailure();
       return NextResponse.json(
         { success: false, error: 'Invalid email or password format' },
         { status: 400 },
@@ -65,11 +68,8 @@ export async function POST(request: NextRequest) {
     const normalizedEmail = email.toLowerCase();
 
     // Rate limit by email to prevent distributed brute-force
-    const emailLimit = await checkRateLimit(`login:email:${normalizedEmail}`);
+    const emailLimit = await failures.peekEmail(normalizedEmail);
     if (!emailLimit.allowed) {
-      if (emailLimit.justTripped) {
-        recordLoginEvent({ surface: SURFACE, outcome: 'rate_limited', email: normalizedEmail, userId: null, ...ctx });
-      }
       return NextResponse.json(
         { success: false, error: 'Too many login attempts for this account. Try again later.' },
         {
@@ -100,6 +100,7 @@ export async function POST(request: NextRequest) {
     if (result.recordset.length === 0) {
       // Constant-time comparison with valid bcrypt hash to prevent timing attacks
       await comparePassword(password, DUMMY_HASH);
+      await countFailure(normalizedEmail);
       recordLoginEvent({ surface: SURFACE, outcome: 'unknown_user', email: normalizedEmail, userId: null, ...ctx });
       return NextResponse.json(
         { success: false, error: genericError },
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
     const user = result.recordset[0];
 
     if (user.status !== 'active') {
+      await countFailure(normalizedEmail);
       recordLoginEvent({ surface: SURFACE, outcome: 'disabled', email: normalizedEmail, userId: user.id, ...ctx });
       return NextResponse.json(
         { success: false, error: 'Account is disabled. Contact your administrator.' },
@@ -120,6 +122,7 @@ export async function POST(request: NextRequest) {
     if (user.is_locked) {
       // Same body and timing as a bad password — never reveal lock state.
       await comparePassword(password, DUMMY_HASH);
+      await countFailure(normalizedEmail);
       recordLoginEvent({ surface: SURFACE, outcome: 'locked', email: normalizedEmail, userId: user.id, ...ctx });
       return NextResponse.json(
         { success: false, error: genericError },
@@ -129,6 +132,7 @@ export async function POST(request: NextRequest) {
 
     const valid = await comparePassword(password, user.password_hash);
     if (!valid) {
+      await countFailure(normalizedEmail);
       const step = lockoutAfterFailure(Number(user.failed_login_count ?? 0));
       await pool
         .request()
@@ -157,6 +161,8 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     }
+
+    await failures.resetEmail(normalizedEmail);
 
     // Update last_login_at
     await pool
